@@ -33,6 +33,11 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 constants were invisible; they are frozen, taken from the committed tree only. `DIGITS`, `INDEX`, `IDX` and unit tables
 still pass by name. The CI `check-baseline` step (advisory job) reports the growth once, for this push.
 
+Follow-up, same day: that report was a false alarm. `check-baseline` now also reads the source at the base commit: a
+number that already stood in the same file with the same value may be listed. A new constant beside old numbers, an old
+one with another value and one moved to another file still fail (one new test, 34 pass; the real comparison that failed
+on GitHub passes).
+
 ## Open gaps
 
 - L15: the lead.

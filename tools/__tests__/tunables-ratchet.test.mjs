@@ -262,6 +262,50 @@ test('check-baseline against a ref: none, ok after shrink, grew after edit, bad 
   assert.equal(grew.growth.length, 2);
 });
 
+test('check-baseline lets a stricter detector list old numbers, and still refuses new ones', () => {
+  const root = fixtureRepo();
+  const other = FILE.replace(/[^/]+$/u, 'other.ts');
+  put(root, FILE, 'export const MAX_ROWS = 5;\nexport const MAX_OLD = 6;\n');
+  git(root, 'add', '-A');
+  bootstrapBaseline(root, quiet);
+  const path = join(root, 'tools/tunables/baseline/claw-x.json');
+  const document = JSON.parse(readFileSync(path, 'utf8'));
+  // What the older, weaker detector had written: MAX_OLD stood in the file but was never listed.
+  delete document.entries[`${FILE}::MAX_OLD`];
+  writeFileSync(path, JSON.stringify(document));
+  commitAll(root, 'baseline of the weaker detector');
+  const base = git(root, 'rev-parse', 'HEAD').trim();
+  const listed = (entries) => {
+    writeFileSync(
+      path,
+      JSON.stringify({ ...document, entries: { ...document.entries, ...entries } }),
+    );
+    return compareBaselineToRef(root, base);
+  };
+
+  assert.equal(listed({ [`${FILE}::MAX_OLD`]: '6' }).status, 'ok');
+
+  put(
+    root,
+    FILE,
+    'export const MAX_ROWS = 5;\nexport const MAX_OLD = 7;\nexport const MAX_NEW = 8;\n',
+  );
+  put(root, other, 'export const MAX_OLD = 6;\n');
+  // A new constant beside old numbers, an old one with another value, and one moved to another file.
+  assert.deepEqual(
+    listed({
+      [`${FILE}::MAX_NEW`]: '8',
+      [`${FILE}::MAX_OLD`]: '7',
+      [`${other}::MAX_OLD`]: '6',
+    }).growth,
+    [
+      `${FILE}::MAX_NEW was added (8)`,
+      `${FILE}::MAX_OLD was added (7)`,
+      `${other}::MAX_OLD was added (6)`,
+    ],
+  );
+});
+
 test('buildBaseline only ever freezes what is not exempt and not noted', () => {
   const findings = analyzeText(
     'apps/claw-x/src/a.ts',

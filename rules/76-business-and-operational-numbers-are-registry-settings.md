@@ -61,7 +61,8 @@ operator would flip. It does **not** apply to the things in "Constants that stay
     the values with each request. It never reads them from env and never keeps a second default.
 13. **The ratchet.** Every tunable-looking constant that already exists is frozen in
     `tools/tunables/baseline/<workspace>.json`. A **new** one fails the commit unless it is a registry key or carries an
-    invariant note. **Retuning a baselined value fails** with "make it a setting". The baseline only shrinks.
+    invariant note. **Retuning a baselined value fails** with "make it a setting". The baseline only shrinks;
+    one exception: a stricter detector may list a number that already stood in the same file with the same value.
 14. **The decision rule for a risky change.** A change that touches **schema, money, a public contract, or 10 or more
     files** carries a written trade-off note before code, and gets an independent panel (see "The decision rule").
 

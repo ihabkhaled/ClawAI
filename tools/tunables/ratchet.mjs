@@ -265,14 +265,44 @@ export function bootstrapBaseline(root = REPO_ROOT, { quiet = false } = {}) {
 
 // -------------------------------------------------------------- check-baseline
 
-/** Baseline lines that grew against another version: added keys, or a changed value. */
-export function baselineGrowth(previous, current) {
+/**
+ * Added baseline keys whose constant already stood in the same file at `base`, with the same value.
+ * A stricter detector lists such old numbers for the first time; they are not new constants.
+ */
+function judgedLateKeys(root, base, previous, current) {
+  const added = new Map();
+  for (const [workspace, entries] of current) {
+    const before = previous.get(workspace) ?? {};
+    for (const [key, value] of Object.entries(entries)) {
+      if (before[key] !== undefined) continue;
+      const path = key.slice(0, key.indexOf('::'));
+      added.set(path, [...(added.get(path) ?? []), [key, value]]);
+    }
+  }
+  const paths = [...added.keys()];
+  const blobs = readObjects(
+    root,
+    paths.map((path) => `${base}:${path}`),
+  );
+  const late = new Set();
+  for (const path of paths) {
+    const text = blobs.get(`${base}:${path}`);
+    if (text === null) continue;
+    const old = new Map(freezable(analyzeText(path, text)).map((f) => [f.key, f.value]));
+    for (const [key, value] of added.get(path)) if (old.get(key) === value) late.add(key);
+  }
+  return late;
+}
+
+/** Baseline lines that grew against another version: added keys (not in `late`), or a changed value. */
+export function baselineGrowth(previous, current, late = new Set()) {
   const growth = [];
   for (const [workspace, entries] of current) {
     const before = previous.get(workspace) ?? {};
     for (const [key, value] of Object.entries(entries)) {
-      if (before[key] === undefined) growth.push(`${key} was added (${value})`);
-      else if (before[key] !== value) growth.push(`${key} changed ${before[key]} -> ${value}`);
+      if (before[key] === undefined) {
+        if (!late.has(key)) growth.push(`${key} was added (${value})`);
+      } else if (before[key] !== value) growth.push(`${key} changed ${before[key]} -> ${value}`);
     }
   }
   return growth.sort(cmp);
@@ -300,7 +330,8 @@ export function compareBaselineToRef(root, base) {
       JSON.parse(blobs.get(`${base}:${p}`)).entries ?? {},
     ]),
   );
-  const growth = baselineGrowth(previous, readBaselines(root));
+  const current = readBaselines(root);
+  const growth = baselineGrowth(previous, current, judgedLateKeys(root, base, previous, current));
   return { status: growth.length > 0 ? 'grew' : 'ok', growth };
 }
 
