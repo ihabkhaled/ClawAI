@@ -5668,6 +5668,11 @@
         },
         {
           "method": "GET",
+          "route": "/internal/server-logs/window",
+          "source": "apps/claw-server-logs-service/src/modules/server-logs/controllers/server-logs-internal.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/ops/logs",
           "source": "apps/claw-server-logs-service/src/modules/ops/controllers/ops-logs.controller.ts"
         },
@@ -15940,7 +15945,7 @@
       },
       "claw-server-logs-service": {
         "runner": "vitest",
-        "testFiles": 17
+        "testFiles": 20
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
@@ -17022,7 +17027,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1301,
+    "endpointCount": 1302,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -17034,7 +17039,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5713,
+    "totalTestFiles": 5716,
     "workspaceCount": 36
   }
 }

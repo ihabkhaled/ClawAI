@@ -26,6 +26,7 @@ export interface CreateServerLogInput {
   errorMessage?: string;
   errorStack?: string;
   metadata?: Record<string, unknown>;
+  occurredAt?: Date;
 }
 
 export interface ServerLogFilters {

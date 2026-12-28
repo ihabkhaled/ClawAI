@@ -1,7 +1,7 @@
-import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
-import mongoose, { Document } from "mongoose";
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import mongoose, { Document } from 'mongoose';
 
-@Schema({ collection: "server_logs", timestamps: true })
+@Schema({ collection: 'server_logs', timestamps: true })
 export class ServerLog extends Document {
   @Prop({ required: true, index: true })
   level!: string;
@@ -78,10 +78,14 @@ export class ServerLog extends Document {
   @Prop({ type: mongoose.Schema.Types.Mixed })
   metadata?: Record<string, unknown>;
 
+  /** When the container wrote the line; `createdAt` is when it was ingested. */
+  @Prop({ index: true })
+  occurredAt?: Date;
+
   @Prop({ default: Date.now, index: true, expires: 2_592_000 })
   createdAt!: Date;
 }
 
 export const ServerLogSchema = SchemaFactory.createForClass(ServerLog);
 
-ServerLogSchema.index({ message: "text" });
+ServerLogSchema.index({ message: 'text' });

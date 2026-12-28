@@ -105,3 +105,24 @@ describe('toServerLogInput', () => {
     );
   });
 });
+
+describe('line time and nginx request id', () => {
+  const rid = 'a'.repeat(32);
+  const access = `1.2.3.4 - - [x] "GET / HTTP/2.0" 200 1 "-" "ua rid=${'b'.repeat(32)} rt=0" rid=${rid} rt=0.01`;
+
+  it('keeps the real request id and the time the line was written', () => {
+    const row = toServerLogInput({
+      container: 'claw-nginx',
+      message: access,
+      timestamp: '2026-12-29T10:00:01.123456789Z',
+    });
+    expect(row?.requestId).toBe(rid);
+    expect(row?.occurredAt?.toISOString()).toBe('2026-12-29T10:00:01.123Z');
+  });
+
+  it('reads no request id from another service and no time from a bad stamp', () => {
+    const row = toServerLogInput({ container: 'claw-redis', message: access, timestamp: 'nope' });
+    expect(row?.requestId).toBeUndefined();
+    expect(row?.occurredAt).toBeUndefined();
+  });
+});

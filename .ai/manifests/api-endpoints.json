@@ -5641,6 +5641,11 @@
       },
       {
         "method": "GET",
+        "route": "/internal/server-logs/window",
+        "source": "apps/claw-server-logs-service/src/modules/server-logs/controllers/server-logs-internal.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/ops/logs",
         "source": "apps/claw-server-logs-service/src/modules/ops/controllers/ops-logs.controller.ts"
       },
@@ -6553,5 +6558,5 @@
     ]
   },
   "generated": true,
-  "total": 1301
+  "total": 1302
 }

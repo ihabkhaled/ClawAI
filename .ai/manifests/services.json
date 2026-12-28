@@ -749,7 +749,7 @@
     {
       "database": "mongodb",
       "dir": "apps/claw-server-logs-service",
-      "endpointCount": 11,
+      "endpointCount": 12,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -765,7 +765,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 17,
+      "testFiles": 20,
       "testRunner": "vitest"
     },
     {

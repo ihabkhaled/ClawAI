@@ -11,6 +11,11 @@ import type {
 } from '../types/server-logs.types';
 import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@common/constants';
 import { SortOrder } from '../../../common/enums/sort-order.enum';
+import {
+  LOG_WINDOW_MAX_ROWS,
+  LOG_WINDOW_QUERY_TIMEOUT_MS,
+} from '../constants/log-window.constants';
+import type { LogWindowFilters, StoredWindowRow } from '../types/log-window.types';
 
 @Injectable()
 export class ServerLogsRepository {
@@ -142,6 +147,46 @@ export class ServerLogsRepository {
       .skip(skip)
       .limit(limit)
       .exec();
+  }
+
+  /**
+   * Lines of the chosen services by their own time (`occurredAt`), or by ingest
+   * time for rows that have none. One row over the cap tells the caller it was cut.
+   */
+  async findWindow(filters: LogWindowFilters): Promise<StoredWindowRow[]> {
+    const range = { $gte: filters.from, $lte: filters.to };
+    return this.serverLogModel
+      .aggregate<StoredWindowRow>([
+        {
+          $match: {
+            serviceName: { $in: filters.services },
+            ...(filters.requestId === undefined ? {} : { requestId: filters.requestId }),
+            $or: [{ occurredAt: range }, { occurredAt: null, createdAt: range }],
+          },
+        },
+        { $addFields: { at: { $ifNull: ['$occurredAt', '$createdAt'] } } },
+        { $sort: { at: 1 } },
+        { $limit: LOG_WINDOW_MAX_ROWS + 1 },
+        {
+          $project: {
+            _id: 0,
+            at: 1,
+            serviceName: 1,
+            level: 1,
+            message: 1,
+            statusCode: 1,
+            route: 1,
+            requestId: 1,
+            userId: 1,
+            method: 1,
+            errorCode: 1,
+            username: '$metadata.username',
+            email: '$metadata.email',
+            ip: '$metadata.ip',
+          },
+        },
+      ])
+      .option({ maxTimeMS: LOG_WINDOW_QUERY_TIMEOUT_MS });
   }
 
   async countAll(filters: ServerLogFilters): Promise<number> {

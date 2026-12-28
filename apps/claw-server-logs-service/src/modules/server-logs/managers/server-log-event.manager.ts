@@ -17,9 +17,8 @@ export class ServerLogEventManager implements OnModuleInit {
   }
 
   private async subscribeAll(): Promise<void> {
-    await this.rabbitMQService.subscribe(
-      EventPattern.LOG_SERVER,
-      (data) => this.handleServerLog(data as ServerLogPayload),
+    await this.rabbitMQService.subscribe(EventPattern.LOG_SERVER, (data) =>
+      this.handleServerLog(data as ServerLogPayload),
     );
     this.logger.log(`Subscribed to event: ${EventPattern.LOG_SERVER}`);
   }

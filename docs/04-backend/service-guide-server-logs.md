@@ -156,14 +156,27 @@ or container stdout; the 30-day TTL removes those lines.
 | `services`   | required, comma separated, from `LOG_WINDOW_SERVICES` (app services, nginx, `pg-*`, redis, mongodb, rabbitmq) |
 | `requestId`  | optional, exact match                                                                                         |
 
-Answer: `{ rows: [{ time, service, level, message }], truncated }`, oldest first. At most 200 rows, 1000 characters per
-message and 128 KiB of rows; the database read stops after 5 s. Unknown parameters are refused (400).
+Answer: `{ rows, truncated }`, oldest first, at most 200 rows and 128 KiB of rows; the database read stops after 5 s.
+Unknown parameters are refused (400).
 
+The stored line is **never returned**. Each row is built field by field from checked values; a value that does not match
+its shape is left out. `time`, `service` and `level` are always present (`level` may be `UNKNOWN`).
+
+| Field                     | Rule                                                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`, `method`        | 100 to 599; a known HTTP method                                                                                                           |
+| `route`                   | path only (no origin, query or fragment); segments that are not route words, or follow a sensitive one, become `:id`; 12 segments at most |
+| `requestId`, `userId`     | known ID shapes only                                                                                                                      |
+| `username`, `email`, `ip` | valid shape only; these are the evidence and are **not** masked                                                                           |
+| `code`                    | the structured error code, or a known code word found in the line                                                                         |
+| `statement`               | `pg-*` only: SQL verb and table names, never literals                                                                                     |
+
+- **nginx access lines** (`claw_edge`, `claw_media`, the OAuth formats and the older `combined`) are parsed at read time
+  into `method`, `route`, `status`, `ip` and `requestId`. Referrer, user agent, user name, host and query never leave.
+  A line clipped at ingest (very long URL) keeps what it still holds. nginx error-log lines give no parsed fields.
 - **Time** is `occurredAt` (the container's own stamp, stored at ingest). Rows without it (published over RabbitMQ or
   HTTP, or ingested before this change) use `createdAt`.
-- **Request id** of nginx access lines is read from `rid=` at ingest; older nginx rows have none.
-- **Redaction** happens on the way out: credential headers and schemes, JWTs, key shapes, URL passwords, secret-named
-  values, one-time codes in query strings, e-mails, `+` phone numbers, card-like numbers, and for `pg-*` or SQL lines
-  every quoted literal and Postgres row values. **Not** removed: IP addresses (they are the evidence), user ids,
-  and names or other free personal text. Log lines are attacker-written: a caller shows them as plain text only.
-- No lines is not proof that nothing happened (the shipper drops debug and health lines, and may drop under load).
+- **Request id filter** matches the stored column. nginx rows ingested before `rid=` was read at ingest show their ID in
+  the row but are not found by the `requestId` filter.
+- Every value is attacker-influenced: a caller shows it as plain text only.
+- No rows is not proof that nothing happened (the shipper drops debug and health lines, and may drop under load).

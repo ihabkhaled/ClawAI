@@ -64,6 +64,9 @@ export const NEST_LEVEL_WORDS: readonly string[] = [...NEST_LEVELS.keys()];
 export const PLAIN_ERROR_WORDS = /\b(error|fatal|panic|exception|emerg|crit)\b/iu;
 export const PLAIN_WARN_WORDS = /\b(warn|warning)\b/iu;
 
+/** `$request_id` in nginx's `claw_edge` format, right after the quoted user agent. */
+export const NGINX_REQUEST_ID = /" rid=([0-9a-f]{32}) rt=/u;
+
 /** Marks a row as shipped from a container, not published by the app. */
 export const CONTAINER_LOG_ACTION = 'container_log';
 

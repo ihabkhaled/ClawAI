@@ -130,7 +130,7 @@
     },
     "claw-server-logs-service": {
       "runner": "vitest",
-      "testFiles": 17
+      "testFiles": 20
     },
     "claw-thread-generation-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5713
+  "total": 5716
 }
