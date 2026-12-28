@@ -94,3 +94,7 @@ the two routes with 404):
 `oncePerRequestId: true` on `reserve` is for a `requestId` that names one piece of stored work. Once that id has
 been charged, auth-service answers an unmetered `ALREADY_CHARGED` hold, so redoing the work after a lost result
 costs the user nothing. Sent only when true; never for a call a user can ask for again.
+
+## Retrying a lookup
+
+A GET that gets no response, or a 502, 503 or 504, is tried twice more (400 ms, then 1200 ms), which covers an auth-service restart. A POST is never retried. Any other answer stands.

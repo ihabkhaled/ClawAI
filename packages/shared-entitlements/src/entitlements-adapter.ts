@@ -1,5 +1,9 @@
 import type { ClientSurface } from '@claw/shared-types';
 import type { EntitlementsLookupOptions } from './entitlements-lookup.types';
+import {
+  ENTITLEMENTS_RETRY_DELAYS_MS,
+  ENTITLEMENTS_UPSTREAM_AWAY_STATUSES,
+} from './entitlements-retry.constants';
 import { type FileTryRefund, type FileTryTurn, parseFileTryRefund } from './file-try';
 import type { UserEntitlements } from './types';
 
@@ -172,6 +176,32 @@ function isTransportFailure(error: unknown): boolean {
   );
 }
 
+/**
+ * The status of a response the proxy sent while auth-service was away, or
+ * undefined for anything else. `request` names it at the end of its message.
+ */
+function awayStatus(error: unknown): number | undefined {
+  if (!(error instanceof Error) || !error.message.startsWith('Entitlements request failed:')) {
+    return undefined;
+  }
+  const status = Number(/ (\d{3})$/u.exec(error.message)?.[1]);
+  return Number.isFinite(status) ? status : undefined;
+}
+
+/** Worth asking again: nothing answered, or a proxy said auth-service is away. */
+function isWorthRetrying(error: unknown): boolean {
+  if (isTransportFailure(error)) return true;
+  const status = awayStatus(error);
+  return status !== undefined && ENTITLEMENTS_UPSTREAM_AWAY_STATUSES.has(status);
+}
+
+/** Resolves after `ms`, so a restart has time to finish before the next try. */
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 export class EntitlementsAdapter {
   private readonly authServiceUrl: string;
   private readonly timeoutMs: number;
@@ -217,28 +247,35 @@ export class EntitlementsAdapter {
   }
 
   /**
-   * One retry, and only for a connection that never carried a response.
+   * Two more tries for a GET, 400 ms then 1200 ms apart.
    *
    * Every service resolves entitlements on the hot path with no cache, so a
-   * momentary transport fault becomes a user-visible 503 on writes that would
-   * otherwise have succeeded. The common cause is an upstream restart: keep-
-   * alive sockets pooled against the old process fail once each as they are
-   * discovered dead, in a burst, and then everything is fine again — which is
-   * exactly the intermittent shape that was reported.
+   * momentary fault becomes a user-visible ENTITLEMENTS_UNAVAILABLE on a run
+   * that would otherwise have succeeded. The common cause is an upstream
+   * restart: keep-alive sockets pooled against the old process fail once each
+   * as they are discovered dead, in a burst, and the proxy answers 502, 503 or
+   * 504 until a new container is ready. One immediate retry covered only the
+   * first of those, so both tries landed inside the restart.
    *
-   * Deliberately narrow. Only a transport failure retries: an HTTP response of
-   * any status means auth-service answered and its answer stands, and only a
-   * GET is retried because it is the sole idempotent call here. Reserving or
-   * finalizing quota must never be retried blindly — that would double-charge.
+   * Deliberately narrow. A transport failure and a 502/503/504 retry, because
+   * both mean the request never reached a working auth-service; any other
+   * status is its answer and it stands, an abort is the caller's own timeout
+   * and an EntitlementsRequestError is a business answer. Only a GET retries:
+   * it is the sole idempotent call here, and reserving or finalizing quota
+   * again would double-charge.
    */
   private async requestWithTransportRetry<T>(method: string, path: string): Promise<T> {
-    try {
-      return await this.request<T>(method, path);
-    } catch (error: unknown) {
-      if (!isTransportFailure(error)) {
-        throw error;
+    const attempts = 1 + (method === 'GET' ? ENTITLEMENTS_RETRY_DELAYS_MS.length : 0);
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.request<T>(method, path);
+      } catch (error: unknown) {
+        const delay = ENTITLEMENTS_RETRY_DELAYS_MS.at(attempt);
+        if (delay === undefined || attempt + 1 >= attempts || !isWorthRetrying(error)) {
+          throw error;
+        }
+        await pause(delay);
       }
-      return this.request<T>(method, path);
     }
   }
 

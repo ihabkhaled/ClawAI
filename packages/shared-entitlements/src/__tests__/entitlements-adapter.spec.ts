@@ -93,13 +93,60 @@ describe('EntitlementsAdapter transport retry', () => {
     expect(String(fetchMock.mock.calls[1]?.[0])).toMatch(/\/entitlements$/);
   });
 
-  it('gives up after one retry rather than hammering a dead upstream', async () => {
-    const fetchMock = vi.fn().mockRejectedValue(transportError());
-    global.fetch = fetchMock as unknown as typeof fetch;
+  it('gives up after three tries rather than hammering a dead upstream', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockRejectedValue(transportError());
+      global.fetch = fetchMock as unknown as typeof fetch;
 
-    const adapter = new EntitlementsAdapter({ authServiceUrl: url });
-    await expect(adapter.getEntitlements('u1')).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+      const adapter = new EntitlementsAdapter({ authServiceUrl: url });
+      const settled = expect(adapter.getEntitlements('u1')).rejects.toThrow();
+      await vi.advanceTimersByTimeAsync(1_600);
+      await settled;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits out a restart: two 503s then the entitlements', async () => {
+    // A proxy with no upstream answers 503 for as long as the container is
+    // being replaced; the GET must still come back with the user's plan.
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: 503, json: async () => null })
+        .mockResolvedValueOnce({ ok: false, status: 503, json: async () => null })
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ userId: 'u1' }) });
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      const adapter = new EntitlementsAdapter({ authServiceUrl: url });
+      const settled = expect(adapter.getEntitlements('u1')).resolves.toEqual({ userId: 'u1' });
+      await vi.advanceTimersByTimeAsync(1_600);
+      await settled;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tries a 403 once: auth-service answered', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue({ ok: false, status: 403, json: async () => null });
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      const adapter = new EntitlementsAdapter({ authServiceUrl: url });
+      const settled = expect(adapter.getEntitlements('u1')).rejects.toThrow();
+      await vi.advanceTimersByTimeAsync(1_600);
+      await settled;
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not retry a response the server actually sent', async () => {
