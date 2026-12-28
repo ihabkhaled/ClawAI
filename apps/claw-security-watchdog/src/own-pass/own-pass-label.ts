@@ -8,8 +8,8 @@
 import { canonicalAddress, parseAddress } from '../ip-intel/ip-address';
 import type { WatchdogEvent } from '../shared/event-bus';
 import {
+  OWN_PASS_ALLOWED_KINDS,
   OWN_PASS_DOMAIN_SCOPES,
-  OWN_PASS_FORBIDDEN_KINDS,
   OWN_PASS_KIND_SEPARATOR,
 } from './own-pass-label.constants';
 import type { AcceptedPass, OwnPassLabel } from './own-pass-label.types';
@@ -27,12 +27,12 @@ function sameAddress(left: string, right: string): boolean {
   return canonicalAddress(left) === canonicalAddress(right);
 }
 
-/** True when any part of `rawEvidence.kind` (joined with `+`) is a forbidden kind. */
-function hasForbiddenKind(event: WatchdogEvent): boolean {
+/** True only when every part of `rawEvidence.kind` (joined with `+`) is an allowed kind. */
+function hasOnlyAllowedKinds(event: WatchdogEvent): boolean {
   const kind = event.rawEvidence['kind'];
   if (typeof kind !== 'string') return false;
   const parts = kind.split(OWN_PASS_KIND_SEPARATOR).map((part) => part.trim());
-  return parts.some((part) => OWN_PASS_FORBIDDEN_KINDS.includes(part));
+  return parts.every((part) => OWN_PASS_ALLOWED_KINDS.includes(part));
 }
 
 /** The event time must lie inside the pass window, inclusive at both ends. */
@@ -51,13 +51,13 @@ function isSameOrigin(event: WatchdogEvent, pass: AcceptedPass, scope: OwnPassSc
  * Returns the actor whose pass may label this event as our work, or `null`.
  *
  * A label needs all of: a known domain scope, the scope listed on a pass, the event time
- * inside that pass's window, the same origin for web scope, and no forbidden evidence kind.
+ * inside that pass's window, the same origin for web scope, and only allowed evidence kinds.
  * When several passes qualify, the earliest issued one wins, so the answer is deterministic.
  */
 export function ownWorkLabel(event: WatchdogEvent, passes: readonly AcceptedPass[]): OwnPassLabel {
   const scope = OWN_PASS_DOMAIN_SCOPES[event.domain];
   if (scope === undefined) return null;
-  if (hasForbiddenKind(event)) return null;
+  if (!hasOnlyAllowedKinds(event)) return null;
   const eventMs = timestampOf(event.detectedAt);
   if (eventMs === undefined) return null;
 

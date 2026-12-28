@@ -59,7 +59,11 @@ import {
   runtimeV2TerminalFingerprint,
   stableRuntimeV2Json,
 } from '../utilities/runtime-v2-identity.utility';
-import { buildRuntimeV2ModelEvents } from '../utilities/runtime-v2-model-events.utility';
+import {
+  buildRuntimeV2ModelEvents,
+  buildRuntimeV2NarrationEvents,
+} from '../utilities/runtime-v2-model-events.utility';
+import type { RuntimeV2ModelEventDraft } from '../types/runtime-v2-model-events.types';
 import { buildRuntimeV2UsageEvent } from '../utilities/runtime-v2-usage.utility';
 import { isAutoRouteSentinel } from '../utilities/runtime-v2-routing.utility';
 import {
@@ -663,8 +667,20 @@ export class RuntimeV2Store {
    * client reading by cursor never sees a delta before its turn opens.
    */
   async appendModelOutput(input: RuntimeV2ModelOutputInput): Promise<RuntimeV2MutationAck> {
+    return this.appendModelEvents(input, buildRuntimeV2ModelEvents(input.turnId, input.text));
+  }
+
+  /** Publishes the prose a model wrote beside a tool request, outside the answer text. */
+  async appendNarration(input: RuntimeV2ModelOutputInput): Promise<RuntimeV2MutationAck> {
+    return this.appendModelEvents(input, buildRuntimeV2NarrationEvents(input.turnId, input.text));
+  }
+
+  private async appendModelEvents(
+    input: RuntimeV2ModelOutputInput,
+    drafts: readonly RuntimeV2ModelEventDraft[],
+  ): Promise<RuntimeV2MutationAck> {
     const ack = this.mutationDraft(input);
-    const events = buildRuntimeV2ModelEvents(input.turnId, input.text).map((event) =>
+    const events = drafts.map((event) =>
       JSON.parse(
         eventJson(input, event.type, createRuntimeV2Identity('evt'), { ...event.payload }),
       ),

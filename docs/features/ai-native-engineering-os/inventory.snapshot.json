@@ -11505,11 +11505,11 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 15237,
+          "bytes": 15241,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7065,
+          "bytes": 7035,
           "file": "CODEX.md"
         },
         {
@@ -11517,7 +11517,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6113,
+          "bytes": 6083,
           "file": "AGENTS.md"
         },
         {
@@ -11793,7 +11793,7 @@
           "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
         },
         {
-          "bytes": 8305,
+          "bytes": 9346,
           "file": "rules/48-lint-and-test-only-what-changed.md"
         },
         {
@@ -11857,7 +11857,7 @@
           "file": "rules/63-docs-move-with-code.md"
         },
         {
-          "bytes": 5234,
+          "bytes": 5311,
           "file": "rules/64-subagent-model-selection.md"
         },
         {
@@ -12151,7 +12151,7 @@
           "file": "skills/change-the-product-positioning.md"
         },
         {
-          "bytes": 2267,
+          "bytes": 3202,
           "file": "skills/choose-the-subagent-model.md"
         },
         {
@@ -15864,7 +15864,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 747
+        "testFiles": 748
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15888,7 +15888,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1604
+        "testFiles": 1605
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15936,7 +15936,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 211
+        "testFiles": 212
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -17034,7 +17034,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5710,
+    "totalTestFiles": 5713,
     "workspaceCount": 36
   }
 }

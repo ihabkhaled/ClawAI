@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnPassActor } from '../../../own-pass/own-pass.types';
 import { CAMPAIGN_MAX_DURATION_MS } from '../../../campaign/campaign.constants';
 import { FakeAlertsCollection } from '../../../campaign/__tests__/support/fake-alerts-collection';
 import { toEventAlertInput } from '../../utilities/alert-record-mapper.utility';
@@ -70,6 +71,27 @@ describe('WatchdogAlertStore under load', () => {
 
     for (const event of run) expect(await store.recordEventOccurrence(event)).toBeNull();
     expect(collection.documents.map((alert) => alert.occurrenceCount)).toEqual([145, 6]);
+  });
+
+  it('stores our own work as `stored`, outside any campaign and apart from the unlabelled alert', async () => {
+    const store = new WatchdogAlertStore(WINDOW_MS);
+    const event = {
+      id: 'e1',
+      domain: 'log' as const,
+      severity: 'suspicious' as const,
+      source: '192.0.2.7',
+      detectedAt: new Date(START).toISOString(),
+      summary: 'attempt',
+      rawEvidence: { kind: 'attack-signature', outcome: 'refused-at-edge' },
+    };
+    const ours = toEventAlertInput(event, OwnPassActor.Claude);
+    const theirs = toEventAlertInput(event);
+    if (ours === null || theirs === null) throw new Error('not an alert');
+    expect(ours.campaign).toBeUndefined();
+    expect(ours.dedupeKey).not.toBe(theirs.dedupeKey);
+
+    await store.recordEventOccurrence(ours);
+    expect(collection.documents[0]).toMatchObject({ status: 'stored', ownWorkActor: 'claude' });
   });
 
   it('indexes the three campaign lookups and alerts by source, then starts the backfill', async () => {

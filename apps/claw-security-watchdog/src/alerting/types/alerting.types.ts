@@ -1,5 +1,6 @@
 import type { WatchdogFindingDocument } from '../../auto-action/types';
 import type { AttackOutcome } from '../../outcome/attack-outcome.constants';
+import type { OwnPassActor } from '../../own-pass/own-pass.types';
 
 export type OutcomeCounts = Partial<Record<AttackOutcome, number>>;
 
@@ -77,6 +78,11 @@ export interface WatchdogAlertRecordInput {
   outcomeCounts?: OutcomeCounts;
   /** Grouped requests only. Absent on break-outs, non-request alerts and old rows. */
   campaign?: AlertCampaign;
+  /**
+   * A signed own-work pass covers this event: the alert is kept and listed, never sent. Such an
+   * alert has its own dedupe key, so an event no pass covers can never fold into it.
+   */
+  ownWorkActor?: OwnPassActor;
   /** What the campaign sentence calls the run. */
   campaignLabel?: string;
   /** The known probe set of the first request, kept so list rows can name its CVE ids. */
@@ -145,6 +151,7 @@ export interface WatchdogAlertSummary {
   outcome?: AttackOutcome;
   outcomeCounts?: OutcomeCounts;
   campaign?: AlertCampaign;
+  ownWorkActor?: OwnPassActor;
   evidence?: { probeFamily: AlertProbeFamily };
 }
 

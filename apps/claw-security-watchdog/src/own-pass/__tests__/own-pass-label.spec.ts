@@ -32,7 +32,7 @@ export function event(overrides: Partial<WatchdogEvent> = {}): WatchdogEvent {
     source: '198.51.100.7',
     detectedAt: INSIDE,
     summary: 'something happened',
-    rawEvidence: { kind: 'file-changed' },
+    rawEvidence: { kind: 'not-running' },
     ...overrides,
   };
 }
@@ -130,38 +130,68 @@ describe('web scope needs our own source address', () => {
   });
 });
 
-describe('forbidden evidence kinds', () => {
+describe('allowed evidence kinds', () => {
   const allScopes = Object.values(OwnPassScope);
-  const forbidden = [
+  const label = (kind: unknown) =>
+    ownWorkLabel(event({ domain: 'container', rawEvidence: { kind } }), [pass(allScopes)]);
+
+  for (const kind of ['container-missing', 'not-running', 'unhealthy', 'long-running-query']) {
+    it(`labels a ${kind} event`, () => {
+      expect(label(kind)).toBe(OwnPassActor.Claude);
+    });
+  }
+
+  const refused = [
+    'new-superuser',
+    'new-role',
+    'role-privilege-gained',
+    'new-user',
+    'new-acl-user',
+    'acl-user-escalated',
+    'auth-user-modified',
+    'hba-trust',
+    'auth-disabled',
+    'no-authentication',
+    'internet-exposed',
+    'unknown-container',
+    'privileged-container',
+    'docker-socket-mount',
+    'log-tamper-log-gap',
+    'log-tamper-log-truncation',
+    'log-tamper-out-of-order-timestamp',
+    'log-tamper-multi-signal',
+    'log-input-lost',
+    'monitoring-gap',
+    'watchers-silenced',
+    'secret-leaked',
+    'sensitive-table-access',
+    'unusually-large-bulk-read',
+    'auth-failure-burst-then-success',
     'attack-served',
     'success-after-attack',
     'probe-succeeded',
     'credential-attack-succeeded',
     'injection-shaped-query',
-    'watchers-silenced',
+    'config-drift-confirmed',
+    'crash-loop',
+    'a-kind-nobody-has-written-yet',
+    '',
   ];
-  for (const kind of forbidden) {
-    it(`never labels a ${kind} event`, () => {
-      const e = event({ rawEvidence: { kind } });
-      expect(ownWorkLabel(e, [pass(allScopes)])).toBeNull();
-    });
-    it(`never labels a event whose joined kind contains ${kind}`, () => {
-      const joined = event({ domain: 'container', rawEvidence: { kind: `file-changed+${kind}` } });
-      expect(ownWorkLabel(joined, [pass(allScopes)])).toBeNull();
+  for (const kind of refused) {
+    it(`never labels a "${kind}" event, alone or joined to an allowed kind`, () => {
+      expect(label(kind)).toBeNull();
+      expect(label(`not-running+${kind}`)).toBeNull();
     });
   }
 
-  it('still labels an ordinary kind next to a forbidden one', () => {
-    const e = event({
-      domain: 'container',
-      rawEvidence: { kind: 'image-pulled+container-started' },
-    });
-    expect(ownWorkLabel(e, [pass(allScopes)])).toBe(OwnPassActor.Claude);
+  it('labels a joined kind only when every part is allowed', () => {
+    expect(label('not-running+unhealthy')).toBe(OwnPassActor.Claude);
   });
 
-  it('ignores a kind that is not text', () => {
-    const e = event({ rawEvidence: { kind: 42 } });
-    expect(ownWorkLabel(e, [pass([OwnPassScope.Server])])).toBe(OwnPassActor.Claude);
+  it('never labels an event with no kind or a kind that is not text', () => {
+    expect(label(undefined)).toBeNull();
+    expect(label(42)).toBeNull();
+    expect(ownWorkLabel(event({ rawEvidence: {} }), [pass(allScopes)])).toBeNull();
   });
 });
 

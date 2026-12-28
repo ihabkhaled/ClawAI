@@ -1347,6 +1347,17 @@ Runs with web research or with no tools at all: [Runtime V2 cases](service-guide
 - **What it fixed.** Agent runs on OpenRouter failed because the vendor was missing from the table: the tools went out as text and cheap
   models answered in their own markup. The running production servers had logged `has no known native tool surface` 280 times.
 
+### Narration beside a tool call (2026-12-29)
+
+- The short prose a model sends together with a tool request is published before `tool.requested` as `model.turn.started`
+  plus `model.summary` (`RuntimeV2Store.appendNarration`, `runtimeV2Narration`). It is one line of at most 500 characters,
+  cut where tool syntax starts. A bare request publishes nothing.
+- It is never a `model.delta`: clients add delta text to the answer. No new event type or payload key, so released
+  extension versions accept it and show it as a "Summary" activity line.
+- It is journal only: not stored as a message and not replayed to the model.
+- The native tool prompt asks for that one sentence. The text-format prompt still asks for JSON only; prose written there
+  before the JSON is published the same way.
+
 ## One meter for the web app and the coding agent (2026-11-30)
 
 A coding-agent (Runtime V2) run spends the same allowance as a web chat and is refused by the same limits.

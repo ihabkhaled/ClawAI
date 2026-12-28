@@ -27,6 +27,15 @@ export const RUNTIME_V2_MODEL_TURN_STARTED_EVENT = 'model.turn.started';
 export const RUNTIME_V2_MODEL_DELTA_EVENT = 'model.delta';
 export const RUNTIME_V2_MODEL_SUMMARY_EVENT = 'model.summary';
 
+// invariant(display): narration is a one-line activity note beside a tool call, never the answer.
+export const RUNTIME_V2_NARRATION_CHARACTERS = 500;
+
+// Where tool syntax may start in a reply; only the prose before it is narration. Deliberately broad:
+// every dialect's arguments can hold secrets, so losing narration beats leaking one. Any `<`, brace or
+// bracket covers every tag form, including RUNTIME_V2_TOOL_CALL_TAG_PATTERN's. No repetition, so it is linear.
+export const RUNTIME_V2_NARRATION_END_PATTERN =
+  /[<{}[\]]|```|tool[_-]?name|functools|to=functions/iu;
+
 // Used when a turn produced no text at all, because the summary schema refuses
 // an empty string and an omitted summary would leave the turn open forever.
 export const RUNTIME_V2_EMPTY_SUMMARY = 'The model returned no text for this turn.';

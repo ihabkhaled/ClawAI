@@ -106,6 +106,10 @@ export const RUNTIME_V2_MODEL_INSTRUCTION = [
   'transaction.operations must contain exactly one entry whose kind matches the outer operation. Do not add any key not shown in these examples; the schema is strict and an unrecognised key rejects the whole request.',
 ].join(' ');
 
+/** Added only when tools go out natively, where prose beside a call cannot break its parsing. */
+export const RUNTIME_V2_NATIVE_NARRATION_INSTRUCTION =
+  'With a native tool call, also write one short sentence of plain text saying what you are about to do and why. Never write the tool request itself in that text.';
+
 // The second line is what makes the correction land. Told only that its request
 // was invalid, minimax-m2.7 sent the same `[TOOL_CALL] {toolName="…"}` again —
 // its own trained dialect looks correct to it, so "invalid" is not information.

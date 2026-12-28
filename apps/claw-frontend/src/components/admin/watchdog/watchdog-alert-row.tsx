@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { WatchdogAlertDetail } from '@/components/admin/watchdog/watchdog-alert-detail';
 import { WatchdogCampaignSummary } from '@/components/admin/watchdog/watchdog-campaign-summary';
 import { WatchdogOutcomePill } from '@/components/admin/watchdog/watchdog-outcome-pill';
+import { WatchdogOwnWorkBadge } from '@/components/admin/watchdog/watchdog-own-work-badge';
 import { WatchdogVerdictPill } from '@/components/admin/watchdog/watchdog-verdict-pill';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ export function WatchdogAlertRow({
         <Badge variant={getWatchdogSeverityBadgeVariant(alert.severity)}>{severityLabel}</Badge>
         {alert.verdict ? <WatchdogVerdictPill verdict={alert.verdict} t={t} /> : null}
         <WatchdogOutcomePill outcome={alert.outcome} kind={alert.kind} t={t} />
+        <WatchdogOwnWorkBadge actor={alert.ownWorkActor} t={t} />
         {isAcknowledged ? (
           <Badge variant="secondary">{t('adminWatchdog.pages.alerts.acknowledgedLabel')}</Badge>
         ) : null}

@@ -75,6 +75,7 @@ import {
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
 } from '../utilities/runtime-v2-model-output.utility';
+import { runtimeV2Narration } from '../utilities/runtime-v2-model-events.utility';
 import {
   findRequestedDefinition,
   readOnlyRefusedFailure,
@@ -276,6 +277,7 @@ export class RuntimeV2LoopManager {
       first,
     );
     if (output.kind === 'tool') {
+      await this.publishNarration(binding, claimId, response.content);
       const invocation = this.newToolInvocation(
         binding,
         output,
@@ -422,6 +424,23 @@ export class RuntimeV2LoopManager {
       idempotencyKey: `${command.idempotencyKey}:continuation-terminal`,
       status: 'completed',
       completedAt: new Date().toISOString(),
+    });
+  }
+
+  /** Keeps what the model said beside its tool request; a bare request publishes nothing. */
+  private async publishNarration(
+    binding: RuntimeV2BoundInput,
+    claimId: string,
+    content: string,
+  ): Promise<void> {
+    const text = runtimeV2Narration(content);
+    if (text === '') return;
+    await this.store.appendNarration({
+      ...binding,
+      claimId,
+      idempotencyKey: createRuntimeV2Identity('model-narration'),
+      turnId: createRuntimeV2Identity('turn'),
+      text,
     });
   }
 
@@ -1388,6 +1407,7 @@ export class RuntimeV2LoopManager {
         true,
       );
       if (output.kind === 'tool') {
+        await this.publishNarration(binding, claim.claimId, response.content);
         const invocation = this.newToolInvocation(binding, output, createRuntimeV2Identity('turn'));
         await this.recordToolRequest(binding, invocation);
         await this.store.admitInvocation({

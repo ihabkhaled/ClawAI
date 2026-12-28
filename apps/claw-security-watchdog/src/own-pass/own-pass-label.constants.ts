@@ -1,7 +1,7 @@
 /**
  * Tables for labelling an event as our own work.
  *
- * Both tables are closed on purpose: a domain or an evidence kind that is not listed can never
+ * Both tables are allow-lists on purpose: a domain or an evidence kind that is not listed can never
  * be labelled "ours", so a new watcher is safe by default and has to be added here deliberately.
  */
 import type { WatchdogDomain } from '../shared/event-bus';
@@ -19,17 +19,19 @@ export const OWN_PASS_DOMAIN_SCOPES: Readonly<Partial<Record<WatchdogDomain, Own
 };
 
 /**
- * Evidence kinds that describe harm already caused or an attack that got through.
- * invariant(security): a pass names an actor, not a licence; these events are never labelled
- * ours even inside a valid pass window, because claiming them would hide a real incident.
+ * The only evidence kinds our own deploys, backups and restarts produce.
+ * invariant(security): a pass names an actor and a time, not the event; anything not listed here
+ * (including a new watcher's kind) is never labelled ours, so an attacker who is active during a
+ * pass window is still alerted. Never add a kind that grants access, hides logs, leaks data or
+ * means an attack got through.
  */
-export const OWN_PASS_FORBIDDEN_KINDS: readonly string[] = [
-  'attack-served',
-  'success-after-attack',
-  'probe-succeeded',
-  'credential-attack-succeeded',
-  'injection-shaped-query',
-  'watchers-silenced',
+export const OWN_PASS_ALLOWED_KINDS: readonly string[] = [
+  // A deploy or restart stops, replaces and starts containers.
+  'container-missing',
+  'not-running',
+  'unhealthy',
+  // A backup or migration holds a query open.
+  'long-running-query',
 ];
 
 /** Separator used when several evidence kinds are joined into one `rawEvidence.kind`. */

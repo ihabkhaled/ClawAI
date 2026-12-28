@@ -35,6 +35,7 @@ export type WatchdogPagesTranslation = {
     description: string;
     emptyCheckOverview: string;
     acknowledgedLabel: string;
+    ownWork: string;
     ackFilter: string;
     ackOpen: string;
     ackAcknowledged: string;

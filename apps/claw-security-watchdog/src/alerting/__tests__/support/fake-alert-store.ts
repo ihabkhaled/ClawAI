@@ -28,7 +28,7 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     const document: WatchdogAlertRecordDocument = {
       ...input,
       _id: randomUUID(),
-      status: 'pending',
+      status: input.ownWorkActor === undefined ? 'pending' : 'stored',
       emailSentAt: null,
       digestBatchId: null,
       acknowledged: false,
@@ -61,7 +61,13 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     const reopened = existing.acknowledged;
     const updated: WatchdogAlertRecordDocument = {
       ...existing,
-      ...(reopened ? { status: 'pending' as const, emailSentAt: null, digestBatchId: null } : {}),
+      ...(reopened
+        ? {
+            status: input.ownWorkActor === undefined ? ('pending' as const) : ('stored' as const),
+            emailSentAt: null,
+            digestBatchId: null,
+          }
+        : {}),
       occurrenceCount: (existing.occurrenceCount ?? 1) + 1,
       ...(input.lastSeenAt === undefined ? {} : { lastSeenAt: input.lastSeenAt }),
       ...(input.lastEventId === undefined ? {} : { lastEventId: input.lastEventId }),

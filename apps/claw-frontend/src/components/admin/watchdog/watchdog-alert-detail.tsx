@@ -10,6 +10,7 @@ import { WatchdogAlertTimeline } from '@/components/admin/watchdog/watchdog-aler
 import { WatchdogAlertTriage } from '@/components/admin/watchdog/watchdog-alert-triage';
 import { WatchdogCampaignPaths } from '@/components/admin/watchdog/watchdog-campaign-paths';
 import { WatchdogDetailSection } from '@/components/admin/watchdog/watchdog-detail-section';
+import { WatchdogOwnWorkBadge } from '@/components/admin/watchdog/watchdog-own-work-badge';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
 import type { WatchdogAlertDetailProps } from '@/types/security-watchdog.types';
@@ -48,6 +49,7 @@ export function WatchdogAlertDetail({
           </Button>
         </div>
       ) : null}
+      <WatchdogOwnWorkBadge actor={data?.alert.ownWorkActor ?? alert.ownWorkActor} t={t} />
       {data === null ? null : <WatchdogAlertRequest alert={alert} data={data} t={t} />}
       {source === null ? null : (
         <WatchdogAddressLink address={source} label={t('adminWatchdog.address.profile.open')} />

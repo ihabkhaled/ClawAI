@@ -4,7 +4,11 @@ import {
   RUNTIME_V2_MODEL_TURN_BYTES,
   RUNTIME_V2_TRUNCATION_NOTICE,
 } from '../../constants/runtime-v2-model-events.constants';
-import { buildRuntimeV2ModelEvents } from '../runtime-v2-model-events.utility';
+import {
+  buildRuntimeV2ModelEvents,
+  buildRuntimeV2NarrationEvents,
+  runtimeV2Narration,
+} from '../runtime-v2-model-events.utility';
 
 // The defect these cover reached users as "the agent does nothing".
 //
@@ -119,5 +123,43 @@ describe('buildRuntimeV2ModelEvents', () => {
 
     expect(summary.length).toBe(RUNTIME_V2_MODEL_SUMMARY_CHARACTERS);
     expect(summary.trim().length).toBeGreaterThan(0);
+  });
+});
+
+describe('narration beside a tool request', () => {
+  it('keeps the prose on one line and drops the tool syntax after it', () => {
+    expect(runtimeV2Narration('I will read\nthe README.\n{"kind":"tool"}')).toBe(
+      'I will read the README.',
+    );
+    expect(runtimeV2Narration('Checking.\n```json\n{}\n```')).toBe('Checking.');
+    expect(runtimeV2Narration('<think>hidden</think>')).toBe('');
+  });
+
+  it.each([
+    ['minimax', '<minimax:tool_call> secret'],
+    ['invoke', '<invoke name="run">secret'],
+    ['parameter', '<parameter name="key">secret'],
+    ['function=', '<function=run>secret'],
+    ['tool_use', '<tool_use>secret'],
+    ['toolName=', 'toolName="run" secret'],
+    ['tool-call tag', '</antml.function-call>secret'],
+    ['spaced tag', '< invoke>secret'],
+    ['bracket', '[TOOL_CALLS] secret'],
+    ['harmony', 'to=functions.run secret'],
+  ])('cuts the %s dialect and its arguments', (_dialect, syntax) => {
+    expect(runtimeV2Narration(`Checking. ${syntax}`)).toBe('Checking.');
+  });
+
+  it('is empty for a bare tool request and bounded for a long one', () => {
+    expect(runtimeV2Narration('{"kind":"tool"}')).toBe('');
+    expect(runtimeV2Narration('')).toBe('');
+    expect([...runtimeV2Narration('x'.repeat(900))]).toHaveLength(500);
+  });
+
+  it('opens a turn and summarises it, with no delta to add to the answer', () => {
+    expect(buildRuntimeV2NarrationEvents('turn_1', 'Reading.')).toEqual([
+      { type: 'model.turn.started', payload: { turnId: 'turn_1' } },
+      { type: 'model.summary', payload: { turnId: 'turn_1', summary: 'Reading.' } },
+    ]);
   });
 });
