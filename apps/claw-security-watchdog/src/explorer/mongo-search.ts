@@ -15,8 +15,10 @@ import {
   ALERT_CONTEXT_BAN_CAP,
   ALERT_CONTEXT_COUNT_CAP,
   ALERT_CONTEXT_WINDOW_HOURS,
+  ALERT_TIMELINE_CAP,
   assembleAlertDetail,
   readProbeFamily,
+  toTimelineEntry,
   type AlertDetail,
   type AlertDetailReaderPort,
 } from './alert-detail';
@@ -126,26 +128,58 @@ export class MongoSearchReader
             .sort({ detectedAt: -1 })
             .limit(ALERT_CONTEXT_BAN_CAP)
             .toArray();
-    return assembleAlertDetail(toAlertItem(row), last?.['rawEvidence'], {
-      relatedAlerts:
-        source === null
-          ? 0
-          : await alerts.countDocuments(
-              { source, _id: { $ne: row._id as never }, lastSeenAt: { $gte: since } },
-              counted,
-            ),
-      relatedEvents:
-        source === null
-          ? 0
-          : await events.countDocuments(
-              { source, detectedAt: { $gte: since.toISOString() } },
-              counted,
-            ),
-      bans: bans.map((ban) => ({
-        at: String(ban['detectedAt']),
-        jail: String((ban['rawEvidence'] as { jail?: unknown } | undefined)?.jail ?? ''),
-      })),
-    });
+    // Everything else the watchdog saw from this source, so the admin reads it, not only counts it.
+    const timeline =
+      source === null
+        ? []
+        : (
+            await aggregateEvents<ExplorerEventItem>(
+              buildEventsRowsPipeline(
+                {
+                  q: null,
+                  severity: [],
+                  verdict: [],
+                  outcome: [],
+                  domain: [],
+                  source,
+                  kind: null,
+                  category: null,
+                  from: since.toISOString(),
+                  to: null,
+                  sort: 'detectedAt',
+                  order: 'desc',
+                  page: 1,
+                  pageSize: ALERT_TIMELINE_CAP,
+                },
+                ALERT_TIMELINE_CAP,
+              ),
+            )
+          ).map(toTimelineEntry);
+    return assembleAlertDetail(
+      toAlertItem(row),
+      last?.['rawEvidence'],
+      {
+        relatedAlerts:
+          source === null
+            ? 0
+            : await alerts.countDocuments(
+                { source, _id: { $ne: row._id as never }, lastSeenAt: { $gte: since } },
+                counted,
+              ),
+        relatedEvents:
+          source === null
+            ? 0
+            : await events.countDocuments(
+                { source, detectedAt: { $gte: since.toISOString() } },
+                counted,
+              ),
+        bans: bans.map((ban) => ({
+          at: String(ban['detectedAt']),
+          jail: String((ban['rawEvidence'] as { jail?: unknown } | undefined)?.jail ?? ''),
+        })),
+      },
+      timeline,
+    );
   }
 
   async searchAlerts(query: AlertsQuery): Promise<AlertsResult> {

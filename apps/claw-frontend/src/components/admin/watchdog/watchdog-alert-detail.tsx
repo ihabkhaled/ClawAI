@@ -6,6 +6,7 @@ import { WatchdogAlertAi } from '@/components/admin/watchdog/watchdog-alert-ai';
 import { WatchdogAlertContext } from '@/components/admin/watchdog/watchdog-alert-context';
 import { WatchdogAlertGuidance } from '@/components/admin/watchdog/watchdog-alert-guidance';
 import { WatchdogAlertRequest } from '@/components/admin/watchdog/watchdog-alert-request';
+import { WatchdogAlertTimeline } from '@/components/admin/watchdog/watchdog-alert-timeline';
 import { WatchdogAlertTriage } from '@/components/admin/watchdog/watchdog-alert-triage';
 import { WatchdogCampaignPaths } from '@/components/admin/watchdog/watchdog-campaign-paths';
 import { WatchdogDetailSection } from '@/components/admin/watchdog/watchdog-detail-section';
@@ -56,6 +57,7 @@ export function WatchdogAlertDetail({
         title={t('adminWatchdog.attack.detail.history')}
         fields={getWatchdogAlertHistoryFields(t, alert)}
       />
+      <WatchdogAlertTimeline timeline={data?.timeline} t={t} />
       {data === null || detail === undefined ? null : (
         <>
           <WatchdogAlertContext context={data.context} t={t} />

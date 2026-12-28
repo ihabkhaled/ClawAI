@@ -1,11 +1,24 @@
 import { getDetectorGuidance } from '../catalog/detector-catalog';
 import type { DetectorGuidance } from '../catalog/detector-catalog.types';
 import { redactValue } from './export-redact';
-import type { AlertSearchItem } from './explorer.types';
+import type { AlertSearchItem, ExplorerEventItem } from './explorer.types';
 
 export const ALERT_CONTEXT_WINDOW_HOURS = 24;
 export const ALERT_CONTEXT_COUNT_CAP = 1_000;
 export const ALERT_CONTEXT_BAN_CAP = 5;
+// invariant(security): bounds what one alert detail request reads and returns.
+/** The newest events from the alert's source that the timeline shows. */
+export const ALERT_TIMELINE_CAP = 50;
+
+/** One event the watchdog saw from the alert's source, redacted on the way out. */
+export interface AlertTimelineEntry {
+  at: string;
+  domain: string;
+  severity: string;
+  summary: string;
+  /** The request line or caught query behind it; null when the event carried neither. */
+  line: string | null;
+}
 
 export interface AlertEvidenceView {
   method: string | null;
@@ -52,6 +65,8 @@ export interface AlertDetail {
   query: AlertQueryView | null;
   guidance: DetectorGuidance | null;
   context: AlertContext;
+  /** Events from the alert's source in the window, newest first, capped. */
+  timeline: AlertTimelineEntry[];
 }
 
 export interface AlertDetailReaderPort {
@@ -139,6 +154,20 @@ export function toQueryView(rawEvidence: unknown): AlertQueryView | null {
       };
 }
 
+/** One event of the source's timeline as the admin sees it: redacted again on the way out. */
+export function toTimelineEntry(event: ExplorerEventItem): AlertTimelineEntry {
+  const redacted = asRecord(redactValue(event));
+  const raw = asRecord(redacted['evidence']);
+  const evidence = asRecord(raw['evidence']);
+  return {
+    at: text(redacted['detectedAt']) ?? '',
+    domain: text(redacted['domain']) ?? '',
+    severity: text(redacted['severity']) ?? '',
+    summary: text(redacted['summary']) ?? '',
+    line: text(evidence['line']) ?? text(raw['normalizedQuery']),
+  };
+}
+
 export function readPriorSuccess(
   rawEvidence: unknown,
 ): Pick<AlertContext, 'signedInAt' | 'adminAccessAt'> {
@@ -150,6 +179,7 @@ export function assembleAlertDetail(
   alert: AlertSearchItem,
   rawEvidence: unknown,
   counts: Pick<AlertContext, 'relatedAlerts' | 'relatedEvents' | 'bans'>,
+  timeline: AlertTimelineEntry[] = [],
 ): AlertDetail {
   return {
     alert: redactValue(alert) as AlertSearchItem,
@@ -161,5 +191,6 @@ export function assembleAlertDetail(
       ...counts,
       ...readPriorSuccess(rawEvidence),
     },
+    timeline,
   };
 }

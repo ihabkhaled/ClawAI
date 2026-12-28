@@ -221,3 +221,7 @@ block. Details: ADR-282 update of 2026-12-28.
 ## The query behind a database alert
 
 The alert detail returns `query` (database, statement with literals removed, matched patterns) for alerts whose evidence holds `normalizedQuery`; the admin screen shows it as plain text. It does not prove the statement succeeded.
+
+## The timeline behind an alert
+
+The alert detail returns `timeline`: the newest 50 events from the same source in the 24 h context window, each with time, domain, severity, summary and the request line or caught query, redacted on the way out. It holds what watchers recorded, not every raw log line.

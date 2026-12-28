@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchWatchdogAlertsRoute } from '../../alerting/http/match-route.utility';
-import { assembleAlertDetail, toEvidenceView, toQueryView } from '../alert-detail';
-import type { AlertSearchItem } from '../explorer.types';
+import { assembleAlertDetail, toEvidenceView, toQueryView, toTimelineEntry } from '../alert-detail';
+import type { AlertSearchItem, ExplorerEventItem } from '../explorer.types';
 
 const ID = '0b6f3a1e-1111-4222-8333-444455556666';
 
@@ -126,5 +126,49 @@ describe('the caught database query', () => {
 
   it('is null for an alert that caught no query', () => {
     expect(toQueryView({ evidence: { path: '/x' } })).toBeNull();
+  });
+});
+
+describe('the source timeline entry', () => {
+  const event = {
+    id: 'e1',
+    detectedAt: '2026-12-10T02:21:00.000Z',
+    domain: 'edge',
+    source: '192.0.2.7',
+    kind: 'attack-signature',
+    severity: 'high',
+    rawSeverity: 'high',
+    verdict: 'attack',
+    outcome: 'refused-at-edge',
+    summary: 'Path-traversal attempt refused at the edge',
+    evidence: { evidence: { line: 'GET /@fs/etc/passwd HTTP/1.1' } },
+  } as unknown as ExplorerEventItem;
+
+  it('passes the time, domain, severity and summary through', () => {
+    expect(toTimelineEntry(event)).toEqual({
+      at: '2026-12-10T02:21:00.000Z',
+      domain: 'edge',
+      severity: 'high',
+      summary: 'Path-traversal attempt refused at the edge',
+      line: 'GET /@fs/etc/passwd HTTP/1.1',
+    });
+  });
+
+  it('falls back to the caught query, then to null, for the line', () => {
+    const queryOnly = {
+      ...event,
+      evidence: { normalizedQuery: 'SELECT 1' },
+    } as unknown as ExplorerEventItem;
+    expect(toTimelineEntry(queryOnly).line).toBe('SELECT 1');
+    const none = { ...event, evidence: {} } as unknown as ExplorerEventItem;
+    expect(toTimelineEntry(none).line).toBeNull();
+  });
+
+  it('redacts a secret an old event stored', () => {
+    const leaky = {
+      ...event,
+      evidence: { evidence: { line: 'GET /x?token=abc123secretvalue' } },
+    } as unknown as ExplorerEventItem;
+    expect(JSON.stringify(toTimelineEntry(leaky))).not.toContain('abc123secretvalue');
   });
 });

@@ -181,3 +181,7 @@ further back.
 ## Admin watchdog: the caught query
 
 The alert detail shows a "Caught database query" section (database, matched patterns, statement as plain text) when the API returns `query`; other alerts show nothing new.
+
+## Admin watchdog: the source timeline
+
+The alert detail lists everything the watchdog saw from the alert's source, oldest first, as plain text.

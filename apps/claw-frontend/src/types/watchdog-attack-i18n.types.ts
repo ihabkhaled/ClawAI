@@ -49,6 +49,7 @@ export type WatchdogAttackTranslation = {
     logLine: string;
     query: string;
     database: string;
+    timeline: string;
     scanner: string;
     host: string;
     upstream: string;

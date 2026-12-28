@@ -33,6 +33,15 @@ export type WatchdogAlertQuery = {
   matchedPatterns: string[];
 };
 
+/** One event from the alert's source. Every text field was typed by the attacker: plain text only. */
+export type WatchdogAlertTimelineEntry = {
+  at: string;
+  domain: string;
+  severity: string;
+  summary: string;
+  line: string | null;
+};
+
 /** Written by the service, in English. */
 export type WatchdogAlertGuidance = {
   title: string;
@@ -61,6 +70,8 @@ export type WatchdogAlertDetailData = {
   query?: WatchdogAlertQuery | null;
   guidance: WatchdogAlertGuidance | null;
   context: WatchdogAlertContext | null;
+  /** Events from the alert's source, newest first; absent for a service that does not send them. */
+  timeline?: WatchdogAlertTimelineEntry[];
 };
 
 export type WatchdogAlertDetailController = {
@@ -120,6 +131,11 @@ export type WatchdogAlertRequestProps = {
 
 export type WatchdogAlertContextProps = {
   context: WatchdogAlertContext | null;
+  t: TranslateFunction;
+};
+
+export type WatchdogAlertTimelineProps = {
+  timeline: readonly WatchdogAlertTimelineEntry[] | null | undefined;
   t: TranslateFunction;
 };
 
