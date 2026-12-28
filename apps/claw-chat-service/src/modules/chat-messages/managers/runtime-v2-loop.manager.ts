@@ -1067,7 +1067,7 @@ export class RuntimeV2LoopManager {
         ? call(undefined)
         : this.runStop.guard(binding, call));
       void this.publishUsage(binding, response, routingMode);
-      await this.reportSettledCost(binding, response);
+      await this.reportUsage(binding, response);
       await this.recordStep(binding, response);
       return response;
     } catch (error: unknown) {
@@ -1105,28 +1105,35 @@ export class RuntimeV2LoopManager {
   }
 
   /**
-   * Tells the client what one paid model call cost - for a PAYG user only (F108).
+   * Tells the client what one paid model call used, and for a PAYG user what it
+   * cost (F108). The panel counts a run's tokens live from these events.
    *
    * `settledCostMicroUsd` is on the response only when auth-service named the
-   * user PAYG, so for everyone else this returns before touching the store and
-   * the journal is exactly what it was. It runs after the money has moved and
-   * the answer exists, so it can never fail the turn: a store hiccup is logged
-   * (the run id only, never an amount) and the turn carries on. Every paid call
-   * of a run goes through here - the turn AND each repair turn - so the
+   * user PAYG, so nobody else is ever told a cost. It runs after the money has
+   * moved and the answer exists, so it can never fail the turn: a store hiccup is
+   * logged (the run id only, never an amount) and the turn carries on. Every paid
+   * call of a run goes through here - the turn AND each repair turn - so the
    * client's total is the run's whole bill rather than its first call.
    */
-  private async reportSettledCost(
+  private async reportUsage(
     binding: RuntimeV2BoundInput,
     response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
   ): Promise<void> {
+    const { inputTokens, outputTokens, cachedPromptTokens: cachedInputTokens } = response;
     const costMicros = response.settledCostMicroUsd;
-    if (costMicros === undefined || binding.claimId === undefined) return;
+    const nothingToTell = [costMicros, inputTokens, outputTokens].every(
+      (value) => value === undefined,
+    );
+    if (nothingToTell || binding.claimId === undefined) return;
     try {
       await this.store.appendUsage({
         ...binding,
         claimId: binding.claimId,
         idempotencyKey: createRuntimeV2Identity('usage'),
-        costMicros,
+        ...(costMicros === undefined ? {} : { costMicros }),
+        ...(inputTokens === undefined ? {} : { inputTokens }),
+        ...(outputTokens === undefined ? {} : { outputTokens }),
+        ...(cachedInputTokens === undefined ? {} : { cachedInputTokens }),
       });
     } catch (error: unknown) {
       this.logger.warn(

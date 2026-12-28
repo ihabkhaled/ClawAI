@@ -103,6 +103,20 @@ describe('RuntimeV2LoopManager usage events (F108)', () => {
     expect(response).toEqual({ content: 'hi' });
   });
 
+  it('publishes the tokens of a call with no cost, so every user sees a live count', async () => {
+    const callProvider = vi.fn().mockResolvedValue({
+      content: 'hi',
+      inputTokens: 900,
+      outputTokens: 30,
+      cachedPromptTokens: 800,
+    });
+    await build(callProvider, appendUsage).callRuntimeProvider(binding, {}, 'MANUAL_MODEL');
+    expect(appendUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ inputTokens: 900, outputTokens: 30, cachedInputTokens: 800 }),
+    );
+    expect(appendUsage.mock.calls[0]?.[0]).not.toHaveProperty('costMicros');
+  });
+
   it('publishes nothing when the binding has no claim to write under', async () => {
     const callProvider = vi.fn().mockResolvedValue({ content: 'hi', settledCostMicroUsd: 5 });
     const { claimId, ...unclaimed } = binding;

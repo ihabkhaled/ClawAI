@@ -194,6 +194,8 @@ describe('AccessControlService', () => {
       [costClassKey('OPENAI', 'gpt-5.4-mini'), ModelCostClass.STANDARD],
       [costClassKey('GROK', 'grok-4.7'), ModelCostClass.PREMIUM],
       [costClassKey('GROK', 'unpriced'), null],
+      // The connector's published price: what the picker shows, while the gate keeps the OLLAMA class.
+      [costClassKey('OLLAMA_CLOUD', 'kimi-k3'), ModelCostClass.PREMIUM],
     ]);
 
     it('a Free plan allows its classes and refuses the dearer and the unpriced', async () => {
@@ -310,7 +312,7 @@ describe('AccessControlService', () => {
 
       expect(result.every((entry) => entry.allowed && entry.coveredByAllowance)).toBe(true);
       expect(result.map((entry) => entry.costClass)).toEqual([
-        ModelCostClass.FREE,
+        ModelCostClass.PREMIUM,
         ModelCostClass.STANDARD,
         ModelCostClass.PREMIUM,
         undefined,
@@ -339,7 +341,7 @@ describe('AccessControlService', () => {
       const result = await service.listModelAccess('u1', models);
 
       expect(result).toEqual([
-        { ...models[0], allowed: true, costClass: 'FREE', coveredByAllowance: true },
+        { ...models[0], allowed: true, costClass: 'PREMIUM', coveredByAllowance: true },
         { ...models[1], allowed: true, costClass: 'STANDARD', coveredByAllowance: true },
         { ...models[2], allowed: false, costClass: 'PREMIUM', coveredByAllowance: false },
         { ...models[3], allowed: false, coveredByAllowance: false },

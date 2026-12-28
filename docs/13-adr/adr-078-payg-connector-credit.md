@@ -393,6 +393,10 @@ unrecognised mode, or a malformed body can only ever remove the disclosure. chat
 copies the field anywhere but the `run.usage` event, and that event carries `costMicros` and
 nothing else: no provider, model, rate, ceiling or margin.
 
+**Amended 2026-12-28.** `run.usage` is now written for every user and also carries the call's token counts
+(`turnInputTokens`, `turnOutputTokens`, `turnCachedInputTokens`) for the live count in the agent panel.
+`costMicros` is still present for PAYG only, and no provider, model, rate, ceiling or margin is added.
+
 **Disclosure analysis.** See
 [billing-threat-model.md, "Settled cost in runtime events (F108)"](../03-architecture/billing-threat-model.md).
 In short: a PAYG user is charged that number, so showing it adds nothing they do not pay; a

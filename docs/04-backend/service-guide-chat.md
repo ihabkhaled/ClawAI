@@ -1476,6 +1476,13 @@ prepared (no further call follows it). Since 2026-11-30 ollama-service and llama
 call when chat closes its request.
 
 Spec: `__tests__/runtime-v2-stop.chokepoint.spec.ts` (two replicas, a real journal store and a real HTTP provider).
+
+**Live token count (`run.usage`, 2026-12-28).** After every paid model call of a run (turn and repair turn) the
+journal gets one `run.usage` event. Payload, numbers only: `turnInputTokens`, `turnOutputTokens`,
+`turnCachedInputTokens` (part of the input, when the provider reports it), for every user; `costMicros`, for a
+PAYG user only (F108). The counts are per call, so a client sums them. They are deliberately not named
+`inputTokens` / `outputTokens`: released coding agents add those to a sub-agent's spend and fail the task once it
+passes its token budget. A call with neither a count nor a cost publishes nothing.
 Live: `scripts/qa/live-shared-meter-m3.mjs` (a real wallet hold, a Stop race, the headless agent, two replicas).
 
 ### What an agent run start can carry (ADR-328, 2026-12-24)
@@ -1942,6 +1949,7 @@ Every chat surface reaches research-service through one client, `utilities/resea
 
 - `POST /chat-messages/model-access` entries: `{ provider, model, allowed, costClass?, coveredByAllowance? }` (`types/access-control.types.ts`). `costClass` is the band only (rule 37). `coveredByAllowance` is `allowed` minus models above the free plan's ADR-162 price limit: when the plan has one, chat-service asks routing's internal `POST /internal/router-models/costs/classes` with `freeModelPriceCap` and gets a yes/no per model (`aboveFreeCap`, never the rate; an outage marks nothing dear). The send path stays the gate.
 - `listModelAccess` always fetches the bands (one cached batched call to routing's `POST /internal/router-models/costs/classes`). A failed lookup leaves the fields absent. Never put a rate in this response.
+- **Ollama connector band (2026-12-28).** The connector `OLLAMA` is hosted and its published prices are listed under `OLLAMA_CLOUD`; routing's `OLLAMA` rows are the free local runtime, so the picker showed `FREE` for a priced cloud model. The shown `costClass` now comes from the `OLLAMA_CLOUD` list (`utilities/model-cost-band.utility.ts`); a connector model that list does not name carries no band. `local-ollama` still shows `FREE`. Display only: `allowed`, `coveredByAllowance` and the send gate read the same class as before.
 
 ## Turn intent (ADR-218, 2026-11-22)
 

@@ -681,7 +681,7 @@ export class RuntimeV2Store {
   }
 
   /**
-   * Publishes what one paid model call cost, as a single `run.usage` event.
+   * Publishes what one paid model call used and cost, as a single `run.usage` event.
    *
    * Rides the same script as `appendModelOutput` (an active run and the current
    * claim are required, the sequence is allocated inside it), so a usage event
@@ -689,7 +689,7 @@ export class RuntimeV2Store {
    * nothing and reports the run's own state rather than failing the caller.
    */
   async appendUsage(input: RuntimeV2UsageInput): Promise<RuntimeV2MutationAck | null> {
-    const draft = buildRuntimeV2UsageEvent(input.costMicros);
+    const draft = buildRuntimeV2UsageEvent(input);
     if (draft === null) {
       return null;
     }

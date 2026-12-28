@@ -57,6 +57,7 @@ import {
   HIGHLIGHT_PICK_NOT_VISION_CODE,
 } from '../constants/internal-generate.constants';
 import { costClassKey } from '../utilities/model-cost-class-key.utility';
+import { ollamaCloudPricePairs, shownCostClass } from '../utilities/model-cost-band.utility';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from './model-authorization-metrics.service';
 import { AppConfig } from '../../../app/config/app.config';
@@ -1106,7 +1107,8 @@ export class AccessControlService {
     const notInstalled = await this.notInstalledLocalPicks(models);
     // Always asked: the picker shows the cost band on every plan. One cached, batched call that
     // never throws; an unanswered model simply carries no band.
-    const classes = await this.exposure.getCostClasses(priced).catch(() => {
+    const asked = [...priced, ...ollamaCloudPricePairs(models)];
+    const classes = await this.exposure.getCostClasses(asked).catch(() => {
       this.logger.warn('listModelAccess: cost classes unavailable, entries carry no band');
       return new Map<string, ModelCostClass | null>();
     });
@@ -1126,11 +1128,12 @@ export class AccessControlService {
       const allowed =
         !notInstalled.has(costClassKey(provider, model)) &&
         this.isPrimaryModelAllowed(ent, provider, model, costClass);
+      const shown = shownCostClass(provider, model, costClass, classes);
       return {
         provider,
         model,
         allowed,
-        ...(costClass ? { costClass } : {}),
+        ...(shown ? { costClass: shown } : {}),
         // Allowed on the plan (or admin) means included, so no credit is spent; a refused model
         // is never "covered". On a plan with a price limit (ADR-162) a model above it is allowed
         // but not covered: its request would draw credit instead of the free allowance.

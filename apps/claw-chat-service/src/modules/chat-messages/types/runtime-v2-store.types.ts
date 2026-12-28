@@ -127,14 +127,17 @@ export interface RuntimeV2ModelOutputInput extends RuntimeV2BoundInput {
 }
 
 /**
- * One settled model-call cost, as a `run.usage` journal event (F108).
+ * One model call's tokens and settled cost, as a `run.usage` journal event (F108).
  *
  * Only ever built for a PAYG user; see `paygDisclosableCost`.
  */
 export interface RuntimeV2UsageInput extends RuntimeV2BoundInput {
   readonly claimId: string;
   readonly idempotencyKey: string;
-  readonly costMicros: number;
+  readonly costMicros?: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly cachedInputTokens?: number;
 }
 
 export interface RuntimeV2DispatchInput extends RuntimeV2BoundInput {
