@@ -29,7 +29,7 @@
     "@nestjs/core": "^12.7.6",
     "@nestjs/platform-express": "^12.7.6",
     "@nestjs/throttler": "^6.8.0",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
     "nestjs-pino": "^5.3.2",
