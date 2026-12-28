@@ -272,8 +272,9 @@ model BannedDeviceMark {
   reasonCode   String    @map("reason_code") @db.VarChar(40)
   createdAt    DateTime  @default(now()) @map("created_at")
   liftedAt     DateTime? @map("lifted_at")
+  expiresAt    DateTime? @map("expires_at")
 
-  @@unique([hashKind, hashValue, sourceUserId])
+  @@unique([hashKind, hashValue, sourceUserId, reasonCode], map: "banned_device_marks_identity_reason_key")
   @@index([hashValue])
   @@index([sourceUserId])
   @@map("banned_device_marks")

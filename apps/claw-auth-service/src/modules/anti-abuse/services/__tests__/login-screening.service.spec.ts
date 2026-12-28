@@ -34,6 +34,7 @@ describe('LoginScreeningService', () => {
   let deviceTrust: { hash: Mock; record: Mock };
   let record: Mock;
   let isMarked: Mock;
+  let isAttackBlocked: Mock;
   let abuseRecord: Mock;
   let service: LoginScreeningService;
 
@@ -43,7 +44,7 @@ describe('LoginScreeningService', () => {
       counters as unknown as AntiAbuseCounterRepository,
       deviceTrust as unknown as DeviceTrustService,
       { record } as unknown as SecurityEventService,
-      { isMarked } as unknown as BannedDeviceService,
+      { isMarked, isAttackBlocked } as unknown as BannedDeviceService,
       { record: abuseRecord } as unknown as AbuseSignalService,
       settings,
     );
@@ -64,12 +65,20 @@ describe('LoginScreeningService', () => {
     deviceTrust = { hash: vi.fn().mockReturnValue(HASHED), record: vi.fn() };
     record = vi.fn();
     isMarked = vi.fn().mockResolvedValue(false);
+    isAttackBlocked = vi.fn().mockResolvedValue(false);
     abuseRecord = vi.fn().mockResolvedValue(undefined);
     service = build(await createLoadedSettingsReader());
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('refuses a device inside an attack block before anything else', async () => {
+    isAttackBlocked.mockResolvedValue(true);
+    await expect(service.assertAllowed(EMAIL, {}, ORIGIN)).rejects.toMatchObject({ status: 403 });
+    expect(isAttackBlocked).toHaveBeenCalledWith(HASHED);
+    expect(evaluate).not.toHaveBeenCalled();
   });
 
   it('asks for nothing below 5 failures', async () => {

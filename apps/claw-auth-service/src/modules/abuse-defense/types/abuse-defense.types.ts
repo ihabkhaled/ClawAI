@@ -116,10 +116,12 @@ export type AdminAbuseView = {
   tokenReuseEvents: number;
 };
 
-/** One device hash to mark as belonging to a permanently banned account. */
+/** One device hash to mark, either for a lifetime ban or for an attack block. */
 export type DeviceMarkInput = {
   kind: BannedDeviceHashKind;
   value: string;
   sourceUserId: string;
   reason: DeviceMarkReason;
+  /** When the mark stops refusing sign-in and sign-up. Absent/null: no expiry (lifetime ban). */
+  expiresAt?: Date;
 };

@@ -12,7 +12,7 @@ import { SecurityEventAction } from '../enums/security-event-action.enum';
 import { AntiAbuseCounterRepository } from '../repositories/anti-abuse-counter.repository';
 import type { HashedDevice, LoginScreeningInput, ScreeningOrigin } from '../types/device.types';
 import { loginFailureEmailKey, loginFailureIpKey } from '../utilities/anti-abuse-key.utility';
-import { botCheckRefusal } from '../utilities/anti-abuse-refusal.utility';
+import { bannedDeviceRefusal, botCheckRefusal } from '../utilities/anti-abuse-refusal.utility';
 import { BotCheckService } from './bot-check.service';
 import { DeviceTrustService } from './device-trust.service';
 import { SecurityEventService } from './security-event.service';
@@ -43,12 +43,20 @@ export class LoginScreeningService {
     private readonly settings: CachedSettingsReader,
   ) {}
 
-  /** Throws BOT_CHECK_REQUIRED / BOT_CHECK_FAILED when checks are due and missing or wrong. */
+  /**
+   * Throws BOT_CHECK_REQUIRED / BOT_CHECK_FAILED when checks are due and missing or wrong, and
+   * SIGNUP_UNAVAILABLE when this device is inside an attack block, before any password check.
+   * A device marked by a lifetime ban is not refused here: it only flags existing accounts.
+   */
   async assertAllowed(
     email: string,
     input: LoginScreeningInput,
     origin: ScreeningOrigin,
   ): Promise<void> {
+    if (await this.bannedDevices.isAttackBlocked(this.deviceTrust.hash(input.device))) {
+      this.logger.warn('assertAllowed: sign-in refused ATTACK_BLOCK');
+      throw bannedDeviceRefusal();
+    }
     if (!(await this.checksRequired(email, origin.ip))) {
       return;
     }

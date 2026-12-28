@@ -371,3 +371,13 @@ Rollback: an older auth image ignores the table.
 
 Migration `20261225070000_price_change_notice_attempted_at` (additive) adds `attempted_at`, the time of the last
 claimed try. Retry spacing and the age of a stuck row are measured from it.
+
+## `banned_device_marks`: `expires_at` and the `ATTACK_BLOCK` reason (2026-12-28)
+
+A nullable `expires_at` column is added to `banned_device_marks`, plus a new value in the reason set: `ATTACK_BLOCK`.
+A mark with `expires_at` in the past is spent and no longer refuses anything; `NULL` keeps the old meaning, a mark
+that never expires. The new reason refuses sign-in (before the password check) and sign-up while unexpired, with the
+same generic refusal as a lifetime ban; lifetime-ban marks still only flag existing accounts, never refuse sign-in.
+Unbanning the source account lifts its marks (`lifted_at`), as before. The unique key now includes `reason_code`,
+so an attack block and a lifetime ban of one device are separate rows and neither overwrites the other. Nothing writes `ATTACK_BLOCK` yet — the watchdog caller
+is the next change. The migration adds a column and swaps the unique index; an older auth image ignores the column and the reason value.

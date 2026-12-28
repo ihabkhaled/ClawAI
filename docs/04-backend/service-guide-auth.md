@@ -1848,3 +1848,14 @@ settled and released like every fixed price. It holds only past the plan's month
 - model `unpriced-search` (`RESEARCH_UNPRICED_MODEL`): refused past the limit, unheld under it.
 
 auth-service must be live before research-service sends this surface: an older one refuses the value.
+
+## Expiring attack marks (`ATTACK_BLOCK`, 2026-12-28)
+
+`banned_device_marks` now carries a nullable `expires_at` and a new reason, `ATTACK_BLOCK`. A device with an
+unexpired `ATTACK_BLOCK` mark is refused sign-in **before the password check** and refused sign-up; the refusal is
+the same generic one as before, so it names no device and gives no reason. Lifetime-ban marks behave as they did:
+they refuse sign-up and only flag existing accounts. Unbanning the source account lifts the marks.
+
+Nothing creates `ATTACK_BLOCK` marks yet — the watchdog caller is the next change. Known limits: a script or a
+faked browser sends no matching signature, so it can go unmarked; identical devices can share a fingerprint, so a
+mark can catch an innocent device alongside the abuser.

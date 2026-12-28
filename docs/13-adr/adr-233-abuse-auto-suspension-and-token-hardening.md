@@ -244,3 +244,11 @@ reachable by API only.
   (`ADMIN_USERS_MANAGE`). Read-only; lifting stays the unban action.
 - **`SIGNUP_UNAVAILABLE` has its own translated sign-up message** (13 locales) that gives no reason, names no device and
   promises no retry (rules/43).
+
+## 2026-12-28 — expiring device marks, and the `ATTACK_BLOCK` reason
+
+`banned_device_marks` gains a nullable `expires_at` and a new reason `ATTACK_BLOCK`. A device holding an unexpired
+`ATTACK_BLOCK` mark is refused sign-in before the password is checked and refused sign-up, with the same generic
+refusal as before. Lifetime-ban marks are unchanged: they refuse sign-up and only flag existing accounts. Unbanning
+the source account lifts the marks. Nothing creates `ATTACK_BLOCK` marks yet; the watchdog caller is the next change.
+Limits: a script or a faked browser sends no matching signature, and identical devices can share a fingerprint.

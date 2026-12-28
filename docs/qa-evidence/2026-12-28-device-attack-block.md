@@ -37,3 +37,4 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - L03, L05, L06, L08: with the watchdog caller, the next change.
 - L13: not planned.
 - L15: lead reads the checks after the push.
+- The first commit (e26b71f0e) held only the migration and this record; the code is in the commit after it.

@@ -114,18 +114,36 @@ describe('BannedDeviceRepository', () => {
           hashValue: 'fp-1',
           sourceUserId: 'user-9',
           reasonCode: 'ADMIN_LIFETIME_BAN',
+          expiresAt: null,
         },
       ],
       skipDuplicates: true,
     });
     expect(updateMany).toHaveBeenCalledWith({
       where: {
-        liftedAt: { not: null },
-        OR: [{ hashKind: 'FINGERPRINT', hashValue: 'fp-1', sourceUserId: 'user-9' }],
+        hashKind: 'FINGERPRINT',
+        hashValue: 'fp-1',
+        sourceUserId: 'user-9',
+        reasonCode: 'ADMIN_LIFETIME_BAN',
+        OR: [{ liftedAt: { not: null } }, { expiresAt: { not: null } }],
       },
-      data: { liftedAt: null },
+      data: { liftedAt: null, expiresAt: null },
     });
     expect(transaction).toHaveBeenCalledWith(['create-op', 'reactivate-op']);
+  });
+
+  it('counts attack blocks only, and never an expired one', async () => {
+    const count = vi.fn().mockResolvedValue(1);
+    const repository = new BannedDeviceRepository({
+      bannedDeviceMark: { count },
+    } as unknown as PrismaService);
+    await repository.countActiveAttackBlocks({ fingerprintHash: 'fp', deviceIdHash: 'did' });
+    expect(count.mock.calls[0]?.[0]).toMatchObject({
+      where: {
+        reasonCode: 'ATTACK_BLOCK',
+        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] }],
+      },
+    });
   });
 
   it('writes nothing for an empty list', async () => {
@@ -145,6 +163,7 @@ describe('BannedDeviceRepository', () => {
     expect(count).toHaveBeenCalledWith({
       where: {
         liftedAt: null,
+        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] }],
         OR: [
           { hashKind: 'FINGERPRINT', hashValue: 'fp' },
           { hashKind: 'DEVICE_ID', hashValue: 'did' },

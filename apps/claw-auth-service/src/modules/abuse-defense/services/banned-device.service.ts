@@ -92,4 +92,13 @@ export class BannedDeviceService {
   async isMarked(device: HashedDevice | null, exceptUserId?: string): Promise<boolean> {
     return device !== null && (await this.marks.countActiveFor(device, exceptUserId)) > 0;
   }
+
+  /**
+   * Whether this device carried out an attack and is still inside its block. Such a device is
+   * refused sign-in and sign-up until the mark expires; a lifetime ban is not this (it only flags
+   * existing accounts). A device-less request cannot be matched and is never blocked.
+   */
+  async isAttackBlocked(device: HashedDevice | null): Promise<boolean> {
+    return device !== null && (await this.marks.countActiveAttackBlocks(device)) > 0;
+  }
 }
