@@ -74,6 +74,8 @@ briefly down. The queue is bounded; an overflow is dropped, counted and reported
 Shipped watcher domains: `log`, `network`, `nginx`, `container`, `mcp`, `db-postgres`,
 `db-redis-mongo`, `cert-vuln`, `fail2ban`, `host`.
 
+`db-postgres` does not run the injection rules on our own backup: a `pg_dump` session on the database's local socket (`client_port = -1`). The name alone is not enough, because a network client may set it; an injection that arrives through a service connects over TCP.
+
 Cross-cutting jobs that are **not** per-domain watchers, started directly by `src/main.ts`
 alongside the watcher loop:
 

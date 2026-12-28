@@ -791,7 +791,7 @@ Hostile activity with no sign that it worked.
 - Watcher: db-postgres
 - Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
 - What it means: A running query has a shape used in SQL injection, such as an always-true condition, an added second statement or a look into system tables.
-- Common false alarms: Migration tools, database admin tools and monitoring queries that read system tables.
+- Common false alarms: Migration tools, database admin tools and monitoring queries that read system tables. Our own backup (pg_dump on the database local socket) is already excluded.
 - What to check: Read the query shape in the alert and find which service runs such a query.
 - When to act: When no part of your code writes that query.
 

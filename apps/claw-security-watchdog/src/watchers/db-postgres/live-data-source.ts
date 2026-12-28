@@ -20,7 +20,7 @@ const SQL_CONNECTIONS = `SELECT datname, count(*)::text AS n FROM pg_stat_activi
 
 const SQL_ACTIVITY = `SELECT pid::text AS pid, usename, datname, state,
   (extract(epoch FROM (now() - query_start)) * 1000)::bigint::text AS duration_ms,
-  query_start::text AS query_start, query
+  query_start::text AS query_start, query, application_name, client_port::text AS client_port
   FROM pg_stat_activity
   WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
     AND usename IS DISTINCT FROM current_user AND query <> '' AND query_start IS NOT NULL`;
@@ -58,6 +58,14 @@ function parsePgArray(value: string | null): string[] {
     .split(',')
     .map((part) => part.replace(/^"|"$/g, ''))
     .filter((part) => part !== '');
+}
+
+/**
+ * The name alone is free text a client may set; the local socket is not reachable over the
+ * network, so an injection coming through a service can never have both.
+ */
+function isOwnBackup(row: PgRow): boolean {
+  return row['application_name'] === 'pg_dump' && row['client_port'] === '-1';
 }
 
 function toRole(row: PgRow): PgRoleInfo {
@@ -153,6 +161,7 @@ export class PostgresLiveDataSource implements PostgresMetadataDataSource {
           normalizedQuery,
           durationMs: Number.parseInt(row['duration_ms'] ?? '0', 10),
           columnsTouched: identifiersIn(normalizedQuery),
+          ownBackup: isOwnBackup(row),
         });
       }
       state.seenQueries = current;

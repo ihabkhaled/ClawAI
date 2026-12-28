@@ -91,7 +91,7 @@ export const DATABASE_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>> 
     meaning:
       'A running query has a shape used in SQL injection, such as an always-true condition, an added second statement or a look into system tables.',
     falsePositives:
-      'Migration tools, database admin tools and monitoring queries that read system tables.',
+      'Migration tools, database admin tools and monitoring queries that read system tables. Our own backup (pg_dump on the database local socket) is already excluded.',
     check: 'Read the query shape in the alert and find which service runs such a query.',
     escalate: 'When no part of your code writes that query.',
   },

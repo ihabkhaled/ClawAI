@@ -257,6 +257,9 @@ export class DbPostgresWatcher {
   }
 
   private checkInjectionShapedQuery(event: PgQueryEvent): void {
+    if (event.ownBackup === true) {
+      return;
+    }
     const matches = matchInjectionShapedQuery(event.normalizedQuery);
     if (matches.length === 0) {
       return;

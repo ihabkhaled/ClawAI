@@ -44,6 +44,8 @@ export interface PgQueryEvent {
   durationMs?: number;
   tablesTouched?: string[];
   columnsTouched?: string[];
+  /** Our own backup: `pg_dump` run inside the database container, over its local socket. */
+  ownBackup?: boolean;
 }
 
 /**
