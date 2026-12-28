@@ -14,6 +14,7 @@ import { getWatchdogOutcomePill } from '@/utilities/watchdog-attack-outcome.util
 export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestProps): ReactElement {
   const { evidence } = data;
   const outcome = data.alert.outcome ?? alert.outcome ?? null;
+  const kind = data.alert.kind ?? alert.kind ?? null;
   const meaningKey = outcome === null ? null : getWatchdogOutcomePill(outcome).meaningKey;
   return (
     <>
@@ -37,7 +38,7 @@ export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestPro
           <p className="text-muted-foreground">{t('adminWatchdog.attack.detail.noOutcome')}</p>
         ) : (
           <div className="flex flex-col items-start gap-1">
-            <WatchdogOutcomePill outcome={outcome} t={t} />
+            <WatchdogOutcomePill outcome={outcome} kind={kind} t={t} />
             {meaningKey === null ? null : <p>{t(meaningKey)}</p>}
           </div>
         )}

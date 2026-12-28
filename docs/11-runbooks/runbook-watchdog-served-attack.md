@@ -6,6 +6,21 @@ Who reads it: the operator with SSH access to the production server.
 
 Not sure it was really served? Start with the [alert triage runbook](runbook-watchdog-alert-triage.md).
 
+## First: read the result on the badge
+
+Since 2026-12-28 every attack badge starts with a result. Do this before anything else.
+
+| Result               | What it means                                                                                                                                                         | What to do                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Attack succeeded** | A success kind fired (`attack-served`, `probe-succeeded`, `credential-attack-succeeded`, `secret-leaked`, ...). The server answered, and the kind says it got through | Treat it as a real incident: work through this runbook from step 1                                                                                                                  |
+| **Attack failed**    | No content was returned (refused at the edge, rate limited, refused, not found, redirected)                                                                           | Nothing leaked. Check the path is still refused (step 5, item 2 only if the same hole may exist) and acknowledge the alert. If the same address keeps coming back, it is a campaign |
+| **Cannot prove**     | Content was returned (`served`, shown as "Answered with content"), the server answered with an error, or the answer is `unknown`                                      | Assume the worst until you know: this runbook applies. Step 3 decides whether anything real was returned; if you cannot prove it, assume the real file was returned                 |
+
+`Cannot prove` is not `low risk`. A search box that answers `200` for attack text gives `Cannot prove` too, so confirm with
+step 3 rather than skipping it. Why the three results exist:
+[ADR-278](../13-adr/adr-278-watchdog-attack-outcome-and-grouping.md) and the
+[2026-12-28 change](../changes/2026-12-28-watchdog-attack-result.md).
+
 All commands run on the production host, in `/srv/clawai` (not the old `~/ClawAI` clone). Docker needs `sudo`.
 `192.0.2.7` and `<path>` stand for the real address and path from your alert. Never paste a secret into a ticket, a chat or
 this repository.

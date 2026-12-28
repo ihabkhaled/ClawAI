@@ -42,7 +42,7 @@ export function WatchdogAddressHistory({ data, t }: WatchdogAddressProfileProps)
                     {formatDateTimeSafe(entry.detectedAt)}
                   </time>
                   <span className="min-w-0 break-words">{getWatchdogKindTitle(t, entry.kind)}</span>
-                  <WatchdogOutcomePill outcome={entry.outcome} t={t} />
+                  <WatchdogOutcomePill outcome={entry.outcome} kind={entry.kind} t={t} />
                 </div>
                 <p dir="auto" className="min-w-0 break-all">
                   {entry.summary}

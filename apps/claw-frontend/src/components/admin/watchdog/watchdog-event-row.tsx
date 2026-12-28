@@ -41,7 +41,7 @@ export function WatchdogEventRow({
         <td className={cell} data-label={t('adminWatchdog.pages.facet.verdict')}>
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             <WatchdogVerdictPill verdict={event.verdict} t={t} />
-            <WatchdogOutcomePill outcome={event.outcome} t={t} />
+            <WatchdogOutcomePill outcome={event.outcome} kind={event.kind} t={t} />
           </div>
         </td>
         <td className={cell} data-label={t('adminWatchdog.explorer.col.domain')}>

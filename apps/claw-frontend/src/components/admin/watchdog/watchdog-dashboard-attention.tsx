@@ -44,7 +44,7 @@ export function WatchdogDashboardAttention({
                   </p>
                   <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
                     <span className="break-words">{getWatchdogKindTitle(t, item.kind)}</span>
-                    <WatchdogOutcomePill outcome={item.outcome} t={t} />
+                    <WatchdogOutcomePill outcome={item.outcome} kind={item.kind} t={t} />
                     {item.source !== null && (
                       <WatchdogDashboardAddress source={item.source} t={t} />
                     )}

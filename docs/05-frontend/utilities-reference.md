@@ -365,3 +365,6 @@ conversation cannot answer. The copy is in `narration-translations.ts` (13 local
 ### Research governance: depth page bound (2026-12-18)
 
 `RESEARCH_LEVEL_PAGES_MAX` is 30, the registry bound of `research.depth.pages5` that the research service now uses for its save route, so the built-in depth table (depth 5 reads 22 pages) saves unchanged. The page mirrors the service, which enforces it.
+
+`watchdog-attack-outcome.utility.ts` also derives the attack result (`getWatchdogAttackResult`): succeeded from the event kind,
+failed when no content came back, otherwise cannot prove. The badge is `WatchdogResultPill`.

@@ -24,7 +24,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Attack requests',
       refusedAtEdge: 'Refused at the edge',
       reachedApp: 'Reached the application',
-      served: 'Served',
+      served: 'Answered with content',
       share: '({percent}% of attack requests)',
     },
     attackers: {
@@ -102,7 +102,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'طلبات الهجوم',
       refusedAtEdge: 'رُفضت عند الحافة',
       reachedApp: 'وصلت إلى التطبيق',
-      served: 'تمت تلبيتها',
+      served: 'رُدّ بمحتوى',
       share: '({percent}% من طلبات الهجوم)',
     },
     attackers: {
@@ -181,7 +181,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Requêtes d’attaque',
       refusedAtEdge: 'Refusées à l’entrée',
       reachedApp: 'Arrivées à l’application',
-      served: 'Servies',
+      served: 'Réponse avec contenu',
       share: '({percent} % des requêtes d’attaque)',
     },
     attackers: {
@@ -262,7 +262,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Richieste di attacco',
       refusedAtEdge: 'Rifiutate all’ingresso',
       reachedApp: 'Arrivate all’applicazione',
-      served: 'Servite',
+      served: 'Risposta con contenuto',
       share: '({percent}% delle richieste di attacco)',
     },
     attackers: {
@@ -343,7 +343,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Angriffsanfragen',
       refusedAtEdge: 'Am Eingang abgewiesen',
       reachedApp: 'Bis zur Anwendung gelangt',
-      served: 'Ausgeliefert',
+      served: 'Mit Inhalt beantwortet',
       share: '({percent} % der Angriffsanfragen)',
     },
     attackers: {
@@ -422,7 +422,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Peticiones de ataque',
       refusedAtEdge: 'Rechazadas en la entrada',
       reachedApp: 'Llegaron a la aplicación',
-      served: 'Servidas',
+      served: 'Respondido con contenido',
       share: '({percent} % de las peticiones de ataque)',
     },
     attackers: {
@@ -502,7 +502,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Атакующие запросы',
       refusedAtEdge: 'Отклонены на входе',
       reachedApp: 'Дошли до приложения',
-      served: 'Обслужены',
+      served: 'Ответ с содержимым',
       share: '({percent}% атакующих запросов)',
     },
     attackers: {
@@ -581,7 +581,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'Requisições de ataque',
       refusedAtEdge: 'Recusadas na entrada',
       reachedApp: 'Chegaram à aplicação',
-      served: 'Atendidas',
+      served: 'Respondido com conteúdo',
       share: '({percent}% das requisições de ataque)',
     },
     attackers: {
@@ -661,7 +661,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'हमले वाले अनुरोध',
       refusedAtEdge: 'प्रवेश पर ही ठुकराए गए',
       reachedApp: 'ऐप तक पहुँचे',
-      served: 'सामग्री दी गई',
+      served: 'सामग्री के साथ उत्तर',
       share: '(हमले वाले अनुरोधों का {percent}%)',
     },
     attackers: {
@@ -740,7 +740,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'درخواست‌های حمله',
       refusedAtEdge: 'ردشده در ورودی',
       reachedApp: 'رسیده به برنامه',
-      served: 'محتوا داده شده',
+      served: 'پاسخ همراه محتوا',
       share: '({percent}٪ از درخواست‌های حمله)',
     },
     attackers: {
@@ -818,7 +818,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: 'คำขอโจมตี',
       refusedAtEdge: 'ถูกปฏิเสธที่ทางเข้า',
       reachedApp: 'ไปถึงแอปพลิเคชัน',
-      served: 'ได้รับเนื้อหา',
+      served: 'ตอบกลับพร้อมเนื้อหา',
       share: '({percent}% ของคำขอโจมตี)',
     },
     attackers: {
@@ -895,7 +895,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: '攻击请求',
       refusedAtEdge: '在入口处被拒绝',
       reachedApp: '到达应用',
-      served: '已返回内容',
+      served: '已带内容应答',
       share: '（占攻击请求的 {percent}%）',
     },
     attackers: {
@@ -973,7 +973,7 @@ export const WATCHDOG_DASHBOARD_TRANSLATIONS: Record<Locale, WatchdogDashboardTr
       attackRequests: '攻撃リクエスト',
       refusedAtEdge: '入口で拒否',
       reachedApp: 'アプリに到達',
-      served: '内容を返した',
+      served: '内容を返して応答',
       share: '（攻撃リクエストの {percent}%）',
     },
     attackers: {

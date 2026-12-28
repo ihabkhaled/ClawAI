@@ -8,6 +8,7 @@ import { WatchdogEventsTable } from '@/components/admin/watchdog/watchdog-events
 import { WatchdogOutcomePill } from '@/components/admin/watchdog/watchdog-outcome-pill';
 import { WATCHDOG_OUTCOME_LABEL_KEYS } from '@/constants/watchdog-attack.constants';
 import { WatchdogAttackOutcome } from '@/enums/watchdog-attack-outcome.enum';
+import { WatchdogAttackResult } from '@/enums/watchdog-attack-result.enum';
 import { WatchdogDomain } from '@/enums/watchdog-domain.enum';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import { WatchdogSeverity } from '@/enums/watchdog-severity.enum';
@@ -17,7 +18,10 @@ import type {
   WatchdogAlertDetailData,
 } from '@/types/watchdog-attack.types';
 import { buildWatchdogLogSearchCommand } from '@/utilities/watchdog-alert-detail.utility';
-import { buildWatchdogOutcomeTiles } from '@/utilities/watchdog-attack-outcome.utility';
+import {
+  buildWatchdogOutcomeTiles,
+  getWatchdogAttackResult,
+} from '@/utilities/watchdog-attack-outcome.utility';
 
 import { echoT, makeControls, makeEventsView, sampleEvent } from './watchdog-explorer.fixtures';
 
@@ -93,6 +97,56 @@ function renderDetail(detail: WatchdogAlertDetailController, row: WatchdogAlert 
   return render(<WatchdogAlertDetail alert={row} id="panel" detail={detail} t={echoT} />);
 }
 
+describe('getWatchdogAttackResult', () => {
+  it('lets a successful kind win even when the outcome was refused', () => {
+    expect(getWatchdogAttackResult('attack-served', 'refused')).toBe(
+      WatchdogAttackResult.SUCCEEDED,
+    );
+    expect(getWatchdogAttackResult('secret-leaked', 'not-found')).toBe(
+      WatchdogAttackResult.SUCCEEDED,
+    );
+  });
+
+  it('reads a joined kind and succeeds on any part', () => {
+    expect(getWatchdogAttackResult('attack-served+admin-probe', null)).toBe(
+      WatchdogAttackResult.SUCCEEDED,
+    );
+    expect(getWatchdogAttackResult('admin-probe+probe-succeeded', 'server-error')).toBe(
+      WatchdogAttackResult.SUCCEEDED,
+    );
+  });
+
+  it.each(['refused', 'not-found', 'redirected'])(
+    'fails on the no-content outcome %s',
+    (outcome) => {
+      expect(getWatchdogAttackResult('nginx-scan', outcome)).toBe(WatchdogAttackResult.FAILED);
+    },
+  );
+
+  it.each(['served', 'server-error', 'unknown', 'teleported'])(
+    'cannot prove anything for %s',
+    (outcome) => {
+      expect(getWatchdogAttackResult('nginx-scan', outcome)).toBe(
+        WatchdogAttackResult.CANNOT_PROVE,
+      );
+    },
+  );
+
+  it.each([null, undefined, ''])(
+    'returns null for the outcome %j with no success kind',
+    (outcome) => {
+      expect(getWatchdogAttackResult('nginx-scan', outcome)).toBeNull();
+      expect(getWatchdogAttackResult(null, outcome)).toBeNull();
+    },
+  );
+
+  it('still succeeds on a success kind when there is no outcome at all', () => {
+    expect(getWatchdogAttackResult('credential-attack-succeeded', null)).toBe(
+      WatchdogAttackResult.SUCCEEDED,
+    );
+  });
+});
+
 describe('WatchdogOutcomePill', () => {
   it.each(Object.values(WatchdogAttackOutcome))('writes %s as words', (outcome) => {
     render(<WatchdogOutcomePill outcome={outcome} t={echoT} />);
@@ -124,6 +178,43 @@ describe('WatchdogOutcomePill', () => {
     const pill = screen.getByTestId('watchdog-outcome-pill');
     expect(pill).toHaveTextContent('teleported');
     expect(pill.className).toContain('bg-warning-surface');
+  });
+
+  it.each([
+    [
+      WatchdogAttackResult.SUCCEEDED,
+      'bg-destructive',
+      'attack-served',
+      WatchdogAttackOutcome.REFUSED,
+    ],
+    [WatchdogAttackResult.FAILED, 'bg-secondary', null, WatchdogAttackOutcome.REFUSED],
+    [WatchdogAttackResult.CANNOT_PROVE, 'bg-warning-surface', null, WatchdogAttackOutcome.SERVED],
+  ])(
+    'puts the result badge %s first, with its reason as the title',
+    (result, tone, kind, outcome) => {
+      render(<WatchdogOutcomePill outcome={outcome} kind={kind} t={echoT} />);
+      const badge = screen.getByTestId('watchdog-result-pill');
+      expect(badge).toHaveAttribute('data-result', result);
+      expect(badge).toHaveAttribute('title');
+      expect(badge.className).toContain(tone);
+    },
+  );
+
+  it('shows the result badge for a success kind with no outcome', () => {
+    const { container } = render(
+      <WatchdogOutcomePill outcome={null} kind="attack-served+admin-probe" t={echoT} />,
+    );
+    const pill = within(container).getByTestId('watchdog-result-pill');
+    expect(pill).toHaveAttribute('data-result', WatchdogAttackResult.SUCCEEDED);
+    expect(pill).toHaveAttribute('title');
+    expect(within(container).queryByTestId('watchdog-outcome-pill')).not.toBeInTheDocument();
+  });
+
+  it('renders nothing at all when there is neither a success kind nor an outcome', () => {
+    const { container } = render(
+      <WatchdogOutcomePill outcome={null} kind="nginx-scan" t={echoT} />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

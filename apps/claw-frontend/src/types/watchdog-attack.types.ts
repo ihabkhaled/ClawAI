@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { WatchdogAttackResult } from '@/enums/watchdog-attack-result.enum';
 import type { WatchdogOutcomeGroup } from '@/enums/watchdog-outcome-group.enum';
 
 import type { TranslateFunction } from './i18n.types';
@@ -72,8 +73,15 @@ export type WatchdogOutcomeSummary = {
   isError: boolean;
 };
 
+export type WatchdogResultPillProps = {
+  result: WatchdogAttackResult;
+  t: TranslateFunction;
+};
+
 export type WatchdogOutcomePillProps = {
   outcome: string | null | undefined;
+  /** The event or alert kind: a successful kind is proof whatever the outcome says. */
+  kind?: string | null | undefined;
   t: TranslateFunction;
   /** False inside the glossary itself, where a link to it would lead nowhere. */
   withHelp?: boolean;

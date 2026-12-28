@@ -1,8 +1,17 @@
+export type WatchdogAttackResultTranslation = {
+  succeeded: string;
+  failed: string;
+  cannotProve: string;
+};
+
 /** `adminWatchdog.attack.*`: what an attack got, and the detail of an alert. */
 export type WatchdogAttackTranslation = {
   outcome: WatchdogAttackOutcomeTranslation;
   /** One sentence per outcome. */
   meaning: WatchdogAttackOutcomeTranslation;
+  /** Whether the attack worked, and why we say so. */
+  result: WatchdogAttackResultTranslation;
+  resultReason: WatchdogAttackResultTranslation;
   overview: {
     title: string;
     note: string;

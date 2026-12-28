@@ -147,3 +147,21 @@ like the operator emails; the dashboard does not translate it. One source keeps 
 - Web findings have an outcome. So do failed-login and refused-call bursts (`refused`) and a login that worked after
   them (`served`). Other events have none: [outcome coverage](../04-backend/watchdog-outcome-coverage.md).
 - The alert key changed for request alerts, so a request seen before the change opens one new alert when it comes back.
+
+## Update 2026-12-28: the badge says whether the attack worked
+
+The owner asked because `Served` did not say whether an attack worked.
+
+- Every attack badge now starts with one of three results: **Attack succeeded**, **Attack failed** or **Cannot prove**.
+- Attack succeeded: the kind is a success kind (`attack-served`, `success-after-attack`, `probe-succeeded`,
+  `credential-attack-succeeded`, `auth-failure-burst-then-success`, `account-sign-in-after-failures`, `secret-leaked`,
+  `egress-after-attack`, `internal-path-leak`).
+- Attack failed: no content was returned (`refused-at-edge`, `rate-limited`, `refused`, `not-found`, `redirected`).
+- Cannot prove: content was returned (`served`), the server answered with an error (`server-error`), or the answer is
+  `unknown`.
+- The label `Served` is now `Answered with content`.
+
+Nothing in sections 1 to 6 changes: the outcomes, the grading, the alert key and the grouping stay as they are. The result is
+worked out in the frontend from the kind and the outcome, so nothing new is stored. Request bodies are still not logged, and
+backend emails and exports still use the old words. Details:
+[2026-12-28 change](../changes/2026-12-28-watchdog-attack-result.md).

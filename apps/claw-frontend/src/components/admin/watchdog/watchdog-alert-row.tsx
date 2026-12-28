@@ -55,7 +55,7 @@ export function WatchdogAlertRow({
         {alert.domain ? <Badge variant="outline">{domainLabel}</Badge> : null}
         <Badge variant={getWatchdogSeverityBadgeVariant(alert.severity)}>{severityLabel}</Badge>
         {alert.verdict ? <WatchdogVerdictPill verdict={alert.verdict} t={t} /> : null}
-        <WatchdogOutcomePill outcome={alert.outcome} t={t} />
+        <WatchdogOutcomePill outcome={alert.outcome} kind={alert.kind} t={t} />
         {isAcknowledged ? (
           <Badge variant="secondary">{t('adminWatchdog.pages.alerts.acknowledgedLabel')}</Badge>
         ) : null}

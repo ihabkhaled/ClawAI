@@ -31,5 +31,18 @@ The 10 minutes is `WATCHDOG_CAMPAIGN_WINDOW_MINUTES`. A served, failed or unknow
 grouped into a campaign. Why: [ADR-278](../13-adr/adr-278-watchdog-attack-outcome-and-grouping.md), which also holds the outcome
 rules.
 
+## Attack result (dashboard badge, added 2026-12-28)
+
+An attack alert badge starts with a result, worked out in the frontend from the kind and the outcome. Nothing new is stored.
+
+| Result               | When                                                                              | Possible values                                                                                                                                                                                                              | Example                                                           |
+| -------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **Attack succeeded** | The kind is a success kind                                                        | `attack-served`, `success-after-attack`, `probe-succeeded`, `credential-attack-succeeded`, `auth-failure-burst-then-success`, `account-sign-in-after-failures`, `secret-leaked`, `egress-after-attack`, `internal-path-leak` | A traversal returned `/etc/passwd`: `attack-served`               |
+| **Attack failed**    | No content was returned                                                           | outcome `refused-at-edge`, `rate-limited`, `refused`, `not-found`, `redirected`                                                                                                                                              | A `/@fs/etc/passwd` probe refused at the edge: `Attack failed`    |
+| **Cannot prove**     | Content was returned, the server answered with an error, or the answer is unknown | outcome `served`, `server-error`, `unknown`                                                                                                                                                                                  | SQL-injection text answered `200` on an app route: `Cannot prove` |
+
+The outcome `served` shows as the label **Answered with content** (it used to be `Served`). `Cannot prove` is not a safe
+grade: it needs a look, like `unknown`. Backend emails and exports still use the old words.
+
 Every alert kind is explained in the [detector catalog](watchdog-detector-catalog.md). What to do with an alert:
 [alert triage runbook](../11-runbooks/runbook-watchdog-alert-triage.md).

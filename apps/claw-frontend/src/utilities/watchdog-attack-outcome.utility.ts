@@ -2,11 +2,14 @@ import type { VariantProps } from 'class-variance-authority';
 
 import type { badgeVariants } from '@/components/ui/badge';
 import {
+  WATCHDOG_NO_CONTENT_OUTCOMES,
   WATCHDOG_OUTCOME_GROUPS,
   WATCHDOG_OUTCOME_LABEL_KEYS,
   WATCHDOG_OUTCOME_MEANING_KEYS,
+  WATCHDOG_SUCCESS_KINDS,
 } from '@/constants/watchdog-attack.constants';
 import { WatchdogAttackOutcome } from '@/enums/watchdog-attack-outcome.enum';
+import { WatchdogAttackResult } from '@/enums/watchdog-attack-result.enum';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import { WatchdogOutcomeGroup } from '@/enums/watchdog-outcome-group.enum';
 import type { WatchdogOutcomeTile } from '@/types/watchdog-attack.types';
@@ -65,4 +68,25 @@ export function buildWatchdogOutcomeTiles(
       };
     })
     .filter((tile) => tile.group !== WatchdogOutcomeGroup.REVIEW || tile.count > 0);
+}
+
+/**
+ * What the evidence allows us to say about one event. A successful kind is proof whatever the
+ * outcome says; an outcome with no content means it failed; anything else cannot be proven.
+ */
+export function getWatchdogAttackResult(
+  kind: string | null | undefined,
+  outcome: string | null | undefined,
+): WatchdogAttackResult | null {
+  const kinds = (kind ?? '').split('+');
+  if (kinds.some((part) => WATCHDOG_SUCCESS_KINDS.includes(part))) {
+    return WatchdogAttackResult.SUCCEEDED;
+  }
+  if (outcome === null || outcome === undefined || outcome === '') {
+    return null;
+  }
+  if (WATCHDOG_NO_CONTENT_OUTCOMES.includes(outcome)) {
+    return WatchdogAttackResult.FAILED;
+  }
+  return WatchdogAttackResult.CANNOT_PROVE;
 }

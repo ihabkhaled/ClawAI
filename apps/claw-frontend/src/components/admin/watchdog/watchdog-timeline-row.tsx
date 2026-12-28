@@ -23,7 +23,7 @@ export function WatchdogTimelineRow({ entry, t }: WatchdogTimelineRowProps): Rea
         {entry.kind === null ? null : (
           <span className="min-w-0 break-words">{getWatchdogKindTitle(t, entry.kind)}</span>
         )}
-        <WatchdogOutcomePill outcome={entry.outcome} t={t} />
+        <WatchdogOutcomePill outcome={entry.outcome} kind={entry.kind} t={t} />
       </div>
       <p dir="auto" className="min-w-0 break-all">
         {entry.summary}
