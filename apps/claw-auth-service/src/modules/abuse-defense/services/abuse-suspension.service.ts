@@ -98,7 +98,7 @@ export class AbuseSuspensionService {
    * The block alone is not enough: every open login is closed, and the ids are published so each
    * service refuses the still-unexpired access tokens now, not at their expiry (ADR-112).
    */
-  private async closeAccess(userId: string, now: Date): Promise<void> {
+  async closeAccess(userId: string, now: Date): Promise<void> {
     const closed = await this.users.revokeSessionsReturningIds(
       userId,
       SessionTerminationReason.ACCOUNT_BANNED,
@@ -127,7 +127,7 @@ export class AbuseSuspensionService {
     }
   }
 
-  private async publishUpdated(userId: string): Promise<void> {
+  async publishUpdated(userId: string): Promise<void> {
     try {
       await this.rabbitMQService.publish(EventPattern.USER_UPDATED, {
         userId,

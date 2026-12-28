@@ -37,31 +37,46 @@ export class BannedDeviceService {
     userId: string,
     reason: DeviceMarkReason = DeviceMarkReason.ADMIN_LIFETIME_BAN,
   ): Promise<number> {
+    return this.markDevices(userId, reason);
+  }
+
+  /** The account's address was used in an attack: its devices are refused until `expiresAt`. */
+  async markForAttack(userId: string, expiresAt: Date): Promise<number> {
+    return this.markDevices(userId, DeviceMarkReason.ATTACK_BLOCK, expiresAt);
+  }
+
+  private async markDevices(
+    userId: string,
+    reason: DeviceMarkReason,
+    expiresAt?: Date,
+  ): Promise<number> {
     try {
       const signals = await this.devices.findLinkingSignals(userId);
       if (signals === null) {
         return 0;
       }
-      const marks: DeviceMarkInput[] = [
+      const hashes = [
         ...signals.fingerprintHashes.map((value) => ({
           kind: BannedDeviceHashKind.FINGERPRINT,
           value,
-          sourceUserId: userId,
-          reason,
         })),
         ...signals.deviceIdHashes.map((value) => ({
           kind: BannedDeviceHashKind.DEVICE_ID,
           value,
-          sourceUserId: userId,
-          reason,
         })),
       ];
+      const marks: DeviceMarkInput[] = hashes.map((hash) => ({
+        ...hash,
+        sourceUserId: userId,
+        reason,
+        ...(expiresAt === undefined ? {} : { expiresAt }),
+      }));
       await this.marks.markMany(marks);
       this.audit.deviceMarked({ sourceUserId: userId, marks: marks.length, reason });
       return marks.length;
     } catch (error: unknown) {
       this.logger.error(
-        `markForLifetimeBan: devices of user ${userId} could not be marked`,
+        `markDevices: devices of user ${userId} could not be marked`,
         error instanceof Error ? error.stack : String(error),
       );
       return 0;

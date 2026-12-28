@@ -55,9 +55,12 @@ describe('AbuseSignalsInternalController', () => {
 
   it('records the signal and always answers the same 202, whatever the outcome', async () => {
     const record = vi.fn().mockResolvedValue('SUSPENDED');
-    const controller = new AbuseSignalsInternalController({
-      record,
-    } as unknown as AbuseSignalService);
+    const controller = new AbuseSignalsInternalController(
+      {
+        record,
+      } as unknown as AbuseSignalService,
+      {} as never,
+    );
     const body = { userId: 'user-1', code: AbuseSignalCode.SSRF_REFUSED, source: 'chat-service' };
     await expect(controller.report(body)).resolves.toEqual({ accepted: true });
     expect(record).toHaveBeenCalledWith(body);

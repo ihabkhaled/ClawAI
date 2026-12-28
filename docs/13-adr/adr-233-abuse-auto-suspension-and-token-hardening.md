@@ -252,3 +252,11 @@ reachable by API only.
 refusal as before. Lifetime-ban marks are unchanged: they refuse sign-up and only flag existing accounts. Unbanning
 the source account lifts the marks. Nothing creates `ATTACK_BLOCK` marks yet; the watchdog caller is the next change.
 Limits: a script or a faked browser sends no matching signature, and identical devices can share a fingerprint.
+
+## Update 2026-12-28: block every account on an attacking address
+
+The security watchdog can call `internal/abuse/attack-block`. It bans every non-administrator
+account seen on the address and marks its devices until the ban ends. Owner decision: ban every
+match, accepting that a shared address can ban an innocent account; the unban reverses it.
+`ATTACK_BLOCK` is a suspension reason code, never reportable through `signals` and never counted.
+Nothing calls the endpoint until the watchdog change that follows.

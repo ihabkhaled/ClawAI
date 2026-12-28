@@ -10,6 +10,7 @@ import { AbuseSignalsInternalController } from './controllers/abuse-signals-inte
 import { AdminAbuseController } from './controllers/admin-abuse.controller';
 import { AbuseSignalRepository } from './repositories/abuse-signal.repository';
 import { AbuseSuspensionRepository } from './repositories/abuse-suspension.repository';
+import { AttackSourceRepository } from './repositories/attack-source.repository';
 import { BannedDeviceRepository } from './repositories/banned-device.repository';
 import { AbuseAdminService } from './services/abuse-admin.service';
 import { AbuseAuditService } from './services/abuse-audit.service';
@@ -17,6 +18,7 @@ import { AbuseSettingsService } from './services/abuse-settings.service';
 import { AbuseSignalRetentionService } from './services/abuse-signal-retention.service';
 import { AbuseSignalService } from './services/abuse-signal.service';
 import { AbuseSuspensionService } from './services/abuse-suspension.service';
+import { AttackBlockService } from './services/attack-block.service';
 import { BannedDeviceService } from './services/banned-device.service';
 
 /**
@@ -42,6 +44,8 @@ import { BannedDeviceService } from './services/banned-device.service';
     AbuseSignalRepository,
     AbuseSuspensionRepository,
     BannedDeviceRepository,
+    AttackSourceRepository,
+    AttackBlockService,
     AbuseSettingsService,
     AbuseAuditService,
     AbuseSuspensionService,

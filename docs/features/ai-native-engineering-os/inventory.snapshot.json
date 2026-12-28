@@ -1294,6 +1294,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/abuse/attack-block",
+          "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/abuse/signals",
           "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
         },
@@ -15855,7 +15860,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 399
+        "testFiles": 400
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -17017,7 +17022,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1300,
+    "endpointCount": 1301,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -17029,7 +17034,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5700,
+    "totalTestFiles": 5701,
     "workspaceCount": 36
   }
 }

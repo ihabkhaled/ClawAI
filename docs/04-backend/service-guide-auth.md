@@ -1197,6 +1197,14 @@ filter and in sign-in paths). One Redis fixed-window hit (`auth:abuse:sig:<code>
 Where signals come from today: the `GlobalExceptionFilter` (a 429 or a plain `ForbiddenException` on a request whose
 `request.user` is set), `TokenSessionManager.rotate` (replay after the 30 s grace, and a lost rotation race that turns
 out to be a replay), `LoginScreeningService.recordSuccess` (a banned device), and the internal route
+`POST /api/v1/internal/abuse/attack-block` (service token, never proxied by nginx), body
+`{ ip, attackKind, blockDays, lookbackDays }`: every account seen on that address in sessions or
+device rows within `lookbackDays` is banned for `blockDays` (`AUTO_ABUSE:ATTACK_BLOCK`), signed
+out, and its devices get `ATTACK_BLOCK` marks expiring with the ban. Administrators are skipped;
+an already banned account still gets marks; the ordinary unban lifts both. Answer:
+`{ blockedUserIds, markedDevices }`. Accounts sharing an address (office, mobile carrier) are all
+blocked: the owner chose this on 2026-12-28.
+
 `POST /api/v1/internal/abuse/signals` (service token, never proxied by nginx):
 
 ```json

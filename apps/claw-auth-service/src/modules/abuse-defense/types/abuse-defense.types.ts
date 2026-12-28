@@ -125,3 +125,14 @@ export type DeviceMarkInput = {
   /** When the mark stops refusing sign-in and sign-up. Absent/null: no expiry (lifetime ban). */
   expiresAt?: Date;
 };
+
+/** What one attack block did. */
+export type AttackBlockResult = {
+  blockedUserIds: string[];
+  markedDevices: number;
+};
+
+export type AttackedAccountOutcome = {
+  banned: boolean;
+  markedDevices: number;
+};

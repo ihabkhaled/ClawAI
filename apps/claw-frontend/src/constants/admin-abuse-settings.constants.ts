@@ -203,4 +203,5 @@ export const ABUSE_SIGNAL_LABEL_KEYS: Readonly<Record<AbuseSignalCode, string>> 
   [AbuseSignalCode.SSRF_REFUSED]: 'adminAbuse.history.codes.SSRF_REFUSED',
   [AbuseSignalCode.TOKEN_REUSE]: 'adminAbuse.history.codes.TOKEN_REUSE',
   [AbuseSignalCode.BANNED_DEVICE_SIGNIN]: 'adminAbuse.history.codes.BANNED_DEVICE_SIGNIN',
+  [AbuseSignalCode.ATTACK_BLOCK]: 'adminAbuse.history.codes.ATTACK_BLOCK',
 };

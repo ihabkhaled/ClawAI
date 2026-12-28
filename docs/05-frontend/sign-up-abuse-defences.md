@@ -116,3 +116,8 @@ and CSP2 browsers in production — CSP3 trusts the loader through `strict-dynam
 `https://challenges.cloudflare.com`, `https://www.google.com/recaptcha/`, `https://recaptcha.google.com`
 to `frame-src` in every environment. `connect-src` and `img-src` are not widened. The worker file is
 same-origin, covered by `worker-src 'self'`. Guarded by `csp-bot-check.test.ts`.
+
+## Attack blocks in the admin history (2026-12-28)
+
+A suspension the security watchdog caused carries the code `ATTACK_BLOCK` and reads
+"Blocked after an attack" in all 13 locales (`abuse-defense-translations.ts`).

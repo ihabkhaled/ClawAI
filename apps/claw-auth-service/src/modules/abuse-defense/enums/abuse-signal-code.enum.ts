@@ -17,4 +17,6 @@ export enum AbuseSignalCode {
   TOKEN_REUSE = 'TOKEN_REUSE',
   /** An existing account signed in on a device a permanently banned account used. Never counted. */
   BANNED_DEVICE_SIGNIN = 'BANNED_DEVICE_SIGNIN',
+  /** The watchdog saw an attack from an address this account used. Never reportable or counted. */
+  ATTACK_BLOCK = 'ATTACK_BLOCK',
 }

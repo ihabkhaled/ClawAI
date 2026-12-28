@@ -78,6 +78,7 @@ export type AdminAbuseTranslation = {
       SSRF_REFUSED: string;
       TOKEN_REUSE: string;
       BANNED_DEVICE_SIGNIN: string;
+      ATTACK_BLOCK: string;
     };
   };
 };

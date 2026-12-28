@@ -4,7 +4,10 @@ import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type AbuseSignalBodyDto, abuseSignalBodySchema } from '../dto/abuse-signal.dto';
+import { type AttackBlockBodyDto, attackBlockBodySchema } from '../dto/attack-block.dto';
 import { AbuseSignalService } from '../services/abuse-signal.service';
+import { AttackBlockService } from '../services/attack-block.service';
+import type { AttackBlockResult } from '../types/abuse-defense.types';
 
 /**
  * Other services report that an account's OWN valid token did something abusive (an SSRF refusal,
@@ -16,7 +19,19 @@ import { AbuseSignalService } from '../services/abuse-signal.service';
 @Public()
 @UseGuards(ServiceTokenGuard)
 export class AbuseSignalsInternalController {
-  constructor(private readonly signals: AbuseSignalService) {}
+  constructor(
+    private readonly signals: AbuseSignalService,
+    private readonly attackBlocks: AttackBlockService,
+  ) {}
+
+  /** The security watchdog: block every account seen on an attacking address. */
+  @Post('attack-block')
+  @HttpCode(200)
+  async attackBlock(
+    @Body(new ZodValidationPipe(attackBlockBodySchema)) body: AttackBlockBodyDto,
+  ): Promise<AttackBlockResult> {
+    return this.attackBlocks.blockByIp(body);
+  }
 
   @Post('signals')
   @HttpCode(202)
