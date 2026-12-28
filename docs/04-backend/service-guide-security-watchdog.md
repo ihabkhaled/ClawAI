@@ -210,3 +210,10 @@ wrapped in its own utility file. Full workspace rules: `apps/claw-security-watch
 `GET /api/admin/watchdog/alerts` rows may carry `occurrenceCount`, `firstSeenAt`, `lastSeenAt`, `kind`, `outcome`, `outcomeCounts` (absent on legacy rows) and the statuses `stored` and `email-failed`. Events about a web request collapse into one alert per (domain, source, kind, outcome class, method, path); all other events per (domain, source, summary).
 
 The mounted `/health/heartbeat` handler uses the process-wide registry the watchers report into. The nginx watcher calls `reportWatcherActive`/`reportWatcherIdle('nginx', ...)` on every drift, traffic and TLS pass; its inputs are read-only files.
+
+## Accounts behind a blocked address (2026-12-28)
+
+Before writing an address block, `response/account-block.client.ts` asks auth-service
+`internal/abuse/attack-block` to ban the accounts seen on that address (30 days back, 7 days of ban,
+admins excluded). The counts are appended to the block reason; a failed call never stops the address
+block. Details: ADR-282 update of 2026-12-28.

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { WatchdogEvent } from '../shared/event-bus';
 import { logger } from '../shared/logger';
+import type { AccountBlockResult } from './account-block.client';
 import { AttackConfidence } from './attack-confidence';
 import { isInRanges, isNonPublicAddress, type AddressRange } from './protected-addresses';
 import {
@@ -33,14 +34,20 @@ export interface BlockServiceDeps {
   adminsKnown: () => boolean;
   crawlerRanges: () => Promise<AddressRange[] | null>;
   ownAddresses: () => Promise<Set<string>>;
+  /**
+   * Blocks the accounts that attacked from a blocked address. Optional: without it only the address
+   * is blocked. A throw never stops the address block. Only called when the address will be blocked.
+   */
+  blockAccounts?: (address: string, kind: string) => Promise<AccountBlockResult>;
   publish: (active: readonly BlockRecord[], now: Date) => Promise<void>;
   now?: () => number;
 }
 
 /**
  * Turns confirmed attacks into 24-hour blocks (ADR-282). It only ever decides and records; the host
- * helper touches the firewall. Every doubt (a check that cannot be made) means no block. It never
- * signs an account out, and it never reads anything an AI model produced.
+ * helper touches the firewall. Every doubt (a check that cannot be made) means no block. When an
+ * address is blocked, the accounts seen on it are banned and signed out by auth-service (ADR-233).
+ * It never reads anything an AI model produced.
  */
 export class BlockService {
   private readonly confidence: AttackConfidence;
@@ -154,12 +161,31 @@ export class BlockService {
 
   private async block(candidate: BlockCandidate): Promise<void> {
     const now = this.now();
+    const accounts = await this.blockAccounts(candidate);
     await this.deps.store.insert({
       ...baseRecord(candidate, now),
       status: 'active',
+      reason: accountReason(candidate.reason, accounts),
       expiresAt: new Date(now + BLOCK_DURATION_MS),
     });
-    logger.warn({ kind: candidate.kind }, 'auto-block: an attacking address is blocked for 24 h');
+    logger.warn(
+      { kind: candidate.kind, accounts: accounts?.blockedUserIds.length ?? 0 },
+      'auto-block: an attacking address is blocked for 24 h',
+    );
+  }
+
+  /** The accounts the auth-service blocked, or null when that step failed or is not wired. */
+  private async blockAccounts(candidate: BlockCandidate): Promise<AccountBlockResult | null> {
+    if (this.deps.blockAccounts === undefined) return null;
+    try {
+      return await this.deps.blockAccounts(candidate.address, candidate.kind);
+    } catch (error) {
+      logger.warn(
+        { error: String(error) },
+        'auto-block: the accounts behind an attacking address could not be blocked; the address still is',
+      );
+      return null;
+    }
   }
 
   private async recordSkip(candidate: BlockCandidate, reason: SkipReason): Promise<void> {
@@ -169,6 +195,14 @@ export class BlockService {
     await this.deps.store.insert({ ...baseRecord(candidate, now), skipReason: reason });
     logger.info({ kind: candidate.kind, reason }, 'auto-block: confirmed attack not blocked');
   }
+}
+
+/** The detector's reason, plus what was done to the accounts behind it when that is known. */
+function accountReason(reason: string, accounts: AccountBlockResult | null): string {
+  if (accounts === null) return reason;
+  return `${reason} | accounts blocked: ${String(accounts.blockedUserIds.length)}, devices blocked: ${String(
+    accounts.markedDevices,
+  )}`;
 }
 
 function baseRecord(candidate: BlockCandidate, now: number): BlockRecord {

@@ -103,3 +103,13 @@ The digest, the over-limit summary and the webhook do not carry it.
 ## See also
 
 - [Runbook: automatic blocking](../11-runbooks/runbook-watchdog-auto-block.md)
+
+## Update 2026-12-28: the accounts behind a blocked address are blocked too
+
+When the watchdog blocks an address it first calls auth-service `internal/abuse/attack-block`
+(ADR-233): every non-administrator account seen on that address in the last 30 days is banned for
+7 days and its devices are marked. The counts are written into the block reason. A failed call never
+stops the address block. This replaces the earlier rule that the watchdog never signs an account out.
+The owner chose to ban every match, accepting that a shared address can ban an innocent account;
+an administrator unban reverses it. The address block itself stays 24 hours: the root host helper
+enforces that limit and is not restarted by a deployment.
