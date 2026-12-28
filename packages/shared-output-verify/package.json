@@ -17,7 +17,7 @@
     "@claw/shared-settings": "*",
     "@claw/shared-types": "*",
     "csv-parse": "^7.0.3",
-    "fast-xml-parser": "^5.12.1",
+    "fast-xml-parser": "^5.12.2",
     "hyparquet": "^1.35.3",
     "pdfjs-dist": "^6.5.438",
     "smol-toml": "^1.9.1",
@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "@swc/core": "^1.16.32",
-    "docx": "^9.19.0",
+    "docx": "^9.21.0",
     "hyparquet-writer": "^0.18.12",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",

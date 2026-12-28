@@ -44,7 +44,7 @@
     "@prisma/client": "^7.10.1",
     "amqplib": "^2.4.4",
     "helmet": "^9.0.0",
-    "impit": "^0.14.10",
+    "impit": "^0.14.12",
     "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
     "linkedom": "^0.18.15",
