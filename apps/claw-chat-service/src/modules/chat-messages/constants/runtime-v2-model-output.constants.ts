@@ -216,6 +216,22 @@ export const RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE =
 export const RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN = /"kind"\s*:\s*"?tool\b/u;
 
 /**
+ * The discriminator where a request STARTS: directly after an opening brace,
+ * which is the only place it can be when the object is a genuine one.
+ *
+ * The loose pattern above is right for its own job — it is consulted after
+ * parsing failed, so the key may itself be damaged — but asking whether it
+ * occurs ANYWHERE made a finished answer that discusses the protocol look like
+ * a cut-off request, and those runs ended UNREPAIRABLE with the answer never
+ * delivered. This one is anchored on the brace so prose that merely mentions
+ * the discriminator, in backticks or bare, never matches.
+ */
+export const RUNTIME_V2_TRUNCATED_TOOL_REQUEST_AT_OPENING_PATTERN = /\{\s*"kind"\s*:\s*"?tool\b/u;
+
+/** A fenced block that is closed, so its body is a quotation rather than a request. */
+export const RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN = /```[\s\S]*?```/gu;
+
+/**
  * What the model is told when its tool object was cut off mid-JSON.
  *
  * The old sentence stopped at "did not finish it", which describes the symptom

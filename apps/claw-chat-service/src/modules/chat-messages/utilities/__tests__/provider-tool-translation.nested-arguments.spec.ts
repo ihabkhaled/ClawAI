@@ -1,6 +1,8 @@
 import { ProviderToolDialect } from '../../../../common/enums';
 import { BusinessException } from '../../../../common/errors';
+import { RUNTIME_V2_TRUNCATED_TOOL_CALL_MARKER } from '../../constants/runtime-v2-model-output.constants';
 import type { ToolDefinitionDto } from '../../dto/runtime-v2.dto';
+import { isTruncatedToolRequest } from '../runtime-v2-failure.utility';
 import { normalizeToolCalls, translateToolCatalog } from '../provider-tool-translation.utility';
 
 const TARGET = 'target:workspace';
@@ -14,6 +16,15 @@ const DEFINITION = {
   targetIds: [TARGET],
   inputSchema: { type: 'object', properties: {}, required: [], additionalProperties: false },
 } as unknown as ToolDefinitionDto;
+
+function caughtError(action: () => unknown): unknown {
+  try {
+    action();
+    return undefined;
+  } catch (error: unknown) {
+    return error;
+  }
+}
 
 function run(dialect: ProviderToolDialect, input: unknown) {
   const { lookup } = translateToolCatalog([DEFINITION], dialect);
@@ -37,8 +48,30 @@ describe('readCallShape nested arguments', () => {
     expect(anthropic({ ...base, arguments: {}, ...FIELDS })).toEqual(FIELDS);
   });
 
-  it('throws MODEL_TOOL_ARGUMENT_INVALID for broken JSON text', () => {
-    expect(() => anthropic({ ...base, arguments: '{"path": "a.txt' })).toThrow(BusinessException);
+  it('keeps one repair for malformed but complete JSON text', () => {
+    const error = caughtError(() => anthropic({ ...base, arguments: '{"path": "a.txt",}' }));
+    expect(error).toBeInstanceOf(BusinessException);
+    expect(isTruncatedToolRequest(error)).toBe(false);
+  });
+
+  it('reports a JSON string cut off mid-string as a truncated tool call', () => {
+    const error = caughtError(() => anthropic({ ...base, arguments: '{"path":"a","content":"x' }));
+    expect(error).toBeInstanceOf(BusinessException);
+    expect(isTruncatedToolRequest(error)).toBe(true);
+    expect((error as Error).message.startsWith(RUNTIME_V2_TRUNCATED_TOOL_CALL_MARKER)).toBe(true);
+  });
+
+  it('reports a JSON string cut off mid-object as a truncated tool call', () => {
+    const error = caughtError(() =>
+      anthropic({ ...base, arguments: '{"path":"a","content":"x","mode' }),
+    );
+    expect(isTruncatedToolRequest(error)).toBe(true);
+  });
+
+  it('reports a nested string payload cut off mid-string as a truncated tool call (OpenAI)', () => {
+    const payload = `{"operation":"create","targetId":"${TARGET}","arguments":"{\\"path\\":\\"a\\",\\"content\\":\\"x`;
+    const error = caughtError(() => run(ProviderToolDialect.OPENAI, payload));
+    expect(isTruncatedToolRequest(error)).toBe(true);
   });
 
   it('throws for an array', () => {

@@ -2,6 +2,7 @@ import {
   RUNTIME_V2_ASK_PATTERN,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
+  RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN,
   RUNTIME_V2_CODE_SPAN_PATTERN,
   RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE,
   RUNTIME_V2_HOLLOW_COMPLETION_PATTERN,
@@ -20,6 +21,7 @@ import {
   RUNTIME_V2_TOOL_OBJECT_SCAN_LIMIT,
   RUNTIME_V2_TOOL_REQUEST_KEY_ALIASES,
   RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE,
+  RUNTIME_V2_TRUNCATED_TOOL_REQUEST_AT_OPENING_PATTERN,
   RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN,
   RUNTIME_V2_UNFULFILLED_INTENT_MAX_CHARACTERS,
   RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS,
@@ -278,9 +280,56 @@ function assertNotDialectToolCall(content: string): void {
   // parse is a tool request that did not survive, not an answer. glm-5.2 sent
   // one whose object never closed, and half a tool request was shown to the
   // user as the assistant's response.
-  if (RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN.test(content)) {
+  //
+  // The discriminator appearing somewhere is NOT that signal. A finished
+  // answer routinely discusses the protocol, quotes it in backticks or shows a
+  // complete example, and asking only whether the key appears sent those
+  // answers into the repair loop as a request that "did not finish", ending
+  // the run UNREPAIRABLE. So the reply is read the way it is written: code
+  // spans and closed fences are quotation, and what is left counts only when an
+  // object opens on the discriminator and never closes, or the whole reply is
+  // itself an object that never closes.
+  if (isTruncatedToolRequestAttempt(withoutQuotedCode(content))) {
     throw new Error(RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE);
   }
+}
+
+/**
+ * Removes the parts of a reply that quote code rather than make a request:
+ * inline backtick spans and fenced blocks that are opened AND closed.
+ *
+ * An unclosed fence is deliberately kept — a model that opened a fence to hold
+ * its request and ran out of output is still cut off, and dropping the rest of
+ * the reply would hide the very object the guard looks for.
+ */
+function withoutQuotedCode(content: string): string {
+  return content
+    .replaceAll(RUNTIME_V2_CODE_SPAN_PATTERN, ' ')
+    .replaceAll(RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN, ' ');
+}
+
+/**
+ * Whether a reply is a tool OBJECT that starts and never closes.
+ *
+ * Two shapes count, and both need the discriminator at the opening brace so a
+ * model that writes prose starting with another JSON object is still answered:
+ * the reply is one unfinished object, or narration precedes an unfinished
+ * object that opens on the discriminator directly.
+ */
+function isTruncatedToolRequestAttempt(content: string): boolean {
+  const trimmed = content.trim();
+  if (trimmed.length === 0) return false;
+  if (trimmed.startsWith('{')) {
+    return RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN.test(trimmed) && !hasBalancedObject(trimmed);
+  }
+  const opening = RUNTIME_V2_TRUNCATED_TOOL_REQUEST_AT_OPENING_PATTERN.exec(trimmed);
+  // A closed object that failed to parse is a malformed request, not a cut-off
+  // one, and keeps the single repair an invalid body gets.
+  return opening !== null && firstJsonObject(trimmed.slice(opening.index)) === null;
+}
+
+function hasBalancedObject(text: string): boolean {
+  return firstJsonObject(text) !== null;
 }
 
 /**

@@ -1327,7 +1327,9 @@ Runs with web research or with no tools at all: [Runtime V2 cases](service-guide
 - `callWithRepair` prefers `response.toolCalls` over the text
   (`runtimeV2OutputFromNativeCalls`), under the same schema and admitted-tool
   checks. `MODEL_TOOL_UNKNOWN` / `MODEL_TOOL_ARGUMENT_INVALID` from the provider
-  layer get the repair turn (`settleNativeTurn`).
+  layer get the repair turn (`settleNativeTurn`). Native tool arguments cut off
+  before the closing brace count as truncated and get the three shrinking
+  repairs; other invalid JSON gets one. A reply that only mentions the protocol discriminator, in prose, in backticks or in a closed code fence, stays a final answer; it counts as cut off only when an object opening on that discriminator never closes.
 - A model sometimes sends `arguments` as a JSON string, or as an empty object with the fields beside `operation`. A string is now parsed and the loose fields are used when `arguments` is empty. An array, a number, a boolean or broken JSON raises `MODEL_TOOL_ARGUMENT_INVALID`, so the model is asked again instead of a large file write reaching the user's machine as an empty call.
 - `normalizeToolCalls` resolves both `workspace.files` and `workspace_files`,
   reads flattened input and an `operation` inside `arguments`, and defaults a

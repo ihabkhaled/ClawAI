@@ -57,6 +57,7 @@ import {
   TOOL_TARGET_ID_PROPERTY,
 } from '../constants/provider-tool.constants';
 import { GEMINI_PROVIDER } from '../../../common/constants/execution.constants';
+import { RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE } from '../constants/runtime-v2-model-output.constants';
 import { sanitizeNativeToolName } from './native-tool-name.utility';
 import { repairArgMarkup, splitCallName } from './native-tool-markup.utility';
 
@@ -465,6 +466,14 @@ function parseArgumentPayload(payload: unknown, toolName: string): Record<string
       );
     } catch (error: unknown) {
       if (error instanceof BusinessException) throw error;
+      // A call cut off by the output-token limit is not a syntax error: it needs
+      // the shrinking repairs, not the single one an invalid body gets.
+      if (isTruncatedNativeArguments(payload)) {
+        throw new BusinessException(
+          RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE,
+          'MODEL_TOOL_ARGUMENT_INVALID',
+        );
+      }
       throw new BusinessException(
         `Tool "${toolName}" arguments were not valid JSON`,
         'MODEL_TOOL_ARGUMENT_INVALID',
@@ -479,6 +488,14 @@ function parseArgumentPayload(payload: unknown, toolName: string): Record<string
     );
   }
   return record;
+}
+
+// A native argument string that opens an object and stops mid-document: the
+// missing closing brace is what tells a cut-off object from a complete one that
+// merely failed to parse.
+function isTruncatedNativeArguments(payload: string): boolean {
+  const text = payload.trim();
+  return text.startsWith('{') && !text.endsWith('}');
 }
 
 function readString(value: unknown): string | undefined {

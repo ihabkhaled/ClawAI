@@ -519,6 +519,54 @@ describe('parseRuntimeV2ModelOutput tool-call dialects', () => {
 });
 
 /**
+ * A finished answer may talk ABOUT the protocol.
+ *
+ * The truncation guard asked whether the discriminator appeared anywhere in
+ * the reply, so an answer that explained the protocol — or showed an example
+ * of it — was reported as a tool request that "did not finish" and the run
+ * ended UNREPAIRABLE with a perfectly good answer never delivered. What makes a
+ * request cut off is the shape: an object that opens on the discriminator and
+ * never closes, or a reply that is itself an unfinished object. Prose is prose.
+ */
+describe('parseRuntimeV2ModelOutput answers that mention the protocol', () => {
+  const discriminator = '"kind":"tool"';
+  // Closed, but NOT parseable: its first value is elided with an ellipsis.
+  // A complete, valid request is executed by design, so quoting one is not
+  // the case under test — an example a reader would understand and a parser
+  // would reject is.
+  const elidedExample = `{${discriminator},"toolName":"workspace.files","toolVersion":"2.0.0",…}`;
+
+  it('leaves an answer alone when it shows the discriminator in inline backticks', () => {
+    const answer = `Each tool request starts with \`${discriminator}\` before the tool name.`;
+
+    expect(parseRuntimeV2ModelOutput(answer)).toEqual({ kind: 'final', content: answer });
+  });
+
+  it('leaves an answer alone when it names the discriminator in bare prose', () => {
+    const answer = `The protocol marks a tool request with ${discriminator} as its first key.`;
+
+    expect(parseRuntimeV2ModelOutput(answer)).toEqual({ kind: 'final', content: answer });
+  });
+
+  it('leaves an answer alone when it quotes a closed example mid-sentence', () => {
+    const answer = `A valid request looks like ${elidedExample} and is sent on its own.`;
+
+    expect(parseRuntimeV2ModelOutput(answer, definitions)).toEqual({
+      kind: 'final',
+      content: answer,
+    });
+  });
+
+  it('still throws for narration followed by a request that really is cut off', () => {
+    // The object opens on the discriminator and never closes: this is the
+    // truncation the guard exists for, and it must survive the prose exemption.
+    const cutOff = `Let me look at the workspace. {"kind":"tool","toolName":"workspace.files","toolVersion":"2.0.0","operation":"list","arguments":{"rootKey":"workspace-1"`;
+
+    expect(() => parseRuntimeV2ModelOutput(cutOff, definitions)).toThrow();
+  });
+});
+
+/**
  * glm-5.2 answered a turn with a tool object that never closed. JSON.parse
  * rejected it, the reply fell through to the final-answer branch, and half a
  * tool request was shown to the user as the assistant's response.

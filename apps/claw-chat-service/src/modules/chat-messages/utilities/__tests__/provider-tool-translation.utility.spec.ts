@@ -315,7 +315,7 @@ describe('normalizeToolCalls', () => {
   });
 
   it('rejects arguments that are not valid JSON rather than guessing', () => {
-    const raw = [{ function: { name: 'workspace_files', arguments: '{not json' } }];
+    const raw = [{ function: { name: 'workspace_files', arguments: '{not json}' } }];
 
     expect(() => normalizeToolCalls(raw, ProviderToolDialect.OPENAI, lookup)).toThrow(
       /not valid JSON/u,
