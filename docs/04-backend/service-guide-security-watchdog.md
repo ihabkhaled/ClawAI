@@ -76,6 +76,8 @@ Shipped watcher domains: `log`, `network`, `nginx`, `container`, `mcp`, `db-post
 
 `db-postgres` does not run the injection rules on our own backup: a `pg_dump` session on the database's local socket (`client_port = -1`). The name alone is not enough, because a network client may set it; an injection that arrives through a service connects over TCP.
 
+**Signed own-work pass (not wired yet).** `src/own-pass` verifies an Ed25519 pass that says who is doing what: actor, scopes (`database`, `container`, `auth`, `web`, `server`), at most two hours, one-time nonce. `scripts/watchdog/own-pass.mjs keygen|sign` makes it; the private key stays in `~/.clawai` on the signer's machine and the watchdog holds public keys only. No alert reads it yet. When it does, a pass labels an alert as ours and never hides it.
+
 Cross-cutting jobs that are **not** per-domain watchers, started directly by `src/main.ts`
 alongside the watcher loop:
 
