@@ -66,12 +66,29 @@ alert's last event (`$lookup` on `lastEventId`). Alerts written before `kind` wa
                      matches: [{ category, part, pattern }] },   // null: last event gone, or not a web request
   guidance: null | { title, meaning, falsePositives, check, escalate },   // English, from the detector catalog
   context: { windowHours: 24, relatedAlerts, relatedEvents, bans: [{ at, jail }],
-             signedInAt, adminAccessAt } }
+             signedInAt, adminAccessAt },
+  logEvidence: { state, reason, collectedAt, truncated, rows } }
 ```
 
 Counts are for the same source in the last 24 hours, capped at 1000; at most 5 bans. `signedInAt` and `adminAccessAt` say the
 address had signed in, or reached an admin route, before this request; they are remembered in memory, so only since the last
 restart. Evidence is redacted again on the way out.
+
+`logEvidence` is the snapshot of log lines saved around the alert ([ADR-333](../13-adr/adr-333-an-alert-keeps-a-small-snapshot-of-the-log-lines-around-it.md)).
+It is added here only (`search.routes.ts`), so the AI, export and e-mail paths read the detail without these rows; the
+rows are redacted again on the way out (`evidence-view.ts`). A store failure still answers 200: the field says
+`unavailable` with reason `store-error` instead of throwing.
+
+| Field         | Meaning                                                                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `state`       | `not-taken` (no snapshot for this alert), `pending`, `collecting`, `collected`, `partial`, `unavailable`, `skipped`                                                                                                      |
+| `reason`      | Null, or `not-configured`, `service-unreachable`, `timeout`, `bad-response`, `hourly-cap`, `too-old`, `store-error`                                                                                                      |
+| `collectedAt` | When the read finished, ISO 8601, or null                                                                                                                                                                                |
+| `truncated`   | True when the row or size cap cut the answer (state `partial`)                                                                                                                                                           |
+| `rows`        | `[]`, or one object per kept line: `time`, `service`, `level`, `match` and, when the line had them, `status`, `method`, `route`, `requestId`, `userId`, `username`, `email`, `ip`, `code`, `statement: { verb, tables }` |
+
+`match` is `request-id`, `source-address` or `service-error`, so the reader knows why the line was kept. `not-taken`
+means the collection was off for this alert, not that the alert was clean.
 
 `actions/search` parameters: `q`, `domain`, `outcome` (csv of SIMULATED, SUCCEEDED, FAILED), `from`, `to` (on the decision time),
 `order`, `page`, `pageSize`. Items are exactly the `GET actions` items; facets domain and outcome.

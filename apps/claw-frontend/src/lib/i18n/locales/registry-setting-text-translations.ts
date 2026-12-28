@@ -45,6 +45,7 @@ import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/r
 import { ROUTING_FILE_UNDERSTANDING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing-file-understanding';
 import { THREAD_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/thread-generation';
 import { THREADS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/threads';
+import { WATCHDOG_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/watchdog';
 import type { RegistrySettingTextDictionary } from '@/types/registry-settings-i18n.types';
 
 /**
@@ -100,4 +101,5 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...INCIDENT_SETTING_TEXT,
   ...MEDIA_SETTING_TEXT,
   ...AGENT_SETTING_TEXT,
+  ...WATCHDOG_SETTING_TEXT,
 };

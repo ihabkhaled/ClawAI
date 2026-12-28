@@ -23,6 +23,8 @@ import {
   handleSearchAlerts,
 } from '../../explorer/search.routes';
 import type { AlertDetailReaderPort } from '../../explorer/alert-detail';
+import { evidenceLimits, evidenceSettingsStore } from '../../evidence';
+import { routeEvidenceSettings } from '../../evidence/evidence-settings.routes';
 import { routeRowLevelFlagging } from '../../admin-settings/http/row-level-flagging.routes';
 import { routeAiAlerts } from '../../ai-alerts/ai-alerts.routes';
 import { handleAcceptOwnPass } from './own-pass.routes';
@@ -97,6 +99,10 @@ async function routeFeatureModules(
     (await routeOperations(request, url)) ??
     (await routeResponse(request, url)) ??
     (await routeRowLevelFlagging(request, url)) ??
+    (await routeEvidenceSettings(request, url, {
+      store: evidenceSettingsStore,
+      limits: evidenceLimits,
+    })) ??
     (await routeAiAlerts(request, url))
   );
 }

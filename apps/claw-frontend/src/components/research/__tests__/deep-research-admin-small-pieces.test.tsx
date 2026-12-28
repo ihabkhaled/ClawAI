@@ -109,6 +109,7 @@ describe('every settings area can be opened from Admin, Settings', () => {
       'delivery',
       'platform-media',
       'research',
+      'watchdog',
     ];
     for (const name of names) {
       expect(screen.getByTestId(`registry-scope-${name}`).getAttribute('href')).toBe(

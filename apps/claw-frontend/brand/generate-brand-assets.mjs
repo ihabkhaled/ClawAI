@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Regenerates every brand raster from one source artwork.
+ * Regenerates every brand raster: the small marks from `brand/claw-icon-source.png`,
+ * the home hero from `brand/claw-mark-source.png`.
  *
- * Run after replacing `brand/claw-mark-source.png`:
+ * Run after replacing either one:
  *
  *   node brand/generate-brand-assets.mjs
  *
@@ -20,53 +21,34 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = resolve(ROOT, 'brand/claw-mark-source.png');
 
 /**
- * The rounded-square badge inside the source, measured from the artwork.
- *
- * The source is 1024x1024 with the badge floating in a black field. Cropping
- * to the badge is what makes the mark read at 32px — otherwise a third of the
- * pixels are empty background and the cat shrinks to nothing.
+ * The small brand mark: the coding agent's icon art without its code badge.
+ * It is already a face crop with its own rounded rim, so it is only resized.
  */
-const BADGE = { left: 126, top: 104, size: 776 };
+const ICON_SOURCE = resolve(ROOT, 'brand/claw-icon-source.png');
 
-/**
- * A tighter crop on the hat and face for the browser tab.
- *
- * At 16px and 32px the full badge is a dark smudge: the laptop, the coat, the
- * circuit traces and the feather all collapse into noise. The head alone still
- * reads — blue hat, gold eyes — which is the whole job of a favicon.
- */
-const FACE = { left: 226, top: 150, size: 560 };
+/** The full cat with the laptop, used only for the large home hero. */
+const HERO_BADGE = { left: 126, top: 104, width: 776, height: 776 };
 
 /**
  * Safe-zone inset for the maskable PWA icon.
  *
  * Android and friends crop a maskable icon to a circle or squircle of their
- * choosing. The spec reserves the outer ~20% for that crop, so the badge is
- * scaled down inside a padded canvas — without this the hat brim and the
- * feather get sliced off on exactly the platforms that use this icon.
+ * choosing. A circular mask keeps only the safe circle, radius 40% of the
+ * canvas, so the badge is scaled into a square inscribed in it: at 0.8 the
+ * gold rim's rounded corners fell outside the circle and got clipped.
  */
-const MASKABLE_SAFE_ZONE = 0.8;
+const MASKABLE_SAFE_ZONE = 0.62;
 
 // Sampled from the artwork's own background, so padded canvases and the PWA
 // splash blend into the mark instead of framing it.
 const BACKDROP = { r: 6, g: 10, b: 26, alpha: 1 };
 
-function badge() {
-  return sharp(SOURCE).extract({
-    left: BADGE.left,
-    top: BADGE.top,
-    width: BADGE.size,
-    height: BADGE.size,
-  });
+function mark() {
+  return sharp(ICON_SOURCE);
 }
 
-function face() {
-  return sharp(SOURCE).extract({
-    left: FACE.left,
-    top: FACE.top,
-    width: FACE.size,
-    height: FACE.size,
-  });
+function hero() {
+  return sharp(SOURCE).extract(HERO_BADGE);
 }
 
 async function writePng(pipeline, size, outPath) {
@@ -94,7 +76,7 @@ async function writeIco(sizes, outPath) {
   const frames = await Promise.all(
     sizes.map(async (size) => ({
       size,
-      data: await face()
+      data: await mark()
         .resize(size, size, { fit: 'cover', kernel: 'lanczos3' })
         .png({ compressionLevel: 9, effort: 10 })
         .toBuffer(),
@@ -134,7 +116,7 @@ async function writeIco(sizes, outPath) {
 async function writeMaskable(size, outPath) {
   const inner = Math.round(size * MASKABLE_SAFE_ZONE);
   const pad = Math.round((size - inner) / 2);
-  const resized = await badge()
+  const resized = await mark()
     .resize(inner, inner, { fit: 'cover', kernel: 'lanczos3' })
     .toBuffer();
 
@@ -153,23 +135,25 @@ async function writeMaskable(size, outPath) {
 
 const results = [];
 
-// Browser tab. Face crop, three resolutions in one file.
+// Browser tab, three resolutions in one file.
 results.push(await writeIco([16, 32, 48], 'src/app/favicon.ico'));
 
 // Modern browsers and the PWA "any" purpose icon.
-results.push(await writePng(badge(), 192, 'src/app/icon.png'));
+results.push(await writePng(mark(), 192, 'src/app/icon.png'));
 
-// iOS home screen. Apple does not scale gracefully, so this is exact.
-results.push(await writePng(badge(), 180, 'src/app/apple-icon.png'));
+// iOS home screen, exact size. Flattened: iOS paints transparent corners black.
+results.push(
+  await writePng(mark().flatten({ background: BACKDROP }), 180, 'src/app/apple-icon.png'),
+);
 
 // Android adaptive icon, inset for the OS mask.
 results.push(await writeMaskable(512, 'public/icon-maskable.png'));
 
-// Marketing header (32px) and footer (28px). 128 gives 4x for retina.
-results.push(await writePng(badge(), 128, 'public/claw-logo.png'));
+// BrandMark: side menu, sign-in screens, marketing header and footer. 128 covers retina.
+results.push(await writePng(mark(), 128, 'public/claw-logo.png'));
 
 // Home hero. Rendered at 250px, so 500 covers 2x displays.
-results.push(await writePng(badge(), 500, 'public/claw-hero.png'));
+results.push(await writePng(hero(), 500, 'public/claw-hero.png'));
 
 for (const { outPath, size, bytes } of results) {
   console.log(`${outPath.padEnd(30)} ${String(size).padEnd(8)} ${(bytes / 1024).toFixed(1)} KB`);

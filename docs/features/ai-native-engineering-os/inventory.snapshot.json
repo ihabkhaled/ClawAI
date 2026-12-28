@@ -15893,7 +15893,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1605
+        "testFiles": 1606
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15941,7 +15941,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 212
+        "testFiles": 218
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -16678,6 +16678,7 @@
         "dir": "apps/claw-security-watchdog",
         "internalDeps": [
           "@claw/shared-constants",
+          "@claw/shared-settings",
           "@claw/shared-types",
           "@claw/shared-utilities"
         ],
@@ -17039,7 +17040,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5716,
+    "totalTestFiles": 5723,
     "workspaceCount": 36
   }
 }

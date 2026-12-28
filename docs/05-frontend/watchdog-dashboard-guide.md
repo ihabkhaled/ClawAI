@@ -191,3 +191,23 @@ The alert detail lists everything the watchdog saw from the alert's source, olde
 An alert whose events were all covered by a signed pass of ours shows an "our work" badge in the list and the
 detail view. It is stored like any other alert but sends no message and blocks nothing
 ([ADR-332](../13-adr/adr-332-our-own-work-is-named-by-a-signed-short-lived-pass.md)).
+
+## Saved log lines, inside an open alert
+
+The alert detail shows the log lines the watchdog saved around the alert (`logEvidence` from
+`GET /admin/watchdog/alerts/:id`), one group per source: time, level, why it was kept (same request, same address,
+service error) and, where the line has them, who, address, method, path, status, request ID, error code and database
+statement shape. Only safe fields, never raw lines. An intruder can forge log lines, so read them as claims.
+
+| It says                  | Meaning                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| No log lines were saved  | This alert takes no snapshot                                                   |
+| Being collected          | Open the alert again in a few minutes                                          |
+| No matching lines        | Collected and empty. It does not prove nothing happened                        |
+| Only part could be saved | A read failed or the size limit cut lines                                      |
+| Not available, skipped   | The reason is shown: not configured, unreachable, timeout, hourly limit, other |
+
+There is no copy or download button. Any admin who can open the alert can see these lines.
+
+The eight caps are edited at **Admin → Settings → watchdog** (`/admin/settings/watchdog`). Only an admin sees that
+screen. Defaults: enabled off, delay 60 s, window 60 s, 100 rows, 64 KiB, 20 alerts per hour, 5 s timeout, 3 attempts.

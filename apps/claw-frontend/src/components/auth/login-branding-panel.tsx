@@ -1,7 +1,6 @@
 'use client';
 
-import { Zap } from 'lucide-react';
-
+import { BrandMark } from '@/components/common/brand-mark';
 import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { LOGIN_FEATURE_HIGHLIGHTS } from '@/constants/login.constants';
 import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
@@ -13,9 +12,7 @@ export function LoginBrandingPanel(): React.ReactElement {
   return (
     <div className="from-primary/15 via-primary/5 to-background hidden h-full w-full flex-col justify-between bg-gradient-to-br p-10 lg:flex">
       <div className="flex items-center gap-3">
-        <div className="bg-primary flex h-11 w-11 items-center justify-center rounded-xl shadow-sm">
-          <Zap className="text-primary-foreground h-6 w-6" aria-hidden="true" />
-        </div>
+        <BrandMark size={44} className="shrink-0 rounded-xl" />
         <div className="flex flex-col leading-tight">
           <span className="text-lg font-semibold tracking-tight">{t('auth.welcomeTitle')}</span>
           <span className="text-muted-foreground text-xs">{t('auth.welcomeSubtitle')}</span>

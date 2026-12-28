@@ -15,7 +15,8 @@ export type WatchdogCollection =
   | 'watchdog_actions'
   | 'watchdog_alerts'
   | 'watchdog_alert_triage'
-  | 'watchdog_triage_audit';
+  | 'watchdog_triage_audit'
+  | 'watchdog_alert_evidence';
 
 /** Minimal shape the retention job needs from a persisted record. */
 export interface RetainedRecord {

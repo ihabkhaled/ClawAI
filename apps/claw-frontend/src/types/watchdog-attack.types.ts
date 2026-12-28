@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 
 import type { WatchdogAttackResult } from '@/enums/watchdog-attack-result.enum';
+import type { WatchdogEvidenceMatchReason } from '@/enums/watchdog-evidence-match.enum';
+import type { WatchdogEvidenceReason } from '@/enums/watchdog-evidence-reason.enum';
+import type { WatchdogEvidenceState } from '@/enums/watchdog-evidence-state.enum';
 import type { WatchdogOutcomeGroup } from '@/enums/watchdog-outcome-group.enum';
 
 import type { TranslateFunction } from './i18n.types';
@@ -62,6 +65,34 @@ export type WatchdogAlertContext = {
   adminAccessAt: string | null;
 };
 
+/** One saved log line: the safe fields only. Values may be forged by an intruder: plain text. */
+export type WatchdogLogRow = {
+  time: string;
+  service: string;
+  level: string;
+  match: WatchdogEvidenceMatchReason | null;
+  status: number | null;
+  method: string | null;
+  route: string | null;
+  requestId: string | null;
+  userId: string | null;
+  username: string | null;
+  email: string | null;
+  ip: string | null;
+  code: string | null;
+  statement: string | null;
+};
+
+export type WatchdogLogEvidence = {
+  state: WatchdogEvidenceState;
+  reason: WatchdogEvidenceReason | null;
+  collectedAt: string | null;
+  truncated: boolean;
+  rows: WatchdogLogRow[];
+};
+
+export type WatchdogLogSource = { service: string; rows: WatchdogLogRow[] };
+
 /** `GET /admin/watchdog/alerts/:id`. A null part is one the service does not have. */
 export type WatchdogAlertDetailData = {
   alert: WatchdogAlert;
@@ -72,6 +103,8 @@ export type WatchdogAlertDetailData = {
   context: WatchdogAlertContext | null;
   /** Events from the alert's source, newest first; absent for a service that does not send them. */
   timeline?: WatchdogAlertTimelineEntry[];
+  /** Log lines saved around the alert; absent for a service that does not send them. */
+  logEvidence?: WatchdogLogEvidence | null;
 };
 
 export type WatchdogAlertDetailController = {
@@ -138,6 +171,13 @@ export type WatchdogAlertTimelineProps = {
   timeline: readonly WatchdogAlertTimelineEntry[] | null | undefined;
   t: TranslateFunction;
 };
+
+export type WatchdogAlertEvidenceProps = {
+  logEvidence: WatchdogLogEvidence | null | undefined;
+  t: TranslateFunction;
+};
+
+export type WatchdogEvidenceRowProps = { row: WatchdogLogRow; t: TranslateFunction };
 
 export type WatchdogAlertGuidanceProps = {
   guidance: WatchdogAlertGuidance | null;

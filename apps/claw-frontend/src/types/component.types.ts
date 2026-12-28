@@ -3332,3 +3332,8 @@ export type CopyrightNoticeLinkProps = CopyrightNoticeProps & {
   rightsLabel: string;
   versionTitle?: string;
 };
+
+export type BrandMarkProps = {
+  size: number;
+  className?: string;
+};

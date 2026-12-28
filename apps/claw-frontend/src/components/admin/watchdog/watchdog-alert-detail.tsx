@@ -4,6 +4,7 @@ import { WatchdogAddressLink } from '@/components/admin/watchdog/watchdog-addres
 import { WatchdogAlertActions } from '@/components/admin/watchdog/watchdog-alert-actions';
 import { WatchdogAlertAi } from '@/components/admin/watchdog/watchdog-alert-ai';
 import { WatchdogAlertContext } from '@/components/admin/watchdog/watchdog-alert-context';
+import { WatchdogAlertEvidence } from '@/components/admin/watchdog/watchdog-alert-evidence';
 import { WatchdogAlertGuidance } from '@/components/admin/watchdog/watchdog-alert-guidance';
 import { WatchdogAlertRequest } from '@/components/admin/watchdog/watchdog-alert-request';
 import { WatchdogAlertTimeline } from '@/components/admin/watchdog/watchdog-alert-timeline';
@@ -60,6 +61,7 @@ export function WatchdogAlertDetail({
         fields={getWatchdogAlertHistoryFields(t, alert)}
       />
       <WatchdogAlertTimeline timeline={data?.timeline} t={t} />
+      <WatchdogAlertEvidence logEvidence={data?.logEvidence} t={t} />
       {data === null || detail === undefined ? null : (
         <>
           <WatchdogAlertContext context={data.context} t={t} />

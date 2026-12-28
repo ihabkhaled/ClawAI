@@ -608,7 +608,7 @@ http {
 
         # Security-watchdog admin dashboard API (ADR-274 amendment): the listed endpoints only. The origin is host:port
         # of the watchdog (plain http, no TLS; it is not a Vercel function). It checks the admin JWT itself.
-        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|own-pass|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
+        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|own-pass|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|tunable-settings|tunable-settings/watchdog[A-Za-z0-9_.]+|tunable-settings/watchdog[A-Za-z0-9_.]+/history|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
             set $backend http://$origin_watchdog;
             rewrite ^/api/v1/admin/watchdog/(.*)$ /api/admin/watchdog/$1 break;
             proxy_pass $backend;

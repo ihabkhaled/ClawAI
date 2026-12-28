@@ -20,7 +20,7 @@ Landing a change: `git commit`, then `git push` — the hooks run the gates this
 change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matrix).
 
 ## Dependencies (generated)
-- Depends on: @claw/shared-constants, @claw/shared-types, @claw/shared-utilities
+- Depends on: @claw/shared-constants, @claw/shared-settings, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing
 1. `npm run knowledge:context -- --task="<task>" --service=security-watchdog`

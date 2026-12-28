@@ -251,6 +251,15 @@ Lucide React icons are used exclusively. No other icon libraries.
 
 ---
 
+### Brand mark
+
+The brand is the painted cat: the coding agent icon art without its `</>` badge. Show it with `BrandMark`
+(`components/common/brand-mark.tsx`), never a Lucide glyph; the lightning icon keeps its other meanings.
+All rasters (favicon, app, Apple and maskable icons, `claw-logo.png`, `claw-hero.png`) come from
+`node brand/generate-brand-assets.mjs`: small marks from `brand/claw-icon-source.png`, the home hero from
+`brand/claw-mark-source.png`. The service worker cache name carries the app version, so a release refreshes
+the precached icons.
+
 ## 6. Internationalization (i18n)
 
 ### Languages

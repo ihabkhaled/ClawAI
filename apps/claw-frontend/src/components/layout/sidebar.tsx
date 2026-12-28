@@ -1,8 +1,9 @@
 'use client';
 
-import { X, Zap } from 'lucide-react';
+import { X } from 'lucide-react';
 import Link from 'next/link';
 
+import { BrandMark } from '@/components/common/brand-mark';
 import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -56,9 +57,7 @@ export function Sidebar() {
             {...homeLink}
             className="group focus-visible:ring-primary/40 flex min-h-11 items-center gap-3 rounded-lg transition-colors outline-none focus-visible:ring-2"
           >
-            <div className="bg-primary/10 ring-primary/20 duration-normal ease-expo-out group-hover:bg-primary/15 group-hover:ring-primary/30 flex h-9 w-9 items-center justify-center rounded-xl ring-1 transition-all">
-              <Zap className="text-primary h-4 w-4" />
-            </div>
+            <BrandMark size={36} className="shrink-0 rounded-xl" />
             <div className="flex flex-col leading-tight">
               <span className="text-sm font-bold tracking-tight">{t('common.brandName')}</span>
               <span className="text-muted-foreground touch:text-xs text-[10px] font-medium tracking-wider uppercase">

@@ -545,6 +545,8 @@ services:
       AUTH_SERVICE_URL: https://auth-service:4001
       # AI analysis of alerts (off until an admin turns it on) asks this service for the provider key.
       CONNECTOR_SERVICE_URL: https://connector-service:4003
+      # Log lines saved on a high alert (off until an admin turns it on).
+      SERVER_LOGS_SERVICE_URL: https://server-logs-service:4011
       # Verifies auth-service's TLS certificate for the entitlements and session-state calls (the root CA
       # is in the ../certs mount below). Without it every dashboard request would answer 503.
       NODE_EXTRA_CA_CERTS: /certs/rootCA.pem

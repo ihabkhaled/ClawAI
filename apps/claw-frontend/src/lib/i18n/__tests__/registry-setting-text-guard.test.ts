@@ -143,6 +143,12 @@ const SCOPES: readonly ScopeRow[] = [
   },
   { scope: 'agent', service: 'claw-agent-service', files: ['agent.settings.ts'] },
   {
+    scope: 'watchdog',
+    service: 'claw-security-watchdog',
+    files: [],
+    declared: ['apps/claw-security-watchdog/src/evidence/evidence.settings.ts'],
+  },
+  {
     scope: 'research',
     service: 'claw-research-service',
     files: [
@@ -255,6 +261,14 @@ const SAME_AS_ENGLISH = new Set([
   'unit:min:pt',
   'unit:triangles:fr',
   'unit:segments:fr',
+  'unit:KiB:de',
+  'unit:KiB:es',
+  'unit:KiB:hi',
+  'unit:KiB:it',
+  'unit:KiB:ja',
+  'unit:KiB:pt',
+  'unit:KiB:th',
+  'unit:KiB:zh',
   'group:Sessions:fr',
   'group:Notifications:fr',
   'group:Plugins:de',
@@ -506,6 +520,8 @@ describe('registry setting scopes are wired end to end', () => {
     () => {
       const found = [
         ...readdirSync(APPS).flatMap((name) => settingsFilesUnder(`apps/${name}/src/modules`)),
+        // The watchdog keeps its registry beside the feature, not under src/modules.
+        ...settingsFilesUnder('apps/claw-security-watchdog/src/evidence'),
         ...settingsFilesUnder('packages/shared-convert/src'),
         ...settingsFilesUnder('packages/shared-output-verify/src'),
       ];

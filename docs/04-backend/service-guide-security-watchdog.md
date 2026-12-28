@@ -16,6 +16,33 @@ and safely verify suspicious events, and alerts an admin through a dashboard and
 contract, env vars and the "adding a new watcher" steps: [`README.md`](../../apps/claw-security-watchdog/README.md).
 Why this service exists as its own isolated service, and why remediation defaults off: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
 
+## Incident evidence (log lines on an alert)
+
+Off by default. When `watchdog.evidence.enabled` is on, a new or reopened **high threat** alert gets
+one snapshot (`src/evidence/`), taken after the window plus a delay, from
+`GET /api/v1/internal/server-logs/window` (service token, `SERVER_LOGS_SERVICE_URL`). Not taken for
+noise campaigns, own work, suppressed alerts or analysis findings without an event.
+
+- **Kept:** time, service, level, status, method, route, request id, user id, username, email, IP,
+  error code, statement verb and tables. Each row is rebuilt from that list; line text is never
+  stored and credential shapes are redacted.
+- **Reads:** the request id across all services, then nginx, the alert's database and any service
+  seen for that request, each on its own. Kept rows share the request id or the source IP, or are
+  WARN/ERROR/FATAL.
+- **States:** `pending`, `collecting`, `collected` (may be empty, which does not prove nothing
+  happened), `partial`, `unavailable`, `skipped` (`too-old` over 10 minutes, `hourly-cap`).
+- **Where it shows:** `logEvidence` on `GET alerts/:id` only, added in the route handler, so AI
+  analysis, export and e-mail never read it.
+- **Storage:** `watchdog_alert_evidence`, in normal backups, under the same 90-day retention and
+  archive as the other collections.
+- **Settings** (`GET/PUT/DELETE /api/v1/admin/watchdog/tunable-settings[/:key[/history]]`, ADMIN):
+  `watchdog.evidence.` `enabled` (false), `delaySeconds` (60), `windowSeconds` (60), `maxRows`
+  (100), `maxKilobytes` (64), `maxPerHour` (20), `timeoutSeconds` (5), `maxAttempts` (3). The admin
+  web screen lists them at `/admin/settings/watchdog`. No Mongo transactions: a version check stops
+  two writers, and the history row is written just after the value.
+- **Limits:** one answer holds at most 200 rows, so a busy minute gives `partial`. An intruder who
+  owns a service can forge or silence its lines.
+
 ## Watchdog documents
 
 | Question                            | Document                                                                                                                                                                                                                                                         |
