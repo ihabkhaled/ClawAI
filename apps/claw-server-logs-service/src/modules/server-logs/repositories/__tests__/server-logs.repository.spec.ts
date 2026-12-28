@@ -1,4 +1,4 @@
-import { vi, type Mocked, type Mock } from 'vitest';
+import { type Mock, type Mocked, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { ServerLogsRepository } from '../server-logs.repository';
@@ -238,6 +238,127 @@ describe('ServerLogsRepository', () => {
       modelMock.aggregate.mockResolvedValue([]);
       const result = await repository.getAvgLatency({});
       expect(result).toBe(0);
+    });
+  });
+
+  describe('findWindow (fair share per service)', () => {
+    const at = (second: number): Date => new Date(Date.UTC(2026, 11, 29, 10, 0, second));
+    const rowFor = (serviceName: string, second: number) => ({
+      at: at(second),
+      serviceName,
+      level: 'INFO',
+      message: 'x',
+    });
+    // Behaves like Mongo: honours $match.serviceName ($eq or $in) and the $limit.
+    const honourAggregate = (docs: ReturnType<typeof rowFor>[]): Mock =>
+      vi
+        .fn()
+        .mockImplementation(
+          (pipeline: { $match?: { serviceName?: unknown }; $limit?: number }[]) => {
+            const match = pipeline.find((stage) => '$match' in stage)?.$match?.serviceName;
+            let services: string[] | undefined;
+            if (typeof match === 'string') {
+              services = [match];
+            } else if (typeof match === 'object' && match !== null && '$in' in match) {
+              services = (match as { $in: string[] }).$in;
+            }
+            const limit = pipeline.find((stage) => '$limit' in stage)?.$limit;
+            const picked =
+              services === undefined ? docs : docs.filter((d) => services.includes(d.serviceName));
+            const rows = limit === undefined ? picked : picked.slice(0, limit);
+            return { option: vi.fn().mockResolvedValue(rows) };
+          },
+        );
+    /** Answers each service with its own rows, in the order the repository asks. */
+    const servePerService = (byService: Record<string, ReturnType<typeof rowFor>[]>): Mock =>
+      modelMock.aggregate.mockImplementation(
+        (pipeline: { $match?: { serviceName?: unknown } }[]) => {
+          const service = String(pipeline[0]?.$match?.serviceName);
+          return { option: vi.fn().mockResolvedValue(byService[service] ?? []) };
+        },
+      );
+
+    it('keeps a quiet service line when 300 nginx lines came first', async () => {
+      modelMock.aggregate
+        .mockImplementationOnce(
+          honourAggregate(Array.from({ length: 300 }, (_, i) => rowFor('nginx', i % 60))),
+        )
+        .mockImplementationOnce(honourAggregate([rowFor('auth-service', 59)]));
+      const result = await repository.findWindow({
+        from: at(0),
+        to: at(120),
+        services: ['nginx', 'auth-service'],
+      });
+      expect(result).toHaveLength(201);
+      expect(result.some((r) => r.serviceName === 'auth-service')).toBe(true);
+      const first200 = result.slice(0, 200).map((r) => r.at.getTime());
+      expect(first200).toEqual([...first200].sort((a, b) => a - b));
+    });
+
+    it('returns every row and no extra when under the cap', async () => {
+      servePerService({
+        'auth-service': [rowFor('auth-service', 1), rowFor('auth-service', 2)],
+        nginx: [rowFor('nginx', 3)],
+      });
+      const result = await repository.findWindow({
+        from: at(0),
+        to: at(120),
+        services: ['auth-service', 'nginx'],
+      });
+      expect(result).toHaveLength(3);
+    });
+
+    it('returns interleaved services oldest first when under the cap', async () => {
+      servePerService({
+        nginx: [rowFor('nginx', 1), rowFor('nginx', 5), rowFor('nginx', 9)],
+        'auth-service': [rowFor('auth-service', 3), rowFor('auth-service', 7)],
+      });
+      const result = await repository.findWindow({
+        from: at(0),
+        to: at(120),
+        services: ['nginx', 'auth-service'],
+      });
+      expect(result.map((r) => r.at.getTime())).toEqual([
+        at(1).getTime(),
+        at(3).getTime(),
+        at(5).getTime(),
+        at(7).getTime(),
+        at(9).getTime(),
+      ]);
+    });
+
+    it('keeps an extra row when the cap is hit mid-round', async () => {
+      servePerService({
+        nginx: Array.from({ length: 199 }, (_, i) => rowFor('nginx', i % 60)),
+        'auth-service': [rowFor('auth-service', 100), rowFor('auth-service', 101)],
+      });
+      const result = await repository.findWindow({
+        from: at(0),
+        to: at(200),
+        services: ['nginx', 'auth-service'],
+      });
+      expect(result).toHaveLength(201);
+      const first200 = result.slice(0, 200).map((r) => r.at.getTime());
+      expect(first200).toEqual([...first200].sort((a, b) => a - b));
+    });
+
+    it('takes one service 200 rows and keeps an auth row as the extra', async () => {
+      // Both auth rows are picked in the first two rounds, so nginx fills 198 of the 200
+      // slots and nginx[198] is the first row left unpicked, appended as the extra one.
+      const nginx = Array.from({ length: 201 }, (_, i) => rowFor('nginx', 7 + (i % 60)));
+      servePerService({
+        nginx,
+        'auth-service': [rowFor('auth-service', 5), rowFor('auth-service', 9)],
+      });
+      const result = await repository.findWindow({
+        from: at(0),
+        to: at(120),
+        services: ['nginx', 'auth-service'],
+      });
+      expect(result).toHaveLength(201);
+      expect(result[200]).toBe(nginx[198]);
+      const first200 = result.slice(0, 200).map((r) => r.at.getTime());
+      expect(first200).toEqual([...first200].sort((a, b) => a - b));
     });
   });
 

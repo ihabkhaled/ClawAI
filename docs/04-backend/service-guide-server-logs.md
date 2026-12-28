@@ -158,6 +158,8 @@ or container stdout; the 30-day TTL removes those lines.
 
 Answer: `{ rows, truncated }`, oldest first, at most 200 rows and 128 KiB of rows; the database read stops after 5 s.
 Unknown parameters are refused (400).
+Each requested service is read on its own and the 200-row cap is shared round-robin between services, so a flood in one
+(for example nginx) cannot push the others' rows out.
 
 The stored line is **never returned**. Each row is built field by field from checked values; a value that does not match
 its shape is left out. `time`, `service` and `level` are always present (`level` may be `UNKNOWN`).

@@ -36,3 +36,4 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - The watchdog does not read the window yet.
 - Short lowercase secrets in unknown paths could survive route masking.
 - Older nginx rows without a request ID are not matched by that filter.
+- 2026-12-29 follow-up: each service now gets a fair share of the row limit; 186 server-logs tests, typecheck, lint and the guard passed.

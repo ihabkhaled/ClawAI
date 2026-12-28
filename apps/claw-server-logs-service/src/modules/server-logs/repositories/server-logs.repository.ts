@@ -16,6 +16,7 @@ import {
   LOG_WINDOW_QUERY_TIMEOUT_MS,
 } from '../constants/log-window.constants';
 import type { LogWindowFilters, StoredWindowRow } from '../types/log-window.types';
+import { shareWindowRowsByService } from '../utilities/log-window-share.utility';
 
 @Injectable()
 export class ServerLogsRepository {
@@ -151,15 +152,29 @@ export class ServerLogsRepository {
 
   /**
    * Lines of the chosen services by their own time (`occurredAt`), or by ingest
-   * time for rows that have none. One row over the cap tells the caller it was cut.
+   * time for rows that have none. Each service is read on its own, so a flood in one
+   * cannot push the others out; the cap is then shared round-robin between them.
+   * One row over the cap tells the caller it was cut.
    */
   async findWindow(filters: LogWindowFilters): Promise<StoredWindowRow[]> {
+    const services = [...new Set(filters.services)];
+    const perService = await Promise.all(
+      services.map((serviceName) => this.findServiceWindow(filters, serviceName)),
+    );
+    return shareWindowRowsByService(perService, LOG_WINDOW_MAX_ROWS);
+  }
+
+  /** One service's own oldest lines of the window, at most the cap plus one. */
+  private async findServiceWindow(
+    filters: LogWindowFilters,
+    serviceName: string,
+  ): Promise<StoredWindowRow[]> {
     const range = { $gte: filters.from, $lte: filters.to };
     return this.serverLogModel
       .aggregate<StoredWindowRow>([
         {
           $match: {
-            serviceName: { $in: filters.services },
+            serviceName,
             ...(filters.requestId === undefined ? {} : { requestId: filters.requestId }),
             $or: [{ occurredAt: range }, { occurredAt: null, createdAt: range }],
           },

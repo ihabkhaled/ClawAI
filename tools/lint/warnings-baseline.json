@@ -775,9 +775,6 @@
     "apps/claw-server-logs-service/src/modules/server-logs/managers/__tests__/server-log-event.manager.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-server-logs-service/src/modules/server-logs/repositories/__tests__/server-logs.repository.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-server-logs-service/src/modules/server-logs/services/__tests__/server-logs.service.spec.ts": {
       "sort-imports": 1
     },
