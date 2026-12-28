@@ -39,6 +39,11 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'The server returned no content to this attempt.',
       cannotProve: 'The server answered, but nothing shows whether the attack worked.',
     },
+    nextStep: {
+      systemProblem: 'Our system’s problem: fix the route it reached, then check what it returned.',
+      failedAttempt: 'A failed attempt. Nothing in our system needs a fix.',
+      unproven: 'Not proven either way. Check the app log for this request.',
+    },
     overview: {
       title: 'What attacks got in the last 24 hours',
       note: 'Only events with a recorded outcome are counted.',
@@ -140,6 +145,11 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       succeeded: 'هناك دليل على أن الهجوم حصل على ما أراد.',
       failed: 'لم يُرجع الخادم أي محتوى لهذه المحاولة.',
       cannotProve: 'أجاب الخادم، لكن لا شيء يبيّن إن كان الهجوم قد نجح.',
+    },
+    nextStep: {
+      systemProblem: 'المشكلة في نظامنا: أصلح المسار الذي وصل إليه، ثم افحص ما أعاده.',
+      failedAttempt: 'محاولة فاشلة. لا شيء في نظامنا يحتاج إلى إصلاح.',
+      unproven: 'غير مُثبت في أي اتجاه. افحص سجل التطبيق لهذا الطلب.',
     },
     overview: {
       title: 'ما حصلت عليه الهجمات في آخر 24 ساعة',
@@ -245,6 +255,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'Der Server hat auf diesen Versuch keinen Inhalt zurückgegeben.',
       cannotProve: 'Der Server hat geantwortet, aber nichts zeigt, ob der Angriff gewirkt hat.',
     },
+    nextStep: {
+      systemProblem:
+        'Unser Problem: repariert den erreichten Pfad und prüft, was er zurückgegeben hat.',
+      failedAttempt: 'Ein gescheiterter Versuch. In unserem System ist nichts zu reparieren.',
+      unproven: 'Nicht bewiesen. Prüft das App-Log zu dieser Anfrage.',
+    },
     overview: {
       title: 'Was Angriffe in den letzten 24 Stunden erreicht haben',
       note: 'Gezählt werden nur Ereignisse mit erfasstem Ergebnis.',
@@ -347,6 +363,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       succeeded: 'Hay pruebas de que el ataque consiguió lo que buscaba.',
       failed: 'El servidor no devolvió contenido a este intento.',
       cannotProve: 'El servidor respondió, pero nada muestra si el ataque funcionó.',
+    },
+    nextStep: {
+      systemProblem:
+        'Es problema de nuestro sistema: corrige la ruta a la que llegó y revisa lo que devolvió.',
+      failedAttempt: 'Un intento fallido. Nada en nuestro sistema necesita corrección.',
+      unproven: 'No está probado. Revisa el registro de la aplicación para esta petición.',
     },
     overview: {
       title: 'Qué consiguieron los ataques en las últimas 24 horas',
@@ -453,6 +475,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'Le serveur n’a renvoyé aucun contenu à cette tentative.',
       cannotProve: 'Le serveur a répondu, mais rien ne montre si l’attaque a fonctionné.',
     },
+    nextStep: {
+      systemProblem:
+        'C’est notre problème : corrigez la route atteinte, puis vérifiez ce qu’elle a renvoyé.',
+      failedAttempt: 'Une tentative échouée. Rien dans notre système n’a besoin d’être corrigé.',
+      unproven: 'Rien n’est prouvé. Consultez le journal de l’application pour cette requête.',
+    },
     overview: {
       title: 'Ce que les attaques ont obtenu ces 24 dernières heures',
       note: 'Seuls les événements avec un résultat enregistré sont comptés.',
@@ -557,6 +585,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       succeeded: 'Ci sono prove che l’attacco ha ottenuto ciò che voleva.',
       failed: 'Il server non ha restituito contenuto a questo tentativo.',
       cannotProve: 'Il server ha risposto, ma nulla indica se l’attacco abbia funzionato.',
+    },
+    nextStep: {
+      systemProblem:
+        'È un problema nostro: correggi la rotta raggiunta, poi controlla cosa ha restituito.',
+      failedAttempt: 'Un tentativo fallito. Nulla nel nostro sistema va corretto.',
+      unproven: 'Non è provato. Controlla il log dell’applicazione per questa richiesta.',
     },
     overview: {
       title: 'Cosa hanno ottenuto gli attacchi nelle ultime 24 ore',
@@ -664,6 +698,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'O servidor não devolveu conteúdo a esta tentativa.',
       cannotProve: 'O servidor respondeu, mas nada mostra se o ataque funcionou.',
     },
+    nextStep: {
+      systemProblem:
+        'É problema do nosso sistema: corrige a rota alcançada e verifica o que ela devolveu.',
+      failedAttempt: 'Uma tentativa falhada. Nada no nosso sistema precisa de correção.',
+      unproven: 'Não está provado. Verifica o registo da aplicação para este pedido.',
+    },
     overview: {
       title: 'O que os ataques obtiveram nas últimas 24 horas',
       note: 'Só são contados os eventos com resultado registrado.',
@@ -768,6 +808,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'Сервер не вернул содержимого на эту попытку.',
       cannotProve: 'Сервер ответил, но ничто не показывает, сработала ли атака.',
     },
+    nextStep: {
+      systemProblem:
+        'Это наша проблема: исправьте маршрут, до которого он дошёл, и проверьте, что он вернул.',
+      failedAttempt: 'Неудачная попытка. В нашей системе ничего исправлять не нужно.',
+      unproven: 'Ничего не доказано. Проверьте журнал приложения по этому запросу.',
+    },
     overview: {
       title: 'Что получили атаки за последние 24 часа',
       note: 'Учитываются только события с записанным исходом.',
@@ -869,6 +915,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       succeeded: 'प्रमाण है कि हमले को जो चाहिए था वह मिला।',
       failed: 'सर्वर ने इस प्रयास को कोई सामग्री नहीं लौटाई।',
       cannotProve: 'सर्वर ने उत्तर दिया, पर कुछ नहीं दिखाता कि हमला काम आया या नहीं।',
+    },
+    nextStep: {
+      systemProblem:
+        'यह हमारे सिस्टम की समस्या है: जिस रूट तक वह पहुँचा उसे ठीक करें, फिर देखें कि उसने क्या लौटाया।',
+      failedAttempt: 'एक विफल प्रयास। हमारे सिस्टम में कुछ भी ठीक करने की ज़रूरत नहीं है।',
+      unproven: 'कुछ भी साबित नहीं है। इस अनुरोध के लिए ऐप लॉग देखें।',
     },
     overview: {
       title: 'पिछले 24 घंटों में हमलों को क्या मिला',
@@ -972,6 +1024,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'サーバーはこの試行に内容を返していません。',
       cannotProve: 'サーバーは応答しましたが、攻撃が効いたかは分かりません。',
     },
+    nextStep: {
+      systemProblem:
+        'これはこちらの問題です。到達されたルートを修正し、何を返したか確認してください。',
+      failedAttempt: '失敗した試行です。こちらのシステムに修正すべき点はありません。',
+      unproven: 'どちらとも証明できません。このリクエストのアプリログを確認してください。',
+    },
     overview: {
       title: '過去 24 時間に攻撃が得たもの',
       note: '結果が記録されたイベントのみを数えています。',
@@ -1073,6 +1131,11 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       succeeded: 'มีหลักฐานว่าการโจมตีได้สิ่งที่ต้องการ',
       failed: 'เซิร์ฟเวอร์ไม่ได้ส่งเนื้อหาให้ความพยายามนี้',
       cannotProve: 'เซิร์ฟเวอร์ตอบกลับ แต่ไม่มีสิ่งใดบอกว่าการโจมตีได้ผลหรือไม่',
+    },
+    nextStep: {
+      systemProblem: 'นี่คือปัญหาของระบบเรา แก้เส้นทางที่มันเข้าถึง แล้วตรวจดูว่ามันส่งอะไรกลับมา',
+      failedAttempt: 'ความพยายามที่ล้มเหลว ไม่มีสิ่งใดในระบบเราที่ต้องแก้',
+      unproven: 'ยังพิสูจน์ไม่ได้ทั้งสองทาง ตรวจดูบันทึกแอปสำหรับคำขอนี้',
     },
     overview: {
       title: 'สิ่งที่การโจมตีได้ไปใน 24 ชั่วโมงล่าสุด',
@@ -1176,6 +1239,12 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       failed: 'سرور به این تلاش هیچ محتوایی برنگرداند.',
       cannotProve: 'سرور پاسخ داد، اما چیزی نشان نمی‌دهد حمله اثر کرده باشد.',
     },
+    nextStep: {
+      systemProblem:
+        'این مشکل سیستم ماست: مسیری را که به آن رسید اصلاح کنید، سپس بررسی کنید چه بازگرداند.',
+      failedAttempt: 'یک تلاش ناموفق. هیچ چیز در سیستم ما نیاز به اصلاح ندارد.',
+      unproven: 'هیچ‌کدام اثبات نشده است. گزارش برنامه را برای این درخواست بررسی کنید.',
+    },
     overview: {
       title: 'آنچه حمله‌ها در ۲۴ ساعت گذشته به دست آوردند',
       note: 'فقط رویدادهایی که نتیجه‌شان ثبت شده شمرده می‌شوند.',
@@ -1277,6 +1346,11 @@ export const WATCHDOG_ATTACK_TRANSLATIONS: Record<Locale, WatchdogAttackTranslat
       succeeded: '有证据表明攻击拿到了想要的东西。',
       failed: '服务器没有向这次尝试返回任何内容。',
       cannotProve: '服务器有应答，但无法看出攻击是否奏效。',
+    },
+    nextStep: {
+      systemProblem: '这是我们系统的问题：修复它到达的路由，然后检查它返回了什么。',
+      failedAttempt: '一次失败的尝试。我们系统里没有需要修复的地方。',
+      unproven: '两种情况都无法证实。请查看这次请求的应用日志。',
     },
     overview: {
       title: '过去 24 小时攻击得到了什么',

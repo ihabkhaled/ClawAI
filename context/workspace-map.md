@@ -66,7 +66,7 @@ env-only-port note for client-logs/server-logs is expanded in
 
 ## Test totals
 
-<!-- count:specFiles -->5704<!-- /count --> test files across the monorepo (`.ai/manifests/tests.json`). Every backend
+<!-- count:specFiles -->5705<!-- /count --> test files across the monorepo (`.ai/manifests/tests.json`). Every backend
 
 service, shared package and the frontend uses **vitest** (ADR-099). See
 [testing-map.md](testing-map.md).

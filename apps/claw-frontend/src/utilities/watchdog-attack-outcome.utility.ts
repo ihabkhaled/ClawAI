@@ -90,3 +90,21 @@ export function getWatchdogAttackResult(
   }
   return WatchdogAttackResult.CANNOT_PROVE;
 }
+
+/**
+ * Whose problem this is, in one sentence. It follows the result badge, so the two never disagree:
+ * only proof of success is ours to fix, and anything unproven is settled by the log.
+ */
+export function getWatchdogNextStepKey(
+  kind: string | null | undefined,
+  outcome: string | null | undefined,
+): string {
+  const result = getWatchdogAttackResult(kind, outcome);
+  if (result === WatchdogAttackResult.SUCCEEDED) {
+    return 'adminWatchdog.attack.nextStep.systemProblem';
+  }
+  if (result === WatchdogAttackResult.FAILED) {
+    return 'adminWatchdog.attack.nextStep.failedAttempt';
+  }
+  return 'adminWatchdog.attack.nextStep.unproven';
+}

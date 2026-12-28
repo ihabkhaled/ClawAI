@@ -12,7 +12,10 @@ import {
   getWatchdogWhatFields,
   getWatchdogWhoFields,
 } from '@/utilities/watchdog-alert-detail.utility';
-import { getWatchdogOutcomePill } from '@/utilities/watchdog-attack-outcome.utility';
+import {
+  getWatchdogNextStepKey,
+  getWatchdogOutcomePill,
+} from '@/utilities/watchdog-attack-outcome.utility';
 
 /** The statement a database alert caught: plain text, so it can never render as markup. */
 function WatchdogAlertQuerySection({
@@ -49,6 +52,7 @@ export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestPro
   const outcome = data.alert.outcome ?? alert.outcome ?? null;
   const kind = data.alert.kind ?? alert.kind ?? null;
   const meaningKey = outcome === null ? null : getWatchdogOutcomePill(outcome).meaningKey;
+  const nextStepKey = getWatchdogNextStepKey(kind, outcome);
   const query = data.query ?? null;
   return (
     <>
@@ -75,6 +79,7 @@ export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestPro
             <p className="text-muted-foreground">{t('adminWatchdog.attack.detail.noOutcome')}</p>
           ) : null}
           {meaningKey === null ? null : <p>{t(meaningKey)}</p>}
+          <p className="text-muted-foreground">{t(nextStepKey)}</p>
         </div>
       </WatchdogDetailSection>
     </>

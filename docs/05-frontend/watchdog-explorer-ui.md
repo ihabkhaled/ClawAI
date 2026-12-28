@@ -55,6 +55,10 @@ who, what was requested, what happened (status, bytes, one sentence per outcome)
 shows even when the request fails), context (related counts, bans, earlier sign-in or admin access), and the service's
 guidance (English, `dir="auto"`; only labels are translated). `evidence`, `guidance` and `context` may each be missing.
 
+Under the meaning line in "What happened", one sentence says whose problem it is and what to do next, from
+`getWatchdogNextStepKey(kind, outcome)`. It follows the result badge: a proven success is our system's problem, a failed
+attempt needs no fix, and anything unproven (including an answered request) is settled by the app log.
+
 Actions only copy or navigate: copy as JSON, open the events of the source, copy
 `sudo fail2ban-client status claw-nginx-scan`, and copy a `grep` of the access log, which is offered only when the
 source matches `^[0-9A-Fa-f:.]{3,45}$`. Path, user agent, referer and the raw log line are attacker-typed: text nodes

@@ -12,6 +12,8 @@ export type WatchdogAttackTranslation = {
   /** Whether the attack worked, and why we say so. */
   result: WatchdogAttackResultTranslation;
   resultReason: WatchdogAttackResultTranslation;
+  /** One sentence saying whose problem it is and what to do next. */
+  nextStep: WatchdogAttackNextStepTranslation;
   overview: {
     title: string;
     note: string;
@@ -82,6 +84,12 @@ export type WatchdogAttackTranslation = {
     copied: string;
     copyFailed: string;
   };
+};
+
+export type WatchdogAttackNextStepTranslation = {
+  systemProblem: string;
+  failedAttempt: string;
+  unproven: string;
 };
 
 export type WatchdogAttackOutcomeTranslation = {
