@@ -49,7 +49,7 @@
     "@nestjs/common": "^12.7.6",
     "axios": "^1.22.0",
     "jsonwebtoken": "^9.0.3",
-    "nodemailer": "^10.6.10"
+    "nodemailer": "^11.1.0"
   },
   "devDependencies": {
     "@swc/core": "^1.16.32",
