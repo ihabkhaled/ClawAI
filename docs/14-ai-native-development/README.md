@@ -20,3 +20,9 @@ Overview + delivered/tracked status: [`docs/features/ai-native-engineering-os/`]
 - [How to add an agent role](how-to-add-an-agent-role.md)
 - [How to add an AI-family router](how-to-add-an-ai-family-router.md)
 - [Troubleshooting context resolution](troubleshooting-context-resolution.md)
+
+## Sub-agents: how many
+
+At least **4 to 5 running, never idle**: one big task in 4 to 5 parts, 3 to 4 tasks in about 3 parts each, the next part
+starting as one ends. Canonical wording and safety limits:
+[rules/48 item 10](../../rules/48-lint-and-test-only-what-changed.md).

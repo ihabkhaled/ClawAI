@@ -185,3 +185,9 @@ The alert detail shows a "Caught database query" section (database, matched patt
 ## Admin watchdog: the source timeline
 
 The alert detail lists everything the watchdog saw from the alert's source, oldest first, as plain text.
+
+## Our own work (2026-12-29)
+
+An alert whose events were all covered by a signed pass of ours shows an "our work" badge in the list and the
+detail view. It is stored like any other alert but sends no message and blocks nothing
+([ADR-332](../13-adr/adr-332-our-own-work-is-named-by-a-signed-short-lived-pass.md)).

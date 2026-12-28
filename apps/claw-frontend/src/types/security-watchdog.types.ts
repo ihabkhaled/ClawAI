@@ -39,6 +39,8 @@ export type WatchdogAlert = {
   probeFamily?: WatchdogProbeFamily;
   /** Set once acknowledged, when the service sends it. */
   acknowledgedAt?: string | null;
+  /** Set when a signed pass says the alert is our own work: who did it (`claude`, `deploy`, ...). */
+  ownWorkActor?: string;
 };
 
 /** `POST /admin/watchdog/alerts/:id/ack` — returns the row so the client can confirm the id it acked. */
@@ -117,6 +119,11 @@ export type WatchdogAlertRowProps = {
   selection?: { isSelected: boolean; onToggle: (id: string) => void };
   /** The full detail of the expanded alert; without it only the list fields are shown. */
   detail?: WatchdogAlertDetailController;
+};
+
+export type WatchdogOwnWorkBadgeProps = {
+  actor: string | undefined;
+  t: TranslateFunction;
 };
 
 export type WatchdogAlertDetailProps = {

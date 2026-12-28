@@ -9,6 +9,11 @@ import { repoPath } from '../lib/repo.mjs';
 // Nothing else of that service may ever get a route: not its detailed heartbeat, not its settings
 // surface, not its port. The service verifies the admin JWT itself, so an unauthenticated request to
 // the dashboard API is answered 401 there.
+//
+// One endpoint on the dashboard list is a deliberate third entry, `own-pass` (ADR-274 amendment):
+// it is reachable only with a live admin and a signed token (apps/claw-security-watchdog/src/
+// alerting/http/own-pass.routes.ts), and being inside the anchored list it still cannot widen to any
+// other path. The list below stays exact; anything not named in it is refused as before.
 
 // The exact, anchored list both edges must route. A new endpoint is added here on purpose.
 const ROUTE_LINE = `location ~ ^/api/v1/admin/watchdog/(${[
@@ -29,6 +34,7 @@ const ROUTE_LINE = `location ~ ^/api/v1/admin/watchdog/(${[
   'suppressions/[A-Za-z0-9_-]+/revoke',
   'false-positives',
   'on-call',
+  'own-pass',
   'posture',
   'ops-status',
   'dashboard',

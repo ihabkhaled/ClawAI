@@ -12,7 +12,9 @@ export function WatchdogAlertTimeline({
   timeline,
   t,
 }: WatchdogAlertTimelineProps): ReactElement | null {
-  if (timeline === null || timeline === undefined || timeline.length === 0) {return null;}
+  if (timeline === null || timeline === undefined || timeline.length === 0) {
+    return null;
+  }
   const oldestFirst = [...timeline].reverse();
   return (
     <WatchdogDetailSection title={t('adminWatchdog.attack.detail.timeline')}>

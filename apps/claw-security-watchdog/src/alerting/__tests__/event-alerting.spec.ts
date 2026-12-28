@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnPassActor } from '../../own-pass/own-pass.types';
 import { AlertDispatcher } from '../alert-dispatcher';
 import type { WatchdogEvent } from '../types/alerting.types';
 import { FakeAlertMailer } from './support/fake-alert-mailer';
@@ -349,5 +350,75 @@ describe('no email for monitoring gaps or stale backlog', () => {
     );
     expect(mailer.immediateSends).toHaveLength(0);
     expect([...store.records.values()].map((r) => r.status)).toEqual(['stored', 'stored']);
+  });
+});
+
+describe('alerts for our own work', () => {
+  // Close to the events, so they are fresh enough to be sent.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-05T10:10:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const request = (id: string, second: number): WatchdogEvent =>
+    event({
+      id,
+      domain: 'log',
+      source: '198.51.100.7',
+      detectedAt: new Date(Date.UTC(2026, 11, 5, 10, 0, second)).toISOString(),
+    });
+
+  function build(ours: (e: WatchdogEvent) => boolean) {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    const dispatcher = new AlertDispatcher(
+      store,
+      mailer,
+      async () => false,
+      async () => null,
+      { enqueue: vi.fn() } as never,
+      { prepare: vi.fn(async () => undefined) },
+      async (e) => (ours(e) ? OwnPassActor.Claude : null),
+    );
+    return { store, mailer, dispatcher };
+  }
+
+  it('keeps the alert with the label and sends nothing, not even a digest or a sweep', async () => {
+    const { store, mailer, dispatcher } = build(() => true);
+    await dispatcher.handleEvent(request('e-1', 1));
+    await dispatcher.handleEvent({ ...request('e-2', 2), severity: 'suspicious', summary: 'low' });
+    await dispatcher.sweepPending();
+
+    const alerts = [...store.records.values()];
+    expect(alerts.map((a) => [a.ownWorkActor, a.status])).toEqual([
+      ['claude', 'stored'],
+      ['claude', 'stored'],
+    ]);
+    expect(mailer.immediateSends).toHaveLength(0);
+    expect(await store.claimLowSeverityDigestBatch('batch')).toHaveLength(0);
+    expect(await store.listUnread(10)).toHaveLength(2);
+  });
+
+  it('stays unsent when an acknowledged own-work alert recurs', async () => {
+    const { store, mailer, dispatcher } = build(() => true);
+    await dispatcher.handleEvent(request('e-1', 1));
+    await store.acknowledge([...store.records.keys()][0] ?? '', 'admin');
+    await dispatcher.handleEvent(request('e-2', 2));
+
+    expect([...store.records.values()][0]?.status).toBe('stored');
+    expect(mailer.immediateSends).toHaveLength(0);
+  });
+
+  it('emails the same event once no pass covers it, in an alert of its own', async () => {
+    const { store, mailer, dispatcher } = build((e) => e.id === 'e-1');
+    await dispatcher.handleEvent(request('e-1', 1));
+    await dispatcher.handleEvent(request('e-2', 2));
+
+    expect(store.records.size).toBe(2);
+    expect(mailer.immediateSends).toHaveLength(1);
   });
 });

@@ -2,6 +2,8 @@ import {
   RUNTIME_V2_EMPTY_SUMMARY,
   RUNTIME_V2_MODEL_SUMMARY_CHARACTERS,
   RUNTIME_V2_MODEL_TURN_BYTES,
+  RUNTIME_V2_NARRATION_CHARACTERS,
+  RUNTIME_V2_NARRATION_END_PATTERN,
   RUNTIME_V2_TRUNCATION_NOTICE,
 } from '../constants/runtime-v2-model-events.constants';
 import type { RuntimeV2ModelEventDraft } from '../types/runtime-v2-model-events.types';
@@ -24,6 +26,33 @@ export function buildRuntimeV2ModelEvents(
       ? []
       : [{ type: 'model.delta' as const, payload: { turnId, text: deliverable } }]),
     { type: 'model.summary', payload: { turnId, summary: buildSummary(text) } },
+  ];
+}
+
+/** The short prose a model wrote beside a tool request, on one line; empty when it wrote none. */
+export function runtimeV2Narration(content: string): string {
+  const prose = (content.split(RUNTIME_V2_NARRATION_END_PATTERN, 1)[0] ?? '')
+    .replaceAll(/\s+/gu, ' ')
+    .trim();
+  const characters = [...prose];
+  return characters.length <= RUNTIME_V2_NARRATION_CHARACTERS
+    ? prose
+    : `${characters.slice(0, RUNTIME_V2_NARRATION_CHARACTERS - 1).join('')}…`;
+}
+
+/**
+ * The events for narration beside a tool request: a turn holding only a summary.
+ *
+ * No `model.delta`, because clients add delta text to the answer. Every
+ * released client already shows `model.summary` as an activity line.
+ */
+export function buildRuntimeV2NarrationEvents(
+  turnId: string,
+  narration: string,
+): RuntimeV2ModelEventDraft[] {
+  return [
+    { type: 'model.turn.started', payload: { turnId } },
+    { type: 'model.summary', payload: { turnId, summary: narration } },
   ];
 }
 

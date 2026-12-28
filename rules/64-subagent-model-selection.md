@@ -71,4 +71,5 @@ when a gate keeps failing for a reason no model change will fix.
 
 ## 6. Every delegated run states its model
 
-The brief names the model and why; the report back names the model that ran. Small or serial work: at most two runs at once; large work may use more when each run owns separate files (rule 48 item 10).
+The brief names the model and why; the report back names the model that ran. One small or serial change: at most two runs at once; otherwise at least 4 to 5 runs stay busy, each owning separate files
+(owner, 2026-12-29, [rule 48 item 10](48-lint-and-test-only-what-changed.md)).

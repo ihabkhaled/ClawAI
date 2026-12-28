@@ -109,7 +109,18 @@ Related: [`rules/34-gate-economy-and-machine-resources.md`](34-gate-economy-and-
 9. **Change a seed value, grep for the old number.** Free allowance 2 -> 10 left one spec
    asserting the catalog still said 2 and turned CI red. `rg` the old value across specs,
    docs and ADRs in the same change.
-10. **Agents are not free, and large work is split.** Small or serial work: at most two agents at once. Large work (owner order 2026-10-31): hire as many agents as the work has independent parts, break big parts into sub-agents, and give EVERY agent explicit file ownership. One owner per shared file (locale files and `i18n.types.ts`, `adr-index.md`, `package.json` and the lockfile, generated files): other agents never touch it, or wait until its owner finishes. Agents never run git, never run the real hooks on the shared tree, and report what they changed; the lead integrates, runs `knowledge:build` and the gates, and commits in batches. Pick each agent's model by the work ([rules/64](64-subagent-model-selection.md)): the smallest fast model to read, the strong model to write and to QA.
+10. **Agents are not free, and large work is split.** One small or serial change: at most two agents at once. Large work (owner order 2026-10-31; standing order 2026-12-29, below): hire as many agents as the work has independent parts, break big parts into sub-agents, and give EVERY agent explicit file ownership. One owner per shared file (locale files and `i18n.types.ts`, `adr-index.md`, `package.json` and the lockfile, generated files): other agents never touch it, or wait until its owner finishes. Agents never run git, never run the real hooks on the shared tree, and report what they changed; the lead integrates, runs `knowledge:build` and the gates, and commits in batches. Pick each agent's model by the work ([rules/64](64-subagent-model-selection.md)): the smallest fast model to read, the strong model to write and to QA.
+    **Standing order (owner, 2026-12-29): at least 4 to 5 sub-agents running, never idle, until nothing is left.**
+    - One big task: cut it into **4 to 5** parts, one sub-agent each.
+    - 3 to 4 tasks: cut **each** into about **3** parts.
+    - When one ends, start the next part in the same turn. When a task is finished, cut the next one the same way.
+      **Never stop the cycle while work remains.** Always fast.
+    - It covers every kind of work (UI, backend, tests, docs, QA, research), and also work the ClawAI coding agent does: each
+      sub-agent drives the agent through its own part.
+    - Safety limits: each agent owns its own files; sub-agents never run git; nobody edits a tree a release gate is reading;
+      the single agent window has one mouse and one keyboard, so **one agent at a time** drives it while the others do work
+      that needs no window.
+    - Procedure: [skills/choose-the-subagent-model.md](../skills/choose-the-subagent-model.md#run-a-big-task-as-a-cycle).
 11. **Prefer the cheap proof.** A headless probe that prints a time series (scrollTop vs
     height every 500 ms) found the streaming-scroll bug faster than four full e2e rounds.
     A live-model e2e asserts relative properties (moved up at least 40 px), not absolute

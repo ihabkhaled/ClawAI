@@ -100,7 +100,11 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
     const document: WatchdogAlertRecordDocument = {
       ...input,
       _id: randomUUID(),
-      status: WATCHDOG_ALERT_STATUS_PENDING,
+      // Our own work is born `stored`: no send path (immediate, digest, reminder) picks it up.
+      status:
+        input.ownWorkActor === undefined
+          ? WATCHDOG_ALERT_STATUS_PENDING
+          : WATCHDOG_ALERT_STATUS_STORED,
       emailSentAt: null,
       digestBatchId: null,
       acknowledged: false,
@@ -145,6 +149,10 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
       return this.recordCampaignEvent(input);
     }
     const collection = await getAlertsCollection();
+    const reopenedFields: Partial<WatchdogAlertRecordDocument> =
+      input.ownWorkActor === undefined
+        ? REOPENED_FIELDS
+        : { ...REOPENED_FIELDS, status: WATCHDOG_ALERT_STATUS_STORED };
     const newer = {
       dedupeKey,
       campaign: { $exists: false },
@@ -169,7 +177,7 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
     // write, so a failure can never leave it open but marked as already sent.
     const acknowledged = await collection.findOneAndUpdate(
       { ...newer, acknowledged: true },
-      { $inc, $set: { ...$set, ...REOPENED_FIELDS } },
+      { $inc, $set: { ...$set, ...reopenedFields } },
       { returnDocument: 'before' },
     );
     const bumped =
@@ -200,7 +208,7 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
         acknowledged: false,
         acknowledgedAt: null,
         acknowledgedByUserId: null,
-        ...(reopened ? REOPENED_FIELDS : {}),
+        ...(reopened ? reopenedFields : {}),
       };
       return { document, created: false, reopened };
     }
