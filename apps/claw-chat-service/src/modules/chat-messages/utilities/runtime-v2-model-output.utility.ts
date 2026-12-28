@@ -9,6 +9,7 @@ import {
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
   RUNTIME_V2_MODEL_INSTRUCTION,
+  RUNTIME_V2_NATIVE_NARRATION_INSTRUCTION,
   RUNTIME_V2_NO_TOOLS_INSTRUCTION,
   RUNTIME_V2_OFFER_PATTERN,
   RUNTIME_V2_REPAIR_INSTRUCTION,
@@ -66,6 +67,7 @@ export function buildRuntimeV2ModelInstruction(
       : 'Use only a tool, version, operation, and targetId listed in this admitted catalog:',
     JSON.stringify(definitions.map(sentNatively ? modelCatalogIdentity : modelCatalogEntry)),
     ...(deferred === null ? [] : [deferred]),
+    ...(sentNatively ? [RUNTIME_V2_NATIVE_NARRATION_INSTRUCTION] : []),
   ].join('\n');
 }
 

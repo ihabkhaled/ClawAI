@@ -1,11 +1,11 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 15237,
+      "bytes": 15241,
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7065,
+      "bytes": 7035,
       "file": "CODEX.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6113,
+      "bytes": 6083,
       "file": "AGENTS.md"
     },
     {
@@ -290,7 +290,7 @@
       "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
     },
     {
-      "bytes": 8305,
+      "bytes": 9346,
       "file": "rules/48-lint-and-test-only-what-changed.md"
     },
     {
@@ -354,7 +354,7 @@
       "file": "rules/63-docs-move-with-code.md"
     },
     {
-      "bytes": 5234,
+      "bytes": 5311,
       "file": "rules/64-subagent-model-selection.md"
     },
     {
@@ -648,7 +648,7 @@
       "file": "skills/change-the-product-positioning.md"
     },
     {
-      "bytes": 2267,
+      "bytes": 3202,
       "file": "skills/choose-the-subagent-model.md"
     },
     {

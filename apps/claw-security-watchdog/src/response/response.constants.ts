@@ -69,3 +69,6 @@ export const DECISIVE_KINDS: readonly string[] = ['attack-served', 'success-afte
 /** A confirmed finding of these needs several distinct hostile requests behind it. */
 export const CORROBORATED_KINDS: readonly string[] = ['attack-signature', 'probe-succeeded'];
 export const CREDENTIAL_KIND = 'credential-attack-succeeded';
+
+// invariant(security): findings held per waiting address for the own-work check; more are never ours.
+export const MAX_EVENTS_KEPT_PER_CANDIDATE = 200;

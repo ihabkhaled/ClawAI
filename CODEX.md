@@ -10,7 +10,7 @@ This is [`AGENTS.md`](AGENTS.md), the canonical router, with a short Codex empha
 - Extend the existing seam rather than adding a parallel one (auth pipeline, event bus, SSE progress, repository pattern).
 - Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model only for read-only audit and context, the strong model for code and QA, never a flagship or max effort, and ask the owner when unsure which model to use.
 
-Every agent and person starts here. This file routes, it restates no policy. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
+Every agent starts here. This file routes. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 `MISTRAL.md` and `QWEN.md` are generated from it; `CLAUDE.md`, `cursor.md` and
 `.cursorrules` add tool-specific notes and point back here
 ([ADR-170](docs/13-adr/adr-170-agents-md-is-the-canonical-router.md)).
@@ -49,7 +49,7 @@ npm run knowledge:context -- --task="<what you are doing>"
 ```
 
 Then read `.ai/local/current-context.md`.
-Compact bootstrap: [`.ai/BOOTSTRAP.md`](.ai/BOOTSTRAP.md).
+Bootstrap: [`.ai/BOOTSTRAP.md`](.ai/BOOTSTRAP.md).
 
 A prompt pack, plan or brief runs the intake
 protocol before any code:
@@ -59,13 +59,12 @@ the pack; state every deviation.
 
 ## Akinator and marketing pages
 
-Every change runs Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.md), [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md)). A new flagship ships its marketing page ([`rules/66`](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
+Each change runs Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.md), [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md)). A new flagship ships its marketing page ([`rules/66`](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 
 ## Landing a change
 
 `npm run affected:list` → `git add <explicit paths>` → `git commit` → `git push`.
-Hooks run scoped gates; CI the rest and gates the
-release.
+Hooks run scoped gates; CI the rest.
 Canonical: [`rules/23`](rules/23-git-commits-hooks-and-release-gates.md#landing-a-change)
 (gate matrix by change type) ·
 [CI pipeline](docs/08-runtime-devops/ci-cd-pipeline.md).
@@ -89,7 +88,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** add a tunable-looking constant or env var ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)) or land a mixed batch ([rules/77](rules/77-work-lands-in-small-slices.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
-- Delegated agents: small model to read, strong model to code and QA, never a flagship ([rules/64](rules/64-subagent-model-selection.md)).
+- **4 to 5+ sub-agents, never idle** ([rules/48](rules/48-lint-and-test-only-what-changed.md) item 10); models and no flagship: ([rules/64](rules/64-subagent-model-selection.md)).
 
 ## Where things live
 
@@ -102,7 +101,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 
 ## Communication
 
-Headache mode, always on: numbered points naming each task and its status;
+Headache mode, always on: numbered points, each task and its status;
 never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).
 Progress is always the board with bars: `npm run progress:board` ([rules/79](rules/79-every-progress-answer-shows-the-board.md)).

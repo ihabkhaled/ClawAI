@@ -144,3 +144,26 @@ Operational lines are kept (what happened, where, when); the link to the person 
 `updateMany` with `$unset`). Every change removes the line from its own filter, so a second run is a no-op; a failure
 throws and the broker retries, then dead-letters. Not covered: personal text inside `message`, `errorMessage`, `metadata`
 or container stdout; the 30-day TTL removes those lines.
+
+## Internal log window (2026-12-29)
+
+`GET /api/v1/internal/server-logs/window`, for the watchdog's incident evidence. `Authorization: Service <token>`
+(`ServiceTokenGuard`); nginx answers 404 for every `/api/v1/internal/*` path, so it is reachable only inside the stack.
+
+| Query        | Rule                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `from`, `to` | ISO 8601, `to` after `from`, at most 10 minutes apart                                                         |
+| `services`   | required, comma separated, from `LOG_WINDOW_SERVICES` (app services, nginx, `pg-*`, redis, mongodb, rabbitmq) |
+| `requestId`  | optional, exact match                                                                                         |
+
+Answer: `{ rows: [{ time, service, level, message }], truncated }`, oldest first. At most 200 rows, 1000 characters per
+message and 128 KiB of rows; the database read stops after 5 s. Unknown parameters are refused (400).
+
+- **Time** is `occurredAt` (the container's own stamp, stored at ingest). Rows without it (published over RabbitMQ or
+  HTTP, or ingested before this change) use `createdAt`.
+- **Request id** of nginx access lines is read from `rid=` at ingest; older nginx rows have none.
+- **Redaction** happens on the way out: credential headers and schemes, JWTs, key shapes, URL passwords, secret-named
+  values, one-time codes in query strings, e-mails, `+` phone numbers, card-like numbers, and for `pg-*` or SQL lines
+  every quoted literal and Postgres row values. **Not** removed: IP addresses (they are the evidence), user ids,
+  and names or other free personal text. Log lines are attacker-written: a caller shows them as plain text only.
+- No lines is not proof that nothing happened (the shipper drops debug and health lines, and may drop under load).

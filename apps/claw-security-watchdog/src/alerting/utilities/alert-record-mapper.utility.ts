@@ -5,6 +5,7 @@ import {
 } from '../constants/alerting.constants';
 import { toCampaignStart, toPublicCampaign } from '../../campaign/campaign';
 import { toEvidenceView } from '../../explorer/alert-detail';
+import type { OwnPassActor } from '../../own-pass/own-pass.types';
 import { effectiveKind } from '../../explorer/classify-verdict';
 import {
   isAttackOutcome,
@@ -105,9 +106,13 @@ export function classifyEventCategory(event: WatchdogEvent): AlertCategory {
 /**
  * Builds the alert input for one event, or null for 'info' / an unparseable timestamp.
  * confirmed-threat is HIGH (immediate email), suspicious is LOW (digest). A suspicious request that
- * got no content also carries a campaign, so one attack run becomes one alert.
+ * got no content also carries a campaign, so one attack run becomes one alert. An event labelled as
+ * our own work joins no campaign and keeps a separate identity per actor.
  */
-export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInput | null {
+export function toEventAlertInput(
+  event: WatchdogEvent,
+  ownWorkActor: OwnPassActor | null = null,
+): WatchdogAlertRecordInput | null {
   if (event.severity === 'info') {
     return null;
   }
@@ -116,15 +121,20 @@ export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInpu
     return null;
   }
   const confirmed = event.severity === 'confirmed-threat';
-  const dedupeKey = eventDedupeKey(event);
+  const dedupeKey =
+    ownWorkActor === null
+      ? eventDedupeKey(event)
+      : `own-work:${ownWorkActor}:${eventDedupeKey(event)}`;
   const kind = effectiveKind(event.rawEvidence);
   const outcome = eventOutcome(event);
-  const campaignStart = toCampaignStart(event, kind, outcome, seenAt);
+  const campaignStart =
+    ownWorkActor === null ? toCampaignStart(event, kind, outcome, seenAt) : null;
   const evidence = toEvidenceView(event.rawEvidence);
   // A campaign is found by family, address, path and time, so its id only has to be unique.
   const findingKey = campaignStart === null ? dedupeKey : `${dedupeKey}:${event.id}`;
   return {
     ...campaignStart,
+    ...(ownWorkActor === null ? {} : { ownWorkActor }),
     ...(kind === '' ? {} : { kind }),
     ...(evidence?.probeFamily === undefined ? {} : { probeFamily: evidence.probeFamily }),
     ...(outcome === null ? {} : { outcome, outcomeCounts: { [outcome]: 1 } }),
@@ -176,6 +186,7 @@ export function toAlertSummary(document: WatchdogAlertRecordDocument): WatchdogA
     ...(document.kind === undefined ? {} : { kind: document.kind }),
     ...(document.outcome === undefined ? {} : { outcome: document.outcome }),
     ...(document.outcomeCounts === undefined ? {} : { outcomeCounts: document.outcomeCounts }),
+    ...(document.ownWorkActor === undefined ? {} : { ownWorkActor: document.ownWorkActor }),
     ...(document.campaign === undefined ? {} : { campaign: toPublicCampaign(document.campaign) }),
     ...(document.probeFamily === undefined
       ? {}

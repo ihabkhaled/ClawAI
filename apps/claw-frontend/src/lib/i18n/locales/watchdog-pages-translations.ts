@@ -43,6 +43,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'An empty list does not prove that everything is monitored. Check the overview for watcher status.',
       acknowledgedLabel: 'Acknowledged',
+      ownWork: 'Our own work ({actor})',
       ackFilter: 'Acknowledgement',
       ackOpen: 'Open',
       ackAcknowledged: 'Acknowledged',
@@ -117,6 +118,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'القائمة الفارغة لا تثبت أن كل شيء مراقَب. راجع حالة الراصدين في النظرة العامة.',
       acknowledgedLabel: 'تم الإقرار',
+      ownWork: 'من عملنا نحن ({actor})',
       ackFilter: 'الإقرار',
       ackOpen: 'مفتوحة',
       ackAcknowledged: 'تم الإقرار بها',
@@ -191,6 +193,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'Eine leere Liste beweist nicht, dass alles überwacht wird. Den Wächterstatus in der Übersicht prüfen.',
       acknowledgedLabel: 'Bestätigt',
+      ownWork: 'Unsere eigene Arbeit ({actor})',
       ackFilter: 'Bestätigung',
       ackOpen: 'Offen',
       ackAcknowledged: 'Bestätigt',
@@ -265,6 +268,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'Una lista vacía no demuestra que todo esté vigilado. Consulta el estado de los vigilantes en el resumen.',
       acknowledgedLabel: 'Confirmada',
+      ownWork: 'Trabajo propio nuestro ({actor})',
       ackFilter: 'Confirmación',
       ackOpen: 'Abiertas',
       ackAcknowledged: 'Confirmadas',
@@ -341,6 +345,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'خالی بودن فهرست ثابت نمی‌کند که همه چیز پایش می‌شود. وضعیت ناظرها را در نمای کلی ببینید.',
       acknowledgedLabel: 'تأییدشده',
+      ownWork: 'کار خودمان ({actor})',
       ackFilter: 'تأیید',
       ackOpen: 'باز',
       ackAcknowledged: 'تأییدشده‌ها',
@@ -416,6 +421,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'Une liste vide ne prouve pas que tout est surveillé. Vérifiez l’état des guetteurs dans la vue d’ensemble.',
       acknowledgedLabel: 'Acquittée',
+      ownWork: 'Notre propre travail ({actor})',
       ackFilter: 'Acquittement',
       ackOpen: 'Ouvertes',
       ackAcknowledged: 'Acquittées',
@@ -490,6 +496,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'खाली सूची से यह सिद्ध नहीं होता कि सब कुछ निगरानी में है। सारांश में निगरानीकर्ताओं की स्थिति देखें।',
       acknowledgedLabel: 'स्वीकृत',
+      ownWork: 'हमारा अपना काम ({actor})',
       ackFilter: 'स्वीकृति',
       ackOpen: 'खुली',
       ackAcknowledged: 'स्वीकृत',
@@ -563,6 +570,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'Un elenco vuoto non dimostra che tutto sia sorvegliato. Controlla lo stato dei sorveglianti nella panoramica.',
       acknowledgedLabel: 'Confermato',
+      ownWork: 'Lavoro nostro ({actor})',
       ackFilter: 'Conferma',
       ackOpen: 'Aperti',
       ackAcknowledged: 'Confermati',
@@ -637,6 +645,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         '一覧が空でも、すべてが監視されているとは限りません。概要で監視の状態を確認してください。',
       acknowledgedLabel: '確認済み',
+      ownWork: '自社の作業 ({actor})',
       ackFilter: '確認状態',
       ackOpen: '未確認',
       ackAcknowledged: '確認済み',
@@ -712,6 +721,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'Uma lista vazia não prova que tudo está monitorado. Veja o status dos vigias na visão geral.',
       acknowledgedLabel: 'Confirmado',
+      ownWork: 'Trabalho nosso ({actor})',
       ackFilter: 'Confirmação',
       ackOpen: 'Abertos',
       ackAcknowledged: 'Confirmados',
@@ -787,6 +797,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       emptyCheckOverview:
         'Пустой список не доказывает, что всё под наблюдением. Проверьте состояние наблюдателей в обзоре.',
       acknowledgedLabel: 'Подтверждено',
+      ownWork: 'Наша собственная работа ({actor})',
       ackFilter: 'Подтверждение',
       ackOpen: 'Открытые',
       ackAcknowledged: 'Подтверждённые',
@@ -859,6 +870,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       description: 'ค้นหา กรอง และรับทราบการแจ้งเตือนทั้งหมดของยามเฝ้าระบบ',
       emptyCheckOverview: 'รายการที่ว่างไม่ได้ยืนยันว่าทุกอย่างถูกเฝ้าดู โปรดตรวจสถานะตัวเฝ้าระวังในภาพรวม',
       acknowledgedLabel: 'รับทราบแล้ว',
+      ownWork: 'งานของเราเอง ({actor})',
       ackFilter: 'การรับทราบ',
       ackOpen: 'ยังเปิดอยู่',
       ackAcknowledged: 'รับทราบแล้ว',
@@ -931,6 +943,7 @@ export const WATCHDOG_PAGES_TRANSLATIONS: Record<Locale, WatchdogPagesTranslatio
       description: '搜索、筛选并确认看门狗发出的所有告警。',
       emptyCheckOverview: '列表为空并不代表一切都在监控中。请在概览中查看监视器状态。',
       acknowledgedLabel: '已确认',
+      ownWork: '我们自己的操作 ({actor})',
       ackFilter: '确认状态',
       ackOpen: '未确认',
       ackAcknowledged: '已确认',

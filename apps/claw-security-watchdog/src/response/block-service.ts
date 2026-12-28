@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { OwnWorkLabeller } from '../own-pass/own-work-labeller';
 import type { WatchdogEvent } from '../shared/event-bus';
 import { logger } from '../shared/logger';
 import type { AccountBlockResult } from './account-block.client';
@@ -11,6 +12,7 @@ import {
   HOUR_MS,
   MAX_ACTIVE_BLOCKS,
   MAX_BLOCKS_PER_HOUR,
+  MAX_EVENTS_KEPT_PER_CANDIDATE,
   MAX_PENDING_CANDIDATES,
   SETTLE_DELAY_MS,
   SKIP_RECORD_REPEAT_MS,
@@ -40,6 +42,11 @@ export interface BlockServiceDeps {
    */
   blockAccounts?: (address: string, kind: string) => Promise<AccountBlockResult>;
   publish: (active: readonly BlockRecord[], now: Date) => Promise<void>;
+  /**
+   * Names the own-work actor of an event. An address is left alone only when EVERY finding waiting
+   * on it is ours. Optional: without it nothing is treated as ours.
+   */
+  labelOwnWork?: OwnWorkLabeller;
   now?: () => number;
 }
 
@@ -51,7 +58,7 @@ export interface BlockServiceDeps {
  */
 export class BlockService {
   private readonly confidence: AttackConfidence;
-  private readonly pending = new Map<string, BlockCandidate>();
+  private readonly pending = new Map<string, PendingBlock>();
   private queue: Promise<unknown> = Promise.resolve();
   private publishFailed = false;
 
@@ -62,12 +69,18 @@ export class BlockService {
   /** Event-bus listener: only remembers, so a watcher is never held up. */
   observe(event: WatchdogEvent): void {
     const candidate = this.confidence.observe(event, this.now());
-    if (candidate === null || this.pending.has(candidate.address)) return;
+    if (candidate === null) return;
+    const waiting = this.pending.get(candidate.address);
+    if (waiting !== undefined) {
+      // One past the cap, so an over-long run is recognisably not provably ours.
+      if (waiting.events.length <= MAX_EVENTS_KEPT_PER_CANDIDATE) waiting.events.push(event);
+      return;
+    }
     if (this.pending.size >= MAX_PENDING_CANDIDATES) {
       logger.warn('auto-block: too many addresses waiting; this one is not queued');
       return;
     }
-    this.pending.set(candidate.address, candidate);
+    this.pending.set(candidate.address, { candidate, events: [event] });
   }
 
   /** True while the last attempt to hand the list to the host helper failed. */
@@ -80,9 +93,13 @@ export class BlockService {
     return this.exclusively(async () => {
       const now = this.now();
       await this.deps.store.expireDue(new Date(now));
-      for (const candidate of this.pending.values()) {
+      for (const { candidate, events } of this.pending.values()) {
         if (now - candidate.queuedAtMs < SETTLE_DELAY_MS) continue;
         this.pending.delete(candidate.address);
+        if (await this.isOwnWork(events)) {
+          logger.info({ kind: candidate.kind }, 'auto-block: our own work; not blocked');
+          continue;
+        }
         await this.decide(candidate);
       }
       await this.publish();
@@ -110,6 +127,16 @@ export class BlockService {
     const result = this.queue.then(work);
     this.queue = result.catch(() => null);
     return result;
+  }
+
+  /** Any doubt (no labeller, too many findings, a failed lookup) means it is not ours. */
+  private async isOwnWork(events: readonly WatchdogEvent[]): Promise<boolean> {
+    const label = this.deps.labelOwnWork;
+    if (label === undefined || events.length > MAX_EVENTS_KEPT_PER_CANDIDATE) return false;
+    for (const event of events) {
+      if ((await label(event).catch(() => null)) === null) return false;
+    }
+    return true;
   }
 
   private async publish(): Promise<void> {
@@ -195,6 +222,11 @@ export class BlockService {
     await this.deps.store.insert({ ...baseRecord(candidate, now), skipReason: reason });
     logger.info({ kind: candidate.kind, reason }, 'auto-block: confirmed attack not blocked');
   }
+}
+
+interface PendingBlock {
+  candidate: BlockCandidate;
+  events: WatchdogEvent[];
 }
 
 /** The detector's reason, plus what was done to the accounts behind it when that is known. */

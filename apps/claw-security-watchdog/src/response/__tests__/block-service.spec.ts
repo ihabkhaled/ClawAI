@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { OwnPassActor } from '../../own-pass/own-pass.types';
 import { BlockService } from '../block-service';
 import { parseCrawlerRanges, type AddressRange } from '../protected-addresses';
 import type { BlockRecord } from '../response.types';
@@ -23,6 +24,7 @@ describe('BlockService', () => {
   let adminsKnown: boolean;
   let crawlers: AddressRange[] | null;
   let service: BlockService;
+  let ownWork: ((event: { rawEvidence: Record<string, unknown> }) => boolean) | 'broken';
 
   const build = (): BlockService =>
     new BlockService({
@@ -35,6 +37,10 @@ describe('BlockService', () => {
       ownAddresses: async () => new Set(['11.0.0.1']),
       publish: async (active: readonly BlockRecord[]) => {
         published.push(active.map((record) => record.address));
+      },
+      labelOwnWork: async (event) => {
+        if (ownWork === 'broken') throw new Error('store down');
+        return ownWork(event) ? OwnPassActor.Claude : null;
       },
       now: () => clock,
     });
@@ -54,7 +60,29 @@ describe('BlockService', () => {
     clock = Date.parse('2026-12-11T12:00:00Z');
     adminsKnown = true;
     crawlers = parseCrawlerRanges('66.249.64.0/19 google;\n');
+    ownWork = () => false;
     service = build();
+  });
+
+  it('leaves our own work unblocked', async () => {
+    ownWork = () => true;
+    await attack();
+    expect(store.records).toHaveLength(0);
+  });
+
+  it('blocks when one finding waiting on the address is not ours', async () => {
+    ownWork = (event) => event.rawEvidence['kind'] !== 'probe-succeeded';
+    service.observe(webEvent());
+    service.observe(webEvent({ kind: 'probe-succeeded' }));
+    clock += 5_000;
+    await service.tick();
+    expect(store.active()).toHaveLength(1);
+  });
+
+  it('blocks when the label cannot be read', async () => {
+    ownWork = 'broken';
+    await attack();
+    expect(store.active()).toHaveLength(1);
   });
 
   it('blocks a confirmed attacker for 24 hours and hands the list to the host', async () => {

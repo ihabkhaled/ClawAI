@@ -53,6 +53,10 @@ working in Claude Code, plus a compact index
 > drawn by `npm run progress:board`, never by hand; checked every 30 seconds while the owner follows it. Runbook:
 > [`skills/show-the-progress-board.md`](skills/show-the-progress-board.md).
 
+> **At least 4 to 5 sub-agents running, never idle ([rule 48](rules/48-lint-and-test-only-what-changed.md) item 10).**
+> One big task: 4 to 5 parts. 3 to 4 tasks: about 3 parts each. One ends, the next starts; own files, no git, no edits
+> under a running gate, one driver for the single agent window.
+
 ## Read order for a task
 
 1. `npm run knowledge:context -- --task="<task>"`, then `.ai/local/current-context.md`.
@@ -75,13 +79,9 @@ working in Claude Code, plus a compact index
   code and `git log origin/<branch>..HEAD`, never a summary.
 - **Background only long jobs**, announce them in one line, and read their real
   exit code. Never edit files that a running hook or test run is reading.
-- **Subagents**: foreground by default, each with a stated scope and explicit file
-  ownership ([rules/48](rules/48-lint-and-test-only-what-changed.md) item 10). Small
-  work: at most two at once. Large work: hire as many as there are independent parts,
-  split big parts into sub-agents, one owner per shared file (locales, adr-index,
-  package.json and lockfile, generated files), agents never run git, and the lead
-  integrates, gates and commits in batches. Agents editing one tree without ownership
-  contaminate each other's gates.
+- **Subagents**: foreground by default, each with a stated scope and owned files
+  ([rules/48](rules/48-lint-and-test-only-what-changed.md) item 10). One small change: two at most.
+  Otherwise the 4-to-5 standing order at the top applies.
 - **Subagent models, every agent and tool** ([rules/64](rules/64-subagent-model-selection.md),
   [skill](skills/choose-the-subagent-model.md)): **Haiku 5.5** for read-only work
   (audit, read, gain context); the main model (or `sonnet`/`opus`) for writing code

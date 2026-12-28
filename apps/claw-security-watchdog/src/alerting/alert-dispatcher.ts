@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { emailAdvice, type EmailAdvice } from '../ai-alerts/email-advice';
 import { MongoSendOutbox, queueRetry } from '../notify/send-outbox';
+import { createOwnWorkLabeller, type OwnWorkLabeller } from '../own-pass/own-work-labeller';
 import { getWatchdogEventsCollection } from '../shared/mongo-client';
 import { logger } from '../shared/logger';
 import { suppressesEvent } from '../triage/suppression';
@@ -60,6 +61,7 @@ export class AlertDispatcher {
     private readonly findEvent: (id: string) => Promise<WatchdogEvent | null> = findStoredEvent,
     private readonly outbox: SendOutboxPort = new MongoSendOutbox(),
     private readonly advice: Pick<EmailAdvice, 'prepare'> = emailAdvice,
+    private readonly labelOwnWork: OwnWorkLabeller = createOwnWorkLabeller(),
   ) {}
 
   startPendingSweep(): void {
@@ -130,9 +132,11 @@ export class AlertDispatcher {
    * Reacts to one `watchdog_events` document ('suspicious' / 'confirmed-threat'): folds it into
    * the one alert for its (domain, source, summary). The FIRST occurrence can email, and so can a
    * recurrence that reopens an acknowledged alert; every other repeat only bumps the counter.
+   * An event a signed own-work pass covers is stored with the actor's name and never sent.
    */
   async handleEvent(event: WatchdogEvent): Promise<void> {
-    const input = toEventAlertInput(event);
+    const actor = event.severity === 'info' ? null : await this.labelOwnWork(event);
+    const input = toEventAlertInput(event, actor);
     if (input === null) {
       return;
     }
@@ -141,6 +145,13 @@ export class AlertDispatcher {
       return;
     }
     const doc = outcome.document;
+    if (input.ownWorkActor !== undefined) {
+      logger.info(
+        { findingId: event.id, actor: input.ownWorkActor },
+        'AlertDispatcher.handleEvent: our own work, stored without a message',
+      );
+      return;
+    }
     if (!outcome.created && !outcome.reopened) {
       // A new address in a running campaign sends nothing, but a rule that covers it still counts it.
       // An event no rule covers takes a suppressed campaign out of hiding.

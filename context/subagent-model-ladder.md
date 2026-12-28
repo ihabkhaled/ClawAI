@@ -3,6 +3,7 @@
 One page for EVERY agent and tool (Claude Code, Codex, Cursor, Kimi, Gemini, DeepSeek, GLM, Mistral, Qwen, Copilot, ...).
 Tiers: R = smallest fast model, S = strong everyday model, O = one step above S, X = costliest flagship (never). Rule: [rules/64](../rules/64-subagent-model-selection.md). Skill: [skills/choose-the-subagent-model.md](../skills/choose-the-subagent-model.md).
 
+- **How many: at least 4 to 5 running, never idle.** One big task = 4 to 5 parts; 3 to 4 tasks = about 3 parts each; one ends, the next starts. Own files, no git, no edits under a running gate, one driver for the single agent window. [rules/48](../rules/48-lint-and-test-only-what-changed.md) item 10.
 - Names below are Claude Code's; in any other tool use the matching tier (R, S, O) from rule 64.
 - Read, audit, search, gain context, summarise: tier R, **Haiku 5.5** (`haiku`).
 - Write code, tests, migrations; QA by Playwright, manual, API, automation: **main model** (omit `model`) or `sonnet` / `opus`. Never Haiku.
