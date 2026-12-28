@@ -2,7 +2,11 @@ import type { ReactElement } from 'react';
 
 import { WatchdogDetailSection } from '@/components/admin/watchdog/watchdog-detail-section';
 import { WatchdogOutcomePill } from '@/components/admin/watchdog/watchdog-outcome-pill';
-import type { WatchdogAlertRequestProps } from '@/types/watchdog-attack.types';
+import type { TranslateFunction } from '@/types/i18n.types';
+import type {
+  WatchdogAlertDetailData,
+  WatchdogAlertRequestProps,
+} from '@/types/watchdog-attack.types';
 import {
   getWatchdogResponseFields,
   getWatchdogWhatFields,
@@ -10,12 +14,42 @@ import {
 } from '@/utilities/watchdog-alert-detail.utility';
 import { getWatchdogOutcomePill } from '@/utilities/watchdog-attack-outcome.utility';
 
+/** The statement a database alert caught: plain text, so it can never render as markup. */
+function WatchdogAlertQuerySection({
+  query,
+  t,
+}: {
+  query: NonNullable<WatchdogAlertDetailData['query']>;
+  t: TranslateFunction;
+}): ReactElement {
+  return (
+    <WatchdogDetailSection
+      title={t('adminWatchdog.attack.detail.query')}
+      fields={[
+        {
+          label: t('adminWatchdog.attack.detail.database'),
+          value: query.database ?? '—',
+        },
+        {
+          label: t('adminWatchdog.attack.detail.matches'),
+          value: query.matchedPatterns.join('\n') || '—',
+        },
+      ]}
+    >
+      <pre className="bg-muted max-h-64 max-w-full overflow-auto rounded-md p-2 text-xs break-words whitespace-pre-wrap">
+        {query.statement}
+      </pre>
+    </WatchdogDetailSection>
+  );
+}
+
 /** Who sent the request, what it asked for and what the server answered. */
 export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestProps): ReactElement {
   const { evidence } = data;
   const outcome = data.alert.outcome ?? alert.outcome ?? null;
   const kind = data.alert.kind ?? alert.kind ?? null;
   const meaningKey = outcome === null ? null : getWatchdogOutcomePill(outcome).meaningKey;
+  const query = data.query ?? null;
   return (
     <>
       <WatchdogDetailSection
@@ -30,6 +64,7 @@ export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestPro
           <p className="text-muted-foreground">{t('adminWatchdog.attack.detail.noEvidence')}</p>
         ) : null}
       </WatchdogDetailSection>
+      {query === null ? null : <WatchdogAlertQuerySection query={query} t={t} />}
       <WatchdogDetailSection
         title={t('adminWatchdog.attack.detail.outcome')}
         fields={evidence === null ? undefined : getWatchdogResponseFields(t, evidence)}

@@ -47,6 +47,8 @@ export type WatchdogAttackTranslation = {
     matches: string;
     logFile: string;
     logLine: string;
+    query: string;
+    database: string;
     scanner: string;
     host: string;
     upstream: string;

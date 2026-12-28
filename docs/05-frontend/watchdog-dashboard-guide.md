@@ -177,3 +177,7 @@ further back.
 | Alerts by kind        | What it was caught doing                                                                                                                                           |
 | What the requests got | Count per outcome. Any **Served** here deserves a look                                                                                                             |
 | Bans, recent events   | When fail2ban banned it, and the last 20 things it did                                                                                                             |
+
+## Admin watchdog: the caught query
+
+The alert detail shows a "Caught database query" section (database, matched patterns, statement as plain text) when the API returns `query`; other alerts show nothing new.

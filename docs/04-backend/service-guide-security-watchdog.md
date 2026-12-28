@@ -217,3 +217,7 @@ Before writing an address block, `response/account-block.client.ts` asks auth-se
 `internal/abuse/attack-block` to ban the accounts seen on that address (30 days back, 7 days of ban,
 admins excluded). The counts are appended to the block reason; a failed call never stops the address
 block. Details: ADR-282 update of 2026-12-28.
+
+## The query behind a database alert
+
+The alert detail returns `query` (database, statement with literals removed, matched patterns) for alerts whose evidence holds `normalizedQuery`; the admin screen shows it as plain text. It does not prove the statement succeeded.

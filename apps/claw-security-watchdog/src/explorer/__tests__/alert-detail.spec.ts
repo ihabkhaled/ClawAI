@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchWatchdogAlertsRoute } from '../../alerting/http/match-route.utility';
-import { assembleAlertDetail, toEvidenceView } from '../alert-detail';
+import { assembleAlertDetail, toEvidenceView, toQueryView } from '../alert-detail';
 import type { AlertSearchItem } from '../explorer.types';
 
 const ID = '0b6f3a1e-1111-4222-8333-444455556666';
@@ -106,5 +106,25 @@ describe('edge facts and scanner tag', () => {
     for (const key of ['requestId', 'upstream', 'host', 'scanner']) {
       expect(view).not.toHaveProperty(key);
     }
+  });
+});
+
+describe('the caught database query', () => {
+  it('is read from a database alert', () => {
+    expect(
+      toQueryView({
+        database: 'claw_auth',
+        normalizedQuery: "SELECT * FROM users WHERE id = '?' OR 1=1",
+        matchedPatterns: ['tautology', 7],
+      }),
+    ).toEqual({
+      database: 'claw_auth',
+      statement: "SELECT * FROM users WHERE id = '?' OR 1=1",
+      matchedPatterns: ['tautology'],
+    });
+  });
+
+  it('is null for an alert that caught no query', () => {
+    expect(toQueryView({ evidence: { path: '/x' } })).toBeNull();
   });
 });

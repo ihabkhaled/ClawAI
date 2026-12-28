@@ -26,6 +26,13 @@ export interface AlertEvidenceView {
   probeFamily?: { id: string; name: string; cves: string[] };
 }
 
+/** The statement a database watcher caught, as stored: already redacted on the way out. */
+export interface AlertQueryView {
+  database: string | null;
+  statement: string;
+  matchedPatterns: string[];
+}
+
 export interface AlertContext {
   windowHours: number;
   /** Other alerts from the same source in the window (counted up to a cap). */
@@ -41,6 +48,8 @@ export interface AlertDetail {
   alert: AlertSearchItem;
   /** null when the alert's last event is gone (retention) or never carried request evidence. */
   evidence: AlertEvidenceView | null;
+  /** The query a database alert caught; null for every other kind of alert. */
+  query: AlertQueryView | null;
   guidance: DetectorGuidance | null;
   context: AlertContext;
 }
@@ -112,6 +121,24 @@ export function toEvidenceView(rawEvidence: unknown): AlertEvidenceView | null {
   return empty ? null : view;
 }
 
+function readMatchedPatterns(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === 'string');
+}
+
+/** A database alert stores its catching query at the top of `rawEvidence`, redacted like everything else. */
+export function toQueryView(rawEvidence: unknown): AlertQueryView | null {
+  const raw = asRecord(redactValue(rawEvidence));
+  const statement = text(raw['normalizedQuery']);
+  return statement === null
+    ? null
+    : {
+        database: text(raw['database']),
+        statement,
+        matchedPatterns: readMatchedPatterns(raw['matchedPatterns']),
+      };
+}
+
 export function readPriorSuccess(
   rawEvidence: unknown,
 ): Pick<AlertContext, 'signedInAt' | 'adminAccessAt'> {
@@ -127,6 +154,7 @@ export function assembleAlertDetail(
   return {
     alert: redactValue(alert) as AlertSearchItem,
     evidence: toEvidenceView(rawEvidence),
+    query: toQueryView(rawEvidence),
     guidance: getDetectorGuidance(alert.kind),
     context: {
       windowHours: ALERT_CONTEXT_WINDOW_HOURS,

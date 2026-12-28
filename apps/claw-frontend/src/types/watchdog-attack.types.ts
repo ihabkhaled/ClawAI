@@ -26,6 +26,13 @@ export type WatchdogAlertEvidence = {
   scanner?: string;
 };
 
+/** The statement a database watcher caught. All three fields were typed by the attacker. */
+export type WatchdogAlertQuery = {
+  database: string | null;
+  statement: string;
+  matchedPatterns: string[];
+};
+
 /** Written by the service, in English. */
 export type WatchdogAlertGuidance = {
   title: string;
@@ -50,6 +57,8 @@ export type WatchdogAlertContext = {
 export type WatchdogAlertDetailData = {
   alert: WatchdogAlert;
   evidence: WatchdogAlertEvidence | null;
+  /** The caught query; null (or absent) for every alert that is not a database alert. */
+  query?: WatchdogAlertQuery | null;
   guidance: WatchdogAlertGuidance | null;
   context: WatchdogAlertContext | null;
 };
