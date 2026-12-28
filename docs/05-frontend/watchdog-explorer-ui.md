@@ -63,6 +63,9 @@ only, `break-all`, never links.
 Code: `watchdog-attack.*` (constants, types), `watchdog-alert-normalise.utility.ts` (wire shape),
 `use-watchdog-alert-detail`, copy in `lib/i18n/locales/watchdog-attack-translations.ts` (`adminWatchdog.attack.*`).
 
+The response cleaner (`utilities/watchdog-alert-normalise.utility.ts`) copies only the fields it names. A new field on the
+detail answer must be added there, or the panel silently drops it (the caught query and source timeline did, 2026-12-28).
+
 ## Dashboard
 
 `/watchdog/dashboard`, top to bottom: needs attention, funnel, top attackers, attack families, hour of day (UTC), time to

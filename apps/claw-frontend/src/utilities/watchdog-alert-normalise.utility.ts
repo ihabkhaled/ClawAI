@@ -4,6 +4,8 @@ import type {
   WatchdogAlertDetailData,
   WatchdogAlertEvidence,
   WatchdogAlertGuidance,
+  WatchdogAlertQuery,
+  WatchdogAlertTimelineEntry,
   WatchdogBan,
   WatchdogEvidenceMatch,
 } from '@/types/watchdog-attack.types';
@@ -117,6 +119,32 @@ function toContext(raw: unknown): WatchdogAlertContext | null {
   };
 }
 
+function toQuery(raw: unknown): WatchdogAlertQuery | null {
+  const record = toRecord(raw);
+  const statement = toText(record?.['statement']);
+  if (record === null || statement === null) {
+    return null;
+  }
+  const patterns = record['matchedPatterns'];
+  return {
+    database: toText(record['database']),
+    statement,
+    matchedPatterns: Array.isArray(patterns)
+      ? patterns.filter((pattern): pattern is string => typeof pattern === 'string')
+      : [],
+  };
+}
+
+function toTimeline(raw: unknown): WatchdogAlertTimelineEntry[] {
+  return toRecords(raw).map((entry) => ({
+    at: toText(entry['at']) ?? '',
+    domain: toText(entry['domain']) ?? '',
+    severity: toText(entry['severity']) ?? '',
+    summary: toText(entry['summary']) ?? '',
+    line: toText(entry['line']),
+  }));
+}
+
 /** A detail answer with every missing part as null, so a thin or old alert never crashes the panel. */
 export function normaliseWatchdogAlertDetail(raw: unknown): WatchdogAlertDetailData {
   const record = toRecord(raw);
@@ -132,5 +160,7 @@ export function normaliseWatchdogAlertDetail(raw: unknown): WatchdogAlertDetailD
     evidence: toEvidence(record['evidence']),
     guidance: toGuidance(record['guidance']),
     context: toContext(record['context']),
+    query: toQuery(record['query']),
+    timeline: toTimeline(record['timeline']),
   };
 }
