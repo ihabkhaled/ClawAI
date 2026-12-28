@@ -41,7 +41,7 @@
     "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "amqplib": "^2.4.4",
+    "amqplib": "^2.4.5",
     "argon2": "^0.45.3",
     "geoip-country": "^5.0.202612190236",
     "helmet": "^9.0.0",
