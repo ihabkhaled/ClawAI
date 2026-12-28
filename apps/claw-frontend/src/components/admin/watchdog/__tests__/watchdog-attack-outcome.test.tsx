@@ -402,3 +402,20 @@ describe('buildWatchdogLogSearchCommand', () => {
     expect(buildWatchdogLogSearchCommand(source)).toBeNull();
   });
 });
+
+describe('WatchdogOutcomePill result safety', () => {
+  it('keeps a success result when no outcome was recorded', () => {
+    render(<WatchdogOutcomePill outcome={null} kind="secret-leaked" t={echoT} />);
+    expect(screen.getByTestId('watchdog-result-pill')).toHaveAttribute(
+      'data-result',
+      WatchdogAttackResult.SUCCEEDED,
+    );
+  });
+
+  it('gives no result for a total over many events', () => {
+    render(
+      <WatchdogOutcomePill outcome={WatchdogAttackOutcome.REFUSED} withResult={false} t={echoT} />,
+    );
+    expect(screen.queryByTestId('watchdog-result-pill')).toBeNull();
+  });
+});

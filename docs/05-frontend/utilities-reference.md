@@ -368,3 +368,4 @@ conversation cannot answer. The copy is in `narration-translations.ts` (13 local
 
 `watchdog-attack-outcome.utility.ts` also derives the attack result (`getWatchdogAttackResult`): succeeded from the event kind,
 failed when no content came back, otherwise cannot prove. The badge is `WatchdogResultPill`.
+Totals over many events pass `withResult={false}` to `WatchdogOutcomePill`, so one result never stands for many.

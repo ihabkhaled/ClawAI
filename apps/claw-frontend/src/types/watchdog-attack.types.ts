@@ -82,6 +82,8 @@ export type WatchdogOutcomePillProps = {
   outcome: string | null | undefined;
   /** The event or alert kind: a successful kind is proof whatever the outcome says. */
   kind?: string | null | undefined;
+  /** False for a total over many events, where one result would hide the others. */
+  withResult?: boolean;
   t: TranslateFunction;
   /** False inside the glossary itself, where a link to it would lead nowhere. */
   withHelp?: boolean;

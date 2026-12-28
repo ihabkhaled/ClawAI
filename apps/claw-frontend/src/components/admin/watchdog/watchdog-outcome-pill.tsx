@@ -18,8 +18,9 @@ export function WatchdogOutcomePill({
   kind,
   t,
   withHelp = true,
+  withResult = true,
 }: WatchdogOutcomePillProps): ReactElement | null {
-  const result = getWatchdogAttackResult(kind, outcome);
+  const result = withResult ? getWatchdogAttackResult(kind, outcome) : null;
   const hasOutcome = outcome !== null && outcome !== undefined && outcome !== '';
   if (!hasOutcome) {
     // A successful kind stands on its own: it proves the attack got through without any outcome.

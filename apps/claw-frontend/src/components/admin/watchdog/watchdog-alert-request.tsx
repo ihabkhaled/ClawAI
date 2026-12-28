@@ -34,14 +34,13 @@ export function WatchdogAlertRequest({ alert, data, t }: WatchdogAlertRequestPro
         title={t('adminWatchdog.attack.detail.outcome')}
         fields={evidence === null ? undefined : getWatchdogResponseFields(t, evidence)}
       >
-        {outcome === null ? (
-          <p className="text-muted-foreground">{t('adminWatchdog.attack.detail.noOutcome')}</p>
-        ) : (
-          <div className="flex flex-col items-start gap-1">
-            <WatchdogOutcomePill outcome={outcome} kind={kind} t={t} />
-            {meaningKey === null ? null : <p>{t(meaningKey)}</p>}
-          </div>
-        )}
+        <div className="flex flex-col items-start gap-1">
+          <WatchdogOutcomePill outcome={outcome} kind={kind} t={t} />
+          {outcome === null ? (
+            <p className="text-muted-foreground">{t('adminWatchdog.attack.detail.noOutcome')}</p>
+          ) : null}
+          {meaningKey === null ? null : <p>{t(meaningKey)}</p>}
+        </div>
       </WatchdogDetailSection>
     </>
   );

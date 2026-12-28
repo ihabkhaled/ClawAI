@@ -24,7 +24,7 @@ export function WatchdogDashboardGlossary({ t }: WatchdogDashboardGlossaryProps)
         {Object.entries(WATCHDOG_OUTCOME_MEANING_KEYS).map(([outcome, meaningKey]) => (
           <div key={outcome} className="flex flex-wrap items-center gap-2">
             <dt>
-              <WatchdogOutcomePill outcome={outcome} t={t} withHelp={false} />
+              <WatchdogOutcomePill outcome={outcome} t={t} withHelp={false} withResult={false} />
             </dt>
             <dd>{t(meaningKey)}</dd>
           </div>

@@ -21,7 +21,7 @@ export function WatchdogOnCallCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <WatchdogSeverityPill severity={alert.severity} t={t} />
-        <WatchdogOutcomePill outcome={alert.outcome} t={t} />
+        <WatchdogOutcomePill outcome={alert.outcome} kind={alert.kind} t={t} />
         <span className="text-muted-foreground text-xs">
           {formatDateTimeSafe(alert.lastSeenAt ?? alert.createdAt)}
         </span>

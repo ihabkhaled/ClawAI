@@ -11,7 +11,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 | Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                     |
 | ---- | ----------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| L01  | Unit and integration tests (only the changed files)                     | PASS           | npx vitest run src/components/admin/watchdog in apps/claw-frontend: 18 files, 398 tests passed                                                                                         |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | npx vitest run src/components/admin/watchdog in apps/claw-frontend: 18 files, 400 tests passed (after the security review fix)                                                         |
 | L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | oxlint --max-warnings=0 on the changed frontend files: no findings; tsc --noEmit shows no watchdog error (4 errors elsewhere come from stale local shared builds); no local next build |
 | L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_APPLICABLE | no API, route or stored data changed; the result is derived in the frontend from fields already returned                                                                               |
 | L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN        | the dashboard was not opened in a browser; check claw-ai.co as admin after the release                                                                                                 |
@@ -21,7 +21,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 | L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | owner has not yet walked the dashboard with the new badges                                                                                                                             |
 | L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | every badge caller passes kind (6 components) and tests cover success kind, failed, cannot prove and no badge                                                                          |
 | L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | no money, limit or public claim changed                                                                                                                                                |
-| L11  | Regression (neighbouring features still work)                           | PASS           | the whole watchdog component folder passed: 398 tests                                                                                                                                  |
+| L11  | Regression (neighbouring features still work)                           | PASS           | the whole watchdog component folder passed: 400 tests                                                                                                                                  |
 | L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | display only; labels and reasons are fixed translation keys, no user text rendered as markup, no new request or secret                                                                 |
 | L13  | Performance and accessibility                                           | NOT_RUN        | no performance or screen reader pass; the reason is a title attribute, which keyboard users cannot reach                                                                               |
 | L14  | i18n (13 locales, RTL)                                                  | PASS           | result and resultReason added for all 13 locales in watchdog-attack-translations.ts; typecheck accepts the locale record                                                               |
@@ -31,6 +31,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 - Lead review: a second component and an inline type sat in a TSX file; moved out. Two comments said the opposite of the code; fixed.
 - The agent's badge test had a wrong expectation it never saw, because its command hung; fixed.
+- Commit security review: a success without an outcome was hidden in the alert detail, and the on-call card dropped the kind. Both fixed, with tests.
 - Written by the ClawAI coding agent in small slices; translations and review fixes by the lead.
 
 ## Open gaps

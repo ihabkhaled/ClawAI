@@ -27,7 +27,7 @@ export function WatchdogDashboardOutcomeMix({
             className="flex items-center gap-1"
             title={meaningKey === null ? undefined : t(meaningKey)}
           >
-            <WatchdogOutcomePill outcome={outcome} t={t} />
+            <WatchdogOutcomePill outcome={outcome} t={t} withResult={false} />
             <span className="tabular-nums">{count}</span>
           </li>
         );

@@ -22,7 +22,7 @@ export function WatchdogAddressCounts({
           {items.map((item) => (
             <li key={item.value} className="flex min-w-0 items-center justify-between gap-2">
               {asOutcomes ? (
-                <WatchdogOutcomePill outcome={item.value} t={t} />
+                <WatchdogOutcomePill outcome={item.value} t={t} withResult={false} />
               ) : (
                 <span dir="auto" className="min-w-0 break-all">
                   {asKinds ? getWatchdogKindTitle(t, item.value) : item.value}
