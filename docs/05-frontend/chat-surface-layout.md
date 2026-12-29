@@ -593,3 +593,10 @@ five-line failure sentence under a voice note, such as the German money-limit on
 chat-service saves an English sentence and `metadata.emptyContent: true` when a model returns no text. The bubble
 reads the mark and shows `chat.noVisibleAnswer` in the app language. Shared pages and exports still carry the
 stored English sentence.
+
+## Hidden history rows
+
+The transcript leaves out rows that chat-service marks `metadata.transcriptHidden` (a coding run's tool turns).
+`useVirtualizedMessages` filters them once, so the thread page, in-thread Compare and the Markdown export agree. It
+fetches the next page by itself when the oldest loaded one holds only hidden rows, and reports
+`isNewestMessageHidden` so a reload does not bring back the waiting state for a finished run.

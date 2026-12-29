@@ -51,6 +51,7 @@ const dataControllerMock = {
     fetchNextPage: vi.fn(),
     totalCount: 0,
     firstItemIndex: 0,
+    isNewestMessageHidden: false,
   },
   virtualizedMessagesProps: {} as never,
   threadSettings: {

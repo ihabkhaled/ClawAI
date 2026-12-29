@@ -2969,5 +2969,8 @@ as a labelled DATA block. The user's own words win.
 The stored user row keeps the composed prompt, because the model reads it. `GET` of a thread's messages shows the
 words the user typed instead (`metadata.clientIntent`, when the row is a run's and the value is under 20,000
 characters), and marks each run's tool request and result rows `metadata.transcriptHidden: true`. It is applied on
-read, so older threads are covered too. A client decides whether to hide the marked rows; the web transcript does
-not yet.
+read, so older threads are covered too. A client decides whether to hide the marked rows. The web transcript hides
+them (`isVisibleTranscriptMessage`, applied once in `useVirtualizedMessages`, so the thread page, the in-thread Compare
+panel and the Markdown export agree). A loaded page holding only hidden rows fetches the next one by itself, and a
+newest row that is hidden does not re-open the waiting state after a reload. Public shares publish only user and
+assistant rows, so they never carried tool rows.

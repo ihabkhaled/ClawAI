@@ -783,6 +783,8 @@ export type UseVirtualizedMessagesReturn = {
   fetchNextPage: () => void;
   totalCount: number;
   firstItemIndex: number;
+  /** The newest stored row is one the transcript does not show. */
+  isNewestMessageHidden: boolean;
 };
 
 export type JudgeModelOption = {

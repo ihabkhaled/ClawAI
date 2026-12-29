@@ -35,6 +35,10 @@ live and stores it; a Compare lane stores it (no live frame, lanes share one str
 labs keep only the segments of their final media step. Judge, critic and Runtime V2 are not covered. A new tool loop
 calls `keepAnswerSegment`.
 
+**Hidden history rows.** Rows marked `metadata.transcriptHidden` are dropped in the web's one history hook
+(`useVirtualizedMessages`); a new screen that lists a thread's messages reads that hook or calls
+`isVisibleTranscriptMessage`.
+
 ## Surfaces
 
 | Surface             | Backend manager (apps/claw-chat-service/src/modules/chat-messages/managers) | Frontend entry                                                      |
