@@ -605,7 +605,10 @@ export class RuntimeV2LoopManager {
     await this.messages.create({
       threadId: binding.threadId,
       role: MessageRole.TOOL,
-      content: buildRuntimeV2ToolResultRecord(command.result),
+      content: buildRuntimeV2ToolResultRecord(
+        command.result,
+        readChatSetting(this.settings, chatSettingsRegistry.settings.agentToolResultMaxChars),
+      ),
       provider: binding.provider,
       model: binding.model,
       usedFallback: false,

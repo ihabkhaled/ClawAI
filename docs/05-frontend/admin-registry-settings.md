@@ -94,7 +94,7 @@ Payment scope text: `registry-setting-text/payment.ts` also covers `payment.auto
 (seven keys in all, ADR-299), and `payment.automaticRefundMaxAttempts` and `payment.refundCallSettleMs` (2026-12-25); the refund keys sit in the existing "Lifecycle" group.
 Chat scope text: `registry-setting-text/chat.ts` covers thirteen keys now; five more (`modelResearchSearchesPerRun`, `pluginCallsPerTurn`,
 `mediaToolCallsPerAnswer`, `researchPlannerMaxPages`, `providerBreakerOpenMs`) brought two new groups into
-`registry-setting-group-translations.ts`, and the guard test's scope table lists them.
+`registry-setting-group-translations.ts`, and the guard test's scope table lists them. The three coding-agent keys `agentToolResultMaxChars`, `agentToolResultsWindowPercent` and `agentToolResultsMaxTokens` (ADR-325 amendment 2) have a title and description in all 13 locales there.
 
 Threads, Thread generation, File and Research scope text (ADR-300): four more files in `registry-setting-text/` (`threads.ts` with three keys:
 `maxActiveGenerationsPerOwner` in "Generation", `formatAttemptsPerDay` in "Formatting" and `commentsPerMinute` in "Community"; `thread-generation.ts`

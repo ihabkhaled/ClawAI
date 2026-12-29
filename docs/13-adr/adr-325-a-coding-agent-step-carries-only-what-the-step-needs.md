@@ -47,3 +47,16 @@ of every step were waste:
   two rows, so 60 is about 30 steps. When a step must be shortened, tool records are cut before what people wrote.
 - **Cost.** A step may be larger, and a higher value costs more on every step. A run needs fewer steps, because the model
   stops repeating work. The token budget of a step is unchanged.
+
+## Amendment 2026-12-29: a tool result is no longer cut to 120 characters
+
+- **What went wrong.** A stored result over 16,384 characters had every long string cut to its first 120. Only the step
+  right after the tool saw it whole, so a file or a test log was gone one step later.
+- **Decision.** A long string keeps its head and its tail. One stored result is capped by `chat.agentToolResultMaxChars`
+  (16,384, the old bound). At read time the context assembler fits all stored results, newest first, into
+  `chat.agentToolResultsWindowPercent` (40) of the input room of the answering model, at most
+  `chat.agentToolResultsMaxTokens` (40,000). A result that no longer fits keeps its hash, path, status and short ends.
+  The fit is in the shared assembler, so a chat turn on an agent thread is bounded the same way.
+- **Cost.** A result that is over 16,384 characters now costs up to about 4,100 input tokens on each later step, where it
+  cost a few hundred. All stored results together stay within the two settings. When older results are clipped to make
+  room, the provider's cached prefix changes from that point, so those tokens are billed uncached for that step.

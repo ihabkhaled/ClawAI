@@ -2356,6 +2356,9 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 4 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
 | `chat.runtimeV2WorkspaceContextMaxBytes` | 262,144 | 1,024 to 1,048,576 (1,024)   | caution   | next run | new, ADR-328 (workspace context of an agent run start) |
 | `chat.agentOtherChatsMaxTokens`          | 1,500   | 0 to 20,000 (100)            | caution   | next run | new, ADR-325                                           |
+| `chat.agentToolResultMaxChars`           | 16,384  | 4,096 to 65,536 (1,024)      | caution   | next run | `RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS`, ADR-325     |
+| `chat.agentToolResultsWindowPercent`     | 40      | 5 to 70 (5)                  | caution   | next run | new, ADR-325 amendment 2                               |
+| `chat.agentToolResultsMaxTokens`         | 40,000  | 2,000 to 64,000 (1,000)      | caution   | next run | new, ADR-325 amendment 2                               |
 | `chat.agentHistoryMessages`              | 60      | 20 to 200 (10)               | caution   | next run | new, ADR-325 amendment                                 |
 | `chat.modelResearchSearchesPerRun`       | 4       | 0 to 20 (1)                  | caution   | live     | `MODEL_RESEARCH_MAX_SEARCHES_PER_RUN`                  |
 | `chat.pluginCallCorrectionsPerTurn`      | 2       | 0 to 5 (1)                   | caution   | live     | `PLUGIN_CALL_CORRECTIONS_MAX`                          |

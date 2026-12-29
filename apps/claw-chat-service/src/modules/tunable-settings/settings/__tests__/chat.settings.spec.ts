@@ -33,6 +33,9 @@ describe('chat settings registry', () => {
     // New in ADR-325: other chats used to take 15% of the window on every agent step
     ['agentOtherChatsMaxTokens', 1_500],
     // Coding-agent steps used to read 20 rows, about 9 tool calls
+    ['agentToolResultMaxChars', 16_384],
+    ['agentToolResultsWindowPercent', 40],
+    ['agentToolResultsMaxTokens', 40_000],
     ['agentHistoryMessages', 60],
     // MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
     ['modelResearchSearchesPerRun', 4],
@@ -141,6 +144,9 @@ describe('chat settings registry', () => {
     ['runtimeV2EmptyResponseRetries', 0, 4, 1, 'retries'],
     ['runtimeV2WorkspaceContextMaxBytes', 1_024, 1_048_576, 1_024, 'bytes'],
     ['agentOtherChatsMaxTokens', 0, 20_000, 100, 'tokens'],
+    ['agentToolResultMaxChars', 4_096, 65_536, 1_024, 'characters'],
+    ['agentToolResultsWindowPercent', 5, 70, 5, 'percent'],
+    ['agentToolResultsMaxTokens', 2_000, 64_000, 1_000, 'tokens'],
     ['agentHistoryMessages', 20, 200, 10, 'messages'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
@@ -207,7 +213,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(91);
+    expect(chatSettingsRegistry.definitions).toHaveLength(94);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -345,6 +351,9 @@ describe('chat settings registry', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
       'chat.agentHistoryMessages',
       'chat.agentOtherChatsMaxTokens',
+      'chat.agentToolResultMaxChars',
+      'chat.agentToolResultsMaxTokens',
+      'chat.agentToolResultsWindowPercent',
       'chat.archiveHistoryMessages',
       'chat.archiveIngestionPollMs',
       'chat.archiveIngestionWaitMs',

@@ -1,7 +1,6 @@
+import { type ChatMessage, MessageRole } from '../../../generated/prisma';
 import {
-  RUNTIME_V2_TRANSCRIPT_CLIP_STEPS,
   RUNTIME_V2_TRANSCRIPT_IDENTITY_CHARACTERS,
-  RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS,
   RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE,
 } from '../constants/runtime-v2-transcript.constants';
 import type { RuntimeResultDto, ToolInvocationDto } from '../dto/runtime-v2.dto';
@@ -44,15 +43,13 @@ export function buildRuntimeV2ToolRequestRecord(invocation: ToolInvocationDto): 
  * answer. Both halves of the trail are now the bare documents they describe.
  *
  * Over-budget results are shortened by clipping their bulky LEAVES, never by
- * slicing the serialised document. A slice cut wherever the budget landed,
- * which in practice was inside a file's `content` — and it took the `hash` that
- * followed with it. `patch` cannot write without that hash, so the next turn
- * re-read the file, narrated, lost it again, and looped. Keeping the short
- * scalars whole and spending the budget only on payload inverts that: the
- * transcript retains the identity of what was read and drops the bytes the
- * model already consumed in full on the turn they arrived.
+ * slicing the serialised document: a slice took the `hash` `patch` needs.
+ * A clipped string keeps its head and its tail.
  */
-export function buildRuntimeV2ToolResultRecord(result: RuntimeResultDto['result']): string {
+export function buildRuntimeV2ToolResultRecord(
+  result: RuntimeResultDto['result'],
+  maxCharacters: number,
+): string {
   const record: RuntimeV2JsonValue = {
     status: result.status,
     structured: result.structured ?? null,
@@ -61,14 +58,85 @@ export function buildRuntimeV2ToolResultRecord(result: RuntimeResultDto['result'
     // F030: later turns see which images this step returned, by id.
     ...(result.fileIds === undefined ? {} : { fileIds: result.fileIds }),
   };
-  const document = JSON.stringify(record);
-  if (document.length <= RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS) return document;
+  return bounded(fitRecord(record, maxCharacters), maxCharacters);
+}
 
-  for (const step of RUNTIME_V2_TRANSCRIPT_CLIP_STEPS) {
-    const clipped = JSON.stringify(clip(record, step));
-    if (clipped.length <= RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS) return clipped;
+/**
+ * The stored tool results as one model turn gets them: newest first, whole while
+ * `budgetCharacters` lasts, then clipped. A clipped result keeps its hash, path
+ * and status however little is left, so the model still knows what it did.
+ */
+export function fitRuntimeV2ToolResults(
+  messages: ChatMessage[],
+  budgetCharacters: number,
+): ChatMessage[] {
+  let remaining = budgetCharacters;
+  const fitted = [...messages]
+    .reverse()
+    .map((message) => {
+      if (!isToolResult(message)) return message;
+      const content = fitContent(message.content, Math.max(0, remaining));
+      remaining -= content.length;
+      return content === message.content ? message : { ...message, content };
+    })
+    .reverse();
+  return fitted.every((message, index) => message === messages.at(index)) ? messages : fitted;
+}
+
+function isToolResult(message: ChatMessage): boolean {
+  if (message.role !== MessageRole.TOOL) return false;
+  const metadata = message.metadata as { runtimeV2?: { kind?: unknown } } | null;
+  return metadata?.runtimeV2?.kind === 'tool-result';
+}
+
+function fitContent(content: string, maxCharacters: number): string {
+  if (content.length <= maxCharacters) return content;
+  try {
+    return fitRecord(JSON.parse(content) as RuntimeV2JsonValue, maxCharacters);
+  } catch {
+    // A record stored by an older release can end mid-document.
+    return clipString(content, Math.max(maxCharacters, RUNTIME_V2_TRANSCRIPT_IDENTITY_CHARACTERS));
   }
-  return bounded(JSON.stringify(clip(record, RUNTIME_V2_TRANSCRIPT_CLIP_STEPS.at(-1))));
+}
+
+/**
+ * The record with as much of its payload as fits: the longest string budget
+ * first, and only when the floor is still too big, fewer array elements.
+ */
+function fitRecord(record: RuntimeV2JsonValue, maxCharacters: number): string {
+  const whole = JSON.stringify(record);
+  if (whole.length <= maxCharacters) return whole;
+  const floor = RUNTIME_V2_TRANSCRIPT_IDENTITY_CHARACTERS;
+  const byStrings = largestFit(floor, maxCharacters, maxCharacters, (strings) =>
+    JSON.stringify(clip(record, { strings, elements: Number.MAX_SAFE_INTEGER })),
+  );
+  if (byStrings !== null) return byStrings;
+  const serialize = (elements: number): string =>
+    JSON.stringify(clip(record, { strings: floor, elements }));
+  return largestFit(0, maxCharacters, maxCharacters, serialize) ?? serialize(0);
+}
+
+/** The document of the largest value in range that fits, or null when none does. */
+function largestFit(
+  low: number,
+  high: number,
+  maxCharacters: number,
+  serialize: (value: number) => string,
+): string | null {
+  let best: string | null = null;
+  let from = low;
+  let to = high;
+  while (from <= to) {
+    const middle = Math.floor((from + to) / 2);
+    const document = serialize(middle);
+    if (document.length <= maxCharacters) {
+      best = document;
+      from = middle + 1;
+    } else {
+      to = middle - 1;
+    }
+  }
+  return best;
 }
 
 // `Array.isArray` is declared as `arg is any[]`, which does not remove a
@@ -96,17 +164,13 @@ function clipObject(
 }
 
 /**
- * A leaf at or under the identity floor is never touched, so a `sha256:` digest
- * (71 characters) survives every tightening step. Past the floor the value is
- * replaced outright rather than shortened, because half a payload is worth
- * nothing to the next turn while the notice at least records that something was
- * there.
+ * Keeps the head and the tail. A string at or under the budget is untouched, so
+ * a `sha256:` digest survives even at the identity floor.
  */
 function clipString(value: string, budget: number): string {
-  if (value.length <= budget) return value;
-  return budget <= RUNTIME_V2_TRANSCRIPT_IDENTITY_CHARACTERS
-    ? RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE
-    : `${value.slice(0, budget)}${RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE}`;
+  if (value.length <= budget + RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE.length) return value;
+  const head = Math.ceil(budget / 2);
+  return `${value.slice(0, head)}${RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE}${value.slice(value.length - (budget - head))}`;
 }
 
 function clipArray(
@@ -119,12 +183,10 @@ function clipArray(
   return [...kept, `…[${String(omitted)} more omitted in transcript]`];
 }
 
-// Last resort. The clip steps handle every result shape seen in the lab, but a
-// record made of hundreds of distinct short keys would still exceed the bound,
-// and the transcript bound has to hold regardless of shape.
-function bounded(document: string): string {
-  if (document.length <= RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS) return document;
-  const room =
-    RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS - RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE.length;
+// Last resort: hundreds of distinct short keys cannot be clipped leaf by leaf,
+// and the stored bound has to hold regardless of shape.
+function bounded(document: string, maxCharacters: number): string {
+  if (document.length <= maxCharacters) return document;
+  const room = maxCharacters - RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE.length;
   return `${document.slice(0, room)}${RUNTIME_V2_TRANSCRIPT_TRUNCATION_NOTICE}`;
 }

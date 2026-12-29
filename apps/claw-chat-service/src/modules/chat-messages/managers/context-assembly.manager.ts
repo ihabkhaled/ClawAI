@@ -112,6 +112,10 @@ import { filterImagesForLocalOnly } from '../validators/local-only-attachment.va
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { ContextComposerManager } from './context-composer.manager';
 import { CrossThreadRetrievalManager } from './cross-thread-retrieval.manager';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
+import { fitRuntimeV2ToolResults } from '../utilities/runtime-v2-transcript.utility';
 import { resolveModelTokenBudget } from '../utilities/model-token-budget.utility';
 import {
   CONTEXT_PACKS_FOR_CHAT_MAX,
@@ -205,6 +209,8 @@ export class ContextAssemblyManager {
     @Optional() private readonly narration?: NarrationService,
     // Absent → a follow-up after a Deep research report is answered from the chat alone.
     @Optional() private readonly deepFollowUp?: DeepResearchFollowUpManager,
+    // Absent → the registry defaults bound stored tool results (rule 76).
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async assemble(
@@ -485,7 +491,8 @@ export class ContextAssemblyManager {
       ),
     };
 
-    const selected = this.composer.select(threadMessages, conversationBudget, {
+    const history = this.withinToolResultBudget(threadMessages, conversationBudget);
+    const selected = this.composer.select(history, conversationBudget, {
       currentIntent: lastUserContent,
       retrievalMs,
     });
@@ -498,6 +505,18 @@ export class ContextAssemblyManager {
       crossThread,
       selected,
     };
+  }
+
+  /** A coding run's stored tool results take at most their share of this model's window. */
+  private withinToolResultBudget(messages: ChatMessage[], budget: ModelTokenBudget): ChatMessage[] {
+    const { agentToolResultsWindowPercent, agentToolResultsMaxTokens } =
+      chatSettingsRegistry.settings;
+    const share = readChatSetting(this.settings, agentToolResultsWindowPercent) / 100;
+    const tokens = Math.min(
+      Math.floor(budget.availableInputTokens * share),
+      readChatSetting(this.settings, agentToolResultsMaxTokens),
+    );
+    return fitRuntimeV2ToolResults(messages, tokens * APPROX_CHARS_PER_TOKEN);
   }
 
   /** Whether the user's other conversations may be read here, and the most they may add. */
