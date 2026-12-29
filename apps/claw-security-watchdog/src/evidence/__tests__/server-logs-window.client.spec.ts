@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fetchLogWindow } from '../server-logs-window.client';
 
 const QUERY = {
@@ -18,6 +18,10 @@ const stub = (response: Response) => {
 };
 
 describe('server-logs window client', () => {
+  // CI exports other *_SERVICE_URL vars, which makes the host allowlist non-empty and would reject the test host; set the same env production uses.
+  beforeAll(() => vi.stubEnv('SERVER_LOGS_SERVICE_URL', TARGET.url));
+  afterAll(() => vi.unstubAllEnvs());
+
   afterEach(() => vi.unstubAllGlobals());
 
   it('calls the internal route with the service token and refuses redirects', async () => {
