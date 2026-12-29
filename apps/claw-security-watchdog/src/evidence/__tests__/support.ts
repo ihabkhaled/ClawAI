@@ -17,13 +17,21 @@ export class FakeEvidenceStore implements EvidenceStorePort {
   readonly documents = new Map<string, AlertEvidenceDocument>();
 
   async insert(document: AlertEvidenceDocument): Promise<void> {
-    if (!this.documents.has(document._id)) this.documents.set(document._id, document);
+    if (this.documents.has(document._id)) return;
+    this.documents.set(document._id, structuredClone(document));
+  }
+
+  async replace(document: AlertEvidenceDocument): Promise<void> {
+    this.documents.set(document._id, structuredClone(document));
   }
 
   async countSince(since: Date): Promise<number> {
-    return [...this.documents.values()].filter(
-      (document) => document.createdAt >= since && document.state !== 'skipped',
-    ).length;
+    let total = 0;
+    for (const document of this.documents.values()) {
+      const times = document.takenAt ?? [document.createdAt];
+      total += times.filter((at) => at.getTime() >= since.getTime()).length;
+    }
+    return total;
   }
 
   async claimDue(
@@ -57,9 +65,12 @@ export class FakeEvidenceStore implements EvidenceStorePort {
     }
   }
 
-  async finish(id: string, patch: Partial<AlertEvidenceDocument>): Promise<void> {
+  async finish(id: string, claimedAt: Date, patch: Partial<AlertEvidenceDocument>): Promise<void> {
     const document = this.documents.get(id);
-    if (document !== undefined) Object.assign(document, patch);
+    if (document?.state !== 'collecting' || document.claimedAt?.getTime() !== claimedAt.getTime()) {
+      return;
+    }
+    Object.assign(document, patch);
   }
 
   async find(id: string): Promise<AlertEvidenceDocument | null> {

@@ -15941,7 +15941,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 218
+        "testFiles": 219
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -17040,7 +17040,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5724,
+    "totalTestFiles": 5725,
     "workspaceCount": 36
   }
 }

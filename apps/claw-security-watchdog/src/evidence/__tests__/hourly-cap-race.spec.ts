@@ -16,6 +16,8 @@ const event: WatchdogEvent = {
   rawEvidence: {},
 };
 
+const created = { created: true, reopened: false };
+
 describe('evidence hourly cap under concurrency', () => {
   it('never takes more than the cap when alerts arrive together', async () => {
     const store = new FakeEvidenceStore();
@@ -29,6 +31,7 @@ describe('evidence hourly cap under concurrency', () => {
         take(
           { _id: id, severity: 'high', category: 'threat' } as WatchdogAlertRecordDocument,
           event,
+          created,
         ),
       ),
     );

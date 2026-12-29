@@ -172,7 +172,7 @@ export class AlertDispatcher {
       return;
     }
     // Never awaited: saving log lines must not delay or stop the message.
-    void this.requestEvidence(doc, event).catch((error: unknown) => {
+    void this.requestEvidence(doc, event, outcome).catch((error: unknown) => {
       logger.warn({ error: (error as Error).message }, 'evidence request failed');
     });
     await this.notify(doc, event.id, isQuietAlert(doc));

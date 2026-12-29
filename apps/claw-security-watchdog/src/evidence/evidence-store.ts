@@ -5,17 +5,51 @@ import { EVIDENCE_COLLECTION } from './evidence.constants';
 import type { AlertEvidenceDocument, EvidenceStorePort } from './evidence.types';
 
 export class MongoEvidenceStore implements EvidenceStorePort {
-  async insert({ _id, ...document }: AlertEvidenceDocument): Promise<void> {
-    await (await this.open()).updateOne({ _id }, { $setOnInsert: document }, { upsert: true });
+  /** The first snapshot of an alert: a second one for the same id changes nothing. */
+  async insert(document: AlertEvidenceDocument): Promise<void> {
+    const { _id, ...rest } = document;
+    await (await this.open()).updateOne({ _id }, { $setOnInsert: rest }, { upsert: true });
   }
 
+  /**
+   * A reopened alert: the fresh snapshot replaces the row even mid-collection. The row is written
+   * back as `pending` with no claim, so the run already collecting is no longer matched by
+   * `finish` and its late result is dropped. An earlier take time is carried over so the cap
+   * still sees it.
+   */
+  async replace(document: AlertEvidenceDocument): Promise<void> {
+    const { _id, ...rest } = document;
+    await (await this.open()).replaceOne({ _id }, rest, { upsert: true });
+  }
+
+  /**
+   * Takes since `since`, for the hourly cap: one per take, not per row. A row without `takenAt`
+   * was written before that field existed, so it counts once by `createdAt` unless it was skipped.
+   */
   async countSince(since: Date): Promise<number> {
-    return (await this.open()).countDocuments({
-      createdAt: { $gte: since },
-      state: { $ne: 'skipped' },
-    });
+    const collection = await this.open();
+    const [counted] = await collection
+      .aggregate<{ total: number }>([
+        { $unwind: { path: '$takenAt', preserveNullAndEmptyArrays: true } },
+        {
+          $match: {
+            $or: [
+              { takenAt: { $gte: since } },
+              {
+                takenAt: { $exists: false },
+                createdAt: { $gte: since },
+                state: { $ne: 'skipped' },
+              },
+            ],
+          },
+        },
+        { $count: 'total' },
+      ])
+      .toArray();
+    return counted?.total ?? 0;
   }
 
+  /** Takes over an expired claim, bumping `attempts` so an exhausted row is never retried. */
   async claimDue(
     now: Date,
     staleBefore: Date,
@@ -43,8 +77,10 @@ export class MongoEvidenceStore implements EvidenceStorePort {
     );
   }
 
-  async finish(id: string, patch: Partial<AlertEvidenceDocument>): Promise<void> {
-    await (await this.open()).updateOne({ _id: id }, { $set: patch });
+  async finish(id: string, claimedAt: Date, patch: Partial<AlertEvidenceDocument>): Promise<void> {
+    await (
+      await this.open()
+    ).updateOne({ _id: id, state: 'collecting', claimedAt }, { $set: patch });
   }
 
   async find(id: string): Promise<AlertEvidenceDocument | null> {

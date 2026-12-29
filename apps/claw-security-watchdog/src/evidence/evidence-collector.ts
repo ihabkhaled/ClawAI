@@ -93,19 +93,25 @@ async function collect(
   limits: EvidenceLimits,
   { read, store, now }: CollectorDependencies,
 ): Promise<void> {
+  // The claim `claimDue` gave this run: a reopen that replaced the row makes `finish` miss it, so
+  // a late result never overwrites the fresh snapshot.
+  const { _id, claimedAt } = document;
+  if (claimedAt === null) return;
+  const finish = (patch: Partial<AlertEvidenceDocument>): Promise<void> =>
+    store.finish(_id, claimedAt, patch);
   if (read === null) {
-    await store.finish(document._id, { state: 'unavailable', reason: 'not-configured' });
+    await finish({ state: 'unavailable', reason: 'not-configured' });
     return;
   }
   const gathered = await gather(document, limits, read);
   const reason = gathered.failures[0] ?? null;
   if (gathered.failures.length === gathered.reads) {
-    await store.finish(document._id, { state: 'unavailable', reason, collectedAt: now() });
+    await finish({ state: 'unavailable', reason, collectedAt: now() });
     return;
   }
   const selected = selectRows(gathered.rows, limits.maxRows, limits.maxKilobytes * 1024);
   const truncated = selected.truncated || gathered.truncated;
-  await store.finish(document._id, {
+  await finish({
     state: reason !== null || truncated ? 'partial' : 'collected',
     reason,
     rows: selected.rows,

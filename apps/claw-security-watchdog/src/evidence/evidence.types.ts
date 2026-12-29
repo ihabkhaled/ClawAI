@@ -32,8 +32,19 @@ export interface LogRow {
 export type EvidenceRow = LogRow & { match: EvidenceMatch };
 
 export interface AlertEvidenceDocument {
-  /** The alert id: one snapshot per alert. */
+  /**
+   * The alert id: one snapshot row per alert, replaced when the alert is reopened (ADR-333).
+   * `take` tells how many snapshots that row has stood for, so the hourly cap counts every take.
+   */
   _id: string;
+  /** The alert's take this snapshot belongs to: 1 for the first, +1 per reopen. */
+  take: number;
+  /**
+   * When a take was asked for, oldest first, pruned to the last hour. The hourly cap counts
+   * these rather than rows, so a reopened take counts even though it replaced an earlier one.
+   * Absent on rows written before this field existed: those count by `createdAt`.
+   */
+  takenAt?: Date[];
   state: EvidenceState;
   reason: EvidenceReason | null;
   eventAt: Date;
@@ -69,9 +80,14 @@ export interface EvidenceLimits {
 }
 
 export interface EvidenceStorePort {
-  /** Inserts only: a second snapshot of the same alert changes nothing. */
+  /** Inserts only: a second snapshot of the same open alert changes nothing. */
   insert(document: AlertEvidenceDocument): Promise<void>;
-  /** Snapshots taken (not skipped) since `since`, for the hourly cap. */
+  /**
+   * A reopened alert: the fresh snapshot replaces the row even while it is being collected.
+   * The replacement is `pending` with no claim, so that run's late `finish` no longer matches.
+   */
+  replace(document: AlertEvidenceDocument): Promise<void>;
+  /** Takes since `since`, for the hourly cap: one per take, not per row. */
   countSince(since: Date): Promise<number>;
   claimDue(
     now: Date,
@@ -79,7 +95,8 @@ export interface EvidenceStorePort {
     maxAttempts: number,
   ): Promise<AlertEvidenceDocument | null>;
   abandonExhausted(staleBefore: Date, maxAttempts: number): Promise<void>;
-  finish(id: string, patch: Partial<AlertEvidenceDocument>): Promise<void>;
+  /** Writes only while the row is still collecting under `claimedAt`: a late result never wins. */
+  finish(id: string, claimedAt: Date, patch: Partial<AlertEvidenceDocument>): Promise<void>;
   find(id: string): Promise<AlertEvidenceDocument | null>;
 }
 

@@ -21,7 +21,8 @@ Why this service exists as its own isolated service, and why remediation default
 Off by default. When `watchdog.evidence.enabled` is on, a new or reopened **high threat** alert gets
 one snapshot (`src/evidence/`), taken after the window plus a delay, from
 `GET /api/v1/internal/server-logs/window` (service token, `SERVER_LOGS_SERVICE_URL`). Not taken for
-noise campaigns, own work, suppressed alerts or analysis findings without an event.
+noise campaigns, own work, suppressed alerts or analysis findings without an event. A plain
+duplicate of an alert that is still open asks for nothing.
 
 - **Kept:** time, service, level, status, method, route, request id, user id, username, email, IP,
   error code, statement verb and tables. Each row is rebuilt from that list; line text is never
@@ -33,8 +34,17 @@ noise campaigns, own work, suppressed alerts or analysis findings without an eve
   happened), `partial`, `unavailable`, `skipped` (`too-old` over 10 minutes, `hourly-cap`).
 - **Where it shows:** `logEvidence` on `GET alerts/:id` only, added in the route handler, so AI
   analysis, export and e-mail never read it.
-- **Storage:** `watchdog_alert_evidence`, in normal backups, under the same 90-day retention and
-  archive as the other collections.
+- **Storage:** `watchdog_alert_evidence`, one row per alert, in normal backups, under the same
+  90-day retention and archive as the other collections. A reopen replaces the row with a fresh
+  `pending` snapshot (`claimedAt` null, `attempts` 0) even while a run is collecting it; that run no
+  longer matches `finish` and its late result is dropped. When no row exists the reopen upserts one.
+- **Hourly cap:** `maxPerHour` is global across alerts and counts takes, not rows. Each row keeps
+  its take times (`takenAt`, pruned to the last hour; a reopen carries the earlier ones over) and
+  `countSince` sums the times since one hour before the alert was created. A retake counts again; a
+  refused request adds no take and keeps the earlier ones. A refused reopen (`hourly-cap` or
+  `too-old`) writes nothing over a taken or queued snapshot, so its rows and times stay; only a
+  `skipped` row is replaced. Rows written before `takenAt` existed
+  count once by `createdAt`, unless they are `skipped`.
 - **Settings** (`GET/PUT/DELETE /api/v1/admin/watchdog/tunable-settings[/:key[/history]]`, ADMIN):
   `watchdog.evidence.` `enabled` (false), `delaySeconds` (60), `windowSeconds` (60), `maxRows`
   (100), `maxKilobytes` (64), `maxPerHour` (20), `timeoutSeconds` (5), `maxAttempts` (3). The admin

@@ -17,6 +17,8 @@ function pending(overrides: Partial<AlertEvidenceDocument> = {}): AlertEvidenceD
     _id: 'alert-1',
     state: 'pending',
     reason: null,
+    take: 1,
+    takenAt: [new Date(NOW.getTime() - 180_000)],
     eventAt: new Date(NOW.getTime() - 180_000),
     dueAt: new Date(NOW.getTime() - 1),
     createdAt: new Date(NOW.getTime() - 180_000),
