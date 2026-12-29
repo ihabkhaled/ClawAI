@@ -143,6 +143,7 @@ import { RuntimeV2RunStopService } from './services/runtime-v2-run-stop.service'
 import { RuntimeV2InputLimitService } from './services/runtime-v2-input-limit.service';
 import { RuntimeV2ToolLaneService } from './services/runtime-v2-tool-lane.service';
 import { RuntimeV2LoopManager } from './managers/runtime-v2-loop.manager';
+import { RuntimeV2RequestHelperManager } from './managers/runtime-v2-request-helper.manager';
 import { RuntimeV2ResearchManager } from './managers/runtime-v2-research.manager';
 import { RuntimeV2ChatTurnManager } from './managers/runtime-v2-chat-turn.manager';
 import { RUNTIME_V2_RESEARCH_RUNNER } from './constants/runtime-v2-research.constants';
@@ -382,6 +383,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     RuntimeV2InputLimitService,
     RuntimeV2ToolLaneService,
     RuntimeV2LoopManager,
+    RuntimeV2RequestHelperManager,
     RuntimeV2ResearchManager,
     RuntimeV2ChatTurnManager,
     { provide: RUNTIME_V2_RESEARCH_RUNNER, useExisting: ChatMessagesService },

@@ -2359,6 +2359,9 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.agentToolResultMaxChars`           | 16,384  | 4,096 to 65,536 (1,024)      | caution   | next run | `RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS`, ADR-325     |
 | `chat.agentToolResultsWindowPercent`     | 40      | 5 to 70 (5)                  | caution   | next run | new, ADR-325 amendment 2                               |
 | `chat.agentToolResultsMaxTokens`         | 40,000  | 2,000 to 64,000 (1,000)      | caution   | next run | new, ADR-325 amendment 2                               |
+| `chat.agentRequestHelperEnabled`         | true    | on/off                       | caution   | next run | request helper                                         |
+| `chat.agentRequestHelperMaxInputChars`   | 4,000   | 500 to 20,000 (500)          | caution   | next run | request helper                                         |
+| `chat.agentRequestHelperTimeoutMs`       | 4,000   | 1,000 to 15,000 (500)        | caution   | next run | request helper                                         |
 | `chat.agentHistoryMessages`              | 60      | 20 to 200 (10)               | caution   | next run | new, ADR-325 amendment                                 |
 | `chat.modelResearchSearchesPerRun`       | 4       | 0 to 20 (1)                  | caution   | live     | `MODEL_RESEARCH_MAX_SEARCHES_PER_RUN`                  |
 | `chat.pluginCallCorrectionsPerTurn`      | 2       | 0 to 5 (1)                   | caution   | live     | `PLUGIN_CALL_CORRECTIONS_MAX`                          |
@@ -2947,3 +2950,14 @@ outside chat follow the same rule: nothing on our own servers for an ended trial
 needs-web checks run before the hold.
 
 Opening or branching a chat asks auth the same way (`DailyLimitService`): a thread is a free row, and each paid call in it is held on its own.
+
+## Request helper (coding-agent runs)
+
+On the first turn of a coding-agent run, `RuntimeV2RequestHelperManager` asks a small model what is being asked
+(language, goal, deliverables, web and file needs, one open question) and adds the answer to the system prompt tail
+as a labelled DATA block. The user's own words win.
+
+- Models: the research gate's admin list (`askPlanner`). The platform pays; the user's credit is not charged.
+- A local-only run stays local, and archive passwords are redacted before the request is sent.
+- Chat questions, messages with no words, the setting off, a timeout, an error or an unreadable reply: the run goes
+  on unchanged. The helper never touches tools or permissions.

@@ -141,3 +141,5 @@ Chromium (after that many pages or past that memory size) and how long a page cl
 model id has no unit. The plural (general) word stays in `registry-setting-unit-translations.ts`; the other forms
 are in `setting-unit-plural-translations.ts`. A new counted unit needs a row in both. The forms were written by a
 model; native review is pending.
+
+The "Coding agent" group also holds the request helper switch, its input limit and its wait time.

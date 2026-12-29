@@ -27,6 +27,10 @@ import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.const
 import { RUN_INTERRUPTED_MESSAGE } from '../constants/background-run.constants';
 import { TURN_INTERRUPTED_CODE } from '../constants/turn-charge.constants';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
+import { redactArchivePasswords } from '../utilities/archive-password.utility';
+import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
+import { RuntimeV2RequestHelperManager } from './runtime-v2-request-helper.manager';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   PAYG_WORKFLOW_CODING_AGENT,
@@ -160,6 +164,8 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly inputLimit?: RuntimeV2InputLimitService,
     // Optional for the same reason. Absent: a chat question is answered as any other run.
     @Optional() private readonly chatTurn?: RuntimeV2ChatTurnManager,
+    // Optional for the same reason. Absent: the first turn carries the user's words alone.
+    @Optional() private readonly requestHelper?: RuntimeV2RequestHelperManager,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
@@ -1428,7 +1434,11 @@ export class RuntimeV2LoopManager {
       files?.step.fileIds,
     );
     const claimed: RuntimeV2BoundInput = { ...binding, claimId };
-    if (chat === null || files === undefined || this.chatTurn === undefined) {
+    if (chat === null) {
+      const briefed = await this.withRequestNotes(binding, payload, thread, runtimeContext);
+      return { runtimeContext: briefed, claimed, isChat: false };
+    }
+    if (files === undefined || this.chatTurn === undefined) {
       return { runtimeContext, claimed, isChat: false };
     }
     if (files.step.work !== undefined) {
@@ -1458,6 +1468,37 @@ export class RuntimeV2LoopManager {
       claimed: { ...claimed, toolDefinitions: tools.toolDefinitions },
       isChat: true,
     };
+  }
+
+  /**
+   * The request helper's notes for a coding-agent run's first turn, added after the cached prefix. Asked under the
+   * turn's privacy scope, so a local-only run never sends the request to a cloud model. Any failure leaves the
+   * context as it was.
+   */
+  private async withRequestNotes(
+    binding: RuntimeV2BoundInput,
+    payload: MessageRoutedData,
+    thread: { routingMode?: string | null },
+    context: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+  ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
+    const helper = this.requestHelper;
+    if (helper === undefined) return context;
+    try {
+      const message = await this.messages.findById(binding.messageId);
+      if (message === null || isTrivialUserText(message.content)) return context;
+      const notes = await runInLocalOnlyScope(
+        localOnlyTurnOf(payload.routingMode, thread.routingMode, []),
+        () => helper.brief(redactArchivePasswords(message.content)),
+      );
+      if (notes === null) return context;
+      return {
+        ...context,
+        systemPromptTail: [context.systemPromptTail, notes].filter(Boolean).join('\n\n'),
+      };
+    } catch {
+      this.logger.warn('withRequestNotes: skipped, the run continues without them');
+      return context;
+    }
   }
 
   private async executeClaimedRun(

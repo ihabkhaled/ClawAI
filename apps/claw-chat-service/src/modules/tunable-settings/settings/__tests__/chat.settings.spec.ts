@@ -34,6 +34,9 @@ describe('chat settings registry', () => {
     ['agentOtherChatsMaxTokens', 1_500],
     // Coding-agent steps used to read 20 rows, about 9 tool calls
     ['agentToolResultMaxChars', 16_384],
+    ['agentRequestHelperEnabled', true],
+    ['agentRequestHelperMaxInputChars', 4_000],
+    ['agentRequestHelperTimeoutMs', 4_000],
     ['agentToolResultsWindowPercent', 40],
     ['agentToolResultsMaxTokens', 40_000],
     ['agentHistoryMessages', 60],
@@ -145,6 +148,8 @@ describe('chat settings registry', () => {
     ['runtimeV2WorkspaceContextMaxBytes', 1_024, 1_048_576, 1_024, 'bytes'],
     ['agentOtherChatsMaxTokens', 0, 20_000, 100, 'tokens'],
     ['agentToolResultMaxChars', 4_096, 65_536, 1_024, 'characters'],
+    ['agentRequestHelperMaxInputChars', 500, 20_000, 500, 'characters'],
+    ['agentRequestHelperTimeoutMs', 1_000, 15_000, 500, 'ms'],
     ['agentToolResultsWindowPercent', 5, 70, 5, 'percent'],
     ['agentToolResultsMaxTokens', 2_000, 64_000, 1_000, 'tokens'],
     ['agentHistoryMessages', 20, 200, 10, 'messages'],
@@ -213,7 +218,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(94);
+    expect(chatSettingsRegistry.definitions).toHaveLength(97);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -351,6 +356,9 @@ describe('chat settings registry', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
       'chat.agentHistoryMessages',
       'chat.agentOtherChatsMaxTokens',
+      'chat.agentRequestHelperEnabled',
+      'chat.agentRequestHelperMaxInputChars',
+      'chat.agentRequestHelperTimeoutMs',
       'chat.agentToolResultMaxChars',
       'chat.agentToolResultsMaxTokens',
       'chat.agentToolResultsWindowPercent',
