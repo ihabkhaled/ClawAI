@@ -33,6 +33,9 @@ export type CodingAgentDictionary = {
     marketplaceCta: string;
     capabilitiesTitle: string;
     capabilities: readonly CodingAgentCapability[];
+    highlightsTitle: string;
+    /** Order is fixed: chat panel, activity timeline, bypass mode (screenshots follow it). */
+    highlights: readonly CodingAgentCapability[];
     requirementsTitle: string;
     requirementsBody: string;
     faqTitle: string;

@@ -7,6 +7,7 @@
  */
 export const CODING_AGENT_SECTION_IDS = {
   capabilities: 'what-it-does',
+  highlights: 'whats-new',
   requirements: 'requirements',
   faq: 'questions',
 } as const;

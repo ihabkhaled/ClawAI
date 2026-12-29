@@ -35,7 +35,7 @@ export const ES_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: 'Vista previa antes de aplicar',
-        body: 'Las ediciones llegan como un diff revisable, no como una escritura por sorpresa. Nada toca tu árbol de trabajo hasta que lo aceptas.',
+        body: 'En el modo Preguntar, el predeterminado, las ediciones llegan como un diff revisable y no se aplican hasta que las aceptas. Los modos Auto Edit y Omitir permisos las aplican sin ese paso.',
       },
       {
         title: 'Contexto que puedes inspeccionar',
@@ -46,9 +46,24 @@ export const ES_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Varias pestañas de chat con título a la vez, dos en ejecución simultánea contra modelos distintos, con el historial del backend restaurado en su sitio.',
       },
     ],
+    highlightsTitle: 'Novedades en el panel de chat',
+    highlights: [
+      {
+        title: 'Un chat más despejado',
+        body: 'Una cabecera de una sola fila y un único cuadro de mensaje. Los mensajes ya no son tarjetas, las respuestas muestran títulos, listas y código, y los controles adicionales están en el menú añadir (+) del cuadro de mensaje.',
+      },
+      {
+        title: 'Una cronología de actividad fácil de seguir',
+        body: 'Las llamadas a herramientas consecutivas se agrupan bajo «Explorado» o «Trabajo hecho» con sus recuentos. Una fila de comando puede mostrar su salida, una de edición sus cambios, y la lista de tareas del agente aparece como una lista de comprobación en vivo.',
+      },
+      {
+        title: 'Modo Omitir permisos',
+        body: 'Los comandos, las ediciones (incluidos los archivos protegidos) y las herramientas se ejecutan sin preguntar. Se te avisa al activarlo y queda un distintivo en la cabecera. Un límite de la organización lo elimina y un ajuste del espacio de trabajo o de carpeta no puede activarlo. Las rutas de secretos, Workspace Trust y las denegaciones de directiva siguen aplicándose. Siguen preguntando las cuestiones exigidas por directiva, el consentimiento de apps conectadas, las aprobaciones de control remoto y tareas programadas, y el inicio del control de escritorio, el envío de capturas y cada acción de escritorio.',
+      },
+    ],
     requirementsTitle: 'Qué necesitas',
     requirementsBody:
-      'VS Code 1.98 o posterior y una cuenta de ClawAI. La extensión se conecta a la plataforma alojada de ClawAI o a tu propio despliegue autoalojado: eliges cuál al iniciar sesión.',
+      'VS Code 1.106 o posterior y una cuenta de ClawAI. La extensión se conecta a la plataforma alojada de ClawAI o a tu propio despliegue autoalojado: eliges cuál al iniciar sesión.',
     faqTitle: 'Preguntas frecuentes',
     faq: [
       {
@@ -104,7 +119,7 @@ export const ES_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       {
         question: 'La extensión no aparece en la búsqueda',
         answer:
-          'Comprueba tu versión de VS Code: la extensión requiere la 1.98 o posterior. En versiones anteriores el Marketplace la oculta en lugar de ofrecer una instalación incompatible.',
+          'Comprueba tu versión de VS Code: la extensión requiere la 1.106 o posterior. En versiones anteriores el Marketplace la oculta en lugar de ofrecer una instalación incompatible.',
       },
       {
         question: 'El enlace de instalación no hace nada',

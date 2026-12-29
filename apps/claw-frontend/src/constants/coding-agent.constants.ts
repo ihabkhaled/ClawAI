@@ -39,3 +39,15 @@ export const CODING_AGENT_REPOSITORY_URL = 'https://github.com/ihabkhaled/ClawAI
 /** Route paths, so the nav entry and the cross-links cannot drift apart. */
 export const CODING_AGENT_PATH = '/coding-agent';
 export const CODING_AGENT_INSTALL_PATH = '/coding-agent/install';
+
+/**
+ * Screenshots of the real chat panel with invented sample data, keyed by the
+ * index of the highlight they illustrate. Retake:
+ * docs/features/coding-agent/marketing-screenshots.md.
+ */
+export const CODING_AGENT_SCREENSHOTS: Readonly<
+  Record<number, { src: string; width: number; height: number }>
+> = {
+  1: { src: '/marketing/coding-agent/activity-timeline.png', width: 1280, height: 1600 },
+  2: { src: '/marketing/coding-agent/bypass-permissions.png', width: 1280, height: 1600 },
+};

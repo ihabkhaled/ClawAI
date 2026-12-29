@@ -34,7 +34,7 @@ export const EN_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: 'Preview before apply',
-        body: 'Edits arrive as a reviewable diff, not as a surprise write. Nothing touches your working tree until you accept it.',
+        body: 'In the default Ask mode, edits arrive as a reviewable diff and are not applied until you accept them. The Auto Edit and Bypass permissions modes apply edits without that step.',
       },
       {
         title: 'Context you can inspect',
@@ -45,9 +45,24 @@ export const EN_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Several titled chat tabs at once, two running concurrently against different models, with backend history restored in place.',
       },
     ],
+    highlightsTitle: 'New in the chat panel',
+    highlights: [
+      {
+        title: 'A quieter chat',
+        body: 'A one-row header and one message box. Messages are no longer cards, answers show headings, lists and code, and the extra controls sit in the message box’s add (+) menu.',
+      },
+      {
+        title: 'An activity timeline you can follow',
+        body: 'Tool calls made one after another are grouped under an “Explored” or “Worked” header with counts. A command row can show its output, an edit row its changes, and the agent’s task list appears as a live checklist.',
+      },
+      {
+        title: 'Bypass permissions mode',
+        body: 'Commands, edits (protected files included) and tools run without asking. You are warned when you switch it on and a badge stays in the header. An organization limit removes it, and a workspace or folder setting cannot turn it on. Secret paths, Workspace Trust and policy denies still apply. Policy-required questions, connected-app consent, remote-control and scheduled-job approvals, and starting desktop control, sending screenshots and every desktop action still ask.',
+      },
+    ],
     requirementsTitle: 'What you need',
     requirementsBody:
-      'VS Code 1.98 or later, and a ClawAI account. The extension connects to ClawAI’s hosted platform or to your own self-hosted deployment — you choose which at sign-in.',
+      'VS Code 1.106 or later, and a ClawAI account. The extension connects to ClawAI’s hosted platform or to your own self-hosted deployment — you choose which at sign-in.',
     faqTitle: 'Questions people ask',
     faq: [
       {
@@ -103,7 +118,7 @@ export const EN_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       {
         question: 'The extension does not appear in search',
         answer:
-          'Check your VS Code version — the extension requires 1.98 or later. On older builds the Marketplace hides it rather than offering an incompatible install.',
+          'Check your VS Code version — the extension requires 1.106 or later. On older builds the Marketplace hides it rather than offering an incompatible install.',
       },
       {
         question: 'The install link does nothing',

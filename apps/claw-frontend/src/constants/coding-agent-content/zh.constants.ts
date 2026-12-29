@@ -32,7 +32,7 @@ export const ZH_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: '先预览，再应用',
-        body: '改动以可审阅的 diff 形式呈现，而不是悄悄写入。在你接受之前，没有任何内容会碰到你的工作树。',
+        body: '在默认的询问模式下，改动以可审阅的 diff 呈现，在你接受之前不会应用。自动编辑模式和绕过权限模式会跳过这一步直接应用。',
       },
       {
         title: '可以查看的上下文',
@@ -43,9 +43,24 @@ export const ZH_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: '同时打开多个带标题的聊天标签页，其中两个可以同时向不同的模型运行，后端的历史记录会原地恢复。',
       },
     ],
+    highlightsTitle: '聊天面板新变化',
+    highlights: [
+      {
+        title: '更清爽的聊天界面',
+        body: '顶部只有一行，输入框只有一个。消息不再是卡片，回答会显示标题、列表和代码，其他控件收在输入框的添加 (+) 菜单中。',
+      },
+      {
+        title: '清晰易跟的活动时间线',
+        body: '连续的工具调用会归在带计数的“已探索”或“已处理”标题下。命令行可以展开输出，编辑行可以展开改动，代理的任务列表以实时清单显示。',
+      },
+      {
+        title: '绕过权限模式',
+        body: '命令、编辑（包括受保护文件）和工具无需询问即可运行。开启时会显示警告，顶部保留标识。组织限制下该模式不可用，工作区或文件夹设置无法开启它。机密路径、Workspace Trust 和策略拒绝仍然生效。策略要求的提问、已连接应用的授权、远程控制和定时任务的审批、启动桌面控制、发送截图以及每一个桌面操作仍会询问。',
+      },
+    ],
     requirementsTitle: '你需要什么',
     requirementsBody:
-      'VS Code 1.98 或更高版本，以及一个 ClawAI 账号。扩展既可以连接 ClawAI 的托管平台，也可以连接你自己的自托管部署——在登录时由你选择。',
+      'VS Code 1.106 或更高版本，以及一个 ClawAI 账号。扩展既可以连接 ClawAI 的托管平台，也可以连接你自己的自托管部署——在登录时由你选择。',
     faqTitle: '大家常问的问题',
     faq: [
       {
@@ -101,7 +116,7 @@ export const ZH_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       {
         question: '搜索里找不到这个扩展',
         answer:
-          '检查你的 VS Code 版本——该扩展需要 1.98 或更高版本。在更旧的版本上，Marketplace 会把它隐藏起来，而不是提供一个不兼容的安装。',
+          '检查你的 VS Code 版本——该扩展需要 1.106 或更高版本。在更旧的版本上，Marketplace 会把它隐藏起来，而不是提供一个不兼容的安装。',
       },
       {
         question: '一键安装链接点了没反应',

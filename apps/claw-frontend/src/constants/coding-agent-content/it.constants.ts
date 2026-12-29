@@ -34,7 +34,7 @@ export const IT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: 'Anteprima prima di applicare',
-        body: 'Le modifiche arrivano come un diff da rivedere, non come una scrittura a sorpresa. Nulla tocca la tua copia di lavoro finché non la accetti.',
+        body: 'Nella modalità predefinita Chiedi, le modifiche arrivano come diff da rivedere e vengono applicate solo dopo la tua approvazione. Le modalità Auto Edit e Ignora autorizzazioni le applicano senza questo passaggio.',
       },
       {
         title: 'Un contesto che puoi ispezionare',
@@ -45,9 +45,24 @@ export const IT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Più schede di chat con un titolo aperte insieme, due in esecuzione contemporaneamente su modelli diversi, con la cronologia del backend ripristinata al suo posto.',
       },
     ],
+    highlightsTitle: 'Novità nel pannello della chat',
+    highlights: [
+      {
+        title: 'Una chat più essenziale',
+        body: 'Un’intestazione su una sola riga e un’unica casella di messaggio. I messaggi non sono più schede, le risposte mostrano titoli, elenchi e codice, e i controlli aggiuntivi stanno nel menu aggiungi (+) della casella.',
+      },
+      {
+        title: 'Una cronologia delle attività da seguire',
+        body: 'Le chiamate agli strumenti consecutive sono raggruppate sotto «Esplorato» o «Lavoro svolto» con i conteggi. Una riga di comando può mostrare l’output, una riga di modifica le modifiche, e l’elenco delle attività dell’agente appare come checklist in tempo reale.',
+      },
+      {
+        title: 'Modalità Ignora autorizzazioni',
+        body: 'Comandi, modifiche (file protetti inclusi) e strumenti vengono eseguiti senza chiedere. All’attivazione compare un avviso e un badge resta nell’intestazione. Un limite dell’organizzazione la rimuove, e un’impostazione di area di lavoro o di cartella non può attivarla. I percorsi dei segreti, Workspace Trust e i divieti dei criteri restano validi. Chiedono ancora conferma le domande imposte dai criteri, il consenso per le app collegate, le approvazioni di controllo remoto e processi pianificati, l’avvio del controllo desktop, l’invio di schermate e ogni azione desktop.',
+      },
+    ],
     requirementsTitle: 'Che cosa ti serve',
     requirementsBody:
-      'VS Code 1.98 o successivo e un account ClawAI. L’estensione si collega alla piattaforma ospitata da ClawAI oppure alla tua installazione in self-hosting: scegli tu quale al momento dell’accesso.',
+      'VS Code 1.106 o successivo e un account ClawAI. L’estensione si collega alla piattaforma ospitata da ClawAI oppure alla tua installazione in self-hosting: scegli tu quale al momento dell’accesso.',
     faqTitle: 'Le domande più comuni',
     faq: [
       {
@@ -103,7 +118,7 @@ export const IT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       {
         question: 'L’estensione non compare nella ricerca',
         answer:
-          'Controlla la versione di VS Code: l’estensione richiede la 1.98 o successiva. Sulle versioni più vecchie il Marketplace la nasconde invece di proporre un’installazione incompatibile.',
+          'Controlla la versione di VS Code: l’estensione richiede la 1.106 o successiva. Sulle versioni più vecchie il Marketplace la nasconde invece di proporre un’installazione incompatibile.',
       },
       {
         question: 'Il link di installazione non fa nulla',

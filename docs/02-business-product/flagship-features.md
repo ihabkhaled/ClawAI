@@ -226,6 +226,10 @@ admin UI. Client-side behaviour (for example run recovery after a restart) is
 documented in the extension repository, not verified from this one.
 See [Coding Agent](../../wiki/Coding-Agent.md).
 
+Extension 1.170.0 (from its changelog, not verified from this repository): redesigned chat panel, activity timeline
+with a live task list, and a Bypass permissions mode. Public page: `/coding-agent`, screenshots per
+[the retake guide](../features/coding-agent/marketing-screenshots.md).
+
 ## 12. Teams and administration — Partial
 
 | Capability                                                                       | Status  | Evidence                                                                                               |

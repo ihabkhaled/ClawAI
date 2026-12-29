@@ -352,6 +352,7 @@ const PUBLISHED_CONTENT_CONFIGS: ReadonlyArray<PublishedContentConfig> = [
     feedEligibility: FeedEligibility.PUBLISHABLE,
     structuredDataType: StructuredDataType.SOFTWARE_APPLICATION,
     relatedSlugs: ['coding-agent/install', 'features', 'how-it-works'],
+    reviewDate: '2026-12-29',
   },
   {
     slug: LaunchPublicPageSlug.CODING_AGENT_INSTALL,
