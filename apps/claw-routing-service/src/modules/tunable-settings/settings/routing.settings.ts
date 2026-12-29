@@ -158,5 +158,20 @@ export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Dangerous,
     failMode: SettingFailMode.Refuse,
   }),
+  speedThoroughMaxOutputUsdPerMillion: defineSetting({
+    key: 'routing.speedThoroughMaxOutputUsdPerMillion',
+    type: SettingType.Int,
+    default: 75,
+    min: 1,
+    max: 1_000,
+    step: 1,
+    unit: 'USD per million output tokens',
+    description:
+      'The dearest model the Thorough speed mode may pick, as its published price in US dollars per million output tokens. A model above it is left out of the Thorough ranking. 75 is what the model Thorough used before this setting cost.',
+    group: 'Speed modes',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   ...fileUnderstandingSettings,
 });

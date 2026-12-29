@@ -77,13 +77,20 @@ cannot read the turn's attachment never goes first). Price stands in for speed: 
 
 - An unpriced model is left out. With none priced, the turn is decided as AUTO (`speed_mode_unpriced_fallback`).
 - A model the user picked is `MANUAL_MODEL` and never goes through this.
+- A model that is not a text chat model is left out (speech, video, image, embeddings), by the same id pattern that
+  substitutes a picked model.
+- A fallback comes from a different provider than the entry before it, whenever one is left.
 - Cost class label: LOW
 
 ### HIGH_REASONING
 
 The coding agent's "Thorough". The same list as `LOW_LATENCY`, dearest output price first. Price stands in for
-strength. The same unpriced and user-pick rules apply.
+strength. The same unpriced and user-pick rules apply, and non-chat models are left out by the same id pattern.
 
+- A model whose output price per million tokens is above the admin setting
+  `routing.speedThoroughMaxOutputUsdPerMillion` (default 75 USD) is left out; a model exactly at the ceiling stays.
+  `LOW_LATENCY` ignores the ceiling.
+- The fallback list alternates providers.
 - Cost class label: HIGH
 
 ### COST_SAVER

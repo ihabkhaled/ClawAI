@@ -37,3 +37,34 @@ export function compareCandidates(a: PricedCandidate, b: PricedCandidate, mode: 
       : b.outputPerMillionMicroUsd - a.outputPerMillionMicroUsd;
   return priceOrder === 0 ? compareIds(a.entry, b.entry) : priceOrder;
 }
+
+/**
+ * Spreads the ranked candidates across providers, keeping the first entry
+ * first: after it, each step takes the earliest remaining entry whose
+ * provider differs from the one just taken, and only when no remaining entry
+ * differs does it take the earliest remaining entry as it is. The rank decides
+ * who is asked first; this decides who is asked next, because a fallback on
+ * the provider that just failed tends to fail with it (one outage or one
+ * exhausted key takes both), so an alternating list reaches a working
+ * provider one attempt sooner. The order inside each provider, and the price
+ * and modality-fit order the caller worked out, are untouched; the input array
+ * is never mutated, and an empty or single-entry list is returned as a copy.
+ */
+export function interleaveProviders(entries: ReadonlyArray<FallbackEntry>): FallbackEntry[] {
+  const remaining = [...entries];
+  const ordered: FallbackEntry[] = [];
+  const first = remaining.shift();
+  if (first !== undefined) {
+    ordered.push(first);
+  }
+  while (remaining.length > 0) {
+    const lastProvider = ordered.at(-1)?.provider;
+    const different = remaining.findIndex((entry) => entry.provider !== lastProvider);
+    const [next] = remaining.splice(different === -1 ? 0 : different, 1);
+    if (next === undefined) {
+      break;
+    }
+    ordered.push(next);
+  }
+  return ordered;
+}

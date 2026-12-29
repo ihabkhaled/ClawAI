@@ -17,6 +17,8 @@ The self-healing repair settings (`incident.fix*`, group "Fix requests") are in 
 become a fix request, how many may be open, how often one is tried, and the money and computer limits of one repair. They are
 shown to admins only and change nothing while self-healing is switched off.
 
+The routing settings include a "Speed modes" group with the Thorough price ceiling.
+
 ## Contract
 
 The wire shapes are `packages/shared-settings/src/schemas/setting-contract.schemas.ts`. The frontend does not

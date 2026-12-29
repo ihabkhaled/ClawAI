@@ -30,6 +30,8 @@ describe('routing settings registry', () => {
     ['cloudRouterMaxCandidates', 30],
     // SYNCED_PRICE_MAX_CHANGE_FACTOR = 20 (and 20 is also the highest the setting allows)
     ['syncedPriceMaxChangeFactor', 20],
+    // The Thorough cap: 75 is the output price the mode ran with before it became a setting
+    ['speedThoroughMaxOutputUsdPerMillion', 75],
     // File requests: new keys, the default is what the reader falls back to
     ['turnIntentTimeoutMs', 5_000],
     ['turnIntentAttemptTimeoutMs', 3_500],
@@ -44,7 +46,7 @@ describe('routing settings registry', () => {
   });
 
   it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
-    expect(routingSettingsRegistry.definitions).toHaveLength(18);
+    expect(routingSettingsRegistry.definitions).toHaveLength(19);
     for (const definition of routingSettingsRegistry.definitions) {
       expect(definition.key.startsWith('routing.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -74,6 +76,7 @@ describe('routing settings registry', () => {
       'routing.cloudRouterMaxCandidates': [5, 100],
       // The default IS the maximum: the setting can only make the price guard stricter (ADR-299).
       'routing.syncedPriceMaxChangeFactor': [2, 20],
+      'routing.speedThoroughMaxOutputUsdPerMillion': [1, 1_000],
       'routing.fileIntentEnabled': [undefined, undefined],
       'routing.turnIntentTimeoutMs': [1_000, 15_000],
       'routing.turnIntentAttemptTimeoutMs': [500, 15_000],
@@ -226,6 +229,7 @@ describe('routing settings registry', () => {
       'routing.plannerTimeoutMs',
       'routing.semanticAnalyzerMaxAttempts',
       'routing.semanticAnalyzerTimeoutMs',
+      'routing.speedThoroughMaxOutputUsdPerMillion',
       'routing.syncedPriceMaxChangeFactor',
       'routing.turnIntentAttemptTimeoutMs',
       'routing.turnIntentTimeoutMs',

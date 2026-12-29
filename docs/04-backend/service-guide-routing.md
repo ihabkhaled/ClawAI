@@ -56,15 +56,15 @@ The service now also owns router education artifacts: execution outcomes, thumbs
 
 ## 7 Routing Modes
 
-| Mode           | Logic                                                                                                             |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| AUTO           | Dynamic prompt + category keywords + Ollama router + heuristic fallback                                           |
-| MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                                             |
-| LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b               |
-| PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model |
-| LOW_LATENCY    | Cheapest priced model the plan, exposure and health allow (catalog price); AUTO if none                           |
-| HIGH_REASONING | Dearest priced model the plan, exposure and health allow (catalog price); AUTO if none                            |
-| COST_SAVER     | Local if healthy; else cheapest cloud model                                                                       |
+| Mode           | Logic                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| AUTO           | Dynamic prompt + category keywords + Ollama router + heuristic fallback                                                  |
+| MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                                                    |
+| LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b                      |
+| PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model        |
+| LOW_LATENCY    | Cheapest priced text chat model the plan, exposure and health allow (catalog price); AUTO if none                        |
+| HIGH_REASONING | Dearest priced text chat model the plan, exposure and health allow under the Thorough output-price ceiling; AUTO if none |
+| COST_SAVER     | Local if healthy; else cheapest cloud model                                                                              |
 
 ## AUTO Mode Deep Dive
 
@@ -707,6 +707,15 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
 | `fileFallbackMaxChars`           | 160     | 20 to 1,000     | Longest message the fallback acts on      |
 | `fileFallbackMaxWords`           | 14      | 1 to 40         | The same, in words                        |
 | `fileFallbackMaxCreateWords`     | 30      | 3 to 200        | The same, for "write me a ..."            |
+
+Speed modes (`LOW_LATENCY`, `HIGH_REASONING`) leave out models that are not text chat models (speech, video, image,
+embeddings), by the same id pattern that substitutes a picked model, and their fallback list alternates providers.
+Thorough also leaves out a model whose output price per million tokens is above
+`routing.speedThoroughMaxOutputUsdPerMillion` (default 75 USD); a model exactly at the ceiling stays.
+
+| Setting (`routing.`)                  | Default          | Bounds     | What                                        |
+| ------------------------------------- | ---------------- | ---------- | ------------------------------------------- |
+| `speedThoroughMaxOutputUsdPerMillion` | 75 (USD/million) | 1 to 1,000 | Thorough leaves out a model priced above it |
 
 Code: `settings/file-understanding.settings.ts`, `constants/file-format-aliases.constants.ts`, module notes in
 [`modules/routing/CLAUDE.md`](../../apps/claw-routing-service/src/modules/routing/CLAUDE.md).

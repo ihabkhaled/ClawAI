@@ -1,12 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { MODEL_COST_CATALOG_BATCH_SIZE } from '../../router-models/constants/model-cost-catalog.constants';
+import { MicroUsdPerUsd } from '../../router-models/constants/model-cost.constants';
 import { ModelCostService } from '../../router-models/services/model-cost.service';
 import type { ProviderPriceLists } from '../../router-models/types/model-cost-price-lists.types';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
+import { PICKED_MODEL_NON_CHAT_ID_PATTERN } from '../constants/picked-model-substitute.constants';
+import { RoutingMode } from '../../../generated/prisma';
 import type { EligibleDeploymentRecord } from '../types/model-deployment.types';
 import type { FallbackEntry, RoutingContext } from '../types/routing.types';
 import type { PricedCandidate, SpeedMode } from '../types/speed-mode.types';
-import { compareCandidates } from '../utilities/speed-mode-ranking.utility';
+import { compareCandidates, interleaveProviders } from '../utilities/speed-mode-ranking.utility';
 import { CloudRouterEligibilityManager } from './cloud-router-eligibility.manager';
 
 /**
@@ -19,12 +24,20 @@ import { CloudRouterEligibilityManager } from './cloud-router-eligibility.manage
  * decides. Which model answers is still the caller's pick from the head of
  * the returned list.
  *
- * Two rules are load-bearing:
+ * Four rules are load-bearing:
  *   1. An unpriced model is dropped, not ranked last. A rate nobody published
  *      is not "cheap" (rule 00), and a speed mode that answered with it would
  *      be choosing on a number it does not have.
  *   2. Modality fit stays ahead of price. A model that cannot read the turn's
  *      attachment is never put first merely because it is cheapest.
+ *   3. A model that is not a text-chat model (speech, video, image, embeddings)
+ *      is dropped in both modes before any price lookup: it cannot answer the turn.
+ *   4. HIGH_REASONING drops candidates dearer than
+ *      `routing.speedThoroughMaxOutputUsdPerMillion`, so the dearest pick stays one
+ *      the admin set a ceiling for.
+ *
+ * The returned list is interleaved across providers (`interleaveProviders`): a
+ * fallback on the provider that just failed tends to fail with it.
  */
 @Injectable()
 export class SpeedModeRouterManager {
@@ -33,6 +46,7 @@ export class SpeedModeRouterManager {
   constructor(
     private readonly eligibility: CloudRouterEligibilityManager,
     private readonly modelCosts: ModelCostService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /**
@@ -50,14 +64,29 @@ export class SpeedModeRouterManager {
       return [];
     }
     const priced = await this.priceCandidates(eligible);
-    const ranked = priced.sort((a, b) => compareCandidates(a, b, mode));
+    // Read at the moment of use, so an admin change applies to the next turn.
+    const maxOutputMicroUsd =
+      mode === RoutingMode.HIGH_REASONING ? this.thoroughMaxOutputMicroUsd() : null;
+    const withinCeiling =
+      maxOutputMicroUsd === null
+        ? priced
+        : priced.filter((candidate) => candidate.outputPerMillionMicroUsd <= maxOutputMicroUsd);
+    const ranked = withinCeiling.sort((a, b) => compareCandidates(a, b, mode));
     this.logger.debug(
       `rank: mode=${mode} thread=${context.threadId ?? 'none'} eligible=${String(eligible.length)} ` +
         `priced=${String(ranked.length)} first=${
           ranked[0] === undefined ? 'none' : `${ranked[0].entry.provider}/${ranked[0].entry.model}`
         }`,
     );
-    return ranked.map((candidate) => candidate.entry);
+    return interleaveProviders(ranked.map((candidate) => candidate.entry));
+  }
+
+  /** The Thorough ceiling in the catalog's micro-USD unit: the setting is dollars per million tokens. */
+  private thoroughMaxOutputMicroUsd(): number {
+    return (
+      this.settings.get(routingSettingsRegistry.settings.speedThoroughMaxOutputUsdPerMillion) *
+      MicroUsdPerUsd
+    );
   }
 
   /**
@@ -84,6 +113,10 @@ export class SpeedModeRouterManager {
         })),
       );
       for (const { deployment, snapshot } of snapshots) {
+        // A speech, video, image or embedding model cannot answer a chat turn.
+        if (PICKED_MODEL_NON_CHAT_ID_PATTERN.test(deployment.providerModelId)) {
+          continue;
+        }
         // An unpriced model has no price to sort on: it is not offered here.
         if (!snapshot.isPriced || snapshot.outputPerMillionMicroUsd === null) {
           continue;
