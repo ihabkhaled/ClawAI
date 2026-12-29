@@ -20,6 +20,7 @@ export const CLOUD_MODEL_OLLAMA_SECONDARY = 'kimi-k2.6';
 
 export const CLOUD_MODEL_REASONING = 'claude-opus-4';
 export const CLOUD_MODEL_FAST = 'gpt-4o-mini';
+export const SPEED_MODE_UNPRICED_REASON_TAG = 'speed_mode_unpriced_fallback';
 export const CLOUD_MODEL_CHEAP = 'gpt-4o-mini';
 // The Anthropic model AUTO picks as a PRIMARY (coding pick, cloud-priority list).
 // `claude-sonnet-4` was retired by Anthropic (every call 404s) and is gone from the

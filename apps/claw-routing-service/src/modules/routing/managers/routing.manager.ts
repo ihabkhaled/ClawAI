@@ -27,6 +27,9 @@ import { CloudRouterEligibilityManager } from './cloud-router-eligibility.manage
 import { CloudRouterPromptManager } from './cloud-router-prompt.manager';
 import { NamedModelRequestManager } from './named-model-request.manager';
 import { TurnIntentManager } from './turn-intent.manager';
+import { SpeedModeRouterManager } from './speed-mode-router.manager';
+import type { SpeedDecisionShape, SpeedMode } from '../types/speed-mode.types';
+import { PLAN_SUBSTITUTE_FALLBACK_LIMIT } from '../constants/plan-gate.constants';
 import type { NamedModelSlot } from '../types/named-model-request.types';
 import type { PickedModelKind, TurnIntentAnswer, TurnIntentSlot } from '../types/turn-intent.types';
 import { TURN_INTENT_PICK_OVERRIDE_MIN_CONFIDENCE } from '../constants/turn-intent.constants';
@@ -101,6 +104,7 @@ import {
   SALES_KEYWORDS,
   SCIENCE_KEYWORDS,
   SECURITY_KEYWORDS,
+  SPEED_MODE_UNPRICED_REASON_TAG,
   SUSTAINABILITY_KEYWORDS,
   THINKING_KEYWORDS,
   TRANSLATION_KEYWORDS,
@@ -144,6 +148,8 @@ export class RoutingManager {
     // @Optional(): specs that build the manager by hand pass ten arguments, and
     // a missing classifier means "keywords decide" — today's behaviour.
     @Optional() private readonly turnIntent?: TurnIntentManager,
+    // Absent, or nothing priced: the speed modes are decided as AUTO.
+    @Optional() private readonly speedRouter?: SpeedModeRouterManager,
   ) {}
 
   async evaluateRoute(context: RoutingContext): Promise<RoutingDecisionResult> {
@@ -769,31 +775,53 @@ export class RoutingManager {
     };
   }
 
-  private handleLowLatency(context: RoutingContext): RoutingDecisionResult {
-    const primary = { provider: CLOUD_PROVIDER_OPENAI, model: CLOUD_MODEL_FAST };
-    return {
-      selectedProvider: CLOUD_PROVIDER_OPENAI,
-      selectedModel: CLOUD_MODEL_FAST,
-      routingMode: RoutingMode.LOW_LATENCY,
-      confidence: 0.9,
+  private handleLowLatency(context: RoutingContext): Promise<RoutingDecisionResult> {
+    return this.decideBySpeed(context, RoutingMode.LOW_LATENCY, {
       reasonTags: ['low_latency', 'fastest_model'],
-      privacyClass: 'cloud',
       costClass: 'low',
-      fallbackChain: this.buildFallbackChain(primary, context),
-    };
+      confidence: 0.9,
+    });
   }
 
-  private handleHighReasoning(context: RoutingContext): RoutingDecisionResult {
-    const primary = { provider: CLOUD_PROVIDER_ANTHROPIC, model: CLOUD_MODEL_REASONING };
-    return {
-      selectedProvider: CLOUD_PROVIDER_ANTHROPIC,
-      selectedModel: CLOUD_MODEL_REASONING,
-      routingMode: RoutingMode.HIGH_REASONING,
-      confidence: 0.95,
+  private handleHighReasoning(context: RoutingContext): Promise<RoutingDecisionResult> {
+    return this.decideBySpeed(context, RoutingMode.HIGH_REASONING, {
       reasonTags: ['high_reasoning', 'strongest_model'],
-      privacyClass: 'cloud',
       costClass: 'high',
-      fallbackChain: this.buildFallbackChain(primary, context),
+      confidence: 0.95,
+    });
+  }
+
+  /**
+   * Fast and Thorough name no model. The candidates are what the plan, exposure and health allow,
+   * ordered by catalog price; with none priced the turn is decided as AUTO and keeps its mode.
+   */
+  private async decideBySpeed(
+    context: RoutingContext,
+    mode: SpeedMode,
+    shape: SpeedDecisionShape,
+  ): Promise<RoutingDecisionResult> {
+    const ranked = (await this.speedRouter?.rank(context, mode)) ?? [];
+    const [primary, ...rest] = ranked;
+    if (primary === undefined) {
+      const auto = await this.handleAuto(context);
+      return {
+        ...auto,
+        routingMode: mode,
+        reasonTags: [...auto.reasonTags, SPEED_MODE_UNPRICED_REASON_TAG],
+      };
+    }
+    return {
+      ...shape,
+      selectedProvider: primary.provider,
+      selectedModel: primary.model,
+      routingMode: mode,
+      privacyClass: 'cloud',
+      fallbackChain: [
+        ...rest.slice(0, PLAN_SUBSTITUTE_FALLBACK_LIMIT),
+        ...this.buildFallbackChain(primary, context).filter(
+          (entry) => entry.provider === LOCAL_PROVIDER,
+        ),
+      ],
     };
   }
 

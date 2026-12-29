@@ -62,8 +62,8 @@ The service now also owns router education artifacts: execution outcomes, thumbs
 | MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                                             |
 | LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b               |
 | PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model |
-| LOW_LATENCY    | Routes to OpenAI gpt-4o-mini for fastest responses                                                                |
-| HIGH_REASONING | Routes to Anthropic claude-opus-4 for deep analysis                                                               |
+| LOW_LATENCY    | Cheapest priced model the plan, exposure and health allow (catalog price); AUTO if none                           |
+| HIGH_REASONING | Dearest priced model the plan, exposure and health allow (catalog price); AUTO if none                            |
 | COST_SAVER     | Local if healthy; else cheapest cloud model                                                                       |
 
 ## AUTO Mode Deep Dive
