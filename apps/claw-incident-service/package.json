@@ -1,6 +1,6 @@
 {
   "name": "claw-incident-service",
-  "version": "1.352.3",
+  "version": "1.353.0",
   "private": true,
   "description": "ClawAI diagnostics intake: signed, sanitized and grouped incident reports",
   "license": "UNLICENSED",
