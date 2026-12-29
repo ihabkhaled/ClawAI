@@ -100,6 +100,11 @@ import {
 import { RUNTIME_V2_FIRST_TURN_STEP_KEY } from '../constants/runtime-v2-run-totals.constants';
 import { RuntimeV2StepUsageStore } from '../repositories/runtime-v2-step-usage.store';
 import { RuntimeV2InputLimitService } from '../services/runtime-v2-input-limit.service';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
+import { classifyModelTurn } from '../utilities/model-turn.utility';
+import { LONG_OUTPUT_MAX_ROUNDS } from '../constants/long-input.constants';
+import { buildTruncationMetaPart } from '../utilities/answer-outcome-metadata.utility';
+import { continuationOf, isCutFile, joinWritten } from '../utilities/written-content.utility';
 import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
@@ -288,15 +293,21 @@ export class RuntimeV2LoopManager {
       return;
     }
     const chat = (await this.chatTurn?.open(binding)) ?? null;
+    const answer = await this.completeAnswer(
+      binding,
+      runtimeContext,
+      RoutingMode.MANUAL_MODEL,
+      response,
+      output.content,
+      chat !== null,
+    );
     await this.finishContinuation(
       binding,
       command,
-      output.content,
-      response,
+      answer.content,
+      answer.response,
       claimId,
-      chat === null
-        ? undefined
-        : await this.chatTurn?.metadataOf(binding.threadId, response, runtimeContext),
+      answer.metadata,
     );
   }
 
@@ -383,6 +394,91 @@ export class RuntimeV2LoopManager {
         .filter((value): value is string => value !== null)
         .join('\n\n'),
     };
+  }
+
+  /** The final answer made whole, with the metadata it is stored under. */
+  private async completeAnswer(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+    routingMode: string,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    content: string,
+    isChat: boolean,
+  ): Promise<{
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>;
+    content: string;
+    metadata: Record<string, unknown>;
+  }> {
+    const answer = await this.continueCutAnswer(
+      binding,
+      runtimeContext,
+      routingMode,
+      response,
+      content,
+    );
+    return {
+      ...answer,
+      metadata: {
+        ...buildTruncationMetaPart(answer.response),
+        ...(isChat
+          ? await this.chatTurn?.metadataOf(binding.threadId, answer.response, runtimeContext)
+          : {}),
+      },
+    };
+  }
+
+  /**
+   * A final answer stopped by the output limit is asked to go on, at most
+   * LONG_OUTPUT_MAX_ROUNDS times, and the parts are published as one text.
+   * Every round is an ordinary paid call: billed, usage reported, one step.
+   * When a round fails or is refused, says nothing, is stopped or calls tools,
+   * what was written is kept. The returned finish reason then still says
+   * `length`, and `buildTruncationMetaPart` flags the stored answer from it.
+   */
+  private async continueCutAnswer(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+    routingMode: string,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    content: string,
+  ): Promise<{
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>;
+    content: string;
+  }> {
+    let answer = { response, content };
+    for (let round = 0; round < LONG_OUTPUT_MAX_ROUNDS && isCutFile(answer.response); round += 1) {
+      const anchor = runtimeContext.threadMessages.at(-1);
+      if (anchor === undefined) break;
+      let next: Awaited<ReturnType<ChatExecutionManager['callProvider']>>;
+      try {
+        next = await this.callRuntimeProvider(
+          binding,
+          continuationOf(runtimeContext, anchor, answer.content),
+          routingMode,
+        );
+      } catch (error: unknown) {
+        // A Stop ends the run elsewhere; anything else keeps the part we have.
+        if (error instanceof RuntimeRunStoppedException) throw error;
+        this.logger.warn(
+          `continueCutAnswer: run ${binding.runId} kept a cut answer: ${error instanceof Error ? error.name : 'UnknownError'}`,
+        );
+        break;
+      }
+      // The model went back to the tools instead of going on: the cut text is
+      // what it meant to say, and a tool round from here would lose the answer.
+      // An empty or stopped round adds nothing and must not clear the cut flag.
+      const turn = classifyModelTurn(next);
+      if (turn.kind === ModelTurnKind.CANCELLED || turn.toolCalls.length > 0 || !turn.hasText)
+        break;
+      const joined: typeof next = {
+        ...joinWritten(answer.response, next),
+        // The stored input count is the size of the model's window, so the last call's.
+        inputTokens: next.inputTokens,
+        ...(next.paygClamped === true ? { paygClamped: true } : {}),
+      };
+      answer = { response: joined, content: joined.content };
+    }
+    return answer;
   }
 
   /** Publishes the answer to the journal, stores it, then ends the run. */
@@ -1416,15 +1512,16 @@ export class RuntimeV2LoopManager {
         });
         return;
       }
-      await this.finishFirstTurn(
-        binding,
-        output.content,
+      const answer = await this.completeAnswer(
+        claimed,
+        runtimeContext,
+        payload.routingMode,
         response,
-        claim.claimId,
-        isChat
-          ? await this.chatTurn?.metadataOf(binding.threadId, response, runtimeContext)
-          : undefined,
+        output.content,
+        isChat,
       );
+      const { content, metadata } = answer;
+      await this.finishFirstTurn(binding, content, answer.response, claim.claimId, metadata);
     } catch (error: unknown) {
       if (await this.endedByStop(binding, error)) return;
       await this.store.terminalize({

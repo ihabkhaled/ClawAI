@@ -1852,6 +1852,12 @@ A file larger than the answering model's window is read in model-sized parts (on
 complete notes, or, for whole-document requests such as translation, each part's result is the answer, joined in
 order. An answer cut by the output limit is continued until it ends.
 
+**The coding-agent loop (2026-12-29).** A closing answer of a Runtime V2 run that stops for length with text is
+continued too (`RuntimeV2LoopManager.continueCutAnswer`, at most `LONG_OUTPUT_MAX_ROUNDS`), published and stored once.
+Each round is one paid call of the run. A failed, refused, empty or tool-calling round keeps what was written and the
+message carries `truncatedAtContextLimit`. A normal finish reason is never continued. The stored `inputTokens` is the
+last call's, `outputTokens` the sum. The journal still clamps one turn's text to 64 KiB.
+
 **Every chat surface (amendment 2026-11-28).** Compare (page and in-thread), Consensus, Escalation and the labs use the
 same two managers through `SurfaceLongIoManager`:
 
