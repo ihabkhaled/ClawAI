@@ -1485,10 +1485,12 @@ export class RuntimeV2LoopManager {
     if (helper === undefined) return context;
     try {
       const message = await this.messages.findById(binding.messageId);
-      if (message === null || isTrivialUserText(message.content)) return context;
+      if (message === null) return context;
+      const words = this.requestWords(message);
+      if (isTrivialUserText(words)) return context;
       const notes = await runInLocalOnlyScope(
         localOnlyTurnOf(payload.routingMode, thread.routingMode, []),
-        () => helper.brief(redactArchivePasswords(message.content)),
+        () => helper.brief(words),
       );
       if (notes === null) return context;
       return {
@@ -1499,6 +1501,22 @@ export class RuntimeV2LoopManager {
       this.logger.warn('withRequestNotes: skipped, the run continues without them');
       return context;
     }
+  }
+
+  /**
+   * What the user typed (`clientIntent`). A client that sends none leaves only the composed prompt, whose request
+   * sits at its end, so the end is what is kept. Passwords are redacted before the cut, so a cut cannot split one.
+   */
+  private requestWords(message: { content: string; metadata?: unknown }): string {
+    const typed = (message.metadata as { clientIntent?: unknown } | null | undefined)?.clientIntent;
+    return typeof typed === 'string' && typed.trim() !== ''
+      ? redactArchivePasswords(typed)
+      : redactArchivePasswords(message.content).slice(
+          -readChatSetting(
+            this.settings,
+            chatSettingsRegistry.settings.agentRequestHelperMaxInputChars,
+          ),
+        );
   }
 
   private async executeClaimedRun(

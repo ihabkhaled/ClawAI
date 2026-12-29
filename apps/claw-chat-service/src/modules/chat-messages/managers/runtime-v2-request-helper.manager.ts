@@ -37,12 +37,10 @@ export class RuntimeV2RequestHelperManager {
       request,
       readChatSetting(this.settings, agentRequestHelperMaxInputChars),
     );
+    const timeoutMs = readChatSetting(this.settings, agentRequestHelperTimeoutMs);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const expired = new Promise<null>((resolve) => {
-      timer = setTimeout(
-        () => resolve(null),
-        readChatSetting(this.settings, agentRequestHelperTimeoutMs),
-      );
+      timer = setTimeout(() => resolve(null), timeoutMs);
     });
     try {
       // The single place that decides who pays: a planner call is on the platform, never the user's credit.
@@ -50,6 +48,8 @@ export class RuntimeV2RequestHelperManager {
         prompt,
         REQUEST_HELPER_MIN_OUTPUT_TOKENS,
         parseRequestHelperReply,
+        // Also ends the request itself when the wait is over, so no late answer is paid for.
+        timeoutMs,
       );
       const brief = await Promise.race([answered, expired]);
       return brief === null ? null : formatRequestHelperBlock(brief);

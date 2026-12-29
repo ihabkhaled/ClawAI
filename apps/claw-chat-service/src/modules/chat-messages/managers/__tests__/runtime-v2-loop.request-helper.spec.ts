@@ -43,7 +43,7 @@ const routed = {
   routingMode: 'MANUAL_MODEL',
 } as never;
 
-function loop(content: string, brief: Mock, callProvider: Mock) {
+function loop(content: string, brief: Mock, callProvider: Mock, metadata: object = {}) {
   const store = {
     resolveMessageBinding: vi.fn().mockResolvedValue(bindingFor([shell])),
     claimRouted: vi.fn().mockResolvedValue({ claimed: true, claimId: 'claim-1' }),
@@ -56,7 +56,7 @@ function loop(content: string, brief: Mock, callProvider: Mock) {
   const manager = new RuntimeV2LoopManager(
     {
       create: vi.fn().mockResolvedValue({ id: 'row' }),
-      findById: vi.fn().mockResolvedValue({ id: 'origin-1', role: 'USER', content, metadata: {} }),
+      findById: vi.fn().mockResolvedValue({ id: 'origin-1', role: 'USER', content, metadata }),
     } as never,
     {
       findById: vi
@@ -95,6 +95,26 @@ describe('RuntimeV2LoopManager request helper', () => {
 
     expect(brief).toHaveBeenCalledWith(request);
     expect(tailOf(callProvider)).toBe('Request notes: goal');
+  });
+
+  it('gives the helper the typed words, not the composed prompt', async () => {
+    const brief = vi.fn().mockResolvedValue(null);
+    const composed = `workspace notes\n\n${request}`;
+
+    await loop(composed, brief, answer(), { clientIntent: request }).manager.tryHandleRouted(
+      routed,
+    );
+
+    expect(brief).toHaveBeenCalledWith(request);
+  });
+
+  it('keeps the end of a long prompt when no typed words were sent', async () => {
+    const brief = vi.fn().mockResolvedValue(null);
+
+    await loop(`${'n'.repeat(9_000)} ${request}`, brief, answer()).manager.tryHandleRouted(routed);
+
+    expect(brief.mock.calls[0]?.[0]).toHaveLength(4_000);
+    expect(brief.mock.calls[0]?.[0]).toMatch(new RegExp(`${request}$`));
   });
 
   it.each([

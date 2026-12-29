@@ -49,15 +49,20 @@ export function parseRequestHelperReply(raw: string): RequestHelperBrief | null 
   }
 }
 
+/** The model's text goes into the system prompt, so a field may never start a line of its own. */
+function onOneLine(text: string): string {
+  return text.replaceAll(/[\s\u0085]+/gu, ' ').trim();
+}
+
 export function formatRequestHelperBlock(brief: RequestHelperBrief): string {
   const lines = [
     REQUEST_HELPER_BLOCK_HEADER,
-    `language: ${brief.language}`,
-    `goal: ${brief.goal}`,
+    `language: ${onOneLine(brief.language)}`,
+    `goal: ${onOneLine(brief.goal)}`,
     `deliverables: ${brief.deliverables.join(', ')}`,
     `needs web: ${brief.needsWeb ? 'yes' : 'no'}`,
     `needs files: ${brief.needsFiles ? 'yes' : 'no'}`,
   ];
-  const question = brief.openQuestion ? [`open question: ${brief.openQuestion}`] : [];
+  const question = brief.openQuestion ? [`open question: ${onOneLine(brief.openQuestion)}`] : [];
   return [...lines, ...question].join('\n');
 }

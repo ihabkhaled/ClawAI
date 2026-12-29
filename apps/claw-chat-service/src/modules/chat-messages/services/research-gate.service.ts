@@ -559,9 +559,14 @@ ${harnessLanguageRule(language)}`,
     prompt: string,
     minOutputTokens: number,
     parse: (raw: string) => T | null,
+    budgetMs?: number,
   ): Promise<T | null> {
+    const deadline = budgetMs === undefined ? undefined : Date.now() + budgetMs;
     for (const candidate of await this.resolveCandidates()) {
-      const raw = await this.generate(candidate, prompt, minOutputTokens);
+      const remaining = deadline === undefined ? candidate.timeoutMs : deadline - Date.now();
+      if (remaining <= 0) break;
+      const bounded = { ...candidate, timeoutMs: Math.min(candidate.timeoutMs, remaining) };
+      const raw = await this.generate(bounded, prompt, minOutputTokens);
       const parsed = raw === null ? null : parse(raw);
       if (parsed !== null) {
         this.logger.debug(`askPlanner: answered by ${candidate.modelAlias}`);

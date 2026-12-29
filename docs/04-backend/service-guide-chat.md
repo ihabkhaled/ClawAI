@@ -2959,6 +2959,8 @@ as a labelled DATA block. The user's own words win.
 
 - Models: the research gate's admin list (`askPlanner`). The platform pays; the user's credit is not charged.
 - A local-only run stays local, and archive passwords are redacted before the request is sent.
+- It is given the typed words (`metadata.clientIntent`); without them, the end of the composed prompt.
+- Each field of its reply is put on one line. The wait time is also the planner's budget: the request is aborted then.
 - Chat questions, messages with no words, the setting off, a timeout, an error or an unreadable reply: the run goes
   on unchanged. The helper never touches tools or permissions.
 
