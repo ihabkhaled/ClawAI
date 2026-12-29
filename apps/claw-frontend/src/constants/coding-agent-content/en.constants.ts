@@ -60,6 +60,17 @@ export const EN_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Commands, edits (protected files included) and tools run without asking. You are warned when you switch it on and a badge stays in the header. An organization limit removes it, and a workspace or folder setting cannot turn it on. Secret paths, Workspace Trust and policy denies still apply. Policy-required questions, connected-app consent, remote-control and scheduled-job approvals, and starting desktop control, sending screenshots and every desktop action still ask.',
       },
     ],
+    videosTitle: 'Watch it work',
+    videos: [
+      {
+        title: 'A run from task to changed files',
+        body: 'A task is typed, the plan ticks off, tool rows and a diff appear, then the answer and the changed files. Scripted demo with invented data, no sound.',
+      },
+      {
+        title: 'Approving a command',
+        body: 'The agent asks before running a command; Approve is clicked and the result appears. Scripted demo with invented data, no sound.',
+      },
+    ],
     requirementsTitle: 'What you need',
     requirementsBody:
       'VS Code 1.106 or later, and a ClawAI account. The extension connects to ClawAI’s hosted platform or to your own self-hosted deployment — you choose which at sign-in.',
@@ -113,6 +124,11 @@ export const EN_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'Signing in',
     signInBody:
       'Sign-in happens in your browser and hands a scoped token back to the editor. The extension never stores your password, and never holds a model provider’s API key — those stay on the platform.',
+    tourTitle: 'A short tour of the panel',
+    tour: {
+      title: 'Menus, history and models',
+      body: 'The add menu, chat history, the model list and the header menu, one after another. Scripted demo with invented data, no sound.',
+    },
     troubleshootingTitle: 'If something goes wrong',
     troubleshooting: [
       {

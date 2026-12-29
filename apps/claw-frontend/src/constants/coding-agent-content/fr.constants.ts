@@ -61,6 +61,17 @@ export const FR_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Les commandes, les modifications (fichiers protégés compris) et les outils s’exécutent sans demander. Un avertissement s’affiche à l’activation et un badge reste dans l’en-tête. Une limite d’organisation retire ce mode, et un réglage d’espace de travail ou de dossier ne peut pas l’activer. Les chemins de secrets, Workspace Trust et les refus de politique s’appliquent toujours. Les questions exigées par une politique, le consentement des applications connectées, les approbations de contrôle à distance et de tâches planifiées, ainsi que le démarrage du contrôle du bureau, l’envoi de captures et chaque action de bureau, sont toujours demandés.',
       },
     ],
+    videosTitle: 'Voyez-le à l’œuvre',
+    videos: [
+      {
+        title: 'Une exécution, de la tâche aux fichiers modifiés',
+        body: 'Une tâche est saisie, le plan se coche, des lignes d’outils et un diff apparaissent, puis la réponse et les fichiers modifiés. Démo enregistrée avec des données inventées, sans son.',
+      },
+      {
+        title: 'Approuver une commande',
+        body: 'L’agent demande avant d’exécuter une commande ; on clique sur « Approuver » et le résultat apparaît. Démo enregistrée avec des données inventées, sans son.',
+      },
+    ],
     requirementsTitle: 'Ce qu’il vous faut',
     requirementsBody:
       'VS Code 1.106 ou une version ultérieure, et un compte ClawAI. L’extension se connecte à la plateforme hébergée par ClawAI ou à votre propre déploiement auto-hébergé — vous choisissez à la connexion.',
@@ -114,6 +125,11 @@ export const FR_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'La connexion',
     signInBody:
       'La connexion se fait dans votre navigateur et renvoie à l’éditeur un jeton à portée limitée. L’extension ne conserve jamais votre mot de passe et ne détient jamais la clé API d’un fournisseur de modèles — celles-ci restent sur la plateforme.',
+    tourTitle: 'Une courte visite du panneau',
+    tour: {
+      title: 'Menus, historique et modèles',
+      body: 'Le menu d’ajout, l’historique des conversations, la liste des modèles et le menu d’en-tête, l’un après l’autre. Démo scénarisée avec des données inventées, sans son.',
+    },
     troubleshootingTitle: 'Si quelque chose ne va pas',
     troubleshooting: [
       {

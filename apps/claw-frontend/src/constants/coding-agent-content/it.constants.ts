@@ -60,6 +60,17 @@ export const IT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Comandi, modifiche (file protetti inclusi) e strumenti vengono eseguiti senza chiedere. All’attivazione compare un avviso e un badge resta nell’intestazione. Un limite dell’organizzazione la rimuove, e un’impostazione di area di lavoro o di cartella non può attivarla. I percorsi dei segreti, Workspace Trust e i divieti dei criteri restano validi. Chiedono ancora conferma le domande imposte dai criteri, il consenso per le app collegate, le approvazioni di controllo remoto e processi pianificati, l’avvio del controllo desktop, l’invio di schermate e ogni azione desktop.',
       },
     ],
+    videosTitle: 'Guardalo al lavoro',
+    videos: [
+      {
+        title: 'Un’esecuzione dall’attività ai file modificati',
+        body: 'Si scrive un’attività, il piano viene spuntato, compaiono righe di strumenti e un diff, poi la risposta e i file modificati. Demo registrata con dati inventati, senza audio.',
+      },
+      {
+        title: 'Approvare un comando',
+        body: 'L’agente chiede prima di eseguire un comando; si clicca su «Approva» e appare il risultato. Demo registrata con dati inventati, senza audio.',
+      },
+    ],
     requirementsTitle: 'Che cosa ti serve',
     requirementsBody:
       'VS Code 1.106 o successivo e un account ClawAI. L’estensione si collega alla piattaforma ospitata da ClawAI oppure alla tua installazione in self-hosting: scegli tu quale al momento dell’accesso.',
@@ -113,6 +124,11 @@ export const IT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'L’accesso',
     signInBody:
       'L’accesso avviene nel browser e restituisce all’editor un token con ambito limitato. L’estensione non memorizza mai la tua password e non tiene mai la chiave API di un fornitore di modelli: quelle restano sulla piattaforma.',
+    tourTitle: 'Un breve giro del pannello',
+    tour: {
+      title: 'Menu, cronologia e modelli',
+      body: 'Il menu di aggiunta, la cronologia delle chat, l’elenco dei modelli e il menu dell’intestazione, uno dopo l’altro. Demo scriptata con dati inventati, senza audio.',
+    },
     troubleshootingTitle: 'Se qualcosa non va',
     troubleshooting: [
       {

@@ -1,13 +1,11 @@
-# Coding Agent marketing screenshots
+# Coding Agent marketing screenshots and videos
 
-Used by `/coding-agent` (`CODING_AGENT_SCREENSHOTS`). They are the extension's real webview, served by its test fixture,
-with invented sample data. Never use a real account, repository or conversation.
+Used by `/coding-agent`: two screenshots (`CODING_AGENT_SCREENSHOTS`) and two silent videos with posters
+(`CODING_AGENT_VIDEOS`), all in `apps/claw-frontend/public/marketing/coding-agent/`. They show the extension's real
+webview on its test fixture, with invented sample data. Never use a real account, repository or conversation.
 
-Retake (headless, no window), from `apps/claw-coding-agent`:
+Do not run `apps/claw-frontend/tools/screenshots/capture-coding-agent.cjs`: it still holds the old scenes and would
+overwrite the current pictures. The scripts that made the current media are local working files, not in the repository.
 
-```sh
-node ../claw-frontend/tools/screenshots/capture-coding-agent.cjs "$(pwd)/../claw-frontend/public/marketing/coding-agent"
-```
-
-Retake when the chat panel, the timeline or the bypass badge changes. The pictures show the English panel; the alt text
-is translated. No video yet.
+Retake when the chat panel, the timeline, the approval card or the bypass badge changes. The media show the English
+panel; the titles and descriptions are translated. A poster is a still from its video, because the first frame is dark.

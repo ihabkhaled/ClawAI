@@ -58,6 +58,17 @@ export const ZH_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: '命令、编辑（包括受保护文件）和工具无需询问即可运行。开启时会显示警告，顶部保留标识。组织限制下该模式不可用，工作区或文件夹设置无法开启它。机密路径、Workspace Trust 和策略拒绝仍然生效。策略要求的提问、已连接应用的授权、远程控制和定时任务的审批、启动桌面控制、发送截图以及每一个桌面操作仍会询问。',
       },
     ],
+    videosTitle: '看它如何工作',
+    videos: [
+      {
+        title: '从任务到改动文件的一次运行',
+        body: '输入任务后，计划逐项完成，工具行和差异出现，最后是回答和改动的文件。使用虚构数据录制的演示，无声音。',
+      },
+      {
+        title: '批准一条命令',
+        body: '代理会在运行命令前询问；点击批准后结果出现。使用虚构数据录制的演示，无声音。',
+      },
+    ],
     requirementsTitle: '你需要什么',
     requirementsBody:
       'VS Code 1.106 或更高版本，以及一个 ClawAI 账号。扩展既可以连接 ClawAI 的托管平台，也可以连接你自己的自托管部署——在登录时由你选择。',
@@ -111,6 +122,11 @@ export const ZH_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: '关于登录',
     signInBody:
       '登录在你的浏览器中完成，随后把一个受限范围的令牌交回编辑器。扩展从不保存你的密码，也从不持有模型供应商的 API 密钥——它们都留在平台上。',
+    tourTitle: '面板速览',
+    tour: {
+      title: '菜单、历史记录与模型',
+      body: '依次演示添加菜单、对话历史、模型列表和顶部菜单。使用虚构数据录制的演示，无声音。',
+    },
     troubleshootingTitle: '如果出了问题',
     troubleshooting: [
       {

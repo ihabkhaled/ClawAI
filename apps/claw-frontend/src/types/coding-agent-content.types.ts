@@ -36,6 +36,9 @@ export type CodingAgentDictionary = {
     highlightsTitle: string;
     /** Order is fixed: chat panel, activity timeline, bypass mode (screenshots follow it). */
     highlights: readonly CodingAgentCapability[];
+    videosTitle: string;
+    /** Order is fixed: the run, then the approval (videos follow it). */
+    videos: readonly CodingAgentCapability[];
     requirementsTitle: string;
     requirementsBody: string;
     faqTitle: string;
@@ -51,6 +54,9 @@ export type CodingAgentDictionary = {
     cliBody: string;
     signInTitle: string;
     signInBody: string;
+    tourTitle: string;
+    /** The one demo video on this page, described in the reader's language. */
+    tour: CodingAgentCapability;
     troubleshootingTitle: string;
     troubleshooting: readonly CodingAgentFaqEntry[];
     marketplaceCta: string;

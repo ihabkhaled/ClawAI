@@ -60,6 +60,17 @@ export const PT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Comandos, edições (incluindo ficheiros protegidos) e ferramentas são executados sem perguntar. É mostrado um aviso ao ativar e fica um distintivo no cabeçalho. Um limite da organização remove o modo, e uma definição de área de trabalho ou de pasta não o pode ativar. Os caminhos de segredos, o Workspace Trust e as recusas de política continuam a aplicar-se. Continuam a perguntar as questões exigidas por política, o consentimento de apps ligadas, as aprovações de controlo remoto e tarefas agendadas, e o início do controlo do ambiente de trabalho, o envio de capturas e cada ação no ambiente de trabalho.',
       },
     ],
+    videosTitle: 'Veja-o a trabalhar',
+    videos: [
+      {
+        title: 'Uma execução da tarefa aos ficheiros alterados',
+        body: 'Escreve-se uma tarefa, o plano vai sendo assinalado, aparecem linhas de ferramentas e um diff, e por fim a resposta e os ficheiros alterados. Demonstração gravada com dados inventados, sem som.',
+      },
+      {
+        title: 'Aprovar um comando',
+        body: 'O agente pergunta antes de executar um comando; clica-se em «Aprovar» e o resultado aparece. Demonstração gravada com dados inventados, sem som.',
+      },
+    ],
     requirementsTitle: 'O que é preciso',
     requirementsBody:
       'VS Code 1.106 ou posterior, e uma conta ClawAI. A extensão liga-se à plataforma alojada da ClawAI ou à sua própria instalação self-hosted — escolhe qual no início de sessão.',
@@ -113,6 +124,11 @@ export const PT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'Início de sessão',
     signInBody:
       'O início de sessão acontece no seu navegador e devolve ao editor um token de âmbito limitado. A extensão nunca guarda a sua palavra-passe, nem detém a chave de API de um fornecedor de modelos — essas ficam na plataforma.',
+    tourTitle: 'Uma visita breve ao painel',
+    tour: {
+      title: 'Menus, histórico e modelos',
+      body: 'O menu de adicionar, o histórico de conversas, a lista de modelos e o menu do cabeçalho, um a seguir ao outro. Demonstração guionizada com dados inventados, sem som.',
+    },
     troubleshootingTitle: 'Se algo correr mal',
     troubleshooting: [
       {

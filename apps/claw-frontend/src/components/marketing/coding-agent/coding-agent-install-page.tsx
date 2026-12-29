@@ -12,6 +12,7 @@ import {
   CODING_AGENT_CLI_INSTALL_COMMAND,
   CODING_AGENT_INSTALL_PATH,
   CODING_AGENT_MARKETPLACE_URL,
+  CODING_AGENT_TOUR_VIDEO,
   CODING_AGENT_VSCODE_INSTALL_URL,
 } from '@/constants/coding-agent.constants';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
@@ -42,6 +43,7 @@ export async function CodingAgentInstallPage(): Promise<React.ReactElement> {
   const sections = [
     { id: CODING_AGENT_INSTALL_SECTION_IDS.steps, label: install.stepsTitle },
     { id: CODING_AGENT_INSTALL_SECTION_IDS.cli, label: install.cliTitle },
+    { id: CODING_AGENT_INSTALL_SECTION_IDS.tour, label: install.tourTitle },
     { id: CODING_AGENT_INSTALL_SECTION_IDS.signIn, label: install.signInTitle },
     { id: CODING_AGENT_INSTALL_SECTION_IDS.troubleshooting, label: install.troubleshootingTitle },
   ];
@@ -102,6 +104,28 @@ export async function CodingAgentInstallPage(): Promise<React.ReactElement> {
                 </li>
               ))}
             </ol>
+          </ComparisonSection>
+
+          <ComparisonSection id={CODING_AGENT_INSTALL_SECTION_IDS.tour} title={install.tourTitle}>
+            <ul className="editorial-comparison__list">
+              <li className="editorial-comparison__list-item">
+                <strong>{install.tour.title}</strong>
+                <span>{install.tour.body}</span>
+                <video
+                  aria-label={install.tour.title}
+                  className="mx-auto h-auto w-full max-w-md rounded-lg border"
+                  controls
+                  height={CODING_AGENT_TOUR_VIDEO.height}
+                  muted
+                  playsInline
+                  poster={CODING_AGENT_TOUR_VIDEO.poster}
+                  preload="none"
+                  width={CODING_AGENT_TOUR_VIDEO.width}
+                >
+                  <source src={CODING_AGENT_TOUR_VIDEO.src} type="video/webm" />
+                </video>
+              </li>
+            </ul>
           </ComparisonSection>
 
           <ComparisonSection id={CODING_AGENT_INSTALL_SECTION_IDS.cli} title={install.cliTitle}>

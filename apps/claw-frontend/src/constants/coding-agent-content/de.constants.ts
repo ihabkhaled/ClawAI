@@ -60,6 +60,17 @@ export const DE_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Befehle, Änderungen (auch an geschützten Dateien) und Werkzeuge laufen ohne Rückfrage. Beim Einschalten erscheint eine Warnung, und ein Hinweis bleibt in der Kopfleiste. Eine Organisationsvorgabe entfernt den Modus, und eine Arbeitsbereichs- oder Ordnereinstellung kann ihn nicht einschalten. Geheimnispfade, Workspace Trust und Richtlinienverbote gelten weiter. Von Richtlinien verlangte Fragen, die Zustimmung für verbundene Apps, Freigaben für Fernsteuerung und geplante Aufgaben sowie der Start der Desktopsteuerung, das Senden von Screenshots und jede einzelne Desktopaktion werden weiterhin abgefragt.',
       },
     ],
+    videosTitle: 'Bei der Arbeit zusehen',
+    videos: [
+      {
+        title: 'Ein Durchlauf von der Aufgabe zu geänderten Dateien',
+        body: 'Eine Aufgabe wird eingegeben, der Plan wird abgehakt, Werkzeugzeilen und ein Diff erscheinen, dann die Antwort und die geänderten Dateien. Aufgezeichnete Demo mit erfundenen Daten, ohne Ton.',
+      },
+      {
+        title: 'Einen Befehl bestätigen',
+        body: 'Der Agent fragt nach, bevor er einen Befehl ausführt; „Bestätigen“ wird angeklickt und das Ergebnis erscheint. Aufgezeichnete Demo mit erfundenen Daten, ohne Ton.',
+      },
+    ],
     requirementsTitle: 'Was Sie brauchen',
     requirementsBody:
       'VS Code 1.106 oder neuer und ein ClawAI-Konto. Die Erweiterung verbindet sich mit ClawAIs gehosteter Plattform oder mit Ihrer eigenen selbst betriebenen Installation — Sie entscheiden das bei der Anmeldung.',
@@ -113,6 +124,11 @@ export const DE_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'Die Anmeldung',
     signInBody:
       'Die Anmeldung läuft in Ihrem Browser und gibt ein eng begrenztes Token an den Editor zurück. Die Erweiterung speichert nie Ihr Passwort und hält nie den API-Schlüssel eines Modellanbieters — diese bleiben auf der Plattform.',
+    tourTitle: 'Ein kurzer Rundgang durch das Panel',
+    tour: {
+      title: 'Menüs, Verlauf und Modelle',
+      body: 'Das Hinzufügen-Menü, der Chat-Verlauf, die Modellliste und das Kopfmenü, eines nach dem anderen. Aufgezeichnete Demo mit erfundenen Daten, ohne Ton.',
+    },
     troubleshootingTitle: 'Wenn etwas nicht klappt',
     troubleshooting: [
       {

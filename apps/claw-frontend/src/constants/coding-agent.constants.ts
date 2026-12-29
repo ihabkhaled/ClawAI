@@ -51,3 +51,43 @@ export const CODING_AGENT_SCREENSHOTS: Readonly<
   1: { src: '/marketing/coding-agent/activity-timeline.png', width: 1280, height: 1600 },
   2: { src: '/marketing/coding-agent/bypass-permissions.png', width: 1280, height: 1600 },
 };
+
+/**
+ * The two demo videos on the overview page, in display order.
+ *
+ * Silent 640x800 recordings of the real chat panel with invented sample data.
+ * The player sets `preload="none"`, so the poster is the only thing a reader
+ * fetches until they press play. Retake:
+ * docs/features/coding-agent/marketing-screenshots.md.
+ */
+export const CODING_AGENT_VIDEOS: readonly {
+  src: string;
+  poster: string;
+  width: number;
+  height: number;
+}[] = [
+  {
+    src: '/marketing/coding-agent/agent-run.webm',
+    poster: '/marketing/coding-agent/agent-run-poster.jpg',
+    width: 640,
+    height: 800,
+  },
+  {
+    src: '/marketing/coding-agent/approval.webm',
+    poster: '/marketing/coding-agent/approval-poster.jpg',
+    width: 640,
+    height: 800,
+  },
+];
+
+/**
+ * The single demo video on the install page: the panel's menus, its chat
+ * history and its model list, in one silent 640x800 recording of the real chat
+ * panel with invented sample data. Same player contract as the overview page.
+ */
+export const CODING_AGENT_TOUR_VIDEO = {
+  src: '/marketing/coding-agent/panel-tour.webm',
+  poster: '/marketing/coding-agent/panel-tour-poster.jpg',
+  width: 640,
+  height: 800,
+} as const;

@@ -2,7 +2,7 @@
 
 Batch: coding-agent-marketing-highlights
 Date: 2026-12-29
-Commits: (fill in after committing)
+Commits: 85d51a7f18 (highlights); the media and video change is the next commit
 Verdict: PARTIAL
 
 Local stack only (https://claw.local, dev server in Docker), headless. Production was not touched.
@@ -36,3 +36,20 @@ Local stack only (https://claw.local, dev server in Docker), headless. Productio
 - L02 production build: CI, at push.
 - L05 e2e: no spec run; lead decides.
 - L15 GitHub checks: lead, after the push.
+
+## Second change: new media and demo videos (overview page)
+
+- Two screenshots replaced with the redesigned panel; two videos with posters added, copy in 13 locales.
+- Headless run, en and ar, light and dark, 1440, 390 and 844x390: both videos play, muted, with controls and a label,
+  nothing fetched before play, overflow 0, no console errors. Screenshots coding-agent-videos-*.png.
+- The 16-run page check was repeated with the new images: 200, no console errors, overflow 0.
+- tsc exit 0, oxlint clean, prettier clean with --end-of-line auto, the 90 marketing and constants spec files passed.
+- Lighthouse was not repeated after the videos.
+- The code was written by the ClawAI agent (DeepSeek V4.1 Flash) and reviewed; its own tsc step hung and was stopped.
+- Install page tour video added by the ClawAI agent after the window was relaunched: same headless run on
+  /coding-agent/install (en and ar, 1440, 390, 844x390): plays, muted, controls, label, nothing fetched before play,
+  overflow 0, no console errors. tsc, oxlint, prettier and 2154 tests passed again.
+- Seen while driving: in a development host after a window reload, "Connect to ClawAI" left the chat panel blank
+  (ERR_BLOCKED_BY_CLIENT on the webview page). A relaunch with the installed extension was signed in and worked, so it
+  is not shown to be a user bug.
+- GitHub for 85d51a7f18: Lighthouse, ai-native-os and wiki succeeded; CI was cancelled; CodeQL was still running.

@@ -61,6 +61,17 @@ export const ES_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Los comandos, las ediciones (incluidos los archivos protegidos) y las herramientas se ejecutan sin preguntar. Se te avisa al activarlo y queda un distintivo en la cabecera. Un límite de la organización lo elimina y un ajuste del espacio de trabajo o de carpeta no puede activarlo. Las rutas de secretos, Workspace Trust y las denegaciones de directiva siguen aplicándose. Siguen preguntando las cuestiones exigidas por directiva, el consentimiento de apps conectadas, las aprobaciones de control remoto y tareas programadas, y el inicio del control de escritorio, el envío de capturas y cada acción de escritorio.',
       },
     ],
+    videosTitle: 'Míralo en acción',
+    videos: [
+      {
+        title: 'Una ejecución de la tarea a los archivos modificados',
+        body: 'Se escribe una tarea, se marcan los pasos del plan, aparecen filas de herramientas y un diff, y luego la respuesta y los archivos modificados. Demo grabada con datos inventados, sin sonido.',
+      },
+      {
+        title: 'Aprobar un comando',
+        body: 'El agente pregunta antes de ejecutar un comando; se pulsa «Aprobar» y aparece el resultado. Demo grabada con datos inventados, sin sonido.',
+      },
+    ],
     requirementsTitle: 'Qué necesitas',
     requirementsBody:
       'VS Code 1.106 o posterior y una cuenta de ClawAI. La extensión se conecta a la plataforma alojada de ClawAI o a tu propio despliegue autoalojado: eliges cuál al iniciar sesión.',
@@ -114,6 +125,11 @@ export const ES_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'Iniciar sesión',
     signInBody:
       'El inicio de sesión ocurre en tu navegador y devuelve al editor un token de alcance limitado. La extensión nunca guarda tu contraseña, ni tiene nunca la clave de API de un proveedor de modelos: esas se quedan en la plataforma.',
+    tourTitle: 'Un recorrido breve por el panel',
+    tour: {
+      title: 'Menús, historial y modelos',
+      body: 'El menú de añadir, el historial de chat, la lista de modelos y el menú de la cabecera, uno tras otro. Demostración guionizada con datos inventados, sin sonido.',
+    },
     troubleshootingTitle: 'Si algo va mal',
     troubleshooting: [
       {
