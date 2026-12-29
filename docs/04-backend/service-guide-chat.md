@@ -2961,3 +2961,11 @@ as a labelled DATA block. The user's own words win.
 - A local-only run stays local, and archive passwords are redacted before the request is sent.
 - Chat questions, messages with no words, the setting off, a timeout, an error or an unreadable reply: the run goes
   on unchanged. The helper never touches tools or permissions.
+
+## History of a coding-agent run
+
+The stored user row keeps the composed prompt, because the model reads it. `GET` of a thread's messages shows the
+words the user typed instead (`metadata.clientIntent`, when the row is a run's and the value is under 20,000
+characters), and marks each run's tool request and result rows `metadata.transcriptHidden: true`. It is applied on
+read, so older threads are covered too. A client decides whether to hide the marked rows; the web transcript does
+not yet.

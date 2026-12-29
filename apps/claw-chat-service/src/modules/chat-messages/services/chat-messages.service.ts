@@ -4,6 +4,7 @@ import { HttpStatus, Inject, Injectable, Logger, OnModuleInit, Optional } from '
 import { readOrElse } from '../utilities/read-or-else.utility';
 import { toolRowsHoldOutsideText } from '../utilities/runtime-v2-outside-rows.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
+import { projectTranscriptMessage } from '../utilities/transcript-projection.utility';
 import {
   classifyImageIntent,
   classifyVideoIntent,
@@ -2446,7 +2447,7 @@ export class ChatMessagesService implements OnModuleInit {
     const nextBefore = messages.length === query.limit && oldest ? oldest.id : null;
 
     return {
-      data: messages,
+      data: messages.map(projectTranscriptMessage),
       meta: { total, limit: query.limit, nextBefore },
     };
   }
