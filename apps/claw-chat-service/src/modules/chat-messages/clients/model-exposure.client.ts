@@ -25,6 +25,8 @@ const resolvedCostClassesSchema = z.array(
     provider: z.string(),
     model: z.string(),
     costClass: z.nativeEnum(ModelCostClass).nullable(),
+    // The picker's mark, from the model's own price. Absent from an older routing.
+    priceBand: z.nativeEnum(ModelCostClass).nullable().optional(),
   }),
 );
 const aboveFreeCapSchema = z.array(
@@ -113,15 +115,18 @@ export class ModelExposureClient {
   // It never writes to it. The pairs come from the caller, so letting this fill the gate's cache
   // would let any user plant entries, and grow it without bound with made-up names. A routing
   // outage leaves the model out of the result rather than guessing a class.
+  // `bands`, when given, is filled with each model's shown price mark; a cached gate answer
+  // carries none, so asking for marks asks routing about every pair.
   async getCostClasses(
     pairs: ReadonlyArray<{ provider: string; model: string }>,
+    bands?: Map<string, ModelCostClass | null>,
   ): Promise<Map<string, ModelCostClass | null>> {
     const now = Date.now();
     const known = new Map<string, ModelCostClass | null>();
     const missing: Array<{ provider: string; model: string }> = [];
     for (const pair of pairs) {
       const hit = ModelExposureClient.costClassCache.get(costClassKey(pair.provider, pair.model));
-      if (hit && hit.expiresAt > now) {
+      if (bands === undefined && hit && hit.expiresAt > now) {
         known.set(costClassKey(pair.provider, pair.model), hit.costClass);
       } else {
         missing.push(pair);
@@ -150,6 +155,7 @@ export class ModelExposureClient {
           // Only what was asked for: an extra row in the answer is ignored.
           if (wanted.has(key)) {
             known.set(key, entry.costClass);
+            if (entry.priceBand !== undefined) bands?.set(key, entry.priceBand);
           }
         }
       } catch {

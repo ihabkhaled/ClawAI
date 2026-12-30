@@ -125,3 +125,8 @@ export const DEEP_JOB_TYPE_PRIORITY: readonly ResearchSourceType[] = [
 export const HTTP_CLIENT_ERROR_MIN = 400;
 // invariant(wire): HTTP status classes (RFC 9110), 5xx server errors start here.
 export const HTTP_SERVER_ERROR_MIN = 500;
+
+/** A query restricted to one site, the only operator a job sends (`catalogQueriesOf`). */
+export const DEEP_JOB_SITE_QUERY = /^site:\S+\s*/u;
+// invariant(math): one shared word is chance ("December"), two is the same subject.
+export const DEEP_JOB_SITE_MIN_SHARED_TOKENS = 2;

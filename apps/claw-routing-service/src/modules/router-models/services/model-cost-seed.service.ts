@@ -3,7 +3,10 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import { hashRequestPayload } from '@claw/shared-utilities';
 import { SeedApplyOutcome } from '../../../common/enums';
-import { MODEL_COST_CACHE_WRITE_FILLS_V21 } from '../constants/model-cost-seed-corrections.constants';
+import {
+  MODEL_COST_CACHE_WRITE_FILLS_V21,
+  MODEL_COST_ROW_FILLS_V25,
+} from '../constants/model-cost-seed-corrections.constants';
 import { MODEL_COST_TOOL_RATE_FILLS_V22 } from '../constants/model-cost-seed-tool-rates.constants';
 import {
   MODEL_COST_SEED_ENTRIES,
@@ -63,6 +66,7 @@ export class ModelCostSeedService implements OnModuleInit {
       return { outcome: SeedApplyOutcome.NOTHING_TO_SEED, inserted: 0, skipped: 0, repriced: [] };
     }
 
+    const cacheWriteFills = [...MODEL_COST_CACHE_WRITE_FILLS_V21, ...MODEL_COST_ROW_FILLS_V25];
     const result = await this.repository.applyOnce({
       name: MODEL_COST_SEED_NAME,
       version: MODEL_COST_SEED_VERSION,
@@ -71,11 +75,11 @@ export class ModelCostSeedService implements OnModuleInit {
       // changed payload, or bumping the version would look like a no-op.
       checksum: hashRequestPayload({
         entries: MODEL_COST_SEED_ENTRIES,
-        cacheWriteFills: MODEL_COST_CACHE_WRITE_FILLS_V21,
+        cacheWriteFills,
         toolRateFills: MODEL_COST_TOOL_RATE_FILLS_V22,
       }),
       entries: MODEL_COST_SEED_ENTRIES,
-      cacheWriteFills: MODEL_COST_CACHE_WRITE_FILLS_V21,
+      cacheWriteFills,
       toolRateFills: MODEL_COST_TOOL_RATE_FILLS_V22,
     });
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseOgTags } from '../social-og.util';
-import { decodeEntities, fragmentToText, withCounts } from '../social-text.util';
+import { decodeEntities } from '../../../../common/utilities/html-entities.utility';
+import { fragmentToText, withCounts } from '../social-text.util';
 
 describe('social og util', () => {
   it('reads og and twitter tags in any attribute order, decodes entities, first tag wins', () => {

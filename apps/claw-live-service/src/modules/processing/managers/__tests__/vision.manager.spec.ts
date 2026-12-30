@@ -38,11 +38,13 @@ describe('VisionManager', () => {
     }),
   };
   const events = { emit: vi.fn() };
+  const translations = { translateCard: vi.fn() };
   const manager = new VisionManager(
     writer as never,
     model as never,
     policy as never,
     events as never,
+    translations as never,
   );
 
   beforeEach(() => {
@@ -72,6 +74,15 @@ describe('VisionManager', () => {
     const memory = createRunMemory(0);
     memory.lastMediaAt = 77_000;
     await manager.maybeSample(context(LiveMode.AUDIO_VISION), memory, '/tmp/s.bin', 100_000);
+    // Translated before it is published: it used to stay on "Translating…" for other languages.
+    expect(translations.translateCard.mock.calls[0]?.[1]).toMatchObject({
+      id: 'v1',
+      title: '',
+      body: 'A dashboard with request volume.',
+    });
+    expect(translations.translateCard.mock.invocationCallOrder[0]).toBeLessThan(
+      events.emit.mock.invocationCallOrder[0] ?? 0,
+    );
     const args = runBoundedProcess.mock.calls[0]?.[1] as string[];
     expect(args).toEqual(expect.arrayContaining(['-protocol_whitelist', 'file', '-frames:v', '1']));
     expect(args).toEqual(expect.arrayContaining([...FFMPEG_VISION_INPUT_GUARD]));

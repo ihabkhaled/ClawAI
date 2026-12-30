@@ -1,6 +1,6 @@
 import { SOCIAL_MAX_HTML_CHARS } from './social-adapter.constants';
 import type { SocialOgData } from './social-adapter.types';
-import { decodeEntities } from './social-text.util';
+import { decodeEntities } from '../../../common/utilities/html-entities.utility';
 
 const META_TAG = /<meta\b[^>]{0,2000}>/giu;
 const ATTRIBUTE = /([\w:-]{1,40})\s*=\s*(?:"([^"]{0,4000})"|'([^']{0,4000})')/gu;

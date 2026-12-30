@@ -62,6 +62,8 @@ export interface LiveChargeInput {
   microUsd: bigint;
   reservationId: string | null;
   policyVersion: number;
+  /** Set on a CORRECTION row: the charge it reverses. */
+  correctsId?: string;
 }
 
 /** Fields applied to the session when a block is committed. */

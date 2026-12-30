@@ -253,6 +253,20 @@ Usage lost before these releases is not billed retroactively.
 Migrations `20261210000000_live_work_marks` and `20261211020000_live_owed_forgiveness_and_tokens` are additive and run
 before the new live-service. No auth-service or chat-service change.
 
+## A failed run gives the free minutes back (2026-12-30)
+
+When a run ends `FAILED`, `RunLifecycleManager` calls `LiveFailedRunRefundManager.refund(runId)` before viewers are told:
+
+- **Who gets them back.** Every one-click summary session of the run (its report is the product). A watched session only
+  when the run wrote no summary card (`SUMMARY`, `FINAL` or `REPORT` event): a viewer who got summaries keeps the charge.
+- **How.** Each `FREE` ledger charge gets one `CORRECTION` row (negative seconds, `correctsId`, key `refund:<charge key>`,
+  so it happens once) and the month's `freeSecondsUsed` goes down. Accrued, unsettled seconds are dropped, and a summary
+  session accrues nothing more on a failed run.
+- **Not reversed.** `PAID` charges (wallet money already taken) and `billedSeconds` in history.
+- A refund that itself errors is logged (`free seconds were not given back`) and is not retried.
+- **On screen.** Visual ("On screen") cards are translated before they are published, like every other card. The browser
+  re-judges a waiting card when its 45 s are up, so "Translating..." cannot outlive the stream.
+
 ## Enhance billing (2026-11-29)
 
 Enhance is a per-token model call on the user's own wallet: chat `internal/chat/generate` under

@@ -135,3 +135,11 @@ stayed ACTIVE and EXPOSED. Now: (1) chat-service classifies that answer as
 connector-service, which retires a model after 3 reports in 7 days (`SUNSET` + `UNEXPOSED`, kept
 across syncs); (3) the OpenAI sync records the known retired patterns as `SUNSET`; (4) migration
 `20261002130000_retire_unavailable_openai_models` fixes existing rows on every database.
+
+## Addendum 2026-12-30: a costlier model only when nothing cheaper is named
+
+A GLM 5.3 Flash (Ollama) pick failed once and a Gemini model answered, labelled "can cost more" although it costs
+less: the Ollama connector's price is listed under `OLLAMA_CLOUD`, so the pick looked unpriced. Routing now reads that
+list. And chat no longer tries a `costlier` substitute on its own while a same-or-cheaper one is named; the dearer one
+is offered as a button. With only costlier ones named it still answers, so decision 1's reason (never leave a Free user
+with nothing) holds.

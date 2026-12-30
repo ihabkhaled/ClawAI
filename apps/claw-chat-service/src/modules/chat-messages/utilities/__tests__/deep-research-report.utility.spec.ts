@@ -13,6 +13,7 @@ import {
   assembleReport,
   countWords,
   coverageLine,
+  joinContinuedSections,
   sourceListMarkdown,
   sourcesOnlyMarkdown,
 } from '../deep-research-report.utility';
@@ -223,5 +224,20 @@ describe('the fixed text of a report in the report language', () => {
       }
       expect(text.coverageLanguages).toContain('{languages}');
     }
+  });
+});
+
+describe('joinContinuedSections', () => {
+  it('joins the passes of one sub-question under its first heading', () => {
+    const joined = joinContinuedSections([
+      { title: 'Strikes', markdown: 'one' },
+      { title: 'Strikes (continued)', markdown: 'two' },
+      { title: 'Strikes (continued) (continued)', markdown: 'three' },
+      { title: 'Diplomacy', markdown: 'four' },
+    ]);
+    expect(joined).toEqual([
+      { title: 'Strikes', markdown: 'one\n\ntwo\n\nthree' },
+      { title: 'Diplomacy', markdown: 'four' },
+    ]);
   });
 });

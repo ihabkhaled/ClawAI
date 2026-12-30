@@ -17,6 +17,7 @@ import { DeepResearchFallbackModelClient } from '../clients/deep-research-fallba
 import { ModelContextWindowClient } from '../clients/model-context-window.client';
 import { ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import {
+  DEEP_RESEARCH_CONTINUED_SUFFIX,
   DEEP_RESEARCH_DONE_PREFIX,
   DEEP_RESEARCH_LOCK_ACQUIRE_LUA,
   DEEP_RESEARCH_LOCK_RELEASE_LUA,
@@ -87,7 +88,9 @@ import { narrationPart } from '../utilities/deep-research-narration.utility';
 import { sectionsForWords } from '../utilities/deep-research-preflight.utility';
 import {
   assembleReport,
+  baseTitle,
   countWords,
+  joinContinuedSections,
   sourcesOnlyMarkdown,
 } from '../utilities/deep-research-report.utility';
 import {
@@ -545,7 +548,9 @@ export class DeepResearchReportWriterManager {
     leftOutSections: number,
   ): Promise<Omit<WriterLoop, 'plans'>> {
     const { evidence, numbers, model } = input;
-    const sections = parts.map((part) => `## ${part.title}\n${part.markdown}`).join('\n\n');
+    const sections = joinContinuedSections(parts)
+      .map((part) => `## ${part.title}\n${part.markdown}`)
+      .join('\n\n');
     const share = Math.max(100, Math.floor(numbers.reportWords / 10));
     const notes = [
       `${String(evidence.coverage.pagesNotOpened)} pages could not be opened.`,
@@ -669,7 +674,9 @@ export class DeepResearchReportWriterManager {
     const content =
       parts.length === 0
         ? DEEP_RESEARCH_PLACEHOLDER_TEXT
-        : parts.map((part) => `## ${part.title}\n\n${part.markdown}`).join('\n\n');
+        : joinContinuedSections(parts)
+            .map((part) => `## ${part.title}\n\n${part.markdown}`)
+            .join('\n\n');
     const stored = await this.messages.updateAssistantContent(messageId, {
       content,
       provider: model.provider,
@@ -688,13 +695,16 @@ export class DeepResearchReportWriterManager {
       }),
     });
     const last = parts.at(-1);
+    // A further pass of the same section streams its text only, under the heading already on screen.
+    const continues =
+      last !== undefined && baseTitle(parts.at(-2)?.title ?? '') === baseTitle(last.title);
     if (stored && payload.threadId !== null && last !== undefined) {
       this.streams.emitContentDelta(payload.threadId, {
         provider: model.provider,
         model: model.model,
         streamRunId: `${DEEP_RESEARCH_STREAM_RUN_PREFIX}${payload.jobId}`,
         messageId,
-        delta: `## ${last.title}\n\n${last.markdown}\n\n`,
+        delta: continues ? `${last.markdown}\n\n` : `## ${last.title}\n\n${last.markdown}\n\n`,
         accumulatedChars: content.length,
       });
     }
@@ -917,7 +927,11 @@ export class DeepResearchReportWriterManager {
     const kept = resume.plans.slice(0, resume.parts.length);
     return [
       ...kept,
-      ...this.pack(remainingSectionPlans(evidence, kept, ' (continued)'), budget, numbers),
+      ...this.pack(
+        remainingSectionPlans(evidence, kept, DEEP_RESEARCH_CONTINUED_SUFFIX),
+        budget,
+        numbers,
+      ),
     ];
   }
 
@@ -931,7 +945,7 @@ export class DeepResearchReportWriterManager {
       budget,
       numbers.maxSourcesPerSection,
       numbers.excerptChars,
-      ' (continued)',
+      DEEP_RESEARCH_CONTINUED_SUFFIX,
     );
   }
 

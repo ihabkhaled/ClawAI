@@ -60,7 +60,6 @@ describe('pickedModelCandidateChain', () => {
     expect(chain.map((c) => `${c.provider}/${c.model}`)).toEqual([
       'ANTHROPIC/claude-opus-5',
       'ANTHROPIC/claude-sonnet-5',
-      'OPENAI/gpt-5.6-sol',
       'GROQ/llama-4',
       'GEMINI/gemini-3.6-flash',
       'OLLAMA/glm-5.2',
@@ -74,6 +73,19 @@ describe('pickedModelCandidateChain', () => {
       }),
     );
     expect(chain.map((c) => c.model)).toEqual(['claude-opus-5', 'llama-4']);
+  });
+});
+
+describe('pickedModelCandidateChain and costlier substitutes', () => {
+  const chain = (subs: PickedModelSubstitute[]): string[] =>
+    pickedModelCandidateChain(payload({ pickedModelSubstitutes: subs })).map((c) => c.model);
+
+  it('never tries a costlier model on its own while a same-or-cheaper one is named', () => {
+    expect(chain([sub('GEMINI', 'dear', true), sub('GEMINI', 'fair')])).not.toContain('dear');
+  });
+
+  it('still tries costlier ones when nothing else is named (ADR-151)', () => {
+    expect(chain([sub('GEMINI', 'dear', true)])).toContain('dear');
   });
 });
 

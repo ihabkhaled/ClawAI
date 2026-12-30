@@ -1108,7 +1108,8 @@ export class AccessControlService {
     // Always asked: the picker shows the cost band on every plan. One cached, batched call that
     // never throws; an unanswered model simply carries no band.
     const asked = [...priced, ...ollamaCloudPricePairs(models)];
-    const classes = await this.exposure.getCostClasses(asked).catch(() => {
+    const bands = new Map<string, ModelCostClass | null>();
+    const classes = await this.exposure.getCostClasses(asked, bands).catch(() => {
       this.logger.warn('listModelAccess: cost classes unavailable, entries carry no band');
       return new Map<string, ModelCostClass | null>();
     });
@@ -1128,7 +1129,7 @@ export class AccessControlService {
       const allowed =
         !notInstalled.has(costClassKey(provider, model)) &&
         this.isPrimaryModelAllowed(ent, provider, model, costClass);
-      const shown = shownCostClass(provider, model, costClass, classes);
+      const shown = shownCostClass(provider, model, costClass, classes, bands);
       return {
         provider,
         model,

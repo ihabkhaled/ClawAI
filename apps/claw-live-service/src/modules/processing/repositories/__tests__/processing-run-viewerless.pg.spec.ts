@@ -16,6 +16,8 @@ import {
   LiveSourceKind,
   PrismaClient,
 } from '../../../../generated/prisma';
+import { LiveFailedRunRefundManager } from '../../../billing/managers/live-failed-run-refund.manager';
+import { LiveBillingRepository } from '../../../billing/repositories/live-billing.repository';
 import { RunLifecycleManager } from '../../managers/run-lifecycle.manager';
 import { FencedRunWriter } from '../../services/fenced-run-writer.service';
 import { RunReconcilerService } from '../../services/run-reconciler.service';
@@ -130,6 +132,7 @@ describe.skipIf(OWNER_URL === '')('viewerless runs on real Postgres', () => {
       new FencedRunWriter(prisma as never),
       events as never,
       rabbit as never,
+      new LiveFailedRunRefundManager(new LiveBillingRepository(prisma as never)),
     );
     const factory = { create: vi.fn().mockRejectedValue(new Error('no source')) };
     const reconciler = new RunReconcilerService(

@@ -1,11 +1,12 @@
 import type { DeepResearchEvidence, DeepResearchEvidenceSource } from '@claw/shared-types';
 
 import {
+  DEEP_RESEARCH_CONTINUED_SUFFIX,
   DEEP_RESEARCH_SOURCE_GROUPS,
   DEEP_RESEARCH_SOURCES_ONLY_NOTE_CHARS,
 } from '../constants/deep-research.constants';
 import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
-import type { ReportAssembly } from '../types/deep-research.types';
+import type { DeepResearchWrittenPart, ReportAssembly } from '../types/deep-research.types';
 import { ownershipText } from './deep-research-evidence.utility';
 
 /** `[n] Title - host (ownership; read how)`: built by code from the job's own rows, never written by a model. */
@@ -53,6 +54,36 @@ export function coverageLine(
   );
 }
 
+/**
+ * A sub-question with many sources is written in several passes, each titled "X (continued)". The
+ * reader sees one section: the passes are joined under the first one's heading.
+ */
+export function joinContinuedSections(
+  parts: readonly DeepResearchWrittenPart[],
+): DeepResearchWrittenPart[] {
+  const joined: DeepResearchWrittenPart[] = [];
+  for (const part of parts) {
+    const last = joined.at(-1);
+    if (last !== undefined && baseTitle(last.title) === baseTitle(part.title)) {
+      joined[joined.length - 1] = {
+        title: last.title,
+        markdown: `${last.markdown.trim()}\n\n${part.markdown.trim()}`,
+      };
+      continue;
+    }
+    joined.push(part);
+  }
+  return joined;
+}
+
+export function baseTitle(title: string): string {
+  let base = title;
+  while (base.endsWith(DEEP_RESEARCH_CONTINUED_SUFFIX)) {
+    base = base.slice(0, -DEEP_RESEARCH_CONTINUED_SUFFIX.length);
+  }
+  return base;
+}
+
 /** The final markdown: summary, sections, disagreements, what could not be verified, sources, one coverage line. */
 export function assembleReport(input: ReportAssembly): string {
   const text = reportTextFor(input.evidence.language);
@@ -63,7 +94,7 @@ export function assembleReport(input: ReportAssembly): string {
   if (input.summary !== null) {
     blocks.push(`## ${text.summary}\n\n${input.summary.trim()}`);
   }
-  for (const section of input.sections) {
+  for (const section of joinContinuedSections(input.sections)) {
     blocks.push(`## ${oneLine(section.title)}\n\n${section.markdown.trim()}`);
   }
   if (input.disagreements !== null) {

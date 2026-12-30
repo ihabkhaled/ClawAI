@@ -379,7 +379,7 @@ export const searchAnswer = (query: string, index: number): SearchAnswer => ({
     {
       url: `https://beta-${String(index)}.example/page`,
       title: `Silicon recovery policy ${String(index)}marker`,
-      snippet: 'Policy',
+      snippet: `Policy on ${query}`,
       score: 0.9,
       providerKind: 'OLLAMA_WEB',
       publishedAt: null,

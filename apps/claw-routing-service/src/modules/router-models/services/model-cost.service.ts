@@ -28,6 +28,7 @@ import { dearestMediaSibling } from '../utilities/media-fallback-rate.utility';
 import { stripDatedSnapshot } from '../utilities/model-family.utility';
 import { type ProviderPriceLists } from '../types/model-cost-price-lists.types';
 import { readOnce } from '../utilities/read-once.utility';
+import { shownPriceBand } from '../utilities/shown-price-band.utility';
 import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
 import {
@@ -165,6 +166,7 @@ export class ModelCostService {
               provider,
               model,
               costClass: snapshot.isPriced ? snapshot.costClass : null,
+              priceBand: shownPriceBand(snapshot),
               // The same price auth-service charges, fallback included, so the picker and the
               // reservation agree on what is dear.
               ...(typeof freeModelPriceCap === 'number'

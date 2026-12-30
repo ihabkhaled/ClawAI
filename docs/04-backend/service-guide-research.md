@@ -1046,6 +1046,10 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
   vets every query: length, no address, no operator it did not add, count caps, allowed languages and countries
   (`utilities/deep-plan-vetting.utility.ts`). Anything invalid, slow or failed falls back to the code-written queries.
   Rows of `research_catalog_sources` for the countries involved add `site:` queries (independent outlets first).
+  A hit of a `site:` query is kept only when its title and snippet share two words with the query (an outlet with
+  nothing on the subject returns anything, 2026-12-30). Only the address can make a source `OFFICIAL`; a planner's
+  "official" query no longer labels a newspaper so. Titles and snippets are stored with HTML entities decoded
+  (`common/utilities/html-entities.utility.ts`).
   The plan is kept in `research_jobs.researchPlan`: `queries` is the seam search reads (`plannedQueriesOf` /
   `withPlannerQueries`; language, country and source type per query), `reserve` holds queries kept for gap rounds. The
   planner never writes the search queue itself; an empty `queries` leaves the code-written queries alone.

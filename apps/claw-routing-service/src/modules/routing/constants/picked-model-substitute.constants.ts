@@ -47,3 +47,6 @@ export const PICKED_MODEL_NON_CHAT_ID_PATTERN =
  * guaranteed to reach other providers even when one provider has hundreds.
  */
 export const PICKED_MODEL_SAME_PROVIDER_SHARE = 2;
+
+// invariant(wire): the connector's provider id, whose prices are listed as OLLAMA_CLOUD.
+export const OLLAMA_CONNECTOR_PROVIDER = 'OLLAMA';

@@ -124,8 +124,12 @@ import { OLLAMA_CLOUD_COST_ROWS } from './model-cost-seed-ollama.constants';
 /// v23 (2026-12-24): `gpt-5.6-sol` was seeded below OpenAI's price. Now $5 in, $0.50 cached, $6.25 cache
 /// write, $30 out per M; above 272K input $10 / $1 / $45 (developers.openai.com/api/docs/pricing and
 /// /models/gpt-5.6-sol, read 2026-12-24). The seeded row is superseded; an administrator's price stays.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v24';
-export const MODEL_COST_SEED_VERSION = 24;
+///
+/// v25 (2026-12-30): completes the OpenAI `gpt-6.3-astra`, `gpt-6.3-astra-healthcare` and
+/// `gpt-6.2-astra-healthcare` rows (`MODEL_COST_ROW_FILLS_V25`): cache-write rate, long-prompt tier,
+/// and the ULTRA class. docs/changes/2026-12-30-gpt6-astra-row-completion.md.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v25';
+export const MODEL_COST_SEED_VERSION = 25;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001

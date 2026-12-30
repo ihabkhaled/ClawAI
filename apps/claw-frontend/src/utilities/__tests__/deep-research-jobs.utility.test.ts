@@ -12,6 +12,7 @@ import {
   groupDeepSources,
   hasDeepListFilters,
   shouldPollDeepJobs,
+  deepJobEmptyReportKey,
 } from '@/utilities/deep-research-jobs.utility';
 
 const reader = (values: Record<string, string>) => (name: string) => values[name] ?? '';
@@ -71,5 +72,22 @@ describe('deep research list utilities', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.languages.map((entry) => entry.language)).toEqual(['en', 'ar']);
     expect(deepSourcesNotOpened(list)).toHaveLength(1);
+  });
+});
+
+describe('deepJobEmptyReportKey', () => {
+  it('says "no report was written" only for a finished job', () => {
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.QUEUED)).toBe(
+      'deepResearchJobs.status.queued',
+    );
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.RUNNING)).toBe(
+      'deepResearchJobs.status.running',
+    );
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.WRITING)).toBe(
+      'deepResearchJobs.detail.writing',
+    );
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.FAILED)).toBe(
+      'deepResearchJobs.detail.noReport',
+    );
   });
 });

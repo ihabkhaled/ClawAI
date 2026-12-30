@@ -11,7 +11,10 @@ import {
 import { FILE_GENERATION_PROVIDER, UNAVAILABLE_PROVIDER } from '../constants/routing.constants';
 import type { PickedModelSubstitute } from '../types/picked-model-substitute.types';
 import type { RoutingContext, RoutingDecisionResult } from '../types/routing.types';
-import { rankPickedModelSubstitutes } from '../utilities/picked-model-substitute.utility';
+import {
+  listedCostClass,
+  rankPickedModelSubstitutes,
+} from '../utilities/picked-model-substitute.utility';
 import { CloudRouterEligibilityManager } from './cloud-router-eligibility.manager';
 
 /**
@@ -53,7 +56,7 @@ export class PickedModelSubstituteManager {
       const substitutes = rankPickedModelSubstitutes({
         pick: { provider: decision.selectedProvider, model: decision.selectedModel },
         eligible,
-        costClassOf: (provider, model) => costClassByKey.get(modelMatchKey(provider, model)),
+        costClassOf: (provider, model) => listedCostClass(costClassByKey, provider, model),
         limit: PICKED_MODEL_SUBSTITUTE_LIMIT,
       });
       this.logger.log(

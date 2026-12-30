@@ -15913,7 +15913,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 373
+        "testFiles": 374
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15941,7 +15941,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 193
+        "testFiles": 195
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -17044,7 +17044,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5732,
+    "totalTestFiles": 5735,
     "workspaceCount": 36
   }
 }

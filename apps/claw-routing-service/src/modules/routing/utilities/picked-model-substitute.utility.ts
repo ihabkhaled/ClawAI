@@ -2,7 +2,9 @@ import { PAYG_EXEMPT_PROVIDERS } from '@claw/shared-constants';
 import { modelMatchKey } from '@claw/shared-utilities';
 import type { ModelCostClass } from '@claw/shared-types';
 
+import { OLLAMA_CLOUD_PROVIDER } from '../../router-models/constants/model-discovery.constants';
 import {
+  OLLAMA_CONNECTOR_PROVIDER,
   PICKED_MODEL_COST_CLASS_ORDER,
   PICKED_MODEL_GROUP_COSTLIER,
   PICKED_MODEL_GROUP_OTHER_PROVIDER,
@@ -16,6 +18,23 @@ import type {
   PickedModelSubstituteRankingInput,
   ScoredPickedModelSubstitute,
 } from '../types/picked-model-substitute.types';
+
+/**
+ * The Ollama connector is hosted and its published prices are listed under `OLLAMA_CLOUD`
+ * (chat's `model-cost-band.utility` does the same). Asking only under `OLLAMA` made every
+ * Ollama pick look unpriced, so every substitute was called costlier.
+ */
+export function listedCostClass(
+  classes: ReadonlyMap<string, ModelCostClass>,
+  provider: string,
+  model: string,
+): ModelCostClass | undefined {
+  const cloud =
+    provider.trim().toUpperCase() === OLLAMA_CONNECTOR_PROVIDER
+      ? classes.get(modelMatchKey(OLLAMA_CLOUD_PROVIDER, model))
+      : undefined;
+  return cloud ?? classes.get(modelMatchKey(provider, model));
+}
 
 /** Cheapest = 0. A class we do not know ranks after every known one. */
 export function costClassRank(costClass: ModelCostClass | undefined): number {

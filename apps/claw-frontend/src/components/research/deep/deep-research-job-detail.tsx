@@ -10,10 +10,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DEEP_RESEARCH_STOP_KEYS } from '@/constants/deep-research.constants';
 import { ROUTES } from '@/constants/routes.constants';
-import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
 import { MarkdownRenderer } from '@/lib/markdown';
 import type { DeepResearchJobDetailProps } from '@/types/deep-research-jobs.types';
-import { deepJobDurationMs, isCancellableDeepJob } from '@/utilities/deep-research-jobs.utility';
+import {
+  deepJobDurationMs,
+  deepJobEmptyReportKey,
+  isCancellableDeepJob,
+} from '@/utilities/deep-research-jobs.utility';
 import { formatDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
@@ -104,11 +107,7 @@ export function DeepResearchJobDetail({
               className="text-muted-foreground text-sm"
               data-testid="deep-detail-no-report"
             >
-              {t(
-                job.status === DeepResearchJobStatus.WRITING
-                  ? 'deepResearchJobs.detail.writing'
-                  : 'deepResearchJobs.detail.noReport',
-              )}
+              {t(deepJobEmptyReportKey(job.status))}
             </p>
           ) : null}
         </CardContent>

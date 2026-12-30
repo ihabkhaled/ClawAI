@@ -207,9 +207,19 @@ describe('ModelCostService', () => {
       ]);
 
       expect(result).toEqual([
-        { provider: 'OPENAI', model: 'gpt-4o', costClass: 'PREMIUM' },
-        { provider: 'OPENAI', model: 'gpt-5.4-mini', costClass: 'STANDARD' },
-        { provider: 'ANTHROPIC', model: 'claude-unknown', costClass: null },
+        {
+          provider: 'OPENAI',
+          model: 'gpt-4o',
+          costClass: 'PREMIUM',
+          priceBand: expect.any(String),
+        },
+        {
+          provider: 'OPENAI',
+          model: 'gpt-5.4-mini',
+          costClass: 'STANDARD',
+          priceBand: expect.any(String),
+        },
+        { provider: 'ANTHROPIC', model: 'claude-unknown', costClass: null, priceBand: null },
       ]);
     });
 

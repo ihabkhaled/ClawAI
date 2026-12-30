@@ -47,3 +47,10 @@ table turns into cards on a phone.
 `constants/deep-research-jobs.constants.ts`, `types/deep-research-jobs.types.ts`. Tests:
 `components/research/__tests__/`, `utilities/__tests__/deep-research-jobs.utility.test.ts`, and the committed Playwright
 spec `tests/e2e/deep-research-jobs.spec.ts` (mocked `/research/deep/**`).
+
+## Empty report and live translations (2026-12-30)
+
+- A job with no report yet shows the text for its status (`deepJobEmptyReportKey`); "No report was
+  written" is only for a job that has ended.
+- The live modal re-checks the translation wait on its own clock (`use-live-translation-clock.ts`), so a
+  card stops showing "Translating..." when the wait passes even if nothing else changes.

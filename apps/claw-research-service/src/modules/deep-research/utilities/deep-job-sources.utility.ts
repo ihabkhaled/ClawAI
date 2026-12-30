@@ -1,6 +1,11 @@
+import {
+  sharedTokenCount,
+  significantTokens,
+} from '../../research/utilities/thread-memory.utility';
 import { hostLaneKey } from '../../research/utilities/fetch-batch.utility';
 import { canonicalUrlKey } from '../../research/utilities/fetch-targets.utility';
 import { toDateOrNull } from '../../research/utilities/research-source-rows.utility';
+import { decodeEntities } from '../../../common/utilities/html-entities.utility';
 import { ResearchSourceType } from '../../../generated/prisma';
 import {
   DEEP_JOB_ACADEMIC_SUFFIX,
@@ -8,6 +13,8 @@ import {
   DEEP_JOB_HOST_SOURCE_TYPES,
   DEEP_JOB_LABEL_MAX_CHARS,
   DEEP_JOB_OFFICIAL_SUFFIX,
+  DEEP_JOB_SITE_MIN_SHARED_TOKENS,
+  DEEP_JOB_SITE_QUERY,
   DEEP_JOB_TYPE_PRIORITY,
 } from '../constants/deep-discovery.constants';
 import { DEEP_JOB_RRF_K, DEEP_JOB_SNIPPET_MAX_CHARS } from '../constants/deep-research.constants';
@@ -22,6 +29,21 @@ export function isWebUrl(raw: string): boolean {
   return URL.canParse(raw) && WEB_PROTOCOLS.has(new URL(raw).protocol);
 }
 
+/**
+ * An outlet's own site search returns whatever it has when it has nothing on the subject: a US-Cuba
+ * question was "answered" by a local car crash and a coffee shop (2026-12-30). Such a hit must share
+ * words with the query. A search of the whole web is ranked by the engine and is left alone.
+ */
+function isAboutTheQuery(query: string, result: PlatformTaggedResult): boolean {
+  const site = DEEP_JOB_SITE_QUERY.exec(query);
+  if (site === null) {
+    return true;
+  }
+  const wanted = significantTokens(query.slice(site[0].length));
+  const found = significantTokens(`${result.title} ${result.snippet ?? ''}`);
+  return sharedTokenCount(wanted, found) >= Math.min(DEEP_JOB_SITE_MIN_SHARED_TOKENS, wanted.size);
+}
+
 /** One query's answer as job hits, scored by reciprocal rank (`weight` for the topic itself). */
 export function hitsOfQuery(
   query: string,
@@ -29,13 +51,13 @@ export function hitsOfQuery(
   weight: number,
 ): DeepJobHit[] {
   return results
-    .filter((result) => isWebUrl(result.url))
+    .filter((result) => isWebUrl(result.url) && isAboutTheQuery(query, result))
     .map((result, rank) => ({
       url: result.url,
       canonicalKey: canonicalUrlKey(result.url),
       host: hostLaneKey(result.url),
-      title: result.title,
-      snippet: (result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
+      title: decodeEntities(result.title),
+      snippet: decodeEntities(result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
       query,
       score: weight / (DEEP_JOB_RRF_K + rank + 1),
       providerKind: result.providerKind,
@@ -91,7 +113,14 @@ export function sourceTypeOf(
   if (DEEP_JOB_ACADEMIC_SUFFIX.test(bare)) {
     return ResearchSourceType.ACADEMIC;
   }
-  if (planned !== null && planned !== undefined && planned !== ResearchSourceType.OTHER) {
+  // Only the address can make a site OFFICIAL: a query for "government statements" also returns
+  // newspapers, and they were labelled official (USA Today, 2026-12-30).
+  if (
+    planned !== null &&
+    planned !== undefined &&
+    planned !== ResearchSourceType.OTHER &&
+    planned !== ResearchSourceType.OFFICIAL
+  ) {
     return planned;
   }
   for (const [pattern, type] of DEEP_JOB_HOST_NAME_TYPES) {
@@ -142,15 +171,15 @@ function settleHostTypes(hits: DeepJobHit[]): DeepJobHit[] {
 export function hitsOfPage(input: PageOfHits): DeepJobHit[] {
   const offset = (input.page - 1) * input.perPage;
   return input.results
-    .filter((result) => isWebUrl(result.url))
+    .filter((result) => isWebUrl(result.url) && isAboutTheQuery(input.query, result))
     .map((result, rank) => {
       const host = hostLaneKey(result.url);
       return {
         url: result.url,
         canonicalKey: canonicalUrlKey(result.url),
         host,
-        title: result.title,
-        snippet: (result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
+        title: decodeEntities(result.title),
+        snippet: decodeEntities(result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
         query: input.query,
         score: input.weight / (DEEP_JOB_RRF_K + offset + rank + 1),
         providerKind: input.engine.slice(0, DEEP_JOB_LABEL_MAX_CHARS),

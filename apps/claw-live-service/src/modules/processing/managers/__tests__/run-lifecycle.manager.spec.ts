@@ -29,11 +29,13 @@ describe('RunLifecycleManager', () => {
   };
   const events = { emit: vi.fn() };
   const rabbit = { publish: vi.fn() };
+  const refunds = { refund: vi.fn().mockResolvedValue(0) };
   const manager = new RunLifecycleManager(
     prisma as never,
     writer as never,
     events as never,
     rabbit as never,
+    refunds as never,
   );
 
   beforeEach(() => vi.clearAllMocks());
@@ -155,5 +157,12 @@ describe('RunLifecycleManager', () => {
     await manager.abandon({ id: 'run-1', generation: 5 }, LiveRunFailureCode.FAILED);
     expect(tx.liveProcessingRun.update).not.toHaveBeenCalled();
     expect(rabbit.publish).not.toHaveBeenCalled();
+  });
+
+  it('gives the viewers of a FAILED run their free seconds back, and only then', async () => {
+    await manager.finish(context, LiveRunStatus.ENDED, LiveRunEndReason.SOURCE_ENDED, 1000);
+    expect(refunds.refund).not.toHaveBeenCalled();
+    await manager.finish(context, LiveRunStatus.FAILED, LiveRunEndReason.FAILED, 1000);
+    expect(refunds.refund).toHaveBeenCalledWith('run-1');
   });
 });

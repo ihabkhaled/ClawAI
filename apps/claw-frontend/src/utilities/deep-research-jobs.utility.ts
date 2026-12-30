@@ -7,12 +7,14 @@ import {
   DEEP_RESEARCH_POLL_MAX_AGE_MS,
   DEEP_RESEARCH_SEARCH_MAX,
   DEEP_RESEARCH_SORTS,
+  DEEP_RESEARCH_STATUS_LABEL_KEYS,
   DEEP_RESEARCH_URL_FILTERS,
 } from '@/constants/deep-research-jobs.constants';
 import type {
   DeepResearchJobSourceType,
   DeepResearchListSort,
 } from '@/enums/deep-research-jobs.enum';
+import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
 import type {
   DeepResearchJobSourceView,
   DeepResearchListFilters,
@@ -24,6 +26,19 @@ import { readPage, readPositiveInt, readSortOrder } from '@/utilities/observabil
 
 export const isLiveDeepJob = (job: Pick<DeepResearchJob, 'status'>): boolean =>
   DEEP_RESEARCH_LIVE_STATUSES.has(job.status);
+
+/**
+ * What stands where the report will be. "No report was written" is true only of a finished job: a
+ * queued or running one showed it too (2026-12-30).
+ */
+export function deepJobEmptyReportKey(status: DeepResearchJobStatus): string {
+  if (status === DeepResearchJobStatus.WRITING) {
+    return 'deepResearchJobs.detail.writing';
+  }
+  return DEEP_RESEARCH_LIVE_STATUSES.has(status)
+    ? DEEP_RESEARCH_STATUS_LABEL_KEYS[status]
+    : 'deepResearchJobs.detail.noReport';
+}
 
 export const isCancellableDeepJob = (job: Pick<DeepResearchJob, 'status'>): boolean =>
   DEEP_RESEARCH_CANCELLABLE_STATUSES.has(job.status);

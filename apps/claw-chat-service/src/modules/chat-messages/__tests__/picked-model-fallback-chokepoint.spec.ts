@@ -176,9 +176,9 @@ describe('picked-model smart fallback at the chokepoint', () => {
   });
 
   it('flags a pricier substitute as costlier', async () => {
-    queueProvider(PROVIDER_DOWN, PROVIDER_DOWN, cloudOk);
+    queueProvider(PROVIDER_DOWN, cloudOk);
     const response = await build(access).execute(
-      pickedPayload([SUBSTITUTES[0], SUBSTITUTES[1]].filter((s) => s !== undefined)),
+      pickedPayload([SUBSTITUTES[1]].filter((s) => s !== undefined)),
       makeContext(),
     );
     expect(response.provider).toBe('OPENAI');
@@ -193,10 +193,11 @@ describe('picked-model smart fallback at the chokepoint', () => {
     expect(error).toBeInstanceOf(PickedModelFailedException);
     expect(providerCalls()).toBe(3);
     expect(error.failedModel).toBe('claude-opus-5');
+    // The pricier one is not tried while anything cheaper is named; it is only offered, last.
     expect(error.suggestedModels).toEqual([
-      { provider: 'GEMINI', model: 'gemini-3.6-flash' },
       { provider: 'MISTRAL', model: 'mistral-large' },
       { provider: 'DEEPSEEK', model: 'deepseek-v4' },
+      { provider: 'OPENAI', model: 'gpt-5.6-sol' },
     ]);
     expect(error.message).not.toMatch(/https?:\/\/|\{/u);
   });

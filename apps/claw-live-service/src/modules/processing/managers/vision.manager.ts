@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
+import { cardLanguage } from '../../../common/utilities/language.utility';
 import { introducesLinksOrMarkup } from '../../../common/utilities/plain-text.utility';
 import { runBoundedProcess } from '../../../common/utilities/process.utility';
 import { LiveFeedEventKind, LiveMode, LivePipelineStage } from '../../../generated/prisma';
@@ -22,14 +23,21 @@ import {
   VISUAL_NOTE_LIMIT,
 } from '../constants/processing.constants';
 import { VISION_SYSTEM_PROMPT } from '../constants/prompts.constants';
+import { LeaseLostError } from '../errors/processing.errors';
 import { visionReplySchema } from '../schemas/processing.schemas';
 import { FencedRunWriter } from '../services/fenced-run-writer.service';
 import { RunEventEmitter } from '../services/run-event-emitter.service';
-import type { ModelReply, RunMemory, WorkerContext } from '../types/processing.types';
+import type {
+  CardTranslationTarget,
+  ModelReply,
+  RunMemory,
+  WorkerContext,
+} from '../types/processing.types';
 import { extractJsonObject } from '../utilities/json-reply.utility';
 import { failedModelReply } from '../utilities/failed-model-reply.utility';
 import { recordProviderCost } from '../utilities/provider-cost.utility';
 import { meanAbsoluteDifference } from '../utilities/thumbnail-diff.utility';
+import { TranslationManager } from './translation.manager';
 
 /**
  * Vision notes (section 4). AUDIO_VISION samples a frame every 15 s and keeps it on a
@@ -39,11 +47,14 @@ import { meanAbsoluteDifference } from '../utilities/thumbnail-diff.utility';
  */
 @Injectable()
 export class VisionManager {
+  private readonly logger = new Logger(VisionManager.name);
+
   constructor(
     private readonly writer: FencedRunWriter,
     private readonly model: LiveModelClient,
     private readonly policy: LivePolicyService,
     private readonly events: RunEventEmitter,
+    private readonly translations: TranslationManager,
   ) {}
 
   async maybeSample(
@@ -141,6 +152,16 @@ export class VisionManager {
     });
     if (!row) return;
     memory.visualNotes = [...memory.visualNotes, { at, description }].slice(-VISUAL_NOTE_LIMIT);
+    // Translated before it is published, like every other card: without this an "On screen" card
+    // stayed on "Translating…" for a viewer of another language (2026-12-30).
+    await this.translate(context, {
+      id: row.id,
+      title: '',
+      body: description,
+      version: row.version,
+      startAt: at,
+      language: cardLanguage('', description, null),
+    });
     await this.events.emit([
       {
         type: LiveStreamEventType.CARD,
@@ -157,6 +178,16 @@ export class VisionManager {
         },
       },
     ]);
+  }
+
+  /** A failed translation never holds the card back. */
+  private async translate(context: WorkerContext, card: CardTranslationTarget): Promise<void> {
+    try {
+      await this.translations.translateCard(context, card, LiveStreamEventType.CARD);
+    } catch (error: unknown) {
+      if (error instanceof LeaseLostError) throw error;
+      this.logger.warn(`run ${context.lease.runId}: visual card translation failed`);
+    }
   }
 
   /** First frame of a segment through ffmpeg (bounded); null when there is no video. */

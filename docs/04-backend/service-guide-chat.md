@@ -1670,7 +1670,8 @@ A picked veo/grok-video model, or an AUTO video request, routes to `VIDEO_GEMINI
 See [ADR-151](../13-adr/adr-151-picked-model-smart-fallback.md) and the chat-service CLAUDE.md section:
 substitutes come from routing-service (`pickedModelSubstitutes`), at most two are tried after a provider
 failure only, the answer is labelled (`metadata.pickedModelFallback`), and an all-failed turn stores
-`PICKED_MODEL_FAILED` with three `suggestedModels`.
+`PICKED_MODEL_FAILED` with three `suggestedModels`. A `costlier` substitute is tried only when routing named no
+same-or-cheaper one (2026-12-30).
 
 ## Surface parity (2026-10-03)
 
@@ -2974,3 +2975,13 @@ them (`isVisibleTranscriptMessage`, applied once in `useVirtualizedMessages`, so
 panel and the Markdown export agree). A loaded page holding only hidden rows fetches the next one by itself, and a
 newest row that is hidden does not re-open the waiting state after a reload. Public shares publish only user and
 assistant rows, so they never carried tool rows.
+
+## Picker cost mark from the price (2026-12-30)
+
+`listModelAccess` shows routing's `priceBand` (the model's own published price), not the stored plan class; `allowed`
+and the send gate still read the class. A stand-in price shows no mark.
+
+## Deep research: one heading per sub-question (2026-12-30)
+
+A sub-question with many sources is still written in several passes ("X (continued)" internally);
+`joinContinuedSections` shows them as one section in the stored message, the stream and the final report.

@@ -173,6 +173,7 @@ async function visionJpeg(path: string): Promise<Buffer | null> {
     } as never,
     { active: async () => ({ version: 1, config: { visionModelChain: [] } }) } as never,
     { emit: async () => {} } as never,
+    { translateCard: async () => {} } as never,
   );
   await manager.maybeSample(context(LiveMode.AUDIO_VISION), createRunMemory(0), path, 100_000);
   return sent;

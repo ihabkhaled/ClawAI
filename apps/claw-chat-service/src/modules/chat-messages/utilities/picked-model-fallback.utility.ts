@@ -76,9 +76,17 @@ export function pickedModelCandidateChain(payload: MessageRoutedData): PickedMod
   // Every named substitute is a candidate; the loop tries at most
   // PICKED_MODEL_MAX_FALLBACKS of them (skipping a provider that already failed
   // as a whole), so the cap counts real attempts, not list positions.
-  const substitutes = (payload.pickedModelSubstitutes ?? [])
-    .filter((entry) => pairKey(entry.provider, entry.model) !== pickKey)
-    .map((entry) => ({ provider: entry.provider, model: entry.model, substitute: entry }));
+  const named = (payload.pickedModelSubstitutes ?? []).filter(
+    (entry) => pairKey(entry.provider, entry.model) !== pickKey,
+  );
+  // A costlier model answers on its own only when no same-or-cheaper one is named (ADR-151):
+  // otherwise it is offered as a button and the user decides.
+  const affordable = named.filter((entry) => !entry.costlier);
+  const substitutes = (affordable.length > 0 ? affordable : named).map((entry) => ({
+    provider: entry.provider,
+    model: entry.model,
+    substitute: entry,
+  }));
   return [{ provider: payload.selectedProvider, model: payload.selectedModel }, ...substitutes];
 }
 

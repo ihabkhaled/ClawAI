@@ -36,4 +36,22 @@ describe('model cost band shown in the picker', () => {
       ModelCostClass.ULTRA,
     );
   });
+
+  it('shows the mark from the price over the stored class, and none for a stand-in price', () => {
+    const bands = new Map([
+      [costClassKey('ANTHROPIC', 'claude-haiku-5-5'), ModelCostClass.CHEAP],
+      [costClassKey('OPENAI', 'stand-in'), null],
+    ]);
+    const haiku = shownCostClass(
+      'ANTHROPIC',
+      'claude-haiku-5-5',
+      ModelCostClass.ULTRA,
+      classes,
+      bands,
+    );
+    expect(haiku).toBe(ModelCostClass.CHEAP);
+    expect(shownCostClass('OPENAI', 'stand-in', ModelCostClass.ULTRA, classes, bands)).toBe(
+      undefined,
+    );
+  });
 });

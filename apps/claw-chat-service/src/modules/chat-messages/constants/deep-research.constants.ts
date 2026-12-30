@@ -201,3 +201,6 @@ export const DEEP_RESEARCH_FOCUS_MAX_CHARS = 300;
 
 // invariant(parse): a deliberately low characters-per-token guess (English is about 4 to 5), so the room check errs on refusing.
 export const CHARS_PER_TOKEN_ESTIMATE = 3;
+
+// invariant(wire): the writer adds it to a section's further passes; the joiner takes it off.
+export const DEEP_RESEARCH_CONTINUED_SUFFIX = ' (continued)';

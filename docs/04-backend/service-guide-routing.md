@@ -604,7 +604,17 @@ Image and file intent detection run on `generationRequestText()` from `@claw/sha
 
 For a `MANUAL_MODEL` chat decision `PickedModelSubstituteManager` adds `pickedModelSubstitutes` (up to 5) to
 `message.routed`: `rankPickedModelSubstitutes` over the AUTO eligible set (pool 200), same provider first, other
-providers next, pricier models last and marked `costlier`. Never throws; a failure means no substitutes.
+providers next, pricier models last and marked `costlier`. Never throws; a failure means no substitutes. An
+`OLLAMA` pick's class is read from the `OLLAMA_CLOUD` price list (2026-12-30; before, every Ollama pick looked unpriced
+and every substitute was called costlier).
+
+## The picker's cost mark (2026-12-30)
+
+`POST internal/router-models/costs/classes` answers `costClass` (what plan gates read) and `priceBand` (what the picker
+shows). `priceBand` comes from the row's own token rates (`costClassForRates`: under $1 Low, under $6 Mid, under $40
+High, else Top), keeps the stored class for per-unit media rows, and is null for an unpriced model or a stand-in
+(fallback) rate. So a row's stored class can differ from its mark; Admin, Model Prices edits the stored class, which
+still decides plan access.
 
 ## A model named in the prompt (2026-10-03)
 
@@ -1014,3 +1024,8 @@ as unknown, never given another model's price. Local models have no price. Price
 `POST /api/v1/internal/router-models/costs/snapshots` (service token) takes up to 300
 `{provider, model}` pairs and answers what `GET .../costs/:provider/:model` answers for each, in
 the same order. Each provider's price rows are read once per request (`ModelCostSnapshotsService`).
+
+## Completing an administrator's price row (seed v25, 2026-12-30)
+
+`MODEL_COST_ROW_FILLS_V25` adds only what a row is missing (cache-write rate, long-prompt tier) and only raises its
+class; see [the price change record](../changes/2026-12-30-gpt6-astra-row-completion.md).
