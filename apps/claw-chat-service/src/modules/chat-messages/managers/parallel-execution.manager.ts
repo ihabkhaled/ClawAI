@@ -1091,7 +1091,7 @@ export class ParallelExecutionManager {
     parallelGroupId: string,
     responses: ParallelModelResponse[],
   ): Promise<void> {
-    const storePromises = responses.map((response) =>
+    const storePromises = responses.map((response, laneIndex) =>
       this.chatMessagesRepository.create({
         threadId,
         role: 'ASSISTANT',
@@ -1102,10 +1102,11 @@ export class ParallelExecutionManager {
         outputTokens: response.outputTokens ?? undefined,
         latencyMs: response.latencyMs,
         usedFallback: false,
-        metadata: this.buildParallelMessageMetadata(
-          response,
-          parallelGroupId,
-        ) as Prisma.InputJsonValue,
+        metadata: {
+          ...this.buildParallelMessageMetadata(response, parallelGroupId),
+          // The pick order; the rows are written together, so their timestamps cannot keep it.
+          parallelLaneIndex: laneIndex,
+        } as Prisma.InputJsonValue,
       }),
     );
     const storedMessages = await Promise.all(storePromises);

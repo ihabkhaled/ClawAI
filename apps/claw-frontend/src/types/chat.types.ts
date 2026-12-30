@@ -396,6 +396,13 @@ export type StreamEvent = {
 // still parses. This is deliberately additive/open, not a full closed
 // tightening of StreamEvent itself — see the batch-8 handoff report for the
 // scope rationale.
+/** One lane's live words in the single chat bubble. */
+export type LaneLiveText = {
+  label: string;
+  content: string;
+  reasoning: string;
+};
+
 type StreamEventEnvelope = {
   eventId?: string;
   threadId: string;
@@ -488,6 +495,10 @@ export type ErrorStreamEvent = ProgressStreamEventFields & {
 export type ContentDeltaStreamEvent = StreamEventEnvelope & {
   type: StreamEventType.CONTENT_DELTA;
   delta?: string;
+  /** Set on a lane of a multi-model run; its words stay apart from the other lanes'. */
+  laneId?: string;
+  provider?: string;
+  model?: string;
   accumulatedChars?: number;
 };
 
@@ -510,6 +521,9 @@ export type AssistantSegmentStreamEvent = StreamEventEnvelope & {
 export type ReasoningDeltaStreamEvent = StreamEventEnvelope & {
   type: StreamEventType.REASONING_DELTA;
   reasoningDelta?: string;
+  laneId?: string;
+  provider?: string;
+  model?: string;
   reasoningVisibility?: AiReasoningVisibility;
   stage?: AiStreamStage;
   metrics?: StreamMetrics;

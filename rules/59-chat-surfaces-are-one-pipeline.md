@@ -59,3 +59,7 @@ context pack, while Compare used a bare textarea with no Enter-to-send. Every on
 Related: [rules/20](20-i18n-and-user-facing-messages.md) (a new control's text is 13 locales),
 [rules/40](40-chat-surface-layout-and-composer.md) (composer layout),
 [rules/42](42-attachment-understanding.md) (attachments), [rules/57](57-memory-and-context-pack-integrity.md) (packs and memory).
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/__tests__/orchestration-parity.spec.ts` - each surface uses the normal chat gateways.

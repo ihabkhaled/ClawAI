@@ -475,3 +475,9 @@ text, not `result.text`: the parser adds `-- N of M --` markers to it.
     `vision-helper-description-reuse.spec.ts`, `video-observation-memory.utility.spec.ts`,
     `attachment-dedupe.utility.spec.ts` and `context-assembly-attachment-awareness.spec.ts`; live:
     `scripts/qa/live-chat-image-follow-up.mjs`, `live-chat-video-follow-up.mjs`.
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/context-assembly-attachments.spec.ts` - attachments reach the model context.
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/utilities/__tests__/attachment-delivery.utility.spec.ts` - how an attachment is delivered.
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/utilities/__tests__/attachment-only-turn.utility.spec.ts` - a turn with a file and no words.

@@ -26,6 +26,10 @@ Opus 5.6 at high effort and stay few: 1 or 2 for code, 1 product, 1 business, 1 
 `max`. A run started on Opus stays on Opus when resumed, so hand its work to a new run.
 Why: a wave of many Opus runs used up the usage limit.
 
+**Owner order, 2026-12-30 (newer than the line above where they differ):** delegated runs work at high effort. Opus for
+hard tasks, Sonnet for normal ones, Haiku for very easy ones. A Fable-class model is used only when the owner orders it;
+the standing order is planning. `max` and `xhigh` stay forbidden.
+
 ## 1. Tier R for read-only work
 
 Every **read-only** delegated run: audit, read, search, gain context, map a code path, list callers, summarise docs or
@@ -55,7 +59,7 @@ behaviour, not progress. Say which step you are on in the brief and in the repor
 
 ## 4. Never
 
-- Never use tier X for a delegated run. A forked or inherited run uses the main model, so when the main session is tier X
+- Never use tier X for a delegated run unless the owner ordered that run or that kind of work (2026-12-30: planning). A forked or inherited run uses the main model, so when the main session is tier X
   start a fresh run with an explicit tier S or O model.
 - Never go above step 4 for a gate, and never raise effort unless this rule or the owner asks for it.
 - Never put a secret, credential or production password in a delegated prompt that a cheaper model does not need.
@@ -73,3 +77,7 @@ when a gate keeps failing for a reason no model change will fix.
 
 The brief names the model and why; the report back names the model that ran. One small or serial change: at most two runs at once; otherwise at least 4 to 5 runs stay busy, each owning separate files
 (owner, 2026-12-29, [rule 48 item 10](48-lint-and-test-only-what-changed.md)).
+
+## Enforcement
+
+- Mechanism: none automated. Review only. Which model a sub-agent runs on has no automated check.

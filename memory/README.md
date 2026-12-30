@@ -70,6 +70,9 @@ bug of 2026-05-10), keep that original date.
 - [Deployment Lessons](deployment-lessons.md)
 - [Observability Lessons](observability-lessons.md)
 - [Documentation Lessons](documentation-lessons.md)
+- [Owner working orders, December 2026](owner-working-orders-2026-12.md)
+- [Threads product decisions](2026-10-04-clawai-threads-product-decisions.md)
+- [Threads account deletion](2026-10-05-threads-account-deletion.md)
 
 ## Related
 

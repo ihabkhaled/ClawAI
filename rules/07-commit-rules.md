@@ -219,6 +219,8 @@ one place: [rules/24](24-generated-files-and-knowledge-freshness.md#generated-ar
   canonical policy file recommends bypassing a hook.
 - **Review checklist** — an unpushed commit stack is rejected: one commit, one push.
 
+- Mechanism: `tools/knowledge/verify.mjs` - fails when a policy file recommends a hook bypass.
+
 ## Definition of done
 
 - [ ] The message is a valid conventional commit.

@@ -1,7 +1,7 @@
 # Stream 10 — Capability Framework QA Evidence
 
 **Date**: 2026-05-01
-**Script**: [qa/test-stream-10-capability-framework.sh](../../qa/test-stream-10-capability-framework.sh)
+**Script**: qa/test-stream-10-capability-framework.sh (a local script; `qa/` is not committed)
 **Stack**: docker-compose.dev.yml — claw-agent-service:4015 + claw-audit-service:4007 + claw-pg-agent:5451 + claw-rabbitmq
 
 ## Result
@@ -10,25 +10,25 @@
 
 ## Coverage
 
-| Section | Cases | Result |
-|---|---:|---|
-| AUTH (admin login) | 1 | PASS |
-| Device pairing (magic-link) | 2 | PASS |
-| PROPOSE — AUTO_APPROVE (FS READ in Documents) | 1 | PASS |
-| PROPOSE — DENY (FS WRITE to /etc/passwd → matched `deny-fs-system-paths`, label=CRITICAL) | 1 | PASS |
-| PROPOSE — PENDING_APPROVAL (FS WRITE to /tmp, no policy match) | 1 | PASS |
-| Additional PENDING proposals (for reject/cancel paths) | 2 | PASS |
-| APPROVE transition (PENDING → APPROVED, reviewedBy populated) | 1 | PASS |
-| REJECT transition (PENDING → REJECTED with reason captured) | 1 | PASS |
-| CANCEL transition (PENDING → CANCELLED) | 1 | PASS |
-| Invalid transitions (double-approve, reject-after-approve → 409) | 2 | PASS |
-| GET-by-id (single fetch + 404 on unknown) | 2 | PASS |
-| LIST (pagination + status=DENIED filter) | 2 | PASS |
-| DTO validation (non-CUID deviceId → 400, invalid enum → 400) | 2 | PASS |
-| Auth (no JWT → 401) | 1 | PASS |
-| DB persistence (5 rows, 1 AUTO_APPROVED, 1 DENIED, 2 reviewedAt, 18 capability defaults seeded) | 5 | PASS |
-| RabbitMQ (12 capability event queues bound) | 1 | PASS |
-| Docker logs (0 UnhandledPromiseRejection / FATAL across agent + audit) | 2 | PASS |
+| Section                                                                                         | Cases | Result |
+| ----------------------------------------------------------------------------------------------- | ----: | ------ |
+| AUTH (admin login)                                                                              |     1 | PASS   |
+| Device pairing (magic-link)                                                                     |     2 | PASS   |
+| PROPOSE — AUTO_APPROVE (FS READ in Documents)                                                   |     1 | PASS   |
+| PROPOSE — DENY (FS WRITE to /etc/passwd → matched `deny-fs-system-paths`, label=CRITICAL)       |     1 | PASS   |
+| PROPOSE — PENDING_APPROVAL (FS WRITE to /tmp, no policy match)                                  |     1 | PASS   |
+| Additional PENDING proposals (for reject/cancel paths)                                          |     2 | PASS   |
+| APPROVE transition (PENDING → APPROVED, reviewedBy populated)                                   |     1 | PASS   |
+| REJECT transition (PENDING → REJECTED with reason captured)                                     |     1 | PASS   |
+| CANCEL transition (PENDING → CANCELLED)                                                         |     1 | PASS   |
+| Invalid transitions (double-approve, reject-after-approve → 409)                                |     2 | PASS   |
+| GET-by-id (single fetch + 404 on unknown)                                                       |     2 | PASS   |
+| LIST (pagination + status=DENIED filter)                                                        |     2 | PASS   |
+| DTO validation (non-CUID deviceId → 400, invalid enum → 400)                                    |     2 | PASS   |
+| Auth (no JWT → 401)                                                                             |     1 | PASS   |
+| DB persistence (5 rows, 1 AUTO_APPROVED, 1 DENIED, 2 reviewedAt, 18 capability defaults seeded) |     5 | PASS   |
+| RabbitMQ (12 capability event queues bound)                                                     |     1 | PASS   |
+| Docker logs (0 UnhandledPromiseRejection / FATAL across agent + audit)                          |     2 | PASS   |
 
 ## Bugs Found & Fixed During Live QA
 
@@ -76,7 +76,7 @@ $ docker exec claw-rabbitmq rabbitmqctl list_bindings | grep "claw.audit-service
 
 ## Files Touched in This QA Round
 
-- [qa/test-stream-10-capability-framework.sh](../../qa/test-stream-10-capability-framework.sh) — new (220 lines)
+- qa/test-stream-10-capability-framework.sh (a local script; `qa/` is not committed) — new (220 lines)
 - [apps/claw-agent-service/src/modules/agent/repositories/policy.repository.ts](../../apps/claw-agent-service/src/modules/agent/repositories/policy.repository.ts) — capability path no longer reads legacy null-class rows
 - [apps/claw-agent-service/src/modules/agent/services/capability-risk.service.ts](../../apps/claw-agent-service/src/modules/agent/services/capability-risk.service.ts) — `matchFirstPolicy` precedence fix
-- [apps/claw-agent-service/src/modules/agent/services/__tests__/capability-risk.service.spec.ts](../../apps/claw-agent-service/src/modules/agent/services/__tests__/capability-risk.service.spec.ts) — added AUTO_APPROVE-vs-ALLOW precedence regression
+- [apps/claw-agent-service/src/modules/agent/services/**tests**/capability-risk.service.spec.ts](../../apps/claw-agent-service/src/modules/agent/services/__tests__/capability-risk.service.spec.ts) — added AUTO_APPROVE-vs-ALLOW precedence regression

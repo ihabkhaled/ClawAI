@@ -13,7 +13,7 @@ waited for each other. One failed step also hid the checks that came after it in
 ## Decision
 
 1. **Oxlint is the linter.** (Amended 2026-12-17 by [ADR-310](adr-310-oxlint-is-the-only-linter.md): the ESLint configs, `parity.mjs` and the allow-list are gone; `tools/lint/rule-fixtures.mjs` replaces them.) The ESLint configs stayed in the tree as the reference, and
-   [`tools/lint/parity.mjs`](../../tools/lint/parity.mjs) compares the two. Reviewed differences are listed with a
+   `tools/lint/parity.mjs` (removed on 2026-12-17 with ESLint) compares the two. Reviewed differences are listed with a
    reason in `tools/lint/parity-allowlist.json`.
 2. **Test files share worker processes** in the suites that gained from it, with a setup that resets state between
    files. Nine small suites gained nothing and keep their own setup.

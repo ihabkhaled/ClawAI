@@ -113,6 +113,8 @@ export default function MarketingLayout({ children }): React.ReactElement {
   `content-registry.constants.ts` gets an explicit `AdEligibility` value; it
   is never left to default silently.
 
+- Mechanism: `apps/claw-frontend/src/app/__tests__/adsense-route-boundary.test.ts` - ads load on marketing routes only.
+
 ## Related skills
 
 - [`skills/publish-a-public-marketing-page.md`](../skills/publish-a-public-marketing-page.md)

@@ -146,6 +146,8 @@ The authoritative decisions are
   surfaces but never internal payment endpoints.
 - **Review checklist** — provider ambiguity and compensating-record behavior.
 
+- Mechanism: `tools/__tests__/payment-internal-routing.test.mjs` - internal payment routes are not public.
+
 ## Related skills
 
 - [reconcile-billing-state](../skills/reconcile-billing-state.md)

@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ChatMessage, LaneLiveText } from '@/types';
+import { appendLaneDelta, displayModelName } from '@/utilities/lane-live-text.utility';
+import { groupParallelMessages } from '@/utilities/parallel.utility';
+
+const event = (model: string): { laneId: string; provider: string; model: string } => ({
+  laneId: `g:P:${model}`,
+  provider: 'P',
+  model,
+});
+
+describe('live text of a multi-model run', () => {
+  it('keeps interleaved lanes apart, each under its own name, in the order they started', () => {
+    const lanes = new Map<string, LaneLiveText>();
+
+    appendLaneDelta(lanes, event('one'), 'content', 'Hello ');
+    appendLaneDelta(lanes, event('models/two'), 'content', 'Bonjour ');
+    appendLaneDelta(lanes, event('one'), 'content', 'there');
+    const text = appendLaneDelta(lanes, event('models/two'), 'content', 'toi');
+
+    expect(text).toBe('**P / one**\n\nHello there\n\n---\n\n**P / two**\n\nBonjour toi');
+  });
+
+  it('leaves a lane with no words yet out of that text', () => {
+    const lanes = new Map<string, LaneLiveText>();
+
+    appendLaneDelta(lanes, event('thinker'), 'reasoning', 'hmm');
+
+    expect(appendLaneDelta(lanes, event('talker'), 'content', 'hi')).toBe('**P / talker**\n\nhi');
+  });
+
+  it('shows a provider model path by its id', () => {
+    expect(displayModelName('models/gemini-3.5-flash')).toBe('gemini-3.5-flash');
+    expect(displayModelName('deepseek-v4.1-flash')).toBe('deepseek-v4.1-flash');
+  });
+});
+
+describe('compare card order', () => {
+  const row = (id: string, parallelLaneIndex?: number): ChatMessage =>
+    ({
+      id,
+      metadata: {
+        parallelExecution: true,
+        parallelGroupId: 'g',
+        ...(parallelLaneIndex === undefined ? {} : { parallelLaneIndex }),
+      },
+    }) as unknown as ChatMessage;
+
+  const orderOf = (rows: ChatMessage[]): string[] =>
+    groupParallelMessages(rows).flatMap((item) =>
+      item.kind === 'parallel' ? item.messages.map((message) => message.id) : [],
+    );
+
+  it('follows the order the models were picked, not the order the rows arrived', () => {
+    expect(orderOf([row('c', 2), row('a', 0), row('b', 1)])).toEqual(['a', 'b', 'c']);
+  });
+
+  it('leaves rows written before the lane index as they are', () => {
+    expect(orderOf([row('z'), row('y')])).toEqual(['z', 'y']);
+  });
+});

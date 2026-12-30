@@ -56,3 +56,8 @@ ran. The owner had to ask three times for the lanes that already existed in rule
 
 Related: [rules/04](04-testing-rules.md), [rules/22](22-testing-and-coverage.md),
 [docs/16-quality-engineering/](../docs/16-quality-engineering/), [context/testing-map.md](../context/testing-map.md).
+
+## Enforcement
+
+- Mechanism: `tools/qa/evidence.mjs` - validates a QA record.
+- Mechanism: `tools/__tests__/qa-evidence.test.mjs` - the validator's own cases.

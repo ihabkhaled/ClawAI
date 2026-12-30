@@ -54,3 +54,5 @@ What the numbers do not say: forums, blogs and local community platforms per cou
 Probe result for the 3,529 sites added or never probed (this PC, Egypt home connection; production can differ): READ_LIVE 3,035 (86%), READ_FEED 80, READ_API 60, METADATA_ONLY 268, BLOCKED 38, DEAD 48. All 48 DEAD names still resolve at two DNS services (timeouts from here), so none was switched off. Report: `scripts/qa/deep-research-catalog/reports/2026-12-18-probe-wave-countries.md`.
 
 Second vantage point (2026-12-18): the 48 DEAD, 38 BLOCKED and 892 doubtful rows were re-probed from the production host. 47 of the 48 DEAD answered there (the home connection had timed out), 427 of the 892 doubtful rows were readable and 384 refuse a bot but are alive; 9 domains were switched off (1 no DNS, 4 for sale, 2 hijacked, 2 parked), the rest stay enabled. 20 names SERVFAIL at both resolvers and stay doubtful.
+
+Review when: the source catalog changes or the site probe is run again.

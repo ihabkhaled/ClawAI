@@ -124,3 +124,5 @@ Same as standard, but the caller is another service using a **service token**
 against an `/internal/*` endpoint, over HTTPS verified against the local CA
 (`NODE_EXTRA_CA_CERTS`). Base URLs come from `*_SERVICE_URL` env vars. See
 [service-dependency-map.md](service-dependency-map.md).
+
+Review when: an nginx route, a service boundary or an internal call changes.

@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-30
 - Asked by: the owner
+- Owner approval of the Kimi to GLM move: 2026-12-30 ([REQ-ROUTE-003](../02-business-product/requirements-register.md))
 
 ## Context
 

@@ -92,6 +92,8 @@ try {
 - **Unit test** — every catch branch + the store-error path covered.
 - **Review checklist** — bounded retries/polling and terminal-error detection verified.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - no empty catch, no floating promise.
+
 ## Related skills
 
 - [04-debug-toolkit](../skills/04-debug-toolkit.md)

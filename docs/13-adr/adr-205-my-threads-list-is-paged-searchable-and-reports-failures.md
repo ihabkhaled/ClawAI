@@ -4,7 +4,7 @@
 
 **Date:** 2026-10-31
 
-Builds on [ADR-174](adr-174-threads-refuses-what-cannot-succeed-before-it-queues.md) (owner generation rules) and [ADR-201](adr-201-thread-progress-is-pushed-over-sse-with-polling-fallback.md). Rules: [rule 07](../../rules/07-backend-controllers-and-transport.md), [rule 11](../../rules/11-dtos-and-validation.md), [rule 18](../../rules/18-error-handling-and-reliability.md), [rule 52](../../rules/52-every-prisma-schema-ships-its-migrations.md).
+Builds on [ADR-174](adr-174-threads-refuses-what-cannot-succeed-before-it-queues.md) (owner generation rules) and [ADR-201](adr-201-thread-progress-is-pushed-over-sse-with-polling-fallback.md). Rules: [rule 07](../../rules/07-backend-controllers-and-transport.md), [rule 11](../../rules/11-dtos-and-validation.md), [rule 18](../../rules/18-error-handling-and-reliability.md), [rule 52](../../rules/52-every-schema-ships-a-migration.md).
 
 ## Context
 

@@ -83,7 +83,7 @@ src/app/
 
 ## 3. Authentication Guard
 
-### Middleware (`src/middleware.ts`)
+### Middleware (`src/proxy.ts`)
 
 The Next.js middleware provides a lightweight server-side check:
 

@@ -110,7 +110,7 @@ export type CreateConnectorDto = z.infer<typeof CreateConnectorSchema>;
 ### `ioredis`
 
 **Purpose**: Redis client for caching and pub/sub.  
-**Wrapper**: `src/common/utilities/redis.utility.ts` in services that use it  
+**Wrapper**: `src/infrastructure/redis/redis.service.ts` in services that use it  
 **Use cases**: Routing prompt cache (5-min TTL), session storage, rate limiting counters.
 
 ---

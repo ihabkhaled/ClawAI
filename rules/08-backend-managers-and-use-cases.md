@@ -56,6 +56,8 @@ so services stay ≤30-line coordinators and orchestration stays testable in iso
 - **Unit test** — every `catch` branch and the fire-and-forget error path covered.
 - **Review checklist** — orchestration boundary (manager vs service) confirmed.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - the manager file limits.
+
 ## Related skills
 
 - [08-event-bus-toolkit](../skills/08-event-bus-toolkit.md)

@@ -53,6 +53,72 @@ Two rules govern proving a change works, and they compose rather than overlap:
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | [`58-auth-route-rate-limits.md`](58-auth-route-rate-limits.md) | Per-route budgets on sign-in / sign-up (auth-service + agent-service), hashed keys, fail-open, nginx zone |
 
+## Rules not listed in the tables of this page
+
+| Rule                                                                                                               | Title                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [`01-planning-rules.md`](01-planning-rules.md)                                                                     | ClawAI — Planning Rules (Phase 0 + 0g)                                                |
+| [`01-task-intake-and-planning.md`](01-task-intake-and-planning.md)                                                 | 01 — Task Intake and Planning                                                         |
+| [`02-backend-rules.md`](02-backend-rules.md)                                                                       | ClawAI — Backend Architecture Rules                                                   |
+| [`02-monorepo-and-workspace-ownership.md`](02-monorepo-and-workspace-ownership.md)                                 | 02 — Monorepo and Workspace Ownership                                                 |
+| [`03-frontend-rules.md`](03-frontend-rules.md)                                                                     | ClawAI — Frontend Architecture Rules                                                  |
+| [`03-microservice-boundaries.md`](03-microservice-boundaries.md)                                                   | 03 — Microservice Boundaries                                                          |
+| [`04-nextjs-app-router.md`](04-nextjs-app-router.md)                                                               | 04 — Next.js App Router                                                               |
+| [`04-testing-rules.md`](04-testing-rules.md)                                                                       | ClawAI — Testing Rules (Mandatory)                                                    |
+| [`05-frontend-components-and-hooks.md`](05-frontend-components-and-hooks.md)                                       | 05 — Frontend Components and Hooks                                                    |
+| [`05-infra-rules.md`](05-infra-rules.md)                                                                           | ClawAI — Infrastructure Rules                                                         |
+| [`06-docs-rules.md`](06-docs-rules.md)                                                                             | ClawAI — Documentation Rules                                                          |
+| [`06-frontend-queries-and-cache.md`](06-frontend-queries-and-cache.md)                                             | 06 — Frontend Queries and Cache                                                       |
+| [`07-backend-controllers-and-transport.md`](07-backend-controllers-and-transport.md)                               | 07 — Backend Controllers and Transport                                                |
+| [`07-commit-rules.md`](07-commit-rules.md)                                                                         | ClawAI — Commit and PR Rules                                                          |
+| [`08-backend-managers-and-use-cases.md`](08-backend-managers-and-use-cases.md)                                     | 08 — Backend Managers and Use Cases                                                   |
+| [`08-security-rules.md`](08-security-rules.md)                                                                     | ClawAI — Security Rules                                                               |
+| [`09-backend-services.md`](09-backend-services.md)                                                                 | 09 — Backend Services                                                                 |
+| [`09-refactor-rules.md`](09-refactor-rules.md)                                                                     | ClawAI — Refactor Rules (Mandatory)                                                   |
+| [`10-repositories-and-persistence.md`](10-repositories-and-persistence.md)                                         | 10 — Repositories and Persistence                                                     |
+| [`11-dtos-and-validation.md`](11-dtos-and-validation.md)                                                           | 11 — DTOs and Validation                                                              |
+| [`12-types-enums-constants-and-declaration-ownership.md`](12-types-enums-constants-and-declaration-ownership.md)   | 12 — Types, Enums, Constants, and Declaration Ownership                               |
+| [`13-external-library-wrappers-and-adapters.md`](13-external-library-wrappers-and-adapters.md)                     | 13 — External Library Wrappers and Adapters                                           |
+| [`14-shared-packages.md`](14-shared-packages.md)                                                                   | 14 — Shared Packages                                                                  |
+| [`15-configuration-and-environment.md`](15-configuration-and-environment.md)                                       | 15 — Configuration and Environment                                                    |
+| [`16-authentication-and-authorization.md`](16-authentication-and-authorization.md)                                 | 16 — Authentication and Authorization                                                 |
+| [`17-rabbitmq-events-and-jobs.md`](17-rabbitmq-events-and-jobs.md)                                                 | 17 — RabbitMQ Events and Jobs                                                         |
+| [`18-error-handling-and-reliability.md`](18-error-handling-and-reliability.md)                                     | 18 — Error Handling and Reliability                                                   |
+| [`19-logging-observability-and-redaction.md`](19-logging-observability-and-redaction.md)                           | 19 — Logging, Observability, and Redaction                                            |
+| [`20-i18n-and-user-facing-messages.md`](20-i18n-and-user-facing-messages.md)                                       | 20 — i18n and User-Facing Messages                                                    |
+| [`21-security-and-secrets.md`](21-security-and-secrets.md)                                                         | 21 — Security and Secrets                                                             |
+| [`22-testing-and-coverage.md`](22-testing-and-coverage.md)                                                         | 22 — Testing and Coverage                                                             |
+| [`23-git-commits-hooks-and-release-gates.md`](23-git-commits-hooks-and-release-gates.md)                           | 23 — Git Commits, Hooks, and Release Gates                                            |
+| [`24-generated-files-and-knowledge-freshness.md`](24-generated-files-and-knowledge-freshness.md)                   | 24 — Generated Files and Knowledge Freshness                                          |
+| [`26-prompt-pack-intake-protocol.md`](26-prompt-pack-intake-protocol.md)                                           | Rule 26 — Prompt-pack and execution-prompt intake protocol                            |
+| [`27-engineering-mindsets.md`](27-engineering-mindsets.md)                                                         | Rule 27 — The ClawAI engineering mindsets                                             |
+| [`29-communication-style.md`](29-communication-style.md)                                                           | 29 — Communication style (MANDATORY)                                                  |
+| [`30-agent-self-regulation-and-loop-prevention.md`](30-agent-self-regulation-and-loop-prevention.md)               | 30 — Agent Self-Regulation and Loop Prevention                                        |
+| [`31-anti-gaming-and-semantic-compliance.md`](31-anti-gaming-and-semantic-compliance.md)                           | 31 — Anti-Gaming and Semantic Compliance                                              |
+| [`32-underthinking-and-reasoning-balance.md`](32-underthinking-and-reasoning-balance.md)                           | 32 — Underthinking and Reasoning Balance                                              |
+| [`33-knowledge-compounding-and-context-velocity.md`](33-knowledge-compounding-and-context-velocity.md)             | 33 — Knowledge Compounding and Context Velocity                                       |
+| [`34-gate-economy-and-machine-resources.md`](34-gate-economy-and-machine-resources.md)                             | 34 — Gate Economy and Machine Resource Discipline                                     |
+| [`35-super-administrator-and-privilege-boundaries.md`](35-super-administrator-and-privilege-boundaries.md)         | 35 — The Super Administrator and Privilege Boundaries                                 |
+| [`36-floating-ui-and-toast-clearance.md`](36-floating-ui-and-toast-clearance.md)                                   | 36 — Floating UI and Toast Clearance                                                  |
+| [`38-adsense-eligibility-and-low-value-content.md`](38-adsense-eligibility-and-low-value-content.md)               | 38 — AdSense Eligibility and Low-Value-Content Policy                                 |
+| [`39-worktree-branch-completion-pr-and-release-notes.md`](39-worktree-branch-completion-pr-and-release-notes.md)   | 39 — Worktree/Branch Completion: PR and Release Notes                                 |
+| [`40-chat-surface-layout-and-composer.md`](40-chat-surface-layout-and-composer.md)                                 | 40 — Chat Surface Layout and the Composer                                             |
+| [`41-web-evidence-truthfulness.md`](41-web-evidence-truthfulness.md)                                               | 41 — Web Evidence Truthfulness                                                        |
+| [`42-attachment-understanding.md`](42-attachment-understanding.md)                                                 | 42 — Attachment Understanding                                                         |
+| [`43-account-state-disclosure-and-transactional-email.md`](43-account-state-disclosure-and-transactional-email.md) | Rule 43 — Account-state disclosure, and transactional email                           |
+| [`45-display-currency-versus-settlement-currency.md`](45-display-currency-versus-settlement-currency.md)           | 45 — Display currency is never settlement currency                                    |
+| [`46-token-quota-enforcement-and-window-integrity.md`](46-token-quota-enforcement-and-window-integrity.md)         | 46 — Token quota enforcement and window integrity                                     |
+| [`47-client-bundle-weight-and-barrel-boundaries.md`](47-client-bundle-weight-and-barrel-boundaries.md)             | 47 — Client bundle weight and barrel boundaries                                       |
+| [`48-lint-and-test-only-what-changed.md`](48-lint-and-test-only-what-changed.md)                                   | 48 — Lint and test only what changed                                                  |
+| [`50-agentic-research-loop-and-narration.md`](50-agentic-research-loop-and-narration.md)                           | Rule 50 — The research loop: plan first, open what the user named, narrate everything |
+| [`51-router-candidates-and-model-window-fit.md`](51-router-candidates-and-model-window-fit.md)                     | Rule 51 — Router candidates come from admin exposure; every prompt fits its model     |
+| [`52-every-schema-ships-a-migration.md`](52-every-schema-ships-a-migration.md)                                     | Rule 52 — Every Prisma schema ships its migrations                                    |
+| [`53-coding-agent-release-rounds.md`](53-coding-agent-release-rounds.md)                                           | 53 — Every coding-agent release is proven by live rounds                              |
+| [`54-evidence-and-completion-honesty.md`](54-evidence-and-completion-honesty.md)                                   | 54 — A completion claim needs observable evidence                                     |
+| [`55-akinator-station-discipline.md`](55-akinator-station-discipline.md)                                           | 55 — Akinator station discipline                                                      |
+| [`56-model-reasoning-never-in-the-answer.md`](56-model-reasoning-never-in-the-answer.md)                           | 56 — A model's reasoning never reaches the answer                                     |
+| [`57-memory-and-context-pack-integrity.md`](57-memory-and-context-pack-integrity.md)                               | 57 — Memory and context packs are stored whole and retrieved by relevance             |
+
 ## Rule file format
 
 Every numbered file uses the same sections, in this order:

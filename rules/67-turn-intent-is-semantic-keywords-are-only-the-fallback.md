@@ -18,3 +18,7 @@ file is decided by the model intent classifier (`TurnIntentManager` in routing-s
 
 Mechanism: the routing-manager and chat-messages specs named in ADR-218 (MODEL intent blocks every keyword override; null intent
 keeps legacy behaviour).
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/services/__tests__/turn-intent-overrides.spec.ts` - a model intent beats the keyword paths.

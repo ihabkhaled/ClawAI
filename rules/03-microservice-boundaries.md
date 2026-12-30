@@ -53,6 +53,8 @@ await this.memoryClient.retrieve(userId, threadId);
   are the source of truth; `knowledge:verify` flags drift.
 - **Review checklist** — HTTP-vs-event choice is reviewed for coupling.
 
+- Mechanism: `tools/lint/architecture/rules/no-cross-service-internal-imports.mjs` - no import of another service's internals.
+
 ## Related skills
 
 - [08-event-bus-toolkit](../skills/08-event-bus-toolkit.md)

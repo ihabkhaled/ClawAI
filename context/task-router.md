@@ -100,3 +100,5 @@ And before release: `npm run release:preflight`.
   file, installer, nginx, CI, and shared-constants; a new service follows
   [skills/add-a-new-service.md](../skills/add-a-new-service.md) (incl. the production `.env`).
   ([environment-ownership-map.md](environment-ownership-map.md))
+
+Review when: a rule, skill, reviewer or task pack is added or renamed.

@@ -7,3 +7,7 @@
 - Never use `overflow-hidden` on a shell: focus and `scrollIntoView` can still scroll it. Use `overflow-clip`.
 - Wide content (tables, charts, toolbars) gets its own `overflow-x-auto` box and `min-w-0` parents; it never widens the column.
 - Prove it: `node apps/claw-frontend/scripts/responsive-audit/audit.cjs` (see `docs/05-frontend/responsive-audit.md`) fails a page when `scrollHeight > innerHeight` or `scrollWidth > clientWidth`.
+
+## Enforcement
+
+- Mechanism: `apps/claw-frontend/src/components/layout/__tests__/portal-shell.test.tsx` - the shell stays the containing block.

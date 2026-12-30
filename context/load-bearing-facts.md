@@ -1,5 +1,7 @@
 # Load-bearing facts that surprise people
 
+Review when: the code behind a listed fact changes.
+
 Short facts that cost an agent hours when missed. Each links to its canonical
 home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 

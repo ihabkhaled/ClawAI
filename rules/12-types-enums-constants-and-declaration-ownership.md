@@ -53,6 +53,8 @@ apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts
   function declarations and string-literal unions in logic files.
 - **TS config** — extracted enums/types resolve via path aliases.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - no inline declarations.
+
 ## Related skills
 
 - [09-refactor-toolkit](../skills/09-refactor-toolkit.md)

@@ -177,7 +177,7 @@ The application uses Next.js 16 App Router with route groups for layout separati
 (portal)/  -- Authenticated layout (sidebar, header, full application shell)
 ```
 
-**Middleware** (`src/middleware.ts`):
+**Middleware** (`src/proxy.ts`):
 
 - Checks for auth tokens on every request.
 - Redirects unauthenticated users to `/login`.

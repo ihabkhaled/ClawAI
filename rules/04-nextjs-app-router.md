@@ -53,6 +53,8 @@ export default function RoutingReplayPage(): React.ReactElement {
 - **TS config** — `npm run typecheck` (TypeScript 7) enforces the return type.
 - **Unit test** (Vitest) — loading/empty/error/success states asserted.
 
+- Mechanism: `apps/claw-frontend/.oxlintrc.json` - the frontend lint rules.
+
 ## Related skills
 
 - [03-feature-scaffold](../skills/03-feature-scaffold.md)

@@ -159,3 +159,9 @@ above the page) in the region where toasts stack, and the toast viewport itself.
   pure decision.
 - [`rules/03-frontend-rules.md`](03-frontend-rules.md) — TSX is render-only, so
   the measurement lives in a hook and the decision in a utility.
+
+## Enforcement
+
+- Mechanism: `apps/claw-frontend/src/utilities/__tests__/floating-obstacle-clearance.utility.test.ts` - clearance around floating controls.
+- Mechanism: `apps/claw-frontend/src/components/chat/__tests__/chat-surface-layout-contract.test.ts` - the chat layout contract.
+- Mechanism: `apps/claw-frontend/src/components/common/__tests__/floating-action-rail.test.ts` - the floating action rail.

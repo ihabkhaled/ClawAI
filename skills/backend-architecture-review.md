@@ -54,8 +54,8 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 **When NOT to use**
 
 - Frontend changes → use `./frontend-architecture-review.md`.
-- Prisma/migration-only changes → use `./database-review.md`.
-- Auth/RBAC/secrets focus → use `./security-review.md` and `./authorization-review.md`.
+- Prisma/migration-only changes → use `./07-database-toolkit.md` and `./add-migration.md`.
+- Auth/RBAC/secrets focus → use `./security-review.md`.
 
 **Read first**
 
@@ -91,7 +91,7 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 **Security considerations**
 
 - No secrets logged; encrypted fields stripped in repository mapping (defer detail to `./security-review.md`).
-- Ownership check must be in the service, never controller/repository (IDOR — see `./authorization-review.md`).
+- Ownership check must be in the service, never controller/repository (IDOR — see `./security-review.md`).
 
 **Failure modes**
 

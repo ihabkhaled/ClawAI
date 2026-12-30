@@ -62,3 +62,7 @@ Runbook: [`skills/run-coding-agent-release-rounds.md`](../skills/run-coding-agen
 
 Run `POST /connectors/:id/models/:modelKey/probe-tools` before calling a model unable to use tools. A passed probe with a failed round means
 our request has the wrong shape. Pick the models of a round from `/connectors/available-models`, never from the price list (ADR-129).
+
+## Enforcement
+
+- Mechanism: none automated. Review only. The release rounds live in the coding agent repository; nothing in this repository checks them.

@@ -53,3 +53,5 @@ working code around it. The surface to know up front:
 The pack does not outrank repository policy. Where they disagree, policy wins and
 the deviation is **stated in the plan** — never applied silently, never resolved in
 the pack's favour. See [ADR-055](../docs/13-adr/adr-055-canonical-ai-authority-hierarchy.md).
+
+Review when: rule 26 changes.

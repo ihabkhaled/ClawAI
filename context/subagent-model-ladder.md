@@ -8,6 +8,9 @@ Tiers: R = smallest fast model, S = strong everyday model, O = one step above S,
 - Read, audit, search, gain context, summarise: tier R, **Haiku 5.5** (`haiku`).
 - Write code, tests, migrations; QA by Playwright, manual, API, automation: **main model** (omit `model`) or `sonnet` / `opus`. Never Haiku.
 - Gates: Haiku 5.5 → Sonnet 5.6 → Sonnet 5.6 high effort → Opus 5.6 low/medium effort → ask the owner.
-- Never Fable-class models or `xhigh`/`max` effort as subagents. Unsure or confused: ask the owner
+- Owner, 2026-12-30: subagents run at high effort; Opus hard, Sonnet normal, Haiku very easy.
+- Fable-class only when the owner orders it (now: planning). Never `xhigh`/`max`. Unsure or confused: ask the owner
   (`<Model X> at <effort> failed on <gate>: <error>. Try <Model Y> at <effort Z>?`).
 - Model ids: Haiku 5.5 `claude-haiku-5-5`, Sonnet 5.6 `claude-sonnet-5-6`, Opus 5.6 `claude-opus-5-6`.
+
+Review when: rule 64 changes, or a model on the ladder is released or retired.

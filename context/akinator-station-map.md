@@ -29,3 +29,5 @@ Related: `rules/55-akinator-station-discipline.md` (the non-negotiable subset),
 `skills/apply-akinator-without-the-plugin.md` (the full runbook),
 `rules/33-knowledge-compounding-and-context-velocity.md` (why this exists),
 `rules/34-gate-economy-and-machine-resources.md` (station 12's gate rule).
+
+Review when: `skills/akinator` changes or a station's home folder moves.

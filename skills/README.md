@@ -157,3 +157,14 @@ navigation skills above:
 When you discover a technique, shortcut, or trigger term the resolver should
 rank on, add it to the relevant skill's `task_keywords` and body. Stale skills
 route agents wrong.
+
+## Skills not listed elsewhere on this page
+
+- [Add a platform-paid helper call](add-a-platform-paid-helper-call.md)
+- [Add a search provider from a template (admin path)](add-a-search-provider-from-a-template.md)
+- [Skill: Add a spreadsheet function to the evaluator](add-a-spreadsheet-function-to-the-evaluator.md)
+- [Skill: run the Deep research end-to-end lane on this PC](run-the-deep-research-e2e-lane.md)
+- [Skill: Run the file studio test stack](run-the-file-studio-stack.md)
+- [Skill: Sync a watchdog change to the standalone repository](sync-the-watchdog-to-the-standalone-repo.md)
+- [Akinator (in-repo skill)](akinator/SKILL.md)
+- [Announce our own work to the watchdog](announce-our-own-work.md)

@@ -117,6 +117,7 @@ export type {
   MessageQuoteRequest,
   QuotableSelection,
   QuoteDraftStore,
+  LaneLiveText,
 } from './chat.types';
 export type { ThreadPublicationType } from '@/constants/thread-publication.constants';
 export type { UseDailyTokenIndicatorResult } from './daily-token.types';

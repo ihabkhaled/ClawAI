@@ -159,6 +159,8 @@ const ceiling = await this.settings.get(FREE_TURN_CEILING_MICRO_USD);
   that is a switch in disguise.
 - **Architecture test** that no screen of a setting holds a bound (the page reads definitions from the server).
 
+- Mechanism: `tools/tunables/ratchet.mjs` - a new tunable constant fails.
+
 ## Related skills
 
 - [convert-a-constant-to-a-setting](../skills/convert-a-constant-to-a-setting.md) — the eight steps, and the order to convert.

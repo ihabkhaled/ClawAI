@@ -712,7 +712,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 ### REQ-AGENT-006
 
-- **Statement:** Web search is Automatic by default: the agent decides when to search.
+- **Statement:** The agent chooses by itself when a web search is needed; that is the default setting.
 - **Status:** current · **Priority:** high
 - **Source:** owner decision, 2026-12-29.
 - **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
@@ -728,7 +728,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 ### REQ-AGENT-008
 
-- **Statement:** Bypass permissions still asks before any paid media (images, audio, video). Plain files are made freely.
+- **Statement:** Media that costs money (pictures, sound, video) is confirmed first, even with permissions bypassed. Ordinary files need no question.
 - **Status:** current · **Priority:** high
 - **Source:** owner answer, 2026-12-30.
 - **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
@@ -736,7 +736,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 ### REQ-AGENT-009
 
-- **Statement:** Web search does not ask in Auto. Ask for Approval and Strict still ask. It covers the search operation only; fetching a page is unchanged.
+- **Statement:** In the Auto level a search runs unasked. The two careful levels still ask first. Only searching is meant here; reading a page behaves as before.
 - **Status:** current · **Priority:** high
 - **Source:** owner answer, 2026-12-30.
 - **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
@@ -744,7 +744,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 ### REQ-AGENT-010
 
-- **Statement:** Later writes ask only after the web was actually read, not because Automatic is selected.
+- **Statement:** Having the automatic setting on changes nothing by itself. Writes are confirmed once web text has really entered the conversation.
 - **Status:** current · **Priority:** high
 - **Source:** owner answer, 2026-12-30.
 - **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
@@ -752,7 +752,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 ### REQ-ROUTE-002
 
-- **Statement:** Speed is real: Fast picks quicker, cheaper models and Thorough stronger, slower ones. It never overrides a model the user picked.
+- **Statement:** The two speed choices must change the run: one favours quick low-cost models, the other slower capable ones. A hand-picked model stays.
 - **Status:** current · **Priority:** high
 - **Source:** owner decision, 2026-12-29.
 - **Current state:** built ([ADR-335](../13-adr/adr-335-speed-modes-rank-by-catalog-price-with-a-ceiling.md)).
@@ -788,6 +788,91 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 - **Status:** current · **Priority:** high
 - **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
 - **Current state:** built, off until an admin turns it on ([ADR-333](../13-adr/adr-333-an-alert-keeps-a-small-snapshot-of-the-log-lines-around-it.md)). Not proven on a running stack.
+- **History:** 2026-12-30 recorded.
+
+## Orders of 30 December 2026, later the same day (added 2026-12-30)
+
+State was read against `main` at `4270b16caf`. "Not built there" says nothing about work not yet committed.
+Spend and price figures are left out of this register on purpose.
+
+### REQ-AGENT-011
+
+- **Statement:** A run costs and thinks as little as possible unless the user raises it: the lowest effort level is the default. Higher levels (Medium, High, Ultra, Max) reach the model only when chosen, on every chat surface of the web app ([rule 59](../../rules/59-chat-surfaces-are-one-pipeline.md)) and in the coding agent.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-30.
+- **Current state:** not built at that commit: effort set only the run budget ([backlog](../14-risk-debt/coding-agent-harness-backlog-2026-12-30.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-012
+
+- **Statement:** The ClawAI coding agent must not stop early. The list read from the owner's recording: it never stops, Enter sends, the bypass panel, the microphone, screenshots, file previews, helpers, and it obeys all instruction files. The fixes are made through the ClawAI agent itself. The owner gave this the highest priority.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-30.
+- **Current state:** not verified in this pass; no item on the list is claimed fixed here.
+- **History:** 2026-12-30 recorded.
+
+### REQ-CHAT-007
+
+- **Statement:** Agent answers show while they are written: a temporary preview. Billing does not change, the preview is hidden once a tool call starts, and a security review comes before it is switched on.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-30.
+- **Current state:** not built at that commit: the answer arrives as one `model.delta` at the end ([backlog](../14-risk-debt/coding-agent-harness-backlog-2026-12-30.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-QUOTA-009
+
+- **Statement:** Fix the billing of Grok's hidden reasoning tokens and forgive what was missed in the past. One cheap paid call may prove it.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-30.
+- **Current state:** not verified in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-QUOTA-010
+
+- **Statement:** When a user presses Stop, the words that were shown are charged.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval, 2026-12-30.
+- **Current state:** related: [ADR-291](../13-adr/adr-291-a-stopped-or-timed-out-call-bills-only-what-the-provider-had.md). Which call path the approval was about is _Unknown - ask the owner and record the answer._
+- **History:** 2026-12-30 recorded.
+
+### REQ-ROUTE-003
+
+- **Statement:** Kimi users are moved to GLM.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval, 2026-12-30.
+- **Current state:** built ([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md), [change record](../changes/2026-12-30-ollama-january-retirements.md)). Not run live.
+- **History:** 2026-12-30 recorded.
+
+### REQ-CONNECT-006
+
+- **Statement:** Add the Brave search key and switch Brave on in production after tests. Spend little: mock first, test well.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval, 2026-12-30.
+- **Current state:** the Brave adapter constants exist in research-service. Whether the key is saved and Brave is on for the live site is _Unknown - ask the owner and record the answer._
+- **History:** 2026-12-30 recorded.
+
+### REQ-OPS-005
+
+- **Statement:** Paid proof calls stay inside the owner's spend cap, use cheap models and never Claude.
+- **Status:** current · **Priority:** critical
+- **Source:** owner order, 2026-12-30.
+- **Current state:** a working rule; no code enforces it.
+- **History:** 2026-12-30 recorded.
+
+### REQ-OPS-006
+
+- **Statement:** The newest deep research instructions from the owner are private and take precedence over older ones. Their content is not recorded here.
+- **Status:** current · **Priority:** critical
+- **Source:** owner order, 2026-12-30.
+- **Current state:** do not build from earlier deep research pricing or limit decisions, including ones recorded above, without asking the owner.
+- **History:** 2026-12-30 recorded.
+
+### REQ-DOCS-002
+
+- **Statement:** Promotional videos go out on two video platforms at fixed daytime and night slots, in order. The owner's own draft is left alone, and a better short video is planned after the features.
+- **Status:** current · **Priority:** medium
+- **Source:** owner decisions, 2026-12-30 (the last of three slot orders that day).
+- **Current state:** publishing is done outside this repository; whether every slot was scheduled is not verified here.
 - **History:** 2026-12-30 recorded.
 
 ## Dropped or parked by the owner: do not propose again

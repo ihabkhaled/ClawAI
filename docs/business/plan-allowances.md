@@ -450,7 +450,7 @@ page advertised fifteen times that per **day**. It is now a widening
 
 ### Existing installs
 
-Moved by `prisma/seeders/plan-payg-allowance.seeder.js`, **not** by a
+Moved by `prisma/seeders/plan-payg-allowance.seeder.cjs`, **not** by a
 `plan-catalog` version bump — trace `plan-catalog.seeder.js`'s `run()` on an
 install where v2 already ran and every plan takes the else-branch, so a v3 bump
 would apply the new allowances to **zero rows** and report success.

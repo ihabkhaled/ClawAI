@@ -81,3 +81,9 @@ of its JavaScript). The public side imports its own wrapper,
 | `/en`                   | 765.0 KB, 63 chunks | 367.3 KB, 44 chunks |
 | `/en/pricing`           | 759.1 KB, 61 chunks | 361.5 KB, 42 chunks |
 | video page              | 734.4 KB, 57 chunks | 329.2 KB, 36 chunks |
+
+## Enforcement
+
+- Mechanism: `apps/claw-frontend/src/utilities/__tests__/barrel-weight.test.ts` - barrel weight.
+- Mechanism: `apps/claw-frontend/src/lib/i18n/__tests__/i18n-client-barrel.test.ts` - the i18n client barrel.
+- Mechanism: `apps/claw-frontend/src/app/__tests__/marketing-portal-client-boundary.test.ts` - the marketing and portal client boundary.

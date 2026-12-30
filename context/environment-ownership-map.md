@@ -95,3 +95,5 @@ value fails the deploy preflight). The full ordered list:
 
 Regenerate the list any time: `.ai/manifests/environment-variables.json` is
 produced by `npm run knowledge:build`.
+
+Review when: an env var is added, removed or changes owner, or the installers or compose files change.

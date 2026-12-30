@@ -106,3 +106,9 @@ retrieval, internal routes) and `apps/claw-chat-service`
 cd apps/claw-memory-service && npx vitest run src/modules/memory/__tests__/memory-large-content.spec.ts src/modules/context-packs/__tests__/context-packs-for-chat.spec.ts src/modules/memory/__tests__/memory.service.spec.ts
 cd apps/claw-chat-service && npx vitest run src/modules/chat-messages/utilities/__tests__/relevant-chunks.utility.spec.ts src/modules/chat-messages/managers/__tests__/context-assembly-packs-for-chat.spec.ts src/modules/chat-messages/repositories/__tests__/cross-thread-branch-family.spec.ts
 ```
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/__tests__/context-assembly.manager.spec.ts` - what enters the context.
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/context-assembly-save-turn-note.spec.ts` - the note on a save turn.
+- Mechanism: `apps/claw-memory-service/src/modules/memory/__tests__/memory-sensitivity-floor.spec.ts` - the sensitivity floor.

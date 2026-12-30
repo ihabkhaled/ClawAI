@@ -73,6 +73,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('useChatStream with a multi-model run', () => {
+  it('never glues one lane onto another in the single bubble', () => {
+    const { result } = renderHook(() => useChatStream('t1', true));
+
+    send(
+      delta(1, 'alpha ', 'one'),
+      delta(2, 'beta ', 'two'),
+      delta(3, 'gamma', 'one'),
+      lifecycle(4, 'one'),
+    );
+
+    expect(result.current.streamLive.content).toBe(
+      '**P / one**\n\nalpha gamma\n\n---\n\n**P / two**\n\nbeta ',
+    );
+  });
+});
+
 describe('useChatStream with a replay gap', () => {
   it('takes the partial answer off screen and does not glue later text onto it', () => {
     const { result } = renderHook(() => useChatStream('t1', true));

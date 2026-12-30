@@ -75,3 +75,9 @@ GLM reasoning LONGER than 512 chars on a true stream is still visible in the
 live preview until the turn ends; the stored answer (what a reload shows) is
 clean. Raising the hold trades first-token latency for every answer on every
 provider — do not raise it without measuring both.
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/utilities/__tests__/reasoning-splitter.utility.spec.ts` - reasoning is split from the answer.
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/utilities/__tests__/buffered-reasoning.utility.spec.ts` - the same for a buffered reply.
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/__tests__/provider-stream-executor-reasoning.spec.ts` - the same for a stream.

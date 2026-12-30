@@ -208,3 +208,5 @@ workspace. Job by job:
 - Never `eslint-disable` / `@ts-ignore` / `any` / `as unknown as`.
 - Never substitute `nest build` for `run-ts7.mjs` + `tsc-alias`.
 - Never start the stack with raw `docker compose -f …` — use `scripts/claw.sh`.
+
+Review when: a command, gate, toolchain version or hook changes.

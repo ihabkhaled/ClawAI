@@ -65,7 +65,7 @@ of existing code.
    inside `ActionsModule`, it failed with `UnknownDependenciesException` for
    `GitHubWriteActionsHelper`. The workspace-service container was crashlooping
    on every startup. Fixed in
-   [`apps/claw-workspace-service/src/modules/actions/actions.module.ts`](apps/claw-workspace-service/src/modules/actions/actions.module.ts)
+   [`apps/claw-workspace-service/src/modules/actions/actions.module.ts`](../../apps/claw-workspace-service/src/modules/actions/actions.module.ts)
    by adding `GitHubWriteActionsHelper`, `GitLabWriteActionsHelper`, and
    `GmailAttachmentHelper` to the imports + providers list.
 2. **`qa/test-stream-11-webhook-receiver.sh`** — script default secret

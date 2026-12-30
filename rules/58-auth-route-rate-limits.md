@@ -135,3 +135,8 @@ MSYS_NO_PATHCONV=1 docker exec claw-redis redis-cli --scan --pattern 'auth:rl:*'
 # A correct login leaves no login:ip-email key and does not raise login:ip
 # A LAN peer spoofing X-Real-IP on :4001 is keyed on its own address
 ```
+
+## Enforcement
+
+- Mechanism: `apps/claw-auth-service/src/modules/auth/guards/__tests__/auth-rate-limit.guard.spec.ts` - the sign-in budgets.
+- Mechanism: `apps/claw-agent-service/src/modules/auth-rate-limit/__tests__/agent-auth-rate-limit.guard.spec.ts` - the agent sign-in budgets.

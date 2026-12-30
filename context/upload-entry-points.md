@@ -100,3 +100,5 @@ and no media byte is touched. The video itself is still row 21.
 Related: [rules/73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md) ·
 [rules/42](../rules/42-attachment-understanding.md) · [service catalog](service-catalog.md) ·
 [load-bearing facts](load-bearing-facts.md)
+
+Review when: a new path takes a user's bytes, or a scan site moves (rule 73).

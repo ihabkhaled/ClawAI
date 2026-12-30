@@ -88,6 +88,9 @@ QA evidence checklist (paste into the record): `route`, `registries`, `footer an
 - Follow-up (not built yet): a check that a new entry in the flagship list has a matching `PUBLISHED` registry slug and a
   footer path. Owner: the tooling owner of `tools/`.
 
+- Mechanism: `apps/claw-frontend/src/app/__tests__/sitemap-coverage.test.ts` - a public page is in the sitemap.
+- Mechanism: `apps/claw-frontend/src/app/__tests__/lighthouse-coverage.test.ts` - a public page is measured.
+
 ## Definition of done
 
 - [ ] The page is live locally in `en` and `ar`, linked from the footer, and in the sitemap and `llms.txt`.

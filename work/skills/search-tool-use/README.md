@@ -3,7 +3,7 @@
 Search, browse, fetch, scrape, clone, and answer grounded in evidence — with the router preserving the user-selected final model.
 
 - [router-final-model-preservation](router-final-model-preservation.md)
-- [fresh-information-intent](fresh-information-intent.md)
-- [grounding-package](grounding-package.md)
+- fresh-information-intent (not written yet)
+- grounding-package (not written yet)
 - [prompt-injection-defense](prompt-injection-defense.md)
-- [final-answer-synthesis](final-answer-synthesis.md)
+- final-answer-synthesis (not written yet)

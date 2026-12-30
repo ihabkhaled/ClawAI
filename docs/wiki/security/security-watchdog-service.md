@@ -18,7 +18,7 @@ certs and known vulnerabilities continuously; uses 3-5 AI models to try to safel
 suspicious event (reproduce it in an isolated sandbox) before ever alerting, to kill false alarms;
 alerts the admin by dashboard and email with an AI-written explanation; and can auto-act on a
 clear-cut case. The full owner brief and design Q&A live in
-`memory/project_security_watchdog_service_2026_12_05.md` (agent-memory, not a repo file).
+a private agent note that is not a file in this repository.
 
 ## What it is
 

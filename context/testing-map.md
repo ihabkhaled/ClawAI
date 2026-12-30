@@ -1,6 +1,6 @@
 # Testing Map
 
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5739<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5740<!-- /count --> test files** total),
 `services.json` (`testRunner`/`testFiles` per service).
 
 ## Runners
@@ -104,3 +104,5 @@ host due to rollup native-binary issues on newer Node — run inside Docker if s
 ## QA evidence protocol (2026-10-03)
 
 The testing lanes are not optional and are recorded: 15 lanes L01-L15, one record per batch in `docs/qa-evidence/`, validated by `tools/qa/evidence.mjs` and the CI job `qa-evidence`. Read [QA-WORKFLOW.md](../QA-WORKFLOW.md) first, then [rules/60](../rules/60-qa-evidence-is-mandatory-and-machine-checked.md) and [skills/run-the-qa-team.md](../skills/run-the-qa-team.md).
+
+Review when: a test runner, a QA lane or the coverage bar changes.

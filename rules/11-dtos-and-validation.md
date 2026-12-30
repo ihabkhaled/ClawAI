@@ -85,6 +85,8 @@ export type ParallelMessageDto = z.infer<typeof parallelMessageSchema>;
 - **Unit test** — DTO fuzz tests (valid + boundary + null/empty/overflow + invalid enum).
 - **TS config** — the exported inferred type keeps FE/BE in sync at typecheck.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - no inline type or schema declarations.
+
 ## Related skills
 
 - [05-qa-toolkit](../skills/05-qa-toolkit.md)

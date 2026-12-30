@@ -61,6 +61,8 @@ src/types/chat.types.ts                     # extracted types
   the shared/generated type is imported.
 - **Unit test** (Vitest) — hook behavior and component render states.
 
+- Mechanism: `apps/claw-frontend/.oxlintrc.json` - the frontend lint rules.
+
 ## Related skills
 
 - [03-feature-scaffold](../skills/03-feature-scaffold.md)

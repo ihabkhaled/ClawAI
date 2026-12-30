@@ -134,3 +134,7 @@ Related: [`rules/34-gate-economy-and-machine-resources.md`](34-gate-economy-and-
 15. **A test that passes on a re-run is flaky, not fixed.** Quarantine it per
     [`testing/flaky-test-policy.md`](../testing/flaky-test-policy.md). The hooks no
     longer re-run a failing suite against a second base, which used to hide exactly this.
+
+## Enforcement
+
+- Mechanism: none automated. Review only. Choosing the narrow scope and keeping sub-agents busy has no automated check.

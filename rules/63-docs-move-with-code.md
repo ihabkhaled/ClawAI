@@ -122,3 +122,7 @@ builds and security checks still judge the submitted tree.
 The Commit quality job in CI checks that declaration on every submitted non-merge
 commit. Its verdict feeds CI success even when the separate AI workflow is advisory.
 A failed installation cannot suppress this check.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/docs-checks.test.mjs` - the dead link, path, count and duplication checks.

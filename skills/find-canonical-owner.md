@@ -54,7 +54,7 @@ somewhere?" uncertainty case, not routine navigation (`navigate-codebase.md`).
 3. Check `.ai/manifests/prisma-models.json` / `mongoose-models.json` if it's a
    data shape — the model's owning service is authoritative.
 4. If two services independently define something similar, that is itself a
-   finding — flag it for `remove-duplicate-code.md`, don't silently pick one.
+   finding — flag it for `09-refactor-toolkit.md`, don't silently pick one.
 
 ## Tests-first plan
 

@@ -2992,3 +2992,9 @@ A request or stored chat that names a retired Ollama Cloud model is answered by 
 (ADR-338, `model-retirement.constants.ts`). The redirect reads the model fields of a request body, including repair and
 manual-selection fields. A tool result (`structured`) is passed as sent, because its receipt hashes it. Two Compare lanes
 are never turned into one model: the second keeps its old name and its lane reports the model as gone.
+
+## Live text and card order of a multi-model run
+
+Every lane streams on the thread's one channel with a `laneId`. The single chat bubble keeps each lane's words under its
+own model name (`lane-live-text.utility.ts`); it never appends one lane to another. Stored lane rows carry
+`metadata.parallelLaneIndex`, the pick order, because the rows are written together and their timestamps cannot keep it.

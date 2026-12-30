@@ -277,3 +277,5 @@ Answers that used a tool carry `metadata.vendorTools` and `outsideTextUsed: true
   same sources badge as our own research: `MessageBubble` (normal chat, labs, threads) and each `CompareResultCard` lane (Compare and
   in-thread Compare). One reader (`readVendorToolTranscript`), http and https links only. A Compare lane shows it once its stored
   message is attached to the lane result.
+
+Review when: a chat surface is added or its send pipeline changes (rule 59).

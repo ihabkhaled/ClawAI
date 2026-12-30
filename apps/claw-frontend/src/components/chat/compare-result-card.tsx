@@ -27,6 +27,7 @@ import {
   readImageRefusalMax,
   readRefusalAfterResult,
 } from '@/utilities/image-mask-refusal.utility';
+import { displayModelName } from '@/utilities/lane-live-text.utility';
 import { readLaneMediaGenerations } from '@/utilities/media-generation.utility';
 import { readLaneVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
 
@@ -73,7 +74,7 @@ export function CompareResultCard({
       <CardHeader className="shrink-0 pb-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{response.model}</p>
+            <p className="text-sm font-medium break-all">{displayModelName(response.model)}</p>
             <Badge variant="outline" className="mt-1 text-xs">
               {response.provider}
             </Badge>
@@ -204,7 +205,7 @@ export function CompareResultCard({
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
-              <span>{response.model}</span>
+              <span>{displayModelName(response.model)}</span>
               <Badge variant="outline" className="text-xs">
                 {response.provider}
               </Badge>

@@ -188,3 +188,6 @@ See `auth-email-copy-completeness.spec.ts`.
 | A shallow or broken translation                   | `auth-email-copy-completeness.spec.ts` (backend), `src/lib/i18n/__tests__/*` (frontend)                                                                                                           |
 | Escaping and RTL                                  | `auth-email-render.utility.spec.ts`                                                                                                                                                               |
 | A `t()` key that does not exist                   | `src/lib/i18n/__tests__/i18n-key-references.test.ts`                                                                                                                                              |
+
+- Mechanism: `apps/claw-auth-service/src/modules/auth/email/__tests__/auth-email-copy-completeness.spec.ts` - email copy exists in every language.
+- Mechanism: `apps/claw-auth-service/src/modules/auth/email/__tests__/auth-email-render.utility.spec.ts` - how an email is rendered.

@@ -51,7 +51,7 @@ validation_lane: 'git commit + git push — the hooks gate the change (rules/23 
 
 - `./resolve-task-context.md` — run `npm run knowledge:context -- --task="..."` to rank rules/skills.
 - `rules/09-refactor-rules.md` §R6 (cross-service dedup) and the extend-don't-parallelize mindset.
-- `./09-refactor-toolkit.md` (Step 2 adopt shared-utilities), `./remove-duplicate-code.md` (sibling).
+- `./09-refactor-toolkit.md` (Step 2 adopt shared-utilities).
 
 ## Repository discovery steps
 
@@ -70,7 +70,7 @@ validation_lane: 'git commit + git push — the hooks gate the change (rules/23 
 ## Implementation steps
 
 1. If it exists in a shared package → import it: `import { x } from '@claw/shared-utilities'`. Do not copy-paste.
-2. If it exists in exactly one sibling and you now need it in a second → this is a duplicate-in-the-making. Move it to `packages/shared-utilities` (functions), `shared-constants` (values), or `shared-types` (types), then import in both. See `./remove-duplicate-code.md`.
+2. If it exists in exactly one sibling and you now need it in a second → this is a duplicate-in-the-making. Move it to `packages/shared-utilities` (functions), `shared-constants` (values), or `shared-types` (types), then import in both. See `./09-refactor-toolkit.md`.
 3. If it exists nowhere and is domain-neutral → create it in the correct shared package, not in a service.
 4. If it is truly service-specific → create it in `apps/claw-<service>-service/src/common/utilities/<name>.utility.ts` with a dedicated test.
 5. Never introduce a second way to do what the codebase already does once.
