@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [The deployer refuses an image below the price floor](2026-12-30-deep-research-deploy-floor.md)                                                                             |
 | 2026-12-30 | [Deep research: a job paid up to an accepted limit](2026-12-30-deep-research-job-paid-to-a-limit.md)                                                                        |
 | 2026-12-30 | [The web can show a Deep research job's money](2026-12-30-deep-research-money-view.md)                                                                                      |
 | 2026-12-30 | [Deep research: copies, language outcomes, follow-up share](2026-12-30-deep-research-evidence-hygiene.md)                                                                   |

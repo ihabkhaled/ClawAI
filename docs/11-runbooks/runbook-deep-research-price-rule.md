@@ -14,7 +14,7 @@ uses the rule, and nothing can switch it on. Decision: [ADR-347](../13-adr/adr-3
 
 - Do not set `auth.deepResearchGrossMarginBps` while a rollback could reach an image without the key: that image lists an
   unknown stored row with its value.
-- Do not start a job of a rule above 1 until the deploy floor exists.
+- Do not start a job of a rule above 1 until a release with the deploy floor (ADR-346) is recorded in production.
 - Do not edit `pricePolicyVersion` or a `WALLET` row by hand.
 - Do not add a version to `DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES` or `DEEP_IMPLEMENTED_PRICE_POLICIES` without the code
   that prices it.

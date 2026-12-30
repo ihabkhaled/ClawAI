@@ -30,6 +30,6 @@ the rule is switched on.
 
 ## Left open
 
-The deploy floor, the quote and option picker, a cap for each option while the job runs, pauses and top-ups, the report writer's
+The quote and option picker, a cap for each option while the job runs, pauses and top-ups, the report writer's
 own money, the expiry of returned plan credit, and the switch itself. The admin page's refund figure does not see a
 report returned for too few answers.

@@ -71,13 +71,14 @@ sequenceDiagram
 ## Not built
 
 The quote and the option picker (no caller sends options yet), a spending cap for each option while a job runs, top-ups,
-funding grants for the report writer, the server side of the pause states, the expiry of returned plan credit, a deploy floor that refuses images older than the fences, and the writer of the cutover
+funding grants for the report writer, the server side of the pause states, the expiry of returned plan credit, and the writer of the cutover
 marker. research-service and auth-service still send the fee fields to customers; removing them is a later release.
 
 ## Consequences
 
 - No price, charge or refund of an existing job changes because of the storage, the pure rule or the fences.
-- Until the deploy floor exists, no job of a higher rule may be started: images older than the fences ignore the version.
+- Images older than the fences ignore the version; the deployer refuses them
+  ([ADR-346](adr-346-the-deployer-refuses-an-image-below-the-price-floor.md)).
 - The release that adds a version adds it to both lists, and also acts on cancels and deletes already recorded on such
   jobs, and returns their top-ups.
 

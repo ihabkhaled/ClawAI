@@ -540,6 +540,45 @@ every later change of the deployer: land it in a push of its own, before the
 release that needs it. A push that changes only `scripts/` moves the checkout
 and rebuilds nothing.
 
+### 2.5b The price floor: images that may never run again
+
+Deep research jobs carry the number of their price rule. An image from before the old-image guards does not look at it: it
+takes any waiting job and prices it the old way. The deployer therefore refuses such an image
+([ADR-346](13-adr/adr-346-the-deployer-refuses-an-image-below-the-price-floor.md)). **`CLAW_DEPLOY_ALLOW_ROLLBACK=1` does not
+skip any of it, and nothing else does.**
+
+It covers `auth-service`, `research-service`, `research-worker`, `research-browser` (same image as research) and
+`chat-service`. Each of their images declares what it can run:
+`LABEL claw.deep-research.price-rules="1"` in the Dockerfile.
+
+| Check              | When                                                     | Refused when                                                                                 |
+| ------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| The target commit  | before anything moves, every deployment, forward or back | it does not contain `PRICE_FLOOR_COMMIT`, a Dockerfile has no label, or a fence file is gone |
+| The rollback image | before the build                                         | the image has no label. The next candidate is taken, else the service has no rollback image  |
+| The running images | only when the target declares a rule above 1             | any container of those services, stopped ones too, runs an image without the label           |
+
+One exception, by itself: while the recorded release declares no label (the release that first ships it failed), the
+unlabelled images that ran before it are still rollback targets. No release with a newer rule can have run by then.
+
+So after the first labelled release is recorded, **the oldest commit production can go back to is that release**.
+
+| The deployer says                                         | What to do                                                                                                    |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `price floor: ... does not contain` or `has no ... label` | Fix forward. To undo one change, revert it in a new commit and release that                                   |
+| `price floor: ... would not fence a newer price rule`     | The commit removed a fence file. Put it back; a moved file moves in the script too                            |
+| `price floor: ... still run images without`               | Deploy the release before this one first, then this one                                                       |
+| `price floor: <image> ... is never rolled back to`        | Information. If the summary then says `NO PREVIOUS IMAGE`, fix forward or `docker stop` the broken containers |
+
+The deployer cannot stop a person who starts an image by hand (`docker tag`, `compose up`, the recovery commands above).
+Before doing that for one of these services, check the image; no output means **do not start it**:
+
+```bash
+docker image inspect --format '{{index .Config.Labels "claw.deep-research.price-rules"}}' claw-auth-service:claw-rollback
+```
+
+**Before a newer price rule is switched on**, run that on the running and the `:claw-rollback` image of `claw-auth-service`,
+`claw-research-service` and `claw-chat-service`, and see a rule list on all of them.
+
 ## 3. Deployment state
 
 ```
@@ -650,6 +689,8 @@ succeeds.
 ```bash
 CLAW_DEPLOY_ALLOW_ROLLBACK=1 bash scripts/deploy-prod.sh <older-sha>
 ```
+
+The older commit must be at or above the price floor (§2.5b).
 
 This does **not** reverse any Prisma migration — only forward-compatible
 schema changes can be safely rolled back at the application layer. When the

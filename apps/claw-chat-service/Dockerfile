@@ -87,6 +87,9 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/* \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
+# The deep research price rules this image can run. scripts/deploy-prod.sh never deploys or rolls back to an
+# image without it; tools/__tests__/deploy-prod-price-floor.test.mjs pins the value to the code.
+LABEL claw.deep-research.price-rules="1"
 WORKDIR /app
 RUN addgroup --system --gid 1001 nestjs
 RUN adduser --system --uid 1001 nestjs

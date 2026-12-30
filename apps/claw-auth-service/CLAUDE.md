@@ -1171,6 +1171,8 @@ Admit, settle and money read and write `WALLET`, its frozen terms and its line r
 - **This image runs price rule 1 only** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Ask `DeepResearchPricePolicyService` before any new code
   keeps money for a row, and before the row's state changes. Never check the rule on a RELEASE. A `WALLET` row never takes a slot.
 - A NULL `pricePolicyVersion` means the existing rules. Never treat it as a version.
+- A new rule number is also raised in `LABEL claw.deep-research.price-rules` of the Dockerfile, in the same change
+  ([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
 - `deep_research_admission_lines.used_cost_micro_usd` is internal: it never goes into a customer answer.
 - `plan-deep-research-access` fills the start switch only, and only where NULL. Never make it overwrite.
 - Report days per plan are settings (`deep-research-retention.settings.ts`), never seeder constants. A number on the plan

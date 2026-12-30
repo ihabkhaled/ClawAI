@@ -31,8 +31,8 @@ job of a higher rule.
 
 ## Rollback
 
-Going back to an image from this release on needs nothing. An older one does not look at the number, so no job of a higher
-rule may be started until the deploy floor exists: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+Going back to an image from this release on needs nothing. An older one does not look at the number; the deploy floor
+([record](2026-12-30-deep-research-deploy-floor.md)) refuses it: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
 
 ## Left open
 

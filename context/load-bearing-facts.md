@@ -174,6 +174,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   or given back; our own failure gives everything back** (2026-12-30, dark). research-service sends why the job ended and what each part
   did, auth-service computes every amount from terms frozen at the start
   ([guide](../docs/04-backend/service-guide-auth.md#update-2026-12-30---a-wallet-job-from-start-to-refund-dark)).
+- **The deployer refuses an image below the price floor, with no override** (2026-12-30). auth, research (API, worker,
+  browser) and chat images carry `LABEL claw.deep-research.price-rules`; a deploy or rollback to one without it is refused.
+  Adding a price rule means raising the label in the same change; moving a fence file means moving its path in
+  `scripts/deploy-prod.sh`. [2.5b](../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)
 - **Deep research is admitted by auth-service, and its dollar is charged at start, never held.** One place decides
   (`internal/deep-research/admit`, `settle`, `allowance/:userId`): administrator, plan, Free guards, the plan's monthly
   count, consent, credit. A job runs up to 24 hours but the credit sweeper reclaims any open hold after 15 minutes, so

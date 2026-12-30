@@ -1016,6 +1016,8 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - Under a rule above 1 the settlement is `settleDecisionOf`, never `settlementOf` alone, and research sends facts, never an amount.
   A new paid part of a job needs its own `lineKey`; a new way to end a job needs a row in `deep-job-money.spec.ts`.
   [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---ending-and-showing-a-job-with-an-accepted-limit).
+- A new rule number is also raised in `LABEL claw.deep-research.price-rules` of the Dockerfile, in the same change
+  ([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
 - Leave such a row byte-equal. Only the owner's cancel and delete and an account deletion are written on it.
 - A refused write-back is a 503, never a 4xx: chat-service marks the job done after a 4xx and the report is lost.
 - [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---a-job-of-a-price-rule-this-image-does-not-run).

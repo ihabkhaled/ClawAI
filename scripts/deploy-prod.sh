@@ -41,7 +41,8 @@
 #   CLAW_DEPLOY_LOCK_HEARTBEAT  seconds between "still waiting for the lock"
 #                               progress lines (default 15)
 #   CLAW_DEPLOY_ALLOW_ROLLBACK  1 = permit deploying a commit older than the one
-#                               currently deployed (emergency rollback)
+#                               currently deployed (emergency rollback). It
+#                               never skips the price floor.
 #   COMPOSE_PARALLEL_LIMIT      concurrent service image builds (default 1,
 #                               accepted range 1-4)
 #   CLAW_LOCAL_AI               true|false override for the local-AI profile;
@@ -102,6 +103,8 @@
 #   * `git clean`, `git reset --hard`, or anything else that removes the
 #     untracked host state this box owns (.env, certs/, .deploy/,
 #     infra/nginx/public-tls/*.conf)
+#   * deploy, or roll back to, an image that cannot fence deep research price
+#     rules (the price floor, see "Price floor" below). There is no override.
 #   * reverse a Prisma migration — the prod entrypoint runs `migrate deploy`
 #     forward only (scripts/docker-entrypoint.prod.sh). When the previous image
 #     cannot read rows a migration wrote, it says so and names the SQL a person
@@ -325,6 +328,21 @@ CLEANUP_OUT=""
 # before the first build until every service has been verified healthy.
 ROLLBACK_ARMED=0
 ROLLBACK_TAG="claw-rollback"
+
+# ─── Price floor ─────────────────────────────────────────────────────────────
+# An image from before the deep research fences takes any waiting job, whatever
+# price rule started it, and prices it the old way. So once this release is the
+# recorded one, the services below only ever run images that declare the
+# rules they implement (a LABEL in their Dockerfile), automatic and manual
+# rollback alike. CLAW_DEPLOY_ALLOW_ROLLBACK does not skip any of it.
+# invariant(protocol): the commit that added the fences; an older one has none.
+PRICE_FLOOR_COMMIT="2f6bcba3b394c147bc2157a867c4fbf9a8344712"
+PRICE_FLOOR_LABEL="claw.deep-research.price-rules"
+# invariant(protocol): every service that claims, writes or settles a deep research job, and every service that
+# shares an image with one (research-browser): a shared image has one rollback choice.
+PRICE_FLOOR_SERVICES="auth-service research-service research-worker research-browser chat-service"
+PRICE_FLOOR_STRICT=1
+PRICE_FLOOR_NEWER_RULE=0
 # The previous commit's compose file, written next to the real one so its
 # relative paths resolve the same way. Untracked, removed after the rollback.
 ROLLBACK_COMPOSE_REL="docker/.claw-rollback-compose.yml"
@@ -2041,31 +2059,138 @@ service_all_container_ids() {
   compose ps -a -q "$1" 2>/dev/null || true
 }
 
+# =============================================================================
+# Price floor
+# =============================================================================
+# "<Dockerfile> <file that holds the fence>" of a floor service, or nothing.
+price_floor_files() {
+  case " $PRICE_FLOOR_SERVICES " in *" $1 "*) ;; *) return 0 ;; esac
+  case "$1" in
+    auth-service)
+      printf '%s %s' apps/claw-auth-service/Dockerfile \
+        apps/claw-auth-service/src/modules/deep-research-allowance/constants/deep-research-price-policy.constants.ts
+      ;;
+    research-service | research-worker | research-browser)
+      printf '%s %s' apps/claw-research-service/Dockerfile \
+        apps/claw-research-service/src/modules/deep-research/constants/deep-price-policy.constants.ts
+      ;;
+    chat-service)
+      printf '%s %s' apps/claw-chat-service/Dockerfile \
+        apps/claw-chat-service/src/modules/chat-messages/utilities/deep-research-funding.utility.ts
+      ;;
+  esac
+}
+
+# The rules a Dockerfile declares as of one commit ("1" or "1,2"), or nothing.
+price_rules_of_commit() {
+  git show "$1:$2" 2>/dev/null |
+    sed -n "s/^LABEL ${PRICE_FLOOR_LABEL//./\\.}=\"\([0-9][0-9,]*\)\"[[:space:]]*\$/\1/p" |
+    tail -n 1 || true
+}
+
+# Refuses a target that cannot fence a newer price rule, before anything moves.
+# Ancestry alone is not enough: a commit that reverts the fences still descends
+# from them, so the label and the fence file are read from the target itself.
+assert_price_floor_target() {
+  local new_sha="$1" service files dockerfile fence rules rule
+  local refused="Nothing was built or restarted. CLAW_DEPLOY_ALLOW_ROLLBACK does not skip this (docs/PRODUCTION_DEPLOYMENT.md, 2.5b)."
+  PRICE_FLOOR_NEWER_RULE=0
+  for service in $PRICE_FLOOR_SERVICES; do
+    compose_defines_service "$COMPOSE_SNAPSHOT" "$service" || continue
+    files="$(price_floor_files "$service")"
+    dockerfile="${files%% *}"
+    fence="${files#* }"
+    git merge-base --is-ancestor "$PRICE_FLOOR_COMMIT" "$new_sha" 2>/dev/null ||
+      die "price floor: $new_sha does not contain $PRICE_FLOOR_COMMIT, so its images cannot fence a newer deep research price rule. $refused"
+    rules="$(price_rules_of_commit "$new_sha" "$dockerfile")"
+    [ -n "$rules" ] ||
+      die "price floor: $dockerfile of $new_sha has no $PRICE_FLOOR_LABEL label. $refused"
+    git cat-file -e "$new_sha:$fence" 2>/dev/null ||
+      die "price floor: $new_sha has no $fence, so $service would not fence a newer price rule. $refused"
+    for rule in ${rules//,/ }; do
+      [ "$rule" -le 1 ] || PRICE_FLOOR_NEWER_RULE=1
+    done
+  done
+}
+
+# Whether an image without the label may still be a rollback target. Only while
+# the recorded release declares none either: the deployment that first ships the
+# labels failed, so what runs is older than them, and no release that can start
+# a newer rule has ever been healthy (assert_price_floor_running refuses it).
+# An unknown previous release counts as labelled.
+set_price_floor_strictness() {
+  local old_sha="$1" service files
+  PRICE_FLOOR_STRICT=1
+  [ -n "$old_sha" ] || return 0
+  for service in $PRICE_FLOOR_SERVICES; do
+    files="$(price_floor_files "$service")"
+    [ -z "$(price_rules_of_commit "$old_sha" "${files%% *}")" ] || return 0
+  done
+  PRICE_FLOOR_STRICT=0
+}
+
+image_price_rules() {
+  docker image inspect --format "{{with .Config.Labels}}{{index . \"$PRICE_FLOOR_LABEL\"}}{{end}}" "$1" 2>/dev/null 200>&- || true
+}
+
+# A release that declares a rule above 1 is deployed only when every container
+# of those services, stopped ones too, already runs a labelled image: none of
+# them can then take a job of the new rule with the old prices. Unreadable
+# counts as unlabelled.
+assert_price_floor_running() {
+  local service cid ids image old=''
+  [ "$PRICE_FLOOR_NEWER_RULE" = "1" ] || return 0
+  for service in $PRICE_FLOOR_SERVICES; do
+    compose_defines_service "$COMPOSE_SNAPSHOT" "$service" || continue
+    ids="$(compose ps -a -q "$service")" ||
+      die "price floor: cannot list the containers of $service. Nothing was built or restarted."
+    for cid in $ids; do
+      image="$(docker inspect --format '{{.Image}}' "$cid" 2>/dev/null 200>&- || true)"
+      if [ -z "$image" ] || [ -z "$(image_price_rules "$image")" ]; then
+        old="$old $service"
+        break
+      fi
+    done
+  done
+  [ -z "$old" ] ||
+    die "price floor: this release can start a newer price rule, but these still run images without $PRICE_FLOOR_LABEL:$old. Nothing was built or restarted. Deploy a release that rebuilds them first (docs/PRODUCTION_DEPLOYMENT.md, 2.5b)."
+}
+
+# Whether an image exists and may be rolled back to. floor=1 for a floor service.
+usable_rollback_image() {
+  local floor="$1" image="$2"
+  [ -n "$image" ] && [ -n "$(image_id "$image")" ] || return 1
+  [ "$floor" = "1" ] && [ "$PRICE_FLOOR_STRICT" = "1" ] || return 0
+  [ -n "$(image_price_rules "$image")" ] && return 0
+  log "  price floor: $image has no $PRICE_FLOOR_LABEL label and is never rolled back to"
+  return 1
+}
+
 # Sets ROLLBACK_CHOICE to the image one image name goes back to, and tags it
 # <name>:claw-rollback so the build cannot leave it untagged and an image prune
 # cannot remove it. Best first: what runs healthy now; what an earlier
 # deployment kept (so an already broken service does not become the "previous
 # version"); what runs, healthy or not; what the name points at.
 choose_rollback_image() {
-  local ref="$1" healthy="$2" running="$3"
+  local ref="$1" healthy="$2" running="$3" floor="${4:-0}"
   local keep why=''
   keep="$(image_repository "$ref"):$ROLLBACK_TAG"
   ROLLBACK_CHOICE=''
-  if [ -n "$healthy" ] && [ -n "$(image_id "$healthy")" ]; then
+  if usable_rollback_image "$floor" "$healthy"; then
     ROLLBACK_CHOICE="$healthy"
     why="running and healthy"
-  elif [ -n "$(image_id "$keep")" ]; then
+  elif usable_rollback_image "$floor" "$(image_id "$keep")"; then
     ROLLBACK_CHOICE="$(image_id "$keep")"
     why="kept by an earlier deployment; nothing healthy runs now"
-  elif [ -n "$running" ] && [ -n "$(image_id "$running")" ]; then
+  elif usable_rollback_image "$floor" "$running"; then
     ROLLBACK_CHOICE="$running"
     why="running, but it was NOT healthy before this deployment"
-  elif [ -n "$(image_id "$ref")" ]; then
+  elif usable_rollback_image "$floor" "$(image_id "$ref")"; then
     ROLLBACK_CHOICE="$(image_id "$ref")"
     why="what $ref points at; no container runs it"
   fi
   if [ -z "$ROLLBACK_CHOICE" ]; then
-    log "  $ref: no previous image (first deployment of it)"
+    log "  $ref: no previous image to go back to"
     return 0
   fi
   if ! docker tag "$ROLLBACK_CHOICE" "$keep" >/dev/null 2>&1 200>&-; then
@@ -2082,7 +2207,7 @@ snapshot_rollback_images() {
   [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
   section "Remembering the running images, to put back if this deployment fails..."
 
-  local service ref cid image
+  local service ref cid image floor
   local -A healthy=() running=() chosen=()
   for service in "${PLAN_SERVICES[@]}"; do
     ref="$(service_image_ref "$IMAGES_FILE" "$service")"
@@ -2099,7 +2224,9 @@ snapshot_rollback_images() {
   for service in "${PLAN_SERVICES[@]}"; do
     ref="$(service_image_ref "$IMAGES_FILE" "$service")"
     if [ -z "${chosen[$ref]+seen}" ]; then
-      choose_rollback_image "$ref" "${healthy[$ref]:-}" "${running[$ref]:-}"
+      floor=0
+      [ -z "$(price_floor_files "$service")" ] || floor=1
+      choose_rollback_image "$ref" "${healthy[$ref]:-}" "${running[$ref]:-}" "$floor"
       chosen[$ref]="$ROLLBACK_CHOICE"
     fi
     ROLLBACK_IMAGE[$service]="${chosen[$ref]}"
@@ -3275,6 +3402,8 @@ main() {
     printf '        %s\n' "${PLAN_INFRA_MANUAL[@]}"
   fi
 
+  assert_price_floor_target "$new_sha"
+  set_price_floor_strictness "$old_sha"
   assert_required_production_config "$new_sha"
 
   # ─── Switch the tracked source to the exact target commit ──────────────────
@@ -3306,6 +3435,9 @@ main() {
   else
     unset COMPOSE_PROFILES
   fi
+
+  # Before anything is built or restarted.
+  assert_price_floor_running
 
   local svc
   if [ "${#PLAN_SERVICES[@]}" -eq 0 ] && [ "${#PLAN_IMAGE_SERVICES[@]}" -eq 0 ]; then

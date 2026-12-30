@@ -62,8 +62,10 @@ not claim, settle, hand over, sweep or end it, and the jobs behind it go on. So 
    always works.
 4. **Fix:** deploy the newer release again. Never edit the version by hand: the job would be priced under the wrong rule.
 
-An image from before the guards does not look at the number and would run the job. The deploy floor that refuses such an image
-is built with the release that turns the rule on; until then do not start jobs of a newer rule.
+An image from before the guards does not look at the number and would run the job. The deployer refuses such an image, on the
+automatic and the manual path ([price floor](../PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
+That also means this file's SQL is no longer needed through `deploy-prod.sh` once a labelled release is recorded: the deployer
+will not go back that far. It stays for a database restored or served by hand.
 
 ## Going back past the release that keeps money after a report is deleted
 

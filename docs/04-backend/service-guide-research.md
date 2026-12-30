@@ -1235,7 +1235,8 @@ Test: `deep-money-outlives-report.postgres.spec.ts` with `DEEP_PRICE_POLICY_PG_U
 
 `pricePolicyVersion` says which price rule a job follows; empty is the existing rules. This image runs version 1 only
 (`DEEP_IMPLEMENTED_PRICE_POLICIES`), and nothing writes a higher number yet. A job with a higher number was started by a newer
-image, and this one leaves it for that image.
+image, and this one leaves it for that image. An image too old to know this is kept out by the
+[deploy price floor](../PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again).
 
 | What this image does with it                                                        | Result                                                                                       |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

@@ -233,6 +233,21 @@ printf 'v1\n' >"$SRC/infra/clamav/clamd.conf"
 printf 'v1\n' >"$SRC/apps/claw-live-service/src/main.ts"
 printf 'v1\n' >"$SRC/apps/claw-file-service/src/main.ts"
 
+# The price floor (docs/PRODUCTION_DEPLOYMENT.md, 2.5b): the real compose file names the floor services, so the fixture
+# holds what a release of them must hold, and its floor commit is its own first one. The floor's own cases are in
+# deploy-prod-rollback-e2e.sh and deploy-prod-price-floor.test.mjs.
+for fence in \
+  auth-service:src/modules/deep-research-allowance/constants/deep-research-price-policy.constants.ts \
+  research-service:src/modules/deep-research/constants/deep-price-policy.constants.ts \
+  chat-service:src/modules/chat-messages/utilities/deep-research-funding.utility.ts; do
+  app="$SRC/apps/claw-${fence%%:*}"
+  mkdir -p "$app/$(dirname "${fence#*:}")"
+  printf '// fence\n' >"$app/${fence#*:}"
+  printf 'FROM scratch\nLABEL claw.deep-research.price-rules="1"\n' >"$app/Dockerfile"
+done
+git -C "$SRC" add -A >/dev/null
+git -C "$SRC" commit --quiet --no-verify -m "fences" >/dev/null
+sed -i "s/^PRICE_FLOOR_COMMIT=.*/PRICE_FLOOR_COMMIT=\"$(git -C "$SRC" rev-parse HEAD)\"/" "$SRC/scripts/deploy-prod.sh"
 git -C "$SRC" add -A >/dev/null
 git -C "$SRC" commit --quiet --no-verify -m "base" >/dev/null
 git -C "$SRC" remote add origin "$ORIGIN"

@@ -98,6 +98,8 @@ See `docs/03-architecture/universal-token-accounting.md` for the full picture.
 
 **No funding grant, no model call (2026-12-30).** `needsFundingGrant(evidence)` is true for a job of a price rule above 1. Any new code that
 reads a job's evidence and then calls a model must ask it first. Do not hand `research.deep_job.priced_sources_ready` to the normal writer.
+When chat can write a newer rule, raise `LABEL claw.deep-research.price-rules` in its Dockerfile in the same change
+([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
 
 ## Deep research on every surface (ADR-307)
 
