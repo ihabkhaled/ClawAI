@@ -15,9 +15,13 @@ import { noteEntrySchema, notesReplySchema } from '../schemas/deep-notes.schema'
 import type { ModelPrompt } from '../../validation/types/claim-model.types';
 import type { DeepNotePage, DeepNoteResult, DeepPlannerLimits } from '../types/deep-planner.types';
 
+/** Web text without invisible format characters (zero width, bidi, BOM), composed, so no word is split unseen. */
+export const visibleText = (text: string): string =>
+  text.replaceAll(/\p{Cf}/gu, '').normalize('NFC');
+
 /** A page that talks to a model is kept as a plain source and never shown to one. */
 export const pageAddressesAModel = (page: Pick<DeepNotePage, 'title' | 'snippet'>): boolean =>
-  addressesAModel(`${page.title ?? ''}\n${page.snippet}`);
+  addressesAModel(visibleText(`${page.title ?? ''}\n${page.snippet}`));
 
 /**
  * The pages worth a note, chosen by a free filter (no model): the words a page shares with the topic and the

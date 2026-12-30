@@ -2038,3 +2038,6 @@ A trial or default plan counts as Free for the queue cap (`research_jobs.open_ti
 citation number; a near copy stays citable and carries `sameOriginAs` (computed by code; chat-service writes the
 `Same origin as [n]` line, and that wording is removed from web text). A page that addresses a model is numbered after
 every other page, is counted once among identical ones, and never stands for a clean one.
+
+Before anything is checked or sent, a source's title, excerpt and note lose invisible format characters and are composed
+(NFC); the origin wording becomes `[removed]`, and text that addresses a model is dropped after that cleaning.

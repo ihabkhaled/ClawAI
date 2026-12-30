@@ -40,3 +40,5 @@ L03, L04, L05, L06, L08, L09, L10, L13, L15: owner or QA after the deploy.
 `sameOriginAs` replaces the mark inside web text; pages that address a model are deduplicated and ranked last.
 Run: research `vitest run src/modules/deep-research` 840 passed, 94 skipped; chat deep-research utilities and
 clients 283 passed; `tsc --noEmit` clean for both. Not run: a live report with the new field.
+Third review: invisible characters and nested wording; research `vitest run src/modules/deep-research` 877 passed,
+95 skipped; `tsc --noEmit` and oxlint clean.
