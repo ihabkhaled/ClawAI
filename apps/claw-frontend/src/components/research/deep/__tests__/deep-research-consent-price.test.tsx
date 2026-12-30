@@ -1,8 +1,15 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
+
+vi.mock('@/components/billing/portal-deep-research-price-rules', () => ({
+  PortalDeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
 
 const t = (key: string, params?: Record<string, string | number>): string =>
   `${key}${params === undefined ? '' : `|${String(params.price ?? '')}`}`;

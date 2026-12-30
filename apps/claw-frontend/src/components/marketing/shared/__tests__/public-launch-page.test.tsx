@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PublicLaunchPage } from '@/components/marketing/shared/public-launch-page';
 import { PublicLaunchPageSlug } from '@/enums/public-launch-page-slug.enum';
+import type { DeepResearchPublicRule } from '@/types/pricing-stage.types';
 
 vi.mock('@/components/adsense/marketing-ad-unit', () => ({
   MarketingAdUnit: ({ slot }: { slot: string | null }) => (
@@ -28,7 +29,7 @@ vi.mock('@/lib/i18n', () => ({
 
 const requestLocale: { value: string } = { value: 'en' };
 const stageNotice: { value: boolean } = { value: true };
-const researchRule: { value: { goodResultBps: number; fullPriceBps: number } | null } = {
+const researchRule: { value: DeepResearchPublicRule | null } = {
   value: null,
 };
 
@@ -259,7 +260,7 @@ describe('PublicLaunchPage', () => {
   it.each([PublicLaunchPageSlug.TERMS, PublicLaunchPageSlug.REFUND_CANCELLATION])(
     'states the Deep research cancel rule on %s once it is in force',
     async (slug) => {
-      researchRule.value = { goodResultBps: 3_000, fullPriceBps: 5_000 };
+      researchRule.value = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
 
       render(await PublicLaunchPage({ slug }));
 

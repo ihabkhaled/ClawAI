@@ -53,9 +53,7 @@ export async function DeepResearchTeaser({
         {content.title}
       </h2>
       <p className="text-muted-foreground mt-3">{content.teaserBody}</p>
-      {deepResearchRule === null ? null : (
-        <DeepResearchPriceRules rule={deepResearchRule} className="mt-4" />
-      )}
+      <DeepResearchPriceRules rule={deepResearchRule} className="mt-4" />
       {facts === null ? null : (
         <>
           <ul className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">

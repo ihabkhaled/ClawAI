@@ -1,6 +1,7 @@
 import { ArrowLeft, MessageSquare, Square } from 'lucide-react';
 import Link from 'next/link';
 
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
@@ -94,6 +95,9 @@ export function DeepResearchJobDetail({
             </Button>
           ) : null}
         </div>
+        {isCancellableDeepJob(job) && !job.cancelRequested ? (
+          <PortalDeepResearchPriceRules />
+        ) : null}
       </header>
       <Card data-testid="deep-detail-report">
         <CardHeader className="flex-row items-start justify-between gap-2">

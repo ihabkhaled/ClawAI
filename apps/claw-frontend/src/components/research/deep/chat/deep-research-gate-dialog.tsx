@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
 import { Button } from '@/components/ui/button';
 import {
@@ -95,6 +97,12 @@ export function DeepResearchGateDialog({
               </li>
             ))}
           </ul>
+        ) : null}
+        {canStart ? (
+          <>
+            <PortalPricingStageNotice />
+            <PortalDeepResearchPriceRules />
+          </>
         ) : null}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>

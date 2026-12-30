@@ -7,6 +7,7 @@ import { useDeepResearchBubble } from '@/hooks/research/use-deep-research-bubble
 import { useDeepResearchCancel } from '@/hooks/research/use-deep-research-cancel';
 import { useDeepResearchStop } from '@/hooks/research/use-deep-research-stop';
 import { useDeepResearchSummarize } from '@/hooks/research/use-deep-research-summarize';
+import type { DeepResearchPublicRule } from '@/types/pricing-stage.types';
 
 import { runningChatJob } from './deep-research-fixtures';
 
@@ -17,9 +18,7 @@ const repo = vi.hoisted(() => ({
   summarize: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
-const publicRule = vi.hoisted(
-  (): { value: { goodResultBps: number; fullPriceBps: number } | null } => ({ value: null }),
-);
+const publicRule = vi.hoisted((): { value: DeepResearchPublicRule | null } => ({ value: null }));
 vi.mock('@/hooks/billing/use-pricing-stage-notice', () => ({
   useDeepResearchPublicRule: () => publicRule.value,
 }));
@@ -74,7 +73,7 @@ describe('Deep research actions on the chat card', () => {
       }).result.current.body;
 
     const before = render();
-    publicRule.value = { goodResultBps: 3_000, fullPriceBps: 5_000 };
+    publicRule.value = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
     const after = render();
     publicRule.value = null;
 

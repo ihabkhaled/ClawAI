@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
 import { DeepResearchOptionList } from '@/components/research/deep/deep-research-option-list';
 import { Button } from '@/components/ui/button';
@@ -77,6 +79,8 @@ export function DeepResearchConsentDialog({
             onChange={(next) => setPicked({ start: startValue, value: next })}
           />
         )}
+        <PortalPricingStageNotice />
+        <PortalDeepResearchPriceRules />
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isStarting}>
             {t('common.cancel')}

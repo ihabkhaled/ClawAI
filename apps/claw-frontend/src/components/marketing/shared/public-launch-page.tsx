@@ -122,9 +122,7 @@ export async function PublicLaunchPage({
           </p>
 
           {stage?.notice === true ? <PricingStageNotice /> : null}
-          {stage?.deepResearchRule ? (
-            <DeepResearchPriceRules rule={stage.deepResearchRule} />
-          ) : null}
+          {stage === null ? null : <DeepResearchPriceRules rule={stage.deepResearchRule} />}
 
           {slug === PublicLaunchPageSlug.SECURITY_AND_PRIVACY ? (
             <MarketingSceneGallery locale={locale} page={MarketingScenePage.SECURITY_AND_PRIVACY} />

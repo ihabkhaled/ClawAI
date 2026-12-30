@@ -48,6 +48,12 @@ screens say none of them is final and any may rise or fall. It is a stage of the
 hides it everywhere with one setting. Details:
 [ADR-342](https://github.com/ihabkhaled/ClawAI/blob/main/docs/13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md).
 
+## Deep research cancel and refund rules
+
+Readable on the terms, refund policy, Deep research pages and the paid start screens. Today: a cancel after searching
+started does not undo the charge and is not compensated. After the price switch the pages add the percentages from the
+admin settings: success share, good-result share and full-price share.
+
 ## Integrity rules
 
 - [rules/28-billing-integrity-and-api-contracts.md](https://github.com/ihabkhaled/ClawAI/blob/main/rules/28-billing-integrity-and-api-contracts.md)

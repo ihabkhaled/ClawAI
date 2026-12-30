@@ -6,12 +6,14 @@ const BPS_WHOLE = 10_000;
 /**
  * The sentences that are true for these shares, in reading order. 10000 = the full price is never
  * charged for part of an option; 0 = any use in a finished report is paid in full. The good-result
- * line is left out when it says nothing (0) or repeats the full-price line.
+ * line is left out when it says nothing (0) or repeats the full-price line. The delivered line is
+ * about the whole report, so it is true for any share.
  */
 export function deepResearchRuleLines(rule: DeepResearchPublicRule): string[] {
   return [
     'billing.deepResearchRule.cancel',
     'billing.deepResearchRule.neverRan',
+    'billing.deepResearchRule.delivered',
     finishedLineKey(rule.fullPriceBps),
     ...(rule.goodResultBps > 0 && rule.goodResultBps !== rule.fullPriceBps
       ? ['billing.deepResearchRule.goodResult']

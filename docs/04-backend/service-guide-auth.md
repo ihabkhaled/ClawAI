@@ -1994,7 +1994,9 @@ The pricing page reads it server side and the Free user billing page from the br
 `GET /api/v1/credit/pricing-stage` is public and read only, with the usual rate limit. It answers `{ notice, deepResearchRule }`. `notice` is the
 value of `auth.billing.pricingStageNotice.enabled` (Bool, default on, Billing group, Live). Off hides the notice on every
 public and in-app surface within about a minute (the settings reader's cache). `deepResearchRule` is null until `deep_research.price_policy_cutover_at` exists (read from the database, not the
-cache), then `{ goodResultBps, fullPriceBps }` from the two option shares; an unreadable value also gives null.
+cache), then `{ goodResultBps, fullPriceBps, deliveredBps }` from the two option shares and
+`auth.deepResearchSuccessCoverageBps`; an unreadable value also gives null. Changing any of the three changes what
+every page says; a job already running keeps the numbers it froze at its start.
 The setting changes words only: no price,
 limit or entitlement. It reuses the `/api/v1/credit` nginx location. The web app shows the notice when the route cannot be
 read ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)). Deploy auth-service with or before

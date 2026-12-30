@@ -9,34 +9,42 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     locale: 'en',
     t: (key: string, params?: Record<string, string>) =>
-      `${key} ${params?.['fromPercent'] ?? ''} ${params?.['fullPercent'] ?? ''}`,
+      `${key} ${Object.values(params ?? {}).join(' ')}`,
   }),
 }));
 
-const rule = (goodResultBps: number, fullPriceBps: number) => ({ goodResultBps, fullPriceBps });
+const rule = (goodResultBps: number, fullPriceBps: number, deliveredBps = 3_000) => ({
+  goodResultBps,
+  fullPriceBps,
+  deliveredBps,
+});
 const last = (key: string): string => `billing.deepResearchRule.${key}`;
 
 describe('DeepResearchPriceRules', () => {
-  it('draws nothing while the rule is not in force', () => {
-    const { container } = render(<DeepResearchPriceRules rule={null} />);
+  it('says only what a cancel does today while the newer rule is not in force', () => {
+    render(<DeepResearchPriceRules rule={null} />);
 
-    expect(container).toBeEmptyDOMElement();
+    const box = screen.getByTestId('deep-research-price-rules');
+    expect(box).toHaveTextContent('billing.deepResearchRule.todayTitle');
+    expect(box).toHaveTextContent('billing.deepResearchRule.today');
+    expect(box).not.toHaveTextContent('billing.deepResearchRule.cancel');
+    expect(box.textContent).not.toMatch(/\d/);
   });
 
   it('fills the shares from the settings it was given', () => {
     const { rerender } = render(<DeepResearchPriceRules rule={rule(3_000, 5_000)} />);
-    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('30% 50%');
+    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('30% 50% 30%');
 
-    rerender(<DeepResearchPriceRules rule={rule(2_000, 8_000)} />);
-    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('20% 80%');
+    rerender(<DeepResearchPriceRules rule={rule(2_000, 8_000, 4_000)} />);
+    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('20% 80% 40%');
   });
 
   it.each([
-    [rule(3_000, 5_000), ['cancel', 'neverRan', 'upToFullPrice', 'goodResult']],
-    [rule(5_000, 5_000), ['cancel', 'neverRan', 'upToFullPrice']],
-    [rule(0, 10_000), ['cancel', 'neverRan', 'alwaysExact']],
-    [rule(3_000, 10_000), ['cancel', 'neverRan', 'alwaysExact', 'goodResult']],
-    [rule(0, 0), ['cancel', 'neverRan', 'alwaysFull']],
+    [rule(3_000, 5_000), ['cancel', 'neverRan', 'delivered', 'upToFullPrice', 'goodResult']],
+    [rule(5_000, 5_000), ['cancel', 'neverRan', 'delivered', 'upToFullPrice']],
+    [rule(0, 10_000), ['cancel', 'neverRan', 'delivered', 'alwaysExact']],
+    [rule(3_000, 10_000), ['cancel', 'neverRan', 'delivered', 'alwaysExact', 'goodResult']],
+    [rule(0, 0), ['cancel', 'neverRan', 'delivered', 'alwaysFull']],
   ])('says only what is true for %j', (shares, keys) => {
     expect(deepResearchRuleLines(shares)).toEqual(keys.map(last));
   });
@@ -52,6 +60,8 @@ describe('DeepResearchPriceRules', () => {
     for (const words of all) {
       expect(words.upToFullPrice.match(/\{fullPercent\}/g)).toHaveLength(2);
       expect(words.goodResult).toContain('{fromPercent}');
+      expect(words.delivered.match(/\{successPercent\}/g)).toHaveLength(2);
+      expect(words.today).not.toMatch(/\{/);
       expect(Object.values(words).join(' ')).not.toMatch(/\d/);
     }
   });

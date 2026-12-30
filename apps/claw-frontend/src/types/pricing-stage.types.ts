@@ -17,12 +17,16 @@ export type DeepResearchRuleTranslation = {
   alwaysExact: string;
   alwaysFull: string;
   goodResult: string;
+  delivered: string;
+  todayTitle: string;
+  today: string;
 };
 
-/** The two shares auth-service publishes once the price rule they belong to is in force. */
+/** The shares auth-service publishes once the price rule they belong to is in force. */
 export type DeepResearchPublicRule = {
   goodResultBps: number;
   fullPriceBps: number;
+  deliveredBps: number;
 };
 
 export type PricingStage = {

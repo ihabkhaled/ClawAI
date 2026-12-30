@@ -8,22 +8,27 @@ import type { DeepResearchPriceRulesProps } from '@/types/pricing-stage.types';
 import { deepResearchRuleLines, formatShare } from '@/utilities/deep-research-price-rule.utility';
 
 /**
- * What a Deep research job costs on cancel and per option. One key set for every page; the two
- * percentages come from the admin settings, never from the text. Draws nothing until the rule is in force.
+ * What a Deep research job costs on cancel, per report and per option. One key set for every page; the
+ * percentages come from the admin settings, never from the text. Until the newer price rule is in force
+ * it says only what a cancel does today: no number, no price and nothing that is not on sale.
  */
 export function DeepResearchPriceRules({
   rule,
   className,
-}: DeepResearchPriceRulesProps): ReactElement | null {
+}: DeepResearchPriceRulesProps): ReactElement {
   const { t, locale } = useTranslation();
-  if (rule === null) {
-    return null;
-  }
-  const title = t('billing.deepResearchRule.title');
-  const shares = {
-    fromPercent: formatShare(rule.goodResultBps, locale),
-    fullPercent: formatShare(rule.fullPriceBps, locale),
-  };
+  const title = t(
+    rule === null ? 'billing.deepResearchRule.todayTitle' : 'billing.deepResearchRule.title',
+  );
+  const shares =
+    rule === null
+      ? undefined
+      : {
+          fromPercent: formatShare(rule.goodResultBps, locale),
+          fullPercent: formatShare(rule.fullPriceBps, locale),
+          successPercent: formatShare(rule.deliveredBps, locale),
+        };
+  const lines = rule === null ? ['billing.deepResearchRule.today'] : deepResearchRuleLines(rule);
   return (
     <aside
       aria-label={title}
@@ -34,7 +39,7 @@ export function DeepResearchPriceRules({
       )}
     >
       <p className="text-foreground font-semibold">{title}</p>
-      {deepResearchRuleLines(rule).map((key) => (
+      {lines.map((key) => (
         <p key={key} className="mt-2">
           {t(key, shares)}
         </p>

@@ -14,18 +14,20 @@ describe('readPricingStage', () => {
     },
   );
 
-  it('reads the two shares', () => {
-    const rule = { goodResultBps: 3_000, fullPriceBps: 5_000 };
+  it('reads the shares', () => {
+    const rule = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
 
     expect(readPricingStage({ deepResearchRule: rule }).deepResearchRule).toEqual(rule);
   });
 
   it.each([
     { goodResultBps: 3_000 },
-    { goodResultBps: 9_000, fullPriceBps: 5_000 },
-    { goodResultBps: -1, fullPriceBps: 5_000 },
-    { goodResultBps: 3_000, fullPriceBps: 10_001 },
-    { goodResultBps: 3_000, fullPriceBps: '5000' },
+    { goodResultBps: 3_000, fullPriceBps: 5_000 },
+    { goodResultBps: 9_000, fullPriceBps: 5_000, deliveredBps: 3_000 },
+    { goodResultBps: -1, fullPriceBps: 5_000, deliveredBps: 3_000 },
+    { goodResultBps: 3_000, fullPriceBps: 10_001, deliveredBps: 3_000 },
+    { goodResultBps: 3_000, fullPriceBps: '5000', deliveredBps: 3_000 },
+    { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: -1 },
   ])('refuses %j', (rule) => {
     expect(readPricingStage({ deepResearchRule: rule }).deepResearchRule).toBeNull();
   });

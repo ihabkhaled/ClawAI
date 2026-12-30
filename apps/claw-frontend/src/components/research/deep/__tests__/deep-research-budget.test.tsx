@@ -14,6 +14,13 @@ import {
   optionsChoiceOf,
 } from '@/utilities/deep-research-budget.utility';
 
+vi.mock('@/components/billing/portal-deep-research-price-rules', () => ({
+  PortalDeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
+
 vi.mock('@/lib/i18n', async () =>
   (
     await import('@/components/research/deep/chat/__tests__/deep-chat-i18n.mock')

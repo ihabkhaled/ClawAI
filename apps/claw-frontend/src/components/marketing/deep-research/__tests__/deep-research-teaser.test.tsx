@@ -14,6 +14,10 @@ import type {
   DeepResearchTeaserProps,
 } from '@/types/deep-research-marketing.types';
 
+vi.mock('@/components/billing/deep-research-price-rules', () => ({
+  DeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+
 const state = vi.hoisted(() => ({ launched: true, facts: null as DeepResearchPlanFacts | null }));
 
 vi.mock('next/link', () => ({
@@ -79,6 +83,12 @@ describe('DeepResearchTeaser', () => {
       expect(screen.queryByText(/\$1\.00/u)).toBeNull();
     },
   );
+
+  it('states the cancel rule beside the band', async () => {
+    render(await renderTeaser({ locale: Locale.EN }));
+
+    expect(screen.getByTestId('deep-research-price-rules')).toBeInTheDocument();
+  });
 
   it('draws the live allowance line and price on the pricing page only', async () => {
     render(await renderTeaser({ locale: Locale.EN, showPlanLine: true }));

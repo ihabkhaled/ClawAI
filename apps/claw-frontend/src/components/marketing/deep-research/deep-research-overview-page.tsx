@@ -103,9 +103,7 @@ export async function DeepResearchOverviewPage(): Promise<React.ReactElement> {
           </p>
 
           {stage.notice ? <PricingStageNotice /> : null}
-          {stage.deepResearchRule === null ? null : (
-            <DeepResearchPriceRules rule={stage.deepResearchRule} />
-          )}
+          <DeepResearchPriceRules rule={stage.deepResearchRule} />
 
           <ComparisonSection id={ids.gets} title={content.getsTitle}>
             <p className="editorial-comparison__body">{content.getsIntro}</p>

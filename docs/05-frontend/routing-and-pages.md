@@ -356,10 +356,13 @@ set, `billing.pricingStage.*`, in 13 languages (`lib/i18n/locales/pricing-stage-
 | `/features/highlight-studio`, only beside the live plan numbers                                                     | the server page                                      |
 | `/plan`, `/billing`, `/billing/checkout`, the plan change and credit top-up dialogs, the Highlight plans comparison | `components/billing/portal-pricing-stage-notice.tsx` |
 
-`components/billing/deep-research-price-rules.tsx` says the Deep research cancel and option rule (keys
-`billing.deepResearchRule.*`), only once the answer carries `deepResearchRule`: `/terms`, `/refund-cancellation`,
-`/features/deep-research`, the Deep research teaser (home, pricing, features), the buy card and the cancel box. A page
-never writes its own percentage.
+`components/billing/deep-research-price-rules.tsx` says the Deep research cancel, report and option rules (keys
+`billing.deepResearchRule.*`): `/terms`, `/refund-cancellation`, `/features/deep-research`, the Deep research teaser
+(home, pricing, features), the buy card, the Deep research page, the paid start boxes (page and chat) and the job page
+while the job can be cancelled. While the answer carries no `deepResearchRule` it draws one sentence only, true today:
+a cancel after searching started does not undo the charge or the count, and is not compensated. Once it carries one, it
+states the percentages from the admin settings. A page never writes its own percentage. The chat cancel box keeps its
+own longer words until then. The notice is also on the Deep research page and the paid start boxes.
 
 A failed read shows the notice; in the app nothing is drawn until the answer arrives. A new page or screen that states a
 price or a plan limit draws it too ([rule 66](../../rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).

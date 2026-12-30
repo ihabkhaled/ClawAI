@@ -36,6 +36,7 @@ export class PricingStageService {
         : {
             goodResultBps: this.tunables.get(settings.deepResearchOptionRefundThresholdBps),
             fullPriceBps: this.tunables.get(settings.deepResearchOptionFullPriceBps),
+            deliveredBps: this.tunables.get(settings.deepResearchSuccessCoverageBps),
           };
     } catch {
       this.logger.warn('readDeepResearchRule: unreadable, the rule is left out');

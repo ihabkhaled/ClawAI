@@ -891,13 +891,16 @@ Spend and price figures are left out of this register on purpose.
 
 - **Statement:** Before paying for Deep research a person can read, in all 13 languages, that cancelling charges what was
   already used, that cancelling is not compensated and what was charged is never returned, and that a finished or partial
-  result above the full-price share is charged that option in full. The shares shown are the admin settings, so changing them changes every page with no code change.
+  result above the full-price share is charged that option in full, and that a finished report which delivered more than
+  the success share of its planned work is not refunded. The shares shown are the admin settings, so changing them
+  changes every page with no code change. Until the price switch the same places say only what is true today: a cancel
+  after searching started does not undo the charge or the count.
 - **Status:** current · **Priority:** high
 - **Source:** owner order, 2026-12-30.
-- **Current state:** built and silent until the price switch
-  ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)); the full-price share (seeded 50
-  percent) awaits the owner's confirmation.
-- **History:** 2026-12-30 recorded.
+- **Current state:** built; the percentages are silent until the price switch
+  ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)).
+- **History:** 2026-12-30 recorded. 2026-12-31: success share published, today's cancel sentence added, rules added to
+  the paid start boxes and the in-app Deep research screens.
 
 ## Dropped or parked by the owner: do not propose again
 

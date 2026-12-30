@@ -3,7 +3,13 @@ import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.se
 import { PricingStageService } from '../../services/pricing-stage.service';
 import { PricingStageController } from '../pricing-stage.controller';
 
-type Options = { on?: boolean; good?: number; full?: number; cutover?: unknown };
+type Options = {
+  on?: boolean;
+  good?: number;
+  full?: number;
+  delivered?: number;
+  cutover?: unknown;
+};
 
 function build(options: Options = {}): {
   controller: PricingStageController;
@@ -14,6 +20,7 @@ function build(options: Options = {}): {
     [settings.pricingStageNoticeEnabled.key, options.on ?? true],
     [settings.deepResearchOptionRefundThresholdBps.key, options.good ?? 3_000],
     [settings.deepResearchOptionFullPriceBps.key, options.full ?? 5_000],
+    [settings.deepResearchSuccessCoverageBps.key, options.delivered ?? 3_000],
   ]);
   const tunables = { get: vi.fn((definition: { key: string }) => values.get(definition.key)) };
   const find = vi.fn().mockResolvedValue(options.cutover ?? null);
@@ -36,12 +43,17 @@ describe('PricingStageController', () => {
     expect(find).toHaveBeenCalledWith('deep_research.price_policy_cutover_at');
   });
 
-  it('answers the two shares an administrator set, and nothing else about money', async () => {
-    const { controller } = build({ cutover: { value: '' }, good: 2_000, full: 8_000 });
+  it('answers the shares an administrator set, and nothing else about money', async () => {
+    const { controller } = build({
+      cutover: { value: '' },
+      good: 2_000,
+      full: 8_000,
+      delivered: 4_000,
+    });
 
     await expect(controller.read()).resolves.toStrictEqual({
       notice: true,
-      deepResearchRule: { goodResultBps: 2_000, fullPriceBps: 8_000 },
+      deepResearchRule: { goodResultBps: 2_000, fullPriceBps: 8_000, deliveredBps: 4_000 },
     });
   });
 

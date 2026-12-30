@@ -6,6 +6,10 @@ import { DEEP_RESEARCH_MARKETING_CONTENT_BY_LOCALE } from '@/constants/deep-rese
 import { Locale } from '@/enums/locale.enum';
 import type { DeepResearchPlanFacts } from '@/types/deep-research-marketing.types';
 
+vi.mock('@/components/billing/deep-research-price-rules', () => ({
+  DeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+
 const state = vi.hoisted(() => ({
   locale: 'en',
   launched: true,
@@ -91,6 +95,12 @@ describe('DeepResearchOverviewPage, launched', () => {
     state.stageNotice = false;
     render(await DeepResearchOverviewPage());
     expect(screen.queryByTestId('pricing-stage-notice')).toBeNull();
+  });
+
+  it('states the cancel rule also before the newer price rule is in force', async () => {
+    render(await DeepResearchOverviewPage());
+
+    expect(screen.getByTestId('deep-research-price-rules')).toBeInTheDocument();
   });
 
   it('marks the outline as an example and shows it in the visitor’s language', async () => {

@@ -5,6 +5,13 @@ import { DeepResearchGateDialog } from '@/components/research/deep/chat/deep-res
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import type { DeepResearchGateView } from '@/types/deep-research-chat.types';
 
+vi.mock('@/components/billing/portal-deep-research-price-rules', () => ({
+  PortalDeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
+
 vi.mock('@/lib/i18n', async () => (await import('./deep-chat-i18n.mock')).deepChatI18nModule());
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -28,6 +35,8 @@ describe('Deep research gate', () => {
       priceMicroUsd: 1_000_000,
     });
     expect(screen.getByText('This one costs $1.00 from your credit')).toBeTruthy();
+    expect(screen.getByTestId('deep-research-price-rules')).toBeTruthy();
+    expect(screen.getByTestId('pricing-stage-notice')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pay $1.00 and start' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
@@ -101,6 +110,7 @@ describe('Deep research gate', () => {
     expect(screen.getByRole('link', { name: 'Add credit' }).getAttribute('href')).toBe(
       '/plan?topup=open',
     );
+    expect(screen.queryByTestId('deep-research-price-rules')).toBeNull();
     expect(screen.queryByTestId('deep-research-gate-confirm')).toBeNull();
   });
 });

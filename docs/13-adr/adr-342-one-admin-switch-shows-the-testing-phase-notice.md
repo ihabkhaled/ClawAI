@@ -19,11 +19,16 @@ product also has a Free trial, so the words must not be read as that plan.
 4. A failed read shows the notice. Dropping "prices are not final" by accident is worse than showing it for a short
    outage after it was switched off.
 5. The notice adds no promise and removes none.
-6. The same answer carries the Deep research cancel and option rule as two shares, read live from
-   `auth.deepResearchOptionRefundThresholdBps` and `auth.deepResearchOptionFullPriceBps`. It is null until the setting
-   `deep_research.price_policy_cutover_at` exists, because the rule is not true before the price switch. One key set,
-   `billing.deepResearchRule.*`, with the percentages as placeholders. A failed read says no rule: never a guessed
-   number. The margin, vendor costs and the success line are never in the answer.
+6. The same answer carries the Deep research cancel, report and option rule as three shares, read live from
+   `auth.deepResearchOptionRefundThresholdBps`, `auth.deepResearchOptionFullPriceBps` and
+   `auth.deepResearchSuccessCoverageBps`. It is null until the setting `deep_research.price_policy_cutover_at` exists,
+   because the rule is not true before the price switch. One key set, `billing.deepResearchRule.*`, with the
+   percentages as placeholders. A failed read says no number: never a guessed one. The margin and vendor costs are
+   never in the answer.
+7. Revised 2026-12-31 (owner order: the cancel and refund rules are readable everywhere, "over 30% delivered results
+   means no refund"). The success share was first kept out of the answer; it is now published. While the answer has no
+   rule, the pages draw one sentence that is true under the older price rule too: a cancel after searching started does
+   not undo the charge or the count, and is not compensated.
 
 `auth.deepResearchPricePhase` (TRIAL or FINAL, not read yet) stays for the price rule's terms version. The notice here
 covers every price, not only Deep research, so it keeps its own switch.

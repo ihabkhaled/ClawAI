@@ -52,11 +52,11 @@ describe('the Buy Deep research card', () => {
     buyMock.mockReturnValue(state());
     ruleMock.mockReturnValue(null);
     const { rerender } = render(<DeepResearchBuyCard />);
-    expect(screen.queryByTestId('deep-research-price-rules')).toBeNull();
+    const before = screen.getByTestId('deep-research-price-rules').textContent;
 
-    ruleMock.mockReturnValue({ goodResultBps: 3_000, fullPriceBps: 5_000 });
+    ruleMock.mockReturnValue({ goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 });
     rerender(<DeepResearchBuyCard />);
-    expect(screen.getByTestId('deep-research-price-rules')).toBeTruthy();
+    expect(screen.getByTestId('deep-research-price-rules').textContent).not.toBe(before);
   });
 
   it('hands the picked budget to the Deep research page', () => {

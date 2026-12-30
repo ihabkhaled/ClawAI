@@ -9,11 +9,14 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 const isShare = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= BPS_MAX;
 
-/** Null for anything that is not two sound shares: a page never shows a guessed or old number. */
+/** Null for anything that is not three sound shares: a page never shows a guessed or old number. */
 function readRule(value: unknown): DeepResearchPublicRule | null {
-  const { goodResultBps, fullPriceBps } = asRecord(value);
-  return isShare(goodResultBps) && isShare(fullPriceBps) && goodResultBps <= fullPriceBps
-    ? { goodResultBps, fullPriceBps }
+  const { goodResultBps, fullPriceBps, deliveredBps } = asRecord(value);
+  return isShare(goodResultBps) &&
+    isShare(fullPriceBps) &&
+    isShare(deliveredBps) &&
+    goodResultBps <= fullPriceBps
+    ? { goodResultBps, fullPriceBps, deliveredBps }
     : null;
 }
 
