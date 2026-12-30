@@ -82,7 +82,10 @@ describe('chat settings registry', () => {
     ['deepResearchSummaryWords', 300],
     ['deepResearchEvidenceWindowPercent', 60],
     ['deepResearchSectionOutputTokens', 6000],
-    ['deepResearchSectionRetries', 1],
+    // Raised from 1: a release must not end a paid report (RESEARCH-BUGS).
+    ['deepResearchSectionRetries', 3],
+    ['deepResearchSectionRetryDelayMs', 30_000],
+    ['deepResearchDeliveryHoldMs', 600_000],
     ['deepResearchWarnSmallContextTokens', 32000],
     ['deepResearchWarnSmallOutputTokens', 4096],
     ['deepResearchEstimatedSections', 8],
@@ -223,7 +226,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(101);
+    expect(chatSettingsRegistry.definitions).toHaveLength(103);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -379,6 +382,7 @@ describe('chat settings registry', () => {
       'chat.archiveStateTimeoutMs',
       'chat.deepResearchBusyRetries',
       'chat.deepResearchBusyRetryDelayMs',
+      'chat.deepResearchDeliveryHoldMs',
       'chat.deepResearchDoneMarkerTtlMs',
       'chat.deepResearchEstimatedEvidenceTokens',
       'chat.deepResearchEstimatedSections',
@@ -391,6 +395,7 @@ describe('chat settings registry', () => {
       'chat.deepResearchReportWordsLarge',
       'chat.deepResearchSectionOutputTokens',
       'chat.deepResearchSectionRetries',
+      'chat.deepResearchSectionRetryDelayMs',
       'chat.deepResearchSpeedCacheMs',
       'chat.deepResearchSpeedSamples',
       'chat.deepResearchStartTimeoutMs',

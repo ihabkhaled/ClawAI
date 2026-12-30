@@ -2556,6 +2556,16 @@ A spoken word with a dot before two or more letters, or a dotted number group, i
 5. Regenerate on a finished report rewrites it from the same job (`DeepResearchChatService.rewrite`, ordinary token spend, old report restored on failure). Edit and resend starts a new job after the usual checks.
 6. Edge: `/api/v1/deep-research` goes to chat-service in both nginx configs.
 7. Deploy safety: the writer lock lasts about 2 minutes (`chat.deepResearchWriterLockTtlMs`) and a heartbeat renews it every third of that while a section is written; a writer that finds the lock gone stops without writing back. A BUSY answer is never acked as done: `DeepResearchReportConsumer` waits (`chat.deepResearchBusyRetryDelayMs`) and asks again up to `chat.deepResearchBusyRetries` times, then throws so the broker retry path keeps the event. A repeated event for a finished job is a no-op.
+   **Restarts and releases (2026-12-30).** (a) Each finished section is kept in Redis (`chat:deep-research:parts:<jobId>`,
+   for the done-marker lifetime) and the next writer goes on from it. (b) A replica that is stopping writes nothing final
+   and releases the lock. (c) The writer reports progress to research-service every third of the lock time; research-service
+   asks again when it falls silent. (d) The message is held for at most `chat.deepResearchDeliveryHoldMs` (10 minutes),
+   because the broker closes a consumer that holds one for 30 minutes. (e) A failed section waits
+   `chat.deepResearchSectionRetryDelayMs` (30 s, growing) between its `chat.deepResearchSectionRetries` (3) tries.
+   **Use in a new chat.** `POST /api/v1/deep-research/threads/:threadId/jobs/:jobId` (own thread and own job only,
+   repeat-safe) stores the job's question and report as the first turn (`DeepResearchThreadSeedService`), so
+   `DeepResearchFollowUpManager` gives every later turn the job's sources. It tells the model to answer from them first and
+   never to cite a memory or another chat as a source. No model is called and no daily message is counted.
 8. Start body: exactly the contract fields (the research schema is strict); the job key is `chat:<userMessageId>` and a retried send derives the same message ids from `clientRequestId`. A timeout on start says it could not confirm the start; pressing again never charges twice.
 9. Fallback continues, never rewrites: when the chosen model fails a section (after its retries) the fallback writer always keeps the finished sections (they own the sources they were written from) and re-splits only the sources they did not read, for the fallback's own window (a smaller window gives more, smaller sections, numbered after the finished ones), with the outline and a short context of the finished sections in its prompt. If the first section fails it writes everything. A failed call has no output and is not charged, so the charged calls equal the parts in the report. The message metadata names both models (`firstProvider`/`firstModel` and `provider`/`model`).
 

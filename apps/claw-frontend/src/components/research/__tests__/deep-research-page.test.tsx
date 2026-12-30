@@ -25,6 +25,7 @@ const repository = vi.hoisted(() => ({
   start: vi.fn(),
   cancel: vi.fn(),
   attachToChat: vi.fn(),
+  useInThread: vi.fn(),
 }));
 const createThread = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
@@ -186,6 +187,24 @@ describe('deep research page', () => {
     ) as HTMLInputElement;
     expect(field.placeholder).toBe('60');
     expect(field.max).toBe('120');
+  });
+
+  it('announces the typed number of searches and that a spending limit can stop it (30 Dec)', async () => {
+    const caps = { maxQueries: 600, maxPages: 40, maxMinutes: 30 };
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      caps,
+      startCaps: { ...caps, maxQueries: 150 },
+    });
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-start-submit');
+    fireEvent.change(
+      screen.getByLabelText(deepResearchEn.form.maxQueries.replace('{max}', '600')),
+      { target: { value: '400' } },
+    );
+    expect(screen.getByText(/up to 400 searches/)).toBeTruthy();
+    expect(screen.queryByText(/up to 150 searches/)).toBeNull();
+    expect(screen.getByTestId('deep-spend-stop').textContent).toBe(deepResearchEn.cost.spendStop);
   });
 
   it('chooses the report model with the chat picker, never a text box, and sends the focus', async () => {

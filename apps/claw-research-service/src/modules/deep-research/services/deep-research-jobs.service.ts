@@ -19,6 +19,7 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -33,9 +34,17 @@ import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.util
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
 import { FINISHED_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
+import { wordCountOf } from '../utilities/deep-evidence.utility';
+import { fallbackReportOf, needsFallbackReport } from '../utilities/deep-fallback-report.utility';
+import { readDeepPlannerLimits } from '../utilities/deep-planner-limits.utility';
 import { isActiveStatus, queuePositionOf, toJobView } from '../utilities/deep-job-view.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
-import type { DeepJobDetail, DeepJobListResult, DeepJobView } from '../types/deep-research.types';
+import type {
+  DeepJobDetail,
+  DeepJobListResult,
+  DeepJobReportView,
+  DeepJobView,
+} from '../types/deep-research.types';
 
 /** An owner's jobs: list, read, cancel and use the result in a chat. Another user's job is a 404. */
 @Injectable()
@@ -51,6 +60,8 @@ export class DeepResearchJobsService {
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
     @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
     @Optional() private readonly reader?: CachedSettingsReader,
+    // Absent: an ended job without a report shows none, only its sources.
+    @Optional() private readonly fallbackSources?: ResearchJobEvidenceRepository,
   ) {}
 
   private freeWaitMinutes(): number {
@@ -104,10 +115,24 @@ export class DeepResearchJobsService {
       ...toJobView(job, now, position, readDeepDiscoveryTunables(this.reader)),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
-      reportMarkdown: job.reportMarkdown,
-      reportWordCount: job.reportWordCount,
+      ...(await this.reportOf(job)),
       sources: sources.map(toSourceView),
     };
+  }
+
+  /** The stored report; for an ended job with sources and none, the source-list report built from its rows. */
+  private async reportOf(job: ResearchJob): Promise<DeepJobReportView> {
+    const fallback =
+      needsFallbackReport(job) && this.fallbackSources !== undefined
+        ? fallbackReportOf(
+            job,
+            await this.fallbackSources.sourcesForEvidence(job.id),
+            readDeepPlannerLimits(this.reader).evidenceMaxSources,
+          )
+        : null;
+    return fallback === null
+      ? { reportMarkdown: job.reportMarkdown, reportWordCount: job.reportWordCount }
+      : { reportMarkdown: fallback, reportWordCount: wordCountOf(fallback) };
   }
 
   /**

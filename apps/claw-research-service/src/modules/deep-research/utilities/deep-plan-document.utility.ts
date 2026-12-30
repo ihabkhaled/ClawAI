@@ -36,6 +36,7 @@ const documentShape = z.object({
       publishAttempts: z.number().int().min(0),
       lastPublishAttemptAt: z.string().nullable(),
       publishedAt: z.string().nullable(),
+      lastProgressAt: z.string().nullable().optional(),
     })
     .nullable(),
 });

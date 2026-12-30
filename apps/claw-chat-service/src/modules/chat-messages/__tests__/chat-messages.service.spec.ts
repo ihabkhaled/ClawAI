@@ -92,6 +92,8 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
   deleteAfterMessage: vi.fn().mockResolvedValue(0),
   findToolRowsByThreadId: vi.fn().mockResolvedValue([]),
   replaceContent: vi.fn().mockResolvedValue(undefined),
+  findResearchMessage: vi.fn(),
+  createResearchSeed: vi.fn(),
 });
 
 const mockThreadsRepository = (): Partial<Record<keyof ChatThreadsRepository, Mock>> => ({

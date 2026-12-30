@@ -566,3 +566,9 @@ export type DeepJobListRow = { id: string; total: bigint };
 
 /** A page of the caller's jobs and how many match in all. */
 export type DeepJobListPage = { rows: ResearchJob[]; total: number };
+
+/** The report a job view shows: the stored one, or the source list built at read time. */
+export interface DeepJobReportView {
+  reportMarkdown: string | null;
+  reportWordCount: number | null;
+}

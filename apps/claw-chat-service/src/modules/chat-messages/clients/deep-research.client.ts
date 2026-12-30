@@ -19,6 +19,7 @@ import {
   DEEP_RESEARCH_MAX_EVIDENCE_SOURCES,
   DEEP_RESEARCH_MAX_EXCERPT_CHARS,
   DEEP_RESEARCH_MAX_NOTE_CHARS,
+  DEEP_RESEARCH_MAX_REPORT_CHARS,
   DEEP_RESEARCH_MAX_SUBQUESTIONS,
   DEEP_RESEARCH_MAX_TOPIC_CHARS,
 } from '../constants/deep-research.constants';
@@ -76,6 +77,7 @@ const evidenceSchema = z.object({
     .default(null),
   threadId: z.string().max(255).nullable().default(null),
   assistantMessageId: z.string().max(255).nullable().default(null),
+  reportMarkdown: text(DEEP_RESEARCH_MAX_REPORT_CHARS).optional(),
   // Not caught: an unreadable price rule fails the read, so it can never pass as the old rule.
   pricePolicyVersion: z.number().int().min(1).optional(),
 });
@@ -209,6 +211,17 @@ export class DeepResearchClient {
       return null;
     }
     return parsed.data;
+  }
+
+  /** Tells research-service a report is still being written. A missing route or a refusal is not an error. */
+  async reportProgress(jobId: string, userId: string, timeoutMs: number): Promise<void> {
+    await httpRequest<unknown>({
+      url: `${AppConfig.get().RESEARCH_SERVICE_URL}${DEEP_RESEARCH_JOBS_PATH}/${encodeURIComponent(jobId)}/writing`,
+      method: HttpMethod.POST,
+      headers: { Authorization: buildInterServiceAuthHeader() },
+      body: { userId },
+      timeoutMs,
+    });
   }
 
   /** The finished report (or the failure) of one job. Returns false when research-service did not take it. */

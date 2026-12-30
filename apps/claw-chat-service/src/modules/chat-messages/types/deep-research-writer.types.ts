@@ -29,6 +29,12 @@ export type WriterModel = {
   first?: { provider: string; model: string };
 };
 
+/** The finished sections of a job's report, kept until it is written back, so a restarted writer goes on from them. */
+export type WriterCheckpoint = {
+  parts: DeepResearchWrittenPart[];
+  plans: PackedPlan[];
+};
+
 export type WriterNumbers = {
   /** The words this report targets: the plan size's setting, or the smaller report the user chose. */
   reportWords: number;
@@ -39,6 +45,7 @@ export type WriterNumbers = {
   sectionOutputTokens: number;
   windowPercent: number;
   retries: number;
+  retryDelayMs: number;
   lockTtlMs: number;
   doneTtlMs: number;
   timeoutMs: number;

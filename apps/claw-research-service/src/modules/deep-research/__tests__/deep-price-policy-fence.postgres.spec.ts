@@ -140,7 +140,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
     const before = await Promise.all([theirs.id, partial.id].map((id) => bytesOf(prisma, id)));
     // The older wait must not fill a batch of one: the job this image can serve is in it.
     expect((await evidence.listWriting(1)).map((job) => job.id)).toEqual([ours.id]);
-    const publish = vi.fn(async () => true);
+    const publish = vi.fn(async (_job: unknown) => true);
     const handover = new DeepJobHandoverManager(
       repo,
       evidence,
@@ -165,7 +165,8 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
       ).resolves.toBe('WRONG_STATE');
     }
 
-    expect(publish).not.toHaveBeenCalled();
+    // Ending at the window asks the writer one last time, for our job only.
+    expect(publish.mock.calls).toEqual([[expect.objectContaining({ id: ours.id })]]);
     expect((await repo.findById(ours.id))?.status).toBe(COMPLETED_PARTIAL);
     await expect(
       Promise.all([theirs.id, partial.id].map((id) => bytesOf(prisma, id))),

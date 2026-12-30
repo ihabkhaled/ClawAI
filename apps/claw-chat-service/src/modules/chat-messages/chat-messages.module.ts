@@ -171,6 +171,7 @@ import { DeepResearchSurfaceRunManager } from './managers/deep-research-surface-
 import { DeepResearchSurfaceStartManager } from './managers/deep-research-surface-start.manager';
 import { DeepResearchFollowUpManager } from './managers/deep-research-follow-up.manager';
 import { DeepResearchChatService } from './services/deep-research-chat.service';
+import { DeepResearchThreadSeedService } from './services/deep-research-thread-seed.service';
 import { DeepResearchReportConsumer } from './services/deep-research-report.consumer';
 import { FileLibraryClient } from '../file-turn/clients/file-library.client';
 import { FileTransformClient } from '../file-turn/clients/file-transform.client';
@@ -223,6 +224,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     DeepResearchSurfaceRunManager,
     DeepResearchFollowUpManager,
     DeepResearchChatService,
+    DeepResearchThreadSeedService,
     DeepResearchReportConsumer,
     HarnessCouncilService,
     ResearchGateService,

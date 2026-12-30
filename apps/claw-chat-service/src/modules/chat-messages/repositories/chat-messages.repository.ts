@@ -115,6 +115,32 @@ export class ChatMessagesRepository {
    * within the `orderBy` order and returns what comes after it, rather than
    * an offset that shifts when a row is inserted ahead of it.
    */
+  /** The message of this thread that carries a Deep research job, if there is one. */
+  async findResearchMessage(threadId: string, jobId: string): Promise<ChatMessage | null> {
+    return this.prisma.chatMessage.findFirst({
+      where: { threadId, metadata: { path: ['deepResearch', 'jobId'], equals: jobId } },
+    });
+  }
+
+  /**
+   * The question and the report a chat opened on a finished research job starts with. Nothing is sent to a model, so
+   * neither counts toward the daily message limit.
+   */
+  async createResearchSeed(
+    question: CreateMessageData,
+    report: CreateMessageData,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.chatMessage.create({
+        data: { ...toPostgresSafeMessage(question), createdAt: now },
+      }),
+      this.prisma.chatMessage.create({
+        data: { ...toPostgresSafeMessage(report), createdAt: new Date(now.getTime() + 1) },
+      }),
+    ]);
+  }
+
   async findByThreadId(
     threadId: string,
     before: string | undefined,

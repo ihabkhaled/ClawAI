@@ -284,6 +284,15 @@ export const deepPlannerSettings = {
     description:
       'How long the report writer has after the sources are ready. With no report by then the job ends partial, with the organised source list and notes.',
   }),
+  handoverMaxWindowMinutes: plannerSetting({
+    key: 'research.deepHandover.maxWindowMinutes',
+    default: 180,
+    min: 30,
+    max: 720,
+    unit: 'minutes',
+    description:
+      'The longest a report writer that keeps reporting progress may take. A writer that is still working when the window ends is left to finish, up to this long after the sources were ready.',
+  }),
   handoverRetryMinutes: plannerSetting({
     key: 'research.deepHandover.retryMinutes',
     default: 2,

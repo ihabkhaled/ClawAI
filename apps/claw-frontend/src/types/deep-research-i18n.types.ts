@@ -16,6 +16,7 @@ export type DeepResearchLocaleTranslation = {
   cost: {
     who: string;
     limits: string;
+    spendStop: string;
     usedThisMonth: string;
   };
   jobs: {

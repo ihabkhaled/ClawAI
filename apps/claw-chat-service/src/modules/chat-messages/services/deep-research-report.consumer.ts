@@ -10,6 +10,7 @@ import { DeepResearchSurfaceOutcome } from '../enums/deep-research-surface-kind.
 import { DeepResearchWriterOutcome } from '../enums/deep-research-writer-outcome.enum';
 import { DeepResearchReportWriterManager } from '../managers/deep-research-report-writer.manager';
 import { DeepResearchSurfaceRunManager } from '../managers/deep-research-surface-run.manager';
+import type { DeepResearchSourcesReady } from '../types/deep-research-writer.types';
 import { sleep } from '../utilities/deep-research-sleep.utility';
 
 const sourcesReadySchema = z.object({
@@ -94,7 +95,10 @@ export class DeepResearchReportConsumer implements OnModuleInit {
       const outcome =
         surface === DeepResearchSurfaceOutcome.BUSY
           ? DeepResearchWriterOutcome.BUSY
-          : await this.writer.handle(payload);
+          : await this.writeHolding(payload);
+      if (outcome === null) {
+        return;
+      }
       if (outcome !== DeepResearchWriterOutcome.BUSY) {
         this.logger.log(`onSourcesReady: job ${payload.jobId} ${outcome}`);
         return;
@@ -104,5 +108,40 @@ export class DeepResearchReportConsumer implements OnModuleInit {
       }
     }
     throw new Error(`deep research job ${payload.jobId} is still being written by another replica`);
+  }
+
+  /**
+   * Writes while holding the message, but not for longer than `chat.deepResearchDeliveryHoldMs`: the broker closes a
+   * consumer that holds one for 30 minutes. A longer report goes on without the message (null). If this process then
+   * stops, research-service sees the writer fall silent and asks again, and the finished sections are still there.
+   */
+  private async writeHolding(
+    payload: DeepResearchSourcesReady,
+  ): Promise<DeepResearchWriterOutcome | null> {
+    const holdMs = readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.deepResearchDeliveryHoldMs,
+    );
+    const writing = this.writer.handle(payload);
+    let timer: NodeJS.Timeout | undefined;
+    const held = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), holdMs);
+    });
+    try {
+      const outcome = await Promise.race([writing, held]);
+      if (outcome === null) {
+        this.logger.log(`onSourcesReady: job ${payload.jobId} still writing; message released`);
+        void writing
+          .then((done) => this.logger.log(`onSourcesReady: job ${payload.jobId} ${done}`))
+          .catch((error: unknown) =>
+            this.logger.warn(
+              `onSourcesReady: job ${payload.jobId} - ${error instanceof Error ? error.message : 'error'}`,
+            ),
+          );
+      }
+      return outcome;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }

@@ -26,6 +26,10 @@ export const deepReportWritebackSchema = z
   .strict();
 export type DeepReportWritebackDto = z.infer<typeof deepReportWritebackSchema>;
 
+/** `POST internal/research/deep/jobs/:id/writing`: the report writer is still working. */
+export const deepWriterProgressSchema = z.object({ userId: idSchema }).strict();
+export type DeepWriterProgressDto = z.infer<typeof deepWriterProgressSchema>;
+
 export { deepJobIdSchema };
 
 export type DeepReportWritebackAnswer = {

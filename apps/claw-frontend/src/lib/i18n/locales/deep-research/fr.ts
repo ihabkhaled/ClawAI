@@ -20,6 +20,8 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     who: 'ClawAI paie les moteurs de recherche et rien ne vous est facturé. Les recherches et lectures de pages de la tâche sont décomptées du quota de recherches web et de lectures de pages de votre forfait, comme la recherche dans le chat. Une recherche peut compter plusieurs fois.',
     limits:
       'Cette tâche peut lancer jusqu’à {queries} recherches, ouvrir jusqu’à {pages} pages et durer jusqu’à {minutes} minutes.',
+    spendStop:
+      'Elle peut aussi s’arrêter plus tôt, à la limite de dépense d’une tâche, avant d’avoir utilisé toutes les recherches.',
     usedThisMonth: 'Tâches ce mois-ci : {used} sur {monthly}.',
   },
   jobs: {

@@ -23,6 +23,7 @@ import {
   DEEP_RESEARCH_LOCK_RELEASE_LUA,
   DEEP_RESEARCH_LOCK_RENEW_LUA,
   DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS,
+  DEEP_RESEARCH_PARTS_PREFIX,
   DEEP_RESEARCH_PLACEHOLDER_TEXT,
   DEEP_RESEARCH_SOURCES_ONLY_REASON,
   DEEP_RESEARCH_STREAM_RUN_PREFIX,
@@ -54,12 +55,15 @@ import type {
   DeepResearchReportResult,
   DeepResearchRewriteTarget,
   DeepResearchSourcesReady,
+  WriterCheckpoint,
   WriterExtras,
   WriterKept,
   WriterLoop,
   WriterModel,
   WriterNumbers,
 } from '../types/deep-research-writer.types';
+import { checkpointText, readCheckpoint } from '../utilities/deep-research-checkpoint.utility';
+import { sleep } from '../utilities/deep-research-sleep.utility';
 import { cleanCitations } from '../utilities/deep-research-citations.utility';
 import {
   continuationNote,
@@ -98,6 +102,7 @@ import {
   DeepResearchModelCallError,
   DeepResearchModelRunnerManager,
 } from './deep-research-model-runner.manager';
+import { TurnShutdownManager } from './turn-shutdown.manager';
 
 /**
  * The report writer of a Deep research job (plan S08, CONTRACTS.md section 5): the consumer of
@@ -124,6 +129,8 @@ export class DeepResearchReportWriterManager {
     private readonly outputLimit: ModelOutputLimitClient,
     private readonly fallbackModel: DeepResearchFallbackModelClient,
     @Optional() private readonly settings?: CachedSettingsReader,
+    // Absent: a shutdown is not noticed, and the broker or research-service asks again later.
+    @Optional() private readonly shutdown?: TurnShutdownManager,
   ) {}
 
   /**
@@ -152,6 +159,10 @@ export class DeepResearchReportWriterManager {
 
   async handle(payload: DeepResearchSourcesReady): Promise<DeepResearchWriterOutcome> {
     const numbers = this.numbers();
+    // A replica that is stopping starts nothing: another one is asked.
+    if (this.isStopping()) {
+      return DeepResearchWriterOutcome.BUSY;
+    }
     if (await this.isDone(payload.jobId)) {
       return DeepResearchWriterOutcome.ALREADY_DONE;
     }
@@ -206,6 +217,7 @@ export class DeepResearchReportWriterManager {
       }
     }
     const chosen = this.withChoices(evidence, numbers, stored?.meta ?? null);
+    await this.sayWorking(payload, numbers);
     return this.write({ payload, ...chosen, messageId, token });
   }
 
@@ -406,7 +418,14 @@ export class DeepResearchReportWriterManager {
     );
     try {
       let model: WriterModel = { ...evidence.model, usedFallback: false };
-      let loop = await this.sections({ ...input, model, signal: controller.signal });
+      // A writer that was stopped by a restart left its finished sections: they are not written or paid again.
+      const saved = payload.rewrite === true ? null : await this.savedSections(payload.jobId);
+      let loop = await this.sections({
+        ...input,
+        model,
+        signal: controller.signal,
+        ...(saved === null ? {} : { resume: saved }),
+      });
       if (lock.lost) {
         return DeepResearchWriterOutcome.BUSY;
       }
@@ -452,6 +471,61 @@ export class DeepResearchReportWriterManager {
     if (!kept) {
       lock.lost = true;
       controller.abort();
+      return;
+    }
+    if (!this.isStopping()) {
+      await this.sayWorking(input.payload, input.numbers);
+    }
+  }
+
+  /** Tells research-service the report is still being written, so its window does not end the job. Best effort. */
+  private async sayWorking(
+    payload: DeepResearchSourcesReady,
+    numbers: WriterNumbers,
+  ): Promise<void> {
+    if (payload.rewrite === true) {
+      return;
+    }
+    try {
+      await this.client.reportProgress(payload.jobId, payload.ownerId, numbers.timeoutMs);
+    } catch (error: unknown) {
+      this.logger.debug(
+        `sayWorking: job ${payload.jobId} - ${error instanceof Error ? error.message : 'error'}`,
+      );
+    }
+  }
+
+  private isStopping(): boolean {
+    return this.shutdown?.isStopping === true;
+  }
+
+  private async savedSections(jobId: string): Promise<WriterCheckpoint | null> {
+    try {
+      return readCheckpoint(
+        await this.redis.getClient().get(`${DEEP_RESEARCH_PARTS_PREFIX}${jobId}`),
+      );
+    } catch (error: unknown) {
+      this.logger.warn(`savedSections: job ${jobId} - ${String(error)}`);
+      return null;
+    }
+  }
+
+  private async saveSections(
+    jobId: string,
+    checkpoint: WriterCheckpoint,
+    numbers: WriterNumbers,
+  ): Promise<void> {
+    try {
+      await this.redis
+        .getClient()
+        .set(
+          `${DEEP_RESEARCH_PARTS_PREFIX}${jobId}`,
+          checkpointText(checkpoint),
+          'EX',
+          Math.ceil(numbers.doneTtlMs / 1000),
+        );
+    } catch (error: unknown) {
+      this.logger.warn(`saveSections: job ${jobId} - ${String(error)}`);
     }
   }
 
@@ -509,11 +583,15 @@ export class DeepResearchReportWriterManager {
         }),
         window.output,
         retries,
+        input,
       );
       if (typeof written === 'string') {
         return { parts, end: written, plans: packed };
       }
       parts.push({ title: plan.title, markdown: cleanCitations(written.content, known).text });
+      if (payload.rewrite !== true) {
+        await this.saveSections(payload.jobId, { parts, plans: packed }, numbers);
+      }
       await this.progress(input, parts, packed.length);
     }
     return {
@@ -595,6 +673,7 @@ export class DeepResearchReportWriterManager {
         prompt,
         outputTokens,
         numbers.retries,
+        input,
       );
       if (typeof written === 'string') {
         // The sections are complete; a limit or a stop ends the closing parts and the report is marked partial.
@@ -613,8 +692,19 @@ export class DeepResearchReportWriterManager {
     prompt: string,
     outputTokens: number,
     retries: number,
+    run: { numbers: WriterNumbers; signal?: AbortSignal },
   ): Promise<{ content: string } | DeepResearchLoopEnd> {
     for (let attempt = 0; attempt <= retries; attempt += 1) {
+      if (attempt > 0) {
+        await sleep(run.numbers.retryDelayMs * attempt);
+      }
+      // A release is stopping this replica: the call is not made or is not believed, and another writer goes on.
+      if (this.isStopping()) {
+        return DeepResearchLoopEnd.LOST_LOCK;
+      }
+      if (run.signal?.aborted === true) {
+        return DeepResearchLoopEnd.STOPPED;
+      }
       try {
         const reply = await call({
           provider: model.provider,
@@ -630,6 +720,9 @@ export class DeepResearchReportWriterManager {
         }
         if (isLimitRefusal(error)) {
           return DeepResearchLoopEnd.LIMIT;
+        }
+        if (this.isStopping()) {
+          return DeepResearchLoopEnd.LOST_LOCK;
         }
         this.logger.warn(
           `writeWithRetries: attempt ${String(attempt + 1)} failed - ${error instanceof Error ? error.message : 'error'}`,
@@ -896,6 +989,10 @@ export class DeepResearchReportWriterManager {
         'EX',
         Math.ceil(numbers.doneTtlMs / 1000),
       );
+    await this.redis
+      .getClient()
+      .del(`${DEEP_RESEARCH_PARTS_PREFIX}${payload.jobId}`)
+      ?.catch(() => {});
   }
 
   private async windowFor(
@@ -969,6 +1066,7 @@ export class DeepResearchReportWriterManager {
       sectionOutputTokens: readChatSetting(this.settings, s.deepResearchSectionOutputTokens),
       windowPercent: readChatSetting(this.settings, s.deepResearchEvidenceWindowPercent),
       retries: readChatSetting(this.settings, s.deepResearchSectionRetries),
+      retryDelayMs: readChatSetting(this.settings, s.deepResearchSectionRetryDelayMs),
       lockTtlMs: readChatSetting(this.settings, s.deepResearchWriterLockTtlMs),
       doneTtlMs: readChatSetting(this.settings, s.deepResearchDoneMarkerTtlMs),
       timeoutMs: readChatSetting(this.settings, s.deepResearchStartTimeoutMs),

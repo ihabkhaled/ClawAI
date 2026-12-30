@@ -125,3 +125,12 @@ The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PA
 Every Deep research string in ar, de, es, fa, fr, hi, it, ja, pt, ru, th and zh was read against the current English: the six `deep-research*` locale folders, the marketing page content, the plan and pricing rows, the refusal messages and the admin hub, plus the `research.deep*` and `auth.deepResearch*` setting texts in `registry-setting-text`. The feature has one name per language now, the setting `research.deepWorker.loadPausePercent` says the load is a percent of the cores of the whole host (not the worker container's CPU limit), and `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED` says nothing was spent in every language. No text states the old Free 5 jobs: Free and trial are 2 a month ([plan numbers](../business/plan-allowances.md)).
 
 Report retention has six admin settings, one per system plan (`auth.deepResearchRetentionDays<Plan>`), with admin text in 13 languages (2026-12-30).
+
+## Start form limits and "Use in a new chat" (2026-12-30)
+
+1. The limits sentence shows the typed number of searches when the server takes it (`plannedQueriesOf`), else the start
+   default (`research.deepAdmission.defaultMaxQueries`, 150).
+2. Unless the job is bought with a budget, the form also says it can stop earlier, at the spending limit of one job
+   (`deepResearch.cost.spendStop`). No amount is shown: customers are sent none.
+3. "Use in a new chat" creates the chat, attaches the sources in research-service and then calls
+   `POST /deep-research/threads/:threadId/jobs/:jobId`, so the chat opens with the question and the report.

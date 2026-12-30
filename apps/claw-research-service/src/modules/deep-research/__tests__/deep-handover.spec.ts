@@ -537,3 +537,88 @@ describe('the internal routes', () => {
     await expect(service.of('job-1', 'owner')).rejects.toMatchObject({ status: 404 });
   });
 });
+
+const MINUTE = 60_000;
+
+describe('a report writer that a release stopped, or that is slow (30 Dec)', () => {
+  const asked = new Date('2026-12-30T10:00:00.000Z');
+  const at = (minutes: number): Date => new Date(asked.getTime() + minutes * MINUTE);
+
+  async function handedOver() {
+    const t = setup({ reportRequestedAt: asked });
+    const job = t.db.jobs.get('job-1') as ResearchJob;
+    t.db.jobs.set('job-1', {
+      ...job,
+      researchPlan: {
+        version: 1,
+        source: 'CODE',
+        language: 'en',
+        subQuestions: ['q'],
+        queries: [],
+        reserve: [],
+        languages: ['en'],
+        countries: [],
+        catalogSites: [],
+        scheduled: 0,
+        gapRounds: 0,
+        handover: {
+          requestedAt: asked.toISOString(),
+          publishAttempts: 1,
+          lastPublishAttemptAt: asked.toISOString(),
+          publishedAt: asked.toISOString(),
+        },
+      } as never,
+    });
+    return t;
+  }
+
+  it('does not end a job whose writer still reports progress when the window passes', async () => {
+    const t = await handedOver();
+    expect(await t.handover.writerProgress('job-1', 'owner', at(LIMITS.windowMinutes))).toBe(true);
+
+    await t.handover.sweep(at(LIMITS.windowMinutes + 1));
+
+    expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+  });
+
+  it('ends a writer that reports for ever at the longest window', async () => {
+    const t = await handedOver();
+    await t.handover.writerProgress('job-1', 'owner', at(LIMITS.maxWindowMinutes));
+
+    await t.handover.sweep(at(LIMITS.maxWindowMinutes));
+
+    expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.COMPLETED_PARTIAL);
+  });
+
+  it('asks again for a writer that fell silent, even after every counted send was used', async () => {
+    const t = await handedOver();
+    await t.handover.writerProgress('job-1', 'owner', at(12));
+    const stored = t.db.jobs.get('job-1') as ResearchJob;
+    const plan = stored.researchPlan as unknown as { handover: { publishAttempts: number } };
+    plan.handover.publishAttempts = LIMITS.publishMax;
+
+    await t.handover.sweep(at(12 + LIMITS.retryMinutes));
+
+    expect(t.published).toHaveBeenCalledTimes(1);
+    expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+  });
+
+  it('ends a job never heard from at the window, and asks the writer one last time', async () => {
+    const t = await handedOver();
+
+    await t.handover.sweep(at(LIMITS.windowMinutes));
+
+    expect(t.db.jobs.get('job-1')?.stopReason).toBe(DeepJobStopReason.REPORT_NOT_WRITTEN);
+    expect(t.published).toHaveBeenCalledTimes(1);
+    // The late report of that last ask still replaces the source list.
+    const late = await t.writeback.apply('job-1', body({ markdown: 'Late [1].' }));
+    expect(late.applied).toBe(true);
+  });
+
+  it("takes no progress from another user's id or for a job that is over", async () => {
+    const t = await handedOver();
+    expect(await t.handover.writerProgress('job-1', 'intruder')).toBe(false);
+    await t.handover.endWithoutReport('job-1');
+    expect(await t.handover.writerProgress('job-1', 'owner')).toBe(false);
+  });
+});

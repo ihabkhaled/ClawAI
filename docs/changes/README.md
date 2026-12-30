@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [Deep research must end with a report](2026-12-30-deep-research-must-report.md)                                                                                             | A waited-for writer, saved sections, a source-list fallback |
 | 2026-12-30 | [A plan shows the models its credit can afford](2026-12-30-plan-model-affordability.md)                                                                                     |
 | 2026-12-30 | [Deep research sends customers no fee and no spending cap](2026-12-30-deep-research-no-fee-or-cost-cap.md)                                                                  |
 | 2026-12-30 | [Deep research: a hold before every paid call](2026-12-30-deep-research-job-charge-ledger.md)                                                                               |

@@ -39,6 +39,7 @@ export type DeepPlannerLimits = {
   gapQueriesPerRound: number;
   gapMinNotes: number;
   windowMinutes: number;
+  maxWindowMinutes: number;
   retryMinutes: number;
   publishMax: number;
   sweepSeconds: number;
@@ -75,7 +76,15 @@ export type DeepPlanHandover = {
   publishAttempts: number;
   lastPublishAttemptAt: string | null;
   publishedAt: string | null;
+  /** When the report writer last said it was working; absent until it does, and on a job of an older image. */
+  lastProgressAt?: string | null;
 };
+
+/** The numbers the sweep of waiting jobs uses. */
+export type DeepHandoverLimits = Pick<
+  DeepPlannerLimits,
+  'windowMinutes' | 'maxWindowMinutes' | 'retryMinutes' | 'publishMax'
+>;
 
 /** The job's `researchPlan` column: what the planner decided and where the later steps stand. */
 export type DeepResearchPlanDocument = {

@@ -2115,6 +2115,11 @@
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research-surface.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/deep-research/threads/:threadId/jobs/:jobId",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/health",
           "source": "apps/claw-chat-service/src/modules/health/controllers/health.controller.ts"
@@ -4930,6 +4935,11 @@
         {
           "method": "POST",
           "route": "/internal/research/deep/jobs/:id/report",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/writing",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
         },
         {
@@ -15932,7 +15942,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 771
+        "testFiles": 772
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15956,7 +15966,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1626
+        "testFiles": 1627
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15996,7 +16006,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 369
+        "testFiles": 370
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17091,7 +17101,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1308,
+    "endpointCount": 1310,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 231,
@@ -17103,7 +17113,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5804,
+    "totalTestFiles": 5807,
     "workspaceCount": 36
   }
 }

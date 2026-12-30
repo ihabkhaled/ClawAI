@@ -151,6 +151,8 @@ export type DeepResearchEvidence = {
   model: DeepResearchReportModel | null;
   threadId: string | null;
   assistantMessageId: string | null;
+  /** The finished report, once there is one; what a new chat about the job is opened with. */
+  reportMarkdown?: string;
   /** The job's price rule; absent for a job that follows the old rule. */
   pricePolicyVersion?: number;
 };

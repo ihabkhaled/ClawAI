@@ -16,6 +16,7 @@ import {
 import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
 import { jobNeedsPayment } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetFromQuery } from '@/utilities/deep-research-budget.utility';
+import { plannedQueriesOf } from '@/utilities/deep-research.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 import { textFieldDirection } from '@/utilities/text-direction.utility';
 
@@ -101,11 +102,21 @@ export function DeepResearchStartCard({
               />
               <p className="text-muted-foreground text-xs">
                 {t('deepResearch.cost.limits', {
-                  queries: (startCaps ?? caps).maxQueries,
+                  queries: plannedQueriesOf(
+                    form.draft.maxQueries,
+                    (startCaps ?? caps).maxQueries,
+                    caps.maxQueries,
+                  ),
                   pages: (startCaps ?? caps).maxPages,
                   minutes: (startCaps ?? caps).maxMinutes,
                 })}
               </p>
+              {/* A bought job is bounded by the budget picked for it. No amount: customers are sent none. */}
+              {buying ? null : (
+                <p className="text-muted-foreground text-xs" data-testid="deep-spend-stop">
+                  {t('deepResearch.cost.spendStop')}
+                </p>
+              )}
               {allowance === null ? null : (
                 <DeepResearchAllowanceLine t={t} allowance={allowance} locale={locale} />
               )}

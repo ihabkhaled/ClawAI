@@ -103,6 +103,13 @@ export const deepResearchRepository = {
     return response.data;
   },
 
+  /** Puts the job's question and report at the start of the chat, so the chat can answer from it. */
+  async useInThread(jobId: string, threadId: string): Promise<void> {
+    await apiClient.post(
+      `${CHAT_BASE}/threads/${encodeURIComponent(threadId)}/jobs/${encodeURIComponent(jobId)}`,
+    );
+  },
+
   async adminView(): Promise<DeepResearchAdminView> {
     const response = await apiClient.get<DeepResearchAdminView>(`${BASE}/admin`);
     return response.data;

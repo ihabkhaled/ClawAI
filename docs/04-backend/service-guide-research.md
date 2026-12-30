@@ -1072,6 +1072,16 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
   sweep (inside the worker tick, every `sweepSeconds`) sends the message again every retry time while no report has come back, at
   most `research.deepHandover.publishMax` sends (a writer that took it and died is tried again; a repeat is harmless), and ends a job with no report inside
   `research.deepHandover.windowMinutes` as `COMPLETED_PARTIAL` with the source list and notes.
+  **A writer that is still working is not cut off (2026-12-30).** The writer says so on
+  `POST /api/v1/internal/research/deep/jobs/:id/writing` (`{userId}`), stored as `handover.lastProgressAt`. Past the
+  window the job stays `WRITING` until the writer has been silent for `retryMinutes` x `publishMax`, or until
+  `research.deepHandover.maxWindowMinutes` (180). A writer that was seen and is silent for `retryMinutes` is sent the
+  message again, whatever the number of sends. When the job does end without a report, the writer is asked one last
+  time, so a late report can still replace the source list.
+  **A job with sources always shows a report.** An ended job with sources and no `reportMarkdown` gets one built by code
+  when it is read (`deep-fallback-report.utility.ts`: notice, numbered sources, notes; 13 languages). It is never stored,
+  so settlement still releases the job and a real report replaces it. Jobs that ended this way before the change show it
+  too. The jobs list `hasReport` filter still means a written report.
   **`research.deepHandover.enabled` defaults to ON** (chat-service writes the report): switched off, a finished job ends `COMPLETED`
   with its sources and notes and no report, so it is released, not charged. Switch it off only if the writer breaks.
 - **Internal routes** (`ServiceTokenGuard`, owner check, another user's job = 404): `GET /api/v1/internal/research/deep/jobs/:id/evidence?userId=`

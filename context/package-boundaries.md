@@ -145,3 +145,6 @@ per-job cost cap (ADR-311).
 
 `@claw/shared-entitlements` owns the check (`isModelHiddenByPlan`, `planModelKey`, the same spelling as
 `modelMatchKey`); `isModelAllowedForUsage` applies it first for every non-admin (ADR-350).
+
+`shared-types` deep research (2026-12-30): the report writer's progress and hand-over fields changed with the
+always-deliver-a-report fix ([record](../docs/changes/2026-12-30-deep-research-must-report.md)).

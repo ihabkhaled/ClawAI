@@ -21,7 +21,10 @@ import {
   type DeepReportWritebackAnswer,
   type DeepReportWritebackDto,
   deepReportWritebackSchema,
+  type DeepWriterProgressDto,
+  deepWriterProgressSchema,
 } from '../dto/deep-job-report.dto';
+import { DeepJobHandoverManager } from '../managers/deep-job-handover.manager';
 import { DeepJobEvidenceService } from '../services/deep-job-evidence.service';
 import { DeepJobReportWritebackService } from '../services/deep-job-report-writeback.service';
 
@@ -38,7 +41,18 @@ export class DeepResearchEvidenceController {
   constructor(
     private readonly evidence: DeepJobEvidenceService,
     private readonly writeback: DeepJobReportWritebackService,
+    private readonly handover: DeepJobHandoverManager,
   ) {}
+
+  /** The report writer is still working: the job is not ended under it (see the hand-over sweep). */
+  @Post('jobs/:id/writing')
+  @HttpCode(HttpStatus.OK)
+  async writing(
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+    @Body(new ZodValidationPipe(deepWriterProgressSchema)) body: DeepWriterProgressDto,
+  ): Promise<{ waiting: boolean }> {
+    return { waiting: await this.handover.writerProgress(id, body.userId) };
+  }
 
   @Get('jobs/:id/evidence')
   evidenceOf(

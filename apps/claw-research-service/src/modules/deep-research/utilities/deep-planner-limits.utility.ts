@@ -34,6 +34,7 @@ export function readDeepPlannerLimits(reader?: CachedSettingsReader): DeepPlanne
     gapQueriesPerRound: readResearchSetting(reader, s.gapQueriesPerRound),
     gapMinNotes: readResearchSetting(reader, s.gapMinNotes),
     windowMinutes: readResearchSetting(reader, s.handoverWindowMinutes),
+    maxWindowMinutes: readResearchSetting(reader, s.handoverMaxWindowMinutes),
     retryMinutes: readResearchSetting(reader, s.handoverRetryMinutes),
     publishMax: readResearchSetting(reader, s.handoverPublishMax),
     sweepSeconds: readResearchSetting(reader, s.handoverSweepSeconds),

@@ -143,3 +143,32 @@ describe('DeepResearchReportConsumer', () => {
     });
   });
 });
+
+describe('a report that takes longer than a message may be held (30 Dec)', () => {
+  it('acks after the hold time while the writer goes on', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = build();
+      let finish: (value: string) => void = () => {};
+      const writing = new Promise<string>((resolve) => {
+        finish = resolve;
+      });
+      t.writer.handle.mockReturnValue(writing);
+      let acked = false;
+
+      const delivery = t.consumer.onSourcesReady({ jobId: 'j1', ownerId: 'u1' }).then(() => {
+        acked = true;
+      });
+      await vi.advanceTimersByTimeAsync(599_000);
+      expect(acked).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await delivery;
+
+      expect(acked).toBe(true);
+      finish('written');
+      await writing;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

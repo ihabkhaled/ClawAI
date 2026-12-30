@@ -57,6 +57,18 @@ export function questionsOf(text: string): string[] {
     .slice(0, DEEP_RESEARCH_MAX_QUESTIONS);
 }
 
+/** The searches the job about to start may run: the typed number when it is one the server takes, else the default. */
+export function plannedQueriesOf(
+  typed: string,
+  startMaxQueries: number,
+  maxQueriesAllowed: number,
+): number {
+  const asked = Number(typed.trim());
+  return Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed
+    ? asked
+    : startMaxQueries;
+}
+
 /** The request the form stands for; null while it is not complete. */
 export function startRequestOf(
   draft: DeepResearchFormDraft,
