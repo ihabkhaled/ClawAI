@@ -1975,6 +1975,11 @@
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/chat-messages/thread/:threadId/reply-choice",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/reply-choice.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/chat-messages/thread/:threadId/search",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -12580,7 +12585,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6590
+        "value": 6594
       },
       "localeCount": 13,
       "locales": [
@@ -15962,7 +15967,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 773
+        "testFiles": 782
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15986,7 +15991,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1629
+        "testFiles": 1637
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -17121,7 +17126,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1314,
+    "endpointCount": 1315,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 231,
@@ -17133,7 +17138,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5827,
+    "totalTestFiles": 5844,
     "workspaceCount": 36
   }
 }

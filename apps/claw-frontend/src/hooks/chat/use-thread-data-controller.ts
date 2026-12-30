@@ -13,6 +13,7 @@ import type {
   UseVirtualizedMessagesControllerParams,
 } from '@/types';
 import type { PluginRefPayload } from '@/types/plugin-mention.types';
+import type { QuestionAnswersRequest } from '@/types/question-set.types';
 import { logger, toQuoteRequest } from '@/utilities';
 import {
   resolveChatLimitNotice,
@@ -138,6 +139,29 @@ export const useThreadDataController = ({
     [threadId, sendMessage, detail],
   );
 
+  // The answers of the questions panel go out as the next message, on the model the composer shows.
+  const handleAnswerQuestions = useCallback(
+    (questionAnswers: QuestionAnswersRequest): void => {
+      const selected = threadSettings.selectedModel;
+      detail.startWaitingForResponse();
+      sendMessage({
+        threadId,
+        content: '',
+        questionAnswers,
+        ...(selected
+          ? {
+              routingMode: RoutingMode.MANUAL_MODEL,
+              provider: selected.provider,
+              model: selected.model,
+              modelDisplayName: selected.displayName,
+            }
+          : {}),
+        ...toQuoteRequest(useQuoteDraftStore.getState().byThread[threadId]),
+      });
+    },
+    [threadId, sendMessage, detail, threadSettings.selectedModel],
+  );
+
   const handleRegenerate = useCallback(
     (messageId: string, choice?: RegenerateMessageRequest): void => {
       logger.info({
@@ -231,6 +255,7 @@ export const useThreadDataController = ({
     virtualizedMessagesProps,
     threadSettings,
     handleSend,
+    handleAnswerQuestions,
     handleDelete,
     handleFeedback,
     handleRegenerate,

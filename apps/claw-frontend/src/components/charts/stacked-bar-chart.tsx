@@ -5,7 +5,7 @@ import {
   CHART_HEIGHT,
   CHART_PADDING,
   CHART_WIDTH,
-} from '@/constants/observability-explorer.constants';
+} from '@/constants/chart.constants';
 import type { StackedBarChartProps } from '@/types/observability-explorer.types';
 import { axisMax, chartColor, pickLabelIndexes } from '@/utilities/chart.utility';
 
@@ -86,6 +86,7 @@ export function StackedBarChart({
             y={CHART_HEIGHT - 8}
             fontSize="11"
             textAnchor="middle"
+            unicodeBidi="plaintext"
             fill="currentColor"
           >
             {labels[index]}

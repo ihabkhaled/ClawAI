@@ -41,6 +41,7 @@ import type {
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
 import type { EffortModel, EffortOptions } from '@/types/composer-effort.types';
 import type { LocalModelsAvailability } from '@/types/local-model-availability.types';
+import type { ReplyChoiceResult } from '@/types/reply-choice.types';
 import { withPlatformCards } from '@/utilities/platform-cards.utility';
 
 export const chatRepository = {
@@ -251,6 +252,15 @@ export const chatRepository = {
     const response = await apiClient.patch<ChatMessage>(`/chat-messages/${messageId}/feedback`, {
       feedback,
     });
+    return response.data;
+  },
+
+  /** The answer of a comparison this chat goes on with. */
+  async chooseReply(threadId: string, messageId: string): Promise<ReplyChoiceResult> {
+    const response = await apiClient.post<ReplyChoiceResult>(
+      `/chat-messages/thread/${threadId}/reply-choice`,
+      { messageId },
+    );
     return response.data;
   },
 

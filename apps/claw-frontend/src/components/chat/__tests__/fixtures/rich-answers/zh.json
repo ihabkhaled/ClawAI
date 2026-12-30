@@ -1,0 +1,66 @@
+{
+  "long": {
+    "heading": "为项目选择数据库",
+    "intro": "两种方案都很好用，但适合不同的需求。",
+    "bullets": [
+      "PostgreSQL 能让关联数据保持一致",
+      "MongoDB 可以接收任意结构的文档",
+      "Redis 把热点数据保存在内存中"
+    ],
+    "code": "const total = await orders.count();\nconsole.log(total);",
+    "table": {
+      "header": ["引擎", "适用场景", "不足之处"],
+      "rows": [
+        ["PostgreSQL", "报表和支付", "修改表结构需要谨慎"],
+        ["MongoDB", "灵活的商品目录", "关联查询能力有限"]
+      ]
+    },
+    "closing": "建议先用 PostgreSQL，只有在实测确有需要时再加缓存。"
+  },
+  "charts": {
+    "unit": "单",
+    "bar": { "title": "各城市订单量", "labels": ["开罗", "亚历山大", "吉萨"] },
+    "hbar": { "title": "各渠道订单量", "labels": ["网上商店", "手机应用", "电话订购"] },
+    "donut": {
+      "title": "支付方式占比",
+      "note": "数据来自您本人发送的消息",
+      "labels": ["银行卡", "货到付款", "电子钱包"]
+    },
+    "line": {
+      "title": "各季度增长情况",
+      "note": "最后一个季度尚未结束",
+      "labels": ["春季", "夏季", "秋季"]
+    }
+  },
+  "questions": {
+    "intro": "在我写代码之前，有三件事需要确定。",
+    "items": [
+      { "question": "我应该使用哪种语言？", "options": ["TypeScript", "Python", "Go"] },
+      { "question": "您需要哪些功能？", "options": ["用户登录", "在线支付", "统计报表"] },
+      {
+        "question": "它将在哪里运行？",
+        "options": ["您自己的服务器", "托管云平台", "仅在您的笔记本电脑上"]
+      }
+    ],
+    "description": "对网站项目来说最稳妥的选择",
+    "otherAnswer": "办公室里的一台小主机",
+    "note": "第一个版本尽量做得精简"
+  },
+  "files": {
+    "pdfName": "销售报告.pdf",
+    "sheetName": "订单清单.xlsx",
+    "audioPrompt": "用平静的语气朗读摘要",
+    "answer": "我已经生成了报告、表格和一段语音摘要。"
+  },
+  "replies": {
+    "first": "在订单日期上建立索引。",
+    "second": "改为按年份拆分数据表。"
+  },
+  "reasoning": "这个问题关系到速度，所以我比较一下两种做法。",
+  "thoughtFor": {
+    "1": "思考了 1 秒",
+    "2": "思考了 2 秒",
+    "5": "思考了 5 秒",
+    "11": "思考了 11 秒"
+  }
+}

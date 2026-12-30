@@ -13,6 +13,7 @@ import type { LongContinuation, LongOutputRequest } from '../types/long-input.ty
 import { withContextSaveNote } from '../utilities/context-save-note.utility';
 import { raiseTaint, taintedByResponse } from '../utilities/plugin-taint.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
+import { joinedReasoningDuration } from '../utilities/reasoning-duration.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 
 /**
@@ -137,8 +138,10 @@ export class LongOutputManager {
   }
 
   private join(first: LlmResponse, next: LlmResponse): LlmResponse {
+    const { reasoningDurationMs: _firstDuration, ...kept } = first;
     return {
-      ...first,
+      ...kept,
+      ...joinedReasoningDuration(first, next),
       content: `${first.content}${next.content}`,
       outputTokens: (first.outputTokens ?? 0) + (next.outputTokens ?? 0),
       inputTokens: (first.inputTokens ?? 0) + (next.inputTokens ?? 0),

@@ -7,6 +7,7 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -56,7 +57,10 @@ import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
 import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceEs } from './research-governance/es';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -92,6 +96,10 @@ export const es: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.es,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.es,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.es,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.es,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.es,
+  answerChart: ANSWER_CHART_TRANSLATIONS.es,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.es,
   codeLabels: CODE_LABELS_TRANSLATIONS.es,
   uiText: UI_TEXT_TRANSLATIONS.es,
   threadReview: THREAD_REVIEW_TRANSLATIONS.es,

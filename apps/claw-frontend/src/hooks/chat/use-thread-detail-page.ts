@@ -23,6 +23,7 @@ import type {
   UseThreadDetailPageReturn,
 } from '@/types';
 import { collectUserMessageHistory } from '@/utilities';
+import { findOpenQuestionSet } from '@/utilities/question-set.utility';
 
 import { useExportThread } from './use-export-thread';
 import { useInThreadSearch } from './use-in-thread-search';
@@ -95,6 +96,7 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
   // bag does not churn on every unrelated render of this page.
   // The user's own past messages, most recent first, for ArrowUp/ArrowDown.
   const recallHistory = useMemo(() => collectUserMessageHistory(data.messages), [data.messages]);
+  const openQuestionSet = useMemo(() => findOpenQuestionSet(data.messages), [data.messages]);
 
   // Built once and handed to two places: the header renders it below `sm`
   // (where it carries every action), and the side rail renders it from `sm` up
@@ -320,6 +322,11 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
       menuProps: headerMenuProps,
     },
     headerMenuProps,
+    questionPanelProps: {
+      openSet: openQuestionSet,
+      isBusy: data.isSending || data.isWaitingForResponse,
+      onSubmit: data.handleAnswerQuestions,
+    },
     composerProps: {
       onSend: data.handleSend,
       isPending: data.isSending,

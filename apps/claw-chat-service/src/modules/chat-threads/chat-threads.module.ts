@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ChatThreadsController } from './controllers/chat-threads.controller';
 import { ChatThreadsInternalController } from './controllers/chat-threads-internal.controller';
 import { ChatThreadsService } from './services/chat-threads.service';
@@ -10,6 +11,7 @@ import { ThreadSnapshotService } from './services/thread-snapshot.service';
 import { AttachmentInfoClient } from '../chat-messages/clients/attachment-info.client';
 
 @Module({
+  imports: [TunableSettingsModule],
   controllers: [
     ChatThreadsController,
     ChatThreadsInternalController,

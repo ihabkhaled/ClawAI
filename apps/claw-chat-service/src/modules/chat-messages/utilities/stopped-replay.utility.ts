@@ -16,6 +16,7 @@ export function stoppedReplayResponse(
     requestedTools: _requestedTools,
     finishedForTools: _finishedForTools,
     reasoning: _reasoning,
+    reasoningDurationMs: _reasoningDurationMs,
     ...kept
   } = buffered;
   return {

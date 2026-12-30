@@ -51,6 +51,9 @@ import { ContextSaveClient } from './clients/context-save.client';
 import { ContextSaveChoiceService } from './services/context-save-choice.service';
 import { ContextSaveProposalService } from './services/context-save-proposal.service';
 import { MessageSaveToContextService } from './services/message-save-to-context.service';
+import { ReplyChoiceController } from './controllers/reply-choice.controller';
+import { ReplyChoiceRepository } from './repositories/reply-choice.repository';
+import { ReplyChoiceService } from './services/reply-choice.service';
 import { ContextSaveController } from './controllers/context-save.controller';
 import { ModelContextWindowClient } from './clients/model-context-window.client';
 import { ModelCapabilityClient } from './clients/model-capability.client';
@@ -195,6 +198,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
   imports: [ContextReceiptsModule, TunableSettingsModule],
   controllers: [
     ContextSaveController,
+    ReplyChoiceController,
     ChatMessagesController,
     ModelAccessController,
     ChatStreamController,
@@ -290,6 +294,8 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     ContextSaveChoiceService,
     ContextSaveProposalService,
     MessageSaveToContextService,
+    ReplyChoiceRepository,
+    ReplyChoiceService,
     // Registered because ChatContextGatewayManager injects it. Everywhere
     // else in this service it is built with `new` — its cache is static, so an
     // instance carries no state — and it had therefore never needed to be a

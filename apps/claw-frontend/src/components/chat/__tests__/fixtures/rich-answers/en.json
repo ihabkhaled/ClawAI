@@ -1,0 +1,66 @@
+{
+  "long": {
+    "heading": "Choosing a database for the project",
+    "intro": "Both options work well, but they answer different needs.",
+    "bullets": [
+      "PostgreSQL keeps related data consistent",
+      "MongoDB accepts documents of any shape",
+      "Redis keeps hot data in memory"
+    ],
+    "code": "const total = await orders.count();\nconsole.log(total);",
+    "table": {
+      "header": ["Engine", "Best for", "Weak point"],
+      "rows": [
+        ["PostgreSQL", "Reports and payments", "Schema changes need care"],
+        ["MongoDB", "Flexible catalogues", "Joins are limited"]
+      ]
+    },
+    "closing": "Start with PostgreSQL and add a cache only when you measure a need."
+  },
+  "charts": {
+    "unit": "orders",
+    "bar": { "title": "Orders by city", "labels": ["Cairo", "Alexandria", "Giza"] },
+    "hbar": { "title": "Orders by channel", "labels": ["Web shop", "Mobile app", "Phone calls"] },
+    "donut": {
+      "title": "Share of payments",
+      "note": "Figures from your own message",
+      "labels": ["Cards", "Cash on delivery", "Wallets"]
+    },
+    "line": {
+      "title": "Growth by quarter",
+      "note": "The last quarter is still open",
+      "labels": ["Spring", "Summer", "Autumn"]
+    }
+  },
+  "questions": {
+    "intro": "Three things to decide before I write the code.",
+    "items": [
+      { "question": "Which language should I use?", "options": ["TypeScript", "Python", "Go"] },
+      { "question": "Which features do you need?", "options": ["Sign in", "Payments", "Reports"] },
+      {
+        "question": "Where will it run?",
+        "options": ["Your own server", "A managed cloud", "Only your laptop"]
+      }
+    ],
+    "description": "Safest choice for a web project",
+    "otherAnswer": "A small box in the office",
+    "note": "Keep the first version small"
+  },
+  "files": {
+    "pdfName": "Sales report.pdf",
+    "sheetName": "Order list.xlsx",
+    "audioPrompt": "Read the summary in a calm voice",
+    "answer": "I made the report, the sheet and a spoken summary."
+  },
+  "replies": {
+    "first": "Use an index on the order date.",
+    "second": "Split the table by year instead."
+  },
+  "reasoning": "The question is about speed, so I compare the two approaches.",
+  "thoughtFor": {
+    "1": "Thought for 1 second",
+    "2": "Thought for 2 seconds",
+    "5": "Thought for 5 seconds",
+    "11": "Thought for 11 seconds"
+  }
+}

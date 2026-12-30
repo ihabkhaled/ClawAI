@@ -29,6 +29,10 @@ export type EmitCtx = {
 export type LoopState = {
   content: string;
   reasoning: string;
+  // Wall clock for the reasoning span: the first provider text fragment, and the first answer text after thinking.
+  firstTextAtMs?: number;
+  reasoningStartedAtMs?: number;
+  reasoningEndedAtMs?: number;
   inputTokens?: number;
   outputTokens?: number;
   /**

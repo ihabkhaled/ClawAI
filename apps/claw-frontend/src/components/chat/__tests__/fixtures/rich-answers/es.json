@@ -1,0 +1,72 @@
+{
+  "long": {
+    "heading": "Elegir una base de datos para el proyecto",
+    "intro": "Las dos opciones funcionan bien, pero responden a necesidades distintas.",
+    "bullets": [
+      "PostgreSQL mantiene la coherencia de los datos relacionados",
+      "MongoDB acepta documentos con cualquier estructura",
+      "Redis guarda en memoria los datos más consultados"
+    ],
+    "code": "const total = await orders.count();\nconsole.log(total);",
+    "table": {
+      "header": ["Motor", "Ideal para", "Punto débil"],
+      "rows": [
+        ["PostgreSQL", "Informes y pagos", "Cambiar el esquema requiere cuidado"],
+        ["MongoDB", "Catálogos flexibles", "Los joins son limitados"]
+      ]
+    },
+    "closing": "Empieza con PostgreSQL y añade una caché solo cuando midas que hace falta."
+  },
+  "charts": {
+    "unit": "pedidos",
+    "bar": { "title": "Pedidos por ciudad", "labels": ["El Cairo", "Alejandría", "Guiza"] },
+    "hbar": {
+      "title": "Pedidos por canal",
+      "labels": ["Tienda web", "Aplicación móvil", "Llamadas telefónicas"]
+    },
+    "donut": {
+      "title": "Reparto de los pagos",
+      "note": "Cifras tomadas de tu propio mensaje",
+      "labels": ["Tarjetas", "Pago contra reembolso", "Monederos digitales"]
+    },
+    "line": {
+      "title": "Crecimiento por trimestre",
+      "note": "El último trimestre sigue abierto",
+      "labels": ["Primavera", "Verano", "Otoño"]
+    }
+  },
+  "questions": {
+    "intro": "Hay tres cosas que decidir antes de que escriba el código.",
+    "items": [
+      { "question": "¿Qué lenguaje debo usar?", "options": ["TypeScript", "Python", "Go"] },
+      {
+        "question": "¿Qué funciones necesitas?",
+        "options": ["Inicio de sesión", "Pagos", "Informes"]
+      },
+      {
+        "question": "¿Dónde se va a ejecutar?",
+        "options": ["En tu propio servidor", "En una nube gestionada", "Solo en tu portátil"]
+      }
+    ],
+    "description": "La opción más segura para un proyecto web",
+    "otherAnswer": "Un equipo pequeño en la oficina",
+    "note": "Que la primera versión sea pequeña"
+  },
+  "files": {
+    "pdfName": "Informe de ventas.pdf",
+    "sheetName": "Lista de pedidos.xlsx",
+    "audioPrompt": "Lee el resumen con voz tranquila",
+    "answer": "He creado el informe, la hoja de cálculo y un resumen hablado."
+  },
+  "replies": {
+    "first": "Usa un índice sobre la fecha del pedido.",
+    "second": "Mejor divide la tabla por año."
+  },
+  "reasoning": "La pregunta trata sobre la velocidad, así que comparo los dos enfoques.",
+  "thoughtFor": {
+    "1": "Pensó durante 1 segundo",
+    "2": "Pensó durante 2 segundos",
+    "5": "Pensó durante 5 segundos",
+    "11": "Pensó durante 11 segundos"
+  }
+}

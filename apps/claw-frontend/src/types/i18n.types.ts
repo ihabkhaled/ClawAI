@@ -11,6 +11,7 @@ import type { AdminCreditTranslation } from '@/types/admin-credit-i18n.types';
 import type { AdminPriceNoticeTranslation } from '@/types/admin-price-notice-i18n.types';
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
 import type { AdminTopupRefundsTranslation } from '@/types/admin-topup-refunds-i18n.types';
+import type { AnswerChartLocaleTranslation } from '@/types/answer-chart.types';
 import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
@@ -43,7 +44,10 @@ import type {
   DeepResearchRuleTranslation,
   PricingStageTranslation,
 } from '@/types/pricing-stage.types';
+import type { QuestionPanelTranslation } from '@/types/question-set.types';
+import type { ReasoningDurationTranslation } from '@/types/reasoning-duration-i18n.types';
 import type { RegistrySettingsSectionTranslation } from '@/types/registry-settings-i18n.types';
+import type { ReplyChoiceTranslation } from '@/types/reply-choice-i18n.types';
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
@@ -84,6 +88,13 @@ export type TranslationDictionary = {
   threadArticle: ThreadArticleLocaleTranslation;
   /** The note under a table shortened before rendering (markdown-table-translations.ts). */
   markdownTable: MarkdownTableLocaleTranslation;
+  /** "Use this reply" on a comparison (reply-choice-translations.ts). */
+  replyChoice: ReplyChoiceTranslation;
+  reasoningDuration: ReasoningDurationTranslation;
+  /** Words around a chart drawn in an answer (answer-chart-translations.ts). */
+  answerChart: AnswerChartLocaleTranslation;
+  /** The questions block and panel (question-panel-translations.ts). */
+  chatQuestions: QuestionPanelTranslation;
   /** Names for codes the API sends: routing modes, download states, router registry (code-labels-translations.ts). */
   codeLabels: CodeLabelsLocaleTranslation;
   uiText: UiTextLocaleTranslation;

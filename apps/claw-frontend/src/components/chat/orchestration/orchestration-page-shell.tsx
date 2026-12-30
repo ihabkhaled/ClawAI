@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 
+import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { ComposerAttachmentChips } from '@/components/chat/composer-attachment-chips';
 import { ComposerAttachmentTray } from '@/components/chat/composer-attachment-tray';
 import { ComposerDropzone } from '@/components/chat/composer-dropzone';
@@ -28,6 +29,7 @@ import { ResearchMode } from '@/enums/research-mode.enum';
 import { ResearchSurface } from '@/enums/research-surface.enum';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
+import { useSurfaceLimitNotice } from '@/hooks/chat/use-surface-limit-notice';
 import { cn } from '@/lib/utils';
 import type { OrchestrationPageShellProps } from '@/types/orchestration.types';
 import { hasSendableInput } from '@/utilities/composer-send.utility';
@@ -101,6 +103,8 @@ export function OrchestrationPageShell({
     isSubmitDisabled !== true &&
     !isAttachmentUploading;
 
+  // A plan limit explains the refused run, so it replaces the generic error line.
+  const limitNotice = useSurfaceLimitNotice(isPending);
   const hasError = errorMessage !== undefined && errorMessage !== null && errorMessage !== '';
   const hasResult = resultSlot !== undefined && resultSlot !== null && !isPending && !hasError;
   const showEmpty = !isPending && !hasError && !hasResult;
@@ -312,7 +316,9 @@ export function OrchestrationPageShell({
             {/* A platform tool can ask while the run waits: connect it, or allow this action. */}
             {isPending ? <PluginPromptsHost conversationId={conversationId} /> : null}
 
-            {hasError ? (
+            {limitNotice === null ? null : <ChatLimitNoticeCard notice={limitNotice} />}
+
+            {hasError && limitNotice === null ? (
               <Alert
                 variant={AlertVariant.Error}
                 title={t('orchestrationShell.errorTitle')}

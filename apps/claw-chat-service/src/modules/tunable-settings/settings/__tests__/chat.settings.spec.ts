@@ -126,6 +126,7 @@ describe('chat settings registry', () => {
     ['vendorToolsEnabled', true],
     ['vendorToolsFreePlanEnabled', false],
     ['effortEnabled', false],
+    ['richAnswersChartsEnabled', false],
     ['vendorWebSearchEnabled', true],
     ['vendorCodeExecutionEnabled', true],
     ['vendorWebSearchesPerAnswer', 3],
@@ -207,6 +208,9 @@ describe('chat settings registry', () => {
     ['videoStoryRefundMaxAttempts', 1, 100, 1, 'tries'],
     ['videoStoryRefundRetryIntervalMs', 5_000, 3_600_000, undefined, 'ms'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
+    ['questionsMaxQuestions', 1, 30, undefined, 'count'],
+    ['questionsMaxOptions', 2, 10, undefined, 'count'],
+    ['questionsOtherMaxChars', 100, 10_000, undefined, 'characters'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
     ['deepResearchReducedReportWords', 300, 2000, 100, 'count'],
@@ -226,7 +230,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(103);
+    expect(chatSettingsRegistry.definitions).toHaveLength(109);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -442,9 +446,15 @@ describe('chat settings registry', () => {
       'chat.pluginCallsPerTurn',
       'chat.projectWriterMaxRounds',
       'chat.providerBreakerOpenMs',
+      'chat.questionsEnabled',
+      'chat.questionsMaxOptions',
+      'chat.questionsMaxQuestions',
+      'chat.questionsOtherMaxChars',
+      'chat.replyChoiceEnabled',
       'chat.researchMaxRounds',
       'chat.researchPlannerMaxPages',
       'chat.researchRoundsBudgetMs',
+      'chat.richAnswersChartsEnabled',
       'chat.runtimeV2EmptyResponseRetries',
       'chat.runtimeV2TransientProviderRetries',
       'chat.runtimeV2WorkspaceContextMaxBytes',

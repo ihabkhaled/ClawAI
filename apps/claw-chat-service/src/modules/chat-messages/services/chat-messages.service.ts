@@ -5,6 +5,7 @@ import { readOrElse } from '../utilities/read-or-else.utility';
 import { toolRowsHoldOutsideText } from '../utilities/runtime-v2-outside-rows.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { projectTranscriptMessage } from '../utilities/transcript-projection.utility';
+import { isReplyChoiceOn, projectReplyChoices } from '../utilities/reply-choice.utility';
 import {
   classifyImageIntent,
   classifyVideoIntent,
@@ -329,6 +330,10 @@ import type { SuggestedModel } from '../types/picked-model-fallback.types';
 import { findPrecedingUserMessage } from '../utilities/regeneration-target.utility';
 import type { MessageRoutedProgress } from '../types/message-routed-progress.types';
 import { buildUserMessageMetadata } from '../utilities/user-message-metadata.utility';
+import { applyQuestionAnswers } from '../utilities/question-answers.utility';
+import { buildQuestionsInstruction, mayOfferQuestions } from '../utilities/question-offer.utility';
+import { shapeQuestionAnswer } from '../utilities/question-set.utility';
+import type { AnswerContextTurn, QuestionOffer, ShapedAnswer } from '../types/question-set.types';
 import type { MessageCompletedOutcomeOverrides } from '../types/message-completed-outcome.types';
 import type { ResolvedMessageRouting } from '../types/message-routing.types';
 import type { ResearchIntentOptions } from '../types/research-intent-options.types';
@@ -603,12 +608,14 @@ export class ChatMessagesService implements OnModuleInit {
 
   private async createTurn(
     userId: string,
-    dto: CreateMessageDto,
+    received: CreateMessageDto,
     userToken: string,
     zeroRetention?: boolean,
   ): Promise<ChatMessage> {
-    this.logger.log(`createMessage: starting for user ${userId} in thread ${dto.threadId}`);
-    const thread = await this.getThreadForMessage(dto.threadId, userId);
+    this.logger.log(`createMessage: starting for user ${userId} in thread ${received.threadId}`);
+    const thread = await this.getThreadForMessage(received.threadId, userId);
+    // Ownership is checked above; everything below reads the composed answers as the user's words.
+    const dto = await this.withQuestionAnswers(received);
     this.noteOldEngineUse(OldEngineEvent.TURN, thread);
     const routing = this.resolveRoutingParams(dto, thread);
     this.logResolvedRouting(dto, routing);
@@ -2456,7 +2463,11 @@ export class ChatMessagesService implements OnModuleInit {
     const nextBefore = messages.length === query.limit && oldest ? oldest.id : null;
 
     return {
-      data: messages.map(projectTranscriptMessage),
+      data: projectReplyChoices(
+        messages,
+        isReplyChoiceOn(this.tunables),
+        query.before === undefined,
+      ).map(projectTranscriptMessage),
       meta: { total, limit: query.limit, nextBefore },
     };
   }
@@ -3058,20 +3069,10 @@ export class ChatMessagesService implements OnModuleInit {
       fileWork === undefined
         ? await this.applyFollowUpOverrides(payload, thread, turns)
         : { ...payload, selectedProvider: FILE_GENERATION_PROVIDER, selectedModel: 'auto' };
-    const assembled = await this.withNoWebNote(
-      await this.assembleRoutedContext(
-        payload,
-        thread,
-        turns,
-        threadSettings,
-        fileIds,
-        latestUserMetadata,
-        fileWork === undefined,
-      ),
-      thread,
-      latestUserMetadata,
+    const namedContext = await this.assembleAnswerContext(
+      { payload, effectivePayload, thread, turns, fileIds, fileWork, latestUserMetadata },
+      threadSettings,
     );
-    const namedContext = fileWork === undefined ? assembled : { ...assembled, fileWork };
     await this.runLlmAndStore(
       effectivePayload,
       payload,
@@ -3085,6 +3086,38 @@ export class ChatMessagesService implements OnModuleInit {
       latestUserMetadata,
       contextSave?.kind === 'AI' ? contextSave.record : undefined,
     );
+  }
+
+  /** The model's context for the answering turn: history and files, the file plan, the question format. */
+  private async assembleAnswerContext(
+    turn: AnswerContextTurn,
+    threadSettings: ThreadSettings | undefined,
+  ): Promise<AssembledContext> {
+    const { payload, thread, fileWork, latestUserMetadata } = turn;
+    const questions = this.questionTurn(
+      turn.effectivePayload,
+      thread,
+      fileWork !== undefined,
+      threadSettings,
+    );
+    const assembled = await this.withNoWebNote(
+      await this.assembleRoutedContext(
+        payload,
+        thread,
+        turn.turns,
+        questions.threadSettings,
+        turn.fileIds,
+        latestUserMetadata,
+        fileWork === undefined,
+      ),
+      thread,
+      latestUserMetadata,
+    );
+    return {
+      ...assembled,
+      ...(fileWork === undefined ? {} : { fileWork }),
+      ...(questions.offer === undefined ? {} : { questionsOffered: questions.offer }),
+    };
   }
 
   /**
@@ -3623,6 +3656,32 @@ export class ChatMessagesService implements OnModuleInit {
       : { provider, model: currentModelFor(provider, model) };
   }
 
+  /** Links the sources and, on a turn offered questions, reads the question block into `metadata.blocks`. */
+  private shapeAnswer(answer: ContinuedAnswer): ShapedAnswer {
+    const cited = this.withLinkableCitations(answer.response, answer.context);
+    const offer = answer.context.questionsOffered;
+    const shaped = offer === undefined ? null : shapeQuestionAnswer(cited.content, offer);
+    return shaped === null
+      ? { llmResponse: cited, blocksPart: {} }
+      : {
+          llmResponse: { ...cited, content: shaped.content },
+          blocksPart: { blocks: shaped.blocks },
+        };
+  }
+
+  /** The metadata a finished answer adds on top: the Deep research suggestion and the question block. */
+  private async answerExtras(
+    userMetadata: unknown,
+    turns: readonly ChatMessage[],
+    thread: ChatThread | null,
+    blocksPart: ShapedAnswer['blocksPart'],
+  ): Promise<Record<string, unknown>> {
+    return {
+      ...(await this.deepResearchSuggestion(userMetadata, turns, thread)),
+      ...blocksPart,
+    };
+  }
+
   private async storeAndCompleteAnswer(
     answer: ContinuedAnswer,
     turn: {
@@ -3634,14 +3693,14 @@ export class ChatMessagesService implements OnModuleInit {
     },
   ): Promise<void> {
     const { originalPayload, thread } = turn;
-    const llmResponse = this.withLinkableCitations(answer.response, answer.context);
+    const { llmResponse, blocksPart } = this.shapeAnswer(answer);
     const assistantMessage = await this.storeAssistantResponse(
       originalPayload,
       llmResponse,
       this.buildStoredContextMetadata(answer.context, llmResponse, turn.fileIds),
       answer.userMetadata,
       turn.contextSave,
-      await this.deepResearchSuggestion(answer.userMetadata, turn.chronologicalMessages, thread),
+      await this.answerExtras(answer.userMetadata, turn.chronologicalMessages, thread, blocksPart),
     );
     this.writeContextReceipt(
       originalPayload,
@@ -4834,6 +4893,50 @@ export class ChatMessagesService implements OnModuleInit {
       sourceRole: roles.get(quote.sourceMessageId) ?? 'USER',
       text: quote.text,
     }));
+  }
+
+  /** A send that answers questions: checked against the stored set of this thread, its content composed. */
+  private async withQuestionAnswers(dto: CreateMessageDto): Promise<CreateMessageDto> {
+    if (dto.questionAnswers === undefined) return dto;
+    const source = await this.chatMessagesRepository.findById(dto.questionAnswers.sourceMessageId);
+    return applyQuestionAnswers(
+      dto,
+      source,
+      readChatSetting(this.tunables, chatSettingsRegistry.settings.questionsOtherMaxChars),
+    );
+  }
+
+  /** The question format of this turn, and the thread settings with room kept for its hidden note. */
+  private questionTurn(
+    payload: MessageRoutedData,
+    thread: ChatThread | null,
+    isFileWork: boolean,
+    threadSettings: ThreadSettings | undefined,
+  ): { offer: QuestionOffer | undefined; threadSettings: ThreadSettings | undefined } {
+    const { settings } = chatSettingsRegistry;
+    const allowed = mayOfferQuestions({
+      enabled: readChatSetting(this.tunables, settings.questionsEnabled),
+      origin: thread?.origin,
+      provider: payload.selectedProvider,
+      isFileWork,
+    });
+    if (!allowed) return { offer: undefined, threadSettings };
+    const offer: QuestionOffer = {
+      maxQuestions: readChatSetting(this.tunables, settings.questionsMaxQuestions),
+      maxOptions: readChatSetting(this.tunables, settings.questionsMaxOptions),
+      otherMaxChars: readChatSetting(this.tunables, settings.questionsOtherMaxChars),
+    };
+    const note = estimateTokensFromText(buildQuestionsInstruction(offer));
+    return {
+      offer,
+      threadSettings:
+        threadSettings === undefined
+          ? undefined
+          : {
+              ...threadSettings,
+              reservedPromptTokens: (threadSettings.reservedPromptTokens ?? 0) + note,
+            },
+    };
   }
 
   private buildMessageMetadata(

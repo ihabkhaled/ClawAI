@@ -617,6 +617,13 @@ chat-service saves an English sentence and `metadata.emptyContent: true` when a 
 reads the mark and shows `chat.noVisibleAnswer` in the app language. Shared pages and exports still carry the
 stored English sentence.
 
+## Use this reply (2026-12-30)
+
+`ParallelMessageGroup` gives each lane card a `ReplyChoiceRow` (`components/chat/reply-choice/`). The button shows only on
+lanes the server marks `metadata.canPickReply`; after a pick the lanes read "In use in this chat" or "Not used in this
+chat" and all stay readable. The Markdown export leaves the unused ones out (`isUsedReply`). The standalone Compare page
+passes no row. ADR-351.
+
 ## Hidden history rows
 
 The transcript leaves out rows that chat-service marks `metadata.transcriptHidden` (a coding run's tool turns).
@@ -628,3 +635,13 @@ fetches the next page by itself when the oldest loaded one holds only hidden row
 
 A lane card shows the price, else the estimate, else no cost line; long model names wrap on the lane card and the judge
 ranking; an unfinished code block in one lane is closed before the next lane.
+
+## Charts in answers (2026-12-30)
+
+A ` ```chart ` fence holding JSON `{chartType: bar|hbar|line|donut, title?, unit?, note?, series: [{label, value}]}`
+is drawn by `components/markdown/answer-chart/`, reached from the `pre` slot of the one `MarkdownRenderer`, so every
+surface and live streaming get it. Same contract and caps as the coding agent (60 points, label 60, text 200, unit 12,
+value 0 to 1e15, no all-zero donut). Anything else, including a block still being written, stays a code block. The
+chunk is lazy (rules/47) and reuses `components/charts/`. Every value is real text (bar list, or "Show values"), labels
+take their own direction, digits are Latin, and the block's source can be copied. `PublicMarkdownRenderer` leaves the
+fence as code.

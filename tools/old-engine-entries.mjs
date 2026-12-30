@@ -84,6 +84,7 @@ export const NOT_ENTRIES = new Set([
   'chat-messages/:id/context-save/confirm',
   'chat-messages/:id/context-save/dismiss',
   'chat-messages/:id/save-to-context',
+  'chat-messages/thread/:threadId/reply-choice',
   'chat-messages/:id/speech',
   'chat-messages/:id/speech/cancel',
   'chat-messages/:messageId/file-delete',

@@ -92,6 +92,7 @@ const dataControllerMock = {
     maxTokensError: null,
     canSave: true,
   },
+  handleAnswerQuestions: vi.fn(),
   handleSend: vi.fn(),
   handleDelete: vi.fn(),
   handleFeedback: vi.fn(),

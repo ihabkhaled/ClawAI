@@ -242,9 +242,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/utilities/token-estimator.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-chat-service/src/modules/chat-shares/managers/chat-share.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-chat-service/src/modules/chat-shares/services/__tests__/chat-share-events.service.spec.ts": {
       "sort-imports": 1
     },

@@ -1,3 +1,4 @@
+import type { QuestionOffer } from './question-set.types';
 import type { AnswerPreviewSink } from './answer-preview.types';
 import type { MemoryTextOrigin } from '../../../common/enums/memory-text-origin.enum';
 import type { AppApprovalListener } from './app-approval.types';
@@ -197,6 +198,8 @@ export type AssembledContext = {
    * calls the same function. See ADR-118.
    */
   researchGroundingInjected?: boolean;
+  /** Set on a normal chat turn that may end with a question block (rich answers, stage 6). */
+  questionsOffered?: QuestionOffer;
   /**
    * The platform's note about a chat save this turn (ADR-134), repeated on the
    * final user turn by the prompt builders. Prompt-only: routing, fast path,
@@ -213,6 +216,8 @@ export type AssembledContext = {
   platformOrigin?: string;
   /** The surface this prompt is for; picks the wording of the platform block. */
   platformSurface?: ChatSurface;
+  /** The platform block tells the model how to draw a chart (`chat.richAnswersChartsEnabled`). */
+  chartsOffered?: boolean;
   /**
    * The plugins the user @mentioned on this turn. Set by the context gateway (and by
    * normal chat from the user turn's metadata); read by the `callProvider` chokepoint,
@@ -409,6 +414,7 @@ export type LinkedLanguageNote = { messageId: string; note: string };
 export type BudgetedContextAssembly = {
   prepared: PreparedContextAssembly;
   platformOrigin: string;
+  chartsOffered: boolean;
   modelBudget: ModelTokenBudget;
   conversationBudget: ModelTokenBudget;
   crossThread: CrossThreadRetrievalResult;

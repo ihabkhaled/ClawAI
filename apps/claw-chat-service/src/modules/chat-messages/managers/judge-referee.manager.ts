@@ -654,7 +654,13 @@ export class JudgeRefereeManager {
       content: reviewQuestion,
     } as AssembledContext['threadMessages'][0];
 
-    return { ...context, systemPrompt, threadMessages: [...context.threadMessages, question] };
+    // A reviewer never asks the user anything: it must answer in its own format.
+    return {
+      ...context,
+      systemPrompt,
+      questionsOffered: undefined,
+      threadMessages: [...context.threadMessages, question],
+    };
   }
 
   // Builds the attachments block consumed by the judge + critic prompts.

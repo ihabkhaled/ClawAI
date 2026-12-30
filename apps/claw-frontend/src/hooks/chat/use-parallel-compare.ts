@@ -7,6 +7,7 @@ import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import type { ParallelRequest, UseParallelCompareReturn } from '@/types';
 import { detectPlanFeatureGate, logger, showToast } from '@/utilities';
+import { resolveChatLimitNotice } from '@/utilities/chat-limit-notice.utility';
 import { readDeepResearchApiCode } from '@/utilities/deep-research-chat.utility';
 import { withoutDeepResearchStart } from '@/utilities/deep-research-surface.utility';
 
@@ -68,6 +69,11 @@ export function useParallelCompare(): UseParallelCompareReturn {
       const gate = detectPlanFeatureGate(error, requestedFeatures);
       if (gate !== null) {
         setUpgradeFeature(gate);
+        return;
+      }
+      // A plan limit stays on the page as the card a thread shows, not a toast.
+      if (resolveChatLimitNotice(error) !== null) {
+        reportRefusal(error);
         return;
       }
       showToast.apiError(error, t('compare.compareFailed'), { translate: t });

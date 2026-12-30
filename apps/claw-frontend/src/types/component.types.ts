@@ -59,6 +59,7 @@ import type {
 import type { FeatureUpgradeDialogProps } from '@/types/feature-access.types';
 import type { TranslationDictionary, TranslateFunction } from '@/types/i18n.types';
 import type { ShortenedTableLabels } from '@/types/markdown-table.types';
+import type { QuestionPanelProps } from '@/types/question-set.types';
 import type {
   ResearchProviderKind,
   ResearchProviderKindSummary,
@@ -2174,6 +2175,8 @@ export type CompareResultCardProps = {
   response: ParallelModelResponse;
   isFastest: boolean;
   isBest: boolean;
+  /** The "Use this reply" row, on a comparison inside a chat only. */
+  replyChoice?: React.ReactNode;
   t: TranslateFunction;
 };
 
@@ -2372,6 +2375,7 @@ export type ChatThreadShellProps = {
   // Composer. It has no height prop: the textarea sizes itself to its content
   // between COMPOSER_MIN_ROWS and COMPOSER_MAX_ROWS, so nothing above it needs
   // to know or persist a pixel height. See ADR-088.
+  questionPanelProps: QuestionPanelProps;
   composerProps: MessageComposerProps;
 };
 
@@ -3095,6 +3099,8 @@ export type ThreadSearchPanelProps = {
 export type MessageReasoningPanelProps = {
   /** Already trimmed and known non-empty by getStoredReasoning. */
   reasoning: string;
+  /** Measured thinking time in whole seconds; null when it was not measured. */
+  durationSeconds?: number | null;
 };
 
 export type ChatLimitNoticeCardProps = {

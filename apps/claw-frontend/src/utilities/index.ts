@@ -275,7 +275,7 @@ export {
   resolveChatLimitNotice,
   resolveChatLimitNoticeFromCode,
 } from './chat-limit-notice.utility';
-export { getStoredReasoning } from './message-reasoning.utility';
+export { getStoredReasoning, getStoredReasoningSeconds } from './message-reasoning.utility';
 export { resolveThreadSearchState } from './thread-search-state.utility';
 export { buildThreadExportFilename, buildThreadMarkdown } from './thread-markdown.utility';
 export {

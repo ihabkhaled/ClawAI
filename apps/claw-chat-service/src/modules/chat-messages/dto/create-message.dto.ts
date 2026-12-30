@@ -11,6 +11,7 @@ import { attachmentFields } from './attachment-fields.dto';
 import { contextSaveFields } from './context-save-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
 import { quoteFields } from './quote-fields.dto';
+import { questionAnswerFields } from './question-answer-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
 // Canonical research-mode schema for every chat DTO. Replaces the inline
@@ -44,6 +45,7 @@ export const createMessageSchema = z
       .optional(),
     ...attachmentFields,
     ...quoteFields,
+    ...questionAnswerFields,
     ...contextSaveFields,
     ...pluginFields,
     // File id of a drawn PNG mask for an image edit; needs an attached image.

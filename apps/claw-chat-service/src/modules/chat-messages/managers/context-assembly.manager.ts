@@ -2,6 +2,7 @@ import type { OversizedFile } from '../types/oversized-file.types';
 import { randomUUID } from 'node:crypto';
 import { DeepResearchFollowUpManager } from './deep-research-follow-up.manager';
 import { textOriginPart } from '../utilities/memory-origin.utility';
+import { questionNotes } from '../utilities/question-offer.utility';
 import { wantsFileOfPlatformLink } from '../utilities/platform-file-request.utility';
 import {
   hasGithubRepositoryEvidence,
@@ -259,7 +260,12 @@ export class ContextAssemblyManager {
         `withPlanLimit: unread - ${error instanceof Error ? error.message : 'unknown'}`,
       );
     }
-    const fixedText = `${settings?.systemPrompt ?? ''}${buildPlatformIdentityBlock(AppConfig.get().PUBLIC_SITE_URL)}`;
+    const platformBlock = buildPlatformIdentityBlock(
+      AppConfig.get().PUBLIC_SITE_URL,
+      undefined,
+      this.chartsOffered(),
+    );
+    const fixedText = `${settings?.systemPrompt ?? ''}${platformBlock}`;
     return withPlanInputRoom(
       settings,
       planInputRoomOf(
@@ -448,9 +454,11 @@ export class ContextAssemblyManager {
     // is budgeted against what is actually left rather than against a number
     // that ignored files, memories and the system prompt entirely.
     const platformOrigin = AppConfig.get().PUBLIC_SITE_URL;
+    const chartsOffered = this.chartsOffered();
     const systemOverheadTokens = this.estimateSystemOverheadTokens({
       systemPrompt: threadSettings?.systemPrompt ?? null,
       platformOrigin,
+      chartsOffered,
       memories: fetched.memories,
       contextPackItems: fetched.contextPackItems,
       fileContents: filteredFileContents,
@@ -500,11 +508,17 @@ export class ContextAssemblyManager {
     return {
       prepared,
       platformOrigin,
+      chartsOffered,
       modelBudget,
       conversationBudget,
       crossThread,
       selected,
     };
+  }
+
+  /** Whether the hidden platform block tells the model how to draw a chart. */
+  private chartsOffered(): boolean {
+    return readChatSetting(this.settings, chatSettingsRegistry.settings.richAnswersChartsEnabled);
   }
 
   /** A coding run's stored tool results take at most their share of this model's window. */
@@ -555,6 +569,7 @@ export class ContextAssemblyManager {
   private buildAssembledContext(budgeted: BudgetedContextAssembly): AssembledContext {
     const { prepared, platformOrigin, modelBudget, conversationBudget, crossThread, selected } =
       budgeted;
+    const { chartsOffered } = budgeted;
     const {
       userId,
       threadSettings,
@@ -585,6 +600,7 @@ export class ContextAssemblyManager {
       ...(oversizedFiles.length > 0 ? { oversizedFiles } : {}),
       systemPrompt: threadSettings?.systemPrompt ?? null,
       platformOrigin,
+      chartsOffered,
       threadMessages: selected.included,
       memories: fetched.memories,
       contextPackItems: fetched.contextPackItems,
@@ -643,6 +659,7 @@ export class ContextAssemblyManager {
   private estimateSystemOverheadTokens(parts: {
     systemPrompt: string | null;
     platformOrigin: string | undefined;
+    chartsOffered: boolean;
     memories: AssembledContext['memories'];
     contextPackItems: AssembledContext['contextPackItems'];
     fileContents: AssembledContext['fileContents'];
@@ -656,7 +673,9 @@ export class ContextAssemblyManager {
     // window like the system prompt is (ADR-136).
     let tokens =
       estimateTokensFromText(parts.systemPrompt ?? '') +
-      estimateTokensFromText(buildPlatformIdentityBlock(parts.platformOrigin));
+      estimateTokensFromText(
+        buildPlatformIdentityBlock(parts.platformOrigin, undefined, parts.chartsOffered),
+      );
     const accuracyNote = buildMentalHealthAccuracyNote(parts.currentMessage);
     if (accuracyNote) tokens += estimateTokensFromText(accuracyNote);
     tokens += estimateTokensFromText(parts.mediaLinkEvidence);
@@ -1050,12 +1069,13 @@ ${citation.snippet ?? ''}`);
       currentIntent,
     );
     const parts: string[] = [
-      `SYSTEM: ${buildPlatformIdentityBlock(context.platformOrigin, context.platformSurface)}`,
+      `SYSTEM: ${buildPlatformIdentityBlock(context.platformOrigin, context.platformSurface, context.chartsOffered)}`,
     ];
     const accuracyNote = buildMentalHealthAccuracyNote(
       this.lastUserContentOf(context.threadMessages),
     );
     if (accuracyNote) parts.push(`SYSTEM: ${accuracyNote}`);
+    parts.push(...questionNotes(context.questionsOffered, 'SYSTEM: '));
     if (context.systemPrompt) {
       parts.push(`SYSTEM: ${context.systemPrompt}`);
     }
@@ -1477,12 +1497,17 @@ ${reminder}`;
     // The hidden self-awareness layer comes first, on every request, for every
     // model (ADR-136). It is not a memory or a context item and nothing lists it.
     const parts: string[] = [
-      buildPlatformIdentityBlock(context.platformOrigin, context.platformSurface),
+      buildPlatformIdentityBlock(
+        context.platformOrigin,
+        context.platformSurface,
+        context.chartsOffered,
+      ),
     ];
     const accuracyNote = buildMentalHealthAccuracyNote(
       this.lastUserContentOf(context.threadMessages),
     );
     if (accuracyNote) parts.push(accuracyNote);
+    parts.push(...questionNotes(context.questionsOffered));
     if (context.systemPrompt) parts.push(context.systemPrompt);
     if (relevantMemories.length > 0) {
       const block = relevantMemories.map((m) => `[${m.type}] ${m.content}`).join('\n');

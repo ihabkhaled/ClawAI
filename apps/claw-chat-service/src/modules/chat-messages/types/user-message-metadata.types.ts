@@ -3,6 +3,7 @@ import type { ResearchMode } from '../../../common/enums/research-mode.enum';
 import type { ResearchEvidenceBundle } from './research.types';
 import type { ResearchTranscript } from './research-transcript.types';
 import type { MessageQuote } from './message-quote.types';
+import type { QuestionAnswersRecord } from './question-set.types';
 import type { PluginRef } from './plugin-tools.types';
 import type { StoredMediaLink } from './media-link-turn.types';
 
@@ -43,6 +44,8 @@ export type UserMessageMetadata = {
   contextSaveMode?: ContextSaveMode;
   /** Selections from earlier messages this turn replies to (Batch 2). */
   quotes?: MessageQuote[];
+  /** The checked answers to an earlier `questions` block; `content` holds them as text. */
+  questionAnswers?: QuestionAnswersRecord;
   /** Plugins the user @mentioned (chips). Read back by `readPluginRefs`. */
   pluginRefs?: PluginRef[];
   /** True when the client that sent the message can show a connect or approval card (read back by `readPlatformCards`). */

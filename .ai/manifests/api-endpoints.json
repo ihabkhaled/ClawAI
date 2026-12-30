@@ -1948,6 +1948,11 @@
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/chat-messages/thread/:threadId/reply-choice",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/reply-choice.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/chat-messages/thread/:threadId/search",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -6618,5 +6623,5 @@
     ]
   },
   "generated": true,
-  "total": 1314
+  "total": 1315
 }

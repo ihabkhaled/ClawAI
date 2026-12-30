@@ -6,6 +6,11 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [Rich answers are tested in every language; three wording and digit fixes](2026-12-30-rich-answers-language-tests.md)                                                       |
+| 2026-12-30 | [Charts in answers](2026-12-30-answer-charts.md)                                                                                                                            |
+| 2026-12-30 | [An answer can ask questions, answered from a panel](2026-12-30-clarifying-questions-panel.md)                                                                              |
+| 2026-12-30 | ["Thought for N seconds" and the limit card in Compare and the labs](2026-12-30-thought-for-and-limit-card.md)                                                              |
+| 2026-12-30 | [Use one reply of a comparison](2026-12-30-use-this-reply.md)                                                                                                               |
 | 2026-12-30 | [Deep research: a quote, options and a cost cap for each](2026-12-30-deep-research-quote-and-option-caps.md)                                                                |
 | 2026-12-30 | [Credit a user bought opens the models it can pay for](2026-12-30-bought-credit-opens-models.md)                                                                            |
 | 2026-12-30 | [The deployer refuses an image below the price floor](2026-12-30-deep-research-deploy-floor.md)                                                                             |

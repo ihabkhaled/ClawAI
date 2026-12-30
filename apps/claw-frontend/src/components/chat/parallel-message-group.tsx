@@ -2,6 +2,7 @@
 
 import { CompareJudgeRanking } from '@/components/chat/compare-judge-ranking';
 import { CompareResultCard } from '@/components/chat/compare-result-card';
+import { ReplyChoiceRow } from '@/components/chat/reply-choice/reply-choice-row';
 import { Badge } from '@/components/ui/badge';
 import { ParallelModelStatus } from '@/enums';
 import { useParallelMessageGroup } from '@/hooks/chat/use-parallel-message-group';
@@ -15,7 +16,7 @@ export function ParallelMessageGroup({
   // In-thread compare results reuse the same rich card as /chat/compare:
   // Raw / Copy / Download .md toolbar + Latency / Tokens / Judge / Image
   // delivery footer strip. One component, two surfaces — no JSX duplication.
-  const { responses, fastestModel, bestModel, bestIsJudged, judgeVerdict } =
+  const { responses, fastestModel, bestModel, bestIsJudged, judgeVerdict, canPickReply } =
     useParallelMessageGroup(messages);
   const colClass = getParallelColClass(messages.length);
 
@@ -27,6 +28,10 @@ export function ParallelMessageGroup({
           {t('compare.modelCount', { count: messages.length })}
         </Badge>
       </div>
+
+      {canPickReply ? (
+        <p className="text-muted-foreground text-xs">{t('replyChoice.hint')}</p>
+      ) : null}
 
       {judgeVerdict === null ? null : <CompareJudgeRanking verdict={judgeVerdict} t={t} />}
 
@@ -42,6 +47,11 @@ export function ParallelMessageGroup({
               response.status === ParallelModelStatus.COMPLETED &&
               response.model === bestModel &&
               (bestIsJudged || bestModel !== fastestModel)
+            }
+            replyChoice={
+              response.message === undefined ? null : (
+                <ReplyChoiceRow message={response.message} t={t} />
+              )
             }
             t={t}
           />

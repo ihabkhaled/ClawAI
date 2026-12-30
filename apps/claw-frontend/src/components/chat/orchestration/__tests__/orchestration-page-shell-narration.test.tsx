@@ -4,12 +4,19 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { OrchestrationPageShell } from '@/components/chat/orchestration/orchestration-page-shell';
 import { NarrationKind } from '@/enums/narration-kind.enum';
+import { useSurfaceLimitNoticeStore } from '@/stores/surface-limit-notice.store';
 import type { NarrationEntry } from '@/types/narration.types';
 import type { OrchestrationPageShellProps } from '@/types/orchestration.types';
+import { resolveChatLimitNoticeFromCode } from '@/utilities/chat-limit-notice.utility';
 
 // 2026-11-29: the lab pages show the same work log chat shows, so "Reading all 12 parts of x.txt"
 // and "The answer is long - writing part 2" are visible while a lab runs (rules/59).
 
+vi.mock('@/components/chat/chat-limit-notice-card', () => ({
+  ChatLimitNoticeCard: ({ notice }: { notice: { titleKey: string } }) => (
+    <div data-testid="limit-card">{notice.titleKey}</div>
+  ),
+}));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/components/chat/plugin-prompts-host', () => ({
   PluginPromptsHost: () => <div data-testid="plugin-prompts-host" />,
@@ -109,5 +116,17 @@ describe('OrchestrationPageShell work log', () => {
   it('a page that passes no narration prop still renders', () => {
     renderShell({});
     expect(screen.queryByTestId('narration-log')).not.toBeInTheDocument();
+  });
+});
+
+describe('OrchestrationPageShell limit notice', () => {
+  it('shows the thread limit card instead of the generic error', () => {
+    const notice = resolveChatLimitNoticeFromCode('QUOTA_DAILY_EXCEEDED');
+    useSurfaceLimitNoticeStore.getState().setNotice(notice);
+
+    renderShell({ errorMessage: 'failed' });
+
+    expect(screen.getByTestId('limit-card')).toHaveTextContent('chat.limits.dailyTokensTitle');
+    expect(screen.queryByText('failed')).toBeNull();
   });
 });

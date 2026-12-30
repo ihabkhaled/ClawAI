@@ -1,10 +1,6 @@
 import type { ReactElement } from 'react';
 
-import {
-  CHART_COLORS,
-  DONUT_SIZE,
-  DONUT_STROKE,
-} from '@/constants/observability-explorer.constants';
+import { CHART_COLORS, DONUT_SIZE, DONUT_STROKE } from '@/constants/chart.constants';
 import type { DonutChartProps } from '@/types/observability-explorer.types';
 import { buildDonutArcs, chartColor } from '@/utilities/chart.utility';
 
@@ -51,7 +47,9 @@ export function DonutChart({
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
               style={{ backgroundColor: chartColor(CHART_COLORS, arc.colorIndex) }}
             />
-            <span className="min-w-0 truncate">{arc.label}</span>
+            <span dir="auto" className="min-w-0 truncate">
+              {arc.label}
+            </span>
             <span className="ms-auto font-medium tabular-nums">
               {formatValue(arc.value)} ({arc.percent}%)
             </span>

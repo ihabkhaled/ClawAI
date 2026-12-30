@@ -1,4 +1,5 @@
 import { AnswerText } from '@/components/chat/answer-body/answer-text';
+import { QuestionsPreparingLine } from '@/components/chat/questions/questions-preparing-line';
 import {
   LIVE_ANSWER_CURSOR_CLASSES,
   LIVE_ANSWER_TAIL_MARKDOWN_MAX_CHARS,
@@ -6,6 +7,7 @@ import {
 import { useLiveMarkdownParts } from '@/hooks/chat/use-live-markdown-parts';
 import { cn } from '@/lib/utils';
 import type { StreamLiveAnswerProps } from '@/types';
+import { hideStreamingQuestionBlock } from '@/utilities/question-set.utility';
 
 // The live answer as it streams, as markdown in parts: a finished block is parsed once and kept (the
 // renderer is memoised on its text), only the block still being written is read again. A blinking
@@ -15,7 +17,8 @@ export function StreamLiveAnswer({
   isStreaming,
   className,
 }: StreamLiveAnswerProps): React.ReactElement | null {
-  const { settled, tail } = useLiveMarkdownParts(content);
+  const shown = hideStreamingQuestionBlock(content);
+  const { settled, tail } = useLiveMarkdownParts(shown.text);
   if (content.length === 0) {
     return null;
   }
@@ -34,6 +37,7 @@ export function StreamLiveAnswer({
       {tail.length > 0 ? (
         <AnswerText content={tail} isRaw={tail.length > LIVE_ANSWER_TAIL_MARKDOWN_MAX_CHARS} />
       ) : null}
+      {shown.isWritingQuestions ? <QuestionsPreparingLine /> : null}
     </div>
   );
 }

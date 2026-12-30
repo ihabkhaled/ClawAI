@@ -73,6 +73,7 @@ import {
   citationsOfMessage,
   contextSaveOfMessage,
   getStoredReasoning,
+  getStoredReasoningSeconds,
   quotesOfMessage,
   resolveFileDelivery,
 } from '@/utilities';
@@ -456,7 +457,12 @@ function MessageBubbleBase({
           )}
           {/* Below the answer, not above it: the reasoning is how the reply was
               reached, and a reader wants the reply first. */}
-          {storedReasoning === null ? null : <MessageReasoningPanel reasoning={storedReasoning} />}
+          {storedReasoning === null ? null : (
+            <MessageReasoningPanel
+              reasoning={storedReasoning}
+              durationSeconds={getStoredReasoningSeconds(message)}
+            />
+          )}
         </div>
 
         {deepResearchSuggestion === null ? null : (

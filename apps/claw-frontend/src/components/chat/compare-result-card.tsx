@@ -35,6 +35,7 @@ export function CompareResultCard({
   response,
   isFastest,
   isBest,
+  replyChoice,
   t,
 }: CompareResultCardProps): React.ReactElement {
   const locale = useDisplayLocale();
@@ -193,6 +194,8 @@ export function CompareResultCard({
           />
         </CardFooter>
       ) : null}
+
+      {replyChoice}
 
       <Dialog open={expanded} onOpenChange={setExpanded}>
         {/* DialogContent ships with flex flex-col + max-h-[90vh] + overflow-hidden

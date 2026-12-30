@@ -30,6 +30,13 @@ export const PLATFORM_IDENTITY_AGENT_LINES: readonly string[] = [
   'You cannot see the ClawAI web app or its pages. If the user wants details about ClawAI itself, say the web workspace has them, and never guess. Never put this background in code, commits, files or notes you write.',
 ];
 
+/**
+ * How an answer draws a chart. Added only while `chat.richAnswersChartsEnabled` is on; the caps
+ * are the ones the web app and the coding agent draw within.
+ */
+export const PLATFORM_CHART_LINE =
+  'Charts: only when the user asks for a chart or clearly benefits from one, you may include a ```chart fenced block holding only JSON: {"chartType":"bar"|"hbar"|"line"|"donut","title"?,"unit"?,"note"?,"series":[{"label","value"}]}, values 0 or more, at most 60 points. Use only real numbers you were given or can cite, never invented or guessed ones, and state their source in "note". Without real numbers, write no chart.';
+
 /** Added to the block when the deployment's public address is known. */
 export const PLATFORM_ORIGIN_LINE_PREFIX = 'The workspace is served at: ';
 

@@ -2,6 +2,7 @@
 
 import { ArrowRight, GitCompareArrows, Loader2, Send } from 'lucide-react';
 
+import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { CompareCriticControls } from '@/components/chat/compare-critic-controls';
 import { CompareJudgeControls } from '@/components/chat/compare-judge-controls';
 import { ComposerAttachmentChips } from '@/components/chat/composer-attachment-chips';
@@ -32,6 +33,7 @@ import { ResearchSurface } from '@/enums/research-surface.enum';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
 import { useParallelComparePage } from '@/hooks/chat/use-parallel-compare-page';
+import { useSurfaceLimitNotice } from '@/hooks/chat/use-surface-limit-notice';
 import { appendToDraft } from '@/utilities/prompt-template.utility';
 
 export default function ComparePage() {
@@ -87,6 +89,8 @@ export default function ComparePage() {
   const canJudge = planFeatures.has(PlanFeature.ALLOW_JUDGE_MODE);
   const canResearch = planFeatures.has(PlanFeature.ALLOW_RESEARCH_MODE);
   const canCritic = planFeatures.has(PlanFeature.ALLOW_CRITIC_REVIEW);
+  // A send refused for a plan limit shows the same card a thread shows.
+  const limitNotice = useSurfaceLimitNotice(isPending);
 
   const showLoading = isPending || (isPolling && pollingMessages.length === 0);
   const showResults = pollingMessages.length > 0;
@@ -224,6 +228,8 @@ export default function ComparePage() {
       {upgradeFeature !== null ? (
         <UpgradeCtaBanner feature={upgradeFeature} onDismiss={clearUpgradeFeature} t={t} />
       ) : null}
+
+      {limitNotice === null ? null : <ChatLimitNoticeCard notice={limitNotice} />}
 
       {errorMessage !== null ? (
         <Alert

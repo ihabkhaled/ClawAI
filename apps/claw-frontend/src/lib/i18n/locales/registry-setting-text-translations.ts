@@ -11,6 +11,8 @@ import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
 import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
 import { CHAT_PLATFORM_CONNECT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-platform-connect';
+import { CHAT_QUESTIONS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-questions';
+import { CHAT_REPLY_CHOICE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-reply-choice';
 import { CONNECTOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/connector';
 import { CONVERT_COMPOSE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-compose';
 import { CONVERT_OCR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-ocr';
@@ -69,6 +71,8 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...CONNECTOR_SETTING_TEXT,
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
   ...CHAT_LINK_FILES_SETTING_TEXT,
+  ...CHAT_REPLY_CHOICE_SETTING_TEXT,
+  ...CHAT_QUESTIONS_SETTING_TEXT,
   ...CHAT_PLATFORM_CONNECT_SETTING_TEXT,
   ...THREADS_SETTING_TEXT,
   ...THREAD_GENERATION_SETTING_TEXT,

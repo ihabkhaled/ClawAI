@@ -61,23 +61,26 @@ export const BILLING_LABEL_KEYS: Record<UsageBillingKind, string> = {
   [UsageBillingKind.Plan]: 'observabilityExplorer.billingPlan',
 };
 
-/** Chart series colours: theme tokens only, so dark mode follows the theme. */
-export const CHART_COLORS: readonly string[] = [
-  'hsl(var(--primary))',
-  'hsl(var(--success))',
-  'hsl(var(--warning))',
-  'hsl(var(--destructive))',
-  'hsl(var(--muted-foreground))',
-];
+/** The drawing constants live apart, so a chart drawn in an answer pulls in no explorer text. */
+export {
+  CHART_COLORS,
+  CHART_HEIGHT,
+  CHART_PADDING,
+  CHART_PRIMARY_COLOR,
+  CHART_WIDTH,
+  DONUT_RADIUS,
+  DONUT_SIZE,
+  DONUT_STROKE,
+  MAX_X_LABELS,
+} from './chart.constants';
 
-export const CHART_WIDTH = 640;
-export const CHART_HEIGHT = 220;
-export const CHART_PADDING = 28;
-export const DONUT_SIZE = 160;
-export const DONUT_RADIUS = 60;
-export const DONUT_STROKE = 26;
+/** How long the filter choices stay fresh. */
+export const FILTER_OPTION_STALE_MS = 60_000;
+
+/** Sort columns the tracing endpoint accepts. */
+export const TRACING_SORTS: readonly TracingSort[] = Object.values(TracingSort);
+
 export const MAX_BAR_ROWS = 8;
-export const MAX_X_LABELS = 6;
 
 /** Page size is fixed on the audit-backed tables, so the size handler does nothing. */
 export const IGNORE_PAGE_SIZE_CHANGE = (): void => undefined;
@@ -87,11 +90,3 @@ export const TRACING_DIMENSION_OPTIONS: readonly TracingDimensionOption[] = [
   { dimension: TracingDimension.Model, labelKey: 'observabilityExplorer.tracingByModel' },
   { dimension: TracingDimension.Context, labelKey: 'observabilityExplorer.tracingByContext' },
 ];
-
-export const CHART_PRIMARY_COLOR = 'hsl(var(--primary))';
-
-/** How long the filter choices stay fresh. */
-export const FILTER_OPTION_STALE_MS = 60_000;
-
-/** Sort columns the tracing endpoint accepts. */
-export const TRACING_SORTS: readonly TracingSort[] = Object.values(TracingSort);

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ChatDailyUsageKind, type ChatThread, Prisma } from '../../../generated/prisma';
 import { threadOriginCondition } from '../utilities/thread-origin.utility';
@@ -16,10 +17,14 @@ import {
   type UpdateThreadData,
 } from '../types/chat-threads.types';
 import { readDailyUsage, takeDailyUsage } from '../../chat-messages/utilities/daily-usage.utility';
+import { withoutUnusedReplies } from '../../chat-messages/utilities/reply-choice.utility';
 
 @Injectable()
 export class ChatThreadsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings?: CachedSettingsReader,
+  ) {}
 
   /** A thread no limit check precedes (labs, seeded threads). It still counts toward the day. */
   async create(data: CreateThreadData): Promise<ChatThread> {
@@ -149,8 +154,9 @@ export class ChatThreadsRepository {
           select: { id: true, title: true, createdAt: true },
         });
         if (!thread) return null;
+        const used = await withoutUnusedReplies(transaction, this.settings, { threadId });
         const messages = await transaction.chatMessage.findMany({
-          where: { threadId },
+          where: { threadId, ...used },
           select: { id: true, role: true, content: true, createdAt: true, metadata: true },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           take,

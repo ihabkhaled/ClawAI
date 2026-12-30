@@ -243,6 +243,8 @@ export type LlmResponse = {
    * so the transcript still has it later.
    */
   reasoning?: string;
+  /** How long the model thought, measured on the provider stream. Absent means unknown, never zero. */
+  reasoningDurationMs?: number;
   imageGenerationId?: string;
   /** The image-service video generation this turn dispatched (ADR-137). */
   videoGenerationId?: string;
@@ -730,3 +732,6 @@ export type ImageMaskRefusalNotice = {
   /** Media was already made in this answer: the notice must not say nothing was made or charged. */
   afterResult?: boolean;
 };
+
+/** The measured thinking time of a response, on its own. */
+export type ReasoningDurationFields = Pick<LlmResponse, 'reasoningDurationMs'>;

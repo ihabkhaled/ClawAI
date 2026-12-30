@@ -44,6 +44,8 @@ export type StreamExecutionInput = {
 export type StreamExecutionResult = {
   content: string;
   reasoning: string;
+  /** Measured thinking time on a real provider stream; absent when it could not be measured. */
+  reasoningDurationMs?: number;
   inputTokens?: number;
   outputTokens?: number;
   /**

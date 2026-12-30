@@ -94,13 +94,7 @@ export function hoursAgo(now: Date, hours: number): Date {
   return new Date(now.getTime() - hours * MS_PER_HOUR);
 }
 
-/** Bar height as a whole percent of the tallest bucket, never below 2 so a non-zero bucket shows. */
-export function barPercent(value: number, max: number): number {
-  if (value <= 0 || max <= 0) {
-    return 0;
-  }
-  return Math.max(2, Math.round((value / max) * 100));
-}
+export { barPercent } from './chart.utility';
 
 /** `2026-10-05T11:00:00.000Z` as `10-05 11:00` (hourly) or `10-05` (daily), in UTC. */
 export function formatBucketLabel(iso: string, grain: 'HOUR' | 'DAY'): string {

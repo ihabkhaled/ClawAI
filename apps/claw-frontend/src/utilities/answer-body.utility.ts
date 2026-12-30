@@ -3,6 +3,7 @@ import type { ResearchTranscript } from '@/types/research-transcript.types';
 import { readDeliveredFileIds } from '@/utilities/delivered-files.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
 import { citationsOfMessage } from '@/utilities/message-citation.utility';
+import { readQuestionSet } from '@/utilities/question-set.utility';
 import { readVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -33,6 +34,7 @@ export function readAnswerBodyView(metadata: unknown): AnswerBodyView {
     citations: citationsOfMessage(record),
     deliveredFileIds: readDeliveredFileIds(record),
     mediaGenerations: readMediaGenerations(record),
+    questions: readQuestionSet(record),
     sources: readAnswerSources(record),
   };
 }

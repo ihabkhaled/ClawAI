@@ -46,6 +46,7 @@ import {
   usesAnthropicNativeTransport,
 } from '../utilities/provider-request-shape.utility';
 import { estimatePromptTokens } from '../utilities/prompt-estimate.utility';
+import { reasoningDurationOf } from '../utilities/reasoning-duration.utility';
 import { type ProviderRequestBodyManager } from './provider-request-body.manager';
 import { type ProviderConnectorConfigManager } from './provider-connector-config.manager';
 import { type ProviderTransportManager } from './provider-transport.manager';
@@ -511,6 +512,7 @@ export class ProviderStreamTransportManager {
       // Carried so it can be persisted. Empty for a model that emits none,
       // and omitted entirely rather than stored as an empty string.
       ...(result.reasoning.trim().length > 0 ? { reasoning: result.reasoning } : {}),
+      ...reasoningDurationOf(result),
       ...(toolCalls.length > 0
         ? {
             toolCalls,

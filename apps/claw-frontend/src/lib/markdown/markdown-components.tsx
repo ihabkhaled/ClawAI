@@ -1,10 +1,12 @@
 import { Download } from 'lucide-react';
-import { useContext } from 'react';
+import { isValidElement, useContext } from 'react';
 import type { Components } from 'react-markdown';
 
 import { CopyButton } from '@/components/common/copy-button';
+import { AnswerChartBlockLazy } from '@/components/markdown/answer-chart/answer-chart-block.lazy';
 import { ChatShortenedTableSlot } from '@/components/markdown/chat-shortened-table-slot';
 import { API_BASE_URL } from '@/constants';
+import { CHART_FENCE_CLASS } from '@/constants/answer-chart.constants';
 import { ComponentSize } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import { extractTextFromReactNode } from '@/utilities';
@@ -18,7 +20,10 @@ function PreBlock({ children, ...props }: React.JSX.IntrinsicElements['pre']): R
   // CopyButton can ship it to navigator.clipboard. The Markdown AST guarantees
   // <pre>'s only meaningful child is a single <code>, so this stays cheap.
   const codeText = extractTextFromReactNode(children);
-  return (
+  const isChart =
+    isValidElement<{ className?: string }>(children) &&
+    (children.props.className?.split(' ').includes(CHART_FENCE_CLASS) ?? false);
+  const block = (
     <div dir="ltr" className="group/code relative my-2">
       <pre
         className="bg-muted overflow-x-auto rounded-lg p-3 pe-12 text-start text-[13px] leading-relaxed [unicode-bidi:isolate] sm:p-4 sm:pe-14"
@@ -36,6 +41,7 @@ function PreBlock({ children, ...props }: React.JSX.IntrinsicElements['pre']): R
       ) : null}
     </div>
   );
+  return isChart ? <AnswerChartBlockLazy source={codeText} fallback={block} /> : block;
 }
 
 function CodeBlock({

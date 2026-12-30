@@ -5,6 +5,7 @@ import type { LlmResponse } from '../types/execution.types';
 import { responseAttachmentMemory } from './attachment-memory.utility';
 import { classifyModelTurn } from './model-turn.utility';
 import { imageMaskRefusalMetaPart } from './image-mask-refusal.utility';
+import { reasoningDurationOf } from './reasoning-duration.utility';
 
 // The parts of an assistant message's metadata that come from the model response alone.
 
@@ -31,6 +32,7 @@ export function buildReasoningMetaPart(llmResponse: LlmResponse): Record<string,
             : `${reasoning.slice(0, MAX_STORED_REASONING_CHARS)}
 
 …`,
+        ...reasoningDurationOf(llmResponse),
       };
 }
 

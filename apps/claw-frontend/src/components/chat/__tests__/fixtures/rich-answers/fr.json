@@ -1,0 +1,76 @@
+{
+  "long": {
+    "heading": "Choisir une base de données pour le projet",
+    "intro": "Les deux options fonctionnent bien, mais elles répondent à des besoins différents.",
+    "bullets": [
+      "PostgreSQL garde les données liées cohérentes",
+      "MongoDB accepte des documents de toute forme",
+      "Redis conserve les données très sollicitées en mémoire"
+    ],
+    "code": "const total = await orders.count();\nconsole.log(total);",
+    "table": {
+      "header": ["Moteur", "Idéal pour", "Point faible"],
+      "rows": [
+        [
+          "PostgreSQL",
+          "Rapports et paiements",
+          "Les changements de schéma demandent de la prudence"
+        ],
+        ["MongoDB", "Catalogues flexibles", "Les jointures sont limitées"]
+      ]
+    },
+    "closing": "Commencez avec PostgreSQL et n’ajoutez un cache que si une mesure en montre le besoin."
+  },
+  "charts": {
+    "unit": "commandes",
+    "bar": { "title": "Commandes par ville", "labels": ["Le Caire", "Alexandrie", "Gizeh"] },
+    "hbar": {
+      "title": "Commandes par canal",
+      "labels": ["Boutique en ligne", "Application mobile", "Appels téléphoniques"]
+    },
+    "donut": {
+      "title": "Répartition des paiements",
+      "note": "Chiffres tirés de votre propre message",
+      "labels": ["Cartes", "Paiement à la livraison", "Portefeuilles"]
+    },
+    "line": {
+      "title": "Croissance par trimestre",
+      "note": "Le dernier trimestre n’est pas encore clos",
+      "labels": ["Printemps", "Été", "Automne"]
+    }
+  },
+  "questions": {
+    "intro": "Trois points à décider avant que j’écrive le code.",
+    "items": [
+      { "question": "Quel langage dois-je utiliser ?", "options": ["TypeScript", "Python", "Go"] },
+      {
+        "question": "De quelles fonctionnalités avez-vous besoin ?",
+        "options": ["Connexion", "Paiements", "Rapports"]
+      },
+      {
+        "question": "Où sera-t-il exécuté ?",
+        "options": ["Votre propre serveur", "Un cloud géré", "Uniquement votre ordinateur portable"]
+      }
+    ],
+    "description": "Le choix le plus sûr pour un projet web",
+    "otherAnswer": "Un petit boîtier au bureau",
+    "note": "Gardez la première version modeste"
+  },
+  "files": {
+    "pdfName": "Rapport des ventes.pdf",
+    "sheetName": "Liste des commandes.xlsx",
+    "audioPrompt": "Lisez le résumé d’une voix calme",
+    "answer": "J’ai créé le rapport, la feuille de calcul et un résumé audio."
+  },
+  "replies": {
+    "first": "Ajoutez un index sur la date de commande.",
+    "second": "Divisez plutôt la table par année."
+  },
+  "reasoning": "La question porte sur la vitesse, je compare donc les deux approches.",
+  "thoughtFor": {
+    "1": "Réflexion pendant 1 seconde",
+    "2": "Réflexion pendant 2 secondes",
+    "5": "Réflexion pendant 5 secondes",
+    "11": "Réflexion pendant 11 secondes"
+  }
+}

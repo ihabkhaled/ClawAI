@@ -42,6 +42,7 @@ import type {
   MaskEditDialogProps,
   UseComposerMaskEditReturn,
 } from '@/types/image-mask-editor.types';
+import type { QuestionAnswersRequest } from '@/types/question-set.types';
 import type {
   RoleOption,
   RoleSelection,
@@ -907,6 +908,8 @@ export type UseThreadDataControllerReturn = {
     maskFileId?: string,
     pluginRefs?: PluginRefPayload[],
   ) => void;
+  /** Sends the choices made in the questions panel as the next message. */
+  handleAnswerQuestions: (questionAnswers: QuestionAnswersRequest) => void;
   handleDelete: () => void;
   handleFeedback: (messageId: string, feedback: MessageFeedback | null) => void;
   handleRegenerate: (messageId: string) => void;

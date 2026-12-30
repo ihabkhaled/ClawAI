@@ -88,27 +88,28 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 
 ### Messages (`/api/v1/chat-messages`)
 
-| Method | Path                      | Description                                                                                                                                                          |
-| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | /thread/:threadId         | List messages (paginated)                                                                                                                                            |
-| POST   | /                         | Send new message (triggers flow); optional `quotes` (ADR-131)                                                                                                        |
-| PATCH  | /:id/feedback             | Submit feedback on a message                                                                                                                                         |
-| POST   | /:id/context-save/confirm | Confirm a PROPOSED save with the (edited) form `{memory, pack}`; owner-only, atomic, saves once; failure returns the card to PROPOSED with `proposalError` (ADR-168) |
-| POST   | /:id/context-save/dismiss | Dismiss a PROPOSED save; owner-only, idempotent (ADR-168)                                                                                                            |
-| POST   | /:id/context-save         | Answer a save's "which pack?" card: `{packId}` or `{newPack: true}`; owner-only, saves once (ADR-134)                                                                |
-| POST   | /:id/save-to-context      | One-click "Save as context pack / Save to memory" on a message: `{target: MEMORY                                                                                     | CONTEXT_PACK, packId?}`; owner-only, no model involved, idempotent on the message id (`MessageSaveToContextService`) |
-| POST   | /:id/regenerate           | Answer again; optional `{routingMode AUTO/MANUAL_MODEL, provider, model}`; same plan/quota check as a send (ADR-132)                                                 |
-| POST   | /:messageId/file-delete   | Answer the delete card: `{confirm}`; owner-only (404), works once, a second click returns the same card, 409 `FILE_DELETE_NOT_FOUND` without a request (ADR-321)     |
-| POST   | /parallel                 | Send prompt to 2-5 models simultaneously                                                                                                                             |
-| POST   | /consensus                | Build a consensus answer from multiple models                                                                                                                        |
-| POST   | /escalation-chain         | Escalate to stronger models if needed                                                                                                                                |
-| POST   | /repair                   | Repair or critique an answer                                                                                                                                         |
-| POST   | /decompose                | Decompose a task into structured subtasks                                                                                                                            |
-| POST   | /best-of-n                | Generate multiple candidates and choose one                                                                                                                          |
-| POST   | /cost-ensemble            | Balance answer quality against spend                                                                                                                                 |
-| POST   | /verify                   | Run verification checks on an answer                                                                                                                                 |
-| POST   | /role-pack                | Execute multi-role prompt pack workflows                                                                                                                             |
-| POST   | /pipeline                 | Execute staged prompt pipelines                                                                                                                                      |
+| Method | Path                           | Description                                                                                                                                                                  |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /thread/:threadId              | List messages (paginated)                                                                                                                                                    |
+| POST   | /                              | Send new message (triggers flow); optional `quotes` (ADR-131) and `questionAnswers`                                                                                          |
+| PATCH  | /:id/feedback                  | Submit feedback on a message                                                                                                                                                 |
+| POST   | /thread/:threadId/reply-choice | Pick the reply of a comparison the chat goes on with: `{messageId}`; owner-only (404), 409 once a later message exists, 403 while `chat.replyChoiceEnabled` is off (ADR-351) |
+| POST   | /:id/context-save/confirm      | Confirm a PROPOSED save with the (edited) form `{memory, pack}`; owner-only, atomic, saves once; failure returns the card to PROPOSED with `proposalError` (ADR-168)         |
+| POST   | /:id/context-save/dismiss      | Dismiss a PROPOSED save; owner-only, idempotent (ADR-168)                                                                                                                    |
+| POST   | /:id/context-save              | Answer a save's "which pack?" card: `{packId}` or `{newPack: true}`; owner-only, saves once (ADR-134)                                                                        |
+| POST   | /:id/save-to-context           | One-click "Save as context pack / Save to memory" on a message: `{target: MEMORY                                                                                             | CONTEXT_PACK, packId?}`; owner-only, no model involved, idempotent on the message id (`MessageSaveToContextService`) |
+| POST   | /:id/regenerate                | Answer again; optional `{routingMode AUTO/MANUAL_MODEL, provider, model}`; same plan/quota check as a send (ADR-132)                                                         |
+| POST   | /:messageId/file-delete        | Answer the delete card: `{confirm}`; owner-only (404), works once, a second click returns the same card, 409 `FILE_DELETE_NOT_FOUND` without a request (ADR-321)             |
+| POST   | /parallel                      | Send prompt to 2-5 models simultaneously                                                                                                                                     |
+| POST   | /consensus                     | Build a consensus answer from multiple models                                                                                                                                |
+| POST   | /escalation-chain              | Escalate to stronger models if needed                                                                                                                                        |
+| POST   | /repair                        | Repair or critique an answer                                                                                                                                                 |
+| POST   | /decompose                     | Decompose a task into structured subtasks                                                                                                                                    |
+| POST   | /best-of-n                     | Generate multiple candidates and choose one                                                                                                                                  |
+| POST   | /cost-ensemble                 | Balance answer quality against spend                                                                                                                                         |
+| POST   | /verify                        | Run verification checks on an answer                                                                                                                                         |
+| POST   | /role-pack                     | Execute multi-role prompt pack workflows                                                                                                                                     |
+| POST   | /pipeline                      | Execute staged prompt pipelines                                                                                                                                              |
 
 ## Message Flow (End-to-End)
 
@@ -423,6 +424,21 @@ path does not send them yet.
 5. **Other surfaces refuse it.** `researchFields` (compare, consensus, escalation, judge, labs, pipelines) rejects it with `DEEP_RESEARCH_NOT_AVAILABLE_HERE` (400); regenerate and edit-and-resend answer 409 `DEEP_RESEARCH_RERUN_NOT_SUPPORTED`; voice-note-only, attachment-only, zero-retention and local-only turns are refused. Agents have no research mode; shared chats are read-only.
 6. **Known gaps.** No router fallback model yet (`DeepResearchFallbackModelClient.resolve` returns null, so a failing model writes back FAILED); no "known slow" warning; AUTO thread with no picked model is refused (`DEEP_RESEARCH_MODEL_REQUIRED`); a deleted chat makes the writer write back FAILED, there is no cancel route; streaming is per section, not per token.
 7. **Settings:** 15 `chat.deepResearch*` keys (report words 2,000-6,000, evidence window, retries, warn thresholds, timeouts, lock TTL and more). Audited 2026-12-18 (rule 76): `chat-messages/constants/deep-research.constants.ts` holds no tunable number any more. What is left is names, codes, Redis prefixes, Lua scripts, the citation regex, marker lists and a few size caps on text that came from the open web, each with an `// invariant(...)` note; `tunables:check` is green and the chat baseline has no Deep research entry.
+
+## Clarifying questions in an answer
+
+Behind `chat.questionsEnabled` (seeded off; `chat.questionsMaxQuestions`, `chat.questionsMaxOptions`,
+`chat.questionsOtherMaxChars`). Off: no prompt changes.
+
+- A normal web turn gets a hidden note (`question-offer.utility`): when a choice is needed, end the reply with one
+  ` ```claw-questions ` JSON block. No tool call and no second paid call.
+- `shapeQuestionAnswer` validates the block, gives server ids, applies the caps, rewrites `content` as readable text and
+  stores `metadata.blocks` (`text` + `questions`). An unreadable block stays as written.
+- The next send may carry `questionAnswers {sourceMessageId, answers[{questionId, optionIds, otherText?}], note?}`.
+  `applyQuestionAnswers` accepts it only for an assistant set in the same (owned) thread
+  (`QUESTION_SET_NOT_FOUND`, `QUESTION_ANSWER_INVALID`), writes the message text from the stored labels and keeps the
+  structured answers on the user message. Answering keeps working when the switch is off.
+- Not built: voice answers inside the panel, the coding agent's multi-question form.
 
 ## Research on a voice-note-only turn (2026-12-16)
 
@@ -3077,6 +3093,21 @@ panel and the Markdown export agree). A loaded page holding only hidden rows fet
 newest row that is hidden does not re-open the waiting state after a reload. Public shares publish only user and
 assistant rows, so they never carried tool rows.
 
+## The picked reply of a comparison (2026-12-30)
+
+With `chat.replyChoiceEnabled` on (default off), the user can pick one lane of an in-thread Compare
+([ADR-351](../13-adr/adr-351-a-comparison-in-a-chat-goes-on-with-the-reply-the-user-picks.md)).
+
+- Stored on the lanes: `metadata.replyChoice` is `CHOSEN` or `NOT_CHOSEN` (`ReplyChoiceRepository.choose`, one statement
+  under the user's send lock).
+- `withoutUnusedReplies` drops the `NOT_CHOSEN` rows from `findRecentByThreadId`, `findAllByThreadIdAscending`, the thread
+  snapshot and cross-thread retrieval. `findByThreadId`, the user's transcript, keeps them.
+- `GET` of a thread's messages adds `metadata.canPickReply: true` to the finished lanes while nothing follows them. This
+  is computed on read and never stored.
+- Refusals: 404 for another user's thread or a message of another thread, 403 `REPLY_CHOICE_OFF`, 409
+  `REPLY_CHOICE_CLOSED` (a later message exists), 409 `REPLY_NOT_PICKABLE` (not a finished lane, or a lane alone).
+- No model call and no charge.
+
 ## Picker cost mark from the price (2026-12-30)
 
 `listModelAccess` shows routing's `priceBand` (the model's own published price), not the stored plan class; `allowed`
@@ -3154,3 +3185,17 @@ Send, compare, judge, Deep research and the agent start accept them through the 
 so it does not swap the picked model for a cheaper one.
 
 A platform-paid Highlight pick never uses a model only bought credit opens (ADR-350).
+
+## Thinking time on the stored answer (2026-12-30)
+
+`metadata.reasoningDurationMs` sits next to `metadata.reasoning`, written by `buildReasoningMetaPart`. It is the wall
+clock from the first provider text fragment to the first answer text, measured only on a real provider stream. A
+simulated replay (a provider that answers in one piece, a mock, a stopped replay) is never timed. An unknown or zero
+value is left out. The web shows "Thought for N seconds" on the collapsed reasoning panel, else "Model reasoning".
+
+## Charts in answers (2026-12-30)
+
+Registry setting `chat.richAnswersChartsEnabled` (default off, next run). On: `buildPlatformIdentityBlock` appends
+`PLATFORM_CHART_LINE` for every surface, the coding agent included, and `ContextAssemblyManager` counts it in the
+overhead and plan-input estimates (`AssembledContext.chartsOffered`). Off: the block is byte-for-byte as before. The
+video planner never gets the line. The server does not parse chart blocks: they are stored and exported as written.

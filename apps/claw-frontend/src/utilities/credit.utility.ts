@@ -236,9 +236,10 @@ export function formatGrantReset(
   }
   const ends = new Date(planEndsAt ?? '').getTime();
   const isLastMonth = ends > Date.now() && resets >= ends - MS_PER_DAY;
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-    isLastMonth ? ends : resets,
-  );
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    numberingSystem: 'latn',
+  }).format(isLastMonth ? ends : resets);
   return t(isLastMonth ? 'billing.credit.planEndsOn' : 'billing.credit.resetsOn', { date });
 }
 
@@ -254,7 +255,9 @@ export function formatPlanMonthReset(
   if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
     return null;
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed);
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', numberingSystem: 'latn' }).format(
+    parsed,
+  );
 }
 
 export function resolveLedgerKindLabelKey(entry: PaygLedgerEntryView): string {
@@ -397,6 +400,8 @@ export function formatFreeAllowanceReset(
     return '';
   }
   return t('billing.credit.freeMeter.resets', {
-    date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed),
+    date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', numberingSystem: 'latn' }).format(
+      parsed,
+    ),
   });
 }

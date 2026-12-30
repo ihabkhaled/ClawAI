@@ -1,6 +1,7 @@
 import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { DeliveredFiles } from '@/components/chat/delivered-files';
 import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
+import { QuestionsBlockView } from '@/components/chat/questions/questions-block-view';
 import { ResearchTranscriptPanel } from '@/components/chat/research-transcript-panel';
 import type { AnswerBodyProps } from '@/types/answer-body.types';
 import { readAnswerBodyView } from '@/utilities/answer-body.utility';
@@ -36,6 +37,7 @@ export function AnswerBody({
     ) : (
       <div className={textClassName}>{text}</div>
     );
+  const shownText = textSlot === undefined ? boxedText : textSlot;
 
   return (
     <>
@@ -44,7 +46,12 @@ export function AnswerBody({
           files={view.deliveredFileIds.map((fileId) => ({ fileId, filename: null }))}
         />
       ) : null}
-      {textSlot === undefined ? boxedText : textSlot}
+      {/* An answer that asks questions draws them as a block in place of its plain-text copy. */}
+      {view.questions === null || textSlot === null || isRaw === true ? (
+        shownText
+      ) : (
+        <QuestionsBlockView set={view.questions} citations={view.citations} />
+      )}
       <MediaGenerationCards items={view.mediaGenerations} />
       {showSources && view.sources !== null ? (
         <ResearchTranscriptPanel transcript={view.sources} />

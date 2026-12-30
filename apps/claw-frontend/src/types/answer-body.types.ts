@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { MessageCitation } from '@/types/chat.types';
 import type { MediaGenerationView } from '@/types/media-generation.types';
+import type { QuestionSetView } from '@/types/question-set.types';
 import type { ResearchTranscript } from '@/types/research-transcript.types';
 
 /** What an answer shows besides its text, read from the metadata already stored on the message. */
@@ -12,6 +13,8 @@ export type AnswerBodyView = {
   deliveredFileIds: string[];
   /** Media the model made with a tool. */
   mediaGenerations: MediaGenerationView[];
+  /** Questions the answer ends with (`metadata.blocks`). */
+  questions: QuestionSetView | null;
   /** Pages the answer used: our own research, else the provider's own search. */
   sources: ResearchTranscript | null;
 };

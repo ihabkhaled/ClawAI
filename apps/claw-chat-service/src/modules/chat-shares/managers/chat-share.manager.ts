@@ -74,10 +74,7 @@ export class ChatShareManager {
     this.logger.debug(`getForOwner: thread=${threadId}`);
     await this.requireOwnedThread(threadId, userId);
     const share = await this.shares.findByThreadId(threadId);
-    if (share?.status !== ChatShareStatus.ACTIVE) {
-      return null;
-    }
-    return this.toOwnerView(share, threadId);
+    return share?.status !== ChatShareStatus.ACTIVE ? null : this.toOwnerView(share, threadId);
   }
 
   /**
@@ -407,7 +404,7 @@ export class ChatShareManager {
   }
 
   private async toOwnerView(share: ChatShare, threadId: string): Promise<OwnerChatShareView> {
-    const liveCount = await this.messages.countByThreadId(threadId);
+    const liveCount = await this.messages.countByThreadId(threadId, true);
     return this.mapper.toOwnerView(
       share,
       buildPublicShareUrl(

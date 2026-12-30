@@ -11,6 +11,7 @@ import { ContextSaveProposalHost } from '@/components/chat/context-save-proposal
 import { EditableTitle } from '@/components/chat/editable-title';
 import { InThreadComparePanel } from '@/components/chat/in-thread-compare-panel';
 import { MessageComposer } from '@/components/chat/message-composer';
+import { QuestionPanel } from '@/components/chat/questions/question-panel';
 import { SelectionQuoteButton } from '@/components/chat/selection-quote-button';
 import { StreamHealthNotice } from '@/components/chat/stream-health-notice';
 import { ThreadLineageBar } from '@/components/chat/thread-lineage-bar';
@@ -156,6 +157,9 @@ export function ChatThreadShell(props: ChatThreadShellProps): React.ReactElement
               wrong. A message about the conversation belongs in the
               conversation's column, and must not cover it. */}
           <StreamHealthNotice health={props.connectionHealth} />
+
+          {/* Choices the latest answer is waiting for, docked above the composer. */}
+          <QuestionPanel {...props.questionPanelProps} />
 
           <MessageComposer {...props.composerProps} />
         </ChatPanelDropzone>

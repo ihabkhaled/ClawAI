@@ -1,0 +1,79 @@
+{
+  "long": {
+    "heading": "Eine Datenbank für das Projekt auswählen",
+    "intro": "Beide Möglichkeiten funktionieren gut, erfüllen aber unterschiedliche Anforderungen.",
+    "bullets": [
+      "PostgreSQL hält zusammengehörige Daten konsistent",
+      "MongoDB nimmt Dokumente jeder Form an",
+      "Redis hält häufig genutzte Daten im Arbeitsspeicher"
+    ],
+    "code": "const total = await orders.count();\nconsole.log(total);",
+    "table": {
+      "header": ["Engine", "Geeignet für", "Schwachstelle"],
+      "rows": [
+        ["PostgreSQL", "Berichte und Zahlungen", "Schemaänderungen erfordern Sorgfalt"],
+        ["MongoDB", "Flexible Kataloge", "Joins sind nur eingeschränkt möglich"]
+      ]
+    },
+    "closing": "Beginne mit PostgreSQL und ergänze erst dann einen Cache, wenn du den Bedarf gemessen hast."
+  },
+  "charts": {
+    "unit": "Bestellungen",
+    "bar": { "title": "Bestellungen nach Stadt", "labels": ["Kairo", "Alexandria", "Gizeh"] },
+    "hbar": {
+      "title": "Bestellungen nach Kanal",
+      "labels": ["Onlineshop", "Mobile App", "Telefonanrufe"]
+    },
+    "donut": {
+      "title": "Anteil der Zahlungsarten",
+      "note": "Zahlen aus deiner eigenen Nachricht",
+      "labels": ["Karten", "Barzahlung bei Lieferung", "Digitale Geldbörsen"]
+    },
+    "line": {
+      "title": "Wachstum pro Quartal",
+      "note": "Das letzte Quartal läuft noch",
+      "labels": ["Frühling", "Sommer", "Herbst"]
+    }
+  },
+  "questions": {
+    "intro": "Drei Dinge sind zu klären, bevor ich den Code schreibe.",
+    "items": [
+      {
+        "question": "Welche Sprache soll ich verwenden?",
+        "options": ["TypeScript", "Python", "Go"]
+      },
+      {
+        "question": "Welche Funktionen brauchst du?",
+        "options": ["Anmeldung", "Zahlungen", "Berichte"]
+      },
+      {
+        "question": "Wo soll es laufen?",
+        "options": [
+          "Auf deinem eigenen Server",
+          "In einer verwalteten Cloud",
+          "Nur auf deinem Laptop"
+        ]
+      }
+    ],
+    "description": "Die sicherste Wahl für ein Webprojekt",
+    "otherAnswer": "Ein kleiner Rechner im Büro",
+    "note": "Halte die erste Version klein"
+  },
+  "files": {
+    "pdfName": "Verkaufsbericht.pdf",
+    "sheetName": "Bestellliste.xlsx",
+    "audioPrompt": "Lies die Zusammenfassung mit ruhiger Stimme vor",
+    "answer": "Ich habe den Bericht, die Tabelle und eine gesprochene Zusammenfassung erstellt."
+  },
+  "replies": {
+    "first": "Lege einen Index auf das Bestelldatum an.",
+    "second": "Teile die Tabelle stattdessen nach Jahren auf."
+  },
+  "reasoning": "Die Frage dreht sich um Geschwindigkeit, deshalb vergleiche ich die beiden Ansätze.",
+  "thoughtFor": {
+    "1": "1 Sekunde nachgedacht",
+    "2": "2 Sekunden nachgedacht",
+    "5": "5 Sekunden nachgedacht",
+    "11": "11 Sekunden nachgedacht"
+  }
+}
