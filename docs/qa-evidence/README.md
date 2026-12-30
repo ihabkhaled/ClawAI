@@ -771,3 +771,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-plan-model-affordability](2026-12-30-plan-model-affordability.md)                                                           | PARTIAL |
 | [2026-12-30-deep-research-must-report](2026-12-30-deep-research-must-report.md)                                                         | PARTIAL |
 | [2026-12-30-deep-research-queue-and-partial-failures](2026-12-30-deep-research-queue-and-partial-failures.md)                           | PARTIAL |
+| [2026-12-30-deep-research-evidence-hygiene](2026-12-30-deep-research-evidence-hygiene.md)                                               | PARTIAL |

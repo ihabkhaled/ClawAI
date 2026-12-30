@@ -1,3 +1,4 @@
+import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import { Injectable } from '@nestjs/common';
 
 import { contentHashOf } from '../../../common/utilities/content-hash.utility';
@@ -575,6 +576,12 @@ export class ResearchJobRepository {
     const { userId, dayStart, monthStart } = window;
     const userActive = await tx.researchJob.count({ where: { userId, status: { in: ACTIVE } } });
     const queued = await tx.researchJob.count({ where: { status: ResearchJobStatus.QUEUED } });
+    const queuedFree = await tx.researchJob.count({
+      where: {
+        status: ResearchJobStatus.QUEUED,
+        OR: [{ planSlug: null }, { planSlug: PLAN_SLUG_FREE }],
+      },
+    });
     const jobsToday = await tx.researchJob.count({
       where: { createdAt: { gte: dayStart }, NOT: NEVER_RAN },
     });
@@ -584,6 +591,7 @@ export class ResearchJobRepository {
     return {
       userActive,
       queued,
+      queuedFree,
       jobsToday,
       userStartsToday,
       platformCommittedMicroUsd: await this.committedOf(tx, monthStart),

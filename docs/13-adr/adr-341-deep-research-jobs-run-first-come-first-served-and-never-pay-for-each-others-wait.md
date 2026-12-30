@@ -33,3 +33,9 @@ Free ones and had queue places kept for them.
 
 - Longer `pagesPhaseMs`: hides the loss until the next load level.
 - One search lane per job: multiplies the rate sent to the search vendors.
+
+## Amendment (2026-12-30): Free cap on the queue
+
+Free, trial and no-plan accounts together may hold at most `research.deepAdmission.maxQueuedFreeJobs` (7) queued
+jobs, always below the queue cap, counted under the admission lock. Administrators are exempt. The order stays first
+come, first served. Without it those accounts alone could fill the queue and lock out paying users.

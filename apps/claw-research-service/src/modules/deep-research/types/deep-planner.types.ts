@@ -38,6 +38,8 @@ export type DeepPlannerLimits = {
   gapMaxRounds: number;
   gapQueriesPerRound: number;
   gapMinNotes: number;
+  followUpSharePercent: number;
+  copyOverlapPercent: number;
   windowMinutes: number;
   maxWindowMinutes: number;
   retryMinutes: number;

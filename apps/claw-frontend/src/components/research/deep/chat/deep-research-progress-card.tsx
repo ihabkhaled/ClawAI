@@ -2,6 +2,7 @@ import { Telescope } from 'lucide-react';
 import Link from 'next/link';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DEEP_RESEARCH_STAGE_KEYS } from '@/constants/deep-research-chat.constants';
@@ -104,6 +105,7 @@ export function DeepResearchProgressCard({
           </p>
         ) : null}
       </div>
+      <DeepResearchMoneyBlock job={job} />
       {running && !paused ? (
         <p className="text-muted-foreground text-xs">{t('deepResearchChat.card.canLeave')}</p>
       ) : null}

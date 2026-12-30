@@ -108,6 +108,16 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 5. **The user's own line.** `/settings` shows `DeepResearchSettingsCard` (jobs left and a link), only when the feature is offered.
 6. The per-plan "Jobs per user each month" field is gone from the admin card; the API still accepts and ignores it.
 
+## A job's money and decision deadline (reader only, 2026-12-30)
+
+`DeepResearchMoneyBlock` sits on the chat progress card and the job page. It draws the server's optional `money` view
+(`DeepResearchMoneyView`: limit, used, held, left, one line per priced part; charged and returned once settled) and, for a
+job paused at its limit, the time an answer is needed by. The job page also names why a job is paused.
+
+- No server sends `money` today, so nothing new shows. The reader ships before the writer.
+- The browser computes no money. An unreadable total hides the whole block; a line with an unknown key is left out.
+- There is no pause, resume or finish button: no endpoint for them exists yet.
+
 ## Public launch (2026-12-18)
 
 The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED` is true, so the page is in the sitemap, `llms.txt`, the feed, the footer and hreflang, and in `lighthouserc.json`. It still answers 404 when the plan catalogue carries no Deep research fields (live key `deep_research.public`). Plan numbers (Free is 2 a month) come from the catalogue, never from copy. The browser-lane build script no longer needs to flip the key.
@@ -139,3 +149,8 @@ Report retention has six admin settings, one per system plan (`auth.deepResearch
 
 The admin settings for Deep research admission describe the first come, first served queue in 13 locales
 ([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).
+
+## Evidence hygiene setting text (2026-12-30)
+
+Two research settings (copy overlap, searches held back for follow-ups) are described in 13 locales
+([record](../changes/2026-12-30-deep-research-evidence-hygiene.md)).

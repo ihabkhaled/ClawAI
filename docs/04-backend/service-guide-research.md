@@ -1154,6 +1154,23 @@ until the slices that use them land.
 rules: caps, crash and resume, takeover, cancel, lost lease, allowance, rate limit, money cap; admission, DTO, query
 and bundle rules; the routes through a real HTTP app). The Prisma queries were checked live, not in unit tests.
 
+## Update 2026-12-30 - evidence hygiene, language outcomes and follow-up rounds
+
+- **One engine, one opinion.** A hit is scored once per page, query and engine of origin (`deep-job-origin.utility.ts`):
+  Google bought from two vendors does not count twice. The origin is the row's engine, else its kind or address, else
+  the row itself. Two different engines, or two queries, still add up.
+- **Syndicated copies.** A read page whose text is at least `research.deepEvidence.copyOverlapPercent` (80) the text of a
+  better source gets no citation number (`deep-copy-text.utility.ts`, a sampled word-run comparison, linear). 100 keeps
+  only the identical-text rule. Search snippets that were never opened are not compared.
+- **Per-language outcomes.** The job's plan state counts searches sent, answered and new pages per planned language. The
+  evidence carries `coverage.languageOutcomes` (`USEFUL`, `NOTHING_FOUND`, `SEARCH_FAILED`, `NOT_SEARCHED`), and
+  `coverage.languages` leaves out a language whose searches all failed or never ran. Code-written queries carry no
+  language and are not counted.
+- **Follow-up rounds at the query cap.** `research.deepGaps.heldBackSharePercent` (10) of a job's queries is kept for the
+  gap rounds, never more than the rounds left could use, only for a job with sub-questions. The first pass stops that
+  short, reads, notes and looks for weak sub-questions; with none weak the job ends and the held searches are not spent.
+  The job's cap does not change.
+
 ## Update 2026-12-30 - storage for paused jobs, a charge ledger and query indexes
 
 Storage only. **In this release only `pricePolicyVersion` is read, by the guards in the next section; nothing writes the new columns, table or states** (the web already knows how to show the states), so no job behaves differently.
@@ -1991,3 +2008,8 @@ What each platform gives, measured 2026-12-30:
 
 The paid platform reads run in Deep research jobs only, each behind its `research.vendor<Platform>Enabled`
 setting. All of them answered one small live call on 2026-12-30.
+
+## Deep research queue cap for Free accounts (2026-12-30)
+
+`research.deepAdmission.maxQueuedFreeJobs` caps the queued jobs of Free and no-plan accounts together
+([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).

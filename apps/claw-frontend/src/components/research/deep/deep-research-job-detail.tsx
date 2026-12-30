@@ -2,6 +2,7 @@ import { ArrowLeft, MessageSquare, Square } from 'lucide-react';
 import Link from 'next/link';
 
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
+import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
 import { DeepResearchResultCard } from '@/components/research/deep/deep-research-result-card';
 import { DeepResearchSourceGroups } from '@/components/research/deep/deep-research-source-groups';
@@ -17,6 +18,7 @@ import {
   deepJobEmptyReportKey,
   isCancellableDeepJob,
 } from '@/utilities/deep-research-jobs.utility';
+import { deepPauseReasonKey } from '@/utilities/deep-research-status.utility';
 import { formatDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
@@ -32,6 +34,7 @@ export function DeepResearchJobDetail({
 }: DeepResearchJobDetailProps): React.ReactElement {
   const markdown = job.reportMarkdown ?? '';
   const hasMarkdown = markdown.trim() !== '';
+  const pauseKey = deepPauseReasonKey(job);
   return (
     <div className="flex max-w-full min-w-0 flex-col gap-4" data-testid="deep-job-detail">
       <Button asChild variant="ghost" size="sm" className="self-start">
@@ -55,6 +58,12 @@ export function DeepResearchJobDetail({
             })}
           </span>
         </div>
+        {pauseKey === null ? null : (
+          <p className="text-sm" data-testid="deep-detail-pause">
+            {t(pauseKey)}
+          </p>
+        )}
+        <DeepResearchMoneyBlock job={job} />
         {job.stopReason === null ? null : (
           <p className="text-muted-foreground text-xs">
             {t(DEEP_RESEARCH_STOP_KEYS[job.stopReason])}

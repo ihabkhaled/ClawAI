@@ -1,3 +1,5 @@
+import type { DeepResearchMoneyView } from '@claw/shared-types';
+
 import type {
   DeepResearchPreflightWarning,
   DeepResearchBlockReason,
@@ -165,6 +167,7 @@ export type DeepResearchWireJob = {
   threadId: string | null;
   sources?: DeepResearchWireSource[];
   pause?: DeepResearchPause | null;
+  money?: DeepResearchMoneyView | null;
 };
 
 /** `GET /research/deep/jobs/:id`, the fields the chat card reads. */
@@ -182,6 +185,7 @@ export type DeepResearchChatJob = {
   sources?: DeepResearchChatSource[];
   coverage?: DeepResearchChatCoverage;
   pause?: DeepResearchPause | null;
+  money?: DeepResearchMoneyView | null;
 };
 
 /** How the "Deep research" entry reads in the dropdown. */

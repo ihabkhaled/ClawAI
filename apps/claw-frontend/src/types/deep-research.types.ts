@@ -1,3 +1,4 @@
+import type { DeepResearchMoneyView } from '@claw/shared-types';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type {
@@ -47,6 +48,8 @@ export type DeepResearchJob = {
   status: DeepResearchJobStatus;
   /** Absent from a server that cannot pause. */
   pause?: DeepResearchPause | null;
+  /** Absent from a server that does not price a job by its accepted limit. */
+  money?: DeepResearchMoneyView | null;
   stopReason: DeepResearchStopReason | null;
   topic: string;
   questions: string[];

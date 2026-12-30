@@ -1,5 +1,6 @@
 import { sliceLeaseUntil } from './deep-job-limits.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
+import { addedTallies } from './deep-language-outcomes.utility';
 import { mergeHits } from './deep-job-sources.utility';
 import type { SpendTotals } from '../../governance/types/research-governance.types';
 import type {
@@ -42,6 +43,7 @@ export function checkpointAfterSearch(
       pending: [...unsent, ...state.pending],
       dryQueries: phase.dryQueries,
       cachedSearches: state.cachedSearches + phase.cachedSearches,
+      languages: addedTallies(state.languages ?? {}, phase.languages),
       providersUsed: [...new Set([...state.providersUsed, ...phase.providersUsed])],
     },
     add: {

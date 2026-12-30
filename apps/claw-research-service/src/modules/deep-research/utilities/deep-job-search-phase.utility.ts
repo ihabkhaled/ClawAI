@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
+import { withLanguageTally } from './deep-language-outcomes.utility';
 import type { DeepJobQueryAnswer } from '../types/deep-discovery.types';
 import type { DeepJobPlanState, DeepJobSearchPhase } from '../types/deep-research.types';
 
@@ -30,6 +31,7 @@ export function emptySearchPhase(
     queuedMs: 0,
     requestsSent: 0,
     requestsAnswered: 0,
+    languages: {},
     lost: false,
     stop: null,
   };
@@ -43,7 +45,16 @@ export function noteQuery(
   phase: DeepJobSearchPhase,
   answer: DeepJobQueryAnswer,
   knownKeys: Set<string>,
+  language?: string | null,
 ): void {
+  const found = new Set(
+    answer.hits.map((hit) => hit.canonicalKey).filter((key) => !knownKeys.has(key)),
+  ).size;
+  phase.languages = withLanguageTally(phase.languages, language, {
+    sent: answer.sent,
+    answered: answer.answered,
+    found,
+  });
   phase.requestsSent += answer.sent;
   phase.requestsAnswered += answer.answered;
   if (answer.answered === 0) {

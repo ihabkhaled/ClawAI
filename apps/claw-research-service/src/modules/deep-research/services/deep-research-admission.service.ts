@@ -519,6 +519,7 @@ export class DeepResearchAdmissionService {
       reserveMicroUsd,
       userBudgetMicroUsd,
       startsPerUserPerDay: limits.startsPerUserPerDay,
+      maxQueuedFreeJobs: limits.maxQueuedFreeJobs,
     };
   }
 

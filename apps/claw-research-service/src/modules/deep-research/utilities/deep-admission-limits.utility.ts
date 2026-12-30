@@ -27,6 +27,7 @@ export function readDeepAdmissionLimits(
       maxMinutes: readResearchSetting(reader, settings.defaultMaxMinutes),
     },
     startsPerUserPerDay: readResearchSetting(reader, settings.startsPerUserPerDay),
+    maxQueuedFreeJobs: readResearchSetting(reader, settings.maxQueuedFreeJobs),
     retentionDays: readResearchSetting(reader, settings.retentionDays),
     allowanceTimeoutMs: readResearchSetting(reader, settings.allowanceTimeoutMs),
     settlementRetrySeconds: readResearchSetting(reader, settings.settlementRetrySeconds),

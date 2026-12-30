@@ -38,6 +38,23 @@ export type DeepResearchJobsLocaleTranslation = {
     consent: string;
     outage: string;
     busy: string;
+    deadline: string;
+  };
+  money: {
+    title: string;
+    limit: string;
+    used: string;
+    held: string;
+    left: string;
+    charged: string;
+    returned: string;
+    lineBase: string;
+    lineVideo: string;
+    lineLanguages: string;
+    lineExhaustive: string;
+    lineReview: string;
+    lineUsed: string;
+    chargedInFull: string;
   };
   origin: {
     page: string;

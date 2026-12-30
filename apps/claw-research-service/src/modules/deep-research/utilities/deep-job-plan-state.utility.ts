@@ -26,6 +26,16 @@ const planStateSchema = z.object({
       }),
     )
     .default({}),
+  languages: z
+    .record(
+      z.string(),
+      z.object({
+        sent: z.number().int().min(0),
+        answered: z.number().int().min(0),
+        found: z.number().int().min(0),
+      }),
+    )
+    .default({}),
 });
 
 export const emptyPlanState = (): DeepJobPlanState => ({
@@ -39,6 +49,7 @@ export const emptyPlanState = (): DeepJobPlanState => ({
   academicAsked: false,
   socialAsked: false,
   meta: {},
+  languages: {},
 });
 
 /** The stored JSON as a plan state; a row that cannot be read gives an empty one. */

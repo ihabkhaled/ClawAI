@@ -400,6 +400,7 @@ export const searchAnswer = (query: string, index: number): SearchAnswer => ({
 });
 
 export type DeepHarness = {
+  gapRound: Mock<(job: ResearchJob) => Promise<ResearchJob | null>>;
   store: FakeJobStore;
   worker: DeepJobWorkerManager;
   slices: DeepJobSliceManager;
@@ -493,6 +494,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
   const handOver = vi.fn(async () => true);
   const planEnsure = vi.fn(async (context: { job: ResearchJob }) => context.job);
   const notify = vi.fn();
+  const gapRound = vi.fn(async (_job: ResearchJob): Promise<ResearchJob | null> => null);
   const runApiPlatforms = vi.fn(
     async (userId: string, platforms: ReadonlyArray<{ slug: string; name: string }>) => {
       spend.record(userId, ResearchSpendKind.PLATFORM, platforms.length);
@@ -550,7 +552,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     new DeepJobSocialManager(social as never, spend),
     { ensure: planEnsure } as never,
     { run: vi.fn(async () => ({ lost: false, written: 0 })) } as never,
-    { round: vi.fn(async () => null) } as never,
+    { round: gapRound } as never,
     { saveStage: vi.fn(async () => true) } as never,
     new DeepPlannerLimitsService(),
     reader as never,
@@ -576,6 +578,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     persist,
     handOver,
     planEnsure,
+    gapRound,
     notify,
     events,
     state,

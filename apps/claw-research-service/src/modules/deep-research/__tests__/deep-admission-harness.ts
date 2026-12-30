@@ -79,6 +79,7 @@ export class FakeAdmissionStore {
       queued: this.all().filter((row) => row.status === ResearchJobStatus.QUEUED).length,
       jobsToday: 0,
       userStartsToday: mine.filter((row) => row.createdAt >= window.dayStart).length,
+      queuedFree: 0,
       platformCommittedMicroUsd: 0,
       userMonthSpentMicroUsd: 0,
     };

@@ -6,6 +6,8 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [The web can show a Deep research job's money](2026-12-30-deep-research-money-view.md)                                                                                      |
+| 2026-12-30 | [Deep research: copies, language outcomes, follow-up share](2026-12-30-deep-research-evidence-hygiene.md)                                                                   |
 | 2026-12-30 | [Deep research: fair queue and partial failures](2026-12-30-deep-research-queue-and-partial-failures.md)                                                                    |
 | 2026-12-30 | [Deep research must end with a report](2026-12-30-deep-research-must-report.md)                                                                                             | A waited-for writer, saved sections, a source-list fallback |
 | 2026-12-30 | [A plan shows the models its credit can afford](2026-12-30-plan-model-affordability.md)                                                                                     |

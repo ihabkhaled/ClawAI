@@ -8,6 +8,9 @@ import {
 } from '@claw/shared-types';
 
 import { promptLine } from '../../validation/utilities/claim-model-prompt.utility';
+import { copyDetector } from './deep-copy-text.utility';
+import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
+import { planStateOf } from './deep-job-plan-state.utility';
 import { pageAddressesAModel } from './deep-notes.utility';
 import type { ResearchJob, ResearchJobSource } from '../../../generated/prisma';
 import type { DeepPlannerLimits, DeepResearchPlanDocument } from '../types/deep-planner.types';
@@ -20,10 +23,12 @@ const hasNote = (source: Pick<ResearchJobSource, 'note'>): boolean =>
  * then the other pages read, then the best search hits; each group in score order. The numbers are 1..n and are
  * what the report may cite; a number that is not here does not exist. A mirrored or syndicated copy (the same text
  * at another address) gets no number of its own: one text is one source, never two that agree with each other.
+ * A page that is mostly the text of a better one (`copyOverlapPercent`) counts as that one too.
  */
 export function citationNumbersOf(
   sources: readonly ResearchJobSource[],
   maxSources: number,
+  copyOverlapPercent = 100,
 ): Map<string, number> {
   const rank = (source: ResearchJobSource): number => {
     if (hasNote(source)) {
@@ -35,22 +40,29 @@ export function citationNumbersOf(
     (a, b) => rank(a) - rank(b) || b.score - a.score || a.id.localeCompare(b.id),
   );
   return new Map(
-    withoutCopies(ordered)
+    withoutCopies(ordered, copyOverlapPercent)
       .slice(0, Math.max(0, maxSources))
       .map((source, position) => [source.id, position + 1]),
   );
 }
 
-/** The first of each identical text, in the order given; a source without a text hash is always kept. */
-function withoutCopies(ordered: readonly ResearchJobSource[]): ResearchJobSource[] {
+/**
+ * The first of each text, in the order given. A source without a text hash (a search snippet, never opened) is
+ * always kept: too little text to call it a copy.
+ */
+function withoutCopies(
+  ordered: readonly ResearchJobSource[],
+  copyOverlapPercent: number,
+): ResearchJobSource[] {
   const seen = new Set<string>();
+  const isCopy = copyDetector(copyOverlapPercent);
   return ordered.filter((source) => {
     if (typeof source.contentHash !== 'string') {
       return true;
     }
     const fresh = !seen.has(source.contentHash);
     seen.add(source.contentHash);
-    return fresh;
+    return fresh && !isCopy(source.snippet);
   });
 }
 
@@ -91,6 +103,9 @@ export function evidenceOf(
   plan: DeepResearchPlanDocument | null,
   limits: Pick<DeepPlannerLimits, 'evidenceExcerptChars'>,
 ): DeepResearchEvidence {
+  const searched = planStateOf(job.planState).languages ?? {};
+  const planned = plan?.languages ?? job.languages;
+  const language = plan?.language ?? job.language ?? 'en';
   const numbered = sources
     .flatMap((source) =>
       source.citationIndex === null ? [] : [{ source, index: source.citationIndex }],
@@ -100,7 +115,7 @@ export function evidenceOf(
     jobId: job.id,
     topic: job.topic,
     focus: job.focus,
-    language: plan?.language ?? job.language ?? 'en',
+    language,
     size: job.size as DeepResearchJobSize,
     subQuestions: plan?.subQuestions ?? job.questions,
     sources: numbered.map(({ source, index }) => evidenceSourceOf(source, index, limits)),
@@ -113,7 +128,10 @@ export function evidenceOf(
       pagesRead: job.pagesRead,
       // Pages that were tried and gave no text. A found link nobody tried was not refused to us.
       pagesNotOpened: Math.max(0, job.pagesAttempted - job.pagesRead),
-      languages: plan?.languages ?? job.languages,
+      languages: searchedLanguagesOf(planned, searched, language),
+      ...(Object.keys(searched).length === 0
+        ? {}
+        : { languageOutcomes: languageOutcomesOf(planned, searched) }),
     },
     model:
       job.reportProvider !== null && job.reportModel !== null

@@ -13,6 +13,7 @@ import { MS_PER_MINUTE, MS_PER_SECOND } from '../constants/deep-planner.constant
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { planDocumentOf } from '../utilities/deep-plan-document.utility';
+import { queriesBeforeFollowUp } from '../utilities/deep-follow-up-share.utility';
 import { DeepJobStep } from '../enums/deep-job-step.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -96,7 +97,13 @@ export class DeepJobSliceManager {
   private async step(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
     const { job } = context;
     const tunables = readDeepDiscoveryTunables(this.reader);
-    const rules: DeepJobSliceRules = { tunables, bounds: deepJobBoundsOf(job, tunables) };
+    const bounds = deepJobBoundsOf(job, tunables);
+    const maxQueries = queriesBeforeFollowUp(
+      bounds.maxQueries,
+      planDocumentOf(job.researchPlan),
+      this.plannerLimits.current(),
+    );
+    const rules: DeepJobSliceRules = { tunables, bounds: { ...bounds, maxQueries } };
     const bound = stopReasonBeforeSlice(
       job,
       context.settings,
@@ -117,12 +124,24 @@ export class DeepJobSliceManager {
       return { step: DeepJobStep.LOST };
     }
     const plannedContext = { ...context, job: planned };
+    // The plan may be new in this slice: hold back the follow-up share from the first search on.
+    const searchRules: DeepJobSliceRules = {
+      tunables,
+      bounds: {
+        ...bounds,
+        maxQueries: queriesBeforeFollowUp(
+          bounds.maxQueries,
+          planDocumentOf(planned.researchPlan),
+          this.plannerLimits.current(),
+        ),
+      },
+    };
     const engines = await this.engines.enginesFor(context.prices);
     const queryCost = queryCostOf(engines, tunables.pagesPerQuery);
-    const room = sliceQueryRoom(planned, queryCost, rules.bounds, context.limits);
+    const room = sliceQueryRoom(planned, queryCost, searchRules.bounds, context.limits);
     return room === 0
-      ? this.endOrDrain(plannedContext, rules, planned, DeepJobStopReason.COST_CAP)
-      : this.searchThenRead(plannedContext, rules, { engines, queryCost }, room);
+      ? this.endOrDrain(plannedContext, searchRules, planned, DeepJobStopReason.COST_CAP)
+      : this.searchThenRead(plannedContext, searchRules, { engines, queryCost }, room);
   }
 
   /**
@@ -201,8 +220,7 @@ export class DeepJobSliceManager {
       return { step: DeepJobStep.LOST };
     }
     const fresh = (await this.jobs.findById(job.id)) ?? job;
-    const searchedOut =
-      reason === DeepJobStopReason.NO_NEW_QUERIES || reason === DeepJobStopReason.SATURATED;
+    const searchedOut = this.isSearchedOut(fresh, reason);
     // A job that has used its time never starts another gap round: the time cap holds across the whole job.
     const mayLookForGaps = searchedOut && plan !== null && fresh.activeMs < timeMs;
     const gapsStartedAt = Date.now();
@@ -213,6 +231,18 @@ export class DeepJobSliceManager {
     return gapped === null
       ? { step: DeepJobStep.STOP, job: fresh, reason }
       : { step: DeepJobStep.CONTINUE, job: gapped };
+  }
+
+  /**
+   * The searches ran out. A query cap reached with searches still unused is the held-back follow-up share, not the
+   * job's own cap, so it counts too.
+   */
+  private isSearchedOut(job: ResearchJob, reason: DeepJobStopReason): boolean {
+    if (reason === DeepJobStopReason.QUERY_CAP) {
+      const bounds = deepJobBoundsOf(job, readDeepDiscoveryTunables(this.reader));
+      return job.queriesUsed < bounds.maxQueries;
+    }
+    return reason === DeepJobStopReason.NO_NEW_QUERIES || reason === DeepJobStopReason.SATURATED;
   }
 
   /** Adds the time one concluding step took to the job's working time, so notes and gaps count against its limit. */

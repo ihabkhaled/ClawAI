@@ -10,6 +10,7 @@ export type {
   DeepResearchCoverage,
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
+  DeepResearchLanguageOutcome,
   DeepResearchPlanLimits,
   DeepResearchReportModel,
   DeepResearchReportWriteback,

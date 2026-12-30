@@ -1,3 +1,4 @@
+import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import {
   DEEP_JOB_ACADEMIC_CALLS,
   DEEP_JOB_CALLS_PER_QUERY,
@@ -154,6 +155,16 @@ function moneyRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | null {
     : null;
 }
 
+/** Free and no-plan accounts stop one place short of the queue cap at least, so they cannot lock out payers. */
+function freeQueueFull(input: DeepJobAdmissionInput): boolean {
+  const { settings, facts, usage } = input;
+  if (facts.isAdmin || (facts.planSlug !== null && facts.planSlug !== PLAN_SLUG_FREE)) {
+    return false;
+  }
+  const open = Math.min(input.maxQueuedFreeJobs, settings.maxQueuedJobs - 1);
+  return usage.queuedFree >= Math.max(1, open);
+}
+
 /** The load and money bounds, decided under the admission lock. Null = the job may start. */
 export function loadRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | null {
   const { settings, usage } = input;
@@ -163,8 +174,8 @@ export function loadRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | nu
   if (usage.userStartsToday >= input.startsPerUserPerDay) {
     return DeepJobRefusal.TOO_MANY_STARTS;
   }
-  // One queue for every plan: a price never buys a place in it.
-  if (usage.queued >= settings.maxQueuedJobs) {
+  // One queue, first come, first served; only how much of it Free accounts may hold is capped.
+  if (usage.queued >= settings.maxQueuedJobs || freeQueueFull(input)) {
     return DeepJobRefusal.QUEUE_FULL;
   }
   if (usage.jobsToday >= settings.platformJobsPerDay) {

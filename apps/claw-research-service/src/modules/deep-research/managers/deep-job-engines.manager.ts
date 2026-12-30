@@ -20,6 +20,7 @@ import {
   moneyRefusalReasonOf,
   requestsSentOf,
 } from '../utilities/deep-job-search-phase.utility';
+import { originEngineOf } from '../utilities/deep-job-origin.utility';
 import { hitsOfPage } from '../utilities/deep-job-sources.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type {
@@ -161,6 +162,7 @@ export class DeepJobEnginesManager {
           results: result.results,
           weight: request.weight,
           engine: row.name.slice(0, DEEP_JOB_LABEL_MAX_CHARS),
+          origin: originEngineOf(row),
           page,
           perPage: tunables.resultsPerPage,
           meta: request.meta,

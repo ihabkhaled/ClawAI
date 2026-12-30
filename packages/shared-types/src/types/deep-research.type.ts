@@ -134,7 +134,13 @@ export type DeepResearchCoverage = {
   pagesRead: number;
   pagesNotOpened: number;
   languages: string[];
+  /** What happened per planned language; absent on an older job. */
+  languageOutcomes?: Array<{ language: string; outcome: DeepResearchLanguageOutcome }>;
 };
+
+/** A failed search is never "nothing exists". */
+export type DeepResearchLanguageOutcome =
+  'USEFUL' | 'NOTHING_FOUND' | 'SEARCH_FAILED' | 'NOT_SEARCHED';
 
 /** Everything chat-service needs to write one report. */
 export type DeepResearchEvidence = {

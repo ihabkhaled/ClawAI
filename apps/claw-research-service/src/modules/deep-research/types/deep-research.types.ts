@@ -84,6 +84,8 @@ export type DeepJobUsage = {
   jobsToday: number;
   /** Every job this user created today, whether or not it ran. */
   userStartsToday: number;
+  /** Queued jobs of Free and no-plan accounts. */
+  queuedFree: number;
   /** This month's job spend plus what active jobs may still spend. */
   platformCommittedMicroUsd: number;
   /** The user's whole research spend this month (the cost ledger). */
@@ -102,6 +104,7 @@ export type DeepJobAdmissionInput = {
   usage: DeepJobUsage;
   /** Starts one user may make in a UTC day (registry). */
   startsPerUserPerDay: number;
+  maxQueuedFreeJobs: number;
   /** Queue places kept for paid plans (registry). */
   /** The money this job would hold. */
   reserveMicroUsd: number;
@@ -135,7 +138,12 @@ export type DeepJobPlanState = {
   socialAsked: boolean;
   /** What the planner said about a queued query, by `queryKeyOf(query)`. Absent on a job started before planning. */
   meta?: Record<string, DeepJobQueryMeta>;
+  /** Searches per planned language (plan 6.4). Absent on a job started before it was recorded. */
+  languages?: Record<string, DeepJobLanguageTally>;
 };
+
+/** Result-page requests sent and answered for one language, and pages found that the job did not have. */
+export type DeepJobLanguageTally = { sent: number; answered: number; found: number };
 
 /** What the academic round of a job found. */
 export type DeepJobAcademicFound = {
@@ -181,6 +189,8 @@ export type DeepJobHit = {
   providerText?: string;
   /** That text stands in for opening the page: long enough and the fetch would be allowed. Never a column. */
   providerRead?: boolean;
+  /** Whose index answered (Google sold by two vendors is one). Never a column. */
+  origin?: string;
   query: string;
   score: number;
   providerKind: string | null;
@@ -383,6 +393,8 @@ export type DeepJobSearchPhase = {
   /** Result-page requests sent to the engines, and how many were answered (the coverage ledger). */
   requestsSent: number;
   requestsAnswered: number;
+  /** What this phase's searches did, per language of the query. */
+  languages: Record<string, DeepJobLanguageTally>;
   lost: boolean;
   stop: DeepJobStopReason | null;
 };

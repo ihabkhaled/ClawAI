@@ -114,6 +114,16 @@ export const deepAdmissionSettings = {
     description:
       'How many Deep research jobs one user may start in a UTC day, cancelled and never-run ones included, so start-and-cancel is not free. A start that was refused does not count. Lowering it blocks heavy users sooner.',
   }),
+  maxQueuedFreeJobs: admissionSetting({
+    key: 'research.deepAdmission.maxQueuedFreeJobs',
+    default: 7,
+    min: 1,
+    max: 100,
+    unit: 'count',
+    danger: SettingDanger.Caution,
+    description:
+      'Most queued Deep research jobs that Free, trial and no-plan accounts may hold together. It is always kept below the queue cap, so they can never fill the whole queue.',
+  }),
   retentionDays: admissionSetting({
     key: 'research.deepAdmission.retentionDays',
     default: 90,

@@ -147,7 +147,7 @@ export class DeepJobSearchManager {
       phase.requestsSent += answer.sent;
       return;
     }
-    noteQuery(phase, answer, input.knownKeys);
+    noteQuery(phase, answer, input.knownKeys, input.meta[queryKeyOf(query)]?.language);
     if (phase.rateLimited) {
       this.pacer.penalize(input.tunables.rateLimitBackoffMs);
     }

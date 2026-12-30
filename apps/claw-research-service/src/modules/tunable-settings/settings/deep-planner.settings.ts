@@ -275,6 +275,24 @@ export const deepPlannerSettings = {
     unit: 'notes',
     description: 'A sub-question with fewer notes than this has weak evidence.',
   }),
+  followUpSharePercent: plannerSetting({
+    key: 'research.deepGaps.heldBackSharePercent',
+    default: 10,
+    min: 0,
+    max: 50,
+    unit: '%',
+    description:
+      "Share of a job's searches kept for the follow-up rounds, so a first pass that fills the query cap still leaves room to search what stayed weak. Never more than the rounds could use. The query cap does not change. 0 holds nothing back.",
+  }),
+  copyOverlapPercent: plannerSetting({
+    key: 'research.deepEvidence.copyOverlapPercent',
+    default: 80,
+    min: 50,
+    max: 100,
+    unit: '%',
+    description:
+      'A page whose text is at least this much the text of a better source gets no citation number of its own: a syndicated or lightly edited copy is one source, not two. 100 counts only identical text.',
+  }),
   handoverWindowMinutes: plannerSetting({
     key: 'research.deepHandover.windowMinutes',
     default: 30,

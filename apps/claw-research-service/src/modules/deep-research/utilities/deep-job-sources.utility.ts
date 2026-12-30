@@ -22,6 +22,7 @@ import {
   DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS,
   DEEP_JOB_SNIPPET_MAX_CHARS,
 } from '../constants/deep-research.constants';
+import { onePerOrigin } from './deep-job-origin.utility';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
 import type { DeepJobQueryMeta } from '../types/deep-discovery.types';
 import type { DeepJobHit } from '../types/deep-research.types';
@@ -82,23 +83,24 @@ export function hitsOfQuery(
     }));
 }
 
-/** One row per page: a page several queries found adds up its scores. */
+/** One row per page: a page several queries or engines found adds up its scores, one engine counted once. */
 export function mergeHits(hits: readonly DeepJobHit[]): DeepJobHit[] {
   const byKey = new Map<string, DeepJobHit>();
-  for (const hit of hits) {
+  for (const hit of onePerOrigin(hits)) {
     const kept = byKey.get(hit.canonicalKey);
     byKey.set(hit.canonicalKey, kept === undefined ? hit : mergedHit(kept, hit));
   }
   return settleHostTypes([...byKey.values()]);
 }
 
-/** The hit as its stored columns: the provider text and its mark are not columns. */
+/** The hit as its stored columns: the provider text, its mark and the engine of origin are not columns. */
 export function sourceColumnsOf(
   hit: DeepJobHit,
-): Omit<DeepJobHit, 'providerText' | 'providerRead'> {
+): Omit<DeepJobHit, 'providerText' | 'providerRead' | 'origin'> {
   const columns: DeepJobHit = { ...hit };
   delete columns.providerText;
   delete columns.providerRead;
+  delete columns.origin;
   return columns;
 }
 
@@ -120,6 +122,8 @@ export type PageOfHits = {
   weight: number;
   /** The engine row that answered (its name, cut to a label). */
   engine: string;
+  /** Whose index the row answers from; absent = never merged with another row. */
+  origin?: string | undefined;
   /** 1-based result page of that engine. */
   page: number;
   /** Results per page of that engine, so rank carries on across pages. */
@@ -225,6 +229,7 @@ export function hitsOfPage(input: PageOfHits): DeepJobHit[] {
         language: input.meta?.language ?? null,
         country: input.meta?.country ?? null,
         sourceType: sourceTypeOf(host, input.meta?.sourceType),
+        ...(input.origin === undefined ? {} : { origin: input.origin }),
       };
     });
 }

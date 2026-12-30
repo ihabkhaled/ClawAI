@@ -148,3 +148,6 @@ per-job cost cap (ADR-311).
 
 `shared-types` deep research (2026-12-30): the report writer's progress and hand-over fields changed with the
 always-deliver-a-report fix ([record](../docs/changes/2026-12-30-deep-research-must-report.md)).
+
+`shared-types` deep research (2026-12-30): the evidence coverage carries `languageOutcomes`, one outcome per searched
+language ([record](../docs/changes/2026-12-30-deep-research-evidence-hygiene.md)).

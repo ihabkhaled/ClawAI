@@ -64,6 +64,7 @@ const usage = {
   queued: 0,
   jobsToday: 0,
   userStartsToday: 0,
+  queuedFree: 0,
   platformCommittedMicroUsd: 0,
   userMonthSpentMicroUsd: 0,
 };
@@ -72,6 +73,7 @@ const admission = (over: Partial<DeepJobAdmissionInput> = {}): DeepJobAdmissionI
   facts,
   usage,
   startsPerUserPerDay: 20,
+  maxQueuedFreeJobs: 7,
   reserveMicroUsd: 0,
   userBudgetMicroUsd: null,
   ...over,
