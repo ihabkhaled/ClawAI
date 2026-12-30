@@ -73,6 +73,8 @@ export type DeepJobUserFacts = {
   readable: boolean;
   isAdmin: boolean;
   planSlug: string | null;
+  /** A trial or default plan: it counts as Free for the queue cap, whatever its name. */
+  openTier?: boolean;
   /** The plan's research unlock. */
   researchAllowed: boolean;
 };
@@ -265,6 +267,7 @@ export type DeepJobOpenInput = {
   chatUserMessageId: string | null;
   chatAssistantMessageId: string | null;
   planSlug: string | null;
+  openTier: boolean;
   /** The owner is an administrator (a job of an admin may run while the feature is "Admins only"). */
   startedByAdmin: boolean;
   caps: DeepJobCaps;
@@ -294,6 +297,7 @@ export type DeepJobActivation = {
   caps: DeepJobCaps;
   reserveMicroUsd: number;
   planSlug: string | null;
+  openTier: boolean;
   now: Date;
   expiresAt: Date;
 };

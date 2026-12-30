@@ -20,6 +20,7 @@ export type UserEntitlements = {
     slug: string;
     name: string;
     isTrial: boolean;
+    isDefault?: boolean;
     trialEndsAt: string | null;
     isTrialExpired: boolean;
     limits: {

@@ -8,3 +8,5 @@
   (`research.deepGaps.heldBackSharePercent`, 10); the cap does not change.
 
 Details: [service guide](../04-backend/service-guide-research.md).
+
+Security follow-up: near copies are no longer removed by search score; they are marked as one origin.

@@ -291,7 +291,7 @@ export const deepPlannerSettings = {
     max: 100,
     unit: '%',
     description:
-      'A page whose text is at least this much the text of a better source gets no citation number of its own: a syndicated or lightly edited copy is one source, not two. 100 counts only identical text.',
+      'A page whose text is at least this much the text of a higher-listed source is marked as the same origin, so the two are one opinion, not two. Identical text always counts once. 100 turns the marking off.',
   }),
   handoverWindowMinutes: plannerSetting({
     key: 'research.deepHandover.windowMinutes',

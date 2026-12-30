@@ -269,6 +269,7 @@ export class EntitlementsService {
       slug: plan.slug,
       name: plan.name,
       isTrial: plan.isTrial,
+      isDefault: plan.isDefault,
       ...trialPresentation,
       limits: this.toEntitlementLimits(plan),
       featureGates: {

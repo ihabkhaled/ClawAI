@@ -44,6 +44,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     chatUserMessageId: null,
     chatAssistantMessageId: null,
     planSlug: 'pro',
+    openTier: false,
     startedByAdmin: false,
     caps: CAPS,
     reserveMicroUsd: 0,
@@ -75,6 +76,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     caps: CAPS,
     reserveMicroUsd: 0,
     planSlug: 'pro',
+    openTier: false,
     now: NOW,
     expiresAt: new Date('2027-01-20T12:00:00.000Z'),
   });

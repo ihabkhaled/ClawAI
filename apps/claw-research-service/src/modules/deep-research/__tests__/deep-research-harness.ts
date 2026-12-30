@@ -53,6 +53,7 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
     status: ResearchJobStatus.QUEUED,
     stopReason: null,
     planSlug: 'pro',
+    openTier: false,
     maxQueries: 20,
     maxPages: 8,
     maxMinutes: 30,
@@ -354,6 +355,7 @@ const FACTS: DeepJobUserFacts = {
   readable: true,
   isAdmin: false,
   planSlug: 'pro',
+  openTier: false,
   researchAllowed: true,
 };
 

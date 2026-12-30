@@ -151,3 +151,5 @@ always-deliver-a-report fix ([record](../docs/changes/2026-12-30-deep-research-m
 
 `shared-types` deep research (2026-12-30): the evidence coverage carries `languageOutcomes`, one outcome per searched
 language ([record](../docs/changes/2026-12-30-deep-research-evidence-hygiene.md)).
+
+`@claw/shared-entitlements` (2026-12-30): the plan gained the optional `isDefault`, read by research-service.

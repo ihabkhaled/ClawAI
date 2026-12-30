@@ -158,7 +158,8 @@ function moneyRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | null {
 /** Free and no-plan accounts stop one place short of the queue cap at least, so they cannot lock out payers. */
 function freeQueueFull(input: DeepJobAdmissionInput): boolean {
   const { settings, facts, usage } = input;
-  if (facts.isAdmin || (facts.planSlug !== null && facts.planSlug !== PLAN_SLUG_FREE)) {
+  const named = facts.planSlug !== null && facts.planSlug !== PLAN_SLUG_FREE;
+  if (facts.isAdmin || (named && facts.openTier !== true)) {
     return false;
   }
   const open = Math.min(input.maxQueuedFreeJobs, settings.maxQueuedJobs - 1);

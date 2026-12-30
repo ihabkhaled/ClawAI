@@ -154,3 +154,5 @@ The admin settings for Deep research admission describe the first come, first se
 
 Two research settings (copy overlap, searches held back for follow-ups) are described in 13 locales
 ([record](../changes/2026-12-30-deep-research-evidence-hygiene.md)).
+
+The copy overlap setting now describes marking near copies as one origin (13 locales).

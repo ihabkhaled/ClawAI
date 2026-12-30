@@ -326,6 +326,7 @@ export class DeepResearchAdmissionService {
         caps,
         reserveMicroUsd: reserveFor(caps, context.prices),
         planSlug: context.facts.planSlug,
+        openTier: context.facts.openTier === true,
         now,
         expiresAt: this.expiryOf(now),
       })
@@ -477,6 +478,7 @@ export class DeepResearchAdmissionService {
       chatUserMessageId: request.chatUserMessageId,
       chatAssistantMessageId: request.chatAssistantMessageId,
       planSlug: context.facts.planSlug,
+      openTier: context.facts.openTier === true,
       startedByAdmin: context.facts.isAdmin,
       caps,
       reserveMicroUsd: reserveFor(caps, context.prices),

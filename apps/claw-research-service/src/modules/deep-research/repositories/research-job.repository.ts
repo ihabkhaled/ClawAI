@@ -115,6 +115,7 @@ export class ResearchJobRepository {
           maxCostMicroUsd: caps.maxCostMicroUsd === null ? null : BigInt(caps.maxCostMicroUsd),
           reservedMicroUsd: BigInt(input.reserveMicroUsd),
           planSlug: input.planSlug,
+          openTier: input.openTier,
           nextRunAt: input.now,
           expiresAt: input.expiresAt,
         },
@@ -125,7 +126,10 @@ export class ResearchJobRepository {
       const job = await tx.researchJob.findUniqueOrThrow({ where: { id: input.jobId } });
       await tx.researchCostEntry.updateMany({
         where: { ledgerKey: runLedgerKey(job.runId) },
-        data: { heldMicroUsd: BigInt(input.reserveMicroUsd), planSlug: input.planSlug },
+        data: {
+          heldMicroUsd: BigInt(input.reserveMicroUsd),
+          planSlug: input.planSlug,
+        },
       });
       return true;
     }, TX_OPTIONS);
@@ -579,7 +583,11 @@ export class ResearchJobRepository {
     const queuedFree = await tx.researchJob.count({
       where: {
         status: ResearchJobStatus.QUEUED,
-        OR: [{ planSlug: null }, { planSlug: PLAN_SLUG_FREE }],
+        OR: [
+          { openTier: true },
+          { planSlug: PLAN_SLUG_FREE },
+          { planSlug: null, startedByAdmin: false },
+        ],
       },
     });
     const jobsToday = await tx.researchJob.count({
@@ -678,6 +686,7 @@ export class ResearchJobRepository {
       chatUserMessageId: input.chatUserMessageId,
       chatAssistantMessageId: input.chatAssistantMessageId,
       planSlug: input.planSlug,
+      openTier: input.openTier,
       startedByAdmin: input.startedByAdmin,
       maxQueries: caps.maxQueries,
       maxPages: caps.maxPages,

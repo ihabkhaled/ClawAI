@@ -32,20 +32,20 @@ export function textSamplesOf(text: string): Set<number> {
 }
 
 /**
- * Remembers the texts kept so far and says whether a new one is mostly one of them: a syndicated or lightly edited
- * copy. `overlapPercent` is the shared part of the LONGER of the two, so a page that wraps a source in much text of
- * its own cannot push that source out; 100 turns the check off. Linear in the total text. A short text is never a copy.
+ * Remembers the texts given so far and names the earlier one a new text is mostly the same as, else null.
+ * `overlapPercent` is the shared part of the LONGER of the two, so a page that wraps a source in much text of its
+ * own does not count; 100 turns the check off. Linear in the total text. A short text is never a copy.
  */
-export function copyDetector(overlapPercent: number): (text: string) => boolean {
+export function originFinder(overlapPercent: number): (text: string, id: number) => number | null {
   const owners = new Map<number, number>();
-  const sizes: number[] = [];
-  return (text) => {
+  const kept = new Map<number, number>();
+  return (text, id) => {
     if (overlapPercent >= 100) {
-      return false;
+      return null;
     }
     const samples = textSamplesOf(text);
     if (samples.size < DEEP_COPY_MIN_SAMPLES) {
-      return false;
+      return null;
     }
     const shared = new Map<number, number>();
     for (const sample of samples) {
@@ -54,19 +54,19 @@ export function copyDetector(overlapPercent: number): (text: string) => boolean 
         shared.set(owner, (shared.get(owner) ?? 0) + 1);
       }
     }
-    const isCopy = [...shared].some(
+    const origin = [...shared].find(
       ([owner, count]) =>
-        count * 100 >= overlapPercent * Math.max(samples.size, sizes.at(owner) ?? 0),
+        count * 100 >= overlapPercent * Math.max(samples.size, kept.get(owner) ?? 0),
     );
-    if (isCopy) {
-      return true;
+    if (origin !== undefined) {
+      return origin[0];
     }
-    const kept = sizes.push(samples.size) - 1;
+    kept.set(id, samples.size);
     for (const sample of samples) {
       if (!owners.has(sample)) {
-        owners.set(sample, kept);
+        owners.set(sample, id);
       }
     }
-    return false;
+    return null;
   };
 }

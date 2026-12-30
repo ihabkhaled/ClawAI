@@ -82,7 +82,7 @@ export class DeepJobHandoverManager {
       stopReason: reason,
       bundle,
       document,
-      numbers: citationNumbersOf(sources, limits.evidenceMaxSources, limits.copyOverlapPercent),
+      numbers: citationNumbersOf(sources, limits.evidenceMaxSources),
       now,
     });
   }

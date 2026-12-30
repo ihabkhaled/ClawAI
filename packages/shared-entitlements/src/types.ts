@@ -70,6 +70,8 @@ export type UserEntitlements = {
     slug: string;
     name: string;
     isTrial: boolean;
+    // The plan new accounts get. Absent = an older auth-service.
+    isDefault?: boolean;
     trialEndsAt: string | null;
     isTrialExpired: boolean;
     limits: {

@@ -2013,3 +2013,9 @@ setting. All of them answered one small live call on 2026-12-30.
 
 `research.deepAdmission.maxQueuedFreeJobs` caps the queued jobs of Free and no-plan accounts together
 ([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).
+
+## Deep research queue class and near copies (2026-12-30, security)
+
+A trial or default plan counts as Free for the queue cap (`research_jobs.open_tier`). Only identical text loses its
+citation number; a near copy stays citable and is marked `Same origin as [n]`, and a page that addresses a model never
+stands for another one.

@@ -2030,3 +2030,8 @@ plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hid
 routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.
 
 A model forced off stays hidden with no price row or price list, and under its media adapter names.
+
+## Entitlements: default plan flag (2026-12-30)
+
+The entitlements plan now carries `isDefault`. research-service counts a trial or default plan as Free for the Deep
+research queue cap ([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).

@@ -8,7 +8,7 @@ import {
 } from '@claw/shared-types';
 
 import { promptLine } from '../../validation/utilities/claim-model-prompt.utility';
-import { copyDetector } from './deep-copy-text.utility';
+import { originFinder } from './deep-copy-text.utility';
 import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { pageAddressesAModel } from './deep-notes.utility';
@@ -21,14 +21,13 @@ const hasNote = (source: Pick<ResearchJobSource, 'note'>): boolean =>
 /**
  * Which sources get a citation number, and which number. Decided here, in code, once: sources with a note first,
  * then the other pages read, then the best search hits; each group in score order. The numbers are 1..n and are
- * what the report may cite; a number that is not here does not exist. A mirrored or syndicated copy (the same text
- * at another address) gets no number of its own: one text is one source, never two that agree with each other.
- * A page that is mostly the text of a better one (`copyOverlapPercent`) counts as that one too.
+ * what the report may cite; a number that is not here does not exist. The identical text at another address gets no
+ * number of its own: one text is one source, never two that agree with each other. A page that addresses a model
+ * never stands for another one.
  */
 export function citationNumbersOf(
   sources: readonly ResearchJobSource[],
   maxSources: number,
-  copyOverlapPercent = 100,
 ): Map<string, number> {
   const rank = (source: ResearchJobSource): number => {
     if (hasNote(source)) {
@@ -40,30 +39,45 @@ export function citationNumbersOf(
     (a, b) => rank(a) - rank(b) || b.score - a.score || a.id.localeCompare(b.id),
   );
   return new Map(
-    withoutCopies(ordered, copyOverlapPercent)
+    withoutCopies(ordered)
       .slice(0, Math.max(0, maxSources))
       .map((source, position) => [source.id, position + 1]),
   );
 }
 
 /**
- * The first of each text, in the order given. A source without a text hash (a search snippet, never opened) is
- * always kept: too little text to call it a copy.
+ * The first of each identical text, in the order given. A source without a text hash (a search snippet, never
+ * opened) is always kept: too little text to call it a copy.
  */
-function withoutCopies(
-  ordered: readonly ResearchJobSource[],
-  copyOverlapPercent: number,
-): ResearchJobSource[] {
+function withoutCopies(ordered: readonly ResearchJobSource[]): ResearchJobSource[] {
   const seen = new Set<string>();
-  const isCopy = copyDetector(copyOverlapPercent);
   return ordered.filter((source) => {
-    if (typeof source.contentHash !== 'string') {
+    if (typeof source.contentHash !== 'string' || pageAddressesAModel(source)) {
       return true;
     }
     const fresh = !seen.has(source.contentHash);
     seen.add(source.contentHash);
-    return fresh && !isCopy(source.snippet);
+    return fresh;
   });
+}
+
+/**
+ * Sources that are mostly the same text as a lower-numbered one. Both stay citable: a search score cannot tell the
+ * original from a copy, so the writer is told they are one origin instead.
+ */
+function originsOf(
+  numbered: ReadonlyArray<{ source: ResearchJobSource; index: number }>,
+  copyOverlapPercent: number,
+): Map<number, number> {
+  const originOf = originFinder(copyOverlapPercent);
+  const origins = new Map<number, number>();
+  for (const { source, index } of numbered) {
+    const origin = pageAddressesAModel(source) ? null : originOf(source.snippet, index);
+    if (origin !== null) {
+      origins.set(index, origin);
+    }
+  }
+  return origins;
 }
 
 /** One numbered source as the writer receives it. Note and excerpt are untrusted web text: one plain line each. */
@@ -101,7 +115,7 @@ export function evidenceOf(
   job: ResearchJob,
   sources: readonly ResearchJobSource[],
   plan: DeepResearchPlanDocument | null,
-  limits: Pick<DeepPlannerLimits, 'evidenceExcerptChars'>,
+  limits: Pick<DeepPlannerLimits, 'evidenceExcerptChars' | 'copyOverlapPercent'>,
 ): DeepResearchEvidence {
   const searched = planStateOf(job.planState).languages ?? {};
   const planned = plan?.languages ?? job.languages;
@@ -111,6 +125,7 @@ export function evidenceOf(
       source.citationIndex === null ? [] : [{ source, index: source.citationIndex }],
     )
     .sort((a, b) => a.index - b.index);
+  const origins = originsOf(numbered, limits.copyOverlapPercent);
   return {
     jobId: job.id,
     topic: job.topic,
@@ -118,7 +133,13 @@ export function evidenceOf(
     language,
     size: job.size as DeepResearchJobSize,
     subQuestions: plan?.subQuestions ?? job.questions,
-    sources: numbered.map(({ source, index }) => evidenceSourceOf(source, index, limits)),
+    sources: numbered.map(({ source, index }) => {
+      const entry = evidenceSourceOf(source, index, limits);
+      const origin = origins.get(index);
+      return origin === undefined
+        ? entry
+        : { ...entry, excerpt: `Same origin as [${String(origin)}]. ${entry.excerpt ?? ''}` };
+    }),
     coverage: {
       searches:
         job.searchesAnswered > 0
