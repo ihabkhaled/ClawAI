@@ -1,5 +1,6 @@
 // The price floor of scripts/deploy-prod.sh: no image that cannot fence a newer deep research price rule is
 // deployed or rolled back to. The whole-deployer scenarios are in deploy-prod-rollback-e2e.sh.
+import '../lib/test-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
