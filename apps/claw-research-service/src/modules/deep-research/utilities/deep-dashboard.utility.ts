@@ -18,6 +18,11 @@ export const emptyStatusCounts = (): Record<ResearchJobStatus, number> => ({
   [ResearchJobStatus.COMPLETED_PARTIAL]: 0,
   [ResearchJobStatus.CANCELLED]: 0,
   [ResearchJobStatus.FAILED]: 0,
+  // Declared ahead of use: no job holds these yet, so they count 0 and the dashboard page shows none of them.
+  [ResearchJobStatus.PAUSED_BUDGET]: 0,
+  [ResearchJobStatus.EXTENDING]: 0,
+  [ResearchJobStatus.PAUSED_OWNER]: 0,
+  [ResearchJobStatus.WAITING_REMOTE]: 0,
 });
 
 /** part / whole, or null when the whole is 0 (no data is not 0%). */

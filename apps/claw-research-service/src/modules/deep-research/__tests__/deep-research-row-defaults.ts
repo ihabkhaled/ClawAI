@@ -40,6 +40,19 @@ export const JOB_COLUMN_DEFAULTS = {
   notesWritten: 0,
   vendorCostMicroUsd: 0n,
   deletedAt: null,
+  heldMicroUsd: 0n,
+  finalizationReserveMicroUsd: 0n,
+  pricePolicyVersion: null,
+  budgetChoice: null,
+  secondMaxCostMicroUsd: null,
+  pauseId: null,
+  pauseRevision: 0,
+  pauseReason: null,
+  pausedAt: null,
+  decisionDeadlineAt: null,
+  reportRetentionDays: null,
+  reportExpiresAt: null,
+  reportRevision: 0,
 } satisfies Partial<ResearchJob>;
 
 export const SOURCE_COLUMN_DEFAULTS = {

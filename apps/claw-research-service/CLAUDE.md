@@ -794,7 +794,7 @@ Auth re-publishes the same `eventId` at +1h and +24h (`round` 1, 2): the handler
 Scoped by the event's user id only, batches of 500, children first, a 2,000-turn cap that THROWS so the broker retries.
 
 Hard-deleted: `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs` (bundle and trace with them),
-`research_job_sources`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`.
+`research_job_sources`, `research_job_charges`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`.
 
 Kept with every personal identifier removed (they feed the PLATFORM's monthly money budget, per-plan allowances and the
 $1/day speech budget; deleting them would let spend go uncounted): `research_cost_entries` (userId becomes a fresh random
@@ -1013,3 +1013,14 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   (`ResearchCallMoneyService`, surface `RESEARCH`). A new paid vendor path must go through it.
 - `runOnJobBudget(userId, work, included)`: pass `included` only for a plan-count job; a bought job is already paid.
 - A price of 0 asks nothing. A missing price is sent as `RESEARCH_UNPRICED_MODEL` and refused past the limit.
+
+## Pause states, charge ledger and job indexes (2026-12-30)
+
+[Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---storage-for-paused-jobs-a-charge-ledger-and-query-indexes).
+
+- `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER`, `WAITING_REMOTE`, `research_job_charges` and the new job columns exist and
+  nothing writes them yet. They are not in the active or claimable status lists; adding a writer means deciding both.
+- An image from before these states fails a whole list on one such row:
+  [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
+- A new query on `research_jobs` gets a case in `research-job-query-plans.postgres.spec.ts`: no sequential scan on the
+  list, the claim or a sweep.

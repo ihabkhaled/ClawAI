@@ -1677,6 +1677,27 @@ reserve), `THREAD_FREE_REFUND_WINDOW_MS` (the denominator of `auth.threadFreeRef
 `@Interval` at boot) and `PLAN_TRIAL_DEFAULT_DAYS` (only a fallback; the length is `Plan.trialDurationDays`). Do not turn them into settings
 without reading the ADR.
 
+## Update 2026-12-30 - storage for a versioned Deep research price policy
+
+Storage and one seeder. **Nothing reads or writes the new columns, tables or value in this release**: admit, settle and the
+catalogue behave as before.
+
+- `DeepResearchAdmissionBilling` gains `WALLET`, alone in its migration.
+- `deep_research_admissions` gains the terms one admission freezes, all NULL on every existing row (`price_policy_version`
+  NULL = the existing rules), and `keep_micro_usd`, what a settlement keeps.
+- New tables `deep_research_admission_lines` (one per admission, attempt and line: the customer price, planned and done
+  units, and the internal cost, which never appears in a customer answer) and `deep_research_budget_extensions` (one per
+  top-up, unique by approval key, by number and by credit request). Both go with their admission.
+- `Plan.deepResearchStartAllowed` (NULL = not decided) and `Plan.deepResearchRetentionDays` (NULL = the setting below,
+  0 = never expires).
+- Seeder `plan-deep-research-access` fills only a NULL switch, so a value an administrator typed stays. It logs every paid
+  plan it switched off (`paidOff=`). A plan created after it ran keeps NULL.
+- Report retention per plan is a registry setting, not a seeded number: `auth.deepResearchRetentionDays` followed by
+  `Starter`, `Plus`, `Pro`, `Team`, `Scale` or `Unlimited` (group Retention, 0 to 3650, 0 = never). Free and custom plans
+  have none and use research-service's platform-wide retention.
+
+Going back past `WALLET`: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+
 ## Deep research allowance (ADR-307, 2026-12-17)
 
 Per-plan price (2026-12-17): `Plan.deepResearchOveragePriceMicroUsd` (additive migration `20261217140000_plan_deep_research_overage_price`,
@@ -1944,3 +1965,5 @@ they refuse sign-up and only flag existing accounts. Unbanning the source accoun
 Nothing creates `ATTACK_BLOCK` marks yet — the watchdog caller is the next change. Known limits: a script or a
 faked browser sends no matching signature, so it can go unmarked; identical devices can share a fingerprint, so a
 mark can catch an innocent device alongside the abuser.
+
+A release of an ACTIVE `WALLET` admission gives the money back like a `PAID` one (2026-12-30). Nothing writes `WALLET` yet.

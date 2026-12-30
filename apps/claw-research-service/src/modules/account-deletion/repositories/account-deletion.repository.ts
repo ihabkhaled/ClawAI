@@ -13,7 +13,7 @@ export class AccountDeletionRepository {
 
   /**
    * Hard-deletes everything the research service holds for one user: claim evidence, claims,
-   * sources and runs, background jobs with their sources, runtime crawls with their pages,
+   * sources and runs, background jobs with their sources and charges, runtime crawls with their pages,
    * search runs and fetch jobs. Every lookup and every delete carries the user id from the event
    * and nothing else, in bounded batches, children before parents. The shared page cache has no
    * user and stays. The spend ledger and the speech-to-text ledger feed the platform's budget
@@ -40,6 +40,7 @@ export class AccountDeletionRepository {
       (ids) => this.prisma.researchRun.deleteMany({ where: { id: { in: ids }, userId } }),
     );
     const jobSources = { count: 0 };
+    const jobCharges = { count: 0 };
     const jobs = await drainInBatches(
       () => this.ids(this.prisma.researchJob.findMany({ where: { userId }, ...this.page() })),
       async (ids) => {
@@ -47,6 +48,10 @@ export class AccountDeletionRepository {
           where: { jobId: { in: ids } },
         });
         jobSources.count += removed.count;
+        const charges = await this.prisma.researchJobCharge.deleteMany({
+          where: { jobId: { in: ids } },
+        });
+        jobCharges.count += charges.count;
         return this.prisma.researchJob.deleteMany({ where: { id: { in: ids }, userId } });
       },
     );
@@ -78,6 +83,7 @@ export class AccountDeletionRepository {
       sources,
       runs,
       jobSources: jobSources.count,
+      jobCharges: jobCharges.count,
       jobs,
       crawlPages: crawlPages.count,
       crawlRuns,

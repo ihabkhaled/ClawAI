@@ -1162,6 +1162,18 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
    `__tests__/deep-research-money-matrix.spec.ts` runs every plan against every situation on a real Postgres and Redis
    (`DEEP_RESEARCH_MATRIX=1` with docker, or `DEEP_RESEARCH_MATRIX_PG_URL` plus `DEEP_RESEARCH_MATRIX_REDIS_URL`; skipped otherwise). It has its own env names on purpose: sharing `DEEP_RESEARCH_PG_URL` with `deep-research-allowance.postgres.spec.ts` ran two specs on one database at once and failed both.
 
+## Deep research price-policy storage (2026-12-30)
+
+[Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---storage-for-a-versioned-deep-research-price-policy).
+Nothing reads the new `WALLET` value, admission columns, line and extension tables or the two plan columns yet.
+
+- A NULL `pricePolicyVersion` means the existing rules. Never treat it as a version.
+- `deep_research_admission_lines.used_cost_micro_usd` is internal: it never goes into a customer answer.
+- `plan-deep-research-access` fills the start switch only, and only where NULL. Never make it overwrite.
+- Report days per plan are settings (`deep-research-retention.settings.ts`), never seeder constants. A number on the plan
+  wins; 0 means never deleted.
+- An image from before `WALLET` cannot read such a row: [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
+
 ## Admin audience for a notification (search providers, 2026-12-17)
 
 - `user.notification_requested` may carry `audience: 'ADMINS'` (and an empty `userId`): `NotificationsService.receive` then delivers it to every active admin (`findActiveAdminIds`), each with the same dedupe key, so one outage tells each admin once. A request with neither a `userId` nor an audience is dropped. First use: `SEARCH_PROVIDER_OUT_OF_CREDIT`, sent by research-service when a vendor says it is out of credit (fixed copy, no params, 13 email copies, link `/research/providers`).

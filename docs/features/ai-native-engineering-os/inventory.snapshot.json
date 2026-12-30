@@ -13934,6 +13934,16 @@
           {
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "DeepResearchAdmissionLine"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "DeepResearchBudgetExtension"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "DeploymentCredential"
           },
           {
@@ -15276,6 +15286,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobCharge"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchJobConfig"
           },
           {
@@ -15873,7 +15888,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 405
+        "testFiles": 407
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -15941,7 +15956,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 360
+        "testFiles": 361
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17048,7 +17063,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5753,
+    "totalTestFiles": 5756,
     "workspaceCount": 36
   }
 }

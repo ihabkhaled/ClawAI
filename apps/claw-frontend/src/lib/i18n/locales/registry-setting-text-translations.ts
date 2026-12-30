@@ -1,6 +1,7 @@
 import { CONVERT_AUDIO_SETTING_TEXT } from '@/lib/i18n/locales/convert-audio-translations';
 import { AGENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/agent';
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
+import { AUTH_DEEP_RESEARCH_RETENTION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-deep-research-retention';
 import { AUTH_FILE_QUOTA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-file-quota';
 import { AUTH_PRICE_NOTICE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-price-notice';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
@@ -56,6 +57,7 @@ import type { RegistrySettingTextDictionary } from '@/types/registry-settings-i1
 export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...AUTH_SESSIONS_CREDIT_SETTING_TEXT,
   ...AUTH_ABUSE_ACCOUNTS_SETTING_TEXT,
+  ...AUTH_DEEP_RESEARCH_RETENTION_SETTING_TEXT,
   ...DEEP_RESEARCH_SETTING_TEXT,
   ...PAYMENT_SETTING_TEXT,
   ...ROUTING_SETTING_TEXT,

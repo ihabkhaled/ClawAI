@@ -439,6 +439,8 @@ export class DeepResearchAllowanceService {
       [DeepResearchAdmissionBilling.INCLUDED]: DeepResearchAdmissionOutcome.INCLUDED,
       [DeepResearchAdmissionBilling.PAID]: DeepResearchAdmissionOutcome.PAID,
       [DeepResearchAdmissionBilling.EXEMPT]: DeepResearchAdmissionOutcome.EXEMPT,
+      // Nothing writes WALLET yet. It is money taken from the user, so it can only ever read as paid.
+      [DeepResearchAdmissionBilling.WALLET]: DeepResearchAdmissionOutcome.PAID,
     }[row.billing];
     const exempt = row.billing === DeepResearchAdmissionBilling.EXEMPT;
     const used = exempt
@@ -448,7 +450,7 @@ export class DeepResearchAllowanceService {
           DeepResearchAdmissionBilling.EXEMPT,
         )
       : await this.includedUsed(row.userId, context.monthKey);
-    const paid = row.billing === DeepResearchAdmissionBilling.PAID;
+    const paid = DeepResearchAllowanceService.tookMoney(row);
     return toAdmissionResult({
       outcome,
       reason: null,
@@ -641,6 +643,14 @@ export class DeepResearchAllowanceService {
     return this.settleCountOrCharge(row, releasing);
   }
 
+  /** PAID and WALLET both took the user's money, so a release owes it back. */
+  private static tookMoney(row: DeepResearchAdmissionRow): boolean {
+    return (
+      row.billing === DeepResearchAdmissionBilling.PAID ||
+      row.billing === DeepResearchAdmissionBilling.WALLET
+    );
+  }
+
   /** The slot or the flat charge of a job that is not a bought budget. */
   private async settleCountOrCharge(
     row: DeepResearchAdmissionRow,
@@ -650,8 +660,7 @@ export class DeepResearchAllowanceService {
     if (row.billing === DeepResearchAdmissionBilling.INCLUDED || (abandoned && releasing)) {
       await this.settleSlot(row, releasing);
     }
-    const owesRefund =
-      releasing && (row.billing === DeepResearchAdmissionBilling.PAID || abandoned);
+    const owesRefund = releasing && (DeepResearchAllowanceService.tookMoney(row) || abandoned);
     return owesRefund ? this.refundCharge(row) : NO_EFFECT;
   }
 

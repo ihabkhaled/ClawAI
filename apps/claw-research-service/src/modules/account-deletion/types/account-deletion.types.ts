@@ -7,6 +7,7 @@ export type AccountDeletionCounts = {
   sources: number;
   runs: number;
   jobSources: number;
+  jobCharges: number;
   jobs: number;
   crawlPages: number;
   crawlRuns: number;

@@ -66,6 +66,7 @@ const SCOPES: readonly ScopeRow[] = [
     declared: [
       'apps/claw-auth-service/src/modules/price-change-notice/settings/price-change-notice.settings.ts',
       'apps/claw-auth-service/src/modules/quota/settings/file-quota.settings.ts',
+      'apps/claw-auth-service/src/modules/deep-research-allowance/settings/deep-research-retention.settings.ts',
     ],
   },
   { scope: 'payment', service: 'claw-payment-service', files: ['payment.settings.ts'] },

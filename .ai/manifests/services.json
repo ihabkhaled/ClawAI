@@ -100,6 +100,8 @@
         "CreditPackage",
         "CreditPackageVersion",
         "DeepResearchAdmission",
+        "DeepResearchAdmissionLine",
+        "DeepResearchBudgetExtension",
         "DeploymentCredential",
         "DeviceAuthorizationGrant",
         "EmailChangeRequest",
@@ -139,7 +141,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 405,
+      "testFiles": 407,
       "testRunner": "vitest"
     },
     {
@@ -677,6 +679,7 @@
         "ResearchCostEntry",
         "ResearchGovernanceConfig",
         "ResearchJob",
+        "ResearchJobCharge",
         "ResearchJobConfig",
         "ResearchJobPlanLimit",
         "ResearchJobSource",
@@ -694,7 +697,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 360,
+      "testFiles": 361,
       "testRunner": "vitest"
     },
     {

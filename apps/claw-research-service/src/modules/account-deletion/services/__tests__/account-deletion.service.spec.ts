@@ -14,6 +14,7 @@ const COUNTS = {
   sources: 12,
   runs: 2,
   jobSources: 4,
+  jobCharges: 2,
   jobs: 1,
   crawlPages: 8,
   crawlRuns: 1,

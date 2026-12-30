@@ -40,6 +40,7 @@ function build(seed: Record<string, Row[]> = {}) {
     researchRun: table(seed['researchRun']),
     researchJob: table(seed['researchJob']),
     researchJobSource: table(),
+    researchJobCharge: table(),
     runtimeCrawlRun: table(seed['runtimeCrawlRun']),
     runtimeCrawlPage: table(),
     searchRun: table(seed['searchRun']),
@@ -103,6 +104,12 @@ describe('Research AccountDeletionRepository', () => {
     expect(tables.researchJobSource.deleteMany).toHaveBeenCalledWith({
       where: { jobId: { in: ['j1'] } },
     });
+    expect(tables.researchJobCharge.deleteMany).toHaveBeenCalledWith({
+      where: { jobId: { in: ['j1'] } },
+    });
+    expect(tables.researchJobCharge.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tables.researchJob.deleteMany.mock.invocationCallOrder[0] ?? 0,
+    );
     expect(tables.researchJob.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['j1'] }, userId: 'user-1' },
     });

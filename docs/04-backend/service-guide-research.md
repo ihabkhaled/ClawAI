@@ -1126,6 +1126,37 @@ until the slices that use them land.
 rules: caps, crash and resume, takeover, cancel, lost lease, allowance, rate limit, money cap; admission, DTO, query
 and bundle rules; the routes through a real HTTP app). The Prisma queries were checked live, not in unit tests.
 
+## Update 2026-12-30 - storage for paused jobs, a charge ledger and query indexes
+
+Storage only. **No backend code reads or writes the new columns, table or states in this release** (the web already knows how to show the states), so no job behaves differently.
+They ship one release before the code that uses them, so an image that goes back one release still knows every value.
+
+- `ResearchJobStatus` gains `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER` and `WAITING_REMOTE`.
+- `research_jobs` gains `heldMicroUsd`, `finalizationReserveMicroUsd`, `pricePolicyVersion` (NULL = the existing rules),
+  `budgetChoice` (`ASK`, `FINISH`, `CONTINUE_TO_SECOND_LIMIT`), `secondMaxCostMicroUsd`, `pauseId`, `pauseRevision`,
+  `pauseReason`, `pausedAt`, `decisionDeadlineAt`, `reportRetentionDays`, `reportExpiresAt` and `reportRevision`.
+- New table `research_job_charges`: one row per `(jobId, operationId)` with the most that call may cost, its real cost,
+  a status (`HELD`, `SPENT`, `GIVEN_BACK`, `ASSUMED`, `REFUSED`) and an optional `lineKey`. It goes with its job, and
+  account deletion removes these rows itself before the jobs.
+
+**Query plans on 10,000 made-up jobs** (`research-job-query-plans.postgres.spec.ts`, run it on an empty throwaway database
+with `DEEP_QUERY_PLAN_PG_URL`; `DEEP_QUERY_PLAN_PRINT=1` prints each plan):
+
+| Query                                 | Before                   | After                                |
+| ------------------------------------- | ------------------------ | ------------------------------------ |
+| Sweep of unfinished starts            | read the whole table     | `research_jobs_stage_createdAt`      |
+| Ended jobs still owed a settlement    | read the whole table     | `research_jobs_settledAt_finishedAt` |
+| Age of the oldest owed settlement     | read the whole table     | `research_jobs_finishedAt`           |
+| Retention delete                      | read the whole table     | `research_jobs_finishedAt`           |
+| List, filters, search, paging, counts | already through an index | unchanged                            |
+
+One walk remains: the claim's "paid, or Free that waited long enough" query reads the `createdAt` index from the oldest
+job and throws away every ended one (about 9,900 rows at this size). It is not a full table read and it predates this
+change. A partial index on the runnable states did not help: Prisma sends the state as a cast parameter, so PostgreSQL
+cannot match the index's condition. Fixing it means changing the query.
+
+Going back past these states: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+
 ## Speech to text for linked media (ADR-251)
 
 When a user's message holds a direct audio or video file link, a research run reads it with speech to text.
@@ -1258,7 +1289,7 @@ research-service has one durable queue and one subscriber (`AccountDeletionConsu
 
 | Treatment                 | Tables                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                                                     |
+| Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_job_charges`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                             |
 | Kept, identifiers removed | `research_cost_entries`, `research_media_transcriptions`: userId becomes a random `deleted:<uuid>`; thread and job references null; a per-day `direct:` ledger key rewritten. They feed the platform's monthly money budget, plan allowances and the daily speech budget |
 | Stamp cleared             | `updatedBy` on the five admin settings tables when it named the user                                                                                                                                                                                                     |
 | Not the user's            | `page_cache`, providers, platforms, strategy memory, the shared search-result cache                                                                                                                                                                                      |

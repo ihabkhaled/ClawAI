@@ -553,6 +553,15 @@ enum ResearchJobStatus {
   COMPLETED_PARTIAL
   CANCELLED
   FAILED
+  // The four states below are declared one release before anything writes them.
+  /// Waiting for the owner to decide whether to add money.
+  PAUSED_BUDGET
+  /// A top-up is being charged.
+  EXTENDING
+  /// Held by the owner.
+  PAUSED_OWNER
+  /// Waiting for work that runs elsewhere.
+  WAITING_REMOTE
 }
 
 enum ResearchJobOrigin {
@@ -569,6 +578,21 @@ enum ResearchJobBilling {
   INCLUDED
   PAID
   EXEMPT
+}
+
+/// One paid call of a job: HELD before it is sent, then SETTLED, RELEASED or UNKNOWN (no answer).
+/// What the owner chose, at the start, for the moment the job reaches its limit. NULL on a job = not chosen.
+enum ResearchBudgetChoice {
+  ASK
+  FINISH
+  CONTINUE_TO_SECOND_LIMIT
+}
+
+enum ResearchChargeStatus {
+  HELD
+  SETTLED
+  RELEASED
+  UNKNOWN
 }
 
 enum ResearchSourceType {
@@ -744,14 +768,37 @@ model ResearchJob {
   startedAt              DateTime?
   finishedAt             DateTime?
   updatedAt              DateTime                 @updatedAt
+  // The money ledger, pause and report-retention columns of a versioned price policy. Nothing reads or writes them
+  // yet: a NULL `pricePolicyVersion` means the existing rules.
+  heldMicroUsd                BigInt    @default(0)
+  finalizationReserveMicroUsd BigInt    @default(0)
+  pricePolicyVersion          Int?
+  budgetChoice                ResearchBudgetChoice?
+  /// The most the job may COST after continuing to the second limit (not a customer price).
+  secondMaxCostMicroUsd       BigInt?
+  pauseId                     String?
+  /// Every change of a pause is one conditional update on (status, pauseId, pauseRevision).
+  pauseRevision               Int       @default(0)
+  pauseReason                 String?
+  pausedAt                    DateTime?
+  decisionDeadlineAt          DateTime?
+  /// NULL = the platform-wide retention, 0 = never expires, else whole days.
+  reportRetentionDays         Int?
+  reportExpiresAt             DateTime?
+  reportRevision              Int       @default(0)
 
   sources ResearchJobSource[]
+  charges ResearchJobCharge[]
 
   @@index([status, nextRunAt])
   @@index([userId, createdAt])
   @@index([createdAt])
   @@index([userId, deletedAt, createdAt])
   @@index([status, reportRequestedAt])
+  // The sweeps and the retention delete (migration deep_research_job_query_indexes).
+  @@index([stage, createdAt])
+  @@index([settledAt, finishedAt])
+  @@index([finishedAt])
   // Search indexes made by SQL; declared here so a later generated migration does not drop them.
   @@index([searchDocument], map: "research_jobs_search_document_idx", type: Gin)
   @@index([title(ops: raw("gin_trgm_ops"))], map: "research_jobs_title_trgm_idx", type: Gin)
@@ -796,6 +843,31 @@ model ResearchJobSource {
   @@unique([jobId, canonicalKey])
   @@index([jobId, fetched])
   @@map("research_job_sources")
+}
+
+/// The job's money ledger, one row per paid call. `operationId` repeats after a restart, so the payment does not.
+model ResearchJobCharge {
+  id              String               @id @default(cuid())
+  jobId           String
+  job             ResearchJob          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  operationId     String
+  /// The priced part of the job the call belongs to. NULL = not split into parts.
+  lineKey         String?
+  status          ResearchChargeStatus @default(HELD)
+  /// True when the hold was taken from the reserve kept for writing the report.
+  fromReserve     Boolean              @default(false)
+  /// The most the call may cost, held before it is sent; `costMicroUsd` is what it did cost.
+  maxMicroUsd     BigInt
+  costMicroUsd    BigInt?
+  /// The provider's own id of the request, to ask it about a call that never answered.
+  vendorRequestId String?
+  cancelEpoch     Int                  @default(0)
+  createdAt       DateTime             @default(now())
+  settledAt       DateTime?
+
+  @@unique([jobId, operationId])
+  @@index([status, createdAt])
+  @@map("research_job_charges")
 }
 
 // ─── Research governance (plan B8): depth caps, budgets and the cost ledger ───
