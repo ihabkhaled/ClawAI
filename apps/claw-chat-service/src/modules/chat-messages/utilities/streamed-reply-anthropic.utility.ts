@@ -1,6 +1,18 @@
 import type { AnswerPreviewSink, StreamedReplyAssembler } from '../types/answer-preview.types';
 import { asObject, asText, streamedFailure } from './streamed-reply-fields.utility';
 
+/**
+ * A tool's arguments. A reply cut inside them (`max_tokens`) leaves half a document, which the buffered API returns as
+ * an empty input. Throwing here would lose a finished, paid reply and its usage.
+ */
+function toolInput(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return {};
+  }
+}
+
 /** Rebuilds an Anthropic Messages reply from its stream events. */
 export function createAnthropicAssembler(sink: AnswerPreviewSink): StreamedReplyAssembler {
   let message: Record<string, unknown> = {};
@@ -64,7 +76,7 @@ export function createAnthropicAssembler(sink: AnswerPreviewSink): StreamedReply
           const input = inputs.get(index);
           return input === undefined || input === ''
             ? block
-            : { ...block, input: JSON.parse(input) as unknown };
+            : { ...block, input: toolInput(input) };
         });
       return { ...message, content, usage };
     },

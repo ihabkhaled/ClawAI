@@ -1083,6 +1083,7 @@ export class RuntimeV2LoopManager {
             routingMode: payload.routingMode,
             threadRoutingMode: thread.routingMode,
             threadSettings,
+            onReply: (reply) => this.reportPaidCall(binding, reply, payload.routingMode),
           })
         : undefined;
     return withResearchNote(
@@ -1292,9 +1293,7 @@ export class RuntimeV2LoopManager {
       const response = await (
         this.runStop === undefined ? call(undefined) : this.runStop.guard(binding, call)
       ).finally(() => preview?.close());
-      void this.publishUsage(binding, response, routingMode);
-      await this.reportUsage(binding, response);
-      await this.recordStep(binding, response);
+      await this.reportPaidCall(binding, response, routingMode);
       return response;
     } catch (error: unknown) {
       // No cost event: `run.cancelled` closed the journal. Audit still counts it.
@@ -1303,6 +1302,17 @@ export class RuntimeV2LoopManager {
       }
       throw error;
     }
+  }
+
+  /** Tells audit, the client's run totals and the step record about one paid call of the run. */
+  private async reportPaidCall(
+    binding: RuntimeV2BoundInput,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    routingMode: string,
+  ): Promise<void> {
+    void this.publishUsage(binding, response, routingMode);
+    await this.reportUsage(binding, response);
+    await this.recordStep(binding, response);
   }
 
   /**

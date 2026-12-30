@@ -1,5 +1,7 @@
 import { type Mock, vi } from 'vitest';
 
+import { PaygSurface } from '@claw/shared-types';
+
 import { RuntimeRunStoppedException } from '../../../../common/errors';
 import { RoutingMode } from '../../../../generated/prisma';
 import type { AssembledContext } from '../../types/context.types';
@@ -23,6 +25,7 @@ const turn = {
   routingMode: RoutingMode.MANUAL_MODEL,
   threadRoutingMode: null,
   threadSettings: undefined,
+  onReply: vi.fn(),
 };
 
 function harness(readFor: Mock) {
@@ -49,6 +52,33 @@ describe('RuntimeV2OutsideReadingManager', () => {
       readOnly: true,
       runtimeFileNotes: { f1: 'notes' },
     });
+  });
+
+  it('reads as the coding agent, so every part meets the token quota and is reported', async () => {
+    const readFor = vi.fn().mockResolvedValue({ answer: null, context });
+    const { manager } = harness(readFor);
+
+    await manager.readFiles(binding, context, turn);
+
+    expect(readFor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: expect.objectContaining({
+          surface: PaygSurface.CODING_AGENT,
+          onReply: turn.onReply,
+        }),
+      }),
+    );
+  });
+
+  it('leaves the file cut when the notes cannot be stored', async () => {
+    const readFor = vi.fn().mockResolvedValue({ answer: null, context });
+    const failing = harness(readFor);
+    failing.messages.updateMetadata.mockRejectedValue(new Error('db down'));
+    await expect(failing.manager.readFiles(binding, context, turn)).resolves.toBeUndefined();
+
+    const bare = harness(readFor);
+    bare.messages.findById.mockResolvedValue({ metadata: null });
+    await expect(bare.manager.readFiles(binding, context, turn)).resolves.toBeUndefined();
   });
 
   it('reads nothing when no file is oversized', async () => {

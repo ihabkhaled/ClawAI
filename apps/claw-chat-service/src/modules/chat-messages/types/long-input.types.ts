@@ -1,4 +1,4 @@
-import type { TokenLedgerContext } from '@claw/shared-types';
+import type { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import type { ChatMessage } from '../../../generated/prisma';
 import type { AssembledContext } from './context.types';
@@ -63,6 +63,12 @@ export type LongReadTarget = {
   stream?: LongStream | undefined;
   /** True once the user pressed Stop: no further part is read. */
   stopped?: (() => boolean) | undefined;
+  /** The coding agent's surface: every part is then admitted on the token quota like its other model calls. */
+  surface?: PaygSurface | undefined;
+  /** Aborts the parts in flight. */
+  signal?: AbortSignal | undefined;
+  /** Told of every part the provider answered (or had when a Stop billed it), for the run's usage. */
+  onReply?: ((reply: LlmResponse) => Promise<void>) | undefined;
   /** Notes (and the each-part verdict) are reused by later calls of the same model in this run. */
   shareNotes?: boolean | undefined;
 };

@@ -22,7 +22,8 @@ outside text makes every later change ask. The server cannot know whether a clie
 ## Consequences
 
 - A write run with an attachment now asks before changes even when the file was small.
-- Part-reading calls are billed to the user like any other model call.
+- Part-reading calls are billed to the user like any other call of the run: each one is admitted on the token window,
+  stopped with the run and counted in its totals. Notes are used only once stored, so a later turn sees what the first saw.
 - Rejected: reading links in write runs (they have `workspace.web`, which is approved per call), and having the server
   decide alone, because older clients would not guard the text.
 

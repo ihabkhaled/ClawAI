@@ -246,6 +246,38 @@ describe('streamedProviderRequest: Anthropic Messages', () => {
     expect(sink.toolCall).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the reply when max_tokens cut a tool input in half', async () => {
+    streamOf(
+      sse(
+        start,
+        {
+          type: 'content_block_start',
+          index: 0,
+          content_block: { type: 'tool_use', id: 't1', name: 'f', input: {} },
+        },
+        {
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'input_json_delta', partial_json: '{"path":' },
+        },
+        {
+          type: 'message_delta',
+          delta: { stop_reason: 'max_tokens' },
+          usage: { output_tokens: 9 },
+        },
+        { type: 'message_stop' },
+      ),
+    );
+
+    await expect(run(StreamedReplyShape.ANTHROPIC)).resolves.toMatchObject({
+      data: {
+        stop_reason: 'max_tokens',
+        usage: { output_tokens: 9 },
+        content: [{ type: 'tool_use', id: 't1', input: {} }],
+      },
+    });
+  });
+
   it('fails a stream with no message_stop', async () => {
     streamOf(sse(start));
 

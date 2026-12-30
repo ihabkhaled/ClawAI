@@ -1584,7 +1584,9 @@ holding text from outside, so every later change asks first. It is stored on the
   Never on a local-only turn. A run that can write reads no link on the server; it has `workspace.web` under approvals.
 - **Large attachment:** the parts too large for the model are read once, before the first turn, by the one long-input
   reader (ADR-231), for any run that declared the field. The notes are stored as `metadata.runtimeFileNotes` on the first
-  message and applied again on every later turn. Each part is a normal paid call; the answer-each-part mode is off.
+  message and applied again on every later turn. Each part is one of the run's paid calls (surface `CODING_AGENT`):
+  `admitAgentCall` checks the token window before it, the run's Stop aborts it in flight, and it is reported in the
+  run's usage and step totals. Notes that could not be stored are not used. The answer-each-part mode is off.
   A failed reading leaves the file cut, as before.
 - An answer built with link text, linked media or these notes is stored with `metadata.outsideTextUsed: true`.
 - A client that does not send the field gets exactly the previous behaviour.

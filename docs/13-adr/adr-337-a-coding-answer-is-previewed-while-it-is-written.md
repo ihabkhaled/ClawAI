@@ -45,3 +45,6 @@ Read the provider as a stream, settle exactly as before, and show the text as a 
 
 Details: [chat service guide](../04-backend/service-guide-chat.md),
 [runtime progress](../03-architecture/runtime-progress.md).
+
+A streamed Anthropic reply cut inside a tool's input (`max_tokens`) keeps its stop reason and usage with an empty input,
+as the buffered API would, so the call is still settled.
