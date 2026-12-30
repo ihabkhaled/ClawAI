@@ -126,6 +126,14 @@ export const deepResearchRepository = {
     return response.data;
   },
 
+  /** Takes back the privacy consent: a job still researching sends nothing more. */
+  async withdrawConsent(jobId: string): Promise<DeepResearchJobDetail> {
+    const response = await apiClient.post<DeepResearchJobDetail>(
+      `${jobPath(jobId)}/consent/withdraw`,
+    );
+    return response.data;
+  },
+
   /** Removes the job and its texts; the server answers 404 for a job that is not the caller's. */
   async remove(jobId: string): Promise<void> {
     await apiClient.delete(jobPath(jobId));

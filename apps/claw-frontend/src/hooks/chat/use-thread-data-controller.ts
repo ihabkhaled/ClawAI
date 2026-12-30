@@ -132,6 +132,9 @@ export const useThreadDataController = ({
               ...(research.mode === ResearchMode.DEEP && research.smallerReport === true
                 ? { smallerReport: true }
                 : {}),
+              ...(research.disclosureConsent === undefined
+                ? {}
+                : { disclosureConsent: research.disclosureConsent }),
             }
           : {}),
       });

@@ -33,7 +33,11 @@ export type DeepResearchStartBody = {
   confirmedPriceMicroUsd?: number;
   /** Buy this job with a budget, micro-USD (ADR-311). */
   budgetMicroUsd?: number;
+  /** The person's answer to the privacy warning (ADR-352). */
+  disclosureConsent?: DeepResearchDisclosureConsent;
 };
+
+export type DeepResearchDisclosureConsent = { revision: string; locale: string };
 
 export type DeepResearchStartResult =
   | { kind: DeepResearchStartKind.STARTED; jobId: string }
@@ -142,6 +146,8 @@ export type DeepResearchStartInput = {
   reportLength?: DeepResearchReportLength;
   /** The optional focus box of the send, at most 300 characters. */
   focus?: string;
+  /** The person's answer to the privacy warning; research-service checks it against the text. */
+  disclosureConsent?: DeepResearchDisclosureConsent;
   /** The model the user usually writes with in this chat; used when none was picked, before the admin's writer list. */
   defaultModel?: { provider: string; model: string };
   /** Set by a surface other than normal chat: what its run is made from once the sources are ready. */

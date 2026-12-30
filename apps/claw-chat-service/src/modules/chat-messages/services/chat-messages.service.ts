@@ -192,6 +192,7 @@ import {
 } from '../utilities/image-editor-selection.utility';
 import { readMaskFileId } from '../utilities/image-mask-refusal.utility';
 import { type CreateMessageDto } from '../dto/create-message.dto';
+import type { EditMessageDto } from '../dto/edit-message.dto';
 import { type ResearchRunResponse } from '../types/research.types';
 import {
   type AttachmentTurn,
@@ -710,10 +711,12 @@ export class ChatMessagesService implements OnModuleInit {
   private reportChoicesOf(dto: CreateMessageDto): {
     reportLength?: DeepResearchReportLength;
     focus?: string;
+    disclosureConsent?: CreateMessageDto['disclosureConsent'];
   } {
     return {
       ...(dto.smallerReport === true ? { reportLength: DeepResearchReportLength.SMALL } : {}),
       ...(dto.focus === undefined ? {} : { focus: dto.focus }),
+      ...(dto.disclosureConsent === undefined ? {} : { disclosureConsent: dto.disclosureConsent }),
     };
   }
 
@@ -2726,6 +2729,7 @@ export class ChatMessagesService implements OnModuleInit {
     userId: string,
     content: string,
     contextSaveMode?: ContextSaveMode,
+    disclosureConsent?: EditMessageDto['disclosureConsent'],
   ): Promise<ChatMessage> {
     const message = await this.chatMessagesRepository.findById(id);
     if (!message) {
@@ -2754,6 +2758,7 @@ export class ChatMessagesService implements OnModuleInit {
         thread,
         userId,
         content.trim(),
+        disclosureConsent,
       );
     }
     this.refuseDeepResearchRerun(message);
@@ -2783,6 +2788,7 @@ export class ChatMessagesService implements OnModuleInit {
     thread: ChatThread,
     userId: string,
     trimmed: string,
+    disclosureConsent: EditMessageDto['disclosureConsent'],
   ): Promise<ChatMessage> {
     if (trimmed === message.content.trim()) {
       throw new BusinessException(
@@ -2807,6 +2813,7 @@ export class ChatMessagesService implements OnModuleInit {
       provider: thread.preferredProvider ?? undefined,
       model: thread.preferredModel ?? undefined,
       confirmedPaid: false,
+      ...(disclosureConsent === undefined ? {} : { disclosureConsent }),
       // Its own request key: the first job of this message must not be answered again.
       clientRequestId: randomUUID(),
       recentTurns: redactArchiveHistory(recent),

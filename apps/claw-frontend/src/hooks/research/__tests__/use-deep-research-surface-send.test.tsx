@@ -46,7 +46,7 @@ describe('a surface send of Deep research', () => {
       { wrapper },
     );
     await act(async () => {
-      result.current.guardedSend(run);
+      result.current.guardedSend(run, { topic: 'How do heat pumps age?' });
       await Promise.resolve();
     });
     expect(run).toHaveBeenCalledWith(
@@ -64,7 +64,7 @@ describe('a surface send of Deep research', () => {
         }),
       { wrapper },
     );
-    result.current.guardedSend(run);
+    result.current.guardedSend(run, { topic: 'How do heat pumps age?' });
     expect(run).toHaveBeenCalledWith({});
   });
 });

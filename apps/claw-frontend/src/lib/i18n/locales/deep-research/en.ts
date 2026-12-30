@@ -16,6 +16,11 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
     starting: 'Starting…',
   },
   disclosure: {
+    withdraw: 'Withdraw consent',
+    withdrawTitle: 'Withdraw consent?',
+    withdrawBody:
+      'This research stops before sending anything more. What has already been sent cannot be taken back.',
+    withdrawFailed: 'Consent could not be withdrawn. Try again.',
     title: 'Check before this leaves ClawAI',
     intro: 'Your question seems to hold sensitive details. Nothing has been sent yet.',
     categoryCredential: 'Password or key',

@@ -148,16 +148,19 @@ export function useEscalationPage(): UseEscalationPageReturn {
       { provider: selectedModel.provider, model: selectedModel.model },
       ...additionalChainModels,
     ].map((step) => ({ ...step, ...composer.researchPayload }));
-    composer.guardedSend((deepResearchExtra) => {
-      send({
-        content: prompt.trim(),
-        chain: fullChain,
-        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-        ...composer.contextPackPayload,
-        ...deepResearchExtra,
-      });
-      composer.clear();
-    });
+    composer.guardedSend(
+      (deepResearchExtra) => {
+        send({
+          content: prompt.trim(),
+          chain: fullChain,
+          ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+          ...composer.contextPackPayload,
+          ...deepResearchExtra,
+        });
+        composer.clear();
+      },
+      { topic: prompt.trim(), onRedacted: (text) => setPrompt(text.topic) },
+    );
   }, [canSubmit, send, prompt, selectedModel, additionalChainModels, composer]);
 
   return {

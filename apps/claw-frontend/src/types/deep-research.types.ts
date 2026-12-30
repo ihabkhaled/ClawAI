@@ -346,5 +346,5 @@ export type UseDeepResearchDisclosureParams = {
   enabled: boolean;
   onCleared: (request: StartDeepResearchRequest) => void;
   onRedacted: (text: DeepResearchDisclosureText) => void;
-  onFailed: () => void;
+  onFailed: (error: unknown) => void;
 };

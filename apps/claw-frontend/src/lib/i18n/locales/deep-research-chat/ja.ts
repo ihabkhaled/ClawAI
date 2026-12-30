@@ -106,6 +106,10 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     snippet: '抜粋のみ',
   },
   errors: {
+    disclosureConsent:
+      'この質問には機微な情報が含まれています。もう一度送信し、送ってよいことを確認してください。',
+    disclosureCredential:
+      'この質問にはパスワードまたはキーが含まれています。削除してから送信してください。',
     consentRequired:
       '料金または月の回数が変わりました。ディープリサーチを選び直して、もう一度送信してください。',
     refused: 'ディープリサーチはこのジョブを開始できませんでした。',

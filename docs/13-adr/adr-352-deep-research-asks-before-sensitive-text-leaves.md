@@ -24,15 +24,33 @@ pasted by mistake, and nothing asked first. A research could not be started by v
    comes before the microphone; the words only fill the question, which goes through the same check.
 7. **One switch for both**, off by default. The page offers the microphone only when the server says the check is on.
 
-## Not covered yet
+## Every surface that can start a research (2026-12-31, second pass)
 
-- Chat, Compare and the labs have no consent step: with the switch on, a flagged question there is refused.
-- No separate withdraw control (the column exists and is honoured), and no check of planner-generated queries, follow-up
-  messages or attached files.
+- One step in the shared send guard (`useDeepResearchSendGuard`) covers normal chat, the AUTO suggestion card, Compare,
+  in-thread Compare and the nine labs; its warning is drawn inside the shared gate dialog, before the price box.
+- Editing a Deep research question is refused by the server first; the warning then opens and the same words are saved
+  again with consent.
+- The send shapes of chat-service carry `disclosureConsent`; chat-service passes it, and the `focus` box, to
+  research-service. research-service still decides: it compares the revision with the exact words.
+- The word lists for health, money and confidential cover the 13 site languages.
+
+## Withdrawing consent
+
+`POST /research/deep/jobs/:id/consent/withdraw` (owner only) marks the records withdrawn. The button is on the job page
+and on the chat card while the job is still researching. The next check fails, before a slice and again before the
+hand-over to the report writer, and the job ends `CONSENT_MISSING` through the existing failure settlement. A withdrawal
+counts even if the switch is turned off afterwards. Once the report is being written the answer is 409: the writing
+cannot be called back.
+
+## Not covered
+
+- Planner-generated queries, follow-up messages, attached files and the recent-turn summary are not checked.
+- A report already being written is not stopped.
+- The suggestion card's question is an earlier message, so it offers Send or Edit, not Remove.
 - The transcription price is not quoted as a figure before the recording: the warning says it is charged to credit.
-- A report already being written is not stopped by the slice check.
+- The check is a word and pattern list. It misses things and can flag an innocent word; the warning can be answered.
 
 ## Consequences
 
-Turning the switch on before chat has the step makes some chat research starts fail. A job queued before the switch was
-turned on, with a flagged question, ends and is refunded by the existing failure settlement.
+The switch stays off until a person has walked the step in a browser. A job queued before the switch was turned on, with
+a flagged question, ends and is refunded by the existing failure settlement.

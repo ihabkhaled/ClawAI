@@ -70,6 +70,7 @@ function setup(
 }
 
 const deep = { mode: ResearchMode.DEEP };
+const SUBJECT = { topic: 'How do heat pumps age?' };
 
 describe('the Deep research send guard', () => {
   beforeEach(() => {
@@ -107,7 +108,7 @@ describe('the Deep research send guard', () => {
       { provider: 'q', model: 'weak-a' },
     ]);
     act(() => {
-      result.current.intercept(deep, vi.fn());
+      result.current.intercept(deep, vi.fn(), SUBJECT);
     });
     await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.WARN));
     expect(surfaceMock).toHaveBeenCalledWith([
@@ -133,7 +134,7 @@ describe('the Deep research send guard', () => {
     });
     const { result } = setup(eligibility(3), model, [{ provider: 'q', model: 'n' }]);
     act(() => {
-      result.current.intercept(deep, vi.fn());
+      result.current.intercept(deep, vi.fn(), SUBJECT);
     });
     await waitFor(() =>
       expect(result.current.gate?.notices.map((n) => n.key)).toEqual([
@@ -145,7 +146,7 @@ describe('the Deep research send guard', () => {
   it('lets every other mode go straight through, without asking the server', () => {
     const send = vi.fn();
     const { result } = setup(eligibility(3));
-    expect(result.current.intercept({ mode: ResearchMode.AUTO }, send)).toBe(false);
+    expect(result.current.intercept({ mode: ResearchMode.AUTO }, send, SUBJECT)).toBe(false);
     expect(send).not.toHaveBeenCalled();
     expect(preflightMock).not.toHaveBeenCalled();
   });
@@ -153,7 +154,7 @@ describe('the Deep research send guard', () => {
   it('sends at once, with no consent, when the preflight is clean and the job is included', async () => {
     const send = vi.fn();
     const { result } = setup(eligibility(3));
-    expect(result.current.intercept(deep, send)).toBe(true);
+    expect(result.current.intercept(deep, send, SUBJECT)).toBe(true);
     await waitFor(() => expect(send).toHaveBeenCalledWith(null));
     expect(preflightMock).toHaveBeenCalledWith('p', 'm');
     expect(result.current.isOpen).toBe(false);
@@ -167,7 +168,7 @@ describe('the Deep research send guard', () => {
     const send = vi.fn();
     const { result } = setup(eligibility(3));
     act(() => {
-      result.current.intercept(deep, send);
+      result.current.intercept(deep, send, SUBJECT);
     });
     await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.WARN));
     expect(send).not.toHaveBeenCalled();
@@ -179,7 +180,7 @@ describe('the Deep research send guard', () => {
     preflightMock.mockResolvedValue({ ...clean, fits: false, remainingTokens: 10 });
     const { result } = setup(eligibility(3));
     act(() => {
-      result.current.intercept(deep, vi.fn());
+      result.current.intercept(deep, vi.fn(), SUBJECT);
     });
     await waitFor(() =>
       expect(result.current.gate?.notices.map((n) => n.key)).toEqual([
@@ -192,7 +193,7 @@ describe('the Deep research send guard', () => {
     const send = vi.fn();
     const { result } = setup(eligibility(0));
     act(() => {
-      result.current.intercept(deep, send);
+      result.current.intercept(deep, send, SUBJECT);
     });
     await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.PAID));
     expect(result.current.gate).toMatchObject({ price: '$1.00', priceMicroUsd: 1_000_000 });
@@ -203,7 +204,7 @@ describe('the Deep research send guard', () => {
   it('skips the preflight for AUTO (no picked model) and still asks for the paid consent', async () => {
     const { result } = setup(eligibility(0), null);
     act(() => {
-      result.current.intercept(deep, vi.fn());
+      result.current.intercept(deep, vi.fn(), SUBJECT);
     });
     await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.PAID));
     expect(preflightMock).not.toHaveBeenCalled();
@@ -214,7 +215,7 @@ describe('the Deep research send guard', () => {
     const send = vi.fn();
     const { result } = setup(eligibility(3));
     act(() => {
-      result.current.intercept(deep, send);
+      result.current.intercept(deep, send, SUBJECT);
     });
     await waitFor(() => expect(send).toHaveBeenCalledWith(null));
   });
@@ -223,8 +224,8 @@ describe('the Deep research send guard', () => {
     const send = vi.fn();
     const { result } = setup(eligibility(0));
     act(() => {
-      result.current.intercept(deep, send);
-      result.current.intercept(deep, send);
+      result.current.intercept(deep, send, SUBJECT);
+      result.current.intercept(deep, send, SUBJECT);
     });
     await waitFor(() => expect(result.current.isOpen).toBe(true));
     expect(preflightMock).toHaveBeenCalledTimes(1);
@@ -239,7 +240,7 @@ describe('the Deep research send guard', () => {
     const send = vi.fn();
     const { result } = setup(eligibility(0));
     act(() => {
-      result.current.intercept(deep, send);
+      result.current.intercept(deep, send, SUBJECT);
     });
     await waitFor(() => expect(result.current.isOpen).toBe(true));
     act(() => result.current.close());
@@ -271,7 +272,7 @@ describe('confirming a bought budget', () => {
     );
     const send = vi.fn();
     act(() => {
-      result.current.intercept({ mode: ResearchMode.DEEP }, send);
+      result.current.intercept({ mode: ResearchMode.DEEP }, send, SUBJECT);
     });
     await waitFor(() => expect(result.current.gate?.budget?.initialMicroUsd).toBe(2_000_000));
     act(() => result.current.confirm({ budgetMicroUsd: 6_000_000 }));

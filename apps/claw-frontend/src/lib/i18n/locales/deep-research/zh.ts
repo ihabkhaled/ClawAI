@@ -15,6 +15,10 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     starting: '正在开始…',
   },
   disclosure: {
+    withdraw: '撤回同意',
+    withdrawTitle: '要撤回同意吗？',
+    withdrawBody: '本次研究将停止，不会再发送任何内容。已经发送的内容无法收回。',
+    withdrawFailed: '无法撤回同意。请重试。',
     title: '发送到 ClawAI 之外前请检查',
     intro: '您的问题似乎包含敏感信息。目前尚未发送任何内容。',
     categoryCredential: '密码或密钥',

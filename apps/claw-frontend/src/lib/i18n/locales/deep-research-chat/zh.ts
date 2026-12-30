@@ -103,6 +103,8 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
     snippet: '仅摘要',
   },
   errors: {
+    disclosureConsent: '此问题包含敏感信息。请重新发送并确认可以发送这些信息。',
+    disclosureCredential: '此问题包含密码或密钥。请删除后重新发送。',
     consentRequired: '价格或你的月度次数已变化。请重新选择深度研究并再次发送。',
     refused: '深度研究无法启动此任务。',
     unavailable: '我们无法确认任务是否已开始。请再按一次：同一个请求绝不会被重复扣费。',

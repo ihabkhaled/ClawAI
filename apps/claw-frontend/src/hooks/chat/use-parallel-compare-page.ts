@@ -49,6 +49,7 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
     selectedModel: selectedModels[0] ?? null,
     moreModels: otherModels,
     research,
+    onFocusRedacted: (focus) => setResearch((current) => ({ ...current, focus })),
   });
 
   const threadId = result?.threadId ?? null;
@@ -104,37 +105,40 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
       return;
     }
     // Deep research asks first (warnings, the price); the draft and the files stay until the send goes out.
-    guardedSend((deepResearchExtra) => {
-      send({
-        content: prompt.trim(),
-        models: selectedModels,
-        judgeEnabled,
-        judgeModel,
-        // Critic only flows up when judge is on too — DTO refine on the backend
-        // rejects criticEnabled=true without judgeEnabled=true. The model is
-        // optional from the FE's perspective; backend rejects it if missing.
-        ...(judgeEnabled && criticEnabled ? { criticEnabled: true, criticModel } : {}),
-        // Only attach the fields when the user picked a non-NONE mode so v1
-        // server-side defaults stay the source of truth for the OFF path. The
-        // provider rides along exactly the same way — the DTO already took it.
-        ...(research.mode === ResearchMode.NONE
-          ? {}
-          : {
-              researchMode: research.mode,
-              ...(research.providerId === undefined
-                ? {}
-                : { researchProviderId: research.providerId }),
-            }),
-        // Only attach file IDs when the user picked at least one; omit
-        // entirely on the empty path so the BE DTO stays clean.
-        ...(selectedFileIds.length > 0 ? { fileIds: selectedFileIds } : {}),
-        ...(contextPackIds.length > 0 ? { contextPackIds } : {}),
-        ...pluginMentions.payload,
-        ...deepResearchExtra,
-      });
-      setSelectedFileIds([]);
-      pluginMentions.clear();
-    });
+    guardedSend(
+      (deepResearchExtra) => {
+        send({
+          content: prompt.trim(),
+          models: selectedModels,
+          judgeEnabled,
+          judgeModel,
+          // Critic only flows up when judge is on too — DTO refine on the backend
+          // rejects criticEnabled=true without judgeEnabled=true. The model is
+          // optional from the FE's perspective; backend rejects it if missing.
+          ...(judgeEnabled && criticEnabled ? { criticEnabled: true, criticModel } : {}),
+          // Only attach the fields when the user picked a non-NONE mode so v1
+          // server-side defaults stay the source of truth for the OFF path. The
+          // provider rides along exactly the same way — the DTO already took it.
+          ...(research.mode === ResearchMode.NONE
+            ? {}
+            : {
+                researchMode: research.mode,
+                ...(research.providerId === undefined
+                  ? {}
+                  : { researchProviderId: research.providerId }),
+              }),
+          // Only attach file IDs when the user picked at least one; omit
+          // entirely on the empty path so the BE DTO stays clean.
+          ...(selectedFileIds.length > 0 ? { fileIds: selectedFileIds } : {}),
+          ...(contextPackIds.length > 0 ? { contextPackIds } : {}),
+          ...pluginMentions.payload,
+          ...deepResearchExtra,
+        });
+        setSelectedFileIds([]);
+        pluginMentions.clear();
+      },
+      { topic: prompt.trim(), onRedacted: (text) => setPrompt(text.topic) },
+    );
   }, [
     canSend,
     guardedSend,

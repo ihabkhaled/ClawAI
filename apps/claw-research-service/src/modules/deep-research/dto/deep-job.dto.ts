@@ -188,6 +188,9 @@ export const internalStartDeepJobSchema = z
     confirmedPaid: z.boolean().default(false),
     confirmedPriceMicroUsd: priceSchema.optional(),
     budgetMicroUsd: budgetSchema.optional(),
+    /** The optional focus box of a chat send: it steers the plan and is part of the text consent covers. */
+    focus: focusSchema.optional(),
+    disclosureConsent: disclosureConsentSchema.optional(),
   })
   .strict();
 

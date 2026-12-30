@@ -49,14 +49,16 @@ export function DeepResearchDisclosureDialog({
           <Button type="button" variant="ghost" onClick={disclosure.close}>
             {t('deepResearch.disclosure.edit')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="deep-disclosure-remove"
-            onClick={disclosure.remove}
-          >
-            {t('deepResearch.disclosure.remove')}
-          </Button>
+          {disclosure.canRemove === false ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="deep-disclosure-remove"
+              onClick={disclosure.remove}
+            >
+              {t('deepResearch.disclosure.remove')}
+            </Button>
+          )}
           {check.sendAsWrittenAllowed ? (
             <Button
               type="button"

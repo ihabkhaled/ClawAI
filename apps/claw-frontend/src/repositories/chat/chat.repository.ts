@@ -40,6 +40,7 @@ import type {
 } from '@/types';
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
 import type { EffortModel, EffortOptions } from '@/types/composer-effort.types';
+import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
 import type { LocalModelsAvailability } from '@/types/local-model-availability.types';
 import type { ReplyChoiceResult } from '@/types/reply-choice.types';
 import { withPlatformCards } from '@/utilities/platform-cards.utility';
@@ -222,10 +223,12 @@ export const chatRepository = {
     messageId: string,
     content: string,
     contextSaveMode?: ContextSaveMode,
+    disclosureConsent?: DeepResearchDisclosureDecision,
   ): Promise<ChatMessage> {
     const response = await apiClient.post<ChatMessage>(`/chat-messages/${messageId}/edit`, {
       content,
       ...(contextSaveMode === undefined ? {} : { contextSaveMode }),
+      ...(disclosureConsent === undefined ? {} : { disclosureConsent }),
     });
     return response.data;
   },

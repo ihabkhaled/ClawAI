@@ -2196,7 +2196,13 @@ before turning the switch on.
   `DEEP_DISCLOSURE_CONSENT_REQUIRED`, `DEEP_DISCLOSURE_CREDENTIAL`. A consent that cannot be stored is a 503.
 - `GET /research/deep/eligibility` adds `disclosureCheck`.
 - Table `research_disclosure_consents` (migration `20261231143000`, additive; rows stay when a job is removed).
-- The slice asks `DeepDisclosureService.mayDispatch` first; a missing record ends the job `CONSENT_MISSING`.
+- The slice asks `DeepDisclosureService.mayDispatch` first and again before the hand-over to the writer; a missing or
+  withdrawn record ends the job `CONSENT_MISSING`.
+- `POST /research/deep/jobs/:id/consent/withdraw`: owner only (404 otherwise), 409 `DEEP_DISCLOSURE_WITHDRAW_LATE` once
+  the report is being written or the job is over. `GET /research/deep/jobs/:id` adds `consentActive`.
+- `POST /internal/research/deep/jobs` (chat-service) takes `focus` and `disclosureConsent`. Before this, a chat send with
+  a focus was refused, because the schema is strict and did not name the field.
+- Health, money and confidential words: `deep-disclosure-words.constants.ts`, 13 languages, three tests each.
 
 ## Update 2026-12-31 - reuse of public research (off), labelled lines, dates
 

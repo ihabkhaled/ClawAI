@@ -13,6 +13,10 @@ import {
   DEEP_NOT_DELETABLE_MESSAGE_KEY,
 } from '../constants/deep-admission.constants';
 import {
+  DEEP_DISCLOSURE_WITHDRAW_LATE_CODE,
+  DEEP_DISCLOSURE_WITHDRAW_LATE_MESSAGE_KEY,
+} from '../constants/deep-disclosure.constants';
+import {
   DEEP_JOB_NOT_READY_CODE,
   DEEP_JOB_NOT_READY_MESSAGE_KEY,
 } from '../constants/deep-research.constants';
@@ -28,6 +32,7 @@ import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
+import { DeepDisclosureService } from './deep-disclosure.service';
 import { DeepJobMoneyService } from './deep-job-money.service';
 import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
@@ -64,7 +69,31 @@ export class DeepResearchJobsService {
     @Optional() private readonly fallbackSources?: ResearchJobEvidenceRepository,
     @Optional() private readonly money?: DeepJobMoneyService,
     @Optional() private readonly pauses?: DeepJobPauseManager,
+    @Optional() private readonly disclosure?: DeepDisclosureService,
   ) {}
+
+  /**
+   * Takes back the consent of one of the owner's jobs. A job still researching then ends before it sends anything
+   * more. Once the report is being written, or the job is over, there is nothing left to stop.
+   */
+  async withdrawConsent(userId: string, id: string): Promise<DeepJobDetail> {
+    const job = await this.owned(userId, id);
+    if (job.status === ResearchJobStatus.WRITING || !isActiveStatus(job.status)) {
+      throw new BusinessException(
+        DEEP_DISCLOSURE_WITHDRAW_LATE_MESSAGE_KEY,
+        DEEP_DISCLOSURE_WITHDRAW_LATE_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    await this.disclosure?.withdraw(job, new Date());
+    return this.get(userId, id);
+  }
+
+  private async consentActiveOf(job: ResearchJob): Promise<boolean> {
+    return job.status === ResearchJobStatus.WRITING || !isActiveStatus(job.status)
+      ? false
+      : ((await this.disclosure?.hasActiveConsent(job)) ?? false);
+  }
 
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
   async listPage(userId: string, query: ListDeepJobsDto): Promise<DeepJobListResult> {
@@ -117,6 +146,7 @@ export class DeepResearchJobsService {
     return {
       ...toJobView(job, now, position, readDeepDiscoveryTunables(this.reader)),
       ...(money === undefined ? {} : { money }),
+      consentActive: await this.consentActiveOf(job),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
       ...(await this.reportOf(job)),

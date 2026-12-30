@@ -14,6 +14,10 @@ export type DeepResearchLocaleTranslation = {
     starting: string;
   };
   disclosure: {
+    withdraw: string;
+    withdrawTitle: string;
+    withdrawBody: string;
+    withdrawFailed: string;
     title: string;
     intro: string;
     categoryCredential: string;

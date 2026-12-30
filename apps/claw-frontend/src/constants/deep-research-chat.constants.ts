@@ -110,6 +110,8 @@ export const DEEP_RESEARCH_GATE_BODY_KEYS: Readonly<Record<DeepResearchGateKind,
 /** Every Deep research refusal code to the words the user reads (13 languages). */
 export const DEEP_RESEARCH_ERROR_KEYS: ReadonlyArray<readonly [string, string]> = [
   [DeepResearchApiCode.CONSENT_REQUIRED, 'deepResearchChat.errors.consentRequired'],
+  [DeepResearchApiCode.DISCLOSURE_CONSENT, 'deepResearchChat.errors.disclosureConsent'],
+  [DeepResearchApiCode.DISCLOSURE_CREDENTIAL, 'deepResearchChat.errors.disclosureCredential'],
   [DeepResearchApiCode.REFUSED, 'deepResearchChat.errors.refused'],
   [DeepResearchApiCode.UNAVAILABLE, 'deepResearchChat.errors.unavailable'],
   [DeepResearchApiCode.MODEL_REQUIRED, 'deepResearchChat.errors.modelRequired'],

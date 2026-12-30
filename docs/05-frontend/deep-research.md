@@ -179,7 +179,11 @@ returned. 13 languages, `deep-research-rule-translations.ts`.
   Remove these details and Send as written (absent for a password or key). The paid box sends the cleared request.
 - `deep-research-voice-start.tsx` warns, records, reads the audio with `POST /files/transcribe-text` and appends the
   words to the question. It never starts a research.
-- Only the Deep research page has both. Chat, Compare and the labs do not yet
+- Every surface that starts a research has the privacy step, through `useDeepResearchSendGuard`: chat, the suggestion
+  card, Compare, in-thread Compare, the labs and message edit. A new surface passes `guardedSend(run, { topic,
+onRedacted })`; the type makes the subject required.
+- `deep-research-withdraw-consent.tsx` (job page and chat card) shows while `consentActive` is true.
+- Only the Deep research page has the voice start; elsewhere the words are checked when they are sent
   ([ADR-352](../13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md)).
 
 ## Report versions, translation and export (2026-12-31, ADR-356)

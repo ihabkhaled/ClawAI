@@ -16,6 +16,7 @@ import {
 import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { DeepResearchIdPart } from '../enums/deep-research-start-kind.enum';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
+import type { DeepResearchDisclosureConsent } from '../types/deep-research.types';
 import type {
   DeepResearchSurfaceAccepted,
   DeepResearchSurfaceMarker,
@@ -82,6 +83,9 @@ export class DeepResearchSurfaceStartManager {
       );
       const confirmedPrice = send.request['confirmedPriceMicroUsd'];
       const budget = send.request['budgetMicroUsd'];
+      // Its shape was checked by the surface's DTO (`deepResearchFields`).
+      const consent = send.request['disclosureConsent'] as
+        DeepResearchDisclosureConsent | undefined;
       const user = await this.starts.start({
         userId: send.userId,
         threadId: thread.id,
@@ -92,6 +96,7 @@ export class DeepResearchSurfaceStartManager {
         ...(typeof confirmedPrice === 'number' ? { confirmedPriceMicroUsd: confirmedPrice } : {}),
         ...(typeof budget === 'number' ? { budgetMicroUsd: budget } : {}),
         ...(typeof send.request['focus'] === 'string' ? { focus: send.request['focus'] } : {}),
+        ...(consent === undefined ? {} : { disclosureConsent: consent }),
         ...(send.request['smallerReport'] === true
           ? { reportLength: DeepResearchReportLength.SMALL }
           : {}),

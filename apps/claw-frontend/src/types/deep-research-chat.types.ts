@@ -11,6 +11,11 @@ import type {
 } from '@/enums/deep-research-chat.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { ChatMessage, ModelSelection, ResearchOptions } from '@/types';
+import type {
+  DeepResearchDisclosureDecision,
+  DeepResearchDisclosureText,
+  UseDeepResearchDisclosureReturn,
+} from '@/types/deep-research-disclosure.types';
 import type { DeepResearchPause } from '@/types/deep-research.types';
 
 /** One model of a surface run (Compare, a chain, a pipeline, a lab) and what it needs. */
@@ -146,6 +151,7 @@ export type DeepResearchWireSource = {
  * from the jobs-page slice; there is no coverage object, the card builds it from the counters.
  */
 export type DeepResearchWireJob = {
+  consentActive?: boolean;
   id: string;
   status: DeepResearchChatStatus;
   /** A free-form stage name; unknown names show as the first stage. */
@@ -172,6 +178,8 @@ export type DeepResearchWireJob = {
 
 /** `GET /research/deep/jobs/:id`, the fields the chat card reads. */
 export type DeepResearchChatJob = {
+  /** True while the privacy consent can still be withdrawn. */
+  consentActive?: boolean;
   id: string;
   status: DeepResearchChatStatus;
   stage: DeepResearchStage | null;
@@ -239,7 +247,13 @@ export type DeepResearchSendGuard = {
    * Returns true when it took over a Deep research send (it asks the server, then opens the box or
    * calls `send`); false: not Deep research, send now.
    */
-  intercept: (research: ResearchOptions, send: DeepResearchSendCallback) => boolean;
+  intercept: (
+    research: ResearchOptions,
+    send: DeepResearchSendCallback,
+    subject: DeepResearchSendSubject,
+  ) => boolean;
+  /** The privacy warning in front of the box (ADR-352). */
+  disclosure: UseDeepResearchDisclosureReturn;
   confirm: (choice?: DeepResearchSendChoice) => void;
   close: () => void;
 };
@@ -257,6 +271,16 @@ export type DeepResearchSendChoice = {
   smallerReport?: boolean;
   /** Write the report with this model instead of the picked one. */
   model?: { provider: string; model: string };
+  /** The answer to the privacy warning, bound to the exact text. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
+};
+
+/** The words a send is about to research. */
+export type DeepResearchSendSubject = {
+  topic: string;
+  focus?: string;
+  /** Puts the redacted words back in the box. Absent when the words are not the person's draft. */
+  onRedacted?: (redacted: DeepResearchDisclosureText) => void;
 };
 
 export type DeepResearchSendGuardParams = {
@@ -272,6 +296,7 @@ export type DeepResearchGateDialogProps = {
   open: boolean;
   onConfirm: (choice?: DeepResearchSendChoice) => void;
   onClose: () => void;
+  disclosure?: UseDeepResearchDisclosureReturn;
 };
 
 export type DeepResearchBubbleProps = {
@@ -379,4 +404,10 @@ export type DeepResearchSourceRowProps = { source: DeepResearchChatSource };
 export type DeepResearchPendingSend = {
   send: DeepResearchSendCallback;
   priceMicroUsd: number | null;
+};
+
+/** A send held while the privacy warning is answered. */
+export type DeepResearchFlaggedSend = {
+  send: DeepResearchSendCallback;
+  subject: DeepResearchSendSubject;
 };

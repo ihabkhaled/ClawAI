@@ -15,6 +15,10 @@ export const deepResearchHi: DeepResearchLocaleTranslation = {
     starting: 'शुरू हो रहा है…',
   },
   disclosure: {
+    withdraw: 'सहमति वापस लें',
+    withdrawTitle: 'सहमति वापस लें?',
+    withdrawBody: 'यह शोध आगे कुछ भी भेजने से पहले रुक जाएगा। जो भेजा जा चुका है उसे वापस नहीं लिया जा सकता।',
+    withdrawFailed: 'सहमति वापस नहीं ली जा सकी। फिर कोशिश करें।',
     title: 'ClawAI से बाहर जाने से पहले जाँच लें',
     intro: 'आपके प्रश्न में संवेदनशील जानकारी लगती है। अभी कुछ भी भेजा नहीं गया है।',
     categoryCredential: 'पासवर्ड या कुंजी',

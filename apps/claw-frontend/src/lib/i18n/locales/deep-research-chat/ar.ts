@@ -105,6 +105,8 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
     snippet: 'مقتطف فقط',
   },
   errors: {
+    disclosureConsent: 'يحتوي هذا السؤال على تفاصيل حساسة. أرسله مرة أخرى وأكّد السماح بإرسالها.',
+    disclosureCredential: 'يحتوي هذا السؤال على كلمة مرور أو مفتاح. احذفه ثم أرسل مرة أخرى.',
     consentRequired: 'تغيّر السعر أو عدّادك الشهري. اختر البحث المعمّق وأرسل مرة أخرى.',
     refused: 'تعذّر على البحث المعمّق بدء هذه المهمة.',
     unavailable: 'تعذّر التأكد من أن المهمة بدأت. اضغط مرة أخرى: لا يُحاسَب الطلب نفسه مرتين أبدًا.',

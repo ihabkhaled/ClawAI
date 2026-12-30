@@ -106,6 +106,9 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
     snippet: 'فقط گزیده',
   },
   errors: {
+    disclosureConsent:
+      'این پرسش اطلاعات حساس دارد. دوباره بفرستید و تأیید کنید که فرستادن آن مجاز است.',
+    disclosureCredential: 'این پرسش گذرواژه یا کلید دارد. آن را حذف کنید و دوباره بفرستید.',
     consentRequired:
       'قیمت یا شمارنده ماهانه شما تغییر کرد. پژوهش عمیق را انتخاب و دوباره ارسال کنید.',
     refused: 'پژوهش عمیق نتوانست این کار را شروع کند.',

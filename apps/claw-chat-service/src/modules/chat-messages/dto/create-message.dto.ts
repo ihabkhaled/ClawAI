@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { disclosureConsentField } from './deep-research-fields.dto';
 import {
   MESSAGE_CONTENT_MAX_CHARS,
   MESSAGE_CONTENT_MAX_ERROR,
@@ -68,6 +69,7 @@ export const createMessageSchema = z
     smallerReport: z.boolean().optional(),
     // What the user wants the study to concentrate on (the optional focus box); steers the plan, never the rules.
     focus: z.string().trim().min(1).max(DEEP_RESEARCH_FOCUS_MAX_CHARS).optional(),
+    disclosureConsent: disclosureConsentField,
   })
   .superRefine(requireContentOrAttachments());
 

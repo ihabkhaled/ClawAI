@@ -61,22 +61,25 @@ export function useRepairPage(): UseRepairPageReturn {
       return;
     }
     // Deep research asks first (warnings, the price); the draft stays until the send goes out.
-    composer.guardedSend((deepResearchExtra) => {
-      resetStages();
-      send({
-        content: content.trim(),
-        repairTypes: selectedRepairTypes,
-        targetProvider: selectedModel?.provider,
-        targetModel: selectedModel?.model,
-        ...buildAdvancedModelSelectionPayload(selectedModel),
-        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-        // Web research. Empty object when the mode is NONE, so "no research"
-        // reaches the DTO as an absent field, exactly like `fileIds`.
-        ...composer.sharedPayload,
-        ...deepResearchExtra,
-      });
-      composer.clear();
-    });
+    composer.guardedSend(
+      (deepResearchExtra) => {
+        resetStages();
+        send({
+          content: content.trim(),
+          repairTypes: selectedRepairTypes,
+          targetProvider: selectedModel?.provider,
+          targetModel: selectedModel?.model,
+          ...buildAdvancedModelSelectionPayload(selectedModel),
+          ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+          // Web research. Empty object when the mode is NONE, so "no research"
+          // reaches the DTO as an absent field, exactly like `fileIds`.
+          ...composer.sharedPayload,
+          ...deepResearchExtra,
+        });
+        composer.clear();
+      },
+      { topic: content.trim(), onRedacted: (text) => setContent(text.topic) },
+    );
   }, [canSubmit, send, resetStages, content, selectedRepairTypes, selectedModel, composer]);
 
   const hasProgress = stages.length > 0;

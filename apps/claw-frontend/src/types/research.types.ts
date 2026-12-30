@@ -1,6 +1,7 @@
 import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { ResearchProviderSelectionMode } from '@/enums/research-provider-selection-mode.enum';
 import type { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
+import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
 import type { ResearchProviderKind } from '@/types/research-provider-kind.types';
 
 export type ResearchOptions = {
@@ -18,6 +19,8 @@ export type ResearchOptions = {
   focus?: string;
   /** Deep research only: the user chose the smaller report because the allowance does not cover the full one. */
   smallerReport?: boolean;
+  /** The answer to the Deep research privacy warning. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
 };
 
 /** What a Deep research send adds to a surface request body (next to `researchMode`). */
@@ -34,6 +37,8 @@ export type DeepResearchSurfaceFields = {
   focus?: string;
   /** The user chose the smaller report; sent only when the server offered it. */
   smallerReport?: boolean;
+  /** The answer to the Deep research privacy warning. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
 };
 
 /**

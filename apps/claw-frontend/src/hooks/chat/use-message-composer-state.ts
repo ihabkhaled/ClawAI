@@ -16,12 +16,14 @@ import type {
   UseMessageComposerStateReturn,
 } from '@/types';
 import type { DeepResearchSendChoice } from '@/types/deep-research-chat.types';
+import type { DeepResearchDisclosureText } from '@/types/deep-research-disclosure.types';
 import { logger } from '@/utilities';
 import {
   clearComposerDraft,
   readComposerDraft,
   writeComposerDraft,
 } from '@/utilities/composer-draft.utility';
+import { deepFocusOf } from '@/utilities/deep-research-chat.utility';
 
 export const useMessageComposerState = ({
   onSend,
@@ -179,6 +181,9 @@ export const useMessageComposerState = ({
                 ? { confirmedPaid: true, confirmedPriceMicroUsd }
                 : {}),
               ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
+              ...(choice?.disclosureConsent === undefined
+                ? {}
+                : { disclosureConsent: choice.disclosureConsent }),
               ...(choice?.budgetMicroUsd === undefined
                 ? {}
                 : { budgetMicroUsd: choice.budgetMicroUsd }),
@@ -214,7 +219,17 @@ export const useMessageComposerState = ({
     };
     // Deep research asks first (warnings, the price): the send waits for the box and the composer
     // keeps the text until the user confirms.
-    if (deepResearchGuard.intercept(research, dispatch)) {
+    const subject = {
+      topic: result.data.content,
+      focus: deepFocusOf(research),
+      onRedacted: (text: DeepResearchDisclosureText) => {
+        setContent(text.topic);
+        if (text.focus !== null) {
+          setResearch((current) => ({ ...current, focus: text.focus ?? '' }));
+        }
+      },
+    };
+    if (deepResearchGuard.intercept(research, dispatch, subject)) {
       return false;
     }
     dispatch(null);

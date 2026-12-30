@@ -109,6 +109,10 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
     snippet: 'Solo un fragmento',
   },
   errors: {
+    disclosureConsent:
+      'Esta pregunta contiene datos sensibles. Envíala de nuevo y confirma que se pueden enviar.',
+    disclosureCredential:
+      'Esta pregunta contiene una contraseña o una clave. Quítala y vuelve a enviar.',
     consentRequired:
       'Cambió el precio o tu contador mensual. Elige investigación profunda y envía de nuevo.',
     refused: 'La investigación profunda no pudo iniciar este trabajo.',

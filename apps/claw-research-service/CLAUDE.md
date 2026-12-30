@@ -1082,6 +1082,7 @@ share (`ownWorkBounds`), never the whole maximum: a new paid step of the job mus
 - `DeepDisclosureService` is the only gate: at admission (before anything is written) and before every slice. A new path
   that sends a job's own words outside calls it first.
 - A credential never gets a consent. A consent record never holds the text.
+- Withdrawal (`POST research/deep/jobs/:id/consent/withdraw`) must stay honoured by `mayDispatch` even with the switch off.
 - [ADR-352](../../docs/13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md) lists the gaps.
 
 ## Deep research report versions and translation (2026-12-31, ADR-356)

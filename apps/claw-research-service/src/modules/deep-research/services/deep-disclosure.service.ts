@@ -113,11 +113,28 @@ export class DeepDisclosureService {
     });
   }
 
-  /** Before a slice sends anything out: unflagged text, or a stored consent for exactly this text. */
+  /** True while a stored consent for this job still counts: what the Withdraw button is shown for. */
+  async hasActiveConsent(job: DeepDisclosureJobRef): Promise<boolean> {
+    return (await this.consents.findActive(job.id, job.userId)) !== null;
+  }
+
+  /** Takes the consent back. The next check before anything is sent then fails for a flagged job. */
+  async withdraw(job: DeepDisclosureJobRef, at: Date): Promise<void> {
+    await this.consents.withdraw(job.id, job.userId, at);
+  }
+
+  /**
+   * Before a slice sends anything out: unflagged text, or a stored consent for exactly this text. With the switch
+   * off nothing new is asked, but a consent the person took back still counts as taken back.
+   */
   async mayDispatch(job: ResearchJob): Promise<boolean> {
     const input = { topic: job.topic, questions: job.questions, focus: job.focus };
-    if (!this.enabled() || findDisclosures(disclosureTextsOf(input)).length === 0) {
+    if (findDisclosures(disclosureTextsOf(input)).length === 0) {
       return true;
+    }
+    if (!this.enabled()) {
+      const latest = await this.consents.findLatest(job.id, job.userId);
+      return (latest?.withdrawnAt ?? null) === null;
     }
     const consent = await this.consents.findActive(job.id, job.userId);
     return consent !== null && consent.inputHash === disclosureRevisionOf(input);

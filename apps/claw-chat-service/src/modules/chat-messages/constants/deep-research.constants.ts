@@ -60,6 +60,8 @@ export const DEEP_RESEARCH_MESSAGE_KEYS = {
   allowanceTooSmall: 'deepResearch.allowanceTooSmall',
   writerAllowanceExhausted: 'deepResearch.writerAllowanceExhausted',
   surface: 'deepResearch.notAvailableHere',
+  disclosureConsent: 'deepResearch.disclosureConsent',
+  disclosureCredential: 'deepResearch.disclosureCredential',
   rerun: 'deepResearch.rerunNotSupported',
   notFinished: 'deepResearch.reportNotFinished',
 } as const;
@@ -230,3 +232,26 @@ export const DEEP_RESEARCH_BUDGET_EVIDENCE_SHARES: readonly number[] = [1, 0.5, 
 
 // invariant(protocol): the price rule whose report is ordinary token spend of the owner; a newer one needs a funding grant
 export const DEEP_RESEARCH_BASE_PRICE_POLICY = 1;
+
+/** research-service's privacy refusals (ADR-352), as the codes and words a chat send answers with. */
+export const DEEP_RESEARCH_DISCLOSURE_REFUSALS: ReadonlyMap<
+  string,
+  { code: string; message: string; messageKey: string }
+> = new Map([
+  [
+    'DEEP_DISCLOSURE_CONSENT_REQUIRED',
+    {
+      code: 'DEEP_RESEARCH_DISCLOSURE_CONSENT',
+      message: 'This question holds sensitive details. Confirm that they may be sent.',
+      messageKey: DEEP_RESEARCH_MESSAGE_KEYS.disclosureConsent,
+    },
+  ],
+  [
+    'DEEP_DISCLOSURE_CREDENTIAL',
+    {
+      code: 'DEEP_RESEARCH_DISCLOSURE_CREDENTIAL',
+      message: 'This question holds a password or key. Remove it and send again.',
+      messageKey: DEEP_RESEARCH_MESSAGE_KEYS.disclosureCredential,
+    },
+  ],
+]);

@@ -100,6 +100,8 @@ export type DeepResearchChatLocaleTranslation = {
   };
   errors: {
     consentRequired: string;
+    disclosureConsent: string;
+    disclosureCredential: string;
     refused: string;
     unavailable: string;
     modelRequired: string;

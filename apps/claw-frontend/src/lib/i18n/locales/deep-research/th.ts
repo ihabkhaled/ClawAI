@@ -15,6 +15,10 @@ export const deepResearchTh: DeepResearchLocaleTranslation = {
     starting: 'กำลังเริ่ม…',
   },
   disclosure: {
+    withdraw: 'ถอนความยินยอม',
+    withdrawTitle: 'ถอนความยินยอมหรือไม่',
+    withdrawBody: 'การวิจัยนี้จะหยุดก่อนส่งข้อมูลเพิ่มเติม ข้อมูลที่ส่งไปแล้วเรียกคืนไม่ได้',
+    withdrawFailed: 'ถอนความยินยอมไม่สำเร็จ ลองอีกครั้ง',
     title: 'ตรวจสอบก่อนข้อความนี้ออกจาก ClawAI',
     intro: 'คำถามของคุณดูเหมือนมีข้อมูลละเอียดอ่อน ยังไม่มีการส่งสิ่งใด',
     categoryCredential: 'รหัสผ่านหรือคีย์',

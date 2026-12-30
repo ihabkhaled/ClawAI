@@ -15,6 +15,10 @@ export const deepResearchAr: DeepResearchLocaleTranslation = {
     starting: 'جارٍ البدء…',
   },
   disclosure: {
+    withdraw: 'سحب الموافقة',
+    withdrawTitle: 'هل تسحب موافقتك؟',
+    withdrawBody: 'يتوقف هذا البحث قبل إرسال أي شيء آخر. ما أُرسل بالفعل لا يمكن استرجاعه.',
+    withdrawFailed: 'تعذر سحب الموافقة. حاول مرة أخرى.',
     title: 'تحقق قبل خروج هذا من ClawAI',
     intro: 'يبدو أن سؤالك يحتوي على تفاصيل حساسة. لم يُرسل شيء بعد.',
     categoryCredential: 'كلمة سر أو مفتاح',

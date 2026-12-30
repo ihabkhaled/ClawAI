@@ -3,10 +3,12 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import { ResearchMode } from '@/enums/research-mode.enum';
+import { useDeepResearchDisclosure } from '@/hooks/research/use-deep-research-disclosure';
 import { useTranslation } from '@/lib/i18n';
 import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type {
+  DeepResearchFlaggedSend,
   DeepResearchGateView,
   DeepResearchPendingSend,
   DeepResearchPreflight,
@@ -14,11 +16,14 @@ import type {
   DeepResearchSendChoice,
   DeepResearchSendGuard,
   DeepResearchSendGuardParams,
+  DeepResearchSendSubject,
   DeepResearchSurfacePreflight,
 } from '@/types/deep-research-chat.types';
+import type { UseDeepResearchDisclosureReturn } from '@/types/deep-research-disclosure.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import type { ResearchOptions } from '@/types/research.types';
 import { buildDeepResearchGate } from '@/utilities/deep-research-chat.utility';
+import { showToast } from '@/utilities/toast.utility';
 
 const distinctModels = (
   models: Array<{ provider: string; model: string }>,
@@ -40,11 +45,13 @@ export function useDeepResearchSendGuard({
   moreModels,
   knownPreflight,
 }: DeepResearchSendGuardParams): DeepResearchSendGuard {
-  const { locale } = useTranslation();
+  const { locale, t } = useTranslation();
   const queryClient = useQueryClient();
   const pending = useRef<DeepResearchPendingSend | null>(null);
   const checking = useRef(false);
   const [gate, setGate] = useState<DeepResearchGateView | null>(null);
+  const flagged = useRef<DeepResearchFlaggedSend | null>(null);
+  const [canRemove, setCanRemove] = useState(false);
 
   const check = useCallback(
     async (send: DeepResearchSendCallback): Promise<void> => {
@@ -82,21 +89,87 @@ export function useDeepResearchSendGuard({
     [queryClient, selectedModel, moreModels, knownPreflight, locale],
   );
 
-  const intercept = useCallback(
-    (research: ResearchOptions, send: DeepResearchSendCallback): boolean => {
-      if (research.mode !== ResearchMode.DEEP) {
-        return false;
-      }
-      if (checking.current || pending.current !== null) {
-        return true;
-      }
+  const openBox = useCallback(
+    (send: DeepResearchSendCallback): void => {
       checking.current = true;
       void check(send).finally(() => {
         checking.current = false;
       });
-      return true;
     },
     [check],
+  );
+
+  // The privacy warning comes first: the same step the Deep research page takes (ADR-352).
+  const privacy = useDeepResearchDisclosure({
+    enabled: true,
+    onCleared: ({ disclosureConsent }) => {
+      const held = flagged.current;
+      flagged.current = null;
+      if (held === null) {
+        return;
+      }
+      openBox(
+        disclosureConsent === undefined
+          ? held.send
+          : (price, choice) => held.send(price, { ...choice, disclosureConsent }),
+      );
+    },
+    onRedacted: (text) => {
+      flagged.current?.subject.onRedacted?.(text);
+      flagged.current = null;
+    },
+    onFailed: (error: unknown) => {
+      // The draft stays: nothing was sent.
+      flagged.current = null;
+      showToast.apiError(error, t('common.error'), { translate: t });
+    },
+  });
+  const { gate: askPrivacy, disclosure: asked } = privacy;
+  const isAsking = asked.check !== null;
+
+  const intercept = useCallback(
+    (
+      research: ResearchOptions,
+      send: DeepResearchSendCallback,
+      subject: DeepResearchSendSubject,
+    ): boolean => {
+      if (research.mode !== ResearchMode.DEEP) {
+        return false;
+      }
+      if (checking.current || pending.current !== null || flagged.current !== null) {
+        return true;
+      }
+      const eligibility = queryClient.getQueryData<DeepResearchEligibility>(
+        queryKeys.deepResearch.eligibility(),
+      );
+      if (eligibility?.disclosureCheck !== true) {
+        openBox(send);
+        return true;
+      }
+      flagged.current = { send, subject };
+      setCanRemove(subject.onRedacted !== undefined);
+      const focus = subject.focus?.trim();
+      askPrivacy({
+        topic: subject.topic,
+        ...(focus === undefined || focus === '' ? {} : { focus }),
+      });
+      return true;
+    },
+    [queryClient, openBox, askPrivacy],
+  );
+
+  const disclosure = useMemo<UseDeepResearchDisclosureReturn>(
+    () => ({
+      check: asked.check,
+      authorize: asked.authorize,
+      remove: asked.remove,
+      canRemove,
+      close: () => {
+        flagged.current = null;
+        asked.close();
+      },
+    }),
+    [asked, canRemove],
   );
 
   const close = useCallback((): void => {
@@ -121,7 +194,14 @@ export function useDeepResearchSendGuard({
   }, []);
 
   return useMemo(
-    () => ({ gate, isOpen: gate !== null, intercept, confirm, close }),
-    [gate, intercept, confirm, close],
+    () => ({
+      gate,
+      isOpen: gate !== null || isAsking,
+      disclosure,
+      intercept,
+      confirm,
+      close,
+    }),
+    [gate, isAsking, disclosure, intercept, confirm, close],
   );
 }

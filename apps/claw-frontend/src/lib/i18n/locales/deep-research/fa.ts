@@ -15,6 +15,11 @@ export const deepResearchFa: DeepResearchLocaleTranslation = {
     starting: 'در حال شروع…',
   },
   disclosure: {
+    withdraw: 'پس گرفتن رضایت',
+    withdrawTitle: 'رضایت را پس می‌گیرید؟',
+    withdrawBody:
+      'این پژوهش پیش از فرستادن هر چیز دیگری متوقف می‌شود. آنچه فرستاده شده قابل بازگرداندن نیست.',
+    withdrawFailed: 'پس گرفتن رضایت ممکن نشد. دوباره تلاش کنید.',
     title: 'پیش از خروج از ClawAI بررسی کنید',
     intro: 'به نظر می‌رسد پرسش شما جزئیات حساسی دارد. هنوز چیزی فرستاده نشده است.',
     categoryCredential: 'گذرواژه یا کلید',

@@ -101,21 +101,29 @@ export class DeepJobSliceManager {
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
     // Before anything this slice could send out. A record that cannot be read throws, and nothing is sent.
-    if (this.disclosure !== undefined && !(await this.disclosure.mayDispatch(context.job))) {
-      return {
-        step: DeepJobStep.STOP,
-        job: context.job,
-        reason: DeepJobStopReason.CONSENT_MISSING,
-      };
+    if (!(await this.consentHolds(context.job))) {
+      return this.consentMissing(context.job);
     }
     const result = await this.step(context);
     if (result.step !== DeepJobStep.STOP) {
       return result;
     }
+    // Asked again before the hand-over to the report writer: consent may have been withdrawn while the slice ran.
+    if (!(await this.consentHolds(result.job))) {
+      return this.consentMissing(result.job);
+    }
     const bounds = deepJobBoundsOf(result.job, readDeepDiscoveryTunables(this.reader));
     return pausesAtLimit(result.job, result.reason, { ...context, bounds })
       ? { step: DeepJobStep.PAUSE, job: result.job }
       : this.conclude(context, result);
+  }
+
+  private async consentHolds(job: DeepJobSliceContext['job']): Promise<boolean> {
+    return (await this.disclosure?.mayDispatch(job)) ?? true;
+  }
+
+  private consentMissing(job: DeepJobSliceContext['job']): DeepJobStepResult {
+    return { step: DeepJobStep.STOP, job, reason: DeepJobStopReason.CONSENT_MISSING };
   }
 
   private async step(context: DeepJobSliceContext): Promise<DeepJobStepResult> {

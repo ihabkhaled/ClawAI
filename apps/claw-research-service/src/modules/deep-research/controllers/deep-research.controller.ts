@@ -130,6 +130,16 @@ export class DeepResearchController {
   }
 
   /** Adds money to a job that used the limit its owner accepted. */
+  /** The owner takes back the privacy consent of one job: nothing more of it is sent out. */
+  @Post('jobs/:id/consent/withdraw')
+  @HttpCode(HttpStatus.OK)
+  withdrawConsent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+  ): Promise<DeepJobDetail> {
+    return this.jobs.withdrawConsent(user.id, id);
+  }
+
   @Post('jobs/:id/top-up')
   @HttpCode(HttpStatus.OK)
   topUp(

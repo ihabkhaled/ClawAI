@@ -16,6 +16,11 @@ export const deepResearchRu: DeepResearchLocaleTranslation = {
     starting: 'Запуск…',
   },
   disclosure: {
+    withdraw: 'Отозвать согласие',
+    withdrawTitle: 'Отозвать согласие?',
+    withdrawBody:
+      'Это исследование остановится и больше ничего не отправит. То, что уже отправлено, вернуть нельзя.',
+    withdrawFailed: 'Не удалось отозвать согласие. Повторите попытку.',
     title: 'Проверьте, прежде чем это покинет ClawAI',
     intro: 'Похоже, в вопросе есть чувствительные данные. Пока ничего не отправлено.',
     categoryCredential: 'Пароль или ключ',

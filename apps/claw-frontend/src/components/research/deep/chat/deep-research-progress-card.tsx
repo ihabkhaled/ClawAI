@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchWithdrawConsent } from '@/components/research/deep/deep-research-withdraw-consent';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DEEP_RESEARCH_STAGE_KEYS } from '@/constants/deep-research-chat.constants';
@@ -120,6 +121,7 @@ export function DeepResearchProgressCard({
             {t('deepResearchChat.cancel.button')}
           </Button>
         ) : null}
+        {job.consentActive === true ? <DeepResearchWithdrawConsent jobId={job.id} /> : null}
         {canStopDeepJob(job) ? (
           <Button
             variant="outline"

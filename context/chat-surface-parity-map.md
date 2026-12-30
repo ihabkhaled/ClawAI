@@ -260,6 +260,10 @@ text (see the table above). The entry is guarded per surface by `deep-research-s
 renders; not offered or switched off: it is absent and nothing is requested). The optional "focus" box and the "smaller report"
 choice are part of the shared panel and the shared box, so they reach every surface with no code of its own.
 
+Privacy step (ADR-352, switch `research.deepJob.disclosureCheckEnabled`, off): the same shared guard asks before a
+flagged question is sent, on every row above and on message edit; `disclosureConsent` is in `deepResearchFields`,
+`createMessageSchema` and `editMessageSchema`.
+
 What every surface that offers it gets for free: the caption beside the entry ("3 of 5 left this month", "$1.00 each", or
 why it is not available), the box before sending (preflight warnings, allowance warning, paid confirmation every time, the
 no-credit refusal with the top-up link), and a single send per confirmation. The message in the thread

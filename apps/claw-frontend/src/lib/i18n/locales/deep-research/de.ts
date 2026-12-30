@@ -16,6 +16,11 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     starting: 'Wird gestartet…',
   },
   disclosure: {
+    withdraw: 'Einwilligung widerrufen',
+    withdrawTitle: 'Einwilligung widerrufen?',
+    withdrawBody:
+      'Diese Recherche stoppt, bevor noch etwas gesendet wird. Bereits Gesendetes kann nicht zurückgeholt werden.',
+    withdrawFailed: 'Die Einwilligung konnte nicht widerrufen werden. Versuche es erneut.',
     title: 'Prüfen, bevor dies ClawAI verlässt',
     intro: 'Deine Frage scheint sensible Angaben zu enthalten. Noch wurde nichts gesendet.',
     categoryCredential: 'Passwort oder Schlüssel',

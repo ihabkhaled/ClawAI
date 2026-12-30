@@ -106,6 +106,8 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
     snippet: 'केवल अंश',
   },
   errors: {
+    disclosureConsent: 'इस सवाल में संवेदनशील जानकारी है। इसे फिर भेजें और पुष्टि करें कि यह भेजी जा सकती है।',
+    disclosureCredential: 'इस सवाल में पासवर्ड या कुंजी है। उसे हटाकर फिर भेजें।',
     consentRequired: 'कीमत या आपकी मासिक गिनती बदल गई। गहन शोध चुनें और फिर भेजें।',
     refused: 'गहन शोध यह कार्य शुरू नहीं कर सका।',
     unavailable:

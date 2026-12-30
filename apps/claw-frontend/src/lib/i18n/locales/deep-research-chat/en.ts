@@ -106,6 +106,9 @@ export const deepResearchChatEn: DeepResearchChatLocaleTranslation = {
     snippet: 'Snippet only',
   },
   errors: {
+    disclosureConsent:
+      'This question holds sensitive details. Send it again and confirm that they may be sent.',
+    disclosureCredential: 'This question holds a password or key. Remove it and send again.',
     consentRequired:
       'The price or your monthly count changed. Choose Deep research and send again.',
     refused: 'Deep research could not start this job.',

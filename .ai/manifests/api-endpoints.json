@@ -5062,6 +5062,11 @@
       },
       {
         "method": "POST",
+        "route": "/research/deep/jobs/:id/consent/withdraw",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/research/deep/jobs/:id/finish",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
       },
@@ -6683,5 +6688,5 @@
     ]
   },
   "generated": true,
-  "total": 1327
+  "total": 1328
 }

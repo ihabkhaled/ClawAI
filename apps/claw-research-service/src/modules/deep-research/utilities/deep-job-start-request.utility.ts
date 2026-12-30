@@ -52,7 +52,7 @@ export function chatStartRequestOf(dto: InternalStartDeepJobDto): DeepJobStartRe
     topic: dto.topic,
     questions: [],
     threadId: dto.threadId,
-    focus: null,
+    focus: dto.focus ?? null,
     language: dto.language ?? null,
     model: dto.model ?? null,
     chatUserMessageId: dto.userMessageId,
@@ -60,6 +60,7 @@ export function chatStartRequestOf(dto: InternalStartDeepJobDto): DeepJobStartRe
     confirmedPaid: dto.confirmedPaid,
     confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd ?? null,
     budgetMicroUsd: dto.budgetMicroUsd ?? null,
+    ...(dto.disclosureConsent === undefined ? {} : { disclosureConsent: dto.disclosureConsent }),
     requested: {},
   };
 }

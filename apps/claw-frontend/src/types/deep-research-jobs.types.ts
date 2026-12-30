@@ -84,6 +84,7 @@ export type DeepResearchJobFullDetail = DeepResearchJobDetail &
     reportMarkdown?: string | null;
     reportWordCount?: number | null;
     sources?: DeepResearchJobSourceView[];
+    consentActive?: boolean;
   };
 
 /** Sources of one type, then of one language, in the order the server sent them. */

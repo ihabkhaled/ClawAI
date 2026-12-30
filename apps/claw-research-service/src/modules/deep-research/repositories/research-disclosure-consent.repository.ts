@@ -21,4 +21,21 @@ export class ResearchDisclosureConsentRepository {
       orderBy: { decidedAt: 'desc' },
     });
   }
+
+  /** The newest record of this owner for this job, withdrawn or not. */
+  findLatest(jobId: string, userId: string): Promise<ResearchDisclosureConsent | null> {
+    return this.prisma.researchDisclosureConsent.findFirst({
+      where: { jobId, userId },
+      orderBy: { decidedAt: 'desc' },
+    });
+  }
+
+  /** Marks every live record of this owner for this job; the rows stay as the history of the decision. */
+  async withdraw(jobId: string, userId: string, at: Date): Promise<number> {
+    const { count } = await this.prisma.researchDisclosureConsent.updateMany({
+      where: { jobId, userId, withdrawnAt: null },
+      data: { withdrawnAt: at },
+    });
+    return count;
+  }
 }

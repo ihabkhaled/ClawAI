@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
 import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
+import { DeepResearchDisclosureDialog } from '@/components/research/deep/deep-research-disclosure-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -35,10 +36,14 @@ export function DeepResearchGateDialog({
   open,
   onConfirm,
   onClose,
+  disclosure,
 }: DeepResearchGateDialogProps): React.ReactElement | null {
   const { t, locale } = useTranslation();
   // The budget the person drags to; it resets whenever the box opens on a new start value.
   const [picked, setPicked] = useState<{ start: number; value: number } | null>(null);
+  if (disclosure !== undefined && disclosure.check !== null) {
+    return <DeepResearchDisclosureDialog t={t} locale={locale} disclosure={disclosure} />;
+  }
   if (gate === null) {
     return null;
   }

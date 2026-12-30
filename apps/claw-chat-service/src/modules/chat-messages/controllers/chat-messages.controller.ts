@@ -220,6 +220,7 @@ export class ChatMessagesController {
       user.id,
       dto.content,
       dto.contextSaveMode,
+      dto.disclosureConsent,
     );
   }
 

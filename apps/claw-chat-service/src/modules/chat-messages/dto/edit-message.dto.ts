@@ -6,6 +6,7 @@ import {
 
 import { stripNulBytes } from '../../../common/utilities/postgres-safe-text.utility';
 import { contextSaveFields } from './context-save-fields.dto';
+import { disclosureConsentField } from './deep-research-fields.dto';
 
 /**
  * The replacement text for a user message that is being edited and re-run.
@@ -28,6 +29,8 @@ export const editMessageSchema = z.object({
     ),
   // The re-run honours the save mode the user picks now (ADR-168).
   ...contextSaveFields,
+  // Editing a Deep research question starts a new job, so its new text needs its own consent.
+  disclosureConsent: disclosureConsentField,
 });
 
 export type EditMessageDto = z.infer<typeof editMessageSchema>;

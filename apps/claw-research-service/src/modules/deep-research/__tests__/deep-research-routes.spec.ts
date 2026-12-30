@@ -66,7 +66,11 @@ const pauses = {
 const PAUSE = { pauseId: '7f4a0f0e-5f0e-4a53-9d0c-3a1f7f0b2c11', revision: 1 };
 const TOP_UP = { ...PAUSE, addMicroUsd: 400, expectedTotalMicroUsd: 1_400 };
 
-const disclosure = { check: vi.fn(() => ({ findings: [] })) };
+const disclosure = {
+  check: vi.fn(() => ({ findings: [] })),
+  hasActiveConsent: vi.fn(async () => true),
+  withdraw: vi.fn(async () => {}),
+};
 
 /** Stands in for the JWT guard: `Bearer <user id>:<role>`. */
 class FakeUserGuard implements CanActivate {
@@ -438,6 +442,35 @@ describe('background research routes', () => {
       status: 200,
     });
     expect(finalizer.finalize).toHaveBeenCalledWith(job, expect.any(String), 'CANCELLED_BY_USER');
+  });
+
+  it('lets the owner, and only the owner, withdraw consent of a job still researching', async () => {
+    jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner' }));
+
+    await expect(call('POST', '/research/deep/jobs/job-1/consent/withdraw')).resolves.toMatchObject(
+      { status: 200 },
+    );
+    expect(disclosure.withdraw).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'owner' }),
+      expect.any(Date),
+    );
+
+    disclosure.withdraw.mockClear();
+    jobs.findOwned.mockResolvedValue(null);
+    await expect(
+      call('POST', '/research/deep/jobs/job-1/consent/withdraw', undefined, 'intruder:USER'),
+    ).resolves.toMatchObject({ status: 404 });
+    expect(disclosure.withdraw).not.toHaveBeenCalled();
+  });
+
+  it('says it is too late once the report is being written', async () => {
+    disclosure.withdraw.mockClear();
+    jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner', status: 'WRITING' }));
+
+    await expect(call('POST', '/research/deep/jobs/job-1/consent/withdraw')).resolves.toMatchObject(
+      { status: 409 },
+    );
+    expect(disclosure.withdraw).not.toHaveBeenCalled();
   });
 
   it('only flags a job a worker holds', async () => {

@@ -16,6 +16,11 @@ const mockPush = vi.fn();
 const mockWriteDraft = vi.fn();
 const mockSuccess = vi.fn();
 const mockApiError = vi.fn();
+const mockCheck = vi.fn();
+
+vi.mock('@/repositories/research/deep-research.repository', () => ({
+  deepResearchRepository: { checkDisclosure: (...args: unknown[]) => mockCheck(...args) },
+}));
 
 vi.mock('@/repositories/chat/chat.repository', () => ({
   chatRepository: {
@@ -218,5 +223,36 @@ describe('useMessageEdit', () => {
     act(() => result.current.saveAsBranch());
 
     expect(mockBranchThread).not.toHaveBeenCalled();
+  });
+});
+
+describe('editing a Deep research question with sensitive details', () => {
+  it('asks, then saves again with consent for that text', async () => {
+    mockApiError.mockReset();
+    mockEditMessage
+      .mockReset()
+      .mockRejectedValueOnce({ code: 'DEEP_RESEARCH_DISCLOSURE_CONSENT' })
+      .mockResolvedValue({ id: 'msg-1' });
+    mockCheck.mockResolvedValue({
+      findings: [{ category: 'PERSONAL', excerpt: 'ja…' }],
+      revision: 'r1',
+      recipients: [],
+      sendAsWrittenAllowed: true,
+      redacted: { topic: 'x', questions: [], focus: null },
+    });
+    const { result } = renderHook(() => useMessageEdit('msg-1', 'first draft', 'thread-1'), {
+      wrapper,
+    });
+
+    act(() => result.current.open());
+    act(() => result.current.setDraft('second draft'));
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.disclosure.check).not.toBeNull());
+    expect(mockApiError).not.toHaveBeenCalled();
+
+    act(() => result.current.disclosure.authorize('en'));
+
+    await waitFor(() => expect(mockEditMessage).toHaveBeenCalledTimes(2));
+    expect(mockEditMessage.mock.calls[1]?.[3]).toEqual({ revision: 'r1', locale: 'en' });
   });
 });

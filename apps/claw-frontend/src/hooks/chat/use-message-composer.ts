@@ -130,6 +130,7 @@ export function useMessageComposer(props: MessageComposerProps): UseMessageCompo
       open: state.deepResearchGuard.isOpen,
       onConfirm: state.deepResearchGuard.confirm,
       onClose: state.deepResearchGuard.close,
+      disclosure: state.deepResearchGuard.disclosure,
     },
     toolbarProps: {
       selectedModel: props.selectedModel,

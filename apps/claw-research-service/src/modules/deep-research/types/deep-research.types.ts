@@ -550,6 +550,8 @@ export type DeepJobDetail = DeepJobView & {
   sources: DeepJobSourceView[];
   /** The owner's money, for a job of the price rule with an accepted limit. Null = it could not be read now. */
   money?: DeepResearchMoneyView | null;
+  /** True while the owner's privacy consent still counts and can be withdrawn. */
+  consentActive?: boolean;
 };
 
 export type DeepJobReportParagraph = {

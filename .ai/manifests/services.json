@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 789,
+      "testFiles": 790,
       "testRunner": "vitest"
     },
     {
@@ -650,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 101,
+      "endpointCount": 102,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -702,7 +702,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 397,
+      "testFiles": 399,
       "testRunner": "vitest"
     },
     {

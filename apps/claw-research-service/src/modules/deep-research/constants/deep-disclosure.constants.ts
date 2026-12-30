@@ -1,5 +1,6 @@
 import { SECRET_PATTERNS } from '../../../common/constants/content-safety.constants';
 import { DeepDisclosureCategory } from '../enums/deep-disclosure-category.enum';
+import { DEEP_DISCLOSURE_WORDS } from './deep-disclosure-words.constants';
 
 import type { DeepDisclosurePattern } from '../types/deep-disclosure.types';
 
@@ -19,6 +20,10 @@ export const DEEP_DISCLOSURE_CONSENT_CODE = 'DEEP_DISCLOSURE_CONSENT_REQUIRED';
 export const DEEP_DISCLOSURE_CONSENT_MESSAGE_KEY = 'errors.research.deep.disclosureConsent';
 export const DEEP_DISCLOSURE_CREDENTIAL_CODE = 'DEEP_DISCLOSURE_CREDENTIAL';
 export const DEEP_DISCLOSURE_CREDENTIAL_MESSAGE_KEY = 'errors.research.deep.disclosureCredential';
+
+export const DEEP_DISCLOSURE_WITHDRAW_LATE_CODE = 'DEEP_DISCLOSURE_WITHDRAW_LATE';
+export const DEEP_DISCLOSURE_WITHDRAW_LATE_MESSAGE_KEY =
+  'errors.research.deep.disclosureWithdrawLate';
 
 export const DEEP_DISCLOSURE_REMOVED = '[removed]';
 
@@ -54,14 +59,5 @@ export const DEEP_DISCLOSURE_PATTERNS: readonly DeepDisclosurePattern[] = [
   // oxlint-disable-next-line security/detect-unsafe-regex -- bounded repetition; hostile text is timed in deep-disclosure.spec
   personal(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g),
   personal(/\b\d{3}-\d{2}-\d{4}\b/g),
-  {
-    category: DeepDisclosureCategory.HEALTH_MONEY,
-    pattern:
-      /\b(?:diagnos(?:is|ed)|medical record|prescription|salary|bank account|tax return)\b|التشخيص|راتبي|حسابي البنكي/giu,
-  },
-  {
-    category: DeepDisclosureCategory.CONFIDENTIAL,
-    pattern:
-      /\b(?:confidential|do not share|internal use only|trade secret|under nda)\b|سري للغاية|للاستخدام الداخلي/giu,
-  },
+  ...DEEP_DISCLOSURE_WORDS,
 ];

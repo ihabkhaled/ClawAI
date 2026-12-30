@@ -16,6 +16,11 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     starting: '開始中…',
   },
   disclosure: {
+    withdraw: '同意を取り消す',
+    withdrawTitle: '同意を取り消しますか？',
+    withdrawBody:
+      'この調査は、これ以上何も送信せずに停止します。すでに送信した内容は取り戻せません。',
+    withdrawFailed: '同意を取り消せませんでした。もう一度お試しください。',
     title: 'ClawAI の外に送る前に確認してください',
     intro: '質問に機密性の高い情報が含まれているようです。まだ何も送信していません。',
     categoryCredential: 'パスワードまたはキー',

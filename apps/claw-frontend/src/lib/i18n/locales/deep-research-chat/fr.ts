@@ -107,6 +107,10 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
     snippet: 'Extrait seulement',
   },
   errors: {
+    disclosureConsent:
+      'Cette question contient des informations sensibles. Renvoyez-la et confirmez qu’elles peuvent être envoyées.',
+    disclosureCredential:
+      'Cette question contient un mot de passe ou une clé. Retirez-le et renvoyez.',
     consentRequired:
       'Le prix ou votre compteur mensuel a changé. Choisissez la recherche approfondie et envoyez à nouveau.',
     refused: 'La recherche approfondie n’a pas pu démarrer cette tâche.',

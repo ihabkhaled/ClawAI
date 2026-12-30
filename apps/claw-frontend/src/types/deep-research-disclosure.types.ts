@@ -26,6 +26,8 @@ export type UseDeepResearchDisclosureReturn = {
   /** What was found, while the warning is open; else null. */
   check: DeepResearchDisclosureCheck | null;
   authorize: (locale: string) => void;
+  /** False when the flagged words cannot be rewritten here; the Remove button is then left out. */
+  canRemove?: boolean;
   /** Replaces the form text with the redacted one. Starts nothing. */
   remove: () => void;
   close: () => void;
@@ -52,7 +54,19 @@ export type UseDeepResearchVoiceReturn = {
   discard: () => void;
 };
 
+export type UseDeepResearchWithdrawReturn = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  withdraw: () => void;
+  isWithdrawing: boolean;
+};
+
+export type DeepResearchWithdrawConsentProps = { jobId: string };
+
 export type DeepResearchVoiceStartProps = {
   t: TranslateFunction;
   onTranscript: (text: string) => void;
 };
+
+/** One save of an edited message; `consent` is the answer to the privacy warning. */
+export type MessageEditRequest = { next: string; consent?: DeepResearchDisclosureDecision };

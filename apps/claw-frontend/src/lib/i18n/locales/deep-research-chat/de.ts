@@ -109,6 +109,10 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     snippet: 'Nur Ausschnitt',
   },
   errors: {
+    disclosureConsent:
+      'Diese Frage enthält vertrauliche Angaben. Sende sie erneut und bestätige, dass sie gesendet werden dürfen.',
+    disclosureCredential:
+      'Diese Frage enthält ein Passwort oder einen Schlüssel. Entferne es und sende erneut.',
     consentRequired:
       'Der Preis oder dein Monatskontingent hat sich geändert. Wähle Tiefenrecherche und sende erneut.',
     refused: 'Die Tiefenrecherche konnte diesen Auftrag nicht starten.',

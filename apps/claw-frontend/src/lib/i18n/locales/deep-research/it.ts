@@ -16,6 +16,11 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
     starting: 'Avvio…',
   },
   disclosure: {
+    withdraw: 'Revoca il consenso',
+    withdrawTitle: 'Revocare il consenso?',
+    withdrawBody:
+      'Questa ricerca si ferma prima di inviare altro. Ciò che è già stato inviato non può essere ritirato.',
+    withdrawFailed: 'Non è stato possibile revocare il consenso. Riprova.',
     title: 'Controlla prima che esca da ClawAI',
     intro: 'La tua domanda sembra contenere dati sensibili. Non è ancora stato inviato nulla.',
     categoryCredential: 'Password o chiave',

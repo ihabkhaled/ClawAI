@@ -20,6 +20,7 @@ import type {
 } from '@/enums';
 import type { ModelRecencyTier } from '@/enums/model-recency-tier.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
+import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
 import type { QuestionAnswersRequest } from '@/types/question-set.types';
 
 import type { AnswerSegment } from './answer-segment.types';
@@ -217,6 +218,7 @@ export type CreateMessageRequest = {
   focus?: string;
   /** Deep research: the user chose the smaller report. */
   smallerReport?: boolean;
+  disclosureConsent?: DeepResearchDisclosureDecision;
   /** Selections from earlier messages this turn replies to (Batch 2). */
   quotes?: MessageQuoteRequest[];
   /** Choices made in the questions panel; the server writes the message text from them. */

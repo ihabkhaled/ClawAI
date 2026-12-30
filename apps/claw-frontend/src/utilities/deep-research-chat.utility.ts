@@ -285,6 +285,7 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
     threadId: wire.threadId,
     ...(wire.pause === undefined || wire.pause === null ? {} : { pause: wire.pause }),
     ...(wire.money === undefined || wire.money === null ? {} : { money: wire.money }),
+    ...(wire.consentActive === true ? { consentActive: true } : {}),
     sources,
     coverage: {
       searches: wire.queriesUsed,

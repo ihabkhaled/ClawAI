@@ -5089,6 +5089,11 @@
         },
         {
           "method": "POST",
+          "route": "/research/deep/jobs/:id/consent/withdraw",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/research/deep/jobs/:id/finish",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
         },
@@ -16060,7 +16065,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 789
+        "testFiles": 790
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16084,7 +16089,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1641
+        "testFiles": 1643
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16124,7 +16129,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 397
+        "testFiles": 399
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17219,7 +17224,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1327,
+    "endpointCount": 1328,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 231,
@@ -17231,7 +17236,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5876,
+    "totalTestFiles": 5881,
     "workspaceCount": 36
   }
 }

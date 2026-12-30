@@ -38,6 +38,8 @@ import type {
   ComposerAttachmentTrayProps,
   PendingComposerUpload,
 } from '@/types/composer-attachment.types';
+import type { DeepResearchSendSubject } from '@/types/deep-research-chat.types';
+import type { UseDeepResearchDisclosureReturn } from '@/types/deep-research-disclosure.types';
 import type {
   MaskEditDialogProps,
   UseComposerMaskEditReturn,
@@ -345,6 +347,8 @@ export type UseMessageEditReturn = {
   /** Keeps this conversation and asks the edited question in a new branch. */
   saveAsBranch: () => void;
   isBranching: boolean;
+  /** The privacy warning of an edited Deep research question. */
+  disclosure: UseDeepResearchDisclosureReturn;
 };
 
 export type UseEditInBranchReturn = {
@@ -1450,7 +1454,7 @@ export type UseOrchestrationComposerReturn = {
   /** The box before a Deep research send; the shell renders it once (rules/59). */
   deepResearchGate: DeepResearchGateDialogProps;
   /** Runs the send now, or after the Deep research guard; `run` gets the request id and the paid confirmation. */
-  guardedSend: (run: DeepResearchSurfaceRun) => boolean;
+  guardedSend: (run: DeepResearchSurfaceRun, subject: DeepResearchSendSubject) => boolean;
   /** Called after a successful send; a lab run is one question. */
   clear: () => void;
 };

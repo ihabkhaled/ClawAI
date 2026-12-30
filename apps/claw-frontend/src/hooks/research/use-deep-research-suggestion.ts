@@ -67,6 +67,9 @@ export function useDeepResearchSuggestion(
                 modelDisplayName: chosenWriter(writer, choice)?.model,
               }),
           ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
+          ...(choice?.disclosureConsent === undefined
+            ? {}
+            : { disclosureConsent: choice.disclosureConsent }),
           ...(confirmedPriceMicroUsd === null
             ? {}
             : { confirmedPaid: true, confirmedPriceMicroUsd }),
@@ -82,7 +85,8 @@ export function useDeepResearchSuggestion(
         if (question === null) {
           throw new Error('no question');
         }
-        if (!guard.intercept({ mode: ResearchMode.DEEP }, start(question))) {
+        const asked = { topic: question };
+        if (!guard.intercept({ mode: ResearchMode.DEEP }, start(question), asked)) {
           start(question)(null);
         }
       })
