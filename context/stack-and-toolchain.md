@@ -210,3 +210,5 @@ workspace. Job by job:
 - Never start the stack with raw `docker compose -f …` — use `scripts/claw.sh`.
 
 Review when: a command, gate, toolchain version or hook changes.
+
+`npm run disk:check` reports developer-disk use and `npm run disk:clean` removes what can be rebuilt ([rules/81](../rules/81-the-developer-disk-is-kept-clean.md)).

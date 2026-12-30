@@ -69,6 +69,8 @@
     "qa:start-image": "node tools/qa/start-service-image.mjs",
     "qa:evidence:check": "node tools/qa/evidence.mjs check",
     "qa:evidence:lanes": "node tools/qa/evidence.mjs lanes",
+    "disk:check": "node tools/dev/disk-cleanup.mjs",
+    "disk:clean": "node tools/dev/disk-cleanup.mjs --apply",
     "gates:receipt": "node tools/affected/index.mjs gates",
     "ci:parity": "node tools/gates/ci-parity.mjs",
     "ci:watch": "node tools/gates/ci-watch.mjs",

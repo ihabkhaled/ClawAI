@@ -420,3 +420,9 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **What happened.** A cut answer was saved as complete, and cut-off tool arguments failed the whole run.
 - **Lesson.** Check the stop reason: continue within a fixed number of rounds, repair truncated arguments, and mark what stays cut.
 - **Related.** [chat service guide](../docs/04-backend/service-guide-chat.md).
+
+## A developer disk fills from leftovers, and Docker never gives space back (2026-12-30)
+
+- **What happened.** The Docker disk file was 511 GB for 297 GB of data; a push container held 100 GB of old copies.
+- **Lesson.** Remove temp copies in the task that made them; space returns to Windows only by compacting the disk file.
+- **Related.** [rules/81](../rules/81-the-developer-disk-is-kept-clean.md).

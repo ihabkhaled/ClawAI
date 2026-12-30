@@ -168,3 +168,5 @@ docker ps --filter "label=claw.scratch=true" -q | xargs -r docker stop
 - [ ] No hook was bypassed.
 - [ ] Every scratch container, volume, watcher and background job was cleaned up.
 - [ ] Nothing belonging to the developer's stack was stopped or removed.
+
+When `pre-push` passes inside the long-lived push container it also starts `tools/dev/container-reap.mjs` in the background: it removes `node_modules` and `.next` from idle agent copies and never blocks a push ([rules/81](81-the-developer-disk-is-kept-clean.md)).
