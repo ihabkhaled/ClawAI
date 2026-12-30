@@ -889,6 +889,16 @@
         },
         {
           "method": "GET",
+          "route": "/admin/plan-model-affordability",
+          "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/admin/plan-model-affordability/:planId/overrides",
+          "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/admin/plans",
           "source": "apps/claw-auth-service/src/modules/plans/controllers/plans.controller.ts"
         },
@@ -5277,6 +5287,11 @@
         {
           "method": "POST",
           "route": "/internal/router-models/costs/snapshots",
+          "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/router-models/costs/token-prices",
           "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
         },
         {
@@ -10727,6 +10742,11 @@
         "route": "/admin/plans/[id]/prices"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/plans/model-affordability/page.tsx",
+        "kind": "page",
+        "route": "/admin/plans/model-affordability"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/plans/new/page.tsx",
         "kind": "page",
         "route": "/admin/plans/new"
@@ -15872,7 +15892,7 @@
       },
       "@claw/shared-entitlements": {
         "runner": "vitest",
-        "testFiles": 21
+        "testFiles": 22
       },
       "@claw/shared-output-verify": {
         "runner": "vitest",
@@ -15908,7 +15928,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 411
+        "testFiles": 412
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -15936,7 +15956,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1624
+        "testFiles": 1626
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15980,7 +16000,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 196
+        "testFiles": 197
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -17071,10 +17091,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1305,
+    "endpointCount": 1308,
     "envVarCount": 439,
     "eventCount": 201,
-    "frontendRouteCount": 230,
+    "frontendRouteCount": 231,
     "localeCount": 13,
     "nginxRouteCount": 95,
     "permissionCount": 100,
@@ -17083,7 +17103,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5799,
+    "totalTestFiles": 5804,
     "workspaceCount": 36
   }
 }

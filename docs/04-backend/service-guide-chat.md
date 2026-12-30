@@ -3121,3 +3121,8 @@ in the billed count, so the platform pays for it; on Grok a long think can pass 
 An Anthropic reply that stopped at `max_tokens` while asking for a tool is read without its call (`toolCallCut`), so an
 empty or partial input is never executed; its usage is settled. The agent loop refuses any call of a cut turn and asks
 for a shorter request.
+
+## Models a plan cannot afford (2026-12-30)
+
+Every `message.created` and Runtime V2 AUTO start carries `deniedModels` from the entitlements `hiddenModels`
+([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). The send gate and the picker refuse them through the shared access check.

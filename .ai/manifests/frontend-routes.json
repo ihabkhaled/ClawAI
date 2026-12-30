@@ -382,6 +382,11 @@
       "route": "/admin/plans/[id]/prices"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/plans/model-affordability/page.tsx",
+      "kind": "page",
+      "route": "/admin/plans/model-affordability"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/plans/new/page.tsx",
       "kind": "page",
       "route": "/admin/plans/new"

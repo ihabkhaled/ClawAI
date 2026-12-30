@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityJa } from './plan-affordability/ja';
 import { platformModelsJa } from './platform-models/ja';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const ja: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ja,
   featureAccess: featureAccessJa,
   deepResearchPlan: deepResearchPlanJa,
+  planAffordability: planAffordabilityJa,
   platformModels: platformModelsJa,
   workspace: {
     ai_action: {
@@ -6269,7 +6271,7 @@ export const ja: TranslationDictionary = {
       paygCreditNone: 'コネクタークレジットなし',
       sectionTitle: 'お客様に合わせて拡張するプラン',
       sectionSubtitle:
-        'Free では Free、Cheap、Standard クラスを利用できます。有料プランでは Premium と Ultra も利用できます。各プランカードに利用可能なクラスが表示されます。',
+        'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。各プランカードにモデルクラスが表示されます。',
       monthly: '毎月',
       yearly: '毎年',
       perMonth: '/月',
@@ -6314,7 +6316,7 @@ export const ja: TranslationDictionary = {
       teamHighlight3: '15 ワークスペース接続',
       scaleName: 'スケール',
       scaleTagline: '重くて持続的なワークロード向け。',
-      scaleHighlight1: '最高のスループットを備えたすべてのモデル',
+      scaleHighlight1: '最高のスループット',
       scaleHighlight2: '50 のワークスペース接続と 1,000 のコンテキスト パック',
       scaleHighlight3: '1 日あたり 1,000 のチャットと 10,000 のメッセージ',
       unlimitedName: '無制限',
@@ -6424,7 +6426,7 @@ export const ja: TranslationDictionary = {
       pricing: {
         title: 'プランと料金',
         intro:
-          'すべての有料プランでは、すべてのモデルのロックが解除されます。唯一の違いは、毎日と毎月使用できる量です。',
+          '有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。1日と1か月の利用量も異なります。',
         toggleLabel: '請求期間',
         toggleMonthly: '毎月',
         toggleYearly: '毎年',
@@ -6899,7 +6901,7 @@ export const ja: TranslationDictionary = {
           '必要なのはメールアドレスとパスワードだけです。プロバイダー アカウントを作成したり、API キーを貼り付けたり、インストールしたりする必要はありません。ClawAI がユーザーに代わってプロバイダー関係を保持します。',
         plansHeading: '計画',
         plansBody:
-          '無料から無制限まで 7 段階あります。すべての有料プランはすべてのモデルに適用されます。変更されるのは、使用できる量と、どのマルチモデル モードがロック解除されるかです。',
+          'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。利用枠とマルチモデル機能はプランごとに異なります。',
         bullet1: '無料。少額の日当とエントリー層モデル。',
         bullet2:
           'スターター、プラス、プロ。プレミアム モデルと、ランクが上がるにつれて比較および判断の割り当てが増加し、手当が増加します。',
@@ -6928,7 +6930,7 @@ export const ja: TranslationDictionary = {
         bedrockStrength:
           'AWS でホストされるチーム向けのモデルは、すでに Amazon で標準化されています。',
         outro:
-          'プランが到達できるモデルはレベルによって異なります。Free のエントリー モデル、Pro 以上の最大のフロンティア モデルを含むすべて。プロバイダーがリリースすると新しいモデルが追加されます。',
+          'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。新しいモデルはプロバイダーの公開に合わせて追加されます。',
       },
       routing: {
         title: 'ClawAI がどのモデルが応答するかを決定する方法',
@@ -7457,7 +7459,7 @@ export const ja: TranslationDictionary = {
         description: '階層の料金と請求の仕組み。',
         plansQ: 'どのようなプランが利用可能ですか?',
         plansA:
-          '7 プラン: 無料、スターター、プラス、プロ、チーム、スケール、無制限。すべての有料プランはすべてのモデルに適用されます。異なるのは、許容量、1 日のメッセージ制限、および取得できる比較、判定、および調査の実行数です。',
+          'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。1日と1か月の利用量も異なります。',
         paymentQ: '支払い方法を教えてください。',
         paymentA:
           'カードによるお支払い (毎月または毎年)。3 か月、6 か月、12 か月と長い期間分をまとめて支払うと、1 か月あたりの料金が下がります。割引額は各プランに表示されます。',
@@ -7479,7 +7481,7 @@ export const ja: TranslationDictionary = {
         description: 'どのモデルが入手できるか、またその選択方法。',
         availableModelsQ: 'どのモデルが使用できますか?',
         availableModelsA:
-          'Claude Opus 5、Sonnet 5、Haiku 5、GPT-5とGPT-5 mini、Gemini 3 ProとFlash、Kimi K2、GLM-5.1、Qwen3、DeepSeek V3.2、Grok 4、Amazon Bedrockでホストされるモデルに対応しています。FreeではFree、Cheap、Standardクラスを利用できます。すべての有料プランにPremiumとUltraも含まれ、各プランカードに利用可能なモデルが表示されます。',
+          'Claude Opus 5、Sonnet 5、Haiku 5、GPT-5とGPT-5 mini、Gemini 3 ProとFlash、Kimi K2、GLM-5.1、Qwen3、DeepSeek V3.2、Grok 4、Amazon Bedrockでホストされるモデルに対応しています。FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。各プランカードにモデルクラスが表示されます。',
         autoRoutingQ: '自動ルーティングは実際に何をするのですか?',
         autoRoutingA:
           '各メッセージ (コード、推論、分析、創造的な文章、画像、日常の質問) を分類し、そのクラスに強く、現時点で健全なモデルにメッセージを送信します。答えにより、どのモデルが選択されたか、分類にどの程度自信があるか、およびその理由がわかります。',

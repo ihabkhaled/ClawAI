@@ -112,6 +112,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       walletMock as unknown as CreditWalletService,
       settingsMock as unknown as SystemSettingService,
       tunables,
+      { hiddenFor: vi.fn().mockResolvedValue([]) } as never,
     );
 
     authRepoMock.findUserById.mockResolvedValue(baseUser);
@@ -462,6 +463,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
           walletMock as unknown as CreditWalletService,
           settingsMock as unknown as SystemSettingService,
           reader,
+          { hiddenFor: () => Promise.resolve([]) } as never,
         );
         const first = (await service.getForUser('u1')).paygWallet;
         expect(first?.turnCeilingMicroUsd).toBe(90_000);
@@ -485,6 +487,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
           walletMock as unknown as CreditWalletService,
           settingsMock as unknown as SystemSettingService,
           neverLoaded,
+          { hiddenFor: () => Promise.resolve([]) } as never,
         );
         const entitlements = await service.getForUser('u1');
         expect(entitlements.paygWallet).toBeNull();

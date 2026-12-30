@@ -39,7 +39,11 @@ import {
   toOptionalBigInt,
 } from '../utilities/model-cost-record.utility';
 import { MODEL_COST_CATALOG_BATCH_SIZE } from '../constants/model-cost-catalog.constants';
-import { type ModelCostQuote, type ResolvedCostClass } from '../types/model-cost-quote.types';
+import {
+  type ModelCostQuote,
+  type ModelTokenPrice,
+  type ResolvedCostClass,
+} from '../types/model-cost-quote.types';
 import {
   type ApplySyncedCostResult,
   type ModelCostPublishRequest,
@@ -187,6 +191,29 @@ export class ModelCostService {
       );
     }
     return resolved;
+  }
+
+  /**
+   * Every active model that has a token price, for auth-service's plan affordability rule (ADR-350).
+   * Models priced per unit (picture, video, audio) are left out.
+   */
+  async listTokenPrices(): Promise<ModelTokenPrice[]> {
+    const rows = await this.repository.listActive();
+    return rows.flatMap((row) => {
+      const inputPerMillionMicroUsd = Number(row.inputPerMillionMicroUsd ?? 0);
+      const outputPerMillionMicroUsd = Number(row.outputPerMillionMicroUsd ?? 0);
+      return inputPerMillionMicroUsd + outputPerMillionMicroUsd > 0
+        ? [
+            {
+              provider: row.provider,
+              model: row.modelKey,
+              costClass: row.costClass,
+              inputPerMillionMicroUsd,
+              outputPerMillionMicroUsd,
+            },
+          ]
+        : [];
+    });
   }
 
   /**

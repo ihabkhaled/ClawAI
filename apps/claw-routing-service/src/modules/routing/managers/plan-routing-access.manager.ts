@@ -25,6 +25,20 @@ export class PlanRoutingAccessManager {
     context: RoutingContext,
     candidates: ReadonlyArray<{ provider: string; model: string }>,
   ): Promise<ReadonlySet<string> | null> {
+    const granted = await this.grantedByPlan(context, candidates);
+    const denied = new Set(context.deniedModels ?? []);
+    if (denied.size === 0) {
+      return granted;
+    }
+    const keys =
+      granted ?? new Set(candidates.map((entry) => modelMatchKey(entry.provider, entry.model)));
+    return new Set([...keys].filter((key) => !denied.has(key)));
+  }
+
+  private async grantedByPlan(
+    context: RoutingContext,
+    candidates: ReadonlyArray<{ provider: string; model: string }>,
+  ): Promise<ReadonlySet<string> | null> {
     if (context.modelAccessAllowAll === true || context.allowedModels === undefined) {
       return null;
     }

@@ -349,3 +349,8 @@ An admin grant requires a reason and an issuing administrator, and must never
 fabricate a payment transaction.
 
 Media-generation models (image, video, speech, music) that the cost seed prices are exposed by policy and gated by the cost class of their seed row like any other model; see the connector service guide, "Exposure policy for media-generation models".
+
+## Affordability rule (2026-12-30, off by default)
+
+On top of cost classes, a plan can be limited to the models its monthly model credit buys enough tokens of
+([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). The highest priced plan is exempt.

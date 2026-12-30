@@ -56,6 +56,7 @@ import type { VideoProjectLocaleTranslation } from '@/types/video-project.types'
 import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
 import type { FileStudioLocaleTranslation } from './file-studio-i18n.types';
+import type { PlanAffordabilityTranslation } from './plan-affordability-i18n.types';
 
 export type TranslationDictionary = {
   /** Admin sessions page, system-wide session actions and their errors (ADR-204). */
@@ -104,6 +105,7 @@ export type TranslationDictionary = {
    */
   featureAccess: FeatureAccessTranslation;
   deepResearchPlan: DeepResearchPlanTranslation;
+  planAffordability: PlanAffordabilityTranslation;
   platformModels: PlatformModelsTranslation;
   workspace: { ai_action: { token_quota_exceeded: string } };
   pagination: {

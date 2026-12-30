@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityEs } from './plan-affordability/es';
 import { platformModelsEs } from './platform-models/es';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const es: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.es,
   featureAccess: featureAccessEs,
   deepResearchPlan: deepResearchPlanEs,
+  planAffordability: planAffordabilityEs,
   platformModels: platformModelsEs,
   workspace: {
     ai_action: {
@@ -6360,7 +6362,7 @@ export const es: TranslationDictionary = {
       paygCreditNone: 'Sin crédito de conectores',
       sectionTitle: 'Planes que crecen con usted',
       sectionSubtitle:
-        'Free incluye las clases Free, Cheap y Standard. Todos los planes de pago incluyen también Premium y Ultra. Cada tarjeta muestra sus clases disponibles.',
+        'Free incluye modelos Free, Cheap y Standard. Los planes de pago añaden modelos Premium y Ultra en la medida en que su crédito mensual de modelos los cubre, y el plan más alto tiene todos los modelos. Cada tarjeta de plan indica sus clases de modelos.',
       monthly: 'Mensual',
       yearly: 'Anual',
       perMonth: '/mes',
@@ -6405,7 +6407,7 @@ export const es: TranslationDictionary = {
       teamHighlight3: '15 conexiones de espacio de trabajo',
       scaleName: 'Scale',
       scaleTagline: 'Para cargas de trabajo intensas y sostenidas.',
-      scaleHighlight1: 'Todos los modelos con el mayor rendimiento',
+      scaleHighlight1: 'El mayor rendimiento',
       scaleHighlight2: '50 conexiones de espacio de trabajo y 1000 paquetes de contexto',
       scaleHighlight3: '1000 chats y 10 000 mensajes al día',
       unlimitedName: 'Unlimited',
@@ -6516,7 +6518,7 @@ export const es: TranslationDictionary = {
       pricing: {
         title: 'Planes y precios',
         intro:
-          'Todos los planes de pago desbloquean todos los modelos. La única diferencia es cuánto puede usar cada día y cada mes.',
+          'Los planes de pago añaden modelos Premium y Ultra en la medida en que su crédito mensual de modelos los cubre, y el plan más alto tiene todos los modelos. El uso diario y mensual también cambia.',
         toggleLabel: 'Periodo de facturación',
         toggleMonthly: 'Mensual',
         toggleYearly: 'Anual',
@@ -6999,7 +7001,7 @@ export const es: TranslationDictionary = {
           'Basta con una dirección de correo electrónico y una contraseña. No hay que crear ninguna cuenta de proveedor, ni pegar ninguna clave de API, ni instalar nada: ClawAI mantiene las relaciones con los proveedores en su nombre.',
         plansHeading: 'Los planes',
         plansBody:
-          'Siete niveles, desde gratis hasta Unlimited. Todos los planes de pago acceden a todos los modelos; lo que cambia es cuánto puede usar y qué modos multimodelo se desbloquean.',
+          'Free incluye modelos Free, Cheap y Standard. Los planes de pago añaden modelos Premium y Ultra en la medida en que su crédito mensual de modelos los cubre, y el plan más alto tiene todos los modelos. Las cuotas y los modos multimodelo varían según el plan.',
         bullet1: 'Free. Un pequeño cupo diario y modelos de nivel básico.',
         bullet2:
           'Starter, Plus y Pro. Cupos crecientes; todos los planes de pago incluyen modelos Premium y Ultra.',
@@ -7028,7 +7030,7 @@ export const es: TranslationDictionary = {
         grokStrength: 'Respuestas conversacionales rápidas con conocimiento de eventos recientes.',
         bedrockStrength: 'Modelos alojados en AWS para equipos ya estandarizados en Amazon.',
         outro:
-          'Free incluye modelos de las clases Free, Cheap y Standard. Todos los planes de pago incluyen modelos Premium y Ultra; cada tarjeta del plan indica el acceso disponible. Se añaden modelos nuevos cuando los proveedores los lanzan.',
+          'Free incluye modelos Free, Cheap y Standard. Los planes de pago añaden modelos Premium y Ultra en la medida en que su crédito mensual de modelos los cubre, y el plan más alto tiene todos los modelos. Se añaden modelos nuevos cuando los proveedores los publican.',
       },
       routing: {
         title: 'Cómo decide ClawAI qué modelo responde',
@@ -7562,7 +7564,7 @@ export const es: TranslationDictionary = {
         description: 'Qué cuestan los niveles, y cómo funciona la facturación.',
         plansQ: '¿Qué planes hay disponibles?',
         plansA:
-          'Siete: Free, Starter, Plus, Pro, Team, Scale y Unlimited. Todos los planes de pago acceden a todos los modelos: lo que cambia es su cupo, sus límites diarios de mensajes, y cuántas ejecuciones de Comparación, Judge e Investigación recibe.',
+          'Free incluye modelos Free, Cheap y Standard. Los planes de pago añaden modelos Premium y Ultra en la medida en que su crédito mensual de modelos los cubre, y el plan más alto tiene todos los modelos. El uso diario y mensual también cambia.',
         paymentQ: '¿Cómo pago?',
         paymentA:
           'Con tarjeta, de forma mensual o anual. Si paga por un periodo más largo (tres, seis o doce meses), paga menos al mes; el ahorro se muestra en cada plan.',
@@ -7584,7 +7586,7 @@ export const es: TranslationDictionary = {
         description: 'Qué modelos obtiene, y cómo se elige uno.',
         availableModelsQ: '¿Qué modelos puedo usar?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 y Fable 5; GPT-5 y GPT-5 mini; Gemini 3 Pro y Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; y modelos alojados en Amazon Bedrock. Free incluye las clases Free, Cheap y Standard. Todos los planes de pago también incluyen Premium y Ultra; cada tarjeta del plan indica el acceso disponible.',
+          'Claude Opus 5, Sonnet 5 y Fable 5; GPT-5 y GPT-5 mini; Gemini 3 Pro y Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; y modelos alojados en Amazon Bedrock. Free incluye modelos Free, Cheap y Standard. Los planes de pago añaden modelos Premium y Ultra en la medida en que su crédito mensual de modelos los cubre, y el plan más alto tiene todos los modelos. Cada tarjeta de plan indica sus clases de modelos.',
         autoRoutingQ: '¿Qué hace realmente el enrutamiento Auto?',
         autoRoutingA:
           'Clasifica cada mensaje —código, razonamiento, análisis, escritura creativa, imagen, pregunta cotidiana— y lo envía a un modelo que destaca en esa categoría y que está operativo en ese momento. La respuesta le indica entonces qué modelo se eligió, cuán segura fue la clasificación y por qué.',

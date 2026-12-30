@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ModelCostClass, Permission, PlanModelAccessMode } from '@claw/shared-types';
+import { modelMatchKey } from '@claw/shared-utilities';
 
 import { BusinessException } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
@@ -179,7 +180,10 @@ export class RuntimeAdmissionService {
       const rate = await this.modelRates.findRate(provider, model);
       costClass = rate?.isPriced === true ? rate.rates.costClass : undefined;
     }
-    if (!this.isPrimaryModelAllowed(entitlement, provider, model, costClass)) {
+    if (
+      (entitlement.hiddenModels ?? []).includes(modelMatchKey(provider, model)) ||
+      !this.isPrimaryModelAllowed(entitlement, provider, model, costClass)
+    ) {
       throw this.modelDenied();
     }
   }

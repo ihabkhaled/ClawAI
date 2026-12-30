@@ -40,6 +40,8 @@ export {
   hasPermission,
   hasPlanFeature,
   isModelAllowedForUsage,
+  isModelHiddenByPlan,
+  planModelKey,
   resolveEntitlementFeatureAccess,
   resolvePlanLimit,
 } from './helpers';

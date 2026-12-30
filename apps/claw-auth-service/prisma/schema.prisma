@@ -456,6 +456,9 @@ model Plan {
   creditConnectorFreeMaxModelOutputMicroUsd BigInt?       @map("credit_connector_free_max_model_output_micro_usd")
   // New and seeded plans expose every discovered model until an administrator
   // saves an explicit allow-list or deny-all policy.
+  // Admin overrides of the affordability rule (ADR-350): a cost class name or `PROVIDER/bare-model`.
+  affordabilityShow                   String[]            @default([]) @map("affordability_show")
+  affordabilityHide                   String[]            @default([]) @map("affordability_hide")
   modelAccessMode                     PlanModelAccessMode @default(ALLOW_ALL) @map("model_access_mode")
   // Routing cost classes permitted under ALLOW_COST_CLASSES. Explicit per-model
   // rows still override this set.

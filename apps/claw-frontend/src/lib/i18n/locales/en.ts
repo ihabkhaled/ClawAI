@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityEn } from './plan-affordability/en';
 import { platformModelsEn } from './platform-models/en';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const en: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.en,
   featureAccess: featureAccessEn,
   deepResearchPlan: deepResearchPlanEn,
+  planAffordability: planAffordabilityEn,
   platformModels: platformModelsEn,
   workspace: {
     ai_action: {
@@ -6224,7 +6226,7 @@ export const en: TranslationDictionary = {
       paygCreditNone: 'No connector credit',
       sectionTitle: 'Plans that scale with you',
       sectionSubtitle:
-        'Free includes Free, Cheap and Standard models. Every paid plan also includes Premium and Ultra models. Each plan card lists its model classes.',
+        'Free includes Free, Cheap and Standard models. Paid plans add Premium and Ultra models as far as their monthly model credit pays for them, and the highest plan has every model. Each plan card lists its model classes.',
       monthly: 'Monthly',
       yearly: 'Yearly',
       perMonth: '/month',
@@ -6269,7 +6271,7 @@ export const en: TranslationDictionary = {
       teamHighlight3: '15 workspace connections',
       scaleName: 'Scale',
       scaleTagline: 'For heavy, sustained workloads.',
-      scaleHighlight1: 'All models with the highest throughput',
+      scaleHighlight1: 'The highest throughput',
       scaleHighlight2: '50 workspace connections and 1,000 context packs',
       scaleHighlight3: '1,000 chats and 10,000 messages per day',
       unlimitedName: 'Unlimited',
@@ -6377,7 +6379,7 @@ export const en: TranslationDictionary = {
       pricing: {
         title: 'Plans and pricing',
         intro:
-          'Every paid plan unlocks every model. The only difference is how much you can use each day and each month.',
+          'Paid plans add Premium and Ultra models as far as their monthly model credit pays for them, and the highest plan has every model. Daily and monthly use differs too.',
         toggleLabel: 'Billing period',
         toggleMonthly: 'Monthly',
         toggleYearly: 'Yearly',
@@ -6855,7 +6857,7 @@ export const en: TranslationDictionary = {
           'An email address and a password is all it takes. There is no provider account to create, no API key to paste and nothing to install — ClawAI holds the provider relationships on your behalf.',
         plansHeading: 'The plans',
         plansBody:
-          'Seven tiers, from Free to Unlimited. Free includes Free, Cheap and Standard model classes; every paid plan includes all five classes. Allowances and multi-model modes vary by plan.',
+          'Free includes Free, Cheap and Standard models. Paid plans add Premium and Ultra models as far as their monthly model credit pays for them, and the highest plan has every model. Allowances and multi-model modes vary by plan.',
         bullet1: 'Free. A small daily allowance and entry-tier models.',
         bullet2:
           'Starter, Plus and Pro. All five model classes, with rising allowances and larger Compare and Judge quotas as you go up.',
@@ -6883,7 +6885,7 @@ export const en: TranslationDictionary = {
         grokStrength: 'Fast conversational answers with awareness of recent events.',
         bedrockStrength: 'AWS-hosted models for teams already standardised on Amazon.',
         outro:
-          'Free includes Free, Cheap and Standard models. Every paid plan includes Premium and Ultra models; each plan card lists its access. New models are added as providers release them.',
+          'Free includes Free, Cheap and Standard models. Paid plans add Premium and Ultra models as far as their monthly model credit pays for them, and the highest plan has every model. New models are added as providers release them.',
       },
       routing: {
         title: 'How ClawAI decides which model answers',
@@ -7413,7 +7415,7 @@ export const en: TranslationDictionary = {
         description: 'What the tiers cost, and how billing works.',
         plansQ: 'What plans are available?',
         plansA:
-          'Seven: Free, Starter, Plus, Pro, Team, Scale and Unlimited. Every paid plan reaches every model — what differs is your allowance, your daily message limits, and how many Compare, Judge and Research runs you get.',
+          'Free includes Free, Cheap and Standard models. Paid plans add Premium and Ultra models as far as their monthly model credit pays for them, and the highest plan has every model. Daily and monthly use differs too.',
         paymentQ: 'How do I pay?',
         paymentA:
           'By card, monthly or yearly. Pay for a longer term — three, six or twelve months — and you pay less per month; the saving is shown on every plan.',
@@ -7435,7 +7437,7 @@ export const en: TranslationDictionary = {
         description: 'Which models you get, and how one is chosen.',
         availableModelsQ: 'Which models can I use?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 and Fable 5; GPT-5 and GPT-5 mini; Gemini 3 Pro and Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; and models hosted on Amazon Bedrock. Free reaches Free, Cheap and Standard cost classes. Every paid plan also includes Premium and Ultra classes; each plan card lists its access.',
+          'Claude Opus 5, Sonnet 5 and Fable 5; GPT-5 and GPT-5 mini; Gemini 3 Pro and Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; and models hosted on Amazon Bedrock. Free includes Free, Cheap and Standard models. Paid plans add Premium and Ultra models as far as their monthly model credit pays for them, and the highest plan has every model. Each plan card lists its model classes.',
         autoRoutingQ: 'What does Auto routing actually do?',
         autoRoutingA:
           'It classifies each message — code, reasoning, analysis, creative writing, image, everyday question — and sends it to a model that is strong at that class and healthy right now. The answer then tells you which model was chosen, how confident the classification was, and why.',

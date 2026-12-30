@@ -18,5 +18,6 @@ export interface RuntimeV2AutoPlanFields {
   readonly allowedModels: string[];
   readonly modelAccessMode: UserEntitlements['modelAccessMode'];
   readonly allowedCostClasses: NonNullable<UserEntitlements['allowedCostClasses']>;
+  readonly deniedModels: string[];
   readonly freeModelPriceCap: number | null;
 }

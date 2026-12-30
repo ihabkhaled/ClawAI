@@ -24,6 +24,7 @@ export function runtimeV2AutoPlanFields(entitlements: UserEntitlements): Runtime
     allowedModels: allowedModelKeys(entitlements),
     modelAccessMode: entitlements.modelAccessMode,
     allowedCostClasses: entitlements.allowedCostClasses ?? [],
+    deniedModels: entitlements.hiddenModels ?? [],
     // ADR-162: the dearest model the free requests cover. null = no limit.
     freeModelPriceCap: entitlements.freeCreditMaxModelOutputMicroUsd ?? null,
   };

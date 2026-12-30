@@ -140,3 +140,8 @@ price; research-service sends it and auth-service refuses it past the monthly mo
 
 `@claw/shared-types` budget terms are the range only: no `marginBps`, and no type for a customer answer carries the
 per-job cost cap (ADR-311).
+
+## Hidden plan models (2026-12-30)
+
+`@claw/shared-entitlements` owns the check (`isModelHiddenByPlan`, `planModelKey`, the same spelling as
+`modelMatchKey`); `isModelAllowedForUsage` applies it first for every non-admin (ADR-350).

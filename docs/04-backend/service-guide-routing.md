@@ -1049,3 +1049,9 @@ class; see [the price change record](../changes/2026-12-30-gpt6-astra-row-comple
 The seeds, the router chain seed and the `OLLAMA_ROUTER_MODEL` default name the successor models, and a data
 migration moves admin role lists and the published router chain
 ([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).
+
+## Token price list and denied models (2026-12-30)
+
+`GET /api/v1/internal/router-models/costs/token-prices` (service token) lists every active token-priced model for
+auth ([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). A `message.created` may carry `deniedModels`: the plan gate and the candidate filter drop them in every
+access mode, the unrestricted ones included.

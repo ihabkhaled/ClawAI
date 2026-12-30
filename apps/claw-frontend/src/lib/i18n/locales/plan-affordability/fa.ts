@@ -1,0 +1,33 @@
+import type { PlanAffordabilityTranslation } from '@/types/plan-affordability-i18n.types';
+
+export const planAffordabilityFa: PlanAffordabilityTranslation = {
+  title: 'مدل‌هایی که هر طرح از عهده‌شان برمی‌آید',
+  description:
+    'هر طرح فقط وقتی مدلی را نشان می‌دهد که اعتبار ماهانهٔ مدل آن، توکن کافی از آن بخرد. گران‌ترین طرح همهٔ مدل‌ها را نشان می‌دهد. استثناهای شما اولویت دارند.',
+  link: 'مدل‌های قابل‌پرداخت',
+  ruleOff: 'قاعده خاموش است: فعلاً هیچ طرحی مدلی را از دست نمی‌دهد. آن را در تنظیمات روشن کنید.',
+  ruleOn: 'قاعده روشن است. این مدل‌ها اکنون پنهان‌اند.',
+  tokensLabel: 'تعداد توکنی که اعتبار باید بخرد',
+  inputShareLabel: 'سهم ورودی در قیمت ترکیبی (%)',
+  periodLabel: 'بازه (روز)',
+  preview: 'پیش‌نمایش',
+  settingsLink: 'باز کردن تنظیمات',
+  pricesUnavailable: 'فهرست قیمت خوانده نشد، بنابراین هیچ مدلی پنهان اعلام نمی‌شود.',
+  topPlan: 'گران‌ترین طرح: همهٔ مدل‌ها را نشان می‌دهد.',
+  budget: 'اعتبار مدل در ماه: {amount}',
+  noLimit: 'بدون سقف پولی: همهٔ مدل‌ها را نشان می‌دهد.',
+  hiddenTitle: 'مدل‌های پنهان ({count})',
+  noneHidden: 'هیچ مدلی پنهان نیست.',
+  buys: '{tokens} از {needed} توکن می‌خرد',
+  hiddenByAdmin: 'توسط شما پنهان شده',
+  alwaysShow: 'همیشه نشان بده',
+  alwaysHide: 'همیشه یک مدل را پنهان کن',
+  overridesTitle: 'استثناهای شما',
+  remove: 'حذف',
+  automatic: 'خودکار',
+  show: 'همیشه نشان بده',
+  hide: 'همیشه پنهان کن',
+  saved: 'ذخیره شد',
+  error: 'مشکلی پیش آمد',
+  loading: 'در حال بارگذاری…',
+};

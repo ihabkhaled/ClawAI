@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityTh } from './plan-affordability/th';
 import { platformModelsTh } from './platform-models/th';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const th: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.th,
   featureAccess: featureAccessTh,
   deepResearchPlan: deepResearchPlanTh,
+  planAffordability: planAffordabilityTh,
   platformModels: platformModelsTh,
   workspace: {
     ai_action: {
@@ -6038,7 +6040,7 @@ export const th: TranslationDictionary = {
       paygCreditNone: 'ไม่มีเครดิตคอนเนกเตอร์',
       sectionTitle: 'แผนที่มีขนาดที่เหมาะกับคุณ',
       sectionSubtitle:
-        'Free ใช้ระดับ Free, Cheap และ Standard ได้ ทุกแพ็กเกจแบบชำระเงินใช้ Premium และ Ultra ได้ด้วย การ์ดแต่ละแพ็กเกจจะแสดงระดับที่ใช้ได้',
+        'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล การ์ดแต่ละแผนแสดงคลาสโมเดลของแผนนั้น',
       monthly: 'รายเดือน',
       yearly: 'เป็นประจำทุกปี',
       perMonth: '/เดือน',
@@ -6083,7 +6085,7 @@ export const th: TranslationDictionary = {
       teamHighlight3: 'การเชื่อมต่อพื้นที่ทำงาน 15 รายการ',
       scaleName: 'มาตราส่วน',
       scaleTagline: 'สำหรับภาระงานหนักและต่อเนื่อง',
-      scaleHighlight1: 'ทุกรุ่นที่มีปริมาณงานสูงสุด',
+      scaleHighlight1: 'ปริมาณงานสูงสุด',
       scaleHighlight2: 'การเชื่อมต่อพื้นที่ทำงาน 50 รายการและแพ็กบริบท 1,000 รายการ',
       scaleHighlight3: '1,000 แชทและ 10,000 ข้อความต่อวัน',
       unlimitedName: 'ไม่จำกัด',
@@ -6186,7 +6188,7 @@ export const th: TranslationDictionary = {
       pricing: {
         title: 'แผนและราคา',
         intro:
-          'ทุกแผนแบบชำระเงินจะปลดล็อคทุกรุ่นข้อแตกต่างเพียงอย่างเดียวคือคุณสามารถใช้ในแต่ละวันและแต่ละเดือนได้มากเพียงใด',
+          'แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล ปริมาณการใช้รายวันและรายเดือนก็แตกต่างกันด้วย',
         toggleLabel: 'ระยะเวลาการเรียกเก็บเงิน',
         toggleMonthly: 'รายเดือน',
         toggleYearly: 'เป็นประจำทุกปี',
@@ -6622,7 +6624,7 @@ export const th: TranslationDictionary = {
           'เพียงใช้ที่อยู่อีเมลและรหัสผ่านไม่มีบัญชีผู้ให้บริการให้สร้าง ไม่มีคีย์ API ให้วางและไม่มีสิ่งใดให้ติดตั้ง — ClawAI มีความสัมพันธ์ในฐานะผู้ให้บริการในนามของคุณ',
         plansHeading: 'แผนงาน',
         plansBody:
-          'เจ็ดระดับ ตั้งแต่ฟรีไปจนถึงไม่จำกัด ทุกแผนแบบชำระเงินเข้าถึงได้ทุกโมเดล สิ่งที่เปลี่ยนแปลงคือปริมาณที่คุณใช้ได้และโหมดหลายโมเดลที่ปลดล็อก',
+          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล โควตาและโหมดหลายโมเดลแตกต่างกันตามแผน',
         bullet1: 'ฟรี โควต้ารายวันเล็กน้อย และโมเดลระดับเริ่มต้น',
         bullet2:
           'Starter, Plus และ Pro โควต้าเพิ่มขึ้นตามระดับ พร้อมโมเดลพรีเมียมและโควต้า Compare และ Judge ที่ใหญ่ขึ้นเมื่อคุณขยับขึ้น',
@@ -6647,7 +6649,7 @@ export const th: TranslationDictionary = {
         grokStrength: 'คำตอบการสนทนาที่รวดเร็วพร้อมการรับรู้ถึงเหตุการณ์ล่าสุด',
         bedrockStrength: 'โมเดลที่โฮสต์โดย AWS สำหรับทีมที่ได้มาตรฐานบน Amazon แล้ว',
         outro:
-          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ ทุกแผนแบบชำระเงินรวม Premium และ Ultra โดยการ์ดแต่ละแผนจะแสดงโมเดลที่ใช้ได้ เพิ่มโมเดลใหม่เมื่อผู้ให้บริการเปิดตัว',
+          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล โมเดลใหม่จะถูกเพิ่มเมื่อผู้ให้บริการเปิดตัว',
       },
       routing: {
         title: 'ClawAI ตัดสินใจอย่างไรว่ารุ่นไหนตอบโจทย์',
@@ -7134,7 +7136,7 @@ export const th: TranslationDictionary = {
         description: 'ระดับราคาเท่าใด และการเรียกเก็บเงินทำงานอย่างไร',
         plansQ: 'มีแผนอะไรบ้าง?',
         plansA:
-          'เจ็ดแผน: ฟรี, Starter, Plus, Pro, Team, Scale และ Unlimited ทุกแผนแบบชำระเงินเข้าถึงได้ทุกโมเดล สิ่งที่แตกต่างกันคือโควต้าของคุณ ขีดจำกัดข้อความรายวัน และจำนวนการเปรียบเทียบ การตัดสิน และการวิจัยที่คุณได้รับ',
+          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล ปริมาณการใช้รายวันและรายเดือนก็แตกต่างกันด้วย',
         paymentQ: 'ฉันจะชำระเงินได้อย่างไร?',
         paymentA:
           'ชำระด้วยบัตร รายเดือนหรือรายปี ชำระสำหรับระยะเวลาที่นานขึ้น (สาม หก หรือสิบสองเดือน) แล้วคุณจะจ่ายต่อเดือนน้อยลง ส่วนที่ประหยัดจะแสดงในแต่ละแผน',
@@ -7156,7 +7158,7 @@ export const th: TranslationDictionary = {
         description: 'คุณได้รับรุ่นใดและวิธีเลือกรุ่นใด',
         availableModelsQ: 'ฉันสามารถใช้รุ่นใดได้บ้าง?',
         availableModelsA:
-          'Claude บทประพันธ์ 5, โคลง 5 และนิทาน 5;GPT-5 และ GPT-5 มินิ;Gemini 3 Pro และแฟลช;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;และรุ่นที่โฮสต์บน Amazon Bedrockแผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ ทุกแผนแบบชำระเงินรวม Premium และ Ultra โดยการ์ดแต่ละแผนจะแสดงโมเดลที่ใช้ได้',
+          'Claude บทประพันธ์ 5, โคลง 5 และนิทาน 5;GPT-5 และ GPT-5 มินิ;Gemini 3 Pro และแฟลช;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;และรุ่นที่โฮสต์บน Amazon Bedrock แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล การ์ดแต่ละแผนแสดงคลาสโมเดลของแผนนั้น',
         autoRoutingQ: 'การกำหนดเส้นทางอัตโนมัติทำหน้าที่อะไรจริงๆ',
         autoRoutingA:
           'โดยจะแยกประเภทแต่ละข้อความ เช่น รหัส การใช้เหตุผล การวิเคราะห์ การเขียนเชิงสร้างสรรค์ รูปภาพ คำถามในชีวิตประจำวัน และส่งไปยังโมเดลที่แข็งแกร่งในชั้นเรียนนั้นและมีประโยชน์ในขณะนี้คำตอบจะบอกคุณว่ารุ่นใดถูกเลือก มีความมั่นใจในการจัดประเภทอย่างไร และเพราะเหตุใด',

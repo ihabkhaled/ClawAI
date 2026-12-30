@@ -381,3 +381,8 @@ same generic refusal as a lifetime ban; lifetime-ban marks still only flag exist
 Unbanning the source account lifts its marks (`lifted_at`), as before. The unique key now includes `reason_code`,
 so an attack block and a lifetime ban of one device are separate rows and neither overwrites the other. Nothing writes `ATTACK_BLOCK` yet — the watchdog caller
 is the next change. The migration adds a column and swaps the unique index; an older auth image ignores the column and the reason value.
+
+## Plan affordability overrides (2026-12-30)
+
+`plans.affordability_show` and `plans.affordability_hide` (`TEXT[]`, default empty, additive): a cost class name or
+`PROVIDER/bare-model` an administrator forces to show or hide (ADR-350).

@@ -235,6 +235,7 @@ export const queryKeys = {
     all: ['adminPlans'] as const,
     lists: () => [...queryKeys.adminPlans.all, 'list'] as const,
     priceNotice: () => [...queryKeys.adminPlans.all, 'price-notice'] as const,
+    affordability: (rule: string) => [...queryKeys.adminPlans.all, 'affordability', rule] as const,
     detail: (id: string) => [...queryKeys.adminPlans.all, 'detail', id] as const,
     users: (id: string) => [...queryKeys.adminPlans.all, 'users', id] as const,
     prices: (id: string) => [...queryKeys.adminPlans.all, 'prices', id] as const,

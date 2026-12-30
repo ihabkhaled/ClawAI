@@ -263,8 +263,11 @@ describe('describeResearchWarning', () => {
     );
     const codes = [...source.matchAll(/= '([A-Z_]+)'/gu)].map((match) => match[1] ?? '');
     expect(codes.length).toBeGreaterThan(30);
+    // Raised and caught inside a Deep research job; it never reaches a client.
     const unmapped = codes.filter(
-      (code) => describeResearchWarning(code, t).text === RESEARCH_GENERIC_WARNING_KEY,
+      (code) =>
+        code !== 'JOB_MONEY_REFUSED' &&
+        describeResearchWarning(code, t).text === RESEARCH_GENERIC_WARNING_KEY,
     );
     expect(unmapped).toEqual([]);
   });

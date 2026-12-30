@@ -21,3 +21,11 @@ export type ResolvedCostClass = {
   // A yes/no, never the rate, so the rate card stays private (rule 37).
   aboveFreeCap?: boolean;
 };
+
+export type ModelTokenPrice = {
+  provider: string;
+  model: string;
+  costClass: string;
+  inputPerMillionMicroUsd: number;
+  outputPerMillionMicroUsd: number;
+};

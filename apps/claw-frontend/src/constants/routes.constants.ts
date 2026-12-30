@@ -141,6 +141,7 @@ export const ROUTES = {
   ADMIN_PAYMENT_GATEWAYS: '/admin/payment-gateways',
   ADMIN_CREDIT: '/admin/credit',
   ADMIN_PLANS: '/admin/plans',
+  ADMIN_PLAN_AFFORDABILITY: '/admin/plans/model-affordability',
   ADMIN_PLAN_NEW: '/admin/plans/new',
   ADMIN_PLAN_EDIT: (id: string) => `/admin/plans/${id}/edit` as const,
   ADMIN_PLAN_MODEL_ACCESS: (id: string) => `/admin/plans/${id}/model-access` as const,

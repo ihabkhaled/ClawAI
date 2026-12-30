@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityZh } from './plan-affordability/zh';
 import { platformModelsZh } from './platform-models/zh';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const zh: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.zh,
   featureAccess: featureAccessZh,
   deepResearchPlan: deepResearchPlanZh,
+  planAffordability: planAffordabilityZh,
   platformModels: platformModelsZh,
   workspace: {
     ai_action: {
@@ -5993,7 +5995,7 @@ export const zh: TranslationDictionary = {
       paygCreditNone: '无连接器额度',
       sectionTitle: '适合您的计划',
       sectionSubtitle:
-        'Free 套餐包含 Free、Cheap 和 Standard 类别。所有付费套餐还包含 Premium 和 Ultra。每张套餐卡都会列出可用类别。',
+        'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每张套餐卡都会列出其模型类别。',
       monthly: '每月',
       yearly: '每年',
       perMonth: '/月',
@@ -6038,7 +6040,7 @@ export const zh: TranslationDictionary = {
       teamHighlight3: '15 个工作区连接',
       scaleName: '规模',
       scaleTagline: '适用于繁重、持续的工作负载。',
-      scaleHighlight1: '所有具有最高吞吐量的型号',
+      scaleHighlight1: '最高吞吐量',
       scaleHighlight2: '50 个工作区连接和 1,000 个上下文包',
       scaleHighlight3: '每天 1,000 条聊天和 10,000 条消息',
       unlimitedName: '无限',
@@ -6139,7 +6141,8 @@ export const zh: TranslationDictionary = {
       },
       pricing: {
         title: '计划和定价',
-        intro: '每个付费计划都可以解锁每个模型。唯一的区别是您每天和每月可以使用多少。',
+        intro:
+          '付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每日和每月用量也有所不同。',
         toggleLabel: '计费周期',
         toggleMonthly: '每月',
         toggleYearly: '每年',
@@ -6556,7 +6559,7 @@ export const zh: TranslationDictionary = {
           '只需一个电子邮件地址和密码即可。无需创建提供商帐户，无需粘贴 API 密钥，也无需安装任何内容 — ClawAI 代表您保存提供商关系。',
         plansHeading: '计划',
         plansBody:
-          '七个级别，从免费到无限制。每个付费计划都适用于每个型号；变化的是您可以使用多少以及解锁了哪些多模型模式。',
+          'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。额度和多模型模式因套餐而异。',
         bullet1: '免费。每日少量津贴和入门级模型。',
         bullet2:
           '入门版、Plus 和专业版。津贴不断增加，随着您的升级，高级型号和更大的比较和判断配额。',
@@ -6580,7 +6583,7 @@ export const zh: TranslationDictionary = {
         grokStrength: '快速对话回答并了解最近发生的事件。',
         bedrockStrength: 'AWS 为团队托管的模型已经在 Amazon 上标准化。',
         outro:
-          '计划可以覆盖哪些型号取决于级别：免费的入门型号，包括专业版以上的最大前沿型号。当提供商发布新模型时，就会添加新模型。',
+          'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。提供商发布新模型后会陆续添加。',
       },
       routing: {
         title: 'ClawAI 如何决定哪个模型回答',
@@ -7035,7 +7038,7 @@ export const zh: TranslationDictionary = {
         description: '各层级的成本是多少，以及计费方式如何。',
         plansQ: '有哪些计划可供选择？',
         plansA:
-          '七个计划：免费、入门版、Plus、专业版、团队版、规模版和无限版。每个付费计划都适用于每个模型 - 不同的是您的津贴、您的每日消息限制以及您获得的比较、判断和研究运行次数。',
+          'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每日和每月用量也有所不同。',
         paymentQ: '我该如何付款？',
         paymentA:
           '通过卡、按月或按年。选择更长的付费期限（三个月、六个月或十二个月），每月费用更低；节省的金额会显示在每个计划上。',
@@ -7057,7 +7060,7 @@ export const zh: TranslationDictionary = {
         description: '您可以获得哪些型号，以及如何选择型号。',
         availableModelsQ: '我可以使用哪些型号？',
         availableModelsA:
-          'Claude 作品 5、十四行诗 5 和寓言 5；GPT-5和GPT-5迷你；Gemini 3 Pro 和闪存；Kimi K2；GLM-5.1；Qwen3；DeepSeek V3.2；Grok 4；以及 Amazon Bedrock 上托管的模型。Free 计划可使用 Free、Cheap 和 Standard 类模型。所有付费计划也包含 Premium 和 Ultra 类模型；每张计划卡都会列出可用模型。',
+          'Claude 作品 5、十四行诗 5 和寓言 5；GPT-5和GPT-5迷你；Gemini 3 Pro 和闪存；Kimi K2；GLM-5.1；Qwen3；DeepSeek V3.2；Grok 4；以及 Amazon Bedrock 上托管的模型。Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每张套餐卡都会列出其模型类别。',
         autoRoutingQ: '自动路由实际上有什么作用？',
         autoRoutingA:
           '它将每条消息进行分类——代码、推理、分析、创意写作、图像、日常问题——并将其发送给一个在该类别中表现出色且目前健康的模型。然后答案会告诉您选择了哪个模型、分类的置信度以及原因。',

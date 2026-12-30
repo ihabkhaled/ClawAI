@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityFr } from './plan-affordability/fr';
 import { platformModelsFr } from './platform-models/fr';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const fr: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.fr,
   featureAccess: featureAccessFr,
   deepResearchPlan: deepResearchPlanFr,
+  planAffordability: planAffordabilityFr,
   platformModels: platformModelsFr,
   workspace: {
     ai_action: {
@@ -6400,7 +6402,7 @@ export const fr: TranslationDictionary = {
       paygCreditNone: 'Aucun crédit connecteurs',
       sectionTitle: 'Des forfaits qui évoluent avec vous',
       sectionSubtitle:
-        'Free comprend les classes Free, Cheap et Standard. Chaque forfait payant inclut aussi Premium et Ultra. Les cartes indiquent les classes disponibles.',
+        'Free inclut les modèles Free, Cheap et Standard. Les offres payantes ajoutent les modèles Premium et Ultra dans la mesure où leur crédit mensuel de modèles les couvre, et l’offre la plus haute a tous les modèles. Chaque carte d’offre indique ses classes de modèles.',
       monthly: 'Mensuel',
       yearly: 'Annuel',
       perMonth: '/mois',
@@ -6445,7 +6447,7 @@ export const fr: TranslationDictionary = {
       teamHighlight3: "15 connexions d'espace de travail",
       scaleName: 'Scale',
       scaleTagline: 'Pour des charges de travail lourdes et soutenues.',
-      scaleHighlight1: 'Tous les modèles avec le débit le plus élevé',
+      scaleHighlight1: 'Le débit le plus élevé',
       scaleHighlight2: "50 connexions d'espace de travail et 1 000 packs de contexte",
       scaleHighlight3: '1 000 conversations et 10 000 messages par jour',
       unlimitedName: 'Unlimited',
@@ -6561,7 +6563,7 @@ export const fr: TranslationDictionary = {
       pricing: {
         title: 'Forfaits et tarifs',
         intro:
-          'Chaque forfait payant débloque tous les modèles. La seule différence est la quantité que vous pouvez utiliser chaque jour et chaque mois.',
+          'Les offres payantes ajoutent les modèles Premium et Ultra dans la mesure où leur crédit mensuel de modèles les couvre, et l’offre la plus haute a tous les modèles. L’usage quotidien et mensuel diffère aussi.',
         toggleLabel: 'Période de facturation',
         toggleMonthly: 'Mensuel',
         toggleYearly: 'Annuel',
@@ -7045,7 +7047,7 @@ export const fr: TranslationDictionary = {
           "Une adresse e-mail et un mot de passe suffisent. Il n'y a aucun compte fournisseur à créer, aucune clé API à coller et rien à installer — ClawAI gère les relations avec les fournisseurs en votre nom.",
         plansHeading: 'Les forfaits',
         plansBody:
-          "Sept niveaux, du gratuit à Unlimited. Chaque forfait payant donne accès à tous les modèles ; ce qui change, c'est la quantité que vous pouvez utiliser et quels modes multi-modèles sont débloqués.",
+          'Free inclut les modèles Free, Cheap et Standard. Les offres payantes ajoutent les modèles Premium et Ultra dans la mesure où leur crédit mensuel de modèles les couvre, et l’offre la plus haute a tous les modèles. Les quotas et les modes multi-modèles varient selon l’offre.',
         bullet1: "Free. Un petit quota quotidien et des modèles d'entrée de gamme.",
         bullet2:
           'Starter, Plus et Pro. Des quotas croissants ; tous les forfaits payants incluent les modèles Premium et Ultra.',
@@ -7075,7 +7077,7 @@ export const fr: TranslationDictionary = {
           "Réponses conversationnelles rapides avec une connaissance de l'actualité récente.",
         bedrockStrength: 'Modèles hébergés sur AWS pour les équipes déjà standardisées sur Amazon.',
         outro:
-          'Free inclut les modèles des classes Free, Cheap et Standard. Tous les forfaits payants incluent les modèles Premium et Ultra ; chaque carte de forfait indique les modèles accessibles. De nouveaux modèles sont ajoutés à mesure que les fournisseurs les publient.',
+          'Free inclut les modèles Free, Cheap et Standard. Les offres payantes ajoutent les modèles Premium et Ultra dans la mesure où leur crédit mensuel de modèles les couvre, et l’offre la plus haute a tous les modèles. Les nouveaux modèles sont ajoutés dès que les fournisseurs les publient.',
       },
       routing: {
         title: 'Comment ClawAI décide quel modèle répond',
@@ -7610,7 +7612,7 @@ export const fr: TranslationDictionary = {
         description: 'Ce que coûtent les niveaux, et comment fonctionne la facturation.',
         plansQ: 'Quels forfaits sont disponibles ?',
         plansA:
-          "Sept : Free, Starter, Plus, Pro, Team, Scale et Unlimited. Chaque forfait payant donne accès à tous les modèles — ce qui diffère, c'est votre quota, vos limites de messages quotidiennes, et le nombre d'exécutions Comparaison, Juge et Recherche dont vous disposez.",
+          'Free inclut les modèles Free, Cheap et Standard. Les offres payantes ajoutent les modèles Premium et Ultra dans la mesure où leur crédit mensuel de modèles les couvre, et l’offre la plus haute a tous les modèles. L’usage quotidien et mensuel diffère aussi.',
         paymentQ: 'Comment puis-je payer ?',
         paymentA:
           "Par carte, mensuellement ou annuellement. Payez pour une durée plus longue — trois, six ou douze mois — et vous payez moins par mois ; l'économie est indiquée sur chaque forfait.",
@@ -7632,7 +7634,7 @@ export const fr: TranslationDictionary = {
         description: "Quels modèles vous obtenez, et comment l'un d'eux est choisi.",
         availableModelsQ: 'Quels modèles puis-je utiliser ?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 et Fable 5 ; GPT-5 et GPT-5 mini ; Gemini 3 Pro et Flash ; Kimi K2 ; GLM-5.1 ; Qwen3 ; DeepSeek V3.2 ; Grok 4 ; et des modèles hébergés sur Amazon Bedrock. Free inclut les classes Free, Cheap et Standard. Tous les forfaits payants incluent aussi Premium et Ultra ; chaque carte de forfait indique les modèles accessibles.',
+          'Claude Opus 5, Sonnet 5 et Fable 5 ; GPT-5 et GPT-5 mini ; Gemini 3 Pro et Flash ; Kimi K2 ; GLM-5.1 ; Qwen3 ; DeepSeek V3.2 ; Grok 4 ; et des modèles hébergés sur Amazon Bedrock. Free inclut les modèles Free, Cheap et Standard. Les offres payantes ajoutent les modèles Premium et Ultra dans la mesure où leur crédit mensuel de modèles les couvre, et l’offre la plus haute a tous les modèles. Chaque carte d’offre indique ses classes de modèles.',
         autoRoutingQ: 'Que fait réellement le routage Auto ?',
         autoRoutingA:
           "Il classe chaque message — code, raisonnement, analyse, écriture créative, image, question du quotidien — et l'envoie à un modèle performant dans cette catégorie et actuellement en bonne santé. La réponse vous indique ensuite quel modèle a été choisi, quelle a été la confiance de la classification, et pourquoi.",

@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityFa } from './plan-affordability/fa';
 import { platformModelsFa } from './platform-models/fa';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const fa: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.fa,
   featureAccess: featureAccessFa,
   deepResearchPlan: deepResearchPlanFa,
+  planAffordability: planAffordabilityFa,
   platformModels: platformModelsFa,
   workspace: {
     ai_action: {
@@ -6260,7 +6262,7 @@ export const fa: TranslationDictionary = {
       paygCreditNone: 'بدون اعتبار رابط',
       sectionTitle: 'برنامه هایی که با شما مقیاس می شوند',
       sectionSubtitle:
-        'طرح Free شامل رده‌های Free، Cheap و Standard است. همه طرح‌های پولی Premium و Ultra را نیز دارند. رده‌های هر طرح روی کارت آن نمایش داده می‌شود.',
+        'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. کارت هر طرح کلاس‌های مدل آن را نشان می‌دهد.',
       monthly: 'ماهانه',
       yearly: 'سالانه',
       perMonth: '/ماه',
@@ -6305,7 +6307,7 @@ export const fa: TranslationDictionary = {
       teamHighlight3: '15 اتصال فضای کاری',
       scaleName: 'مقیاس',
       scaleTagline: 'برای بارهای سنگین و پایدار.',
-      scaleHighlight1: 'همه مدل ها با بالاترین توان عملیاتی',
+      scaleHighlight1: 'بالاترین توان عملیاتی',
       scaleHighlight2: '50 اتصال فضای کاری و 1000 بسته زمینه',
       scaleHighlight3: '1000 چت و 10000 پیام در روز',
       unlimitedName: 'نامحدود',
@@ -6416,7 +6418,7 @@ export const fa: TranslationDictionary = {
       pricing: {
         title: 'طرح ها و قیمت گذاری',
         intro:
-          'هر طرح پولی قفل هر مدل را باز می کند.تنها تفاوت این است که چقدر می توانید در هر روز و هر ماه استفاده کنید.',
+          'طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. میزان استفادهٔ روزانه و ماهانه هم متفاوت است.',
         toggleLabel: 'دوره صورتحساب',
         toggleMonthly: 'ماهانه',
         toggleYearly: 'سالانه',
@@ -6887,7 +6889,7 @@ export const fa: TranslationDictionary = {
           'یک آدرس ایمیل و یک رمز عبور تمام چیزی است که لازم است.هیچ حساب ارائه دهنده ای برای ایجاد، هیچ کلید API برای چسباندن و هیچ چیز برای نصب وجود ندارد - ClawAI روابط ارائه دهنده را از طرف شما نگه می دارد.',
         plansHeading: 'طرح ها',
         plansBody:
-          'هفت طبقه، از رایگان تا نامحدود. هر طرح پولی به هر مدلی دسترسی دارد. آنچه تغییر می‌کند این است که چقدر می‌توانید استفاده کنید و کدام حالت‌های چندمدلی باز هستند.',
+          'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. سهمیه‌ها و حالت‌های چندمدلی بسته به طرح فرق می‌کند.',
         bullet1: 'رایگان. کمک هزینه روزانه کوچک و مدل‌های سطح ورودی.',
         bullet2:
           'Starter، Plus و Pro. کمک هزینه‌های فزاینده، با مدل‌های ممتاز و سهمیه‌های بزرگ‌تر مقایسه و قضاوت هرچه بالاتر بروید.',
@@ -6912,7 +6914,7 @@ export const fa: TranslationDictionary = {
         grokStrength: 'پاسخ های مکالمه سریع با آگاهی از رویدادهای اخیر.',
         bedrockStrength: 'مدل‌های میزبان AWS برای تیم‌هایی که قبلاً در آمازون استاندارد شده‌اند.',
         outro:
-          'طرح Free شامل کلاس‌های Free، Cheap و Standard است. همه طرح‌های پولی Premium و Ultra را نیز شامل می‌شوند؛ مدل‌های در دسترس در کارت هر طرح نمایش داده می‌شوند. با انتشار ارائه‌دهندگان، مدل‌های جدید اضافه می‌شوند.',
+          'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. مدل‌های جدید با انتشار توسط ارائه‌دهندگان اضافه می‌شوند.',
       },
       routing: {
         title: 'چگونه ClawAI تصمیم می گیرد که کدام مدل پاسخ دهد',
@@ -7433,7 +7435,7 @@ export const fa: TranslationDictionary = {
         description: 'هزینه ردیف ها چقدر است و صورتحساب چگونه کار می کند.',
         plansQ: 'چه طرح هایی در دسترس است؟',
         plansA:
-          'هفت: رایگان، Starter، Plus، Pro، Team، Scale و نامحدود. هر طرح پولی به هر مدلی می‌رسد - چیزی که متفاوت است میزان کمک هزینه شما، محدودیت‌های پیام روزانه‌تان، و تعداد دفعات مقایسه، قضاوت و تحقیق است.',
+          'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. میزان استفادهٔ روزانه و ماهانه هم متفاوت است.',
         paymentQ: 'چگونه پرداخت کنم؟',
         paymentA:
           'با کارت، ماهانه یا سالانه. برای مدت طولانی‌تر — سه، شش یا دوازده ماه — پرداخت کنید تا در هر ماه کمتر بپردازید؛ صرفه‌جویی روی هر طرح نشان داده می‌شود.',
@@ -7455,7 +7457,7 @@ export const fa: TranslationDictionary = {
         description: 'کدام مدل ها را دریافت می کنید، و چگونه یکی انتخاب می شود.',
         availableModelsQ: 'از کدام مدل ها می توانم استفاده کنم؟',
         availableModelsA:
-          'Claude Opus 5، Sonnet 5 و Fable 5;GPT-5 و GPT-5 مینی؛Gemini 3 Pro و Flash;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;و مدل های میزبانی شده در Amazon Bedrock.طرح Free شامل کلاس‌های Free، Cheap و Standard است. همه طرح‌های پولی Premium و Ultra را نیز دارند؛ مدل‌های در دسترس در کارت هر طرح نمایش داده می‌شوند.',
+          'Claude Opus 5، Sonnet 5 و Fable 5;GPT-5 و GPT-5 مینی؛Gemini 3 Pro و Flash;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;و مدل های میزبانی شده در Amazon Bedrock. طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. کارت هر طرح کلاس‌های مدل آن را نشان می‌دهد.',
         autoRoutingQ: 'مسیریابی خودکار در واقع چه کاری انجام می دهد؟',
         autoRoutingA:
           'هر پیام را طبقه بندی می کند - کد، استدلال، تجزیه و تحلیل، نوشتن خلاقانه، تصویر، سؤال روزمره - و آن را به مدلی می فرستد که در آن کلاس قوی و در حال حاضر سالم است.سپس پاسخ به شما می گوید که کدام مدل انتخاب شده است، طبقه بندی چقدر مطمئن بوده و چرا.',

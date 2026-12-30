@@ -3,6 +3,7 @@ import { AGENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/age
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
 import { AUTH_DEEP_RESEARCH_RETENTION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-deep-research-retention';
 import { AUTH_FILE_QUOTA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-file-quota';
+import { AUTH_MODEL_AFFORDABILITY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-model-affordability';
 import { AUTH_PRICE_NOTICE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-price-notice';
 import { AUTH_PRICING_STAGE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-pricing-stage';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
@@ -88,6 +89,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...AUTH_FILE_QUOTA_SETTING_TEXT,
   ...AUTH_PRICE_NOTICE_SETTING_TEXT,
   ...AUTH_PRICING_STAGE_SETTING_TEXT,
+  ...AUTH_MODEL_AFFORDABILITY_SETTING_TEXT,
   ...CONVERT_WORKER_SETTING_TEXT,
   ...CONVERT_VIDEO_SETTING_TEXT,
   ...CONVERT_COMPOSE_SETTING_TEXT,

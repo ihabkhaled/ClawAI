@@ -768,3 +768,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-deep-research-removal-fences](2026-12-30-deep-research-removal-fences.md)                                                   | PARTIAL |
 | [2026-12-30-deep-research-burst-and-seed-fixes](2026-12-30-deep-research-burst-and-seed-fixes.md)                                       | PARTIAL |
 | [2026-12-30-deep-research-no-fee-or-cost-cap](2026-12-30-deep-research-no-fee-or-cost-cap.md)                                           | PARTIAL |
+| [2026-12-30-plan-model-affordability](2026-12-30-plan-model-affordability.md)                                                           | PARTIAL |

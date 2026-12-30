@@ -29,12 +29,13 @@ export function applyPlanModelGate(
   unrestricted = false,
   allowedCostClasses?: string[],
   costClassOf?: (provider: string, model: string) => string | undefined,
+  deniedModels: readonly string[] = [],
 ): PlanModelGateResult {
-  if (unrestricted) {
+  if (unrestricted && deniedModels.length === 0) {
     return { decision, outcome: 'unrestricted', excludedCandidates: 0 };
   }
   const totalCandidates = 1 + (decision.fallbackChain ?? []).length;
-  if (allowedModels.length === 0 && allowedCostClasses === undefined) {
+  if (!unrestricted && allowedModels.length === 0 && allowedCostClasses === undefined) {
     // A restricted plan with nothing on its list authorizes nothing.
     return { decision, outcome: 'unsatisfiable', excludedCandidates: totalCandidates };
   }
@@ -42,7 +43,17 @@ export function applyPlanModelGate(
   // are one model, and a `local-ollama` pick is the catalog's `OLLAMA` row.
   const allowed = new Set(allowedModels.map(planEntryMatchKey));
   const classes = new Set(allowedCostClasses ?? []);
+  const denied = new Set(deniedModels);
   const isAllowed = (provider: string, model: string): boolean => {
+    if (
+      denied.has(modelMatchKey(provider, model)) ||
+      denied.has(catalogMatchKey({ provider, model }))
+    ) {
+      return false;
+    }
+    if (unrestricted) {
+      return true;
+    }
     if (allowedCostClasses !== undefined) {
       const costClass = costClassOf?.(provider, model);
       return costClass !== undefined && classes.has(costClass);
@@ -114,8 +125,10 @@ export function mustHonourPlan(
   decision: RoutingDecisionResult,
   modelAccessMode: string | undefined,
   allowedModels: readonly string[],
+  deniedModels: readonly string[] = [],
 ): boolean {
   if (decision.routingMode === RoutingMode.MANUAL_MODEL) return false;
+  if (deniedModels.length > 0) return true;
   return modelAccessMode === undefined
     ? allowedModels.length > 0
     : !isUnrestrictedPlanMode(modelAccessMode);

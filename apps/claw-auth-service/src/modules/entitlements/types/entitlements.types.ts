@@ -55,6 +55,8 @@ export type UserEntitlements = {
   // allow-list or deny-all policy.
   modelAccessMode: PlanModelAccessMode;
   allowedCostClasses: ModelCostClass[];
+  // `PROVIDER/bare-model` keys the plan's model credit cannot afford (ADR-350). Empty while the rule is off.
+  hiddenModels: string[];
   // PAYG metering is on and the wallet has spendable credit (ADR-139). Lets a
   // plan-locked media feature through; the PAYG reservation still gates spend.
   hasPaygCredit: boolean;

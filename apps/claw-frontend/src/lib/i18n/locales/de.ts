@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityDe } from './plan-affordability/de';
 import { platformModelsDe } from './platform-models/de';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const de: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.de,
   featureAccess: featureAccessDe,
   deepResearchPlan: deepResearchPlanDe,
+  planAffordability: planAffordabilityDe,
   platformModels: platformModelsDe,
   workspace: {
     ai_action: {
@@ -6403,7 +6405,7 @@ export const de: TranslationDictionary = {
       paygCreditNone: 'Kein Connector-Guthaben',
       sectionTitle: 'Tarife, die mit Ihnen wachsen',
       sectionSubtitle:
-        'Free umfasst die Klassen Free, Cheap und Standard. Jeder kostenpflichtige Tarif enthält zusätzlich Premium und Ultra. Die Tarifkarten zeigen die verfügbaren Klassen.',
+        'Free umfasst die Modelle der Klassen Free, Cheap und Standard. Bezahltarife ergänzen Premium- und Ultra-Modelle, soweit ihr monatliches Modellguthaben dafür reicht, und der höchste Tarif hat alle Modelle. Jede Tarifkarte nennt ihre Modellklassen.',
       monthly: 'Monatlich',
       yearly: 'Jährlich',
       perMonth: '/Monat',
@@ -6448,7 +6450,7 @@ export const de: TranslationDictionary = {
       teamHighlight3: '15 Workspace-Verbindungen',
       scaleName: 'Scale',
       scaleTagline: 'Für intensive, dauerhafte Auslastung.',
-      scaleHighlight1: 'Alle Modelle mit dem höchsten Durchsatz',
+      scaleHighlight1: 'Der höchste Durchsatz',
       scaleHighlight2: '50 Workspace-Verbindungen und 1.000 Kontextpakete',
       scaleHighlight3: '1.000 Unterhaltungen und 10.000 Nachrichten pro Tag',
       unlimitedName: 'Unlimited',
@@ -6564,7 +6566,7 @@ export const de: TranslationDictionary = {
       pricing: {
         title: 'Tarife und Preise',
         intro:
-          'Jeder kostenpflichtige Tarif schaltet jedes Modell frei. Der einzige Unterschied ist, wie viel Sie pro Tag und pro Monat nutzen können.',
+          'Bezahltarife ergänzen Premium- und Ultra-Modelle, soweit ihr monatliches Modellguthaben dafür reicht, und der höchste Tarif hat alle Modelle. Auch die tägliche und monatliche Nutzung unterscheidet sich.',
         toggleLabel: 'Abrechnungszeitraum',
         toggleMonthly: 'Monatlich',
         toggleYearly: 'Jährlich',
@@ -7047,7 +7049,7 @@ export const de: TranslationDictionary = {
           'Eine E-Mail-Adresse und ein Passwort reichen aus. Es gibt kein Anbieterkonto zu erstellen, keinen API-Schlüssel einzufügen und nichts zu installieren – ClawAI pflegt die Anbieterbeziehungen in Ihrem Namen.',
         plansHeading: 'Die Tarife',
         plansBody:
-          'Sieben Stufen, von kostenlos bis Unlimited. Jeder kostenpflichtige Tarif erreicht jedes Modell; was sich ändert, ist, wie viel Sie nutzen können und welche Mehrmodell-Modi freigeschaltet sind.',
+          'Free umfasst die Modelle der Klassen Free, Cheap und Standard. Bezahltarife ergänzen Premium- und Ultra-Modelle, soweit ihr monatliches Modellguthaben dafür reicht, und der höchste Tarif hat alle Modelle. Kontingente und Mehrmodell-Modi unterscheiden sich je nach Tarif.',
         bullet1: 'Free. Ein kleines tägliches Kontingent und Modelle der Einstiegsstufe.',
         bullet2:
           'Starter, Plus und Pro. Steigende Kontingente; alle kostenpflichtigen Tarife enthalten Premium- und Ultra-Modelle.',
@@ -7078,7 +7080,7 @@ export const de: TranslationDictionary = {
         bedrockStrength:
           'Auf AWS gehostete Modelle für Teams, die bereits auf Amazon standardisiert sind.',
         outro:
-          'Free umfasst die Klassen Free, Cheap und Standard. Jeder kostenpflichtige Tarif umfasst Premium und Ultra; die Modellzugriffe stehen auf jeder Tarifkarte. Neue Modelle werden hinzugefügt, sobald Anbieter sie veröffentlichen.',
+          'Free umfasst die Modelle der Klassen Free, Cheap und Standard. Bezahltarife ergänzen Premium- und Ultra-Modelle, soweit ihr monatliches Modellguthaben dafür reicht, und der höchste Tarif hat alle Modelle. Neue Modelle kommen hinzu, sobald Anbieter sie veröffentlichen.',
       },
       routing: {
         title: 'Wie ClawAI entscheidet, welches Modell antwortet',
@@ -7614,7 +7616,7 @@ export const de: TranslationDictionary = {
         description: 'Was die Stufen kosten und wie die Abrechnung funktioniert.',
         plansQ: 'Welche Tarife gibt es?',
         plansA:
-          'Sieben: Free, Starter, Plus, Pro, Team, Scale und Unlimited. Jeder kostenpflichtige Tarif erreicht jedes Modell – der Unterschied liegt in Ihrem Kontingent, Ihren täglichen Nachrichtenlimits und wie viele Vergleichs-, Judge- und Recherche-Läufe Sie erhalten.',
+          'Free umfasst die Modelle der Klassen Free, Cheap und Standard. Bezahltarife ergänzen Premium- und Ultra-Modelle, soweit ihr monatliches Modellguthaben dafür reicht, und der höchste Tarif hat alle Modelle. Auch die tägliche und monatliche Nutzung unterscheidet sich.',
         paymentQ: 'Wie bezahle ich?',
         paymentA:
           'Per Karte, monatlich oder jährlich. Zahlen Sie für eine längere Laufzeit – drei, sechs oder zwölf Monate –, zahlen Sie pro Monat weniger; die Ersparnis wird bei jedem Tarif angezeigt.',
@@ -7636,7 +7638,7 @@ export const de: TranslationDictionary = {
         description: 'Welche Modelle Sie erhalten und wie eines ausgewählt wird.',
         availableModelsQ: 'Welche Modelle kann ich nutzen?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 und Fable 5; GPT-5 und GPT-5 mini; Gemini 3 Pro und Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; sowie Modelle, die auf Amazon Bedrock gehostet werden. Free umfasst die Klassen Free, Cheap und Standard. Jeder kostenpflichtige Tarif umfasst außerdem Premium und Ultra; die Modellzugriffe stehen auf jeder Tarifkarte.',
+          'Claude Opus 5, Sonnet 5 und Fable 5; GPT-5 und GPT-5 mini; Gemini 3 Pro und Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; sowie Modelle, die auf Amazon Bedrock gehostet werden. Free umfasst die Modelle der Klassen Free, Cheap und Standard. Bezahltarife ergänzen Premium- und Ultra-Modelle, soweit ihr monatliches Modellguthaben dafür reicht, und der höchste Tarif hat alle Modelle. Jede Tarifkarte nennt ihre Modellklassen.',
         autoRoutingQ: 'Was macht Auto-Routing eigentlich?',
         autoRoutingA:
           'Es klassifiziert jede Nachricht – Code, Schlussfolgern, Analyse, kreatives Schreiben, Bild, Alltagsfrage – und sendet sie an ein Modell, das in dieser Kategorie stark und gerade verfügbar ist. Die Antwort verrät Ihnen dann, welches Modell gewählt wurde, wie sicher die Klassifizierung war und warum.',

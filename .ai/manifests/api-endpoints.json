@@ -862,6 +862,16 @@
       },
       {
         "method": "GET",
+        "route": "/admin/plan-model-affordability",
+        "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/admin/plan-model-affordability/:planId/overrides",
+        "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/plans",
         "source": "apps/claw-auth-service/src/modules/plans/controllers/plans.controller.ts"
       },
@@ -5254,6 +5264,11 @@
       },
       {
         "method": "GET",
+        "route": "/internal/router-models/costs/token-prices",
+        "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/internal/router-models/visibility",
         "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-visibility-internal.controller.ts"
       },
@@ -6573,5 +6588,5 @@
     ]
   },
   "generated": true,
-  "total": 1305
+  "total": 1308
 }

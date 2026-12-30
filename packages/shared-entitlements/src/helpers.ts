@@ -27,6 +27,28 @@ export function hasPlanFeature(ent: UserEntitlements, feature: PlanFeature): boo
       );
 }
 
+/**
+ * One spelling per (provider, model): `PROVIDER/bare-model`. The same rule as `modelMatchKey` in
+ * @claw/shared-utilities, repeated here so this package keeps its two dependencies.
+ */
+export function planModelKey(provider: string, model: string): string {
+  const bare = model
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//u, '')
+    .replace(/:cloud$/u, '');
+  return `${provider.trim().toUpperCase()}/${bare}`;
+}
+
+/** The plan's monthly model credit is too small for this model (ADR-350). Never true for an admin. */
+export function isModelHiddenByPlan(
+  ent: UserEntitlements,
+  provider: string,
+  model: string,
+): boolean {
+  return !ent.isAdmin && (ent.hiddenModels?.includes(planModelKey(provider, model)) ?? false);
+}
+
 // Is the given provider/model allowed for a usage type? ADMIN bypasses.
 export function isModelAllowedForUsage(
   ent: UserEntitlements,
@@ -37,6 +59,9 @@ export function isModelAllowedForUsage(
 ): boolean {
   if (ent.isAdmin) {
     return true;
+  }
+  if (isModelHiddenByPlan(ent, provider, model)) {
+    return false;
   }
   if (
     ent.modelAccessMode === PlanModelAccessMode.ALLOW_ALL ||

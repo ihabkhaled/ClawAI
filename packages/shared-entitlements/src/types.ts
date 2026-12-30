@@ -131,6 +131,8 @@ export type UserEntitlements = {
   } | null;
   modelAccessMode?: PlanModelAccessMode;
   allowedCostClasses?: ModelCostClass[];
+  // `PROVIDER/bare-model` keys the plan cannot afford (ADR-350). Absent or empty = none hidden.
+  hiddenModels?: string[];
   // Optional during rolling deploys. ALLOW_COST_CLASSES fails closed when absent.
   // True when PAYG metering is on and the wallet has spendable credit (ADR-139).
   // Optional: an older auth-service omits it, which reads as false (fail closed).

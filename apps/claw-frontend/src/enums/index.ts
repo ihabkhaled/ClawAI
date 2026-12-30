@@ -229,3 +229,4 @@ export { SessionState } from './session-state.enum';
 export { SessionTerminationReason } from './session-termination-reason.enum';
 export { SessionGlobalAction } from './session-global-action.enum';
 export { SessionGlobalStep } from './session-global-step.enum';
+export { AffordabilityOverrideMode } from './affordability-override-mode.enum';

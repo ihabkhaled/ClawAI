@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityHi } from './plan-affordability/hi';
 import { platformModelsHi } from './platform-models/hi';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const hi: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.hi,
   featureAccess: featureAccessHi,
   deepResearchPlan: deepResearchPlanHi,
+  planAffordability: planAffordabilityHi,
   platformModels: platformModelsHi,
   workspace: {
     ai_action: {
@@ -6133,7 +6135,7 @@ export const hi: TranslationDictionary = {
       paygCreditNone: 'कोई कनेक्टर क्रेडिट नहीं',
       sectionTitle: 'आपके साथ बढ़ने वाले प्लान',
       sectionSubtitle:
-        'Free में Free, Cheap और Standard श्रेणियाँ शामिल हैं। हर सशुल्क प्लान में Premium और Ultra भी शामिल हैं। हर प्लान कार्ड उपलब्ध श्रेणियाँ दिखाता है।',
+        'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। हर प्लान कार्ड अपनी मॉडल क्लास बताता है।',
       monthly: 'मासिक',
       yearly: 'वार्षिक',
       perMonth: '/माह',
@@ -6178,7 +6180,7 @@ export const hi: TranslationDictionary = {
       teamHighlight3: '15 वर्कस्पेस कनेक्शन',
       scaleName: 'Scale',
       scaleTagline: 'भारी, निरंतर वर्कलोड के लिए।',
-      scaleHighlight1: 'सबसे उच्च थ्रूपुट के साथ सभी मॉडल',
+      scaleHighlight1: 'सबसे अधिक थ्रूपुट',
       scaleHighlight2: '50 वर्कस्पेस कनेक्शन और 1,000 कॉन्टेक्स्ट पैक',
       scaleHighlight3: 'प्रतिदिन 1,000 चैट और 10,000 संदेश',
       unlimitedName: 'Unlimited',
@@ -6285,7 +6287,7 @@ export const hi: TranslationDictionary = {
       pricing: {
         title: 'प्लान और मूल्य निर्धारण',
         intro:
-          'हर पेड प्लान हर मॉडल अनलॉक करता है। फ़र्क सिर्फ़ इतना है कि आप हर दिन और हर महीने कितना इस्तेमाल कर सकते हैं।',
+          'पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। रोज़ और महीने का उपयोग भी अलग होता है।',
         toggleLabel: 'बिलिंग अवधि',
         toggleMonthly: 'मासिक',
         toggleYearly: 'वार्षिक',
@@ -6742,7 +6744,7 @@ export const hi: TranslationDictionary = {
           'बस एक ईमेल पता और एक पासवर्ड चाहिए। कोई प्रोवाइडर खाता नहीं बनाना, कोई एपीआई की पेस्ट नहीं करनी और कुछ इंस्टॉल नहीं करना — ClawAI आपकी ओर से प्रोवाइडर संबंध खुद संभालता है।',
         plansHeading: 'प्लान',
         plansBody:
-          'सात श्रेणियाँ, निःशुल्क से लेकर Unlimited तक। हर पेड प्लान हर मॉडल तक पहुँचता है; जो बदलता है वह है आप कितना इस्तेमाल कर सकते हैं और कौन-से मल्टी-मॉडल मोड अनलॉक होते हैं।',
+          'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। कोटा और मल्टी-मॉडल मोड प्लान के अनुसार बदलते हैं।',
         bullet1: 'Free। एक छोटी दैनिक टोकन सीमा और एंट्री-स्तरीय मॉडल।',
         bullet2:
           'Starter, Plus और Pro। बढ़ती टोकन सीमाएँ, ऊपर जाने पर प्रीमियम मॉडल और बड़े Compare व Judge कोटा के साथ।',
@@ -6767,7 +6769,7 @@ export const hi: TranslationDictionary = {
         grokStrength: 'हाल की घटनाओं की जानकारी के साथ तेज़ बातचीत-शैली के उत्तर।',
         bedrockStrength: 'उन टीमों के लिए AWS-होस्टेड मॉडल जो पहले से Amazon पर मानकीकृत हैं।',
         outro:
-          'कोई प्लान किन मॉडलों तक पहुँच सकता है यह श्रेणी पर निर्भर करता है: Free पर एंट्री मॉडल, Pro और उससे ऊपर सबसे बड़े अग्रणी मॉडल सहित सब कुछ। प्रोवाइडरों के रिलीज़ करते ही नए मॉडल जोड़ दिए जाते हैं।',
+          'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। प्रोवाइडर के जारी करते ही नए मॉडल जोड़े जाते हैं।',
       },
       routing: {
         title: 'ClawAI कैसे तय करता है कि कौन-सा मॉडल जवाब दे',
@@ -7277,7 +7279,7 @@ export const hi: TranslationDictionary = {
         description: 'श्रेणियों की कीमत क्या है, और बिलिंग कैसे काम करती है।',
         plansQ: 'कौन-से प्लान उपलब्ध हैं?',
         plansA:
-          'सात: Free, Starter, Plus, Pro, Team, Scale और Unlimited। हर पेड प्लान हर मॉडल तक पहुँचता है — जो अलग होता है वह है आपकी टोकन सीमा, आपकी दैनिक संदेश सीमाएँ, और आपको कितने Compare, Judge व Research रन मिलते हैं।',
+          'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। रोज़ और महीने का उपयोग भी अलग होता है।',
         paymentQ: 'मैं भुगतान कैसे करूँ?',
         paymentA:
           'कार्ड से, मासिक या वार्षिक। लंबी अवधि — तीन, छह या बारह महीने — के लिए भुगतान करें तो प्रति माह आप कम देते हैं; बचत हर प्लान पर दिखाई जाती है।',
@@ -7299,7 +7301,7 @@ export const hi: TranslationDictionary = {
         description: 'आपको कौन-से मॉडल मिलते हैं, और एक कैसे चुना जाता है।',
         availableModelsQ: 'मैं कौन-से मॉडल इस्तेमाल कर सकता हूँ?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 और Fable 5; GPT-5 और GPT-5 mini; Gemini 3 Pro और Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; और Amazon Bedrock पर होस्ट किए गए मॉडल। Free में Free, Cheap और Standard क्लास शामिल हैं। हर पेड प्लान में Premium और Ultra भी शामिल हैं; हर प्लान कार्ड उपलब्ध मॉडल दिखाता है।',
+          'Claude Opus 5, Sonnet 5 और Fable 5; GPT-5 और GPT-5 mini; Gemini 3 Pro और Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; और Amazon Bedrock पर होस्ट किए गए मॉडल। Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। हर प्लान कार्ड अपनी मॉडल क्लास बताता है।',
         autoRoutingQ: 'Auto राउटिंग असल में क्या करती है?',
         autoRoutingA:
           'यह हर संदेश को वर्गीकृत करती है — कोड, तर्क, विश्लेषण, रचनात्मक लेखन, इमेज, रोज़मर्रा का सवाल — और उसे उस श्रेणी में मज़बूत और अभी स्वस्थ मॉडल के पास भेजती है। फिर उत्तर आपको बताता है कि कौन-सा मॉडल चुना गया, वर्गीकरण कितना भरोसेमंद था, और क्यों।',

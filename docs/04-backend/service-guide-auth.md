@@ -2021,3 +2021,10 @@ mark can catch an innocent device alongside the abuser.
 
 A release of an ACTIVE `WALLET` admission gives the money back like a `PAID` one (2026-12-30). Admit writes `WALLET`
 only for a job of a price rule above 1, and no image runs such a rule yet.
+
+## Plan model affordability (2026-12-30)
+
+[ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), off by default. `GET /api/v1/admin/plan-model-affordability?tokens&inputShareBps&periodDays` previews every live
+plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hide}` saves the overrides. Both need
+`ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`). Prices come from
+routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.

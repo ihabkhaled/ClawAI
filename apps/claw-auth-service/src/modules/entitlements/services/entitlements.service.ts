@@ -1,11 +1,13 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { UserRole } from '@claw/shared-types';
+import { modelMatchKey } from '@claw/shared-utilities';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { CreditFallbackMode, PlanModelAccessMode } from '../../../generated/prisma';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { RolesService } from '../../roles/services/roles.service';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
+import { PlanAffordabilityService } from '../../plans/services/plan-affordability.service';
 import { type ActiveTrialState, type PlanWithAccess } from '../../plans/types/plans.types';
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
 import { boughtCreditMicroUsd } from '../../credit/utilities/bought-credit.utility';
@@ -44,6 +46,7 @@ export class EntitlementsService {
     private readonly creditWallets: CreditWalletService,
     private readonly settings: SystemSettingService,
     private readonly tunables: CachedSettingsReader,
+    private readonly affordability: PlanAffordabilityService,
   ) {}
 
   // Aggregates role permissions + plan + model access + quota for a user.
@@ -75,6 +78,7 @@ export class EntitlementsService {
       allowedCostClasses: isAdmin
         ? []
         : ((plan?.allowedCostClasses ?? []) as UserEntitlements['allowedCostClasses']),
+      hiddenModels: await this.hiddenModelKeys(plan),
       hasPaygCredit: wallet.hasPaygCredit,
       paygWallet: wallet.paygWallet,
       creditFallbackMode: user.creditFallbackMode ?? CreditFallbackMode.FALLBACK,
@@ -92,6 +96,12 @@ export class EntitlementsService {
       allowedProviders: [...new Set(modelAccess.map((m) => m.provider))],
       quota,
     };
+  }
+
+  /** Models the plan's model credit cannot afford (ADR-350). An administrator has no plan here. */
+  private async hiddenModelKeys(plan: PlanWithAccess | null): Promise<string[]> {
+    const hidden = plan === null ? [] : await this.affordability.hiddenFor(plan);
+    return hidden.map((entry) => modelMatchKey(entry.provider, entry.model));
   }
 
   private async resolveQuota(

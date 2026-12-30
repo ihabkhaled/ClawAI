@@ -154,3 +154,10 @@ coding agent, not by the web app.
 
 `registry-setting-text/research-admission.ts` carries the research admission settings in all 13 locales. The retention
 description says what the retention sweep now does with a finished job and its charge rows.
+
+## Plan model affordability page (2026-12-30)
+
+`/admin/plans/model-affordability` previews the rule of ADR-350 with any tokens, mix and period, lists per plan the
+hidden models and why, and saves per-plan overrides. A model is picked with the chat dropdown. The four numbers
+themselves are saved on the settings page. The pricing and FAQ copy in 13 languages says the highest plan has every
+model and other paid plans follow their model credit.

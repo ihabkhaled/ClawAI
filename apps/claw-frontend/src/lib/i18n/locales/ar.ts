@@ -39,6 +39,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityAr } from './plan-affordability/ar';
 import { platformModelsAr } from './platform-models/ar';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -103,6 +104,7 @@ export const ar: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ar,
   featureAccess: featureAccessAr,
   deepResearchPlan: deepResearchPlanAr,
+  planAffordability: planAffordabilityAr,
   platformModels: platformModelsAr,
   workspace: {
     ai_action: {
@@ -6134,7 +6136,7 @@ export const ar: TranslationDictionary = {
       paygCreditNone: 'بدون رصيد موصّلات',
       sectionTitle: 'خطط تنمو معك',
       sectionSubtitle:
-        'تتضمن Free فئات Free وCheap وStandard. وتشمل كل الخطط المدفوعة أيضًا Premium وUltra. تعرض بطاقة كل خطة الفئات المتاحة.',
+        'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتعرض بطاقة كل خطة فئات نماذجها.',
       monthly: 'شهري',
       yearly: 'سنوي',
       perMonth: '/شهر',
@@ -6179,7 +6181,7 @@ export const ar: TranslationDictionary = {
       teamHighlight3: '15 اتصال مساحة عمل',
       scaleName: 'سكيل',
       scaleTagline: 'لأعباء العمل الثقيلة والمستمرة.',
-      scaleHighlight1: 'جميع النماذج بأعلى إنتاجية',
+      scaleHighlight1: 'أعلى معدل إنتاجية',
       scaleHighlight2: '50 اتصال مساحة عمل و1,000 حزمة سياق',
       scaleHighlight3: '1,000 محادثة و10,000 رسالة يوميًا',
       unlimitedName: 'غير محدودة',
@@ -6286,7 +6288,7 @@ export const ar: TranslationDictionary = {
       pricing: {
         title: 'الخطط والتسعير',
         intro:
-          'كل خطة مدفوعة تفتح جميع النماذج. والفرق الوحيد هو مقدار ما يمكنك استخدامه يوميًا وشهريًا.',
+          'تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. ويختلف أيضًا حد الاستخدام اليومي والشهري.',
         toggleLabel: 'فترة الفوترة',
         toggleMonthly: 'شهري',
         toggleYearly: 'سنوي',
@@ -6735,7 +6737,7 @@ export const ar: TranslationDictionary = {
           'بريد إلكتروني وكلمة مرور هما كل ما تحتاجه. لا حساب لدى أي مزوّد يجب إنشاؤه، ولا مفتاح API يجب لصقه، ولا شيء يجب تثبيته — يتولى ClawAI علاقات المزوّدين نيابة عنك.',
         plansHeading: 'الخطط',
         plansBody:
-          'سبع فئات، من المجانية إلى غير المحدودة. تصل كل خطة مدفوعة إلى جميع النماذج؛ والفرق هو مقدار ما يمكنك استخدامه وأي أوضاع تعدد النماذج تُفتح.',
+          'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتختلف الحصص وأوضاع النماذج المتعددة حسب الخطة.',
         bullet1: 'المجانية. رصيد يومي صغير ونماذج الفئة الأساسية.',
         bullet2:
           'المبتدئة وبلس وبرو. أرصدة متزايدة، مع نماذج متميزة وحصص أكبر للمقارنة والتقييم كلما ارتفعت الفئة.',
@@ -6760,7 +6762,7 @@ export const ar: TranslationDictionary = {
         grokStrength: 'إجابات حوارية سريعة مع وعي بالأحداث الأخيرة.',
         bedrockStrength: 'نماذج مستضافة على AWS للفرق المعتمدة أصلًا على أمازون.',
         outro:
-          'تعتمد النماذج التي تصل إليها كل خطة على الفئة: نماذج الفئة الأساسية في الخطة المجانية، وكل شيء بما في ذلك أكبر النماذج المتقدمة من فئة برو فما فوق. تُضاف النماذج الجديدة فور إصدار المزوّدين لها.',
+          'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتُضاف النماذج الجديدة عند إصدارها من المزودين.',
       },
       routing: {
         title: 'كيف يقرر ClawAI أي نموذج يجيب',
@@ -7270,7 +7272,7 @@ export const ar: TranslationDictionary = {
         description: 'تكلفة الفئات، وكيفية عمل الفوترة.',
         plansQ: 'ما الخطط المتاحة؟',
         plansA:
-          'سبع خطط: المجانية، والمبتدئة، وبلس، وبرو، والفريق، وسكيل، وغير المحدودة. تصل كل خطة مدفوعة إلى جميع النماذج — والفرق هو رصيدك، وحدود رسائلك اليومية، وعدد عمليات المقارنة والتقييم والبحث التي تحصل عليها.',
+          'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. ويختلف أيضًا حد الاستخدام اليومي والشهري.',
         paymentQ: 'كيف أدفع؟',
         paymentA:
           'بالبطاقة، شهريًا أو سنويًا. ادفع لمدة أطول — ثلاثة أشهر أو ستة أو اثني عشر — وستدفع أقل في الشهر؛ ويظهر التوفير على كل خطة.',
@@ -7292,7 +7294,7 @@ export const ar: TranslationDictionary = {
         description: 'النماذج التي تحصل عليها، وكيف يُختار أحدها.',
         availableModelsQ: 'أي النماذج يمكنني استخدامها؟',
         availableModelsA:
-          'Claude Opus 5 وSonnet 5 وFable 5؛ وGPT-5 وGPT-5 mini؛ وGemini 3 Pro وFlash؛ وKimi K2؛ وGLM-5.1؛ وQwen3؛ وDeepSeek V3.2؛ وGrok 4؛ ونماذج مستضافة على Amazon Bedrock. تشمل Free فئات Free وCheap وStandard. وتشمل كل الخطط المدفوعة أيضًا Premium وUltra؛ وتوضح بطاقة كل خطة النماذج المتاحة.',
+          'Claude Opus 5 وSonnet 5 وFable 5؛ وGPT-5 وGPT-5 mini؛ وGemini 3 Pro وFlash؛ وKimi K2؛ وGLM-5.1؛ وQwen3؛ وDeepSeek V3.2؛ وGrok 4؛ ونماذج مستضافة على Amazon Bedrock. تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتعرض بطاقة كل خطة فئات نماذجها.',
         autoRoutingQ: 'ماذا يفعل التوجيه التلقائي فعليًا؟',
         autoRoutingA:
           'يصنّف كل رسالة — برمجة، استدلال، تحليل، كتابة إبداعية، صورة، سؤال يومي — ويرسلها إلى نموذج قوي في تلك الفئة وسليم في الوقت الحالي. ثم تخبرك الإجابة بالنموذج الذي اختير، ومدى ثقة التصنيف، ولماذا.',

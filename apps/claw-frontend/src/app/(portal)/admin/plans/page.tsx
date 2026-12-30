@@ -47,12 +47,17 @@ export default function AdminPlansPage(): ReactElement {
         title={t('adminPlans.title')}
         description={t('adminPlans.description')}
         actions={
-          <Button asChild>
-            <Link href={ROUTES.ADMIN_PLAN_NEW}>
-              <Plus className="mr-1 h-4 w-4" />
-              {t('adminPlans.addPlan')}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={ROUTES.ADMIN_PLAN_AFFORDABILITY}>{t('planAffordability.link')}</Link>
+            </Button>
+            <Button asChild>
+              <Link href={ROUTES.ADMIN_PLAN_NEW}>
+                <Plus className="mr-1 h-4 w-4" />
+                {t('adminPlans.addPlan')}
+              </Link>
+            </Button>
+          </div>
         }
       />
 
