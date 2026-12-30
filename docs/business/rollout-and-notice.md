@@ -123,6 +123,21 @@ credit. The notice goes live first, then one live account proof, then charging f
 - The free drawn video count and length are `media.video.freePerMonth` and `media.video.freeMaxSeconds`; the text says
   one short video, so change the text if an administrator changes them.
 
+## Testing and tuning phase notice (decided 2026-12-30)
+
+Owner order: every public pricing, Deep research, terms and refund surface and the in-app plan screens say the product is
+in a trial and tuning phase. Prices and limits are not final, may go up or down because they depend on outside services
+and usage, and suggestions are welcome.
+
+- Worded as a "testing and tuning" phase in all 13 languages, apart from each language's words for the free trial, and it
+  says outright that it is not the Free trial.
+- It removes no promise. Its commitments line repeats three the refund policy and terms already make: no automatic
+  renewal, a paid plan runs to the end of the paid period, the price is shown at checkout.
+- It is not a price change notice and does not settle Q4 (notice owed before lowering an allowance).
+- Hidden everywhere by the registry setting `auth.billing.pricingStageNotice.enabled`. Turning it off when the tuning
+  phase ends is the owner's call.
+- The terms effective date is unchanged: the notice is a banner above the terms, not a term. Counsel has not reviewed it.
+
 ## Price change: what a paying customer is told (decided 2026-12-25; email built, switched off)
 
 1. Nothing renews by itself. No job charges anyone: a customer pays again at checkout. While the term is still running they pay their old price until the mail was sent to them

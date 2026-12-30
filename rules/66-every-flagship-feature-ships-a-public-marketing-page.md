@@ -52,6 +52,12 @@ All of it, in the same change:
 10. **Docs and QA**: the flagship list is updated, the screenshot and video retake instructions exist, and the QA evidence record has
     the marketing checklist below.
 
+## While prices are being tuned
+
+A page or screen that states a price or a plan limit draws `PricingStageNotice` (in the app,
+`PortalPricingStageNotice`), never its own wording. The setting `auth.billing.pricingStageNotice.enabled` decides whether
+it shows ([ADR-342](../docs/13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md), owner order 2026-12-30).
+
 ## What a reviewer must verify
 
 | Check            | How                                                                                                                                      |

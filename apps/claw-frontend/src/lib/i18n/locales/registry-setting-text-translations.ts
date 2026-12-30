@@ -4,6 +4,7 @@ import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-se
 import { AUTH_DEEP_RESEARCH_RETENTION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-deep-research-retention';
 import { AUTH_FILE_QUOTA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-file-quota';
 import { AUTH_PRICE_NOTICE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-price-notice';
+import { AUTH_PRICING_STAGE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-pricing-stage';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
@@ -43,6 +44,7 @@ import { RESEARCH_HEADLESS_SETTING_TEXT } from '@/lib/i18n/locales/registry-sett
 import { RESEARCH_VENDOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-vendor';
 import { RESEARCH_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-worker';
 import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing';
+import { ROUTING_ACCESS_CLASS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing-access-class';
 import { ROUTING_FILE_UNDERSTANDING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing-file-understanding';
 import { THREAD_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/thread-generation';
 import { THREADS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/threads';
@@ -61,6 +63,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...DEEP_RESEARCH_SETTING_TEXT,
   ...PAYMENT_SETTING_TEXT,
   ...ROUTING_SETTING_TEXT,
+  ...ROUTING_ACCESS_CLASS_SETTING_TEXT,
   ...CHAT_SETTING_TEXT,
   ...CONNECTOR_SETTING_TEXT,
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
@@ -84,6 +87,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...CONVERT_AUDIO_SETTING_TEXT,
   ...AUTH_FILE_QUOTA_SETTING_TEXT,
   ...AUTH_PRICE_NOTICE_SETTING_TEXT,
+  ...AUTH_PRICING_STAGE_SETTING_TEXT,
   ...CONVERT_WORKER_SETTING_TEXT,
   ...CONVERT_VIDEO_SETTING_TEXT,
   ...CONVERT_COMPOSE_SETTING_TEXT,

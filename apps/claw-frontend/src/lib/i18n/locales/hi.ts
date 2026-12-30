@@ -19,6 +19,7 @@ import { deepResearchDashboardHi } from './deep-research-dashboard/hi';
 import { deepResearchHubHi } from './deep-research-hub/hi';
 import { deepResearchJobsHi } from './deep-research-jobs/hi';
 import { deepResearchPlanHi } from './deep-research-plan/hi';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessHi } from './feature-access/hi';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceHi } from './research-governance/hi';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5702,6 +5704,8 @@ export const hi: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.hi,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.hi,
     creditNotice: {
       title: 'Free प्लान में क्रेडिट',
       soon: 'जल्द ही, क्रेडिट शुल्क शुरू होने से, Free प्लान में चित्र, आवाज़, गाने और महंगे मॉडल के लिए खरीदा हुआ क्रेडिट चाहिए होगा।',

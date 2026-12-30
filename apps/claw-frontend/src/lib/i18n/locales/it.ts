@@ -19,6 +19,7 @@ import { deepResearchDashboardIt } from './deep-research-dashboard/it';
 import { deepResearchHubIt } from './deep-research-hub/it';
 import { deepResearchJobsIt } from './deep-research-jobs/it';
 import { deepResearchPlanIt } from './deep-research-plan/it';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessIt } from './feature-access/it';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceIt } from './research-governance/it';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5922,6 +5924,8 @@ export const it: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.it,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.it,
     creditNotice: {
       title: 'Il credito nel piano Free',
       soon: "Presto, con l'avvio dell'addebito del credito, nel piano Free immagini, voce, canzoni e i modelli più costosi richiederanno credito acquistato.",

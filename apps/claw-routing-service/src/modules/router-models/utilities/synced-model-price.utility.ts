@@ -1,7 +1,10 @@
 import { classifyMediaOutputModel, isMediaOutputModel } from '@claw/shared-utilities';
 import { CostConfidence, ModelCostSource, type ModelCostVersion } from '../../../generated/prisma';
+import { readAccessClassEdges } from './access-class-edges.utility';
 import { costClassForRates } from './aggregator-cost-seed.utility';
+import { dearerCostClass } from './model-cost-record.utility';
 import { SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK } from '../constants/model-cost.constants';
+import { type AccessClassEdges } from '../types/access-class.types';
 import {
   type ModelCostLongContextInput,
   type PublishedModelPrices,
@@ -140,6 +143,7 @@ export function buildSyncedPriceInput(
   active: ModelCostVersion | null,
   maxChangeFactor: number,
   billedFrom: ModelCostVersion | null = active,
+  edges: AccessClassEdges = readAccessClassEdges(),
 ): PublishModelCostInput | SyncedPriceRejection {
   const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: textOutput } = prices;
   if (!isUsablePrice(input) || !isUsablePrice(textOutput) || !optionalPricesAreUsable(prices)) {
@@ -195,7 +199,9 @@ export function buildSyncedPriceInput(
     codeRunPerUnitMicroUsd: billedFrom?.codeRunPerUnitMicroUsd ?? null,
     ttsPerCharacterMicroUsd: null,
     // A first price takes its class from the price; an existing class is never moved by a sync.
-    costClass: billedFrom?.costClass ?? costClassForRates(input, output),
+    costClass:
+      active?.costClass ??
+      dearerCostClass(billedFrom?.costClass, costClassForRates(input, output, edges.tokens)),
     confidence: CostConfidence.EXACT,
     source: ModelCostSource.PROVIDER_SYNC,
     isAdminOverride: false,

@@ -10,6 +10,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 
 | Record                                                                                                                                  | Verdict |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| [2026-12-30-testing-phase-notice](2026-12-30-testing-phase-notice.md)                                                                   | PARTIAL |
 | [2026-12-30-confidential-settings-and-price-keys](2026-12-30-confidential-settings-and-price-keys.md)                                   | PARTIAL |
 | [2026-10-03-chat-surface-parity](2026-10-03-chat-surface-parity.md)                                                                     | PARTIAL |
 | [2026-10-04-provider-management-fixes](2026-10-04-provider-management-fixes.md)                                                         | PARTIAL |
@@ -754,3 +755,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-dr-w0-booked-calls-and-paused-status](2026-12-30-dr-w0-booked-calls-and-paused-status.md)                                   | PARTIAL |
 | [2026-12-30-dr-deep-search-booking-per-request](2026-12-30-dr-deep-search-booking-per-request.md)                                       | PARTIAL |
 | [2026-12-30-watchdog-own-pass-tools](2026-12-30-watchdog-own-pass-tools.md)                                                             | PARTIAL |
+| [2026-12-30-price-based-model-access](2026-12-30-price-based-model-access.md)                                                           | PARTIAL |

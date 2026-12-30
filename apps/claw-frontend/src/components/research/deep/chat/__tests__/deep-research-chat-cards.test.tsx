@@ -126,6 +126,7 @@ describe('what chat-service stored for the card', () => {
         isError={false}
         onCancel={vi.fn()}
         cancelOpen={false}
+        cancelBody="The job stops now."
         onCancelOpenChange={vi.fn()}
         isCancelling={false}
         onStop={vi.fn()}

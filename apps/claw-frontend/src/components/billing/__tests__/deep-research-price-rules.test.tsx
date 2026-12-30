@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { DeepResearchPriceRules } from '@/components/billing/deep-research-price-rules';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from '@/lib/i18n/locales/deep-research-rule-translations';
+import { deepResearchRuleLines, formatShare } from '@/utilities/deep-research-price-rule.utility';
+
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({
+    locale: 'en',
+    t: (key: string, params?: Record<string, string>) =>
+      `${key} ${params?.['fromPercent'] ?? ''} ${params?.['fullPercent'] ?? ''}`,
+  }),
+}));
+
+const rule = (goodResultBps: number, fullPriceBps: number) => ({ goodResultBps, fullPriceBps });
+const last = (key: string): string => `billing.deepResearchRule.${key}`;
+
+describe('DeepResearchPriceRules', () => {
+  it('draws nothing while the rule is not in force', () => {
+    const { container } = render(<DeepResearchPriceRules rule={null} />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('fills the shares from the settings it was given', () => {
+    const { rerender } = render(<DeepResearchPriceRules rule={rule(3_000, 5_000)} />);
+    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('30% 50%');
+
+    rerender(<DeepResearchPriceRules rule={rule(2_000, 8_000)} />);
+    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('20% 80%');
+  });
+
+  it.each([
+    [rule(3_000, 5_000), ['cancel', 'neverRan', 'upToFullPrice', 'goodResult']],
+    [rule(5_000, 5_000), ['cancel', 'neverRan', 'upToFullPrice']],
+    [rule(0, 10_000), ['cancel', 'neverRan', 'alwaysExact']],
+    [rule(3_000, 10_000), ['cancel', 'neverRan', 'alwaysExact', 'goodResult']],
+    [rule(0, 0), ['cancel', 'neverRan', 'alwaysFull']],
+  ])('says only what is true for %j', (shares, keys) => {
+    expect(deepResearchRuleLines(shares)).toEqual(keys.map(last));
+  });
+
+  it('writes the percentage the way the language does', () => {
+    expect(formatShare(3_000, 'de')).toMatch(/30\s%/);
+  });
+
+  it('keeps every placeholder in all 13 languages, with no number written into the words', () => {
+    const all = Object.values(DEEP_RESEARCH_RULE_TRANSLATIONS);
+
+    expect(all).toHaveLength(13);
+    for (const words of all) {
+      expect(words.upToFullPrice.match(/\{fullPercent\}/g)).toHaveLength(2);
+      expect(words.goodResult).toContain('{fromPercent}');
+      expect(Object.values(words).join(' ')).not.toMatch(/\d/);
+    }
+  });
+});

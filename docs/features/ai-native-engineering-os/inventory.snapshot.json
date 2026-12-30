@@ -1289,6 +1289,11 @@
         },
         {
           "method": "GET",
+          "route": "/credit/pricing-stage",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/pricing-stage.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/health",
           "source": "apps/claw-auth-service/src/modules/health/controllers/health.controller.ts"
         },
@@ -11885,7 +11890,7 @@
           "file": "rules/65-akinator-runs-on-every-change.md"
         },
         {
-          "bytes": 8475,
+          "bytes": 8845,
           "file": "rules/66-every-flagship-feature-ships-a-public-marketing-page.md"
         },
         {
@@ -12525,7 +12530,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6588
+        "value": 6590
       },
       "localeCount": 13,
       "locales": [
@@ -15903,7 +15908,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 409
+        "testFiles": 410
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -15931,7 +15936,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1613
+        "testFiles": 1617
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15975,7 +15980,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 195
+        "testFiles": 196
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -17066,7 +17071,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1304,
+    "endpointCount": 1305,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 230,
@@ -17078,7 +17083,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5778,
+    "totalTestFiles": 5784,
     "workspaceCount": 36
   }
 }

@@ -19,6 +19,7 @@ import { deepResearchDashboardZh } from './deep-research-dashboard/zh';
 import { deepResearchHubZh } from './deep-research-hub/zh';
 import { deepResearchJobsZh } from './deep-research-jobs/zh';
 import { deepResearchPlanZh } from './deep-research-plan/zh';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceZh } from './research-governance/zh';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5574,6 +5576,8 @@ export const zh: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.zh,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.zh,
     creditNotice: {
       title: 'Free 套餐中的额度',
       soon: '即将调整：开始按额度扣费后，Free 套餐中的图片、语音、歌曲和价格较高的模型将需要购买的额度。',

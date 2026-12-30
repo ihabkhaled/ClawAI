@@ -12,6 +12,10 @@ import { englishT, highlightConfig } from '@/utilities/__tests__/highlight-ui.fi
 const account = vi.hoisted(() => ({ planSlug: 'plus' as string | null }));
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: englishT, locale: 'en' }) }));
+// The notice has its own tests; here only its place on the screen matters.
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
 vi.mock('@/hooks/plans/use-entitlements', () => ({
   useEntitlements: () => ({
     entitlements: account.planSlug === null ? null : { plan: { slug: account.planSlug } },
@@ -112,6 +116,7 @@ describe('HighlightPlanLimits', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Compare plans' }));
 
     const table = await screen.findByRole('table', { name: 'Highlight limits by plan' });
+    expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((tableRow) => tableRow.getAttribute('data-plan'))).toEqual([
       'free',

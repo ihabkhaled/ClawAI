@@ -76,6 +76,7 @@ const SCOPES: readonly ScopeRow[] = [
     files: ['routing.settings.ts'],
     declared: [
       'apps/claw-routing-service/src/modules/routing/settings/file-understanding.settings.ts',
+      'apps/claw-routing-service/src/modules/router-models/settings/access-class.settings.ts',
     ],
   },
   { scope: 'chat', service: 'claw-chat-service', files: ['chat.settings.ts'] },

@@ -1,0 +1,40 @@
+/** The words of the testing and tuning phase notice, in one language. */
+export type PricingStageTranslation = {
+  title: string;
+  body: string;
+  notFreeTrial: string;
+  commitments: string;
+  suggest: string;
+  suggestLink: string;
+};
+
+/** The words of the Deep research cancel and option rule, in one language. */
+export type DeepResearchRuleTranslation = {
+  title: string;
+  cancel: string;
+  neverRan: string;
+  upToFullPrice: string;
+  alwaysExact: string;
+  alwaysFull: string;
+  goodResult: string;
+};
+
+/** The two shares auth-service publishes once the price rule they belong to is in force. */
+export type DeepResearchPublicRule = {
+  goodResultBps: number;
+  fullPriceBps: number;
+};
+
+export type PricingStage = {
+  notice: boolean;
+  deepResearchRule: DeepResearchPublicRule | null;
+};
+
+export type DeepResearchPriceRulesProps = {
+  rule: DeepResearchPublicRule | null;
+  className?: string;
+};
+
+export type PricingStageNoticeProps = {
+  className?: string;
+};

@@ -269,7 +269,13 @@ describe('streamedProviderRequest: Anthropic Messages', () => {
       ),
     );
 
-    await expect(run(StreamedReplyShape.ANTHROPIC)).resolves.toMatchObject({
+    const reply = await run(StreamedReplyShape.ANTHROPIC);
+
+    // The buffered reader gets the same reply, keeps its usage and reads no call from it.
+    expect(
+      replies.parseAnthropicMessagesResponse(reply.data, 'ANTHROPIC', 'claude', 0, false, 'p'),
+    ).toMatchObject({ toolCallCut: true, outputTokens: 9, finishReason: 'length' });
+    expect(reply).toMatchObject({
       data: {
         stop_reason: 'max_tokens',
         usage: { output_tokens: 9 },

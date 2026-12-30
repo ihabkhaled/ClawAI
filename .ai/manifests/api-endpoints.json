@@ -1262,6 +1262,11 @@
       },
       {
         "method": "GET",
+        "route": "/credit/pricing-stage",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/pricing-stage.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/health",
         "source": "apps/claw-auth-service/src/modules/health/controllers/health.controller.ts"
       },
@@ -6568,5 +6573,5 @@
     ]
   },
   "generated": true,
-  "total": 1304
+  "total": 1305
 }

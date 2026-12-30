@@ -8,6 +8,7 @@ import {
 } from '@claw/shared-utilities';
 import { EventPattern, type ModelCostRates, type RawTokenBreakdown } from '@claw/shared-types';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   CostClass,
@@ -23,6 +24,7 @@ import {
   PRISMA_TO_SHARED_COST_CLASS,
 } from '../constants/model-cost.constants';
 import { MODEL_ID_PATH_PREFIXES } from '../constants/model-discovery.constants';
+import { readAccessClassEdges } from '../utilities/access-class-edges.utility';
 import { normalizeModelId } from '../utilities/model-alias-matching.utility';
 import { dearestMediaSibling } from '../utilities/media-fallback-rate.utility';
 import { stripDatedSnapshot } from '../utilities/model-family.utility';
@@ -69,6 +71,8 @@ export class ModelCostService {
     // degrade to a 300 s staleness window, never fail the administrator's
     // repricing.
     @Optional() private readonly rabbitMQ?: RabbitMQService,
+    // The price lines of a first class (ADR-344). Without it, the registry defaults apply.
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async getSnapshot(
@@ -156,6 +160,7 @@ export class ModelCostService {
     // A provider's price list is read once per lookup: hundreds of unpriced models each
     // loading it again took longer than the callers wait.
     const priceLists: ProviderPriceLists = {};
+    const edges = readAccessClassEdges(this.settings);
     for (let start = 0; start < models.length; start += MODEL_COST_CATALOG_BATCH_SIZE) {
       const batch = models.slice(start, start + MODEL_COST_CATALOG_BATCH_SIZE);
       resolved.push(
@@ -166,7 +171,7 @@ export class ModelCostService {
               provider,
               model,
               costClass: snapshot.isPriced ? snapshot.costClass : null,
-              priceBand: shownPriceBand(snapshot),
+              priceBand: shownPriceBand(snapshot, edges),
               // The same price auth-service charges, fallback included, so the picker and the
               // reservation agree on what is dear.
               ...(typeof freeModelPriceCap === 'number'
@@ -360,7 +365,11 @@ export class ModelCostService {
     // billed from, so its rates carry over too. An exact row, if there is one,
     // wins over this inside the repository's transaction.
     const aliased = await this.findAliasRecord(input.provider, input.modelKey);
-    const record = await this.repository.publish(input, aliased);
+    const record = await this.repository.publish(
+      input,
+      aliased,
+      readAccessClassEdges(this.settings),
+    );
     this.logger.log(
       `publish: ${input.provider}/${input.modelKey} v${record.version} source=${input.source} override=${input.isAdminOverride}`,
     );
@@ -431,7 +440,13 @@ export class ModelCostService {
   ): Promise<ApplySyncedCostResult> {
     const active = await this.repository.findActive(prices.provider, prices.modelKey);
     const billedFrom = active ?? (await this.findAliasRecord(prices.provider, prices.modelKey));
-    const built = buildSyncedPriceInput(prices, active, maxChangeFactor, billedFrom);
+    const built = buildSyncedPriceInput(
+      prices,
+      active,
+      maxChangeFactor,
+      billedFrom,
+      readAccessClassEdges(this.settings),
+    );
     return isRejection(built) ? built : this.applySyncedRates(built);
   }
 

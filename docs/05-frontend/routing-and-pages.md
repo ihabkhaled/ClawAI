@@ -344,6 +344,26 @@ When auth-service cannot answer `GET /api/v1/credit/notice`, nothing is shown.
 A refund with no answer from the gateway shows **Record what happened** on its row (`RefundResolutionDialog`): the
 admin records what the gateway dashboard shows. It sends no money.
 
+## Testing and tuning phase notice
+
+`components/billing/pricing-stage-notice.tsx` is the one notice ("Prices and limits are still being tuned"), with one key
+set, `billing.pricingStage.*`, in 13 languages (`lib/i18n/locales/pricing-stage-translations.ts`). The admin setting
+`auth.billing.pricingStageNotice.enabled` hides it everywhere.
+
+| Where                                                                                                               | Read by                                              |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `/`, `/pricing` (under the pricing heading), `/terms`, `/refund-cancellation`, `/features/deep-research`            | the server page, `lib/pricing/pricing-stage-api.ts`  |
+| `/features/highlight-studio`, only beside the live plan numbers                                                     | the server page                                      |
+| `/plan`, `/billing`, `/billing/checkout`, the plan change and credit top-up dialogs, the Highlight plans comparison | `components/billing/portal-pricing-stage-notice.tsx` |
+
+`components/billing/deep-research-price-rules.tsx` says the Deep research cancel and option rule (keys
+`billing.deepResearchRule.*`), only once the answer carries `deepResearchRule`: `/terms`, `/refund-cancellation`,
+`/features/deep-research`, the Deep research teaser (home, pricing, features), the buy card and the cancel box. A page
+never writes its own percentage.
+
+A failed read shows the notice; in the app nothing is drawn until the answer arrives. A new page or screen that states a
+price or a plan limit draws it too ([rule 66](../../rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
+
 ## Admin feedback list (2026-12-25)
 
 `/admin/feedback`. "All" counts and lists every status except archived. Rows on the current page can be ticked (or all at

@@ -41,6 +41,13 @@ platform's own hardware and Threads jobs are not refused at this limit.
 
 Details: [plan allowances](https://github.com/ihabkhaled/ClawAI/blob/main/docs/business/plan-allowances.md).
 
+## The testing phase notice
+
+While prices and limits are being tuned, the public pricing, Deep research, terms and refund pages and the in-app plan
+screens say none of them is final and any may rise or fall. It is a stage of the product, not the Free trial. An administrator
+hides it everywhere with one setting. Details:
+[ADR-342](https://github.com/ihabkhaled/ClawAI/blob/main/docs/13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md).
+
 ## Integrity rules
 
 - [rules/28-billing-integrity-and-api-contracts.md](https://github.com/ihabkhaled/ClawAI/blob/main/rules/28-billing-integrity-and-api-contracts.md)

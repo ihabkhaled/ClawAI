@@ -77,7 +77,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 196,
+      "endpointCount": 197,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -141,7 +141,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 409,
+      "testFiles": 410,
       "testRunner": "vitest"
     },
     {
@@ -746,7 +746,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 195,
+      "testFiles": 196,
       "testRunner": "vitest"
     },
     {

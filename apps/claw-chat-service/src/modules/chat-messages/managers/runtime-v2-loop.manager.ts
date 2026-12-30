@@ -60,6 +60,7 @@ import {
   buildRuntimeV2ToolResultRecord,
 } from '../utilities/runtime-v2-transcript.utility';
 import {
+  assertRuntimeV2CallNotCut,
   assertRuntimeV2TurnAnswered,
   excerpt,
   isRuntimeV2AccessRefusal,
@@ -1131,6 +1132,7 @@ export class RuntimeV2LoopManager {
         if (turn.response === undefined) throw turn.error;
         const response = turn.response;
         lastContent = response.content;
+        assertRuntimeV2CallNotCut(response);
         // A native call is the provider's own structured answer; only without
         // one is the text searched for a request the model wrote by hand.
         const output =

@@ -19,6 +19,7 @@ import { deepResearchDashboardDe } from './deep-research-dashboard/de';
 import { deepResearchHubDe } from './deep-research-hub/de';
 import { deepResearchJobsDe } from './deep-research-jobs/de';
 import { deepResearchPlanDe } from './deep-research-plan/de';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessDe } from './feature-access/de';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceDe } from './research-governance/de';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5952,6 +5954,8 @@ export const de: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.de,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.de,
     creditNotice: {
       title: 'Guthaben im Free-Tarif',
       soon: 'Bald, mit dem Start der Guthabenabrechnung, brauchen Bilder, Sprache, Songs und die teureren Modelle im Free-Tarif gekauftes Guthaben.',

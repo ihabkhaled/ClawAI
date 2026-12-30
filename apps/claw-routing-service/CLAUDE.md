@@ -577,9 +577,10 @@ thousands of small generated texts) and a 200,000-character hostile test that mu
 - **An empty value is never a rate.** `publishModelCostSchema` has no `z.coerce`: `Number('')`, `Number('  ')`,
   `Number(false)` and `Number([])` are 0, so a blank value published a free rate. A rate is a number or a digit
   string; anything else is a 400. Free is written `0`. `null` still clears, an omitted rate is still carried over.
-- **A first synced price can raise the class.** With no row to carry a class from, `buildSyncedPriceInput` uses the
-  aggregator bands but only ever RAISES above STANDARD (dearer rate $6 to under $40 per million PREMIUM, $40 and
-  up ULTRA). A cheap first price stays STANDARD, so no plan gains a model. Rows already published keep their class.
+- **A first price sets the class** (ADR-344): `routing.access*` settings, per kind of price; never a literal in a
+  publish path. A first row never gets less than the alias row it was billed from. `ModelCostService` reads the lines
+  (`readAccessClassEdges`); `RouterModelsModule` must keep importing `TunableSettingsModule`. Seed data keeps the frozen
+  lines in `model-cost-seed-aggregators.constants.ts`.
 - **Media models are not priced from a listing.** An id that classifies as media output once its vendor prefix is
   removed (`google/gemini-3-pro-image`) answers `NOT_A_TOKEN_MODEL`: the list's `completion` is the TEXT output
   price, and the image output price is up to 20 times it. A model with no row stays unpriced, so it is refused. A row

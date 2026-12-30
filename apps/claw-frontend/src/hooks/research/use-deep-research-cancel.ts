@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { useDeepResearchPublicRule } from '@/hooks/billing/use-pricing-stage-notice';
 import { useTranslation } from '@/lib/i18n';
 import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
@@ -12,6 +13,7 @@ import { resolveApiErrorMessage } from '@/utilities/api-error-message.utility';
 export function useDeepResearchCancel(jobId: string): UseDeepResearchCancelReturn {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const rule = useDeepResearchPublicRule();
   const [open, setOpen] = useState(false);
   const mutation = useMutation({
     mutationFn: () => deepResearchRepository.cancel(jobId),
@@ -30,6 +32,8 @@ export function useDeepResearchCancel(jobId: string): UseDeepResearchCancelRetur
   return {
     open,
     setOpen,
+    // Once the price rule is in force the box says what a cancel costs; before it, the old words stay.
+    body: rule === null ? t('deepResearchChat.cancel.body') : t('billing.deepResearchRule.cancel'),
     cancel: () => mutation.mutate(),
     isCancelling: mutation.isPending,
   };

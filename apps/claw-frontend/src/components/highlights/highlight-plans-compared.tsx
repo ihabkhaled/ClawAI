@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { ScrollRegion } from '@/components/common/scroll-region';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +21,7 @@ export function HighlightPlansCompared({ plans }: HighlightPlansComparedProps): 
       <p className="text-muted-foreground text-start text-xs">
         {t('highlightPlans.app.comparedIntro')}
       </p>
+      <PortalPricingStageNotice />
       {plans.isLoading ? <LoadingSpinner label={t('highlightPlans.app.loading')} /> : null}
       {plans.isError ? (
         <div role="alert" className="flex flex-col items-start gap-2">

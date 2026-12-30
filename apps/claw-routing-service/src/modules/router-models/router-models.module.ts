@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ModelCostController } from './controllers/model-cost.controller';
 import { ModelIntelligenceController } from './controllers/model-intelligence.controller';
 import { RouterModelsController } from './controllers/router-models.controller';
@@ -28,6 +29,8 @@ import { ModelIntelligenceService } from './services/model-intelligence.service'
 import { RouterModelsService } from './services/router-models.service';
 
 @Module({
+  // The first-price class lines are registry settings (ADR-344).
+  imports: [TunableSettingsModule],
   controllers: [
     RouterModelsController,
     ModelSizeController,

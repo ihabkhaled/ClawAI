@@ -27,6 +27,15 @@ vi.mock('@/lib/i18n', () => ({
 }));
 
 const requestLocale: { value: string } = { value: 'en' };
+const stageNotice: { value: boolean } = { value: true };
+const researchRule: { value: { goodResultBps: number; fullPriceBps: number } | null } = {
+  value: null,
+};
+
+vi.mock('@/lib/pricing/pricing-stage-api', () => ({
+  fetchPricingStage: () =>
+    Promise.resolve({ notice: stageNotice.value, deepResearchRule: researchRule.value }),
+}));
 
 vi.mock('next/headers', () => ({
   headers: async (): Promise<Headers> => new Headers({ 'x-claw-locale': requestLocale.value }),
@@ -171,6 +180,41 @@ describe('PublicLaunchPage', () => {
     });
   });
 
+  describe('the testing and tuning phase notice', () => {
+    afterEach(() => {
+      stageNotice.value = true;
+    });
+
+    it.each([PublicLaunchPageSlug.TERMS, PublicLaunchPageSlug.REFUND_CANCELLATION])(
+      'is on the %s page',
+      async (slug) => {
+        render(await PublicLaunchPage({ slug }));
+
+        expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
+      },
+    );
+
+    it.each([PublicLaunchPageSlug.PRIVACY, PublicLaunchPageSlug.ABOUT])(
+      'is not on the %s page, which speaks of no price',
+      async (slug) => {
+        render(await PublicLaunchPage({ slug }));
+
+        expect(screen.queryByTestId('pricing-stage-notice')).not.toBeInTheDocument();
+      },
+    );
+
+    it('leaves the terms and their promises in place when an administrator hides it', async () => {
+      stageNotice.value = false;
+
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.REFUND_CANCELLATION }));
+
+      expect(screen.queryByTestId('pricing-stage-notice')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Cancel any time from your account' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('company details and commerce policies', () => {
     afterEach(() => {
       requestLocale.value = 'en';
@@ -211,4 +255,18 @@ describe('PublicLaunchPage', () => {
       expect(screen.getByText('Cairo, Egypt')).toBeInTheDocument();
     });
   });
+
+  it.each([PublicLaunchPageSlug.TERMS, PublicLaunchPageSlug.REFUND_CANCELLATION])(
+    'states the Deep research cancel rule on %s once it is in force',
+    async (slug) => {
+      researchRule.value = { goodResultBps: 3_000, fullPriceBps: 5_000 };
+
+      render(await PublicLaunchPage({ slug }));
+
+      expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent(
+        'billing.deepResearchRule.cancel',
+      );
+      researchRule.value = null;
+    },
+  );
 });

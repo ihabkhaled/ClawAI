@@ -19,6 +19,7 @@ import { deepResearchDashboardFa } from './deep-research-dashboard/fa';
 import { deepResearchHubFa } from './deep-research-hub/fa';
 import { deepResearchJobsFa } from './deep-research-jobs/fa';
 import { deepResearchPlanFa } from './deep-research-plan/fa';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceFa } from './research-governance/fa';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5822,6 +5824,8 @@ export const fa: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.fa,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.fa,
     creditNotice: {
       title: 'اعتبار در طرح رایگان',
       soon: 'به‌زودی، با آغاز کسر اعتبار، در طرح رایگان تصویر، صدا، آهنگ و مدل‌های گران‌تر به اعتبار خریداری‌شده نیاز خواهند داشت.',

@@ -38,6 +38,7 @@ export function DeepResearchBubble({
       isError={view.isError}
       onCancel={view.cancel.cancel}
       cancelOpen={view.cancel.open}
+      cancelBody={view.cancel.body}
       onCancelOpenChange={view.cancel.setOpen}
       isCancelling={view.cancel.isCancelling}
       onStop={view.stop.stop}

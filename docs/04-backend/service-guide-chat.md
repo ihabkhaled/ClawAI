@@ -3104,3 +3104,9 @@ Anthropic outside the native Messages transport (which needs prompt caching on).
 
 A higher level costs more tokens and can use more of the answer budget on thinking. On Gemini the hidden thinking is not
 in the billed count, so the platform pays for it; on Grok a long think can pass the held amount.
+
+### A tool call cut by the output limit never runs (2026-12-30)
+
+An Anthropic reply that stopped at `max_tokens` while asking for a tool is read without its call (`toolCallCut`), so an
+empty or partial input is never executed; its usage is settled. The agent loop refuses any call of a cut turn and asks
+for a shorter request.

@@ -561,6 +561,18 @@ const definitions = {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  pricingStageNoticeEnabled: defineSetting({
+    key: 'auth.billing.pricingStageNotice.enabled',
+    type: SettingType.Bool,
+    default: true,
+    unit: 'on/off',
+    description:
+      'Show the testing and tuning phase notice (prices and limits are not final) on the pricing, Deep research, Highlight Studio, terms and refund pages and on the in-app plan screens. Off hides it everywhere within about a minute. It changes no price and no limit.',
+    group: 'Billing',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   // Daily file allowances for a plan with no rule of its own, and when an abandoned hold is freed.
   ...fileQuotaSettingDefinitions,
   ...deepResearchRetentionSettingDefinitions,

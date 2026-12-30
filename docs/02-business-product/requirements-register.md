@@ -875,6 +875,30 @@ Spend and price figures are left out of this register on purpose.
 - **Current state:** publishing is done outside this repository; whether every slot was scheduled is not verified here.
 - **History:** 2026-12-30 recorded.
 
+### REQ-PRICE-002
+
+- **Statement:** While the product is being tuned, every public pricing, Deep research, terms and refund surface and the
+  in-app plan and pricing screens say that prices and limits are not final, may go up or down because they depend on
+  outside services and usage, and that suggestions are welcome. It reads as a stage of the product, never as the Free
+  trial plan, removes no existing promise, is worded once for all 13 languages and one admin setting hides it everywhere.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-30.
+- **Current state:** built ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)); not yet
+  checked on a running deployment.
+- **History:** 2026-12-30 recorded.
+
+### REQ-PRICE-003
+
+- **Statement:** Before paying for Deep research a person can read, in all 13 languages, that cancelling charges what was
+  already used with no compensation, and that a finished or partial result above the full-price share is charged that
+  option in full. The shares shown are the admin settings, so changing them changes every page with no code change.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-30.
+- **Current state:** built and silent until the price switch
+  ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)); the full-price share (seeded 50
+  percent) awaits the owner's confirmation.
+- **History:** 2026-12-30 recorded.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

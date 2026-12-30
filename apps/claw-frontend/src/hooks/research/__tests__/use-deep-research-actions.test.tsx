@@ -17,6 +17,12 @@ const repo = vi.hoisted(() => ({
   summarize: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const publicRule = vi.hoisted(
+  (): { value: { goodResultBps: number; fullPriceBps: number } | null } => ({ value: null }),
+);
+vi.mock('@/hooks/billing/use-pricing-stage-notice', () => ({
+  useDeepResearchPublicRule: () => publicRule.value,
+}));
 vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: repo,
 }));
@@ -59,6 +65,20 @@ describe('Deep research actions on the chat card', () => {
     expect(repo.cancel).toHaveBeenCalledWith('job-1');
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('says what a cancel costs once the price rule is in force, and the old words before', () => {
+    const render = (): string =>
+      renderHook(() => useDeepResearchCancel('job-1'), {
+        wrapper: wrapperWith(new QueryClient()),
+      }).result.current.body;
+
+    const before = render();
+    publicRule.value = { goodResultBps: 3_000, fullPriceBps: 5_000 };
+    const after = render();
+    publicRule.value = null;
+
+    expect(before).not.toBe(after);
   });
 
   it('tells the user when the cancel is refused (for instance the job already finished)', async () => {

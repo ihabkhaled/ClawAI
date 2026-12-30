@@ -35,3 +35,9 @@ export const COMPANY_DETAILS_PUBLIC_LAUNCH_SLUGS: ReadonlySet<PublicLaunchPageSl
   PublicLaunchPageSlug.DELIVERY_SHIPPING,
   PublicLaunchPageSlug.REFUND_CANCELLATION,
 ]);
+
+/** The legal pages that speak of prices, so they carry the testing and tuning phase notice. */
+export const PRICING_STAGE_PUBLIC_LAUNCH_SLUGS: ReadonlySet<PublicLaunchPageSlug> = new Set([
+  PublicLaunchPageSlug.TERMS,
+  PublicLaunchPageSlug.REFUND_CANCELLATION,
+]);

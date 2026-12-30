@@ -19,6 +19,7 @@ import { deepResearchDashboardAr } from './deep-research-dashboard/ar';
 import { deepResearchHubAr } from './deep-research-hub/ar';
 import { deepResearchJobsAr } from './deep-research-jobs/ar';
 import { deepResearchPlanAr } from './deep-research-plan/ar';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceAr } from './research-governance/ar';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5703,6 +5705,8 @@ export const ar: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.ar,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.ar,
     creditNotice: {
       title: 'الرصيد في الخطة المجانية',
       soon: 'قريبًا، مع بدء احتساب الرصيد، ستحتاج الصور والصوت والأغاني والنماذج الأعلى تكلفة إلى رصيد مشترى في الخطة المجانية.',

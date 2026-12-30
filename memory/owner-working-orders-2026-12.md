@@ -62,3 +62,12 @@ two on the same tree while a ship gate runs.
 **How to apply.** That day only the security watchdog was active: prove whether each high or critical incident
 succeeded, and block automatically with reasons. Orders of 29 and 30 December opened other work. Whether the items
 parked on the 28th are still parked is _Unknown - ask the owner and record the answer._
+
+### Say prices and limits are still being tuned (2026-12-30)
+
+**What happened.** The owner ordered it on every pricing, Deep research, terms, refund and plan surface.
+
+**The durable lesson.** A surface that states a price or a limit says it is not final until the owner ends the phase.
+
+**How to apply.** Use the one notice component, never new wording; never call it a trial (the Free trial is a plan).
+[ADR-342](../docs/13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md).

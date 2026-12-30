@@ -1,6 +1,6 @@
 # ADR-339: A model's first price sets its access class
 
-- Status: Accepted
+- Status: Accepted; points 1 and 3 amended by [ADR-344](adr-344-model-access-follows-the-price.md)
 - Date: 2026-12-30
 - Asked by: the owner ("do it yourself")
 

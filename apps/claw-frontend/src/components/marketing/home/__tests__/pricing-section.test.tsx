@@ -7,6 +7,10 @@ import { BillingInterval } from '@/enums/billing.enum';
 const mockController = vi.fn();
 const retry = vi.fn();
 
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
+}));
+
 vi.mock('@/hooks/marketing/use-public-pricing', () => ({
   usePublicPricing: () => mockController(),
 }));
@@ -72,6 +76,15 @@ describe('PricingSection', () => {
     render(<PricingSection initialPlans={[]} />);
     expect(screen.getByRole('article')).toHaveTextContent('Pro');
     expect(screen.queryByText('billing.plans.empty')).not.toBeInTheDocument();
+  });
+
+  it('says prices are still being tuned only when the server page asks for it', () => {
+    mockController.mockReturnValue(controller());
+    const { rerender } = render(<PricingSection initialPlans={[]} />);
+    expect(screen.queryByTestId('pricing-stage-notice')).not.toBeInTheDocument();
+
+    rerender(<PricingSection initialPlans={[]} showStageNotice />);
+    expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
   });
 
   // Replaces the old "temporary fallback prices" test. There is no fallback any

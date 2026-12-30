@@ -2,6 +2,8 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { DeepResearchPriceRules } from '@/components/billing/deep-research-price-rules';
+import { PricingStageNotice } from '@/components/billing/pricing-stage-notice';
 import { ComparisonFaq } from '@/components/marketing/compare/comparison-faq';
 import { ComparisonSection } from '@/components/marketing/compare/comparison-section';
 import { DeepResearchPlanLimits } from '@/components/marketing/deep-research/deep-research-plan-limits';
@@ -23,6 +25,7 @@ import {
   isDeepResearchPubliclyLaunched,
 } from '@/lib/deep-research/deep-research-launch';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
+import { fetchPricingStage } from '@/lib/pricing/pricing-stage-api';
 import { getSiteUrl } from '@/lib/site/site-config';
 import { getPageBySlugAndLocale } from '@/utilities/content-registry.utility';
 import { getDeepResearchMarketingContent } from '@/utilities/deep-research-marketing-content.utility';
@@ -46,6 +49,7 @@ export async function DeepResearchOverviewPage(): Promise<React.ReactElement> {
   const registryEntry = getPageBySlugAndLocale(DEEP_RESEARCH_SLUG, locale);
   const ids = DEEP_RESEARCH_SECTION_IDS;
   const facts = await getDeepResearchPlanFacts();
+  const stage = await fetchPricingStage();
 
   const canonicalUrl = new URL(
     localisePath(DEEP_RESEARCH_MARKETING_PATH, locale),
@@ -97,6 +101,11 @@ export async function DeepResearchOverviewPage(): Promise<React.ReactElement> {
           <p className="editorial-comparison__note" role="note">
             {content.scopeNote}
           </p>
+
+          {stage.notice ? <PricingStageNotice /> : null}
+          {stage.deepResearchRule === null ? null : (
+            <DeepResearchPriceRules rule={stage.deepResearchRule} />
+          )}
 
           <ComparisonSection id={ids.gets} title={content.getsTitle}>
             <p className="editorial-comparison__body">{content.getsIntro}</p>

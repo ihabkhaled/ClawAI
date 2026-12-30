@@ -319,6 +319,7 @@ describe('ModelCostService', () => {
       expect(repository.publish).toHaveBeenCalledWith(
         expect.objectContaining({ isAdminOverride: false }),
         null,
+        expect.anything(),
       );
     });
   });
@@ -429,6 +430,7 @@ describe('ModelCostService', () => {
     expect(repository.publish).toHaveBeenLastCalledWith(
       expect.objectContaining({ audioInputPerMillionMicroUsd: 300_000n, isAdminOverride: true }),
       null,
+      expect.anything(),
     );
 
     await service.publishFromDto(
@@ -439,6 +441,7 @@ describe('ModelCostService', () => {
     expect(repository.publish).toHaveBeenLastCalledWith(
       expect.objectContaining({ audioInputPerMillionMicroUsd: null }),
       null,
+      expect.anything(),
     );
   });
   // auth-service caches a provider rate for 300 s while reserving PAYG credit.

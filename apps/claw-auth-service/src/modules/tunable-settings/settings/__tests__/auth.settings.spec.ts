@@ -81,8 +81,14 @@ describe('auth settings registry', () => {
     expect(settings.concurrencySlotTtlSeconds.failMode).toBe(SettingFailMode.Default);
   });
 
+  it('shows the testing phase notice until an administrator turns it off', () => {
+    expect(settings.pricingStageNoticeEnabled.default).toBe(true);
+    expect(settings.pricingStageNoticeEnabled.key).toBe('auth.billing.pricingStageNotice.enabled');
+    expect(settings.pricingStageNoticeEnabled.failMode).toBe(SettingFailMode.Default);
+  });
+
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(58);
+    expect(authSettingsRegistry.definitions).toHaveLength(59);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

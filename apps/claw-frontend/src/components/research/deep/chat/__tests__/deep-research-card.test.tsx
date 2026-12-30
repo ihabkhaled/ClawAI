@@ -38,6 +38,7 @@ const progress = (over: Partial<DeepResearchChatJob>, extra = {}): React.ReactEl
     isError={false}
     onCancel={vi.fn()}
     cancelOpen={false}
+    cancelBody="The job stops now."
     onCancelOpenChange={vi.fn()}
     isCancelling={false}
     onStop={vi.fn()}

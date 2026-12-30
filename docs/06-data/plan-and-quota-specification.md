@@ -209,6 +209,9 @@ models to every newly created plan.
 | `ALLOW_COST_CLASSES`  | only models whose registry class is permitted; explicit rows can narrow roles but never expand the class set |
 | `LEGACY_UNRESTRICTED` | migration-window compatibility only                                                                          |
 
+A model's class comes from its first price (registry lines `routing.access*`,
+[ADR-344](../13-adr/adr-344-model-access-follows-the-price.md)) unless an administrator picks one.
+
 Seeded classes:
 
 | Plan                                       | Cost classes                                    |

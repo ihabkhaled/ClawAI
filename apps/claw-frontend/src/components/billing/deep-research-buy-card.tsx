@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +31,7 @@ export function DeepResearchBuyCard(): ReactElement | null {
         <CardDescription>{t('deepResearchJobs.budget.buyBody')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <PortalDeepResearchPriceRules />
         {buy.choice === null ? (
           <>
             <p className="text-muted-foreground text-sm">

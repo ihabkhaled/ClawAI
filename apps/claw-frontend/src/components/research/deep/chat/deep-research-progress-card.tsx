@@ -31,6 +31,7 @@ export function DeepResearchProgressCard({
   isError,
   onCancel,
   cancelOpen,
+  cancelBody,
   onCancelOpenChange,
   isCancelling,
   onStop,
@@ -133,7 +134,7 @@ export function DeepResearchProgressCard({
         open={cancelOpen}
         onOpenChange={onCancelOpenChange}
         title={t('deepResearchChat.cancel.title')}
-        description={t('deepResearchChat.cancel.body')}
+        description={cancelBody}
         confirmLabel={t('deepResearchChat.cancel.confirm')}
         cancelLabel={t('deepResearchChat.cancel.keep')}
         onConfirm={onCancel}

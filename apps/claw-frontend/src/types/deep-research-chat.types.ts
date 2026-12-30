@@ -285,6 +285,7 @@ export type DeepResearchProgressCardProps = {
   isError: boolean;
   onCancel: () => void;
   cancelOpen: boolean;
+  cancelBody: string;
   onCancelOpenChange: (open: boolean) => void;
   isCancelling: boolean;
   onStop: () => void;
@@ -327,6 +328,8 @@ export type DeepResearchSuggestionCardProps = {
 };
 
 export type UseDeepResearchCancelReturn = {
+  /** The text of the confirmation box. */
+  body: string;
   open: boolean;
   setOpen: (open: boolean) => void;
   cancel: () => void;

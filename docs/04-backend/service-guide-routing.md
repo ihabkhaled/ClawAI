@@ -183,8 +183,20 @@ provider price sync follows the same rule for a first dated or prefixed row, and
 when that row is priced per unit. `currency`, `localComputeOwnership` and `notes` still describe the new version only.
 Never add `.default(...)` to a rate in `publishModelCostSchema`: it turns "not mentioned" into "clear it". Rows
 published before this fix are not repaired by it.
-A model's **first** price with no class takes the class of the price ([ADR-339](../13-adr/adr-339-a-first-price-sets-the-access-class.md),
-2026-12-30; before, it was STANDARD). Per-unit prices stay STANDARD. An existing class is never moved by a price.
+A model's **first** price with no class takes the class of the price ([ADR-344](../13-adr/adr-344-model-access-follows-the-price.md),
+2026-12-30). The lines are registry settings `routing.access*`:
+
+| Price (the dearest one counts)         | STANDARD from | PREMIUM from | ULTRA from |
+| -------------------------------------- | ------------- | ------------ | ---------- |
+| Tokens, USD per million (input/output) | 1             | 6            | 40         |
+| Picture, micro-USD each                | floor         | 150,000      | 500,000    |
+| Video, micro-USD per second            | floor         | 300,000      | 1,000,000  |
+| Audio, micro-USD per second            | floor         | 200          | 1,000      |
+| Speech, micro-USD per character        | floor         | 150          | 500        |
+
+Below STANDARD a token price is CHEAP (FREE when both rates are 0). The first row of a model billed until then from an
+alias or dated-family row takes the dearer of that row's class and its price class. A picked class wins, and an existing
+class is never moved by a price. No missing token rate or unit price lowers or raises anything: it stays STANDARD.
 
 `ModelCostSeedService` seeds public LIST prices on first boot from
 `router-models/constants/model-cost-seed.constants.ts` — the original 16
@@ -795,12 +807,12 @@ invisible to routing.
 
 ## Price correctness (2026-11-30)
 
-| Path                                                                     | Before                                                                                           | Now                                                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `POST /router-models/costs` with `""`, blanks, `false` or `[]` as a rate | coerced to 0 and published                                                                       | 400; free is written `0`                                              |
-| First price from a provider listing                                      | always `STANDARD`                                                                                | raised to `PREMIUM` or `ULTRA` by rate, never lowered                 |
-| Listing price for an image or video model (`google/gemini-3-pro-image`)  | text `completion` rate used for image output                                                     | `NOT_A_TOKEN_MODEL`, so the model stays unpriced and refused          |
-| Cached audio tokens                                                      | text cache rate, and the same count of fresh text tokens could be billed at the fresh audio rate | own bucket; `cachedAudioInputPerMillionMicroUsd`, else the cache rate |
+| Path                                                                     | Before                                                                                           | Now                                                                    |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `POST /router-models/costs` with `""`, blanks, `false` or `[]` as a rate | coerced to 0 and published                                                                       | 400; free is written `0`                                               |
+| First price from a provider listing                                      | always `STANDARD`                                                                                | takes the class of its price, by the `routing.access*` lines (ADR-344) |
+| Listing price for an image or video model (`google/gemini-3-pro-image`)  | text `completion` rate used for image output                                                     | `NOT_A_TOKEN_MODEL`, so the model stays unpriced and refused           |
+| Cached audio tokens                                                      | text cache rate, and the same count of fresh text tokens could be billed at the fresh audio rate | own bucket; `cachedAudioInputPerMillionMicroUsd`, else the cache rate  |
 
 **Deploy order** for the cached audio rate: routing-service (migration `20261130120000_add_cached_audio_input_rate`,
 additive and nullable) and auth-service in either order; both default the field to null or 0. A caller's tokens are

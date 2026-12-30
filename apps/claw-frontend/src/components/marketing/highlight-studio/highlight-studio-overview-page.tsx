@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import Link from 'next/link';
 
+import { PricingStageNotice } from '@/components/billing/pricing-stage-notice';
 import { ComparisonFaq } from '@/components/marketing/compare/comparison-faq';
 import { ComparisonSection } from '@/components/marketing/compare/comparison-section';
 import { HighlightStudioPlanLimits } from '@/components/marketing/highlight-studio/highlight-studio-plan-limits';
@@ -24,6 +25,7 @@ import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum'
 import { fetchPublicHighlightPlanLimits } from '@/lib/highlights/public-highlight-plans-api';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { getTranslation } from '@/lib/i18n/translations';
+import { fetchPricingStageNotice } from '@/lib/pricing/pricing-stage-api';
 import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { getSiteUrl } from '@/lib/site/site-config';
 import { getPageBySlugAndLocale } from '@/utilities/content-registry.utility';
@@ -63,6 +65,8 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
   // never a figure written into the copy. The plan names are the pricing page's own.
   const limitPlans = await fetchPublicHighlightPlanLimits();
   const planNames = planNamesBySlug(limitPlans === null ? null : await fetchPublicPricingCatalog());
+  // Only beside the plan numbers: with no numbers section there is no price or limit to qualify.
+  const showStageNotice = limitPlans !== null && (await fetchPricingStageNotice());
 
   const sections = [
     { id: ids.steps, label: content.stepsTitle },
@@ -155,6 +159,7 @@ export async function HighlightStudioOverviewPage(): Promise<React.ReactElement>
             <LiveIntelligenceItemList items={content.output} />
           </ComparisonSection>
 
+          {showStageNotice ? <PricingStageNotice /> : null}
           <HighlightStudioPlanLimits plans={limitPlans} names={planNames} locale={locale} />
 
           <ComparisonSection id={ids.limits} title={content.limitsTitle}>

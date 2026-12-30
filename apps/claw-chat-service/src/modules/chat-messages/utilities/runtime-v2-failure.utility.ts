@@ -16,6 +16,7 @@ import {
   RUNTIME_V2_REPAIR_DIAGNOSIS_PREFIX,
   RUNTIME_V2_REPAIR_INSTRUCTION,
   RUNTIME_V2_TRUNCATED_TOOL_CALL_MARKER,
+  RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE,
   RUNTIME_V2_TRUNCATION_REPAIR_ATTEMPTS,
   RUNTIME_V2_TRUNCATION_REPAIR_INSTRUCTION,
   RUNTIME_V2_TRUNCATION_SHRINK_DEMANDS,
@@ -85,6 +86,21 @@ export function assertRuntimeV2TurnAnswered(response: LlmResponse): void {
   throw new BusinessException(
     `Provider ${response.provider} returned no message content`,
     RUNTIME_V2_EMPTY_RESPONSE_CODE,
+  );
+}
+
+/**
+ * A call the output limit cut never runs, whatever arguments survived: a tool with one operation and one target
+ * would otherwise run with an empty input. The paid reply stays settled and the model is asked for a shorter one.
+ */
+export function assertRuntimeV2CallNotCut(response: LlmResponse): void {
+  const cut =
+    response.toolCallCut === true ||
+    ((response.toolCalls?.length ?? 0) > 0 && classifyModelTurn(response).cutOff);
+  if (!cut) return;
+  throw new BusinessException(
+    RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE,
+    'MODEL_TOOL_ARGUMENT_INVALID',
   );
 }
 

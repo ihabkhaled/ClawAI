@@ -10,6 +10,13 @@ const state = vi.hoisted(() => ({
   locale: 'en',
   launched: true,
   facts: null as DeepResearchPlanFacts | null,
+  stageNotice: true,
+}));
+vi.mock('@/components/billing/pricing-stage-notice', () => ({
+  PricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
+vi.mock('@/lib/pricing/pricing-stage-api', () => ({
+  fetchPricingStage: async () => ({ notice: state.stageNotice, deepResearchRule: null }),
 }));
 
 vi.mock('next/headers', () => ({
@@ -46,6 +53,7 @@ beforeEach(() => {
   state.locale = 'en';
   state.launched = true;
   state.facts = null;
+  state.stageNotice = true;
 });
 
 describe('DeepResearchOverviewPage, not launched', () => {
@@ -73,6 +81,16 @@ describe('DeepResearchOverviewPage, launched', () => {
     }
     expect(screen.queryByTestId('deep-research-plan-limits')).toBeNull();
     expect(screen.queryByRole('heading', { name: english.plansTitle })).toBeNull();
+  });
+
+  it('says prices and limits are still being tuned, until an administrator hides it', async () => {
+    const { unmount } = render(await DeepResearchOverviewPage());
+    expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
+    unmount();
+
+    state.stageNotice = false;
+    render(await DeepResearchOverviewPage());
+    expect(screen.queryByTestId('pricing-stage-notice')).toBeNull();
   });
 
   it('marks the outline as an example and shows it in the visitor’s language', async () => {

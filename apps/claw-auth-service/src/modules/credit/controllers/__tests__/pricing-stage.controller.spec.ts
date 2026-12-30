@@ -1,0 +1,67 @@
+import { IS_PUBLIC_KEY } from '../../../../app/decorators/public.decorator';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
+import { PricingStageService } from '../../services/pricing-stage.service';
+import { PricingStageController } from '../pricing-stage.controller';
+
+type Options = { on?: boolean; good?: number; full?: number; cutover?: unknown };
+
+function build(options: Options = {}): {
+  controller: PricingStageController;
+  find: ReturnType<typeof vi.fn>;
+} {
+  const { settings } = authSettingsRegistry;
+  const values = new Map<string, unknown>([
+    [settings.pricingStageNoticeEnabled.key, options.on ?? true],
+    [settings.deepResearchOptionRefundThresholdBps.key, options.good ?? 3_000],
+    [settings.deepResearchOptionFullPriceBps.key, options.full ?? 5_000],
+  ]);
+  const tunables = { get: vi.fn((definition: { key: string }) => values.get(definition.key)) };
+  const find = vi.fn().mockResolvedValue(options.cutover ?? null);
+  return {
+    controller: new PricingStageController(
+      new PricingStageService(tunables as never, { find } as never),
+    ),
+    find,
+  };
+}
+
+describe('PricingStageController', () => {
+  it('says no Deep research rule before the price rule is switched', async () => {
+    const { controller, find } = build();
+
+    await expect(controller.read()).resolves.toStrictEqual({
+      notice: true,
+      deepResearchRule: null,
+    });
+    expect(find).toHaveBeenCalledWith('deep_research.price_policy_cutover_at');
+  });
+
+  it('answers the two shares an administrator set, and nothing else about money', async () => {
+    const { controller } = build({ cutover: { value: '' }, good: 2_000, full: 8_000 });
+
+    await expect(controller.read()).resolves.toStrictEqual({
+      notice: true,
+      deepResearchRule: { goodResultBps: 2_000, fullPriceBps: 8_000 },
+    });
+  });
+
+  it('keeps the notice answer when the switch time cannot be read', async () => {
+    const { controller, find } = build({ on: false });
+    find.mockRejectedValue(new Error('down'));
+
+    await expect(controller.read()).resolves.toStrictEqual({
+      notice: false,
+      deepResearchRule: null,
+    });
+  });
+
+  it('is public and keeps the usual rate limit', () => {
+    const handler = PricingStageController.prototype.read;
+
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler)).toBe(true);
+    const skipped = [PricingStageController, handler].flatMap((target) =>
+      Reflect.getMetadataKeys(target).filter((key) => String(key).startsWith('THROTTLER:SKIP')),
+    );
+    expect(skipped).toEqual([]);
+  });
+});

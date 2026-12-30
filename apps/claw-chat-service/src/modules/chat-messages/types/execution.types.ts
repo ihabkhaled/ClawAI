@@ -299,6 +299,8 @@ export type LlmResponse = {
   // compiling untouched; absent means "this call carried no tool catalog".
   toolCalls?: readonly NormalizedToolCall[];
   finishedForTools?: boolean;
+  /** The output limit cut a tool call: it was not read and nothing may run from this reply. */
+  toolCallCut?: boolean;
   // Tools the model asked for although this call offered no catalog (normal chat). A web search among them is
   // a promised search the turn still has to run (ADR-227).
   requestedTools?: readonly RequestedTool[];

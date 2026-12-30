@@ -39,6 +39,10 @@ import type {
   PluralForms,
   RawPluralForms,
 } from '@/types/plugin-qa-fixes-i18n.types';
+import type {
+  DeepResearchRuleTranslation,
+  PricingStageTranslation,
+} from '@/types/pricing-stage.types';
 import type { RegistrySettingsSectionTranslation } from '@/types/registry-settings-i18n.types';
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
@@ -5645,6 +5649,8 @@ export type TranslationDictionary = {
     };
   };
   billing: {
+    pricingStage: PricingStageTranslation;
+    deepResearchRule: DeepResearchRuleTranslation;
     creditNotice: {
       title: string;
       soon: string;

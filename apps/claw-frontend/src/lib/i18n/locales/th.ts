@@ -19,6 +19,7 @@ import { deepResearchDashboardTh } from './deep-research-dashboard/th';
 import { deepResearchHubTh } from './deep-research-hub/th';
 import { deepResearchJobsTh } from './deep-research-jobs/th';
 import { deepResearchPlanTh } from './deep-research-plan/th';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceTh } from './research-governance/th';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5614,6 +5616,8 @@ export const th: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.th,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.th,
     creditNotice: {
       title: 'เครดิตในแพ็กเกจ Free',
       soon: 'เร็ว ๆ นี้ เมื่อเริ่มคิดเครดิต ในแพ็กเกจ Free รูปภาพ เสียง เพลง และโมเดลที่ราคาสูงกว่าจะต้องใช้เครดิตที่ซื้อ',

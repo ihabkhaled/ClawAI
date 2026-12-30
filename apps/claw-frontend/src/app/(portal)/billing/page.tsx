@@ -14,6 +14,7 @@ import { InvoiceTable } from '@/components/billing/invoice-table';
 import { PaymentMethodList } from '@/components/billing/payment-method-list';
 import { PlanChangeDialog } from '@/components/billing/plan-change-dialog';
 import { PlanComparisonGrid } from '@/components/billing/plan-comparison-grid';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { SubscriptionSummaryCard } from '@/components/billing/subscription-summary-card';
 import { UsageOverviewCard } from '@/components/billing/usage-overview-card';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
@@ -49,6 +50,7 @@ export default function BillingPage(): ReactElement {
   return (
     <div className="flex flex-col gap-6 p-6">
       <PageHeader title={t('billing.page.title')} description={t('billing.page.description')} />
+      <PortalPricingStageNotice />
 
       <BillingStatusBanner subscription={subscription.subscription} t={t} locale={locale} />
 

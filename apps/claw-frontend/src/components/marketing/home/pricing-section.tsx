@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { BillingIntervalToggle } from '@/components/billing/billing-interval-toggle';
 import { CreditDualConsumptionNotice } from '@/components/billing/credit-dual-consumption-notice';
+import { PricingStageNotice } from '@/components/billing/pricing-stage-notice';
 import { VideoCreditNotice } from '@/components/billing/video-credit-notice';
 import { PlanTierCard } from '@/components/marketing/home/plan-tier-card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ export function PricingSection({
   highlightPlanLimits,
   compact = false,
   standalone = false,
+  showStageNotice = false,
 }: PricingSectionProps): React.ReactElement {
   const controller = usePublicPricing(initialPlans);
   const plans = filterPublicPlans(controller.plans, compact);
@@ -35,6 +37,8 @@ export function PricingSection({
         )}
         <p className="text-muted-foreground mt-4">{controller.t('marketing.home.pricing.intro')}</p>
       </div>
+
+      {showStageNotice ? <PricingStageNotice className="mx-auto mt-6 max-w-3xl" /> : null}
 
       <div className="mx-auto mt-8 flex w-fit justify-center">
         <BillingIntervalToggle

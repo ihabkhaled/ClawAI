@@ -50,7 +50,7 @@ Model price book (2026-11-30):
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | A blank rate in a publish call becomes 0, so a model or token kind is free | No numeric coercion: only a number or digit string is a rate; free is written `0`    |
 | An administrator saves another model's stand-in price as this model's      | The form never fills stand-in rates in, and needs both rates typed                   |
-| A dear model first priced by sync is open to STANDARD plans                | A first synced price is raised to PREMIUM or ULTRA by rate                           |
+| A dear new model (text or media) is open to lower plans                    | A first price sets the class by admin lines; never below its alias row (ADR-344)     |
 | An image model priced at its text output rate                              | A listing price is refused for media model ids, so the model stays unpriced, refused |
 
 ### Payment forgery

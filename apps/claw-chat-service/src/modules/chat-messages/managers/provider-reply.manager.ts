@@ -25,7 +25,10 @@ import type { VendorServerToolUsage } from '../types/vendor-server-tools.types';
 import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
 import { extractGeminiToolEvidence } from '../utilities/gemini-server-tools.utility';
 import { parseServerToolUsage } from '../utilities/vendor-server-tools.utility';
-import { readAnthropicMessageContent } from '../utilities/anthropic-messages-response.utility';
+import {
+  isCutToolCall,
+  readAnthropicMessageContent,
+} from '../utilities/anthropic-messages-response.utility';
 import {
   collectAnthropicVendorSources,
   readAnthropicVendorToolUnits,
@@ -108,14 +111,18 @@ export class ProviderReplyManager {
     this.logger.debug(
       `parseAnthropicMessagesResponse: inputTokens=${String(usage.promptTokens)} cacheRead=${String(usage.cachedPromptTokens)} cacheWrite=${String(usage.cacheCreationPromptTokens ?? 0)} outputTokens=${String(usage.completionTokens)}`,
     );
+    // A call the output limit cut arrives with an empty or partial input, so it is not read at all: it must never run.
+    const toolCallCut = isCutToolCall(data.content, message.finishReason);
     // The content blocks go through as they came: normalizeToolCalls keeps the
     // `tool_use` ones and reverse-maps them onto Runtime tool identity.
-    const toolCalls = this.toolCatalogs.extractNativeToolCalls(
-      data.content,
-      provider,
-      ProviderToolDialect.ANTHROPIC,
-      executionOptions,
-    );
+    const toolCalls = toolCallCut
+      ? []
+      : this.toolCatalogs.extractNativeToolCalls(
+          data.content,
+          provider,
+          ProviderToolDialect.ANTHROPIC,
+          executionOptions,
+        );
     // Units are read whatever the policy says: what the vendor ran is what the vendor bills.
     const vendorToolUnits = readAnthropicVendorToolUnits(data);
     const vendorToolSources = collectAnthropicVendorSources(
@@ -133,6 +140,7 @@ export class ProviderReplyManager {
       ...(vendorToolUnits === undefined ? {} : { vendorToolUnits }),
       ...(vendorToolSources.length > 0 ? { vendorToolSources } : {}),
       ...(message.reasoning.trim().length > 0 ? { reasoning: message.reasoning } : {}),
+      ...(toolCallCut ? { toolCallCut } : {}),
       ...(toolCalls.length > 0
         ? { toolCalls, finishedForTools: message.finishReason === OPENAI_TOOL_CALLS_FINISH_REASON }
         : {}),

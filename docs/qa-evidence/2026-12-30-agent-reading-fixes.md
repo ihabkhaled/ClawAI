@@ -31,6 +31,10 @@ Verdict: PARTIAL
 4. Medium, open: web chat reads long files through the same reader and checks the token window only at the send
    (`admitIfLabCall` skips `CHAT`), so its parts can also pass the window. Paid credit is still held for every part.
 
+5. Medium, fixed: a tool call cut by `max_tokens` could run with an empty input. The reply keeps its usage, the call is
+   not read, and the agent loop refuses any call of a cut turn (`runtime-v2-loop.repair.spec.ts`, a one-operation,
+   one-target tool; chat-messages suite 9665 passed).
+
 ## Open gaps
 
 - L03, L05, L08: never run against a live server.

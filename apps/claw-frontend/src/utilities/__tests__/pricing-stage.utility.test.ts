@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+
+import { readPricingStage } from '@/utilities/pricing-stage.utility';
+
+describe('readPricingStage', () => {
+  it('hides the notice only on a clear off', () => {
+    expect(readPricingStage({ notice: false }).notice).toBe(false);
+  });
+
+  it.each([{ notice: true }, { notice: 'false' }, {}, null, undefined, 'off'])(
+    'keeps the notice and says no rule for %j',
+    (answer) => {
+      expect(readPricingStage(answer)).toEqual({ notice: true, deepResearchRule: null });
+    },
+  );
+
+  it('reads the two shares', () => {
+    const rule = { goodResultBps: 3_000, fullPriceBps: 5_000 };
+
+    expect(readPricingStage({ deepResearchRule: rule }).deepResearchRule).toEqual(rule);
+  });
+
+  it.each([
+    { goodResultBps: 3_000 },
+    { goodResultBps: 9_000, fullPriceBps: 5_000 },
+    { goodResultBps: -1, fullPriceBps: 5_000 },
+    { goodResultBps: 3_000, fullPriceBps: 10_001 },
+    { goodResultBps: 3_000, fullPriceBps: '5000' },
+  ])('refuses %j', (rule) => {
+    expect(readPricingStage({ deepResearchRule: rule }).deepResearchRule).toBeNull();
+  });
+});

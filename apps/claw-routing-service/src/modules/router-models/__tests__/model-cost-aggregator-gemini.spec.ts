@@ -47,6 +47,7 @@ describe('a price synced from OpenRouter', () => {
       expect(repository.publish).toHaveBeenCalledWith(
         expect.objectContaining({ costClass: expected }),
         null,
+        expect.anything(),
       );
     },
   );
@@ -65,6 +66,7 @@ describe('a price synced from OpenRouter', () => {
       expect(repository.publish).toHaveBeenCalledWith(
         expect.objectContaining({ costClass: expected }),
         null,
+        expect.anything(),
       );
     },
   );

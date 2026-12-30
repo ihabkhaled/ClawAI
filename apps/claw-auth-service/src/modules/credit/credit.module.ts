@@ -17,6 +17,7 @@ import { AdminCreditLateSettleController } from './controllers/admin-credit-late
 import { CreditController } from './controllers/credit.controller';
 import { CreditInternalController } from './controllers/credit-internal.controller';
 import { CreditNoticeController } from './controllers/credit-notice.controller';
+import { PricingStageController } from './controllers/pricing-stage.controller';
 import { CreditReservationManager } from './managers/credit-reservation.manager';
 import { CreditFreeAllowanceRepository } from './repositories/credit-free-allowance.repository';
 import { CreditLateSettleRepository } from './repositories/credit-late-settle.repository';
@@ -35,6 +36,7 @@ import { CreditPlatformCostService } from './services/credit-platform-cost.servi
 import { CreditStartGateService } from './services/credit-start-gate.service';
 import { CreditFreeAllowanceService } from './services/credit-free-allowance.service';
 import { PlanCallLimitService } from './services/plan-call-limit.service';
+import { PricingStageService } from './services/pricing-stage.service';
 import { CreditGrantService } from './services/credit-grant.service';
 import { CreditLateSettleService } from './services/credit-late-settle.service';
 import { CreditPackageService } from './services/credit-package.service';
@@ -69,11 +71,13 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
     CreditInternalController,
     CreditController,
     CreditNoticeController,
+    PricingStageController,
     AdminCreditController,
     AdminCreditLateSettleController,
   ],
   providers: [
     CreditNoticeService,
+    PricingStageService,
     CreditWalletRepository,
     CreditLedgerRepository,
     CreditLateSettleRepository,

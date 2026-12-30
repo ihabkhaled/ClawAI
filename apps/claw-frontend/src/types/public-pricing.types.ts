@@ -113,6 +113,8 @@ export type PricingSectionProps = {
   highlightPlanLimits?: readonly HighlightPlanLimitsView[] | null;
   compact?: boolean;
   standalone?: boolean;
+  /** The testing and tuning phase notice, decided by the server page that renders this section. */
+  showStageNotice?: boolean;
 };
 
 export type PublicPlanCardProps = {

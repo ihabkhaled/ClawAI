@@ -19,6 +19,7 @@ import { deepResearchDashboardRu } from './deep-research-dashboard/ru';
 import { deepResearchHubRu } from './deep-research-hub/ru';
 import { deepResearchJobsRu } from './deep-research-jobs/ru';
 import { deepResearchPlanRu } from './deep-research-plan/ru';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -53,6 +54,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceRu } from './research-governance/ru';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
@@ -5880,6 +5882,8 @@ export const ru: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.ru,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.ru,
     creditNotice: {
       title: 'Кредиты на тарифе Free',
       soon: 'Скоро, с началом списания кредитов, на тарифе Free для картинок, голоса, песен и более дорогих моделей понадобятся купленные кредиты.',

@@ -2,6 +2,8 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 
 import { MarketingAdUnit } from '@/components/adsense/marketing-ad-unit';
+import { DeepResearchPriceRules } from '@/components/billing/deep-research-price-rules';
+import { PricingStageNotice } from '@/components/billing/pricing-stage-notice';
 import { ModelRosterSection } from '@/components/marketing/home/model-roster-section';
 import { CompanyContactCard } from '@/components/marketing/shared/company-contact-card';
 import { EditorialPageShell } from '@/components/marketing/shared/editorial-page-shell';
@@ -18,6 +20,7 @@ import {
 import {
   COMPANY_DETAILS_PUBLIC_LAUNCH_SLUGS,
   LEGAL_PUBLIC_LAUNCH_SLUGS,
+  PRICING_STAGE_PUBLIC_LAUNCH_SLUGS,
   PUBLIC_LAUNCH_EFFECTIVE_DATE,
   PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG,
 } from '@/constants/public-launch-page.constants';
@@ -26,6 +29,7 @@ import { PublicLaunchPageSlug } from '@/enums/public-launch-page-slug.enum';
 import { getAdSenseSlots } from '@/lib/adsense/adsense-config';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchPublicModelCatalog } from '@/lib/models/public-models-api';
+import { fetchPricingStage } from '@/lib/pricing/pricing-stage-api';
 import { getSiteUrl } from '@/lib/site/site-config';
 import type { PublicLaunchPageProps } from '@/types/public-launch-content.types';
 import type { PublicCatalogProvider } from '@/types/public-models.types';
@@ -100,6 +104,7 @@ export async function PublicLaunchPage({
   });
   const slots = getAdSenseSlots();
   const effectiveDate = PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG[slug] ?? PUBLIC_LAUNCH_EFFECTIVE_DATE;
+  const stage = PRICING_STAGE_PUBLIC_LAUNCH_SLUGS.has(slug) ? await fetchPricingStage() : null;
 
   return (
     <>
@@ -115,6 +120,11 @@ export async function PublicLaunchPage({
             {LEGAL_PUBLIC_LAUNCH_SLUGS.has(slug) ? labels.effectiveDate : labels.lastReviewed}:{' '}
             <time dateTime={effectiveDate}>{effectiveDate}</time>
           </p>
+
+          {stage?.notice === true ? <PricingStageNotice /> : null}
+          {stage?.deepResearchRule ? (
+            <DeepResearchPriceRules rule={stage.deepResearchRule} />
+          ) : null}
 
           {slug === PublicLaunchPageSlug.SECURITY_AND_PRIVACY ? (
             <MarketingSceneGallery locale={locale} page={MarketingScenePage.SECURITY_AND_PRIVACY} />

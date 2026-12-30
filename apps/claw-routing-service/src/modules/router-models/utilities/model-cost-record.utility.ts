@@ -1,26 +1,59 @@
 import { type ModelCostRates } from '@claw/shared-types';
 import { hasUsablePricing } from '@claw/shared-utilities';
 import { CostClass, type ModelCostVersion } from '../../../generated/prisma';
-import { PRISMA_TO_SHARED_COST_CLASS } from '../constants/model-cost.constants';
+import {
+  COST_CLASSES_CHEAPEST_FIRST,
+  PRISMA_TO_SHARED_COST_CLASS,
+} from '../constants/model-cost.constants';
+import { type AccessClassEdges, type DearClassEdges } from '../types/access-class.types';
 import { type ModelCostRateInput, type ModelCostSnapshot } from '../types/model-cost.types';
 import { costClassForRates } from './aggregator-cost-seed.utility';
 
+/** The dearer of two classes; `other` undefined keeps `priced`. */
+export function dearerCostClass(other: CostClass | undefined, priced: CostClass): CostClass {
+  return other !== undefined &&
+    COST_CLASSES_CHEAPEST_FIRST.indexOf(other) > COST_CLASSES_CHEAPEST_FIRST.indexOf(priced)
+    ? other
+    : priced;
+}
+
+/** A per-unit price is never below STANDARD: its cheap end says nothing about who may use it. */
+function unitCostClass(rate: bigint, edges: DearClassEdges): CostClass {
+  const value = Number(rate);
+  if (value >= edges.ultraFrom) {
+    return CostClass.ULTRA;
+  }
+  return value >= edges.premiumFrom ? CostClass.PREMIUM : CostClass.STANDARD;
+}
+
 /**
- * The plan-access class of a model's FIRST price, taken from the price itself.
- * A per-unit price (image, audio, video, speech) or a missing token rate says
- * nothing about a class, so those stay STANDARD until an administrator picks.
+ * The plan-access class of a model's FIRST price, taken from the price itself: the dearest of its
+ * token price and its per-unit prices (picture, video, audio second, spoken character), so a dear
+ * media model is not left open to lower plans. A missing token rate alone says nothing, so it stays
+ * STANDARD until an administrator picks.
  */
-export function firstCostClass(rates: ModelCostRateInput): CostClass {
+export function firstCostClass(rates: ModelCostRateInput, edges: AccessClassEdges): CostClass {
   const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: output } = rates;
-  const perUnit = [
-    rates.imagePerUnitMicroUsd,
-    rates.audioPerUnitMicroUsd,
-    rates.videoPerUnitMicroUsd,
-    rates.ttsPerCharacterMicroUsd,
-  ].some((rate) => (rate ?? 0n) > 0n);
-  return perUnit || input === null || output === null
-    ? CostClass.STANDARD
-    : costClassForRates(Number(input), Number(output));
+  const tokenClass =
+    input === null || output === null
+      ? undefined
+      : costClassForRates(Number(input), Number(output), edges.tokens);
+  const units: ReadonlyArray<readonly [bigint | null, DearClassEdges]> = [
+    [rates.imagePerUnitMicroUsd, edges.image],
+    [rates.videoPerUnitMicroUsd, edges.video],
+    [rates.audioPerUnitMicroUsd, edges.audio],
+    [rates.ttsPerCharacterMicroUsd, edges.speech],
+  ];
+  const unitClasses = units.flatMap(([rate, lines]) =>
+    (rate ?? 0n) > 0n ? [unitCostClass(rate ?? 0n, lines)] : [],
+  );
+  if (unitClasses.length === 0) {
+    return tokenClass ?? CostClass.STANDARD;
+  }
+  return unitClasses.reduce(
+    (dearest, unit) => dearerCostClass(unit, dearest),
+    tokenClass === undefined ? CostClass.STANDARD : dearerCostClass(tokenClass, CostClass.STANDARD),
+  );
 }
 
 // Widens a validated per-million rate to the BigInt the column stores. Null
