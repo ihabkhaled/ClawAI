@@ -1,57 +1,57 @@
 # NPM Packages: Backend Services
 
-All 13 backend NestJS services share a common dependency set. This document catalogs every production dependency with its version, purpose, and usage location.
+The backend NestJS services share a common dependency set. This document catalogs every production dependency with its version, purpose, and usage location. Versions are the newest range any backend workspace declares (checked against the `package.json` files on 2026-12-30).
 
 ## Core Framework
 
 | Package                    | Version | Purpose                                 | Used By      |
 | -------------------------- | ------- | --------------------------------------- | ------------ |
-| `@nestjs/common`           | ^12.6.3 | Core NestJS decorators, pipes, guards   | All services |
-| `@nestjs/core`             | ^12.6.3 | NestJS application bootstrap            | All services |
-| `@nestjs/platform-express` | ^12.6.3 | Express HTTP adapter for NestJS         | All services |
-| `rxjs`                     | ^7.8.1  | Reactive extensions (NestJS internals)  | All services |
+| `@nestjs/common`           | ^12.7.6 | Core NestJS decorators, pipes, guards   | All services |
+| `@nestjs/core`             | ^12.7.6 | NestJS application bootstrap            | All services |
+| `@nestjs/platform-express` | ^12.7.6 | Express HTTP adapter for NestJS         | All services |
+| `rxjs`                     | ^7.8.2  | Reactive extensions (NestJS internals)  | All services |
 | `reflect-metadata`         | ^0.2.2  | Decorator metadata (required by NestJS) | All services |
 
 ## Authentication and Security
 
 | Package             | Version | Purpose                                 | Used By                                                                      |
 | ------------------- | ------- | --------------------------------------- | ---------------------------------------------------------------------------- |
-| `@nestjs/jwt`       | ^11.0.0 | JWT signing, verification, module       | auth, memory, file, audit, ollama, image, file-gen, client-logs, server-logs |
-| `jsonwebtoken`      | ^9.0.2  | Low-level JWT operations                | All except health                                                            |
-| `argon2`            | ^0.41.0 | Password hashing (Argon2id)             | auth                                                                         |
-| `helmet`            | ^8.1.0  | HTTP security headers (HSTS, CSP, etc.) | All services                                                                 |
-| `@nestjs/throttler` | ^6.5.0  | Rate limiting (100 req/min default)     | All services                                                                 |
+| `@nestjs/jwt`       | ^12.0.6 | JWT signing, verification, module       | auth, memory, file, audit, ollama, image, file-gen, client-logs, server-logs |
+| `jsonwebtoken`      | ^9.0.3  | Low-level JWT operations                | All except health                                                            |
+| `argon2`            | ^0.45.3 | Password hashing (Argon2id)             | auth                                                                         |
+| `helmet`            | ^9.0.0  | HTTP security headers (HSTS, CSP, etc.) | All services                                                                 |
+| `@nestjs/throttler` | ^6.8.0  | Rate limiting (100 req/min default)     | All services                                                                 |
 
 ## Database
 
-| Package            | Version  | Purpose                               | Used By                                                               |
-| ------------------ | -------- | ------------------------------------- | --------------------------------------------------------------------- |
-| `@prisma/client`   | ^5.20-22 | Prisma ORM client (type-safe queries) | auth, chat, connector, routing, memory, file, ollama, image, file-gen |
-| `prisma`           | ^5.20-22 | Prisma CLI (migrations, generate)     | Same as @prisma/client                                                |
-| `@nestjs/mongoose` | ^12.0.2  | NestJS Mongoose integration module    | audit, client-logs, server-logs                                       |
-| `mongoose`         | ^9.13.1  | MongoDB ODM                           | audit, client-logs, server-logs                                       |
+| Package            | Version | Purpose                               | Used By                                                               |
+| ------------------ | ------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `@prisma/client`   | ^7.10.1 | Prisma ORM client (type-safe queries) | auth, chat, connector, routing, memory, file, ollama, image, file-gen |
+| `prisma`           | ^7.10.1 | Prisma CLI (migrations, generate)     | Same as @prisma/client                                                |
+| `@nestjs/mongoose` | ^12.0.3 | NestJS Mongoose integration module    | audit, client-logs, server-logs                                       |
+| `mongoose`         | ^9.13.6 | MongoDB ODM                           | audit, client-logs, server-logs                                       |
 
 ## Messaging and Caching
 
 | Package   | Version | Purpose                               | Used By           |
 | --------- | ------- | ------------------------------------- | ----------------- |
-| `amqplib` | ^2.4.2  | RabbitMQ client (AMQP 0-9-1)          | All except health |
-| `ioredis` | ^6.1.0  | Redis client (session cache, caching) | All except health |
+| `amqplib` | ^2.4.5  | RabbitMQ client (AMQP 0-9-1)          | All except health |
+| `ioredis` | ^6.2.0  | Redis client (session cache, caching) | All except health |
 
 ## HTTP Client
 
 | Package | Version | Purpose                             | Used By                         |
 | ------- | ------- | ----------------------------------- | ------------------------------- |
-| `axios` | ^1.7.0  | HTTP client for inter-service calls | health, ollama, image, file-gen |
+| `axios` | ^1.23.0 | HTTP client for inter-service calls | health, ollama, image, file-gen |
 
 ## Logging
 
 | Package       | Version | Purpose                             | Used By      |
 | ------------- | ------- | ----------------------------------- | ------------ |
-| `nestjs-pino` | ^4.1.0  | NestJS Pino logger integration      | All services |
-| `pino`        | ^9.4.0  | High-performance JSON logger        | All services |
-| `pino-http`   | ^10.3.0 | HTTP request/response logging       | All services |
-| `pino-pretty` | ^11.2.0 | Human-readable log formatting (dev) | All services |
+| `nestjs-pino` | ^5.3.2  | NestJS Pino logger integration      | All services |
+| `pino`        | ^10.4.0 | High-performance JSON logger        | All services |
+| `pino-http`   | ^11.0.0 | HTTP request/response logging       | All services |
+| `pino-pretty` | ^13.2.0 | Human-readable log formatting (dev) | All services |
 
 ### Pino Configuration
 
@@ -64,9 +64,9 @@ All services configure pino with:
 
 ## Validation
 
-| Package | Version  | Purpose                                | Used By      |
-| ------- | -------- | -------------------------------------- | ------------ |
-| `zod`   | ^3.23-24 | Schema validation for DTOs and configs | All services |
+| Package | Version | Purpose                                | Used By      |
+| ------- | ------- | -------------------------------------- | ------------ |
+| `zod`   | ^4.6.7  | Schema validation for DTOs and configs | All services |
 
 ### Zod Usage Pattern
 
@@ -85,10 +85,9 @@ export type CreateUserDto = z.infer<typeof createUserSchema>;
 
 | Package         | Version | Purpose                     | Used By  |
 | --------------- | ------- | --------------------------- | -------- |
-| `pdfkit`        | ^0.15.0 | PDF document generation     | file-gen |
-| `docx`          | ^9.16.1 | Microsoft Word DOCX builder | file-gen |
-| `csv-stringify` | ^6.5.0  | CSV formatting              | file-gen |
-| `markdown-it`   | ^14.1.0 | Markdown to HTML conversion | file-gen |
+| `docx`          | ^9.21.0 | Microsoft Word DOCX builder | file-gen |
+| `csv-stringify` | ^6.9.0  | CSV formatting              | file-gen |
+| `markdown-it`   | ^15.2.1 | Markdown to HTML conversion | file-gen |
 
 ## Shared Workspace Packages
 
@@ -103,18 +102,18 @@ export type CreateUserDto = z.infer<typeof createUserSchema>;
 
 | Package                      | Version          | Purpose                                 |
 | ---------------------------- | ---------------- | --------------------------------------- |
-| `@nestjs/cli`                | ^11.0.19         | NestJS CLI (build, generate)            |
-| `@nestjs/schematics`         | ^12.0.17         | NestJS code generators                  |
-| `@nestjs/testing`            | ^12.6.3          | Testing utilities                       |
-| `typescript`                 | ^5.6.0           | TypeScript compiler                     |
+| `@nestjs/cli`                | ^12.1.0          | NestJS CLI (build, generate)            |
+| `@nestjs/schematics`         | ^12.1.0          | NestJS code generators                  |
+| `@nestjs/testing`            | ^12.7.6          | Testing utilities                       |
+| `typescript`                 | 6.0.3            | TypeScript compiler                     |
 | `vitest`                     | 5.1.2            | Test runner (ADR-099)                   |
 | `unplugin-swc` + `@swc/core` | ^1.6.0 / ^1.16.2 | Decorator-metadata transform for Vitest |
-| `oxlint`                     | 1.98.0           | Linter (the only linter, ADR-310)       |
-| `oxlint-tsgolint`            | 7.0.2009         | Type-aware lint rules for Oxlint        |
-| `prettier`                   | ^3.3.0           | Code formatter                          |
-| `@types/node`                | ^26.6.11         | Node.js type definitions                |
-| `@types/express`             | ^4.17.21         | Express type definitions                |
+| `oxlint`                     | 1.99.0           | Linter (the only linter, ADR-310)       |
+| `oxlint-tsgolint`            | 7.1.2000         | Type-aware lint rules for Oxlint        |
+| `prettier`                   | ^3.10.3          | Code formatter                          |
+| `@types/node`                | ^26.6.12         | Node.js type definitions                |
+| `@types/express`             | ^5.0.6           | Express type definitions                |
 | `@types/amqplib`             | ^2.2.1           | AMQP type definitions                   |
-| `@types/jsonwebtoken`        | ^9.0.7           | JWT type definitions                    |
+| `@types/jsonwebtoken`        | ^9.0.10          | JWT type definitions                    |
 
 ESLint packages exist only at the repo root as a rule library for the Oxlint plugins (ADR-310); no workspace lists one.

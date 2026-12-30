@@ -35,7 +35,11 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - The runbook's `mkdir -p` could leave `/etc/claw` closed to the deploy user under a strict umask; it now sets 0755.
 - Production watchdog logs of the last 720 h hold no own-pass line.
 
+- Server proof (read from the GitHub `Release` run 52817128103, deploy of `a2b4c1fc59`, 2026-12-30): pre-release backup
+  `accepted for database, 30 minutes`, deploy `accepted for container,database, 30 minutes`, post-release backup
+  `accepted for database, 30 minutes`; no refusal. The run before it (52804268870) showed `refused bad-signature` until
+  the new watchdog container was up, as the runbook says.
+
 ## Open gaps
 
-- The release that ships the deploy key still reports `not accepted`; the deploy after it is the proof, not yet seen.
 - No pass submitted through the admin route on production.
