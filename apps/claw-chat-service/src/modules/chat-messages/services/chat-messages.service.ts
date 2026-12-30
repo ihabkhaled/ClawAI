@@ -445,6 +445,8 @@ import {
 } from '../utilities/archive-history.utility';
 import type { ArchiveTurnOutcome } from '../types/archive-turn.types';
 import type { PreModelStep } from '../types/pre-model-step.types';
+import type { CreditModelAccessFields } from '../types/runtime-v2-routing.types';
+import { creditModelAccessFields } from '../utilities/runtime-v2-routing.utility';
 import { FileTurnOutcomeKind } from '../../file-turn/enums/file-turn-outcome-kind.enum';
 import type { FileTurnOutcome } from '../../file-turn/types/file-turn.types';
 import { FileRefsManager } from '../../file-turn/managers/file-refs.manager';
@@ -1077,7 +1079,7 @@ export class ChatMessagesService implements OnModuleInit {
       // The free plan's price limit for AUTO routing (ADR-162). Absent means no limit.
       entitlements?.freeCreditMaxModelOutputMicroUsd ?? null,
       modality,
-      entitlements?.hiddenModels ?? [],
+      creditModelAccessFields(entitlements),
     );
   }
 
@@ -2582,7 +2584,7 @@ export class ChatMessagesService implements OnModuleInit {
       allowedModels: entitlements ? allowedModelKeys(entitlements) : [],
       modelAccessMode: entitlements?.modelAccessMode,
       allowedCostClasses: entitlements?.allowedCostClasses ?? [],
-      deniedModels: entitlements?.hiddenModels ?? [],
+      ...creditModelAccessFields(entitlements),
       regenerate: true,
       ...rerunFields,
       timestamp: new Date().toISOString(),
@@ -2941,7 +2943,7 @@ export class ChatMessagesService implements OnModuleInit {
       allowedModels: entitlements ? allowedModelKeys(entitlements) : [],
       modelAccessMode: entitlements?.modelAccessMode,
       allowedCostClasses: entitlements?.allowedCostClasses ?? [],
-      deniedModels: entitlements?.hiddenModels ?? [],
+      ...creditModelAccessFields(entitlements),
       // The same flag regeneration uses: routing must not bill this as a new
       // turn against the daily message ceiling, because it is the same turn.
       regenerate: true,
@@ -4865,7 +4867,7 @@ export class ChatMessagesService implements OnModuleInit {
     allowedCostClasses: string[],
     freeModelPriceCap: number | null,
     modality: CreatedTurnFields,
-    deniedModels: string[],
+    creditAccess: CreditModelAccessFields,
   ): void {
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: message.id,
@@ -4883,7 +4885,8 @@ export class ChatMessagesService implements OnModuleInit {
       allowedModels,
       modelAccessMode,
       allowedCostClasses,
-      deniedModels,
+      // What the user's credit hides from the plan and opens beside it (ADR-350).
+      ...creditAccess,
       // ADR-162: the dearest model (output price, micro-USD per million tokens) the plan's free
       // requests cover. null = no limit. The router leaves dearer models out of AUTO.
       freeModelPriceCap,

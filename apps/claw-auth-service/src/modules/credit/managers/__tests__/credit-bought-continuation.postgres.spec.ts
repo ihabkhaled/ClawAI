@@ -215,7 +215,7 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
       stack.wallets as never,
       settings,
       {} as never,
-      { hiddenFor: () => Promise.resolve([]) } as never,
+      { accessFor: () => Promise.resolve({ hiddenModels: [], creditUnlockedModels: [] }) } as never,
     );
     const onPlan = async (slug: string): Promise<bigint> => {
       const planId = await assignPlan(stack, userId, slug);

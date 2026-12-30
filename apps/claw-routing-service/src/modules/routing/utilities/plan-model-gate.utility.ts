@@ -1,3 +1,4 @@
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { modelMatchKey } from '@claw/shared-utilities';
 import { RoutingMode } from '../../../generated/prisma';
 import {
@@ -30,6 +31,7 @@ export function applyPlanModelGate(
   allowedCostClasses?: string[],
   costClassOf?: (provider: string, model: string) => string | undefined,
   deniedModels: readonly string[] = [],
+  creditUnlockedModels: readonly string[] = [],
 ): PlanModelGateResult {
   if (unrestricted && deniedModels.length === 0) {
     return { decision, outcome: 'unrestricted', excludedCandidates: 0 };
@@ -44,8 +46,12 @@ export function applyPlanModelGate(
   const allowed = new Set(allowedModels.map(planEntryMatchKey));
   const classes = new Set(allowedCostClasses ?? []);
   const denied = new Set(deniedModels);
+  // Read only for a class plan: an allow-list is an administrator's choice that bought credit never widens. AUTO is
+  // not offered these (`PlanRoutingAccessManager`); this keeps a model the user picked from being swapped.
+  const unlocked = new Set(creditUnlockedModels);
   const isAllowed = (provider: string, model: string): boolean => {
     if (
+      denied.has(ALL_MODELS_HIDDEN_KEY) ||
       denied.has(modelMatchKey(provider, model)) ||
       denied.has(catalogMatchKey({ provider, model }))
     ) {
@@ -56,7 +62,10 @@ export function applyPlanModelGate(
     }
     if (allowedCostClasses !== undefined) {
       const costClass = costClassOf?.(provider, model);
-      return costClass !== undefined && classes.has(costClass);
+      return (
+        costClass !== undefined &&
+        (classes.has(costClass) || unlocked.has(modelMatchKey(provider, model)))
+      );
     }
     return (
       allowed.has(modelMatchKey(provider, model)) ||

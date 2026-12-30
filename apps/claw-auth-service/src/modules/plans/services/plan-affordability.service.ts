@@ -1,23 +1,28 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { EntityNotFoundException } from '../../../common/errors';
-import { type PlanPriceVersion } from '../../../generated/prisma';
+import { PlanModelAccessMode, type PlanPriceVersion } from '../../../generated/prisma';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { ModelTokenPriceClient } from '../clients/model-token-price.client';
 import { PlanAffordabilityRepository } from '../repositories/plan-affordability.repository';
 import { PlansRepository } from '../repositories/plans.repository';
 import { type AffordabilityOverridesDto } from '../dto/plan-affordability.dto';
 import {
+  type AffordabilityPlanFacts,
   type AffordabilityPreview,
   type AffordabilityRule,
-  type HiddenPlanModel,
+  type CreditModelAccess,
   type ModelTokenPrice,
   type PlanAffordabilityView,
 } from '../types/plan-affordability.types';
 import { type PlanWithAccess } from '../types/plans.types';
 import {
+  creditUnlockedModels,
   hiddenModelsForPlan,
+  isUndecidedWithoutPrices,
+  modelKeysOf,
   monthlyBudgetMicroUsd,
 } from '../utilities/plan-affordability.utility';
 import { planCreditTerms } from '../utilities/plan-credit-terms.utility';
@@ -25,6 +30,8 @@ import { planCreditTerms } from '../utilities/plan-credit-terms.utility';
 /** Which models each plan can afford (ADR-350). Computed on read, never stored. */
 @Injectable()
 export class PlanAffordabilityService {
+  private readonly logger = new Logger(PlanAffordabilityService.name);
+
   constructor(
     private readonly tunables: CachedSettingsReader,
     private readonly prices: ModelTokenPriceClient,
@@ -32,15 +39,35 @@ export class PlanAffordabilityService {
     private readonly plans: PlansRepository,
   ) {}
 
-  /** What this user's plan hides now. With no price list only the models forced off by name stay hidden. */
-  async hiddenFor(plan: PlanWithAccess): Promise<HiddenPlanModel[]> {
+  /**
+   * What one user's credit decides now: the models the plan's credit plus the credit they bought cannot pay for are
+   * hidden, and models outside the plan's cost classes that bought credit does pay for are opened.
+   * `readBoughtCredit` answers 0 when the wallet cannot be read. With no price list every model is hidden from a
+   * plan the prices would decide, because what it can afford is unknown.
+   */
+  async accessFor(
+    plan: PlanWithAccess,
+    readBoughtCredit: () => Promise<bigint>,
+  ): Promise<CreditModelAccess> {
     const { planModelAffordabilityEnabled } = authSettingsRegistry.settings;
     if (!this.tunables.get(planModelAffordabilityEnabled)) {
-      return [];
+      return { hiddenModels: [], creditUnlockedModels: [] };
     }
-    const prices = (await this.prices.list()) ?? [];
-    const onSale = await this.affordability.listOnSaleMonthly();
-    return this.viewOf(plan, onSale, prices, this.savedRule()).hidden;
+    const [prices, onSale, bought] = await Promise.all([
+      this.prices.list(),
+      this.affordability.listOnSaleMonthly(),
+      readBoughtCredit(),
+    ]);
+    const facts = { ...this.factsOf(plan, onSale), boughtCreditMicroUsd: Number(bought) };
+    if (prices === null && isUndecidedWithoutPrices(facts)) {
+      this.logger.error(`accessFor: no price list, every model hidden for plan ${plan.id}`);
+      return { hiddenModels: [ALL_MODELS_HIDDEN_KEY], creditUnlockedModels: [] };
+    }
+    const rule = this.savedRule();
+    return {
+      hiddenModels: modelKeysOf(hiddenModelsForPlan(facts, prices ?? [], rule)),
+      creditUnlockedModels: modelKeysOf(creditUnlockedModels(facts, prices ?? [], rule)),
+    };
   }
 
   /** Every live plan under the saved rule, or under the numbers an administrator is trying. */
@@ -76,16 +103,14 @@ export class PlanAffordabilityService {
   }
 
   // The subscriber's own price version decides the credit; the dearest plan on sale shows every model.
-  private viewOf(
+  private factsOf(
     plan: PlanWithAccess,
     onSale: readonly PlanPriceVersion[],
-    prices: readonly ModelTokenPrice[],
-    rule: AffordabilityRule,
-  ): PlanAffordabilityView {
+  ): AffordabilityPlanFacts {
     const own = onSale.find((version) => version.planId === plan.id) ?? null;
     const dearest = Math.max(0, ...onSale.map((version) => version.amountMinor));
     const terms = planCreditTerms(plan, own);
-    const facts = {
+    return {
       monthlyBudgetMicroUsd: monthlyBudgetMicroUsd(
         terms.monthlyBaseMinor,
         terms.creditPercentBps,
@@ -94,7 +119,21 @@ export class PlanAffordabilityService {
       isTopPlan: dearest > 0 && own?.amountMinor === dearest,
       show: plan.affordabilityShow ?? [],
       hide: plan.affordabilityHide ?? [],
+      boughtCreditMicroUsd: 0,
+      allowedCostClasses:
+        plan.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
+          ? plan.allowedCostClasses
+          : null,
     };
+  }
+
+  private viewOf(
+    plan: PlanWithAccess,
+    onSale: readonly PlanPriceVersion[],
+    prices: readonly ModelTokenPrice[],
+    rule: AffordabilityRule,
+  ): PlanAffordabilityView {
+    const facts = this.factsOf(plan, onSale);
     return {
       planId: plan.id,
       name: plan.name,

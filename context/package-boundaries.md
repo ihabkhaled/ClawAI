@@ -159,3 +159,7 @@ research-service and written into the writer's prompt by chat-service, never tak
 
 `shared-types` deep research pricing (2026-12-30): the settle cause, line facts, price lines and money view types used
 between auth-service and research-service, for a price rule no release runs yet.
+
+Hidden and opened models (2026-12-30): a cost class is asked with `isCostClassOpen`, never `allowedCostClasses.includes`:
+it also reads `creditUnlockedModels`, the models bought credit opens. `ALL_MODELS_HIDDEN_KEY` (`*`,
+`@claw/shared-constants`) hides every model when prices are unknown.

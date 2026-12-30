@@ -2055,7 +2055,11 @@ only for a job of a price rule above 1, and no image runs such a rule yet.
 
 [ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), off by default. `GET /api/v1/admin/plan-model-affordability?tokens&inputShareBps&periodDays` previews every live
 plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hide}` saves the overrides. Both need
-`ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`). Prices come from
+`ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`, or `*` for every model
+when no price list was ever read) and `creditUnlockedModels`: models outside the plan's cost classes that unspent
+bought credit pays for. `PlanAffordabilityService.accessFor` computes both on every read from the plan's monthly
+credit plus `readBoughtCredit`, which answers 0 when the wallet is unreadable or credit charging is off. The admin
+preview shows plans, so it counts no bought credit. Prices come from
 routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.
 
 A model forced off stays hidden with no price row or price list, and under its media adapter names.

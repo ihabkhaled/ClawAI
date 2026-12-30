@@ -304,6 +304,12 @@ paid model, rule 1 applies to it like anything else.
     (`transcription-unusable-cost.spec.ts`, `transcribe-caller.utility.spec.ts`,
     `highlight-speech-unanswered.spec.ts`, `transcript.manager.spec.ts`).
 
+30. **Bought credit counts in what a user may pick, and only through one answer.** auth adds unspent bought credit to
+    the plan's monthly credit and sends the result as `hiddenModels` and `creditUnlockedModels`; no service reads a
+    balance to decide access. An unreadable wallet counts as $0, unknown prices hide every model a plan's credit would
+    decide, an administrator's force-off always wins, and administrators are never limited
+    ([ADR-350](../docs/13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), amendment).
+
 ## Prohibited patterns
 
 - Calling a paid provider with `maxTokens` set to anything but `hold.maxOutputTokens`.
@@ -398,6 +404,10 @@ rather than claiming a check that is not there.
 | 20 — cancel releases, never finalizes  | **Unit tests** — chat `message-speech.service.spec.ts` "MessageSpeechService.cancel" (a late answer is stored and charged once; no audio → RELEASE `CANCELLED`; watcher stop across replicas), image-service cancel specs (mid-flight → hold released, asset not stored, no successor), file-service video cancellation specs (transcription hold released, no next provider).                                                                                                                                                                                                                                                                                  |
 | 17 — units, not zero tokens            | **Unit tests** — `credit-unit-metering.spec.ts` (auth: RESERVATION then non-zero CONSUMPTION for an OpenAI image), `unit-metering.spec.ts` (shared-utilities: BigInt sums), `image-execution.manager.payg.spec.ts` (image: `imageUnits` on reserve and finalize), `model-cost-seed.spec.ts` (routing: per-image seed prices). **Review checklist** for new per-unit surfaces.                                                                                                                                                                                                                                                                                   |
 | 22 — free allowance is bounded         | **Unit tests** — `credit-reservation.manager.spec.ts` "the free allowance fallback" (credit first, 402 when spent, give-back once, finalize moves no money), `credit-free-allowance.service.spec.ts` (null/0 semantics, one total key and per-month keys, N = 5 and N = 15, per-unit exclusion, ceiling clamp), `credit-reservation.manager.spec.ts` "the capped free allowance" (grant-funded counted, purchased bypass, kill switch off), `credit-free-allowance.utility.spec.ts`, `credit-free-allowance.repository.spec.ts` (guarded single-statement upsert, N of a parallel burst). **Live**: 16 parallel upserts on Postgres admitted exactly the limit. |
+
+Rule 30 is enforced by the **unit tests** `plan-affordability.service.spec.ts`, `plan-affordability.utility.spec.ts`,
+`entitlements.service.spec.ts` (auth), `hidden-models.spec.ts` (shared-entitlements) and
+`plan-model-gate.denied.spec.ts` (routing).
 
 Rule 27 is enforced for speech-to-text by `transcription-unusable-cost.spec.ts` (file-service) and
 `highlight-speech-cost.spec.ts`, `transcript.manager.spec.ts` (live-service); for any other surface it is

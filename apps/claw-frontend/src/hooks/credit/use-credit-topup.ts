@@ -3,11 +3,11 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n';
 import { creditRepository } from '@/repositories/credit/credit.repository';
-import { queryKeys } from '@/repositories/shared/query-keys';
 import type { GatewayCheckoutSession } from '@/types/billing.types';
 import type { UseCreditTopupReturn } from '@/types/credit-hook.types';
 import type { CreditTopupRequest, CreditTopupStartInput } from '@/types/credit.types';
 import { resolveBillingErrorMessage } from '@/utilities/billing-error.utility';
+import { invalidateUserPlanQueries } from '@/utilities/plan-cache.utility';
 import { showToast } from '@/utilities/toast.utility';
 
 // Buys credit and hands the browser to the gateway.
@@ -69,9 +69,10 @@ export function useCreditTopup(): UseCreditTopupReturn {
   // The webhook credits the wallet, not this callback. Invalidating both the
   // wallet and the ledger is what makes the new balance appear; announcing
   // success before the server confirmed it would be a lie the user can check.
+  // Bought credit can also unlock models (ADR-350), so the entitlements and the picker's answer go stale too.
   const completeGateway = useCallback(async () => {
     setGatewaySession(null);
-    await queryClient.invalidateQueries({ queryKey: queryKeys.credit.all });
+    await invalidateUserPlanQueries(queryClient);
     showToast.success({ title: t('toast.creditTopupSucceeded') });
   }, [queryClient, t]);
 

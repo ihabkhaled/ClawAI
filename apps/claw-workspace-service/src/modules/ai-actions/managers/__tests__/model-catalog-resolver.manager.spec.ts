@@ -129,6 +129,27 @@ describe('ModelCatalogResolverManager (AUTO model choice)', () => {
     expect(entitlements.getEntitlements).toHaveBeenCalledWith('u1', { enforceTrial: false });
   });
 
+  it('never picks a model only bought credit opens', async () => {
+    route({
+      catalog: () =>
+        catalogResponse([
+          { provider: 'ACME', models: [{ modelKey: 'models/acme-1', displayName: 'Acme One' }] },
+        ]),
+    });
+    const entitlements = {
+      getEntitlements: vi
+        .fn()
+        .mockResolvedValue({ ...allowAll, creditUnlockedModels: ['ACME/acme-1'] }),
+    };
+
+    const result = await makeResolver(entitlements).resolveDefaults({
+      preferLocal: true,
+      userId: 'u1',
+    });
+
+    expect(result.primary).toBeNull();
+  });
+
   it('matches a plan entry written without the models/ prefix', async () => {
     route({
       catalog: () =>

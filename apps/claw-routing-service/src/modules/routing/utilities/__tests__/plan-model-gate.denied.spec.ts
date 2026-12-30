@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type RoutingDecisionResult } from '../../types/routing.types';
+import { PlanRoutingAccessManager } from '../../managers/plan-routing-access.manager';
+import { type RoutingContext, type RoutingDecisionResult } from '../../types/routing.types';
 import { applyPlanModelGate } from '../plan-model-gate.utility';
 
 const decision = {
@@ -21,6 +22,35 @@ describe('plan gate with models the plan cannot afford', () => {
     ]);
     expect(gate.outcome).toBe('allowed');
     expect(gate.decision.fallbackChain).toEqual([]);
+  });
+
+  it('keeps a picked model bought credit opens on a class plan, never on an allow-list', () => {
+    const gate = (classes: string[] | undefined) =>
+      applyPlanModelGate(
+        decision,
+        ['GEMINI/cheap'],
+        false,
+        classes,
+        () => 'ULTRA',
+        [],
+        ['OPENAI/dear'],
+      ).decision.selectedModel;
+    expect(gate(['STANDARD'])).toBe('dear');
+    expect(gate(undefined)).toBe('models/cheap');
+    expect(applyPlanModelGate(decision, [], false, ['STANDARD'], () => 'ULTRA', []).outcome).toBe(
+      'unsatisfiable',
+    );
+  });
+
+  it('is unsatisfiable for the hide-everything key, and offers routing no candidate', async () => {
+    expect(applyPlanModelGate(decision, [], true, undefined, undefined, ['*']).outcome).toBe(
+      'unsatisfiable',
+    );
+    const offered = await new PlanRoutingAccessManager().allowedKeys(
+      { modelAccessAllowAll: true, deniedModels: ['*'] } as RoutingContext,
+      [{ provider: 'GEMINI', model: 'cheap' }],
+    );
+    expect(offered).toEqual(new Set());
   });
 
   it('is unsatisfiable when everything is denied, and unchanged with nothing denied', () => {

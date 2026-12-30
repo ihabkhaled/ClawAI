@@ -6,6 +6,7 @@ import {
   type ProductFeature,
   resolveFeatureAccess,
 } from '@claw/shared-types';
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
 import { ModelUsageType, type PlanFeature, type UserEntitlements } from './types';
 
@@ -40,13 +41,38 @@ export function planModelKey(provider: string, model: string): string {
   return `${provider.trim().toUpperCase()}/${bare}`;
 }
 
-/** The plan's monthly model credit is too small for this model (ADR-350). Never true for an admin. */
+/** The plan's monthly model credit plus unspent bought credit is too small for this model (ADR-350). Never true for an admin. */
 export function isModelHiddenByPlan(
   ent: UserEntitlements,
   provider: string,
   model: string,
 ): boolean {
-  return !ent.isAdmin && (ent.hiddenModels?.includes(planModelKey(provider, model)) ?? false);
+  const hidden = ent.isAdmin ? [] : (ent.hiddenModels ?? []);
+  return hidden.includes(ALL_MODELS_HIDDEN_KEY) || hidden.includes(planModelKey(provider, model));
+}
+
+/** Bought credit pays for this model although the plan's cost classes leave it out (ADR-350). */
+export function isModelUnlockedByCredit(
+  ent: UserEntitlements,
+  provider: string,
+  model: string,
+): boolean {
+  return ent.creditUnlockedModels?.includes(planModelKey(provider, model)) ?? false;
+}
+
+/** The class half of a cost-class plan: the class is on the plan, or bought credit opens this one model. */
+export function isCostClassOpen(
+  ent: UserEntitlements,
+  provider: string,
+  model: string,
+  costClass: ModelCostClass | null | undefined,
+): boolean {
+  return (
+    costClass !== undefined &&
+    costClass !== null &&
+    ((ent.allowedCostClasses ?? []).includes(costClass) ||
+      isModelUnlockedByCredit(ent, provider, model))
+  );
 }
 
 // Is the given provider/model allowed for a usage type? ADMIN bypasses.
@@ -74,7 +100,7 @@ export function isModelAllowedForUsage(
   }
   const entry = ent.allowedModels.find((m) => m.provider === provider && m.model === model);
   if (ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES) {
-    if (costClass === undefined || !(ent.allowedCostClasses ?? []).includes(costClass)) {
+    if (!isCostClassOpen(ent, provider, model, costClass)) {
       return false;
     }
     if (entry) {

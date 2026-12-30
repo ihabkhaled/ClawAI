@@ -9,15 +9,29 @@ const modelTokenPriceSchema = z.object({
   outputPerMillionMicroUsd: z.number().int().nonnegative(),
 });
 
-/** One bad row drops that row only. null = not a list, or no row of a non-empty list could be read. */
+// A row whose price cannot be read still names its model, so the rule can hide it instead of forgetting it.
+const unreadablePriceSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  costClass: z.string().catch(''),
+  inputPerMillionMicroUsd: z.unknown().transform(() => null),
+  outputPerMillionMicroUsd: z.unknown().transform(() => null),
+});
+
+/**
+ * A row with an unreadable price is kept without one; a row that names no model is dropped. null = no price could be
+ * read at all: not a list, an empty list, or no good row.
+ */
 export function parseModelTokenPrices(data: unknown): ModelTokenPrice[] | null {
   const list = z.array(z.unknown()).safeParse(data);
   if (!list.success) {
     return null;
   }
-  const rows = list.data.flatMap((row) => {
-    const parsed = modelTokenPriceSchema.safeParse(row);
+  if (!list.data.some((row) => modelTokenPriceSchema.safeParse(row).success)) {
+    return null;
+  }
+  return list.data.flatMap((row) => {
+    const parsed = z.union([modelTokenPriceSchema, unreadablePriceSchema]).safeParse(row);
     return parsed.success ? [parsed.data] : [];
   });
-  return rows.length === 0 && list.data.length > 0 ? null : rows;
 }

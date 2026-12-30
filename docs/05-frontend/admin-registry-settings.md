@@ -160,4 +160,5 @@ description says what the retention sweep now does with a finished job and its c
 `/admin/plans/model-affordability` previews the rule of ADR-350 with any tokens, mix and period, lists per plan the
 hidden models and why, and saves per-plan overrides. A model is picked with the chat dropdown. The four numbers
 themselves are saved on the settings page. The pricing and FAQ copy in 13 languages says the highest plan has every
-model and other paid plans follow their model credit.
+model and other paid plans follow their model credit. The preview is per plan: credit a user bought counts for that
+user only and is explained in the page text. A finished top-up refreshes model access at once.

@@ -3,7 +3,7 @@ import type { PlanAffordabilityTranslation } from '@/types/plan-affordability-i1
 export const planAffordabilityFr: PlanAffordabilityTranslation = {
   title: 'Les modèles que chaque offre peut se permettre',
   description:
-    'Une offre ne montre un modèle que si son crédit mensuel de modèles en achète assez de tokens. L’offre la plus chère montre tous les modèles. Vos exceptions priment.',
+    'Une offre ne montre un modèle que si son crédit mensuel de modèles en achète assez de tokens. L’offre la plus chère montre tous les modèles. Vos exceptions priment. Le crédit acheté et non dépensé par un utilisateur compte aussi pour lui.',
   link: 'Modèles abordables',
   ruleOff:
     'La règle est désactivée : aucune offre ne perd de modèle pour l’instant. Activez-la dans les réglages.',
@@ -13,7 +13,8 @@ export const planAffordabilityFr: PlanAffordabilityTranslation = {
   periodLabel: 'Période (jours)',
   preview: 'Aperçu',
   settingsLink: 'Ouvrir les réglages',
-  pricesUnavailable: 'La liste des prix est illisible, aucun modèle n’est donc marqué masqué.',
+  pricesUnavailable:
+    'La liste des prix est illisible, les modèles masqués ne peuvent donc pas être listés. Tant que la règle est active et que les prix manquent, les offres avec une limite d’argent n’ont aucun modèle.',
   topPlan: 'Offre la plus chère : montre tous les modèles.',
   budget: 'Crédit de modèles par mois : {amount}',
   noLimit: 'Aucune limite d’argent : montre tous les modèles.',

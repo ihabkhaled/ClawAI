@@ -579,7 +579,7 @@ const definitions = {
     default: false,
     unit: 'on/off',
     description:
-      'Hide from a plan the models its monthly model credit cannot buy enough tokens of. The highest priced plan keeps every model. Preview the effect on the plan model affordability page before turning it on: users can lose models.',
+      'Hide from a plan the models its monthly model credit cannot buy enough tokens of. The highest priced plan keeps every model. Preview the effect on the plan model affordability page before turning it on: users can lose models. Credit a user bought and has not spent also counts for that user.',
     group: 'Billing',
     appliesAt: SettingAppliesAt.Live,
     danger: SettingDanger.Dangerous,
@@ -594,7 +594,7 @@ const definitions = {
     step: 1,
     unit: 'tokens',
     description:
-      'A plan shows a model only if its model credit for the period can buy at least this many tokens of it at the blended price.',
+      'A plan shows a model only if its model credit for the period can buy at least this many tokens of it at the blended price. Credit a user bought and has not spent also counts for that user.',
     group: 'Billing',
     appliesAt: SettingAppliesAt.Live,
     danger: SettingDanger.Dangerous,

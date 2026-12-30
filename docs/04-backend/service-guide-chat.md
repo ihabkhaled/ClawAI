@@ -3141,3 +3141,7 @@ Every `message.created` and Runtime V2 AUTO start carries `deniedModels` from th
 
 The "Same origin as [n]" line in a section prompt is written by code from the evidence field `sameOriginAs`
 (research-service). It is never read from the page's own text.
+
+`creditUnlockedModels` travels next to it: models above the plan's cost classes that the user's bought credit pays for.
+Send, compare, judge, Deep research and the agent start accept them through the same check, and routing needs the list
+so it does not swap the picked model for a cheaper one.

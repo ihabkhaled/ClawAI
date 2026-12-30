@@ -7,7 +7,7 @@ import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { RolesService } from '../../roles/services/roles.service';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { PlanAffordabilityService } from '../../plans/services/plan-affordability.service';
-import { hiddenModelKeysOf } from '../../plans/utilities/plan-affordability.utility';
+import { type CreditModelAccess } from '../../plans/types/plan-affordability.types';
 import { type ActiveTrialState, type PlanWithAccess } from '../../plans/types/plans.types';
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
 import { boughtCreditMicroUsd } from '../../credit/utilities/bought-credit.utility';
@@ -78,7 +78,7 @@ export class EntitlementsService {
       allowedCostClasses: isAdmin
         ? []
         : ((plan?.allowedCostClasses ?? []) as UserEntitlements['allowedCostClasses']),
-      hiddenModels: await this.hiddenModelKeys(plan),
+      ...(await this.creditModelAccess(userId, plan)),
       hasPaygCredit: wallet.hasPaygCredit,
       paygWallet: wallet.paygWallet,
       creditFallbackMode: user.creditFallbackMode ?? CreditFallbackMode.FALLBACK,
@@ -98,10 +98,17 @@ export class EntitlementsService {
     };
   }
 
-  /** Models the plan's model credit cannot afford (ADR-350). An administrator has no plan here. */
-  private async hiddenModelKeys(plan: PlanWithAccess | null): Promise<string[]> {
-    const hidden = plan === null ? [] : await this.affordability.hiddenFor(plan);
-    return hiddenModelKeysOf(hidden);
+  /**
+   * What the plan's model credit plus the user's unspent bought credit hides and opens (ADR-350). An administrator
+   * has no plan here, so nothing is ever hidden from one.
+   */
+  private async creditModelAccess(
+    userId: string,
+    plan: PlanWithAccess | null,
+  ): Promise<CreditModelAccess> {
+    return plan === null
+      ? { hiddenModels: [], creditUnlockedModels: [] }
+      : this.affordability.accessFor(plan, () => this.readBoughtCredit(userId));
   }
 
   private async resolveQuota(
@@ -158,19 +165,23 @@ export class EntitlementsService {
       : false;
   }
 
-  // Fails closed: with metering off nothing can be charged, and an unreadable wallet unlocks nothing.
   private async hasBoughtCredit(userId: string): Promise<boolean> {
+    return (await this.readBoughtCredit(userId)) > 0n;
+  }
+
+  // Fails closed: with metering off nothing can be charged, and an unreadable wallet unlocks nothing.
+  private async readBoughtCredit(userId: string): Promise<bigint> {
     try {
       if (!(await isCreditChargingOn(this.settings, userId))) {
-        return false;
+        return 0n;
       }
       const { wallet } = await this.creditWallets.getBalances(userId);
-      return boughtCreditMicroUsd(wallet) > 0n;
+      return boughtCreditMicroUsd(wallet);
     } catch (error) {
       this.logger.warn(
-        `hasBoughtCredit: wallet unavailable for ${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
+        `readBoughtCredit: wallet unavailable for ${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
       );
-      return false;
+      return 0n;
     }
   }
 

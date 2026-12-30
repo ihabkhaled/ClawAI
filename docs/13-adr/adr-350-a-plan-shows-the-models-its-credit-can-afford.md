@@ -6,7 +6,8 @@
 
 ## Context
 
-Every paid plan reached every cost class. Plan names or price thresholds would need a code or data change whenever a
+Plans were limited by cost class only: Free and Starter stop at STANDARD, Plus at PREMIUM, the others reach every
+class ([ADR-199](adr-199-aggregator-models-are-priced-and-low-plans-stop-at-standard.md)). Plan names or price thresholds would need a code or data change whenever a
 price moved.
 
 ## Decision
@@ -30,16 +31,51 @@ price moved.
 
 - Turning it on can take models from current subscribers. Read the preview per plan first.
 - Models priced per picture, second or character are not covered; class rules still apply to them.
-- The rule limits which models a plan reaches, not what a request costs: credit holds are unchanged. If the price list
-  was never read, or a model has no token price, the credit rule hides nothing; a model forced off by name stays hidden
-  (switch on).
+- The rule limits which models a plan reaches, not what a request costs: credit holds are unchanged. A model with
+  no token price is not hidden by the credit rule; a model forced off by name stays hidden (switch on). An unread price
+  list hid nothing at first; the amendment below closes that.
 - Deploy auth, routing and chat together. An older consumer ignores `hiddenModels`.
 
 - An override is a cost class or `PROVIDER/model`; anything else is refused. A hidden model is also hidden under
-  every media adapter name of its connector (`IMAGE_*`, `VIDEO_*`, `AUDIO_*`). One unreadable price row drops only
-  that row.
+  every media adapter name of its connector (`IMAGE_*`, `VIDEO_*`, `AUDIO_*`). One unreadable price row hides
+  only that model.
 
 ## Alternatives
 
 - Plan names or price thresholds: both replaced by the owner.
 - Storing each plan's list: goes stale with every price change.
+
+## Amendment, 2026-12-30: credit the user bought counts too
+
+Asked by the owner: a Starter user with about $2.80 of plan credit does not see a model at $8 in and $40 out; after
+buying $40 of credit it appears and works, and it hides again when that credit is spent.
+
+**Before:** bought credit was not counted, and an unread price list hid nothing. Listing and sending already shared one
+check, so they already agreed.
+
+1. **Usable credit** = the plan's monthly credit exactly as above + the user's unspent bought credit. Unspent means the
+   purchased bucket minus open holds (`boughtCreditMicroUsd`). Bought credit is a balance, so the period does not scale
+   it. The plan part stays the monthly allotment and not what is left of it: otherwise models would disappear during
+   every month for users who bought nothing.
+2. **Bought credit also opens single models outside a cost-class plan.** Starter's classes stop at STANDARD, so counting
+   credit alone would never show an ULTRA model. When usable credit buys N tokens of a priced model outside the classes,
+   its key is on `creditUnlockedModels`. Those classes keep models a plan cannot pay for off it; here the user pays.
+   It needs bought credit above 0 and the switch on, and holds for every plan, Free included.
+3. **Never widened:** a model or class an administrator forced off, `ALLOW_LIST` and `DENY_ALL` plans, and a per-model
+   row that is switched off.
+4. **AUTO does not spend it.** Routing offers an unlocked model only when the user picked it by name.
+5. **Fails closed.** An unreadable wallet, or credit charging switched off, counts as $0 bought. A price list that was
+   never read hides every model (`hiddenModels: ['*']`) from a plan the prices would decide; the highest priced plan,
+   plans with no money limit and administrators are unaffected. A price row with an unreadable price hides that model.
+   A failed refresh still answers from the last good list.
+6. **Nothing is cached** in auth, so spending below the line hides the model on the next request. The web app reads
+   access again after a top-up; without one it can be up to 60 seconds behind, and the server refuses meanwhile.
+
+Bought credit needed at the shipped numbers for a model at $8 in, $40 out ($16 per million blended), using the seeded
+plans: Free $15.70, Starter $13.20, Plus $10.00, Pro $6.00, Team, Scale and Unlimited $0.
+
+Deploy auth, routing, chat, live, threads and workspace together. An older consumer ignores `creditUnlockedModels`
+(the model stays shut there) and does not understand `*`.
+
+Rejected: comparing with the remaining plan grant (point 1); adding the whole class once the user has credit, which
+would also show models that credit cannot pay for.

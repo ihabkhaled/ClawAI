@@ -214,10 +214,11 @@ A model's class comes from its first price (registry lines `routing.access*`,
 
 Seeded classes:
 
-| Plan                                       | Cost classes                                    |
-| ------------------------------------------ | ----------------------------------------------- |
-| Free                                       | `FREE`, `CHEAP`, `STANDARD`                     |
-| Starter, Plus, Pro, Team, Scale, Unlimited | `FREE`, `CHEAP`, `STANDARD`, `PREMIUM`, `ULTRA` |
+| Plan                        | Cost classes                                    |
+| --------------------------- | ----------------------------------------------- |
+| Free, Starter               | `FREE`, `CHEAP`, `STANDARD`                     |
+| Plus                        | `FREE`, `CHEAP`, `STANDARD`, `PREMIUM`          |
+| Pro, Team, Scale, Unlimited | `FREE`, `CHEAP`, `STANDARD`, `PREMIUM`, `ULTRA` |
 
 The versioned plan-catalog seeder moves existing built-in plans still using
 `ALLOW_ALL` with an empty class list to these defaults. Explicit model-access
@@ -354,3 +355,5 @@ Media-generation models (image, video, speech, music) that the cost seed prices 
 
 On top of cost classes, a plan can be limited to the models its monthly model credit buys enough tokens of
 ([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). The highest priced plan is exempt.
+Unspent credit the user bought is added to the plan credit. On a cost-class plan it also opens single models outside
+the class list, as long as that credit buys enough tokens of them and no administrator forced them off.

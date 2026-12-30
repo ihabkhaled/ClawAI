@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   EntitlementsAdapter,
   EntitlementsRequestError,
+  isCostClassOpen,
   isModelAllowedForUsage,
   ModelUsageType,
   type UserEntitlements,
@@ -128,7 +129,7 @@ export class HighlightModelAdmissionManager {
     const classAllowed =
       plan.isAdmin ||
       plan.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES ||
-      (plan.allowedCostClasses ?? []).includes(costClass);
+      isCostClassOpen(plan, pick.provider, pick.model, costClass);
     return (
       classAllowed &&
       [ModelUsageType.PRIMARY, ModelUsageType.COMPARE].every((usage) =>

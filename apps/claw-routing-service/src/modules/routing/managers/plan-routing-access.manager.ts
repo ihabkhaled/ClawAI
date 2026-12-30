@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { modelMatchKey } from '@claw/shared-utilities';
 
 import { ModelCostService } from '../../router-models/services/model-cost.service';
@@ -29,6 +30,9 @@ export class PlanRoutingAccessManager {
     const denied = new Set(context.deniedModels ?? []);
     if (denied.size === 0) {
       return granted;
+    }
+    if (denied.has(ALL_MODELS_HIDDEN_KEY)) {
+      return new Set();
     }
     const keys =
       granted ?? new Set(candidates.map((entry) => modelMatchKey(entry.provider, entry.model)));

@@ -3,7 +3,7 @@ import type { PlanAffordabilityTranslation } from '@/types/plan-affordability-i1
 export const planAffordabilityDe: PlanAffordabilityTranslation = {
   title: 'Modelle, die sich jeder Tarif leisten kann',
   description:
-    'Ein Tarif zeigt ein Modell nur, wenn sein monatliches Modellguthaben genügend Tokens davon kauft. Der teuerste Tarif zeigt alle Modelle. Ihre Ausnahmen haben Vorrang.',
+    'Ein Tarif zeigt ein Modell nur, wenn sein monatliches Modellguthaben genügend Tokens davon kauft. Der teuerste Tarif zeigt alle Modelle. Ihre Ausnahmen haben Vorrang. Gekauftes, noch nicht verbrauchtes Guthaben zählt für den jeweiligen Nutzer mit.',
   link: 'Bezahlbare Modelle',
   ruleOff:
     'Die Regel ist aus: noch verliert kein Tarif ein Modell. Schalten Sie sie in den Einstellungen ein.',
@@ -14,7 +14,7 @@ export const planAffordabilityDe: PlanAffordabilityTranslation = {
   preview: 'Vorschau',
   settingsLink: 'Einstellungen öffnen',
   pricesUnavailable:
-    'Die Preisliste konnte nicht gelesen werden, daher wird nichts als ausgeblendet aufgeführt.',
+    'Die Preisliste konnte nicht gelesen werden, daher lassen sich ausgeblendete Modelle nicht auflisten. Solange die Regel an ist und die Preise fehlen, erhalten Tarife mit Geldlimit kein Modell.',
   topPlan: 'Teuerster Tarif: zeigt alle Modelle.',
   budget: 'Modellguthaben pro Monat: {amount}',
   noLimit: 'Keine Geldgrenze: zeigt alle Modelle.',

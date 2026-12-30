@@ -499,6 +499,7 @@ export class RoutingService implements OnModuleInit {
       allowedCostClasses: parsed.allowedCostClasses,
       allowedModels,
       deniedModels: parsed.deniedModels,
+      creditUnlockedModels: parsed.creditUnlockedModels,
     });
 
     // ADR-162: an AUTO choice for a free plan leaves out models above its price limit.
@@ -613,7 +614,13 @@ export class RoutingService implements OnModuleInit {
   private async applyPlanAccessGate(
     decision: RoutingDecisionResult,
     context: RoutingContext,
-    { modelAccessMode, allowedCostClasses, allowedModels, deniedModels }: PlanGateFields,
+    {
+      modelAccessMode,
+      allowedCostClasses,
+      allowedModels,
+      deniedModels,
+      creditUnlockedModels,
+    }: PlanGateFields,
   ): Promise<RoutingDecisionResult> {
     // An image or file route is gated by plan feature where the work is done.
     if (isCapabilityRoute(decision.selectedProvider)) return decision;
@@ -635,6 +642,7 @@ export class RoutingService implements OnModuleInit {
       modelAccessMode === 'ALLOW_COST_CLASSES' ? allowedCostClasses : undefined,
       (provider, model) => costClasses.get(`${provider}/${model}`),
       deniedModels,
+      creditUnlockedModels,
     );
     if (gate.excludedCandidates > 0) {
       this.logger.log(
@@ -697,6 +705,7 @@ export class RoutingService implements OnModuleInit {
     allowedModels: string[];
     allowedCostClasses: string[];
     deniedModels: string[];
+    creditUnlockedModels: string[];
     modelAccessMode: string | undefined;
     freeModelPriceCap: number | null;
     runtimeV2: boolean;
@@ -736,6 +745,7 @@ export class RoutingService implements OnModuleInit {
       allowedModels,
       allowedCostClasses,
       deniedModels: readTextList(payload['deniedModels']),
+      creditUnlockedModels: readTextList(payload['creditUnlockedModels']),
       modelAccessMode,
       freeModelPriceCap: readPriceCap(payload['freeModelPriceCap']),
       runtimeV2: payload['runtimeV2'] === true,

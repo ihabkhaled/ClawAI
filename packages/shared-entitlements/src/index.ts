@@ -39,6 +39,8 @@ export {
   allowedModelKeys,
   hasPermission,
   hasPlanFeature,
+  isCostClassOpen,
+  isModelUnlockedByCredit,
   isModelAllowedForUsage,
   isModelHiddenByPlan,
   planModelKey,

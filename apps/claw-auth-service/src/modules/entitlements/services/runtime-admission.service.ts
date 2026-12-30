@@ -1,6 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ModelCostClass, Permission, PlanModelAccessMode } from '@claw/shared-types';
-import { modelMatchKey } from '@claw/shared-utilities';
 
 import { BusinessException } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
@@ -28,6 +27,7 @@ import {
   runtimeAdmissionTtl,
 } from '../utilities/runtime-admission.utility';
 import { EntitlementsService } from './entitlements.service';
+import { isModelHidden, isModelListed } from '../../plans/utilities/plan-affordability.utility';
 import { ModelRateClient } from '../../credit/clients/model-rate.client';
 
 @Injectable()
@@ -181,7 +181,7 @@ export class RuntimeAdmissionService {
       costClass = rate?.isPriced === true ? rate.rates.costClass : undefined;
     }
     if (
-      (entitlement.hiddenModels ?? []).includes(modelMatchKey(provider, model)) ||
+      isModelHidden(entitlement.hiddenModels, provider, model) ||
       !this.isPrimaryModelAllowed(entitlement, provider, model, costClass)
     ) {
       throw this.modelDenied();
@@ -210,8 +210,7 @@ export class RuntimeAdmissionService {
       return true;
     if (entitlement.modelAccessMode === 'DENY_ALL') return false;
     if (entitlement.modelAccessMode === 'ALLOW_COST_CLASSES') {
-      if (costClass === undefined || !entitlement.allowedCostClasses.includes(costClass))
-        return false;
+      if (!this.isCostClassOpen(entitlement, provider, model, costClass)) return false;
       const explicit = entitlement.allowedModels.find(
         (entry) => entry.provider === provider && entry.model === model,
       );
@@ -223,6 +222,20 @@ export class RuntimeAdmissionService {
         entry.model === model &&
         entry.isAllowed &&
         entry.allowAsPrimary,
+    );
+  }
+
+  /** The class is on the plan, or the user's bought credit opens this one model (ADR-350). */
+  private isCostClassOpen(
+    entitlement: Awaited<ReturnType<EntitlementsService['getForUser']>>,
+    provider: string,
+    model: string,
+    costClass: ModelCostClass | undefined,
+  ): boolean {
+    return (
+      costClass !== undefined &&
+      (entitlement.allowedCostClasses.includes(costClass) ||
+        isModelListed(entitlement.creditUnlockedModels, provider, model))
     );
   }
 

@@ -35,7 +35,9 @@ export class ModelTokenPriceClient {
         this.cached = { prices, readAt: Date.now() };
         return prices;
       }
-      this.logger.error(`list: routing price list refused status=${String(response.status)}`);
+      this.logger.error(
+        `list: no usable price list from routing status=${String(response.status)}`,
+      );
     } catch (error) {
       this.logger.error(`list: routing unreachable - ${(error as Error).message}`);
     }

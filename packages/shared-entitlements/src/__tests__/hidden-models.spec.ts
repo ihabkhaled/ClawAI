@@ -1,3 +1,4 @@
+import { ModelCostClass, PlanModelAccessMode } from '@claw/shared-types';
 import { isModelAllowedForUsage, isModelHiddenByPlan, planModelKey } from '../helpers';
 import { ModelUsageType, type UserEntitlements } from '../types';
 
@@ -22,6 +23,38 @@ describe('models a plan cannot afford', () => {
       expect(isModelAllowedForUsage(ent({}), 'gemini', 'models/big', usage)).toBe(false);
     }
     expect(isModelAllowedForUsage(ent({}), 'gemini', 'small', ModelUsageType.PRIMARY)).toBe(true);
+  });
+
+  it('refuses every model for the hide-everything key, but never to an administrator', () => {
+    const all = ent({ hiddenModels: ['*'] });
+    expect(isModelAllowedForUsage(all, 'gemini', 'small', ModelUsageType.PRIMARY)).toBe(false);
+    expect(isModelHiddenByPlan({ ...all, isAdmin: true }, 'gemini', 'small')).toBe(false);
+  });
+
+  it('opens one model outside the classes when bought credit pays, and nothing else', () => {
+    const starter = ent({
+      modelAccessMode: PlanModelAccessMode.ALLOW_COST_CLASSES,
+      allowedCostClasses: [ModelCostClass.CHEAP],
+      hiddenModels: [],
+      creditUnlockedModels: ['OPENAI/astra'],
+    });
+    const allowed = (extra: Partial<UserEntitlements>, model: string, costClass?: ModelCostClass) =>
+      isModelAllowedForUsage(
+        { ...starter, ...extra },
+        'openai',
+        model,
+        ModelUsageType.PRIMARY,
+        costClass,
+      );
+    expect(allowed({}, 'astra', ModelCostClass.ULTRA)).toBe(true);
+    expect(allowed({}, 'other', ModelCostClass.ULTRA)).toBe(false);
+    expect(allowed({}, 'astra')).toBe(false);
+    expect(allowed({ creditUnlockedModels: [] }, 'astra', ModelCostClass.ULTRA)).toBe(false);
+    // An allow-list is the administrator's own and is never widened; a hidden model stays hidden.
+    expect(
+      allowed({ modelAccessMode: PlanModelAccessMode.ALLOW_LIST }, 'astra', ModelCostClass.ULTRA),
+    ).toBe(false);
+    expect(allowed({ hiddenModels: ['OPENAI/astra'] }, 'astra', ModelCostClass.ULTRA)).toBe(false);
   });
 
   it('hides nothing from an administrator or from an older payload', () => {

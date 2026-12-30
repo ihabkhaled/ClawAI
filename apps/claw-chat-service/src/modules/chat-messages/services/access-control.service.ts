@@ -19,7 +19,9 @@ import {
   type FileTryTurn,
   hasPermission,
   hasPlanFeature,
+  isCostClassOpen,
   isModelAllowedForUsage,
+  isModelUnlockedByCredit,
   isPaygCreditExhaustedError,
   keepFeatureLease,
   ModelUsageType,
@@ -1078,10 +1080,7 @@ export class AccessControlService {
   ): boolean {
     const hasAllowedCostClass =
       ent.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES ||
-      (!isMediaPickLocked(ent, provider) &&
-        costClass !== null &&
-        costClass !== undefined &&
-        (ent.allowedCostClasses ?? []).includes(costClass));
+      (!isMediaPickLocked(ent, provider) && isCostClassOpen(ent, provider, model, costClass));
     return (
       hasAllowedCostClass &&
       isModelAllowedForUsage(ent, provider, model, ModelUsageType.PRIMARY, costClass ?? undefined)
@@ -1137,8 +1136,10 @@ export class AccessControlService {
         ...(shown ? { costClass: shown } : {}),
         // Allowed on the plan (or admin) means included, so no credit is spent; a refused model
         // is never "covered". On a plan with a price limit (ADR-162) a model above it is allowed
-        // but not covered: its request would draw credit instead of the free allowance.
-        coveredByAllowance: allowed && !aboveCap.has(key),
+        // but not covered: its request would draw credit instead of the free allowance. The same goes for a
+        // model only the user's bought credit opens (ADR-350).
+        coveredByAllowance:
+          allowed && !aboveCap.has(key) && !isModelUnlockedByCredit(ent, provider, model),
       };
     });
   }

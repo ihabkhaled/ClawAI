@@ -112,7 +112,9 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       walletMock as unknown as CreditWalletService,
       settingsMock as unknown as SystemSettingService,
       tunables,
-      { hiddenFor: vi.fn().mockResolvedValue([]) } as never,
+      {
+        accessFor: vi.fn().mockResolvedValue({ hiddenModels: [], creditUnlockedModels: [] }),
+      } as never,
     );
 
     authRepoMock.findUserById.mockResolvedValue(baseUser);
@@ -463,7 +465,9 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
           walletMock as unknown as CreditWalletService,
           settingsMock as unknown as SystemSettingService,
           reader,
-          { hiddenFor: () => Promise.resolve([]) } as never,
+          {
+            accessFor: () => Promise.resolve({ hiddenModels: [], creditUnlockedModels: [] }),
+          } as never,
         );
         const first = (await service.getForUser('u1')).paygWallet;
         expect(first?.turnCeilingMicroUsd).toBe(90_000);
@@ -487,7 +491,9 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
           walletMock as unknown as CreditWalletService,
           settingsMock as unknown as SystemSettingService,
           neverLoaded,
-          { hiddenFor: () => Promise.resolve([]) } as never,
+          {
+            accessFor: () => Promise.resolve({ hiddenModels: [], creditUnlockedModels: [] }),
+          } as never,
         );
         const entitlements = await service.getForUser('u1');
         expect(entitlements.paygWallet).toBeNull();
@@ -791,6 +797,58 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       expect(quota.windows).toEqual(windows(120_000));
       // The job hold is only for calls the platform pays: it keeps the day.
       expect(await service.resolveDailyLimit('u1')).not.toHaveProperty('boughtCreditContinues');
+    });
+
+    describe('and the models it unlocks (ADR-350)', () => {
+      // Hides one key while the bought credit it is told about is under $13.20.
+      const accessFor = vi.fn(async (_plan: unknown, bought: () => Promise<bigint>) => ({
+        hiddenModels: (await bought()) < 13_200_000n ? ['OPENAI/astra'] : [],
+        creditUnlockedModels: [],
+      }));
+      const hiddenNow = async (): Promise<string[]> =>
+        (
+          await new EntitlementsService(
+            authRepoMock as unknown as AuthRepository,
+            rolesServiceMock as unknown as RolesService,
+            plansRepoMock as unknown as PlansRepository,
+            quotaServiceMock as unknown as QuotaService,
+            walletMock as unknown as CreditWalletService,
+            settingsMock as unknown as SystemSettingService,
+            tunables,
+            { accessFor } as never,
+          ).getForUser('u1')
+        ).hiddenModels;
+
+      it('counts bought credit only, net of what holds take from it', async () => {
+        walletMock.getBalances.mockResolvedValue(wallet(50_000_000n, 13_199_999n));
+        expect(await hiddenNow()).toEqual(['OPENAI/astra']);
+        walletMock.getBalances.mockResolvedValue(wallet(0n, 13_200_000n));
+        expect(await hiddenNow()).toEqual([]);
+        walletMock.getBalances.mockResolvedValue({
+          availableMicroUsd: 13_100_000n,
+          wallet: {
+            grantMicroUsd: 0n,
+            purchasedMicroUsd: 13_200_000n,
+            reservedMicroUsd: 100_000n,
+          },
+        } as never);
+        expect(await hiddenNow()).toEqual(['OPENAI/astra']);
+      });
+
+      it('fails closed when the wallet cannot be read or charging is off', async () => {
+        walletMock.getBalances.mockRejectedValue(new Error('db down'));
+        expect(await hiddenNow()).toEqual(['OPENAI/astra']);
+        walletMock.getBalances.mockResolvedValue(wallet(0n, 40_000_000n));
+        settingsMock.isEnabled.mockResolvedValue(false);
+        expect(await hiddenNow()).toEqual(['OPENAI/astra']);
+      });
+
+      it('never asks for an administrator', async () => {
+        accessFor.mockClear();
+        authRepoMock.findUserById.mockResolvedValue({ ...baseUser, role: UserRole.ADMIN } as never);
+        expect(await hiddenNow()).toEqual([]);
+        expect(accessFor).not.toHaveBeenCalled();
+      });
     });
 
     it('changes nothing while credit charging is off', async () => {

@@ -3,7 +3,7 @@ import type { PlanAffordabilityTranslation } from '@/types/plan-affordability-i1
 export const planAffordabilityEn: PlanAffordabilityTranslation = {
   title: 'Models each plan can afford',
   description:
-    'A plan shows a model only if its monthly model credit buys enough tokens of it. The highest priced plan shows every model. Your overrides win.',
+    'A plan shows a model only if its monthly model credit buys enough tokens of it. The highest priced plan shows every model. Your overrides win. Credit a user bought and has not spent also counts for that user.',
   link: 'Affordable models',
   ruleOff: 'The rule is off: no plan loses a model yet. Turn it on in Settings.',
   ruleOn: 'The rule is on. These models are hidden now.',
@@ -12,7 +12,8 @@ export const planAffordabilityEn: PlanAffordabilityTranslation = {
   periodLabel: 'Period (days)',
   preview: 'Preview',
   settingsLink: 'Open settings',
-  pricesUnavailable: 'The price list could not be read, so nothing is listed as hidden.',
+  pricesUnavailable:
+    'The price list could not be read, so hidden models cannot be listed. While the rule is on and prices stay unread, plans with a money limit get no model.',
   topPlan: 'Highest priced plan: shows every model.',
   budget: 'Model credit per month: {amount}',
   noLimit: 'No money limit: shows every model.',

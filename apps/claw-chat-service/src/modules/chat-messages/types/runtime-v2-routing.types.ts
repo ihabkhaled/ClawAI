@@ -14,10 +14,15 @@ export interface RuntimeV2RoutingSelection {
 }
 
 /** The plan, as an AUTO run's `message.created` carries it to routing. */
-export interface RuntimeV2AutoPlanFields {
+export interface RuntimeV2AutoPlanFields extends CreditModelAccessFields {
   readonly allowedModels: string[];
   readonly modelAccessMode: UserEntitlements['modelAccessMode'];
   readonly allowedCostClasses: NonNullable<UserEntitlements['allowedCostClasses']>;
-  readonly deniedModels: string[];
   readonly freeModelPriceCap: number | null;
+}
+
+/** What the user's credit hides from the plan and opens beside it (ADR-350), as routing reads it. */
+export interface CreditModelAccessFields {
+  readonly deniedModels: string[];
+  readonly creditUnlockedModels: string[];
 }

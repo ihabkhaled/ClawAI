@@ -11809,7 +11809,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 43856,
+          "bytes": 44654,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -15943,7 +15943,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 414
+        "testFiles": 415
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -15971,7 +15971,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1628
+        "testFiles": 1629
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -17118,7 +17118,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5813,
+    "totalTestFiles": 5815,
     "workspaceCount": 36
   }
 }

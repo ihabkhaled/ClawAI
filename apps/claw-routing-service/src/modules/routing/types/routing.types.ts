@@ -328,6 +328,8 @@ export interface PlanGateFields {
   allowedCostClasses: string[] | undefined;
   allowedModels: string[];
   deniedModels?: string[];
+  /** Models outside the plan's cost classes that the sender's bought credit pays for (ADR-350). */
+  creditUnlockedModels?: string[];
 }
 
 /** What a `message.created` says about a manual pick. */

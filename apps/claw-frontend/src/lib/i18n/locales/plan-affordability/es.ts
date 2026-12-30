@@ -3,7 +3,7 @@ import type { PlanAffordabilityTranslation } from '@/types/plan-affordability-i1
 export const planAffordabilityEs: PlanAffordabilityTranslation = {
   title: 'Modelos que cada plan puede permitirse',
   description:
-    'Un plan muestra un modelo solo si su crédito mensual de modelos compra suficientes tokens de él. El plan más caro muestra todos los modelos. Tus excepciones mandan.',
+    'Un plan muestra un modelo solo si su crédito mensual de modelos compra suficientes tokens de él. El plan más caro muestra todos los modelos. Tus excepciones mandan. El crédito que un usuario compró y no ha gastado también cuenta para él.',
   link: 'Modelos asequibles',
   ruleOff: 'La regla está desactivada: ningún plan pierde un modelo todavía. Actívala en Ajustes.',
   ruleOn: 'La regla está activada. Estos modelos están ocultos ahora.',
@@ -13,7 +13,7 @@ export const planAffordabilityEs: PlanAffordabilityTranslation = {
   preview: 'Vista previa',
   settingsLink: 'Abrir ajustes',
   pricesUnavailable:
-    'No se pudo leer la lista de precios, así que no se marca ningún modelo como oculto.',
+    'No se pudo leer la lista de precios, así que no se pueden listar los modelos ocultos. Mientras la regla esté activa y falten los precios, los planes con límite de dinero no tienen ningún modelo.',
   topPlan: 'Plan más caro: muestra todos los modelos.',
   budget: 'Crédito de modelos al mes: {amount}',
   noLimit: 'Sin límite de dinero: muestra todos los modelos.',

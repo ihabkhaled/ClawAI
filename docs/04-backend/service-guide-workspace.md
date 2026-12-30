@@ -546,3 +546,7 @@ rows from its own filter, so a second run (and the +1 h / +24 h rounds) finds no
 iteration cap throws instead of reporting done. Kept on purpose: other users' queue entries and chain steps that point
 at a deleted connector id (their own data; the connector row they used is gone), and Redis `oauth:state:*` keys (random
 state, minutes of TTL).
+
+## Models bought credit opens (2026-12-30)
+
+AI actions on AUTO never pick a model listed in `creditUnlockedModels` (ADR-350).

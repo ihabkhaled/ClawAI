@@ -363,3 +363,8 @@ Docker network, no nginx route). The registry adds `claw_threads_settings_*`; a 
 
 **Runbook.** A bad edit: `DELETE` the key (the default returns, audited). A stale or invalid stored value is refused by the reader and reported; the last good
 value or the default is served. Rollback of the release: the older image ignores the two tables.
+
+## Models bought credit opens (2026-12-30)
+
+The recommended team and the healing pool never include a model listed in `creditUnlockedModels`; the user can still
+pick it (ADR-350).
