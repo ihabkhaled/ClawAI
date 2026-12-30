@@ -35,7 +35,7 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     role: AssistantModelRole.RESEARCH_GATE,
     order: 2,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'glm-5.2',
+    modelAlias: 'glm-5.4',
     timeoutMs: 6_000,
     maxTokens: 64,
   },
@@ -60,6 +60,8 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
   // qwen3.5:397b and glm-5.1 each wrote 100/100, and gemma4:31b was the
   // fastest (3.1 s median). It replaced gpt-oss:120b (94/100) first and
   // glm-5.3, which is not exposed and so could never run as a fallback.
+  // 2026-12-30: Ollama retired qwen3.5:397b and glm-5.1; their seats go to glm-5.3 and glm-5.4
+  // (not measured by the matrix).
   {
     role: AssistantModelRole.FILE_WRITER,
     order: 1,
@@ -72,7 +74,7 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     role: AssistantModelRole.FILE_WRITER,
     order: 2,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'qwen3.5:397b',
+    modelAlias: 'glm-5.3',
     timeoutMs: 120_000,
     maxTokens: 8_192,
   },
@@ -80,7 +82,7 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     role: AssistantModelRole.FILE_WRITER,
     order: 3,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'glm-5.1',
+    modelAlias: 'glm-5.4',
     timeoutMs: 120_000,
     maxTokens: 8_192,
   },
@@ -140,7 +142,7 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     role: AssistantModelRole.DEEP_RESEARCH_WRITER,
     order: 1,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'qwen3.5:397b',
+    modelAlias: 'glm-5.3',
     timeoutMs: 180_000,
     maxTokens: 8_192,
   },

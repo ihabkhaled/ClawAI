@@ -21,6 +21,10 @@ function metadata(tier: ModelUsageTier, contextTokens: number): OllamaCloudModel
 
 export const OLLAMA_CLOUD_MODEL_METADATA: Readonly<Record<string, OllamaCloudModelMetadata>> = {
   'glm-5.2': metadata(ModelUsageTier.HIGH, 976_000),
+  'glm-5.3': metadata(ModelUsageTier.HIGH, 1_048_576),
+  'glm-5.4': metadata(ModelUsageTier.HIGH, 1_048_576),
+  'deepseek-v4.1-flash': metadata(ModelUsageTier.MEDIUM, 1_048_576),
+  'mistral-large-4': metadata(ModelUsageTier.MEDIUM, 1_048_576),
   'kimi-k3': {
     contextTokens: 1_000_000,
     usage: {
@@ -60,5 +64,6 @@ export function resolveOllamaCloudModelMetadata(modelKey: string): OllamaCloudMo
     return GPT_OSS_120B;
   }
   const family = normalized.split(':')[0] ?? normalized;
-  return OLLAMA_CLOUD_MODEL_METADATA[family] ?? metadata(ModelUsageTier.UNKNOWN, 0);
+  const listed = new Map(Object.entries(OLLAMA_CLOUD_MODEL_METADATA)).get(family);
+  return listed ?? metadata(ModelUsageTier.UNKNOWN, 0);
 }

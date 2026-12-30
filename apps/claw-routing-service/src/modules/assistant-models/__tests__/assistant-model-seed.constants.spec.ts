@@ -94,11 +94,7 @@ describe('assistant model seed', () => {
       (candidate) => candidate.role === AssistantModelRole.FILE_WRITER,
     );
 
-    expect(writers.map((entry) => entry.modelAlias)).toEqual([
-      'gemma4:31b',
-      'qwen3.5:397b',
-      'glm-5.1',
-    ]);
+    expect(writers.map((entry) => entry.modelAlias)).toEqual(['gemma4:31b', 'glm-5.3', 'glm-5.4']);
     expect(writers.map((entry) => entry.order)).toEqual([1, 2, 3]);
   });
 

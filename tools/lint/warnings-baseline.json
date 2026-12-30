@@ -301,9 +301,6 @@
     "apps/claw-connector-service/src/modules/connectors/constants/model-price.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-connector-service/src/modules/connectors/constants/ollama-cloud-models.constants.ts": {
-      "security/detect-object-injection": 1
-    },
     "apps/claw-connector-service/src/modules/connectors/repositories/__tests__/health-events.repository.spec.ts": {
       "sort-imports": 1
     },
@@ -629,9 +626,6 @@
     },
     "apps/claw-research-service/src/modules/search/services/__tests__/search-provider-bootstrap.service.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-routing-service/src/app/config/app.config.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
     },
     "apps/claw-routing-service/src/app/guards/roles.guard.ts": {
       "unicorn/prefer-ternary": 1

@@ -530,3 +530,9 @@ Models above it are left out and `syncModels` logs how many. Admins change it on
 `GET /api/v1/metrics` (internal only, no nginx route) serves the settings registry series `claw_connector_settings_*`.
 Prometheus scrapes it as `claw-connector-settings` (`connector-service:4003`); alerts are in
 `infra/prometheus/rules/connector-settings.rules.yml` ([metrics](../08-runtime-devops/metrics-and-dashboards.md)).
+
+## Ollama cloud context windows of the successor models (2026-12-30)
+
+`ollama-cloud-models.constants.ts` lists `glm-5.3`, `glm-5.4`, `deepseek-v4.1-flash` and `mistral-large-4`, the
+models that replace the ones Ollama retires on 2027-01-07
+([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).

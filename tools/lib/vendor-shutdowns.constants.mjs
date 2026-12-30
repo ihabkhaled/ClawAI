@@ -10,6 +10,8 @@ export const SHUTDOWN_KINDS = Object.freeze(['shutdown', 'reroute', 'price']);
 const OPENAI_DEPRECATIONS = 'https://developers.openai.com/api/docs/deprecations';
 const GOOGLE_DEPRECATIONS = 'https://aistudio.google.com/docs/deprecations';
 const GOOGLE_PRICING = 'https://aistudio.google.com/docs/pricing';
+// The date is `retirement_on` of POST https://ollama.com/api/show, read 2026-12-30.
+const OLLAMA_LIFECYCLE = 'https://docs.ollama.com/cloud/model-lifecycle';
 
 // id: a model id, or an id prefix when match is 'prefix'. kind 'price' never fails the test.
 // "not verified" in note: the date or the id comes from a research summary, check the page.
@@ -422,6 +424,56 @@ export const VENDOR_SHUTDOWNS = Object.freeze([
   },
 
   {
+    vendor: 'Ollama',
+    id: 'glm-5.2',
+    match: 'exact',
+    closes: '2027-01-07',
+    kind: 'shutdown',
+    replacement: 'glm-5.4',
+    source: OLLAMA_LIFECYCLE,
+    note: 'Ollama names no replacement; this one is the platform choice',
+  },
+  {
+    vendor: 'Ollama',
+    id: 'kimi-k2.7-code',
+    match: 'exact',
+    closes: '2027-01-07',
+    kind: 'shutdown',
+    replacement: 'glm-5.4',
+    source: OLLAMA_LIFECYCLE,
+    note: 'Ollama names no replacement; this one is the platform choice',
+  },
+  {
+    vendor: 'Ollama',
+    id: 'kimi-k2.6',
+    match: 'exact',
+    closes: '2027-01-07',
+    kind: 'shutdown',
+    replacement: 'glm-5.4',
+    source: OLLAMA_LIFECYCLE,
+    note: 'Ollama names no replacement; this one is the platform choice',
+  },
+  {
+    vendor: 'Ollama',
+    id: 'muse-spark-open',
+    match: 'exact',
+    closes: '2027-01-07',
+    kind: 'shutdown',
+    replacement: 'glm-5.4',
+    source: OLLAMA_LIFECYCLE,
+    note: 'Ollama names no replacement; this one is the platform choice',
+  },
+  {
+    vendor: 'Ollama',
+    id: 'deepseek-v4-pro',
+    match: 'exact',
+    closes: '2027-01-07',
+    kind: 'shutdown',
+    replacement: 'deepseek-v4.1-flash',
+    source: OLLAMA_LIFECYCLE,
+    note: 'Ollama names no replacement; this one is the platform choice',
+  },
+  {
     vendor: 'Groq',
     id: 'groq/compound',
     match: 'exact',
@@ -475,7 +527,36 @@ export const DEFAULT_MODEL_SITES = Object.freeze([
     file: 'apps/claw-image-service/src/modules/audio-generation/constants/audio-setting-defaults.constants.ts',
     anchor: 'export const AUDIO_MUSIC_(?:FIRST|BACKUP)_MODEL_DEFAULT\\b',
   },
+  {
+    file: 'apps/claw-routing-service/src/app/config/app.config.ts',
+    anchor: 'OLLAMA_ROUTER_MODEL:',
+    end: '\\n',
+  },
+  {
+    file: 'apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts',
+    anchor: 'export const CLOUD_MODEL_OLLAMA_(?:DEFAULT|SECONDARY)\\b',
+  },
+  {
+    file: 'apps/claw-routing-service/src/modules/intelligence/constants/router-model-resolver.constants.ts',
+    anchor: 'export const ROUTER_MODEL_PREFERENCE_ORDER\\b',
+  },
+  {
+    file: 'apps/claw-routing-service/src/modules/router-models/constants/router-chain-seed.constants.ts',
+    anchor: 'export const ROUTER_CHAIN_SEED_ENTRIES\\b',
+  },
+  {
+    file: 'apps/claw-routing-service/src/modules/assistant-models/constants/assistant-model-seed.constants.ts',
+    anchor: 'export const ASSISTANT_MODEL_SEED_ENTRIES\\b',
+  },
 ]);
 
 // A default that must stay for now. Fields: id, file, until (ISO, the waiver ends then), reason.
-export const VENDOR_SHUTDOWN_WAIVERS = Object.freeze([]);
+export const VENDOR_SHUTDOWN_WAIVERS = Object.freeze([
+  {
+    id: 'gemini-2.5-flash',
+    file: 'apps/claw-routing-service/src/modules/assistant-models/constants/assistant-model-seed.constants.ts',
+    until: '2027-03-01',
+    reason:
+      'rerouted, still answers (price row unchanged); found when this seed joined the list, owner to choose',
+  },
+]);

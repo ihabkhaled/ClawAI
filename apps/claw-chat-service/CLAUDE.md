@@ -3130,3 +3130,10 @@ limit sentence, never "add credit".
 
 `model-capability.client.ts` asks connector-service for `?view=capability` and `media-catalog.manager.ts` for `?view=media`.
 A field read from the snapshot must be listed in that view (connector `SNAPSHOT_VIEWS`), or it arrives empty.
+
+## A retired model name is redirected (ADR-338, 2026-12-30)
+
+`common/constants/model-retirement.constants.ts` holds the dated table. `RetiredModelInterceptor` (global) rewrites
+request bodies, and the thread repository rewrites what it reads. A new surface that reads a stored model outside a
+request body or `ChatThreadsRepository` must call `currentModelFor`. Runbook:
+[vendor shutdowns](../../docs/11-runbooks/vendor-shutdowns.md).

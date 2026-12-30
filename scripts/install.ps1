@@ -1432,7 +1432,7 @@ OLLAMA_API_KEY=
 # which model should. An Ollama Cloud model rather than a local 1.7B: routing
 # quality is the ceiling on every answer. A failed or slow call falls back to
 # the deterministic router, so a wrong value degrades routing, not chat.
-OLLAMA_ROUTER_MODEL=deepseek-v4-pro
+OLLAMA_ROUTER_MODEL=deepseek-v4.1-flash
 # Raised with the model: a cloud round-trip cannot answer in the time a local
 # 1.7B could, and a timeout silently drops the plan.
 OLLAMA_ROUTER_TIMEOUT_MS=20000

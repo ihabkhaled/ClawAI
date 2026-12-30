@@ -1029,3 +1029,9 @@ the same order. Each provider's price rows are read once per request (`ModelCost
 
 `MODEL_COST_ROW_FILLS_V25` adds only what a row is missing (cache-write rate, long-prompt tier) and only raises its
 class; see [the price change record](../changes/2026-12-30-gpt6-astra-row-completion.md).
+
+## Ollama retirements of 2027-01-07
+
+The seeds, the router chain seed and the `OLLAMA_ROUTER_MODEL` default name the successor models, and a data
+migration moves admin role lists and the published router chain
+([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).

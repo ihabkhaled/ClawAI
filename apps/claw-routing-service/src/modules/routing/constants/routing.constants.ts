@@ -15,8 +15,8 @@ export const CLOUD_PROVIDER_GROK = 'GROK';
 export const CLOUD_MODEL_GROK_DEFAULT = 'grok-3-mini';
 
 export const CLOUD_PROVIDER_OLLAMA = 'OLLAMA';
-export const CLOUD_MODEL_OLLAMA_DEFAULT = 'glm-5.2';
-export const CLOUD_MODEL_OLLAMA_SECONDARY = 'kimi-k2.6';
+export const CLOUD_MODEL_OLLAMA_DEFAULT = 'glm-5.4';
+export const CLOUD_MODEL_OLLAMA_SECONDARY = 'minimax-m3';
 
 export const CLOUD_MODEL_REASONING = 'claude-opus-4';
 export const CLOUD_MODEL_FAST = 'gpt-4o-mini';

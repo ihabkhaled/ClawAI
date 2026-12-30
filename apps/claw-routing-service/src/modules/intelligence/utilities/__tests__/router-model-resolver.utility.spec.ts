@@ -29,9 +29,9 @@ describe('resolveRouterModel', () => {
   it('falls to the preference order when the pinned model is absent', () => {
     // The old behaviour here was every route plan failing until somebody
     // noticed the env var pointed at a model nobody had pulled.
-    expect(resolveRouterModel('not-installed', installed('gpt-oss:20b', 'deepseek-v4-pro'))).toBe(
-      'deepseek-v4-pro',
-    );
+    expect(
+      resolveRouterModel('not-installed', installed('gpt-oss:20b', 'deepseek-v4.1-flash')),
+    ).toBe('deepseek-v4.1-flash');
   });
 
   it('takes anything installed rather than nothing', () => {

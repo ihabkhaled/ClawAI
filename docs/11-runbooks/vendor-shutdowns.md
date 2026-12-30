@@ -26,6 +26,19 @@ test give 30 days of notice.
 2. Add a new default site to `DEFAULT_MODEL_SITES` when a new place chooses a model.
 3. Mark anything copied from a summary, not read on the page, with `note: '... not verified'`.
 
+## When a chat model retires (stored picks must keep working)
+
+A default is not enough: threads, helper roles and published chains store the name. In one change:
+
+1. Read the date: `POST https://ollama.com/api/show {"model":"<id>"}` gives `retirement_on`; check every model of `/api/tags`, not only the announced ones. The lifecycle page can lag (on 2026-12-30 it listed none).
+2. Check the successor is synced, exposed, priced and in routing's registry, and costs no higher class (a higher class locks plans out).
+3. Add it to `OLLAMA_MODEL_RETIREMENTS` (chat-service `model-retirement.constants.ts`) and, in the coding agent, `retired-models.constants.ts`. Chat then answers a stored or sent old name with the successor from the date on.
+4. Write data migrations for stored choices (chat threads, routing assistant roles and published chains, highlight and live policy versions). History (messages, jobs, usage) is never rewritten.
+5. Change the defaults and seeds, and add the entry and any new default site to the list above.
+6. After deploy: connector sync, router model discovery and sync, then count the old names again.
+
+Ollama Cloud, 2027-01-07 00:00 PST (ADR-338): `glm-5.2`, `kimi-k2.7-code`, `kimi-k2.6`, `muse-spark-open` to `glm-5.4`; `deepseek-v4-pro` to `deepseek-v4.1-flash`.
+
 ## Open items on 2026-12-24
 
 - Defaults failing today: `tts-1` and `gpt-4o-mini-tts` (no longer a default anywhere since 2026-12-24: image-service audio and chat "Read aloud" both default to the speech list Grok, ElevenLabs, Google; an admin list that still names `tts-1` is skipped from 2027-01-06), `gpt-image-1`, `chatgpt-image-latest`, `gemini-omni-1.1-flash` (two files).

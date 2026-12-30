@@ -180,3 +180,6 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   off (`media.check.enabled`) and the storyboard writer uses the admin planner models.** Read the module's own doc before promising any of them.
 - **Vendor web search and code runs are decided in one pure function (`decideVendorTool`)** and only for CHAT and COMPARE; never add a second
   decision place. The hold is the maximum uses times the seeded rate; a missing rate means the tool is not offered.
+
+- **A model the provider retired is redirected by a dated table** (chat-service `model-retirement.constants.ts`, and a
+  copy in the coding agent). Ollama's lifecycle page can lag: read `retirement_on` from `/api/show` ([ADR-338](../docs/13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).

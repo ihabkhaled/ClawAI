@@ -116,6 +116,7 @@ import {
 import { ResearchOrchestratorManager } from '../managers/research-orchestrator.manager';
 import { AppConfig } from '../../../app/config/app.config';
 import { classifyResearchWorkflow, resolveExplicitFetchMode } from '../../../common/utilities';
+import { currentModelFor } from '../../../common/utilities/model-retirement.utility';
 import {
   FILE_FOLLOW_UP_PREFIXES,
   IMAGE_FOLLOW_UP_PREFIXES,
@@ -3595,7 +3596,9 @@ export class ChatMessagesService implements OnModuleInit {
   private usualModelOf(thread: ChatThread): { provider: string; model: string } | undefined {
     const provider = thread.preferredProvider ?? thread.lastProvider;
     const model = thread.preferredModel ?? thread.lastModel;
-    return provider === null || model === null ? undefined : { provider, model };
+    return provider === null || model === null
+      ? undefined
+      : { provider, model: currentModelFor(provider, model) };
   }
 
   private async storeAndCompleteAnswer(
