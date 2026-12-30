@@ -97,7 +97,7 @@ describe('a run that stops with the work unfinished', () => {
   it.each([
     'I fixed the Enter key. Shall I continue with the other items?',
     'Done with the first fix. Do you want me to proceed?',
-    'أصلحت زر الحفظ. هل تريد أن أكمل باقي النقاط؟',
+    'أصلحت زر الإرسال. هل تريد أن أكمل باقي النقاط؟',
     'دي خطة التنفيذ. تحب أبدأ؟',
   ])('asks the model to go on instead of asking the user: %s', async (content) => {
     const callProvider = vi.fn().mockResolvedValueOnce({ content: toolJson });
