@@ -3152,3 +3152,5 @@ The "Same origin as [n]" line in a section prompt is written by code from the ev
 `creditUnlockedModels` travels next to it: models above the plan's cost classes that the user's bought credit pays for.
 Send, compare, judge, Deep research and the agent start accept them through the same check, and routing needs the list
 so it does not swap the picked model for a cheaper one.
+
+A platform-paid Highlight pick never uses a model only bought credit opens (ADR-350).

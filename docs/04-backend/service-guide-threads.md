@@ -368,3 +368,5 @@ value or the default is served. Rollback of the release: the older image ignores
 
 The recommended team and the healing pool never include a model listed in `creditUnlockedModels`; the user can still
 pick it (ADR-350).
+
+Start checks honour a bought-credit model the user chose; automatic picks do not (ADR-350).

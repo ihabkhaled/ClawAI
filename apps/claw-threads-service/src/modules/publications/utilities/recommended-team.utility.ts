@@ -52,6 +52,7 @@ export function classifyModel(
       model.model,
       ModelUsageType.PRIMARY,
       costClassOf(costClasses, model.provider, model.model),
+      { honourBoughtCredit: true },
     )
   ) {
     return ThreadModelAvailability.NEEDS_PLAN;

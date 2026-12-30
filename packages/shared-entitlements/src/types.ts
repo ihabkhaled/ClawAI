@@ -184,4 +184,9 @@ export enum ModelUsageType {
   COMPARE = 'COMPARE',
 }
 
+/** `honourBoughtCredit`: the user's wallet hold pays for this call, so bought credit may open the model. */
+export type BoughtCreditOptions = {
+  honourBoughtCredit?: boolean;
+};
+
 export type PlanFeature = keyof PlanFeatureGates;

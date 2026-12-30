@@ -50,6 +50,7 @@ export {
 export {
   ModelUsageType,
   type AllowedModel,
+  type BoughtCreditOptions,
   type PlanFeature,
   type PlanFeatureGates,
   type QuotaWindowUsage,

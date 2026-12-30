@@ -1,3 +1,4 @@
+import { RoutingMode } from '../../../../generated/prisma';
 import { describe, expect, it } from 'vitest';
 import { PlanRoutingAccessManager } from '../../managers/plan-routing-access.manager';
 import { type RoutingContext, type RoutingDecisionResult } from '../../types/routing.types';
@@ -24,10 +25,44 @@ describe('plan gate with models the plan cannot afford', () => {
     expect(gate.decision.fallbackChain).toEqual([]);
   });
 
+  it.each([RoutingMode.AUTO, RoutingMode.LOCAL_ONLY])(
+    'never honours bought credit on a %s decision',
+    (routingMode) => {
+      const gate = applyPlanModelGate(
+        { ...decision, routingMode },
+        [],
+        false,
+        ['STANDARD'],
+        () => 'ULTRA',
+        [],
+        ['OPENAI/dear'],
+      );
+      expect(gate.outcome).toBe('unsatisfiable');
+    },
+  );
+
+  it('never promotes a fallback that only bought credit opens', () => {
+    const gate = applyPlanModelGate(
+      {
+        ...decision,
+        routingMode: RoutingMode.MANUAL_MODEL,
+        fallbackChain: [{ provider: 'OPENAI', model: 'other-dear' }],
+      },
+      [],
+      false,
+      ['STANDARD'],
+      () => 'ULTRA',
+      [],
+      ['OPENAI/dear', 'OPENAI/other-dear'],
+    );
+    expect(gate.outcome).toBe('allowed');
+    expect(gate.decision.fallbackChain).toEqual([]);
+  });
+
   it('keeps a picked model bought credit opens on a class plan, never on an allow-list', () => {
     const gate = (classes: string[] | undefined) =>
       applyPlanModelGate(
-        decision,
+        { ...decision, routingMode: RoutingMode.MANUAL_MODEL },
         ['GEMINI/cheap'],
         false,
         classes,

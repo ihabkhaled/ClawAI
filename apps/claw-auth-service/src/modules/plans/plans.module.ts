@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConnectorPolicyClient } from '../credit/clients/connector-policy.client';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { PlansController } from './controllers/plans.controller';
@@ -33,6 +34,8 @@ import { PlanAffordabilityService } from './services/plan-affordability.service'
     ModelTokenPriceClient,
     PlanAffordabilityRepository,
     PlanAffordabilityService,
+    // Stateless (Redis-cached); importing CreditModule here would close a cycle.
+    ConnectorPolicyClient,
   ],
   exports: [
     PlanAffordabilityService,

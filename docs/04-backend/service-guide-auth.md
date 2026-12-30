@@ -2076,3 +2076,5 @@ A model forced off stays hidden with no price row or price list, and under its m
 
 The entitlements plan now carries `isDefault`. research-service counts a trial or default plan as Free for the Deep
 research queue cap ([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).
+
+Bought credit opens no model on a provider that takes no credit hold or is not metered (ADR-350).

@@ -8,7 +8,12 @@ import {
 } from '@claw/shared-types';
 import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
-import { ModelUsageType, type PlanFeature, type UserEntitlements } from './types';
+import {
+  type BoughtCreditOptions,
+  ModelUsageType,
+  type PlanFeature,
+  type UserEntitlements,
+} from './types';
 
 const DENY_ALL_ROUTING_KEY = '__CLAW_PLAN_DENY_ALL__';
 
@@ -60,18 +65,23 @@ export function isModelUnlockedByCredit(
   return ent.creditUnlockedModels?.includes(planModelKey(provider, model)) ?? false;
 }
 
-/** The class half of a cost-class plan: the class is on the plan, or bought credit opens this one model. */
+/**
+ * The class half of a cost-class plan: the class is on the plan, or bought credit opens this one model. The latter
+ * counts only when the caller says the user's wallet hold pays for the call (`honourBoughtCredit`): a platform-paid
+ * or automatic pick never does.
+ */
 export function isCostClassOpen(
   ent: UserEntitlements,
   provider: string,
   model: string,
   costClass: ModelCostClass | null | undefined,
+  options: BoughtCreditOptions = {},
 ): boolean {
   return (
     costClass !== undefined &&
     costClass !== null &&
     ((ent.allowedCostClasses ?? []).includes(costClass) ||
-      isModelUnlockedByCredit(ent, provider, model))
+      (options.honourBoughtCredit === true && isModelUnlockedByCredit(ent, provider, model)))
   );
 }
 
@@ -82,6 +92,7 @@ export function isModelAllowedForUsage(
   model: string,
   usage: ModelUsageType,
   costClass?: ModelCostClass,
+  options: BoughtCreditOptions = {},
 ): boolean {
   if (ent.isAdmin) {
     return true;
@@ -100,7 +111,7 @@ export function isModelAllowedForUsage(
   }
   const entry = ent.allowedModels.find((m) => m.provider === provider && m.model === model);
   if (ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES) {
-    if (!isCostClassOpen(ent, provider, model, costClass)) {
+    if (!isCostClassOpen(ent, provider, model, costClass, options)) {
       return false;
     }
     if (entry) {

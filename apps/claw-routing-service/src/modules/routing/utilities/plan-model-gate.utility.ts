@@ -46,10 +46,14 @@ export function applyPlanModelGate(
   const allowed = new Set(allowedModels.map(planEntryMatchKey));
   const classes = new Set(allowedCostClasses ?? []);
   const denied = new Set(deniedModels);
-  // Read only for a class plan: an allow-list is an administrator's choice that bought credit never widens. AUTO is
-  // not offered these (`PlanRoutingAccessManager`); this keeps a model the user picked from being swapped.
-  const unlocked = new Set(creditUnlockedModels);
-  const isAllowed = (provider: string, model: string): boolean => {
+  // Read only for a class plan (an allow-list is an administrator's choice that bought credit never widens) and only
+  // for the model the user picked by hand: never for a fallback, and never for a choice routing made.
+  const picked =
+    decision.routingMode === RoutingMode.MANUAL_MODEL
+      ? modelMatchKey(decision.selectedProvider, decision.selectedModel)
+      : null;
+  const unlocked = new Set(creditUnlockedModels.filter((key) => key === picked));
+  const isAllowed = (provider: string, model: string, isPick = false): boolean => {
     if (
       denied.has(ALL_MODELS_HIDDEN_KEY) ||
       denied.has(modelMatchKey(provider, model)) ||
@@ -64,7 +68,7 @@ export function applyPlanModelGate(
       const costClass = costClassOf?.(provider, model);
       return (
         costClass !== undefined &&
-        (classes.has(costClass) || unlocked.has(modelMatchKey(provider, model)))
+        (classes.has(costClass) || (isPick && unlocked.has(modelMatchKey(provider, model))))
       );
     }
     return (
@@ -78,7 +82,7 @@ export function applyPlanModelGate(
 
   const excludedFallbacks = (decision.fallbackChain ?? []).length - filteredChain.length;
 
-  if (isAllowed(decision.selectedProvider, decision.selectedModel)) {
+  if (isAllowed(decision.selectedProvider, decision.selectedModel, true)) {
     return {
       decision: { ...decision, fallbackChain: filteredChain },
       outcome: 'allowed',

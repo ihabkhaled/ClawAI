@@ -4,6 +4,8 @@ import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { EntityNotFoundException } from '../../../common/errors';
 import { PlanModelAccessMode, type PlanPriceVersion } from '../../../generated/prisma';
+import { ConnectorPolicyClient } from '../../credit/clients/connector-policy.client';
+import { isMeteredProvider } from '../../credit/utilities/payg-classification.utility';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { ModelTokenPriceClient } from '../clients/model-token-price.client';
 import { PlanAffordabilityRepository } from '../repositories/plan-affordability.repository';
@@ -37,6 +39,7 @@ export class PlanAffordabilityService {
     private readonly prices: ModelTokenPriceClient,
     private readonly affordability: PlanAffordabilityRepository,
     private readonly plans: PlansRepository,
+    private readonly policy: ConnectorPolicyClient,
   ) {}
 
   /**
@@ -66,8 +69,21 @@ export class PlanAffordabilityService {
     const rule = this.savedRule();
     return {
       hiddenModels: modelKeysOf(hiddenModelsForPlan(facts, prices ?? [], rule)),
-      creditUnlockedModels: modelKeysOf(creditUnlockedModels(facts, prices ?? [], rule)),
+      creditUnlockedModels: modelKeysOf(
+        await this.chargedOnly(creditUnlockedModels(facts, prices ?? [], rule)),
+      ),
     };
+  }
+
+  /** Bought credit opens nothing on a provider whose calls never charge it (exempt or not metered). */
+  private async chargedOnly(models: ModelTokenPrice[]): Promise<ModelTokenPrice[]> {
+    if (models.length === 0) {
+      return models;
+    }
+    const policy = await this.policy.getPolicy();
+    return models.filter(({ provider }) =>
+      isMeteredProvider(provider, policy, ConnectorPolicyClient.defaultForProvider(provider)),
+    );
   }
 
   /** Every live plan under the saved rule, or under the numbers an administrator is trying. */

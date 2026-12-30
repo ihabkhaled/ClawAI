@@ -79,3 +79,16 @@ Deploy auth, routing, chat, live, threads and workspace together. An older consu
 
 Rejected: comparing with the remaining plan grant (point 1); adding the whole class once the user has credit, which
 would also show models that credit cannot pay for.
+
+## Amendment, 2026-12-30: an opened model needs a wallet hold (security review)
+
+Before this shipped, a review found that an opened model could be reached where bought credit never pays.
+
+1. The shared access check (`isModelAllowedForUsage`, `isCostClassOpen`) ignores `creditUnlockedModels` unless the
+   caller passes `honourBoughtCredit: true`. Only calls that take the user's wallet hold pass it: a chat send, the
+   model picker, lab, judge and compare picks, a user-paid Highlight pick and Threads start checks. A platform-paid
+   Highlight pick does not. live-service's pick admission does not either, because it cannot tell who pays: a paid
+   Highlight job therefore cannot choose a model only bought credit opens.
+2. Nothing is opened on a provider that is exempt from credit holds or not metered by connector policy.
+3. routing honours it only for the model the user picked by hand (`MANUAL_MODEL`): never for a fallback or a
+   choice routing made.

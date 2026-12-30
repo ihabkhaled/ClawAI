@@ -66,3 +66,11 @@ model stayed listed as allowed in every row.
 - No answer was generated: 201 means accepted, routed to the picked model for the one message looked up.
 - Threads, workspace AI actions and Highlight use the same shared check and were only typechecked or unit-tested.
 - Models without a token price are not covered by the rule (as before).
+
+## Security review follow-up (2026-12-30)
+
+Three findings fixed, each with a test that failed first: platform-paid picks honoured bought credit (shared helper,
+chat); exempt and unmetered providers were opened (auth); routing honoured it beyond the hand-picked model (routing).
+Run after the fix, all passing: shared-entitlements 317, routing 6850, auth 6134 (402 database specs skipped), chat
+16095, threads 1517, live 5690 (282 skipped), workspace 1826; typecheck of the six services. Not run: any real call
+with the switch on.

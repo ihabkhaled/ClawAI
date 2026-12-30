@@ -1,5 +1,10 @@
 import { ModelCostClass, PlanModelAccessMode } from '@claw/shared-types';
-import { isModelAllowedForUsage, isModelHiddenByPlan, planModelKey } from '../helpers';
+import {
+  isCostClassOpen,
+  isModelAllowedForUsage,
+  isModelHiddenByPlan,
+  planModelKey,
+} from '../helpers';
 import { ModelUsageType, type UserEntitlements } from '../types';
 
 const ent = (extra: Partial<UserEntitlements>): UserEntitlements =>
@@ -45,6 +50,7 @@ describe('models a plan cannot afford', () => {
         model,
         ModelUsageType.PRIMARY,
         costClass,
+        { honourBoughtCredit: true },
       );
     expect(allowed({}, 'astra', ModelCostClass.ULTRA)).toBe(true);
     expect(allowed({}, 'other', ModelCostClass.ULTRA)).toBe(false);
@@ -55,6 +61,22 @@ describe('models a plan cannot afford', () => {
       allowed({ modelAccessMode: PlanModelAccessMode.ALLOW_LIST }, 'astra', ModelCostClass.ULTRA),
     ).toBe(false);
     expect(allowed({ hiddenModels: ['OPENAI/astra'] }, 'astra', ModelCostClass.ULTRA)).toBe(false);
+  });
+
+  it('opens nothing unless the caller says a wallet hold pays for the call', () => {
+    const starter = ent({
+      modelAccessMode: PlanModelAccessMode.ALLOW_COST_CLASSES,
+      allowedCostClasses: [ModelCostClass.CHEAP],
+      creditUnlockedModels: ['OPENAI/astra'],
+    });
+    const { ULTRA } = ModelCostClass;
+    expect(isCostClassOpen(starter, 'openai', 'astra', ULTRA)).toBe(false);
+    expect(isCostClassOpen(starter, 'openai', 'astra', ULTRA, { honourBoughtCredit: true })).toBe(
+      true,
+    );
+    expect(isModelAllowedForUsage(starter, 'openai', 'astra', ModelUsageType.PRIMARY, ULTRA)).toBe(
+      false,
+    );
   });
 
   it('hides nothing from an administrator or from an older payload', () => {

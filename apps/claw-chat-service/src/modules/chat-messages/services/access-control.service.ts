@@ -9,6 +9,7 @@ import {
   QUOTA_WINDOW_MESSAGE,
 } from '../constants/quota-window-error.constants';
 import {
+  type BoughtCreditOptions,
   describeEntitlementsFailure,
   EntitlementsAdapter,
   EntitlementsRequestError,
@@ -366,7 +367,7 @@ export class AccessControlService {
       throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
     }
     const ent = await this.assertCanSendMessage(userId, { provider, model, promptTokens });
-    await this.assertHighlightPickFacts(ent, userId, pick);
+    await this.assertHighlightPickFacts(ent, userId, pick, { honourBoughtCredit: true });
   }
 
   /**
@@ -385,7 +386,7 @@ export class AccessControlService {
     }
     const ent = await this.resolve(userId);
     try {
-      await this.assertModelAllowed(ent, provider, model, userId);
+      await this.assertModelAllowed(ent, provider, model, userId, undefined, {});
       await this.assertModelExposed(provider, model, userId);
     } catch (error: unknown) {
       if (error instanceof BusinessException && error.getStatus() === 403) {
@@ -400,6 +401,7 @@ export class AccessControlService {
     ent: UserEntitlements,
     userId: string,
     pick: HighlightPickAccessOptions,
+    credit: BoughtCreditOptions = {},
   ): Promise<void> {
     const { provider, model, hasImages } = pick;
     const costClass =
@@ -408,7 +410,7 @@ export class AccessControlService {
         : undefined;
     if (
       isMediaPickLocked(ent, provider) ||
-      !isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass)
+      !isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass, credit)
     ) {
       throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
     }
@@ -553,7 +555,9 @@ export class AccessControlService {
         : undefined;
     if (
       !isMediaPickLocked(ent, provider) &&
-      isModelAllowedForUsage(ent, provider, model, usage, costClass)
+      isModelAllowedForUsage(ent, provider, model, usage, costClass, {
+        honourBoughtCredit: true,
+      })
     ) {
       return;
     }
@@ -1077,13 +1081,22 @@ export class AccessControlService {
     provider: string,
     model: string,
     costClass: ModelCostClass | null | undefined,
+    credit: BoughtCreditOptions,
   ): boolean {
     const hasAllowedCostClass =
       ent.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES ||
-      (!isMediaPickLocked(ent, provider) && isCostClassOpen(ent, provider, model, costClass));
+      (!isMediaPickLocked(ent, provider) &&
+        isCostClassOpen(ent, provider, model, costClass, credit));
     return (
       hasAllowedCostClass &&
-      isModelAllowedForUsage(ent, provider, model, ModelUsageType.PRIMARY, costClass ?? undefined)
+      isModelAllowedForUsage(
+        ent,
+        provider,
+        model,
+        ModelUsageType.PRIMARY,
+        costClass ?? undefined,
+        credit,
+      )
     );
   }
 
@@ -1127,7 +1140,7 @@ export class AccessControlService {
       // A local model the runtime does not have would be refused on send, whatever the plan says.
       const allowed =
         !notInstalled.has(costClassKey(provider, model)) &&
-        this.isPrimaryModelAllowed(ent, provider, model, costClass);
+        this.isPrimaryModelAllowed(ent, provider, model, costClass, { honourBoughtCredit: true });
       const shown = shownCostClass(provider, model, costClass, classes, bands);
       return {
         provider,
@@ -1162,12 +1175,13 @@ export class AccessControlService {
     model: string,
     userId: string,
     costProvider: string = priceProviderOf(provider),
+    credit: BoughtCreditOptions = { honourBoughtCredit: true },
   ): Promise<void> {
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
         ? await this.exposure.getCostClass(costProvider, model)
         : undefined;
-    if (this.isPrimaryModelAllowed(ent, provider, model, costClass)) {
+    if (this.isPrimaryModelAllowed(ent, provider, model, costClass, credit)) {
       return;
     }
     this.logger.warn(`assertCanSendMessage: forbidden model user=${userId} ${provider}/${model}`);

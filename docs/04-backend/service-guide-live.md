@@ -2125,3 +2125,5 @@ batch route cannot answer, each price is asked alone as before, so the services 
 
 Highlight model admission asks the shared `isCostClassOpen`, so a model the user's bought credit pays for is accepted
 (ADR-350).
+
+Pick admission never uses a model only bought credit opens, because it cannot tell who pays (ADR-350).

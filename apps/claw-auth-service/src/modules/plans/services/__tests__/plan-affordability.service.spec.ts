@@ -46,6 +46,9 @@ function build(prices: ModelTokenPrice[] | null, enabled = true): PlanAffordabil
     { list: () => Promise.resolve(prices) } as never,
     { listOnSaleMonthly: () => Promise.resolve(onSale) } as never,
     {} as never,
+    {
+      getPolicy: () => Promise.resolve({ OPENAI: true, XAI: false }),
+    } as never,
   );
 }
 const isHidden = async (planId: string, bought: bigint): Promise<boolean> =>
@@ -70,6 +73,20 @@ describe('PlanAffordabilityService.accessFor', () => {
 
   it.each(['team', 'top'])('%s: affords it with no bought credit', async (id) => {
     expect(await isHidden(id, 0n)).toBe(false);
+  });
+
+  it('opens no model of a provider that never charges bought credit', async () => {
+    const prices = ['OPENAI', 'XAI', 'OLLAMA_CLOUD', 'LLAMACPP'].map((provider) => ({
+      ...astra,
+      provider,
+    }));
+    const plan = planOf('starter', {
+      modelAccessMode: 'ALLOW_COST_CLASSES',
+      allowedCostClasses: ['STANDARD'],
+    });
+    const access = await build(prices).accessFor(plan, () => Promise.resolve(10n ** 12n));
+    expect(access.creditUnlockedModels.every((key) => key.includes('OPENAI/astra'))).toBe(true);
+    expect(access.creditUnlockedModels).toContain('OPENAI/astra');
   });
 
   it('keeps a model an administrator forced off hidden with any credit', async () => {
