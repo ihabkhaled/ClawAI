@@ -109,6 +109,7 @@ describe('auto-block routes', () => {
     ['GET', 'response/blocks'],
     ['POST', 'response/settings'],
     ['POST', 'response/blocks/abc/unblock'],
+    ['POST', 'response/blocks'],
   ];
 
   it.each(ROUTES)('%s %s refuses everyone but a live admin', async (method, path) => {
@@ -142,6 +143,25 @@ describe('auto-block routes', () => {
     expect((await call('POST', `response/blocks/${String(block?.['id'])}/unblock`)).status).toBe(
       404,
     );
+  });
+
+  it('blocks by hand, and says why when it will not', async () => {
+    const made = await call('POST', 'response/blocks', '{"address":"11.9.9.9","reason":"scanner"}');
+    expect(made.status).toBe(200);
+    expect(made.body).toMatchObject({ address: '11.9.9.9', status: 'active' });
+    const local = await call('POST', 'response/blocks', '{"address":"10.1.1.1","reason":"nope"}');
+    expect(local.status).toBe(409);
+    expect(store.active()).toHaveLength(2);
+  });
+
+  it.each([
+    '{}',
+    '{"address":"11.9.9.9"}',
+    '{"address":"11.9.9.9","reason":"  "}',
+    `{"address":"11.9.9.9","reason":"${'a'.repeat(201)}"}`,
+  ])('refuses a bad block body %#', async (body) => {
+    expect((await call('POST', 'response/blocks', body)).status).toBe(400);
+    expect(store.active()).toHaveLength(1);
   });
 
   it('turns the switch off and records who did it', async () => {

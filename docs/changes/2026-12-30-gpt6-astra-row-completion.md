@@ -24,3 +24,7 @@ Effect on money:
 
 The fill only adds what is empty and only raises a class; a rate an administrator entered stays.
 `gpt-6-astra-healthcare` keeps no cache-write rate because OpenAI publishes none for it.
+
+OpenAI states the `gpt-6.3-astra-healthcare` and `gpt-6.2-astra-healthcare` rates are promotional "at least
+through December 31, 2026" (developers.openai.com/api/docs/pricing, read 2026-12-30). Re-read that page on
+2027-01-01 and update the rows if the rates changed.

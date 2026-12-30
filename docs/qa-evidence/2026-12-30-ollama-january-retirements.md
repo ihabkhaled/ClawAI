@@ -37,3 +37,13 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - L03 to L06, L08: the lead runs the live checks after deploy, before 2027-01-07.
 - L13: no load measurement.
 - L15: the lead runs `npm run knowledge:build` and reads the GitHub checks.
+
+## Review fixes before the first deploy
+
+- The Highlight and Live policy migration renamed by model name alone, so DeepSeek's own `deepseek-v4-pro` and
+  `deepseek-v4-flash` entries would have been renamed too. It now renames only hosted Ollama entries. Proof: the
+  migration run twice on a throwaway postgres 16 with made-up rows; the Ollama entry moved once (one new version),
+  the DeepSeek entries and a DeepSeek-only policy were unchanged.
+- The redirect also covers `requestedProvider/requestedModel` and `targetProvider/targetModel`, leaves a tool
+  result (`structured`) as sent, and never turns two Compare lanes into one model. Proof: the chat-service
+  retirement specs, 19 passed.

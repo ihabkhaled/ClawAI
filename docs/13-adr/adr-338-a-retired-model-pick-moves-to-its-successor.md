@@ -13,8 +13,10 @@ Before: a stored retired pick failed, or was answered by an unrelated substitute
 ## Decision
 
 1. One dated table maps each retired name to a successor. From that date chat-service rewrites the name in request
-   bodies and in threads it reads; before the date nothing changes.
-2. Data migrations move stored choices at deploy time. History is not rewritten.
+   bodies and in threads it reads; before the date nothing changes. A tool result (`structured`) is passed
+   as sent, because its receipt hashes it, and two Compare lanes are never turned into one model twice.
+2. Data migrations move stored choices at deploy time. History is not rewritten. Only hosted Ollama entries
+   move: DeepSeek's own connector sells models with the same names, and those stay.
 3. Defaults and seeds name only live models, enforced by `tools/__tests__/vendor-shutdowns.test.mjs`.
 4. The coding agent keeps its own copy, because it refuses a missing pick before any server sees it.
 5. Successors are never a higher cost class than what they replace, so no plan loses its model.

@@ -64,6 +64,62 @@ describe('BlockService', () => {
     service = build();
   });
 
+  const byHand = (address: string, requesterAddress = '11.0.0.9') =>
+    service.blockByAdmin({ address, reason: 'seen scanning', userId: 'user-1', requesterAddress });
+
+  it('blocks one address for 24 h when an admin asks, and hands it to the host helper', async () => {
+    const result = await byHand(ATTACKER);
+    expect(result.ok).toBe(true);
+    expect(store.active()[0]).toMatchObject({
+      address: ATTACKER,
+      kind: 'manual-block',
+      reason: 'by admin user-1: seen scanning',
+    });
+    expect(store.active()[0]?.expiresAt?.getTime()).toBe(clock + 24 * HOUR);
+    expect(published.at(-1)).toEqual([ATTACKER]);
+  });
+
+  it.each([
+    ['11.22.33.0/24', 'not-one-address'],
+    ['example.com', 'not-one-address'],
+    ['10.0.0.5', 'protected-network'],
+    ['127.0.0.1', 'protected-network'],
+    ['11.0.0.1', 'own-address'],
+    ['66.249.64.1', 'search-crawler'],
+  ])('refuses a hand block of %s', async (address, refusal) => {
+    expect(await byHand(address)).toEqual({ ok: false, refusal });
+    expect(store.records).toHaveLength(0);
+  });
+
+  it('cannot be tricked by the IPv6 spelling of an IPv4 address', async () => {
+    expect(await byHand('::ffff:11.0.0.1')).toEqual({ ok: false, refusal: 'own-address' });
+    expect(await byHand(`::ffff:${ATTACKER}`, ATTACKER)).toEqual({
+      ok: false,
+      refusal: 'own-request',
+    });
+    expect((await byHand(`::FFFF:${ATTACKER}`)).ok).toBe(true);
+    expect(store.active()[0]?.address).toBe(ATTACKER);
+  });
+
+  it('never blocks the connection the admin is asking from', async () => {
+    expect(await byHand(ATTACKER, ATTACKER)).toEqual({ ok: false, refusal: 'own-request' });
+  });
+
+  it('refuses when the safety checks cannot be made', async () => {
+    adminsKnown = false;
+    expect(await byHand(ATTACKER)).toEqual({ ok: false, refusal: 'admin-check-unavailable' });
+    crawlers = null;
+    expect(await byHand(ATTACKER)).toEqual({ ok: false, refusal: 'crawler-ranges-unavailable' });
+    expect(store.records).toHaveLength(0);
+  });
+
+  it('refuses a second block, and allows a new one after an admin unblocked', async () => {
+    const first = await byHand(ATTACKER);
+    expect(await byHand(ATTACKER)).toEqual({ ok: false, refusal: 'already-blocked' });
+    if (first.ok) await service.unblock(first.record.id, 'user-1');
+    expect((await byHand(ATTACKER)).ok).toBe(true);
+  });
+
   it('leaves our own work unblocked', async () => {
     ownWork = () => true;
     await attack();

@@ -78,6 +78,21 @@ export interface BlockCandidate {
   queuedAtMs: number;
 }
 
+/** An address an admin wants blocked now. */
+export interface ManualBlockRequest {
+  address: string;
+  reason: string;
+  userId: string;
+  /** Where the request came from: an admin can never block their own connection. */
+  requesterAddress: string;
+}
+
+/** Why a hand-made block was not placed. */
+export type ManualBlockRefusal = SkipReason | 'not-one-address' | 'own-request' | 'already-blocked';
+
+export type ManualBlockResult =
+  { ok: true; record: BlockRecord } | { ok: false; refusal: ManualBlockRefusal };
+
 export type BlockerState = 'ok' | 'missing' | 'stale' | 'jail-missing' | 'failing';
 
 export interface BlockerStatus {

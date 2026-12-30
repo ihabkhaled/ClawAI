@@ -2805,6 +2805,14 @@ run_release_backup() {
   return "$status"
 }
 
+# Tells the security watchdog that the container changes about to happen are this
+# deployment (ADR-336). Best effort: it never fails or delays a deployment.
+announce_own_work() {
+  local script="$PROJECT_ROOT/scripts/watchdog/announce-own-work.sh"
+  [ -f "$script" ] || return 0
+  bash "$script" container,database 30 200>&- || true
+}
+
 # Before ANY container is recreated, so before any migration can run. A failure
 # ends the deployment (see "Release backups" at the top).
 backup_before_release() {
@@ -3367,6 +3375,7 @@ main() {
   section "Deploying services..."
   log ""
   set_deployment_phase "deploying"
+  announce_own_work
   # --no-deps: recreate ONLY these services. Without it compose walks nginx's
   #            depends_on chain and restarts healthy, unrelated containers.
   # --no-build: use exactly the images the step above produced.

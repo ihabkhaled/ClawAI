@@ -3,6 +3,7 @@ import {
   RETIREMENT_CLOUD_SUFFIXES,
   RETIREMENT_JOINED_FIELDS,
   RETIREMENT_MAX_DEPTH,
+  RETIREMENT_OPAQUE_FIELDS,
   RETIREMENT_PAIR_FIELDS,
   RETIREMENT_PROVIDERS,
 } from '../constants/model-retirement.constants';
@@ -58,12 +59,17 @@ export function withCurrentRequestModels(value: unknown, nowMs = Date.now(), dep
     return value;
   }
   if (Array.isArray(value)) {
-    const items = value.map((item: unknown) => withCurrentRequestModels(item, nowMs, depth + 1));
+    const moved = value.map((item: unknown) => withCurrentRequestModels(item, nowMs, depth + 1));
+    const items = withoutRepeatedPicks(value, moved);
     return items.some((item, index) => item !== value.at(index)) ? items : value;
   }
   const source = value as Record<string, unknown>;
   const next = new Map<string, unknown>();
   for (const [key, field] of Object.entries(source)) {
+    if (RETIREMENT_OPAQUE_FIELDS.has(key)) {
+      next.set(key, field);
+      continue;
+    }
     const moved = RETIREMENT_JOINED_FIELDS.has(key) ? movedJoinedField(field, nowMs) : field;
     next.set(key, withCurrentRequestModels(moved, nowMs, depth + 1));
   }
@@ -76,6 +82,41 @@ export function withCurrentRequestModels(value: unknown, nowMs = Date.now(), dep
   }
   const changed = Object.entries(source).some(([key, field]) => next.get(key) !== field);
   return changed ? Object.fromEntries(next) : value;
+}
+
+/**
+ * A list of picks (Compare's lanes) must not name one model twice because two
+ * retired ones share a successor. The later one keeps its old name, so its lane
+ * says the model is gone instead of running, and charging, the same model twice.
+ */
+function withoutRepeatedPicks(
+  sent: ReadonlyArray<unknown>,
+  moved: ReadonlyArray<unknown>,
+): ReadonlyArray<unknown> {
+  const taken = new Set(sent.map(pickKey));
+  return moved.map((item, index) => {
+    const original = sent.at(index);
+    if (item === original) {
+      return item;
+    }
+    const key = pickKey(item);
+    if (key === undefined || !taken.has(key)) {
+      taken.add(key);
+      return item;
+    }
+    return original;
+  });
+}
+
+/** `provider:model` of a `{ provider, model }` entry; nothing for anything else. */
+function pickKey(item: unknown): string | undefined {
+  if (item === null || typeof item !== 'object') {
+    return undefined;
+  }
+  const { provider, model } = item as Record<string, unknown>;
+  return typeof provider === 'string' && typeof model === 'string'
+    ? `${provider}:${model}`
+    : undefined;
 }
 
 function movedJoinedField(field: unknown, nowMs: number): unknown {

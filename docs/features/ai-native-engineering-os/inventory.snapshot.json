@@ -11936,7 +11936,7 @@
       ],
       "skills": [
         {
-          "bytes": 60416,
+          "bytes": 60834,
           "file": "skills/00-index.md"
         },
         {
@@ -12130,6 +12130,10 @@
         {
           "bytes": 4896,
           "file": "skills/add-workspace-connector.md"
+        },
+        {
+          "bytes": 1310,
+          "file": "skills/announce-our-own-work.md"
         },
         {
           "bytes": 10190,
@@ -15945,7 +15949,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 219
+        "testFiles": 220
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -17044,7 +17048,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5738,
+    "totalTestFiles": 5739,
     "workspaceCount": 36
   }
 }

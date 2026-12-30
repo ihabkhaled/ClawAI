@@ -49,7 +49,15 @@ export const RETIREMENT_CLOUD_SUFFIXES: ReadonlyArray<string> = [':cloud', '-clo
 export const RETIREMENT_PAIR_FIELDS: ReadonlyArray<readonly [string, string]> = [
   ['provider', 'model'],
   ['preferredProvider', 'preferredModel'],
+  ['requestedProvider', 'requestedModel'],
+  ['targetProvider', 'targetModel'],
 ];
+
+/**
+ * Fields carried exactly as sent: a tool's output is hashed by its receipt, so
+ * changing one byte inside it would refuse the result.
+ */
+export const RETIREMENT_OPAQUE_FIELDS: ReadonlySet<string> = new Set(['structured']);
 
 /** Request fields that hold `PROVIDER:model`, alone or in a list. */
 export const RETIREMENT_JOINED_FIELDS: ReadonlySet<string> = new Set([

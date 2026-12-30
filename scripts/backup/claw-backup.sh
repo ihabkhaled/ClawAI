@@ -280,6 +280,9 @@ tar_volume() { # $1 = volume name, $2 = helper image (may be empty)
 # --------------------------------------------------------------------------- databases (discovered, never a fixed list)
 
 read -r -a SKIP <<<"$CLAW_BACKUP_SKIP_CONTAINERS"
+# Tells the security watchdog the long queries that follow are this backup (ADR-336). Best effort.
+[ ! -f "$SCRIPT_DIR/../watchdog/announce-own-work.sh" ] || bash "$SCRIPT_DIR/../watchdog/announce-own-work.sh" database 30 || true
+
 containers="$(list_containers)" || die "cannot list containers (is docker running?)"
 declare -A KIND_COUNT=()
 HELPER_IMAGE="${CLAW_BACKUP_HELPER_IMAGE:-}"

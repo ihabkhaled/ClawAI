@@ -47,7 +47,11 @@ export enum OwnPassRejectionReason {
   NotYetValid = 'not-yet-valid',
   Expired = 'expired',
   TooLong = 'too-long',
+  /** Signed by a listed key that is past its end date, or whose end date is not acceptable. */
+  KeyRetired = 'key-retired',
   Replayed = 'replayed',
+  /** A real pass, handed in where its actor or scopes are not allowed. */
+  NotAllowedHere = 'not-allowed-here',
 }
 
 /** A verified pass. */
@@ -65,11 +69,19 @@ export type OwnPassVerificationFailure = {
 /** Result of {@link verifyOwnPass}: never throws, never ambiguous. */
 export type OwnPassVerificationResult = OwnPassVerificationSuccess | OwnPassVerificationFailure;
 
+/** One trusted public key and the day it stops being trusted. */
+export type OwnPassPublicKey = {
+  publicKey: string;
+  /** ISO date or timestamp, UTC. A pass must end on or before it. */
+  validUntil: string;
+};
+
 /**
- * Public keys, by actor. A pass is only accepted when it is signed by the key of the actor it
- * names, so one actor's key can never vouch for another actor.
+ * Trusted public keys, by actor. A pass is only accepted when it is signed by a key of the actor it
+ * names, so one actor's key can never vouch for another actor. Several keys per actor allow
+ * rotation without a gap: add the new one, then remove the old one.
  */
-export type OwnPassPublicKeys = Partial<Record<OwnPassActor, string>>;
+export type OwnPassPublicKeys = Partial<Record<OwnPassActor, readonly OwnPassPublicKey[]>>;
 
 /** Everything {@link verifyOwnPass} needs from the caller. */
 export type VerifyOwnPassInput = {

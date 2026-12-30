@@ -60,6 +60,47 @@ describe('retired Ollama models', () => {
     });
   });
 
+  it('moves the picks of a repair and of a manual selection', () => {
+    const body = {
+      targetProvider: 'OLLAMA',
+      targetModel: 'kimi-k2.6',
+      requestedProvider: 'OLLAMA',
+      requestedModel: 'deepseek-v4-pro',
+    };
+    expect(withCurrentRequestModels(body, AFTER)).toEqual({
+      targetProvider: 'OLLAMA',
+      targetModel: 'glm-5.4',
+      requestedProvider: 'OLLAMA',
+      requestedModel: 'deepseek-v4.1-flash',
+    });
+  });
+
+  it('leaves a tool result exactly as sent, so its receipt hash still matches', () => {
+    const body = {
+      structured: { provider: 'OLLAMA', model: 'glm-5.2', models: ['OLLAMA:glm-5.2'] },
+    };
+    expect(withCurrentRequestModels(body, AFTER)).toBe(body);
+  });
+
+  it('never turns two Compare lanes into one model twice', () => {
+    const body = {
+      models: [
+        { provider: 'OLLAMA', model: 'glm-5.2' },
+        { provider: 'OLLAMA', model: 'kimi-k2.6' },
+        { provider: 'OLLAMA', model: 'glm-5.4' },
+        { provider: 'OLLAMA', model: 'deepseek-v4-pro' },
+      ],
+    };
+    expect(withCurrentRequestModels(body, AFTER)).toEqual({
+      models: [
+        { provider: 'OLLAMA', model: 'glm-5.2' },
+        { provider: 'OLLAMA', model: 'kimi-k2.6' },
+        { provider: 'OLLAMA', model: 'glm-5.4' },
+        { provider: 'OLLAMA', model: 'deepseek-v4.1-flash' },
+      ],
+    });
+  });
+
   it('returns the same object when nothing moves, and survives odd bodies', () => {
     const body = { provider: 'OLLAMA', model: 'glm-5.3', list: [1, null, { a: 'b' }] };
     expect(withCurrentRequestModels(body, AFTER)).toBe(body);

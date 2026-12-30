@@ -24,6 +24,13 @@ export const OWN_PASS_MAX_LIFETIME_MS = 2 * 60 * 60 * 1000;
 export const OWN_PASS_CLOCK_SKEW_MS = 60 * 1000;
 
 /**
+ * How far ahead a trusted key's end date may lie when a pass is signed with it.
+ * invariant(security): keys must be rotated. A key listed with a later end date is refused until the
+ * date is within this range, so a key cannot be trusted for ever by writing a far-away date.
+ */
+export const OWN_PASS_MAX_KEY_LIFETIME_MS = 180 * 24 * 60 * 60 * 1000;
+
+/**
  * Reject tokens longer than this before any base64 decoding or signature work.
  * invariant(security): an unauthenticated caller can post a token of any size; capping it keeps
  * the cost of a rejected request bounded (the real token is ~400 characters).
@@ -63,6 +70,19 @@ export const OWN_PASS_SCOPES: readonly OwnPassScope[] = [
   OwnPassScope.Web,
   OwnPassScope.Server,
 ];
+
+/**
+ * What a pass handed in on the server itself may cover.
+ * invariant(security): no caller address exists there, so scopes that need one are left out.
+ */
+export const HOST_SUBMIT_SCOPES: readonly OwnPassScope[] = [
+  OwnPassScope.Database,
+  OwnPassScope.Container,
+  OwnPassScope.Server,
+];
+
+/** Stored as the address of such a pass: the unspecified address, which no event comes from. */
+export const HOST_SUBMIT_ADDRESS = '::';
 
 /** Default directory for signer key material on the signer's machine. */
 export const OWN_PASS_KEY_DIRECTORY = '.clawai';

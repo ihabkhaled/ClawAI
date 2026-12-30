@@ -24,6 +24,11 @@ describe('AttackConfidence', () => {
     },
   );
 
+  it('names an IPv4-mapped source as the IPv4 it carries, so protected addresses match it', () => {
+    const event = webEvent({ source: `::ffff:${ATTACKER}`, kind: 'attack-served' });
+    expect(confidence().observe(event, NOW)?.address).toBe(ATTACKER);
+  });
+
   it('does not count the same request repeated', () => {
     const rule = confidence();
     for (let index = 0; index < 10; index += 1) {

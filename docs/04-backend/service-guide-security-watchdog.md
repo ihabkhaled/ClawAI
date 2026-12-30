@@ -113,14 +113,14 @@ Shipped watcher domains: `log`, `network`, `nginx`, `container`, `mcp`, `db-post
 
 `db-postgres` does not run the injection rules on our own backup: a `pg_dump` session on the database's local socket (`client_port = -1`). The name alone is not enough, because a network client may set it; an injection that arrives through a service connects over TCP.
 
-**Signed own-work pass.** `src/own-pass` verifies an Ed25519 pass that says who is doing what: actor, scopes (`database`, `container`, `auth`, `web`, `server`), at most two hours, one-time nonce. `scripts/watchdog/own-pass.mjs keygen|sign` makes it; the private key stays in `~/.clawai` on the signer's machine and the watchdog holds public keys only. A pass labels an alert as ours and never hides it. `ownWorkLabel` decides which: the event must fall inside the pass window and scope, anything seen from an IP address must come from the pass's own address, and only these evidence kinds are labelled: `container-missing`, `not-running`, `unhealthy` (deploy or restart) and `long-running-query` (backup or migration). Every other kind, an unknown one or none at all is alerted as usual. `acceptOwnPass` records an accepted pass once in `watchdog_own_passes`, keyed by its nonce, so a second submission is refused as replayed. A signed-in admin submits it to `POST /api/admin/watchdog/own-pass`; `src/own-pass/public-keys.ts` is still empty, so every pass is refused until a key is added.
+**Signed own-work pass.** `src/own-pass` verifies an Ed25519 pass that says who is doing what: actor, scopes (`database`, `container`, `auth`, `web`, `server`), at most two hours, one-time nonce. `scripts/watchdog/own-pass.mjs keygen|sign|send` makes it; the private key stays on the signer's machine and the watchdog holds public keys only, each with a `validUntil` at most 180 days ahead ([ADR-336](../13-adr/adr-336-unattended-work-signs-on-the-server-and-admins-can-block-by-hand.md)). A pass labels an alert as ours and never hides it. `ownWorkLabel` decides which: the event must fall inside the pass window and scope, anything seen from an IP address must come from the pass's own address, and only these evidence kinds are labelled: `container-missing`, `not-running`, `unhealthy` (deploy or restart) and `long-running-query` (backup or migration). Every other kind, an unknown one or none at all is alerted as usual. `acceptOwnPass` records an accepted pass once in `watchdog_own_passes`, keyed by its nonce, so a second submission is refused as replayed. A signed-in admin submits it to `POST /api/admin/watchdog/own-pass`; Deploys and backups use `scripts/watchdog/announce-own-work.sh`, which hands a `deploy` pass to `node dist/own-pass/host-submit-cli.js` with `docker exec` (database, container and server scopes only). `src/own-pass/public-keys.ts` is still empty, so every pass is refused until a key is added.
 
 How the label is applied (`src/own-pass/own-work-labeller.ts` reads the accepted passes whose window covers the event's time):
 
 - Alerting: the alert is stored with `ownWorkActor` and status `stored`, so it is listed and counted but gets no immediate e-mail, digest, summary or reminder. Severity is unchanged. It has its own dedupe key and joins no campaign, so an event no pass covers can never fold into it.
 - Automatic block: an address is left alone only when every finding waiting on it is labelled (at most 200; more counts as not ours). No block record is written; the decision is logged.
 - Fails toward alarming: if the passes cannot be read, nothing is labelled.
-- Not covered: alerts made from `watchdog_findings` (AI analysis) are never labelled, because a finding has no evidence kind to check. The admin UI does not show the label yet.
+- Not covered: alerts made from `watchdog_findings` (AI analysis) are never labelled, because a finding has no evidence kind to check.
 
 Cross-cutting jobs that are **not** per-domain watchers, started directly by `src/main.ts`
 alongside the watcher loop:
@@ -194,6 +194,8 @@ The one exception to the flag above. `src/response/` blocks an address for 24 ho
 attack. The switch is a database row, on by default. The container only writes
 `/block-outbox/requests.json`; `claw-watchdog-blocker.service` on the host applies it through the `claw-watchdog`
 fail2ban jail. It never blocks private, own, search-crawler or recent-admin addresses, and never signs anyone out.
+
+An admin can also block one address by hand: `POST /api/admin/watchdog/response/blocks` with `address` and `reason` (`scripts/watchdog/block-ip.mjs`). Every never-block rule and cap applies, the caller's own address is refused, it lasts 24 hours and touches no account ([ADR-336](../13-adr/adr-336-unattended-work-signs-on-the-server-and-admins-can-block-by-hand.md)).
 
 `src/ai-alerts/` asks a model to explain alerts. Off until an admin switches it on, redacted input. It uses no credit
 or quota: only the watchdog's own code can run it, at most 3 calls a minute and 30 an hour

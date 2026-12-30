@@ -28,7 +28,12 @@ function generateKeyPair(): KeyPair {
 const ownerKeys = generateKeyPair();
 const strangerKeys = generateKeyPair();
 const publicKeys: OwnPassPublicKeys = {
-  [OwnPassActor.Owner]: ownerKeys.publicKeyPem,
+  [OwnPassActor.Owner]: [
+    {
+      publicKey: ownerKeys.publicKeyPem,
+      validUntil: new Date(NOW + 30 * 86_400_000).toISOString(),
+    },
+  ],
 };
 
 function newNonce(): string {

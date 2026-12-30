@@ -2985,3 +2985,10 @@ and the send gate still read the class. A stand-in price shows no mark.
 
 A sub-question with many sources is still written in several passes ("X (continued)" internally);
 `joinContinuedSections` shows them as one section in the stored message, the stream and the final report.
+
+## Retired model names
+
+A request or stored chat that names a retired Ollama Cloud model is answered by its successor from the retirement date
+(ADR-338, `model-retirement.constants.ts`). The redirect reads the model fields of a request body, including repair and
+manual-selection fields. A tool result (`structured`) is passed as sent, because its receipt hashes it. Two Compare lanes
+are never turned into one model: the second keeps its old name and its lane reports the model as gone.

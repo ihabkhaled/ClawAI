@@ -5,6 +5,7 @@ import { authenticateLiveAdmin } from '../alerting/http/authenticate-admin-reque
 import { HttpError } from '../alerting/http/http-error';
 import { readCappedJsonBody } from '../alerting/http/read-capped-json-body';
 import { lookupSessionState, type SessionStateLookup } from '../alerting/http/session-state-lookup';
+import { clientAddress } from '../self-protection/client-address';
 import { getResponseRuntime, type ResponseRuntime } from './index';
 import {
   ADMIN_PROTECTION_MS,
@@ -13,6 +14,8 @@ import {
   HOUR_MS,
   MAX_ACTIVE_BLOCKS,
   MAX_BLOCKS_PER_HOUR,
+  MAX_MANUAL_REASON_LENGTH,
+  MIN_MANUAL_REASON_LENGTH,
 } from './response.constants';
 import type { BlockerStatus, BlockRecord } from './response.types';
 
@@ -96,6 +99,41 @@ function parseEnabled(body: unknown): boolean {
   return enabled;
 }
 
+function parseManualBlock(body: unknown): { address: string; reason: string } {
+  const input = body as { address?: unknown; reason?: unknown } | null;
+  const address = input?.address;
+  const reason =
+    typeof input?.reason === 'string' ? input.reason.replace(/\p{Cc}+/gu, ' ').trim() : '';
+  if (typeof address !== 'string' || address === '' || address.length > 45) {
+    throw new HttpError(400, 'INVALID_INPUT', 'address must be one IP address');
+  }
+  if (reason.length < MIN_MANUAL_REASON_LENGTH || reason.length > MAX_MANUAL_REASON_LENGTH) {
+    throw new HttpError(
+      400,
+      'INVALID_INPUT',
+      `reason must be ${String(MIN_MANUAL_REASON_LENGTH)} to ${String(MAX_MANUAL_REASON_LENGTH)} characters`,
+    );
+  }
+  return { address, reason };
+}
+
+async function blockByHand(
+  runtime: ResponseRuntime,
+  request: IncomingMessage,
+  userId: string,
+): Promise<RouteResult> {
+  const input = parseManualBlock(await readCappedJsonBody(request));
+  const result = await runtime.service.blockByAdmin({
+    ...input,
+    userId,
+    requesterAddress: clientAddress(request),
+  });
+  if (!result.ok) {
+    throw new HttpError(409, 'BLOCK_REFUSED', `Not blocked: ${result.refusal}`);
+  }
+  return { statusCode: 200, body: toView(result.record, await runtime.blockerStatus()) };
+}
+
 /** The auto-block API. null when the path and method are not one of ours. */
 export async function routeResponse(
   request: IncomingMessage,
@@ -106,8 +144,9 @@ export async function routeResponse(
   const isOverview = method === 'GET' && url.pathname === BASE;
   const isList = method === 'GET' && url.pathname === `${BASE}/blocks`;
   const isSettings = method === 'POST' && url.pathname === `${BASE}/settings`;
+  const isBlock = method === 'POST' && url.pathname === `${BASE}/blocks`;
   const blockId = method === 'POST' ? UNBLOCK_PATH.exec(url.pathname)?.[1] : undefined;
-  if (!isOverview && !isList && !isSettings && blockId === undefined) return null;
+  if (!isOverview && !isList && !isSettings && !isBlock && blockId === undefined) return null;
 
   const admin = await authenticateLiveAdmin(
     request.headers.authorization,
@@ -115,6 +154,7 @@ export async function routeResponse(
   );
   const runtime = (deps.runtime ?? getResponseRuntime)();
 
+  if (isBlock) return blockByHand(runtime, request, admin.id);
   if (isSettings) {
     const enabled = parseEnabled(await readCappedJsonBody(request));
     await runtime.settings.setEnabled(enabled, admin.id, new Date());
