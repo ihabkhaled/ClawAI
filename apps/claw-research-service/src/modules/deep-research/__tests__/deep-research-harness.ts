@@ -70,6 +70,7 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
     pageFetches: 0,
     costMicroUsd: 0n,
     activeMs: 0,
+    optionCaps: null,
     planState: initialPlanState({ topic, questions }),
     report: null,
     cancelRequested: false,

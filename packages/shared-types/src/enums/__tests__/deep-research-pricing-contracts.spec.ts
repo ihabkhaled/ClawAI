@@ -47,6 +47,7 @@ describe('Deep research price rule contracts', () => {
       'NOT_PAID_PLAN',
       'PRICING_UNAVAILABLE',
       'LIMIT_OUT_OF_RANGE',
+      'OPTIONS_CHANGED',
       'CONSENT_REQUIRED',
       'ACTIVE_JOB_LIMIT',
       'DAILY_SPEND_LIMIT',

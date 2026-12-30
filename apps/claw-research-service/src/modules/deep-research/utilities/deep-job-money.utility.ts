@@ -58,6 +58,19 @@ export function lineFactsOf(
   ];
 }
 
+/** The stored caps of a job's options by line; a value that is not such a list is no option at all. */
+export function optionCapsOf(stored: unknown): Map<string, bigint> {
+  const rows: unknown[] = Array.isArray(stored) ? stored : [];
+  return new Map(
+    rows.flatMap((row) => {
+      const { key, maxCostMicroUsd } = (row ?? {}) as Record<string, unknown>;
+      return typeof key === 'string' && Number.isSafeInteger(maxCostMicroUsd)
+        ? [[key, BigInt(maxCostMicroUsd as number)] as const]
+        : [];
+    }),
+  );
+}
+
 const isWordOf = <T extends string>(words: Record<string, T>, value: string | null): value is T =>
   value !== null && Object.values<string>(words).includes(value);
 

@@ -179,6 +179,7 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     who: 'Você paga esta tarefa com um orçamento à sua escolha: ele é retido do seu crédito quando você aperta Iniciar, a tarefa para nele e a parte não usada é devolvida. As buscas e leituras de páginas continuam contando na cota de busca na web e leitura de páginas do seu plano, como a pesquisa no chat.',
     label: 'Orçamento',
     range: 'De {min} a {max}',
+    options: 'Adicionar a este trabalho',
     fee: 'Inclui uma taxa de serviço sobre o que for gasto.',
     confirm: 'Reter {price} e começar',
     buyTitle: 'Comprar pesquisa aprofundada',

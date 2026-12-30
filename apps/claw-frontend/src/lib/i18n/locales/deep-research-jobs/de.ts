@@ -180,6 +180,7 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     who: 'Du bezahlst diesen Auftrag mit einem Budget deiner Wahl: Es wird von deinem Guthaben reserviert, sobald du auf Start drückst, der Auftrag stoppt dort und der ungenutzte Teil wird zurückgegeben. Suchen und Seitenabrufe zählen weiterhin zum Web-Such- und Seitenabruf-Kontingent deines Tarifs, wie die Recherche im Chat.',
     label: 'Budget',
     range: 'Von {min} bis {max}',
+    options: 'Zu diesem Auftrag hinzufügen',
     fee: 'Enthält eine Servicegebühr auf das Ausgegebene.',
     confirm: '{price} reservieren und starten',
     buyTitle: 'Tiefenrecherche kaufen',

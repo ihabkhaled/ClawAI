@@ -117,6 +117,7 @@ export class ResearchJobRepository {
           planSlug: input.planSlug,
           openTier: input.openTier,
           pricePolicyVersion: input.pricePolicyVersion,
+          ...(input.optionCaps === undefined ? {} : { optionCaps: input.optionCaps }),
           nextRunAt: input.now,
           expiresAt: input.expiresAt,
         },

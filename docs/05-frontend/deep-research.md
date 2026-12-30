@@ -161,3 +161,14 @@ The copy overlap setting now describes marking near copies as one origin (13 loc
 
 The public Deep research rules now say that a cancellation is not compensated: what is charged for work done is not
 returned. 13 languages, `deep-research-rule-translations.ts`.
+
+## Extras picker in the start page's consent box (2026-12-30)
+
+1. When the box that buys a job with a budget opens, the page reads `GET /research/deep/quote`. A null quote, no
+   options or a failed read shows nothing new and never blocks a start. Production answers null today.
+2. With options, each is a checkbox with its name and price. Extras are paid inside the budget: the smallest budget
+   is the quoted minimum plus the chosen prices, the largest is the quoted maximum, and an option that does not fit
+   is disabled.
+3. The chosen lines are sent with `POST /research/deep/jobs` exactly as quoted (`options`). A refused start reads the
+   quote again.
+4. Start page only; chat and compare do not have the picker.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
+import { DeepResearchOptionList } from '@/components/research/deep/deep-research-option-list';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { DeepResearchConsentDialogProps } from '@/types/deep-research-jobs.types';
-import { pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
+import { clampBudget, pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 /**
@@ -29,11 +30,18 @@ export function DeepResearchConsentDialog({
   isStarting,
   onConfirm,
   onClose,
+  options = null,
 }: DeepResearchConsentDialogProps): React.ReactElement {
   // Reset to the server's start value each time the box opens.
   const [picked, setPicked] = useState<{ start: number; value: number } | null>(null);
   const startValue = budget?.initialMicroUsd ?? 0;
-  const value = pickedBudgetOf(picked, budget ?? undefined);
+  // With extras offered, the server's quote sets the range.
+  const choice =
+    budget === null || options === null
+      ? budget
+      : { ...budget, minMicroUsd: options.minMicroUsd, maxMicroUsd: options.maxMicroUsd };
+  const dragged = pickedBudgetOf(picked, budget ?? undefined);
+  const value = choice === null ? 0 : clampBudget(choice, dragged);
   let title = t('deepResearchJobs.consent.title');
   let body =
     price === ''
@@ -57,11 +65,14 @@ export function DeepResearchConsentDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{body}</DialogDescription>
         </DialogHeader>
-        {budget === null ? null : (
+        {choice === null || options === null ? null : (
+          <DeepResearchOptionList t={t} locale={locale} options={options} />
+        )}
+        {choice === null ? null : (
           <DeepResearchBudgetPicker
             t={t}
             locale={locale}
-            choice={budget}
+            choice={choice}
             value={value}
             onChange={(next) => setPicked({ start: startValue, value: next })}
           />

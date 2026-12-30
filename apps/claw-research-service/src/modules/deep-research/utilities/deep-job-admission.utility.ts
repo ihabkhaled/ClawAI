@@ -1,3 +1,4 @@
+import type { DeepResearchOptionCap, DeepResearchQuoteLine } from '@claw/shared-types';
 import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import {
   DEEP_JOB_ACADEMIC_CALLS,
@@ -78,10 +79,23 @@ export function snapshotCapOf(
 }
 
 /** The `budgetMicroUsd` field of an admit call, present only when the person bought a budget. */
-export function budgetFieldOf(budgetMicroUsd: number | null): {
+export function budgetFieldOf(
+  budgetMicroUsd: number | null,
+  options: DeepResearchQuoteLine[] = [],
+): {
   budgetMicroUsd?: number;
+  options?: DeepResearchQuoteLine[];
 } {
-  return budgetMicroUsd === null ? {} : { budgetMicroUsd };
+  // Options are paid inside a budget, so without one they are never sent.
+  if (budgetMicroUsd === null) return {};
+  return options.length === 0 ? { budgetMicroUsd } : { budgetMicroUsd, options };
+}
+
+/** The option caps the admission answered with; an answer without them adds no field. */
+export function optionCapsFieldOf(optionCaps: DeepResearchOptionCap[] | undefined): {
+  optionCaps?: DeepResearchOptionCap[];
+} {
+  return optionCaps === undefined ? {} : { optionCaps };
 }
 
 export function effectiveCaps(

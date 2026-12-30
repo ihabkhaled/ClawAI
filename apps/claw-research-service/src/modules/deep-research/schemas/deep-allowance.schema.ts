@@ -35,6 +35,28 @@ export const admissionResultSchema = z.object({
   // Only a newer auth-service that was told which rule this image runs answers these.
   pricePolicyVersion: count.optional(),
   eligibility: z.nativeEnum(DeepResearchEligibilityReason).optional(),
+  optionCaps: z
+    .array(z.object({ key: z.nativeEnum(DeepResearchPriceLineKey), maxCostMicroUsd: count }))
+    .optional(),
+});
+
+/** auth-service `POST /internal/deep-research/quote`. Unknown keys are removed: nothing internal travels on. */
+export const quoteAnswerSchema = z.object({
+  quote: z
+    .object({
+      policyVersion: count,
+      options: z.array(
+        z.object({
+          key: z.nativeEnum(DeepResearchPriceLineKey),
+          priceMicroUsd: count,
+          plannedUnits: count,
+        }),
+      ),
+      limit: z.object({ minMicroUsd: count, maxMicroUsd: count, suggestedMicroUsd: count }),
+      creditAvailableMicroUsd: count,
+    })
+    .nullable(),
+  reason: z.nativeEnum(DeepResearchEligibilityReason).nullable(),
 });
 
 /** auth-service `POST /internal/deep-research/money`. Unknown keys are removed: nothing internal travels on. */

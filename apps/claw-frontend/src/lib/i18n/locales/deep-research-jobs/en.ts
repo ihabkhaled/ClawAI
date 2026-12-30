@@ -176,6 +176,7 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     who: 'You pay for this job with a budget you choose: it is held from your credit when you press Start, the job stops at it, and the unused part is returned. The searches and page reads still count against your plan’s web search and page read allowance, like research in chat.',
     label: 'Budget',
     range: 'From {min} to {max}',
+    options: 'Add to this job',
     fee: 'Includes a service fee on what is spent.',
     confirm: 'Hold {price} and start',
     buyTitle: 'Buy Deep research',

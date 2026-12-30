@@ -35,6 +35,15 @@ evidence that counts is a server-side capture read or a verified webhook.
 
 ## 2. Attacks and controls
 
+### Deep research options (2026-12-30, not switched on)
+
+- **Attack:** start a job with an option at a made-up or older, cheaper price, or one nobody sells. **Control:** auth-service compares
+  every chosen option with what is on sale at that moment and refuses before anything is taken; the margin and caps come from the
+  terms it freezes, never from the request.
+- **Attack:** buy a cheap option and let it (or the job) spend money given to another part. **Control:** research-service holds each
+  call under the job's row lock against its own line's cap.
+- **Residual:** no option can be bought today (none is implemented); the quote has no rate limit of its own beyond the edge's.
+
 ### Price and plan tampering
 
 | Attack                          | Control                                                                                                    |

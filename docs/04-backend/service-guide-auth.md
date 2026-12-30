@@ -1918,6 +1918,20 @@ No released image answers rule 2, so nothing below runs yet. `deep-research-wall
   settled. All at the customer's price; no margin and no vendor cost. It only reads.
 - Tests: `deep-research-wallet.spec.ts`, `deep-research-wallet.postgres.spec.ts`.
 
+### Quote, options and a cap for each (2026-12-30, dark)
+
+- **`POST internal/deep-research/quote`** (service token) `{userId, pricePolicyVersion}` answers `{quote, reason}`: the options
+  on sale, the limits this person can accept now (never above their credit or what is left of today's limit; the suggestion is the
+  smallest) and their credit. Both null when the rule is not on for this caller or for an administrator. It only reads.
+- **On sale** = listed in `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` (what the search can run; **empty today**) and priced above 0 in
+  `auth.deepResearchOption{Video,Languages,Exhaustive,SecondReview}PriceMicroUsd` (default 0 = not offered; 0 to 100,000,000;
+  dangerous, refuse). A setting alone never sells an option.
+- **At the start** every chosen option must be on sale at exactly the price and units shown, else `OPTIONS_CHANGED` and nothing is
+  taken. The smallest budget must remain for the job itself on top of the options.
+- **Caps.** The admit answer of a wallet job with options carries `optionCaps` (each option's price less the frozen margin), for
+  research-service only.
+- Tests: `deep-research-quote.spec.ts`.
+
 ## Late settle, media margin and the media quote (2026-12-24)
 
 - **One margin, one place.** `auth.mediaMarginBps` (default 2000, 0..10000, Live, Dangerous) is read in `CreditReservationManager.mediaMarginBps()` and nowhere else. `utilities/media-margin.utility.ts` holds the math: `isMediaCall` (surface IMAGE or VIDEO, or counted pictures or video seconds; music is one picture on the speech surface), `ratesWithMediaMargin` (the hold), `chargeWithMediaMargin` (the charge, ceil, never above the hold). Never applied to chat tokens, voice characters, transcription or tool calls. No other service multiplies a margin.

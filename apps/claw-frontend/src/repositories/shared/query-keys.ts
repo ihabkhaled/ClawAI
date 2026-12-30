@@ -677,6 +677,7 @@ export const queryKeys = {
     jobsPage: (query: object) => ['deepResearch', 'jobs', 'page', query] as const,
     job: (id: string) => ['deepResearch', 'job', id] as const,
     admin: () => ['deepResearch', 'admin'] as const,
+    quote: () => ['deepResearch', 'quote'] as const,
   },
   deepResearchDashboard: {
     all: ['deepResearchDashboard'] as const,

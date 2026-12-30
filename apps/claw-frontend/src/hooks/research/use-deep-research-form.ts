@@ -5,6 +5,7 @@ import {
   DEEP_RESEARCH_CONSENT_CODE,
   DEEP_RESEARCH_EMPTY_FORM,
 } from '@/constants/deep-research.constants';
+import { useDeepResearchOptions } from '@/hooks/research/use-deep-research-options';
 import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import { ApiClientError } from '@/services/shared/api-client';
@@ -36,15 +37,23 @@ export function useDeepResearchForm(
   const [draft, setDraft] = useState(DEEP_RESEARCH_EMPTY_FORM);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  // Asked only while the box that can buy with a budget is open.
+  const options = useDeepResearchOptions(consentOpen && (allowance?.budget ?? null) !== null);
   const start = useMutation({
     mutationFn: (body: StartDeepResearchRequest) => deepResearchRepository.start(body),
     onSuccess: async () => {
       setDraft(DEEP_RESEARCH_EMPTY_FORM);
       setConsentOpen(false);
+      options.reset();
       await client.invalidateQueries({ queryKey: queryKeys.deepResearch.all });
     },
     onError: (error) => {
       setConsentOpen(false);
+      // A refused start may mean the prices or limits moved.
+      void client.invalidateQueries({
+        queryKey: queryKeys.deepResearch.quote(),
+        refetchType: 'all',
+      });
       if (
         allowance !== null &&
         error instanceof ApiClientError &&
@@ -64,14 +73,17 @@ export function useDeepResearchForm(
     isStarting: start.isPending,
     errorKey,
     consentOpen,
+    options: options.choice,
     dismissConsent: () => setConsentOpen(false),
     confirmPaid: (budgetMicroUsd) => {
       if (request === null || allowance === null) {
         return;
       }
       // A budget is also the price agreed to; without one (an older server) the flat price is.
+      const chosen = options.choice?.chosen ?? [];
       start.mutate({
         ...request,
+        ...(budgetMicroUsd === undefined || chosen.length === 0 ? {} : { options: chosen }),
         confirmedPaid: true,
         confirmedPriceMicroUsd: budgetMicroUsd ?? allowance.priceMicroUsd,
         ...(budgetMicroUsd === undefined ? {} : { budgetMicroUsd }),

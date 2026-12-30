@@ -50,19 +50,33 @@ export type DeepResearchEligibility = {
   creditAvailableMicroUsd: number;
 };
 
-/** What is offered before the person accepts a limit. */
+/** What is offered before the person accepts a limit. Reading it takes and writes nothing. */
 export type DeepResearchQuote = {
-  quoteId: string;
-  revision: number;
   policyVersion: DeepResearchPricePolicyVersion;
-  lines: DeepResearchQuoteLine[];
-  estimateMinMicroUsd: number;
-  estimateMaxMicroUsd: number;
+  /** The options that can be added, at their current price. Each one is paid inside the accepted limit. */
+  options: DeepResearchQuoteLine[];
+  /**
+   * The limits this person can accept now, without options: never above their credit or what is left of today's
+   * limit. Adding options raises `minMicroUsd` by their prices.
+   */
   limit: DeepResearchLimitRange;
   creditAvailableMicroUsd: number;
-  /** Days the report is kept; 0 = no automatic expiry. */
-  retentionDays: number;
-  terms: DeepResearchPublicTerms;
+};
+
+/** The answer to a quote request. Both null: the person is not paying under this rule (off, or an administrator). */
+export type DeepResearchQuoteAnswer = {
+  quote: DeepResearchQuote | null;
+  /** Why no quote can be given. */
+  reason: DeepResearchEligibilityReason | null;
+};
+
+/**
+ * The most one option of a job may spend on searching, reading and writing. Internal: it passes between services
+ * only and must not reach a customer answer.
+ */
+export type DeepResearchOptionCap = {
+  key: DeepResearchPriceLineKey;
+  maxCostMicroUsd: number;
 };
 
 /**

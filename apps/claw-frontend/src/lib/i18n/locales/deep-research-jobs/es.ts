@@ -178,6 +178,7 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     who: 'Pagas este trabajo con un presupuesto que eliges: se retiene de tu crédito al pulsar Iniciar, el trabajo se detiene en él y la parte no usada se devuelve. Las búsquedas y lecturas de páginas siguen contando para la cuota de búsqueda web y lectura de páginas de tu plan, como la investigación en el chat.',
     label: 'Presupuesto',
     range: 'De {min} a {max}',
+    options: 'Añadir a este trabajo',
     fee: 'Incluye una tarifa de servicio sobre lo gastado.',
     confirm: 'Retener {price} y empezar',
     buyTitle: 'Comprar investigación profunda',

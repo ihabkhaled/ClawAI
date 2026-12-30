@@ -1,9 +1,12 @@
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { RESEARCH_THREAD_ID_MAX_LENGTH } from '../../../common/constants/research-engine.constants';
 import {
   DEEP_CONTEXT_SUMMARY_MAX_CHARS,
   DEEP_FOCUS_MAX_CHARS,
+  DEEP_JOB_OPTION_UNITS_MAX,
+  DEEP_JOB_OPTIONS_MAX,
   DEEP_LANGUAGE_TAG_MAX_CHARS,
   DEEP_REQUEST_KEY_MAX_CHARS,
   DEEP_REQUEST_KEY_PATTERN,
@@ -84,6 +87,16 @@ export const requestKeySchema = z
   .max(DEEP_REQUEST_KEY_MAX_CHARS)
   .regex(DEEP_REQUEST_KEY_PATTERN);
 
+const optionsSchema = z
+  .array(
+    z.strictObject({
+      key: z.enum(DeepResearchPriceLineKey).exclude([DeepResearchPriceLineKey.BASE]),
+      priceMicroUsd: priceSchema,
+      plannedUnits: z.number().int().min(0).max(DEEP_JOB_OPTION_UNITS_MAX),
+    }),
+  )
+  .max(DEEP_JOB_OPTIONS_MAX);
+
 /** `POST /research/deep/jobs`. The caller may only lower its caps, and must accept the usage. */
 export const startDeepJobSchema = z
   .object({
@@ -100,6 +113,8 @@ export const startDeepJobSchema = z
     confirmedPriceMicroUsd: priceSchema.optional(),
     /** Buy this job with a budget instead of the monthly count: held from credit, the unused part comes back. */
     budgetMicroUsd: budgetSchema.optional(),
+    /** Options added to a bought budget, at the price shown by the quote. */
+    options: optionsSchema.optional(),
     maxQueries: z.number().int().min(DEEP_JOB_QUERIES_MIN).max(DEEP_JOB_QUERIES_CEILING).optional(),
     maxPages: z.number().int().min(DEEP_JOB_PAGES_MIN).max(DEEP_JOB_PAGES_CEILING).optional(),
     maxMinutes: z.number().int().min(DEEP_JOB_MINUTES_MIN).max(DEEP_JOB_MINUTES_CEILING).optional(),

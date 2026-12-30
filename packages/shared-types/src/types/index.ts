@@ -28,6 +28,8 @@ export type {
   DeepResearchQuoteLine,
   DeepResearchPublicTerms,
   DeepResearchQuote,
+  DeepResearchQuoteAnswer,
+  DeepResearchOptionCap,
   DeepResearchTopUpRange,
 } from './deep-research-pricing.type';
 export type { ResearchCrawlProgressMessage } from './research-crawl-progress.type';

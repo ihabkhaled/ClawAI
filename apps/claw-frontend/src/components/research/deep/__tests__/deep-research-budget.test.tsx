@@ -1,3 +1,4 @@
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,12 @@ import { DeepResearchGateDialog } from '@/components/research/deep/chat/deep-res
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import type { DeepResearchBudgetChoice } from '@/types/deep-research-chat.types';
-import { budgetChoiceOf, budgetTermsOf } from '@/utilities/deep-research-budget.utility';
+import type { DeepResearchOptionsChoice } from '@/types/deep-research-jobs.types';
+import {
+  budgetChoiceOf,
+  budgetTermsOf,
+  optionsChoiceOf,
+} from '@/utilities/deep-research-budget.utility';
 
 vi.mock('@/lib/i18n', async () =>
   (
@@ -163,5 +169,62 @@ describe('chat gate with a budget', () => {
     drag(3_000_000);
     fireEvent.click(screen.getByTestId('deep-research-gate-smaller'));
     expect(onConfirm).toHaveBeenCalledWith({ smallerReport: true, budgetMicroUsd: 3_000_000 });
+  });
+});
+
+describe('consent dialog with extras', () => {
+  const show = (options: DeepResearchOptionsChoice | null, onConfirm = vi.fn()) =>
+    render(
+      <DeepResearchConsentDialog
+        t={translateDeepChat}
+        locale="en"
+        open
+        budget={choice}
+        options={options}
+        price="$1.00"
+        isStarting={false}
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />,
+    );
+
+  it('shows nothing extra without a quote', () => {
+    expect(optionsChoiceOf(null, [])).toBeNull();
+    show(null);
+    expect(screen.queryByTestId('deep-research-options')).toBeNull();
+  });
+
+  it('lists each extra with its price, disables an unaffordable one and keeps the budget above the minimum', () => {
+    const toggle = vi.fn();
+    const onConfirm = vi.fn();
+    const row = { priceMicroUsd: 3_000_000, plannedUnits: 1 };
+    show(
+      {
+        rows: [
+          {
+            ...row,
+            key: DeepResearchPriceLineKey.AUDIOVISUAL_VIDEO,
+            checked: true,
+            disabled: false,
+          },
+          { ...row, key: DeepResearchPriceLineKey.SECOND_REVIEW, checked: false, disabled: true },
+        ],
+        chosen: [],
+        minMicroUsd: 4_000_000,
+        maxMicroUsd: 8_000_000,
+        toggle,
+      },
+      onConfirm,
+    );
+    expect(screen.getByTestId('deep-research-options').textContent).toContain('$3.00');
+    expect(screen.getByTestId('deep-research-option-SECOND_REVIEW')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByTestId('deep-research-budget-value').textContent).toBe('$4.00');
+    fireEvent.click(screen.getByTestId('deep-research-option-AUDIOVISUAL_VIDEO'));
+    expect(toggle).toHaveBeenCalledWith(DeepResearchPriceLineKey.AUDIOVISUAL_VIDEO);
+    fireEvent.click(screen.getByTestId('deep-research-consent-confirm'));
+    expect(onConfirm).toHaveBeenCalledWith(4_000_000);
   });
 });

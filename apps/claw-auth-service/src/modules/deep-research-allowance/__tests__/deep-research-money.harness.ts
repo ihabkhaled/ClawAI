@@ -36,8 +36,7 @@ import { DeepResearchAdmissionRepository } from '../repositories/deep-research-a
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchCreditService } from '../services/deep-research-credit.service';
 import { DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES } from '../constants/deep-research-price-policy.constants';
-import { DeepResearchWalletService } from '../services/deep-research-wallet.service';
-import { PolicyServiceWith } from './deep-research-allowance.fixture';
+import { PolicyServiceWith, WalletServiceWith } from './deep-research-allowance.fixture';
 
 const run = promisify(execFile);
 const AUTH_ROOT = join(__dirname, '..', '..', '..', '..');
@@ -240,7 +239,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
       wallets,
       tunables as never,
       new PolicyServiceWith(settingService, tunables, implemented),
-      new DeepResearchWalletService(tunables as never, credit, admissions),
+      new WalletServiceWith(tunables as never, credit, admissions),
     );
   };
   return {

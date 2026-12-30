@@ -3,6 +3,7 @@ import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
   type DeepResearchMoneyView,
+  type DeepResearchQuoteAnswer,
   DeepResearchSettlement,
   type DeepResearchSettleRequest,
   HttpMethod,
@@ -15,6 +16,7 @@ import {
   DEEP_ALLOWANCE_ADMIT_PATH,
   DEEP_ALLOWANCE_MONEY_PATH,
   DEEP_ALLOWANCE_OUTAGE_STATUSES,
+  DEEP_ALLOWANCE_QUOTE_PATH,
   DEEP_ALLOWANCE_RELEASED_REQUEST_CODE,
   DEEP_ALLOWANCE_SETTLE_PATH,
   DEEP_ALLOWANCE_SNAPSHOT_PATH,
@@ -27,6 +29,7 @@ import {
   admissionResultSchema,
   allowanceSnapshotSchema,
   moneyAnswerSchema,
+  quoteAnswerSchema,
 } from '../schemas/deep-allowance.schema';
 import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.service';
 import type {
@@ -90,6 +93,11 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
       }
       throw error;
     }
+  }
+
+  /** The options on sale and the limits one person can accept. Reads only. */
+  quote(input: { userId: string; pricePolicyVersion: number }): Promise<DeepResearchQuoteAnswer> {
+    return this.call(HttpMethod.POST, DEEP_ALLOWANCE_QUOTE_PATH, quoteAnswerSchema, input);
   }
 
   /** The money of one job as its owner sees it; null when auth-service cannot work it out. */

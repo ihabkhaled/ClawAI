@@ -14,6 +14,7 @@ export const DEEP_RESEARCH_ELIGIBILITY_REASON_BY_REFUSAL: Readonly<
     DeepResearchEligibilityReason.PRICING_UNAVAILABLE,
   [DeepResearchStartRefusal.BUDGET_NEEDED]: DeepResearchEligibilityReason.CONSENT_REQUIRED,
   [DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE]: DeepResearchEligibilityReason.LIMIT_OUT_OF_RANGE,
+  [DeepResearchStartRefusal.OPTIONS_CHANGED]: DeepResearchEligibilityReason.OPTIONS_CHANGED,
   [DeepResearchStartRefusal.DAILY_CHARGE_LIMIT]: DeepResearchEligibilityReason.DAILY_SPEND_LIMIT,
   [DeepResearchStartRefusal.NOT_ENOUGH_CREDIT]: DeepResearchEligibilityReason.NO_CREDIT,
 };
@@ -30,6 +31,7 @@ export const DEEP_RESEARCH_ADMISSION_REASON_BY_REFUSAL: Readonly<
   // Not a refusal for the caller: it asks the user for a limit.
   [DeepResearchStartRefusal.BUDGET_NEEDED]: null,
   [DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE]: DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE,
+  [DeepResearchStartRefusal.OPTIONS_CHANGED]: DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE,
   [DeepResearchStartRefusal.DAILY_CHARGE_LIMIT]: DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT,
   [DeepResearchStartRefusal.NOT_ENOUGH_CREDIT]: DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT,
 };

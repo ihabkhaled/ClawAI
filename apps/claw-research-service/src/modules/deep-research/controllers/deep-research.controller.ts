@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 import { RequirePermissions } from '@claw/shared-entitlements';
-import { Permission } from '@claw/shared-types';
+import { type DeepResearchQuoteAnswer, Permission } from '@claw/shared-types';
 
 import { type ListDeepJobsDto, listDeepJobsSchema } from '../dto/deep-job-list.dto';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
@@ -51,6 +51,11 @@ export class DeepResearchController {
   @Get('eligibility')
   eligibility(@CurrentUser() user: AuthenticatedUser): Promise<DeepJobEligibility> {
     return this.admission.eligibility(user.id);
+  }
+
+  @Get('quote')
+  quote(@CurrentUser() user: AuthenticatedUser): Promise<DeepResearchQuoteAnswer> {
+    return this.admission.quote(user.id);
   }
 
   @Post('jobs')

@@ -3,9 +3,15 @@ import { DeepResearchAdmissionReason } from '@claw/shared-types';
 
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 
+// invariant(wire): one line per option kind.
+export const DEEP_JOB_OPTIONS_MAX = 4;
+// invariant(db-column): the largest value the column that stores the units holds.
+export const DEEP_JOB_OPTION_UNITS_MAX = 2_147_483_647;
+
 /** Routes of auth-service the research side calls (CONTRACTS section 3). Internal, service token. */
 export const DEEP_ALLOWANCE_ADMIT_PATH = '/api/v1/internal/deep-research/admit';
 export const DEEP_ALLOWANCE_SETTLE_PATH = '/api/v1/internal/deep-research/settle';
+export const DEEP_ALLOWANCE_QUOTE_PATH = '/api/v1/internal/deep-research/quote';
 export const DEEP_ALLOWANCE_MONEY_PATH = '/api/v1/internal/deep-research/money';
 export const DEEP_ALLOWANCE_SNAPSHOT_PATH = '/api/v1/internal/deep-research/allowance';
 /** The route of chat-service that checks the report can be paid for before a page or API start is admitted. */

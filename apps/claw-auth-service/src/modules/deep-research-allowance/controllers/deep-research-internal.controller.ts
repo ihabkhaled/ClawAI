@@ -12,6 +12,7 @@ import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
   type DeepResearchMoneyView,
+  type DeepResearchQuoteAnswer,
 } from '@claw/shared-types';
 
 import { Public } from '../../../app/decorators/public.decorator';
@@ -24,6 +25,8 @@ import {
   deepResearchAllowanceParamSchema,
   type DeepResearchMoneyDto,
   deepResearchMoneySchema,
+  type DeepResearchQuoteDto,
+  deepResearchQuoteSchema,
   type DeepResearchSettleDto,
   deepResearchSettleSchema,
 } from '../dto/deep-research-allowance.dto';
@@ -55,6 +58,15 @@ export class DeepResearchInternalController {
     @Body(new ZodValidationPipe(deepResearchSettleSchema)) dto: DeepResearchSettleDto,
   ): Promise<DeepResearchSettleResult> {
     return this.allowance.settle(dto);
+  }
+
+  /** What a start would offer this person: options on sale and the limits they can accept. Reads only. */
+  @Post('quote')
+  @HttpCode(HttpStatus.OK)
+  async quote(
+    @Body(new ZodValidationPipe(deepResearchQuoteSchema)) dto: DeepResearchQuoteDto,
+  ): Promise<DeepResearchQuoteAnswer> {
+    return this.allowance.quote(dto);
   }
 
   /** The money of one job as its owner sees it. Reads only; research-service has checked who owns the job. */

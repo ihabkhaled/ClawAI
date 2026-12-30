@@ -175,6 +175,7 @@ export function DeepResearchStartCard({
           isStarting={form.isStarting}
           onConfirm={form.confirmPaid}
           onClose={form.dismissConsent}
+          options={form.options}
         />
       </CardContent>
     </Card>

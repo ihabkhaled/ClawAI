@@ -1232,3 +1232,8 @@ payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_
 `researchWithoutHold` and the service guide. Keep `CreditPlanCeilingService.isReached` the one predicate.
 
 - `HIGHLIGHT_SOURCE_FETCH_LIMITED` (ADMINS audience, from live-service) is emailed like any other notification kind.
+
+## Deep research quote and options (2026-12-30, dark)
+
+`POST internal/deep-research/quote` reads only. An option is sold only when it is in `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` (empty)
+and its price setting is above 0; add one only with the search step that books on its price line.

@@ -1,5 +1,7 @@
 import { DeepResearchPriceLineKey, DeepResearchPricePolicyVersion } from '@claw/shared-types';
 
+import { type DeepResearchOptionSpec } from '../types/deep-research-quote.types';
+
 /**
  * The price rules this image can charge and settle. A version is added only by the release that holds the whole
  * rule: an image that names a version it does not fully have would settle that job wrongly.
@@ -8,6 +10,13 @@ import { DeepResearchPriceLineKey, DeepResearchPricePolicyVersion } from '@claw/
 export const DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES: readonly number[] = [
   DeepResearchPricePolicyVersion.INCLUDED_OR_BOUGHT,
 ];
+
+/**
+ * The options the released search can actually run, with the units of work each plans. A price setting alone never
+ * offers one: a version is added only by the release whose search runs it and books it on its own price line.
+ */
+// invariant(protocol): what the code can do, not a choice; a settings change must never widen it.
+export const DEEP_RESEARCH_IMPLEMENTED_OPTIONS: readonly DeepResearchOptionSpec[] = [];
 
 /**
  * The system setting whose presence means the older price rule is over for new jobs. Any stored value counts,

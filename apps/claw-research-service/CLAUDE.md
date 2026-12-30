@@ -1052,3 +1052,8 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
 - A new query on `research_jobs` gets a case in `research-job-query-plans.postgres.spec.ts`: no sequential scan on the
   list, the claim or a sweep.
+
+## Deep research option caps (2026-12-30, dark)
+
+`research_jobs.optionCaps` keeps each option's money apart in `ResearchJobChargeRepository.hold`. A step that runs an option must
+pass its line key to `DeepJobLedgerService.open`; without caps only the `BASE` line can hold.

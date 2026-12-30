@@ -777,3 +777,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-deep-research-job-paid-to-a-limit](2026-12-30-deep-research-job-paid-to-a-limit.md)                                         | PARTIAL |
 | [2026-12-30-deep-research-deploy-floor](2026-12-30-deep-research-deploy-floor.md)                                                       | PARTIAL |
 | [2026-12-30-bought-credit-opens-models](2026-12-30-bought-credit-opens-models.md)                                                       | PARTIAL |
+| [2026-12-30-deep-research-quote-and-option-caps](2026-12-30-deep-research-quote-and-option-caps.md)                                     | PARTIAL |

@@ -4,6 +4,7 @@ import type {
   DeepResearchJobOrigin,
   DeepResearchJobSize,
   DeepResearchMoneyView,
+  DeepResearchOptionCap,
   DeepResearchPause,
 } from '@claw/shared-types';
 import type {
@@ -312,6 +313,8 @@ export type DeepJobActivation = {
   openTier: boolean;
   /** The price rule auth-service admitted the job under; null = the older ones. */
   pricePolicyVersion: number | null;
+  /** The most each added option may spend; absent = the job has none. */
+  optionCaps?: DeepResearchOptionCap[];
   now: Date;
   expiresAt: Date;
 };

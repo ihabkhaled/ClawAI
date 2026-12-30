@@ -191,7 +191,14 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
   });
 
   it('adds up each option on its own: real cost up to the hold, only what was booked before the end', async () => {
-    const job = await running({ maxCostMicroUsd: 10_000n });
+    const job = await running({
+      maxCostMicroUsd: 10_000n,
+      optionCaps: [
+        { key: 'AUDIOVISUAL_VIDEO', maxCostMicroUsd: 400 },
+        { key: 'EXTRA_LANGUAGES', maxCostMicroUsd: 100 },
+        { key: 'A_LATER_OPTION', maxCostMicroUsd: 100 },
+      ],
+    });
     const call = (operationId: string, lineKey: string): Promise<DeepJobHoldResult> =>
       charges.hold({ jobId: job.id, leaseToken: 'lease', operationId, lineKey, maxMicroUsd: 100 });
     for (const id of ['v1', 'v2', 'v3', 'v4']) await call(id, 'AUDIOVISUAL_VIDEO');
@@ -214,6 +221,70 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
       languages,
     ]);
     await expect(charges.optionTotals('no-such-job', null)).resolves.toEqual([]);
+  });
+
+  const on = (
+    job: ResearchJob,
+    lineKey: string,
+    operationId: string,
+    maxMicroUsd: number,
+    using = charges,
+  ): Promise<DeepJobHoldResult> =>
+    using.hold({ jobId: job.id, leaseToken: 'lease', operationId, lineKey, maxMicroUsd });
+  const VIDEO = 'AUDIOVISUAL_VIDEO';
+  const withVideo = (): Promise<ResearchJob> =>
+    running({
+      finalizationReserveMicroUsd: 100n,
+      optionCaps: [{ key: VIDEO, maxCostMicroUsd: 300 }],
+    });
+
+  it('keeps the job and its option apart: neither spends the other one, in any order', async () => {
+    const job = await withVideo();
+
+    // Cap 1000, reserve 100, option 300: the job itself has 600.
+    await expect(on(job, 'BASE', 'b1', 601)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(on(job, 'BASE', 'b2', 600)).resolves.toBe(DeepJobHoldResult.HELD);
+    await expect(on(job, 'BASE', 'b3', 1)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(on(job, VIDEO, 'v1', 301)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(on(job, VIDEO, 'v2', 300)).resolves.toBe(DeepJobHoldResult.HELD);
+    await expect(on(job, VIDEO, 'v3', 1)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    expect(await money(job.id)).toEqual({ held: 900, cost: 0 });
+  });
+
+  it('frees only the real cost of a booked call for its own line', async () => {
+    const job = await withVideo();
+    await on(job, VIDEO, 'v1', 300);
+    await charges.settle(job.id, 'v1', 100);
+
+    await expect(on(job, VIDEO, 'v2', 201)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(on(job, VIDEO, 'v3', 200)).resolves.toBe(DeepJobHoldResult.HELD);
+    await expect(on(job, 'BASE', 'b1', 600)).resolves.toBe(DeepJobHoldResult.HELD);
+  });
+
+  it('never passes an option cap with two workers at once', async () => {
+    const job = await withVideo();
+    const workers = clients.map((client) => new ResearchJobChargeRepository(client as never));
+
+    const results = await Promise.all(
+      workers.flatMap((worker, who) =>
+        Array.from({ length: 8 }, (_unused, index) =>
+          on(job, VIDEO, `w${String(who)}-${String(index)}`, 70, worker),
+        ),
+      ),
+    );
+
+    expect(results.filter((result) => result === DeepJobHoldResult.HELD)).toHaveLength(4);
+    expect(await money(job.id)).toEqual({ held: 280, cost: 0 });
+  }, 60_000);
+
+  it('never pays an option nobody added from the money of the job', async () => {
+    const plain = await running();
+    const other = await withVideo();
+
+    await expect(on(plain, VIDEO, 'v1', 1)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(on(other, 'SECOND_REVIEW', 's1', 1)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(rows(plain.id)).resolves.toBe(0);
+    expect(await money(plain.id)).toEqual({ held: 0, cost: 0 });
   });
 
   it('keeps a cost that arrives after the job was settled on its row only', async () => {

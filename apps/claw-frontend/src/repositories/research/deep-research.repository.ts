@@ -1,3 +1,5 @@
+import type { DeepResearchQuoteAnswer } from '@claw/shared-types';
+
 import { apiClient } from '@/services/shared/api-client';
 import type { ChatMessage } from '@/types';
 import type {
@@ -30,6 +32,12 @@ const jobPath = (jobId: string): string => `${BASE}/jobs/${encodeURIComponent(jo
 export const deepResearchRepository = {
   async eligibility(): Promise<DeepResearchEligibility> {
     const response = await apiClient.get<DeepResearchEligibility>(`${BASE}/eligibility`);
+    return response.data;
+  },
+
+  /** The optional extras and limits of a job paid from credit; null when none are offered. */
+  async quote(): Promise<DeepResearchQuoteAnswer> {
+    const response = await apiClient.get<DeepResearchQuoteAnswer>(`${BASE}/quote`);
     return response.data;
   },
 

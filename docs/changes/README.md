@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [Deep research: a quote, options and a cost cap for each](2026-12-30-deep-research-quote-and-option-caps.md)                                                                |
 | 2026-12-30 | [Credit a user bought opens the models it can pay for](2026-12-30-bought-credit-opens-models.md)                                                                            |
 | 2026-12-30 | [The deployer refuses an image below the price floor](2026-12-30-deep-research-deploy-floor.md)                                                                             |
 | 2026-12-30 | [Deep research: a job paid up to an accepted limit](2026-12-30-deep-research-job-paid-to-a-limit.md)                                                                        |

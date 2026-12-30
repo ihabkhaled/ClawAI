@@ -33,6 +33,8 @@ export class DeepJobLedgerService {
     job: DeepLedgerJob,
     operationId: string,
     maxMicroUsd: number,
+    /** The price line the call belongs to: the job itself, or an option the person added. */
+    lineKey: string = DEEP_BASE_LINE_KEY,
   ): Promise<DeepJobHoldResult> {
     if (job.leaseToken === null) {
       return DeepJobHoldResult.NO_ROOM;
@@ -41,7 +43,7 @@ export class DeepJobLedgerService {
       jobId: job.id,
       leaseToken: job.leaseToken,
       operationId,
-      lineKey: DEEP_BASE_LINE_KEY,
+      lineKey,
       maxMicroUsd,
     });
   }

@@ -1971,8 +1971,8 @@ planner, notes and gap model calls, the social round, and a vendor's read of one
 - Known limits before a newer rule may start: the social round holds all money left, so a round that throws or a worker that
   stops during it ends the job at its cap; a custom provider that keeps page 1 after page 2 failed is booked for both requests.
 - A search row with no price that is not free is not asked.
-- Not held: plain page fetches, academic and free-source rounds, media. Not built: caps per quoted part, a vendor
-  lookup of an unknown call.
+- Not held: plain page fetches, academic and free-source rounds, media. Caps per option: see the quote section below.
+  Not built: a vendor lookup of an unknown call.
 - Tests: `deep-job-ledger.spec.ts`, `deep-job-ledger-calls.spec.ts`, and `deep-job-ledger.postgres.spec.ts` with
   `DEEP_LEDGER_PG_URL` (a throwaway database: it deletes every job).
 
@@ -1993,6 +1993,17 @@ For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of
   of today's rules or an administrator, and null when auth-service cannot answer: the page still opens. The view and the list
   add `pause` (`reason`, `deadlineAt`, ...) while a job is paused; nothing pauses a job yet.
 - Tests: `deep-job-money.spec.ts`, `deep-job-ledger.postgres.spec.ts`, `deep-price-policy-newer.postgres.spec.ts`.
+
+## Update 2026-12-30 - quote, options and a cap for each (dark)
+
+- `GET research/deep/quote` (signed in, `RESEARCH_USE`) passes auth-service's quote on. It answers `{quote: null, reason: null}`
+  while this image runs only rule 1, for a user with no access, and when auth-service cannot answer.
+- `POST research/deep/jobs` takes `options` with `budgetMicroUsd`; without a budget they are never sent. Chat starts send none.
+- The admit answer's `optionCaps` are stored on `research_jobs.optionCaps` (migration `20261231090000_deep_job_option_caps`,
+  nullable) and never appear in a user answer.
+- **Holds.** An option holds at most its cap (calls in flight and unknown ones count at their hold). The job's own line never
+  holds into money given to options. A line nobody bought holds nothing. No search step books on an option line yet, so an option
+  must not be listed as implemented until its step passes its line key to `DeepJobLedgerService.open`.
 
 ## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
 

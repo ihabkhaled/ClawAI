@@ -13,7 +13,7 @@ import type {
   DeepResearchPriceLineKey,
   DeepResearchSettleCause,
 } from '../enums/deep-research-pricing.enum';
-import type { DeepResearchQuoteLine } from './deep-research-pricing.type';
+import type { DeepResearchOptionCap, DeepResearchQuoteLine } from './deep-research-pricing.type';
 
 /** Plan numbers for Deep research. `null` = no cap, `0` = the plan has none. */
 export type DeepResearchPlanLimits = {
@@ -103,6 +103,8 @@ export type DeepResearchAdmissionResult = {
   pricePolicyVersion?: number;
   /** Why a job under a newer rule did not start, in that rule's own words. */
   eligibility?: DeepResearchEligibilityReason;
+  /** The most each added option may spend; the rest of `maxCostMicroUsd` is the job's own. Internal. */
+  optionCaps?: DeepResearchOptionCap[];
 };
 
 /** What one priced part of a job did. Facts only: auth-service turns them into an amount. Internal. */

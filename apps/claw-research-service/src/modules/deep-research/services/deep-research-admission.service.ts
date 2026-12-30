@@ -8,6 +8,7 @@ import {
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
+  type DeepResearchQuoteAnswer,
   DeepResearchSettlement,
 } from '@claw/shared-types';
 
@@ -49,6 +50,7 @@ import {
   effectiveCaps,
   isTransactionUnavailable,
   loadRefusalOf,
+  optionCapsFieldOf,
   planRowOf,
   reserveFor,
   snapshotCapOf,
@@ -185,6 +187,28 @@ export class DeepResearchAdmissionService {
       running,
       availability: this.availabilityShown(context),
     };
+  }
+
+  /**
+   * The options on sale and the limits this person can accept now. Both null: nothing to pick from (the rule is not
+   * on, an administrator, or auth-service did not answer). Reads only.
+   */
+  async quote(userId: string): Promise<DeepResearchQuoteAnswer> {
+    const context = await this.contextOf(userId);
+    const none: DeepResearchQuoteAnswer = { quote: null, reason: null };
+    if (accessRefusalOf(context.settings, context.facts) !== null) {
+      return none;
+    }
+    const { pricePolicyVersion } = newestPricePolicy();
+    if (pricePolicyVersion === undefined) {
+      return none;
+    }
+    try {
+      return await this.allowance.quote({ userId, pricePolicyVersion });
+    } catch (error) {
+      this.logger.warn(`research.deep quote unread: ${describeErrorForLog(error)}`);
+      return none;
+    }
   }
 
   /**
@@ -329,6 +353,7 @@ export class DeepResearchAdmissionService {
         planSlug: context.facts.planSlug,
         openTier: context.facts.openTier === true,
         pricePolicyVersion: admitted.pricePolicyVersion,
+        ...(admitted.optionCaps === undefined ? {} : { optionCaps: admitted.optionCaps }),
         now,
         expiresAt: this.expiryOf(now),
       })
@@ -364,7 +389,7 @@ export class DeepResearchAdmissionService {
         userId: request.userId,
         requestId: request.requestKey,
         confirmedPaid: await this.believedConfirmation(request),
-        ...budgetFieldOf(request.budgetMicroUsd),
+        ...budgetFieldOf(request.budgetMicroUsd, request.options),
         ...newestPricePolicy(),
       });
     } catch (error) {
@@ -419,6 +444,7 @@ export class DeepResearchAdmissionService {
       priceMicroUsd:
         result.outcome === DeepResearchAdmissionOutcome.PAID ? result.priceMicroUsd : 0,
       maxCostMicroUsd: result.maxCostMicroUsd ?? null,
+      ...optionCapsFieldOf(result.optionCaps),
     };
   }
 

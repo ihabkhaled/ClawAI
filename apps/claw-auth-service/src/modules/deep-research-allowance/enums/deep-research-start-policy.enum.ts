@@ -16,6 +16,8 @@ export enum DeepResearchStartRefusal {
   /** The user has not confirmed a budget yet: ask, never fall back to another way of paying. */
   BUDGET_NEEDED = 'BUDGET_NEEDED',
   BUDGET_OUT_OF_RANGE = 'BUDGET_OUT_OF_RANGE',
+  /** A chosen option is not on sale at the price the user saw. */
+  OPTIONS_CHANGED = 'OPTIONS_CHANGED',
   DAILY_CHARGE_LIMIT = 'DAILY_CHARGE_LIMIT',
   NOT_ENOUGH_CREDIT = 'NOT_ENOUGH_CREDIT',
 }

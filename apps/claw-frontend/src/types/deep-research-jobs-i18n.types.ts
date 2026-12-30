@@ -174,6 +174,8 @@ export type DeepResearchJobsLocaleTranslation = {
     /** The start card's line for a job bought with a budget (replaces "you are not charged money"). */
     who: string;
     label: string;
+    /** Heading of the optional extras a job can be given. */
+    options: string;
     range: string;
     fee: string;
     confirm: string;

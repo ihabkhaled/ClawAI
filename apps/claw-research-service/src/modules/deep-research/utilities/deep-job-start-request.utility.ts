@@ -29,6 +29,7 @@ export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJo
     confirmedPaid: dto.confirmedPaid ?? false,
     confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd ?? null,
     budgetMicroUsd: dto.budgetMicroUsd ?? null,
+    ...(dto.options === undefined ? {} : { options: dto.options }),
     requested: {
       ...(dto.maxQueries === undefined ? {} : { maxQueries: dto.maxQueries }),
       ...(dto.maxPages === undefined ? {} : { maxPages: dto.maxPages }),

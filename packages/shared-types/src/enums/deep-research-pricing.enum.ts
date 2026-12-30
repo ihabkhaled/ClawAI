@@ -32,6 +32,8 @@ export enum DeepResearchEligibilityReason {
   /** The server cannot price a job now; nothing is taken. */
   PRICING_UNAVAILABLE = 'PRICING_UNAVAILABLE',
   LIMIT_OUT_OF_RANGE = 'LIMIT_OUT_OF_RANGE',
+  /** A chosen option is no longer offered at the price the person saw: quote again. */
+  OPTIONS_CHANGED = 'OPTIONS_CHANGED',
   CONSENT_REQUIRED = 'CONSENT_REQUIRED',
   ACTIVE_JOB_LIMIT = 'ACTIVE_JOB_LIMIT',
   DAILY_SPEND_LIMIT = 'DAILY_SPEND_LIMIT',

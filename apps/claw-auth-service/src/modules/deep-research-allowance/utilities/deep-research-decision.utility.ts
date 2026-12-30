@@ -99,6 +99,7 @@ export function toAdmissionResult(input: DeepResearchResultInput): DeepResearchA
       ? { pricePolicyVersion: input.pricePolicyVersion }
       : {}),
     ...(input.eligibility === undefined ? {} : { eligibility: input.eligibility }),
+    ...(input.optionCaps === undefined ? {} : { optionCaps: input.optionCaps }),
   };
 }
 

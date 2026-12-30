@@ -9,6 +9,7 @@ import {
 } from '@claw/shared-settings';
 import { DeepResearchPricePhase } from '@claw/shared-types';
 
+import { deepResearchOptionSettingDefinitions } from '../../deep-research-allowance/settings/deep-research-option.settings';
 import { deepResearchRetentionSettingDefinitions } from '../../deep-research-allowance/settings/deep-research-retention.settings';
 import { priceChangeNoticeSettingDefinitions } from '../../price-change-notice/settings/price-change-notice.settings';
 import { fileQuotaSettingDefinitions } from '../../quota/settings/file-quota.settings';
@@ -633,6 +634,7 @@ const definitions = {
   // Daily file allowances for a plan with no rule of its own, and when an abandoned hold is freed.
   ...fileQuotaSettingDefinitions,
   ...deepResearchRetentionSettingDefinitions,
+  ...deepResearchOptionSettingDefinitions,
   ...priceChangeNoticeSettingDefinitions,
 };
 

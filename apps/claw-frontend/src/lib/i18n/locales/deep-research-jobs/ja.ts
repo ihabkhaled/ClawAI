@@ -178,6 +178,7 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     who: 'このジョブは、選んだ予算で支払います。「開始」を押すとクレジットから確保され、ジョブはその額で止まり、未使用分は返却されます。検索とページ読み取りは、チャットのリサーチと同様に、プランのウェブ検索・ページ読み取りの枠に数えられます。',
     label: '予算',
     range: '{min} 〜 {max}',
+    options: 'このジョブに追加',
     fee: '使った額にサービス手数料を含みます。',
     confirm: '{price} を確保して開始',
     buyTitle: 'ディープリサーチを購入',

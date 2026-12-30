@@ -10,6 +10,8 @@ import {
   DeepResearchJobSize,
   type DeepResearchLineFacts,
   type DeepResearchMoneyView,
+  type DeepResearchOptionCap,
+  type DeepResearchQuoteAnswer,
   type DeepResearchQuoteLine,
   type DeepResearchSettleCause,
   DeepResearchSettlement,
@@ -358,6 +360,16 @@ export class DeepResearchAllowanceService {
     };
   }
 
+  /** What a start would offer this person now. Reads only: nothing is claimed, held or written. */
+  async quote(
+    input: { userId: string; pricePolicyVersion: number },
+    now: Date = new Date(),
+  ): Promise<DeepResearchQuoteAnswer> {
+    return this.walletRule.quote(
+      await this.resolveContext(input.userId, now, input.pricePolicyVersion),
+    );
+  }
+
   /** The money of a wallet job as its owner sees it; null for every other job and when it cannot be worked out. */
   async moneyView(input: {
     userId: string;
@@ -683,8 +695,18 @@ export class DeepResearchAllowanceService {
           : null,
       ),
       ...acceptedCapOf(row),
+      ...(await this.optionCapsFieldOf(row)),
       pricePolicyVersion: row.pricePolicyVersion,
     });
+  }
+
+  /** Only a wallet job with options has caps; the field is absent for every other answer. */
+  private async optionCapsFieldOf(
+    row: DeepResearchAdmissionRow,
+  ): Promise<{ optionCaps?: DeepResearchOptionCap[] }> {
+    if (row.billing !== DeepResearchAdmissionBilling.WALLET) return {};
+    const optionCaps = await this.walletRule.optionCaps(row);
+    return optionCaps.length === 0 ? {} : { optionCaps };
   }
 
   private async refuse(

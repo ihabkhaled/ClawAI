@@ -1,15 +1,23 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { type DeepResearchMoneyView } from '@claw/shared-types';
+import {
+  type DeepResearchMoneyView,
+  type DeepResearchOptionCap,
+  DeepResearchPriceLineKey,
+  type DeepResearchQuoteAnswer,
+} from '@claw/shared-types';
 
 import { BusinessException } from '../../../common/errors';
 import { utcMonthKey } from '../../../common/utilities/period-key.utility';
+import { DEEP_RESEARCH_ELIGIBILITY_REASON_BY_REFUSAL } from '../constants/deep-research-eligibility-reason.constants';
+import { DEEP_RESEARCH_IMPLEMENTED_OPTIONS } from '../constants/deep-research-price-policy.constants';
 import { DeepResearchStartRefusal } from '../enums/deep-research-start-policy.enum';
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import {
   type DeepResearchAdmissionRow,
   type DeepResearchContext,
 } from '../types/deep-research-allowance.types';
+import { type DeepResearchOptionSpec } from '../types/deep-research-quote.types';
 import {
   type DeepResearchMoneyFacts,
   type DeepResearchStoredLine,
@@ -21,6 +29,11 @@ import {
 import { readDeepResearchLimits } from '../utilities/deep-research-limits.utility';
 import { readDeepResearchPriceRule } from '../utilities/deep-research-price-rule.utility';
 import {
+  affordableLimit,
+  matchesOffer,
+  offeredOptions,
+} from '../utilities/deep-research-quote.utility';
+import {
   paymentModeOf,
   safetyLimitRefusal,
   startEligibility,
@@ -29,6 +42,7 @@ import {
   endOfWalletJob,
   freezeTerms,
   moneyViewOf,
+  optionCapsOf,
   splitIntoLines,
 } from '../utilities/deep-research-wallet.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
@@ -41,6 +55,8 @@ import { DeepResearchCreditService } from './deep-research-credit.service';
 @Injectable()
 export class DeepResearchWalletService {
   private readonly logger = new Logger(DeepResearchWalletService.name);
+  protected readonly implementedOptions: readonly DeepResearchOptionSpec[] =
+    DEEP_RESEARCH_IMPLEMENTED_OPTIONS;
 
   constructor(
     private readonly tunables: CachedSettingsReader,
@@ -73,8 +89,11 @@ export class DeepResearchWalletService {
     });
     if (refusal !== null) return refused(refusal);
     const budget = BigInt(ask.budgetMicroUsd ?? 0);
-    const lines = splitIntoLines(budget, ask.options ?? []);
+    const chosen = ask.options ?? [];
+    const lines = splitIntoLines(budget, chosen);
     if (lines === null) return refused(DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE);
+    const unsold = this.optionRefusal(chosen, lines, context.budget.minMicroUsd);
+    if (unsold !== null) return refused(unsold);
     const { userId } = context.subject;
     const [chargedTodayMicroUsd, creditAvailableMicroUsd] = await Promise.all([
       this.admissions.walletChargedToday(userId, utcMonthKey(context.now), context.now),
@@ -92,6 +111,74 @@ export class DeepResearchWalletService {
           refusal: null,
         }
       : refused(limited);
+  }
+
+  /** Why the chosen options cannot be sold inside this budget, or null. */
+  private optionRefusal(
+    chosen: NonNullable<DeepResearchWalletAsk['options']>,
+    lines: NonNullable<ReturnType<typeof splitIntoLines>>,
+    minMicroUsd: number,
+  ): DeepResearchStartRefusal | null {
+    if (!matchesOffer(chosen, offeredOptions(this.tunables, this.implementedOptions))) {
+      return DeepResearchStartRefusal.OPTIONS_CHANGED;
+    }
+    // Options are paid on top of the smallest job, never out of it.
+    const base = lines.find((line) => line.lineKey === DeepResearchPriceLineKey.BASE);
+    return chosen.length > 0 && (base?.priceMicroUsd ?? 0n) < BigInt(minMicroUsd)
+      ? DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE
+      : null;
+  }
+
+  /** What this person can start now: the options on sale and the limits they can accept. Reads only. */
+  async quote(context: DeepResearchContext): Promise<DeepResearchQuoteAnswer> {
+    if (context.subject.isAdmin || context.pricePolicyVersion === null) {
+      return { quote: null, reason: null };
+    }
+    const refused = (refusal: DeepResearchStartRefusal): DeepResearchQuoteAnswer => ({
+      quote: null,
+      // oxlint-disable-next-line security/detect-object-injection -- a closed enum names a row of our own table
+      reason: DEEP_RESEARCH_ELIGIBILITY_REASON_BY_REFUSAL[refusal],
+    });
+    const blocked = startEligibility(context.subject, context.startPlan);
+    if (blocked !== null) return refused(blocked);
+    const rule = readDeepResearchPriceRule(this.tunables);
+    const { dailyChargeCapMicroUsd } = readDeepResearchLimits(this.tunables);
+    if (rule === null || dailyChargeCapMicroUsd === null) {
+      return refused(DeepResearchStartRefusal.PRICE_POLICY_NOT_SET);
+    }
+    const { userId } = context.subject;
+    const [chargedTodayMicroUsd, creditAvailableMicroUsd] = await Promise.all([
+      this.admissions.walletChargedToday(userId, utcMonthKey(context.now), context.now),
+      this.credit.availableMicroUsd(userId),
+    ]);
+    const limit = affordableLimit({
+      range: context.budget,
+      creditAvailableMicroUsd,
+      chargedTodayMicroUsd,
+      dailyChargeCapMicroUsd,
+    });
+    if (limit === null) {
+      return refused(
+        creditAvailableMicroUsd < BigInt(context.budget.minMicroUsd)
+          ? DeepResearchStartRefusal.NOT_ENOUGH_CREDIT
+          : DeepResearchStartRefusal.DAILY_CHARGE_LIMIT,
+      );
+    }
+    return {
+      quote: {
+        policyVersion: context.pricePolicyVersion,
+        options: offeredOptions(this.tunables, this.implementedOptions),
+        limit,
+        creditAvailableMicroUsd: Number(creditAvailableMicroUsd),
+      },
+      reason: null,
+    };
+  }
+
+  /** The most each added option of a job may spend, from the terms frozen on its row. */
+  async optionCaps(row: DeepResearchAdmissionRow): Promise<DeepResearchOptionCap[]> {
+    const { lines } = await this.admissions.findPriceLines(row);
+    return optionCapsOf(row, lines);
   }
 
   /** What an ended job keeps. Throws before anything is stored when it cannot be worked out: the job stays owed. */

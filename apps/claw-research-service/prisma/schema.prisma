@@ -717,6 +717,8 @@ model ResearchJob {
   costMicroUsd           BigInt                   @default(0)
   activeMs               Int                      @default(0)
   /// `DeepJobPlanState`: pending, in-flight and already scheduled queries.
+  /// The most each added option may spend, as auth-service answered at the start. NULL = no options. Internal.
+  optionCaps             Json?
   planState              Json
   /// `DeepJobReport`: the model-written summary of a finished job. Null = none was started.
   report                 Json?

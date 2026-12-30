@@ -6,6 +6,8 @@ import type {
   DeepResearchJobSize,
   DeepResearchLineFacts,
   DeepResearchMoneyView,
+  DeepResearchOptionCap,
+  DeepResearchQuoteLine,
   DeepResearchSettleRequest,
 } from '@claw/shared-types';
 
@@ -50,6 +52,8 @@ export type DeepJobStartRequest = {
   confirmedPriceMicroUsd: number | null;
   /** Buy this job with a budget, micro-USD (ADR-311); null = the plan's count or the flat price. Never trusted: auth-service checks the range. */
   budgetMicroUsd: number | null;
+  /** The options added at the price the person saw, inside the budget. auth-service checks each one. */
+  options?: DeepResearchQuoteLine[];
   requested: { maxQueries?: number; maxPages?: number; maxMinutes?: number };
 };
 
@@ -62,6 +66,8 @@ export type DeepJobAdmitted = {
   maxCostMicroUsd: number | null;
   /** The price rule the job runs by; null = the older ones. */
   pricePolicyVersion: number | null;
+  /** The most each added option may spend; absent = none. */
+  optionCaps?: DeepResearchOptionCap[];
 };
 
 /** What auth-service needs to work out the money an owner sees. Facts and ids only. */

@@ -1,4 +1,4 @@
-import type { DeepResearchMoneyView } from '@claw/shared-types';
+import type { DeepResearchMoneyView, DeepResearchQuoteLine } from '@claw/shared-types';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type {
@@ -14,6 +14,7 @@ import type { ResearchEvidenceBundle } from '@/types';
 import type { DeepResearchAllowance } from '@/types/deep-research-chat.types';
 import type {
   DeepResearchJobsAllowance,
+  DeepResearchOptionsChoice,
   UseDeepResearchJobsListReturn,
   UseDeepResearchRowActionsReturn,
 } from '@/types/deep-research-jobs.types';
@@ -128,6 +129,8 @@ export type StartDeepResearchRequest = {
   confirmedPriceMicroUsd?: number;
   /** Buy this one job with a budget (micro-USD); the same number as the price agreed to. */
   budgetMicroUsd?: number;
+  /** The extras chosen, exactly as quoted; paid inside the budget. */
+  options?: DeepResearchQuoteLine[];
   questions?: string[];
   maxQueries?: number;
   maxPages?: number;
@@ -203,6 +206,8 @@ export type UseDeepResearchFormReturn = {
   consentOpen: boolean;
   /** The user agreed to pay, this time. */
   confirmPaid: (budgetMicroUsd?: number) => void;
+  /** Null when the server offers no extras: nothing extra is shown or sent. */
+  options: DeepResearchOptionsChoice | null;
   dismissConsent: () => void;
   change: (patch: Partial<DeepResearchFormDraft>) => void;
   submit: () => void;

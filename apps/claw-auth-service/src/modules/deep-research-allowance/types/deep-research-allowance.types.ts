@@ -4,6 +4,7 @@ import {
   type DeepResearchBudgetTerms,
   type DeepResearchEligibilityReason,
   type DeepResearchJobSize,
+  type DeepResearchOptionCap,
   type DeepResearchSettlement,
 } from '@claw/shared-types';
 
@@ -146,4 +147,5 @@ export type DeepResearchResultInput = {
   terms?: DeepResearchBudgetTerms;
   pricePolicyVersion?: number | null;
   eligibility?: DeepResearchEligibilityReason;
+  optionCaps?: DeepResearchOptionCap[];
 };

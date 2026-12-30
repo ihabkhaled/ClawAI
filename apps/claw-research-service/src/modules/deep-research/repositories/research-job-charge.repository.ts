@@ -5,8 +5,9 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { type Prisma, ResearchChargeStatus, ResearchJobStatus } from '../../../generated/prisma';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { ACTIVE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
+import { optionCapsOf } from '../utilities/deep-job-money.utility';
 import type { DeepJobOptionTotals } from '../types/deep-job-money.types';
-import type { DeepChargeHoldInput } from '../types/deep-ledger.types';
+import type { DeepChargeHoldInput, DeepHeldJobRow } from '../types/deep-ledger.types';
 
 /**
  * The money ledger of one Deep research job: one row per paid call, `HELD -> SETTLED | RELEASED | UNKNOWN`.
@@ -25,13 +26,16 @@ export class ResearchJobChargeRepository {
     const { jobId, operationId, leaseToken } = input;
     const max = BigInt(input.maxMicroUsd);
     return this.prisma.$transaction(async (tx) => {
-      const won = await tx.$executeRaw`
+      // The row comes back with the hold on it, so a job without options needs no further read.
+      const [held] = await tx.$queryRaw<DeepHeldJobRow[]>`
         UPDATE "research_jobs" SET "heldMicroUsd" = "heldMicroUsd" + ${max}
         WHERE "id" = ${jobId} AND "leaseToken" = ${leaseToken}
           AND "status" = ${ResearchJobStatus.RUNNING}::"ResearchJobStatus"
           AND ("maxCostMicroUsd" IS NULL
-            OR "costMicroUsd" + "heldMicroUsd" + "finalizationReserveMicroUsd" + ${max} <= "maxCostMicroUsd")`;
-      if (won !== 1) {
+            OR "costMicroUsd" + "heldMicroUsd" + "finalizationReserveMicroUsd" + ${max} <= "maxCostMicroUsd")
+        RETURNING "optionCaps", "maxCostMicroUsd", "costMicroUsd", "heldMicroUsd",
+          "finalizationReserveMicroUsd"`;
+      if (held === undefined) {
         return DeepJobHoldResult.NO_ROOM;
       }
       const row = await tx.researchJobCharge.findUnique({
@@ -41,7 +45,11 @@ export class ResearchJobChargeRepository {
         await this.giveBack(tx, jobId, max);
         return DeepJobHoldResult.REPEAT;
       }
-      const held = {
+      if (!(await this.lineHasRoom(tx, held, jobId, input.lineKey, max))) {
+        await this.giveBack(tx, jobId, max);
+        return DeepJobHoldResult.NO_ROOM;
+      }
+      const call = {
         lineKey: input.lineKey,
         status: ResearchChargeStatus.HELD,
         maxMicroUsd: max,
@@ -50,11 +58,61 @@ export class ResearchJobChargeRepository {
       };
       await tx.researchJobCharge.upsert({
         where: { jobId_operationId: { jobId, operationId } },
-        create: { jobId, operationId, ...held },
-        update: held,
+        create: { jobId, operationId, ...call },
+        update: call,
       });
       return DeepJobHoldResult.HELD;
     });
+  }
+
+  /**
+   * A job started with options keeps their money apart: an option spends at most its own cap, and the job itself
+   * never touches what the options were given. Runs under the job row lock; `job` already counts the hold of `max`.
+   */
+  private async lineHasRoom(
+    tx: Prisma.TransactionClient,
+    job: DeepHeldJobRow,
+    jobId: string,
+    lineKey: string,
+    max: bigint,
+  ): Promise<boolean> {
+    const caps = optionCapsOf(job.optionCaps);
+    if (caps.size === 0) {
+      // Without options there is one line; a call for an option nobody bought is never paid from the job's money.
+      return lineKey === DeepResearchPriceLineKey.BASE;
+    }
+    if (job.maxCostMicroUsd === null) {
+      return false;
+    }
+    const usage = await this.optionUsage(tx, jobId);
+    if (lineKey !== DeepResearchPriceLineKey.BASE) {
+      const cap = caps.get(lineKey);
+      return cap !== undefined && (usage.get(lineKey) ?? 0n) + max <= cap;
+    }
+    const sum = (amounts: Iterable<bigint>): bigint =>
+      [...amounts].reduce((total, amount) => total + amount, 0n);
+    const baseCommitted = job.costMicroUsd + job.heldMicroUsd - sum(usage.values());
+    return (
+      baseCommitted + job.finalizationReserveMicroUsd <= job.maxCostMicroUsd - sum(caps.values())
+    );
+  }
+
+  /** What each option holds or has spent: a call in flight or unknown at its hold, a booked one at most its hold. */
+  private async optionUsage(
+    tx: Prisma.TransactionClient,
+    jobId: string,
+  ): Promise<Map<string, bigint>> {
+    const rows = await tx.$queryRaw<Array<{ key: string; used: bigint }>>`
+      SELECT "lineKey" AS "key",
+        COALESCE(SUM(CASE
+          WHEN "status" = ${ResearchChargeStatus.SETTLED}::"ResearchChargeStatus"
+            THEN LEAST("costMicroUsd", "maxMicroUsd")
+          WHEN "status" = ${ResearchChargeStatus.RELEASED}::"ResearchChargeStatus" THEN 0
+          ELSE "maxMicroUsd" END), 0)::bigint AS "used"
+      FROM "research_job_charges"
+      WHERE "jobId" = ${jobId} AND "lineKey" <> ${DeepResearchPriceLineKey.BASE}
+      GROUP BY "lineKey"`;
+    return new Map(rows.map((row) => [row.key, row.used]));
   }
 
   /**

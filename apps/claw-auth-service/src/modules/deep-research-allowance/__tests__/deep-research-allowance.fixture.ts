@@ -2,7 +2,7 @@
 // relies on: a unique (user, request id) key, and conditional updates that one caller wins. Each fake
 // method awaits once before it acts, so parallel callers really interleave.
 import { type Mock, vi } from 'vitest';
-import { UserRole } from '@claw/shared-types';
+import { DeepResearchPriceLineKey, UserRole } from '@claw/shared-types';
 
 import {
   DeepResearchAdmissionBilling,
@@ -20,6 +20,7 @@ import {
   type DeepResearchWalletEnd,
   type DeepResearchWalletStart,
 } from '../types/deep-research-wallet.types';
+import { type DeepResearchOptionSpec } from '../types/deep-research-quote.types';
 import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 
 export const HOUR = 60 * 60 * 1000;
@@ -102,6 +103,16 @@ export class PolicyServiceWith extends DeepResearchPricePolicyService {
     super(systemSettings as never, tunables as never);
     this.implemented = implemented;
   }
+}
+
+/** Made-up options, as a later release would list the ones its search runs. */
+export const TEST_OPTIONS: readonly DeepResearchOptionSpec[] = [
+  { key: DeepResearchPriceLineKey.AUDIOVISUAL_VIDEO, plannedUnits: 10 },
+  { key: DeepResearchPriceLineKey.EXTRA_LANGUAGES, plannedUnits: 4 },
+];
+
+export class WalletServiceWith extends DeepResearchWalletService {
+  protected override readonly implementedOptions: readonly DeepResearchOptionSpec[] = TEST_OPTIONS;
 }
 
 async function tick(): Promise<void> {
@@ -596,7 +607,7 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
     wallets as never,
     tunables as never,
     policies,
-    new DeepResearchWalletService(tunables as never, credit as never, admissions as never),
+    new WalletServiceWith(tunables as never, credit as never, admissions as never),
   );
   return {
     service,
@@ -624,6 +635,8 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
 export const WALLET_SETTINGS: Readonly<Record<string, number | boolean>> = {
   [authSettingsRegistry.settings.deepResearchWalletPolicyEnabled.key]: true,
   [authSettingsRegistry.settings.deepResearchGrossMarginBps.key]: 2500,
+  [authSettingsRegistry.settings.deepResearchOptionVideoPriceMicroUsd.key]: 1_000_000,
+  [authSettingsRegistry.settings.deepResearchOptionLanguagesPriceMicroUsd.key]: 1_000_000,
 };
 
 export const PRICE_KEY = authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd.key;

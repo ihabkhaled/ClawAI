@@ -16,6 +16,9 @@ Operating it: [runbook](../docs/11-runbooks/runbook-deep-research-price-rule.md)
 | Job filters that skip an unknown rule       | `research/utilities/deep-price-policy.utility.ts`                                                               | yes                  |
 | Writer refusal (no funding grant yet)       | chat-service `chat-messages/utilities/deep-research-funding.utility.ts`                                         | yes                  |
 | Starting, ending and showing a wallet job   | `auth/services/deep-research-wallet.service.ts`, `auth/utilities/deep-research-wallet.utility.ts`               | no                   |
+| Quote and options on sale (none listed)     | `auth/utilities/deep-research-quote.utility.ts`, `auth/settings/deep-research-option.settings.ts`               | no                   |
+| A cap for each option while the job runs    | `research/repositories/research-job-charge.repository.ts` (`lineHasRoom`)                                       | no                   |
+| Picker on the start page                    | web `deep-research-option-list.tsx`, `use-deep-research-options.ts`                                             | shows nothing        |
 | Why a job ended, what each part did         | `research/utilities/deep-job-settlement.utility.ts` (`settleDecisionOf`), `deep-job-money.utility.ts`           | no                   |
 | Money and pause on the job view             | `research/services/deep-job-money.service.ts`, `pauseOf`; amounts come from auth `internal/deep-research/money` | no                   |
 | Shared types                                | `packages/shared-types` `deep-research-pricing.*`                                                               | types only           |

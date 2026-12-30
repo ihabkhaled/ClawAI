@@ -180,6 +180,7 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     who: 'Vous payez cette tâche avec un budget de votre choix : il est retenu sur votre crédit quand vous appuyez sur Démarrer, la tâche s’arrête à ce montant et la part inutilisée est restituée. Les recherches et lectures de pages comptent toujours dans le quota de recherche web et de lecture de pages de votre offre, comme la recherche dans le chat.',
     label: 'Budget',
     range: 'De {min} à {max}',
+    options: 'Ajouter à cette tâche',
     fee: 'Comprend des frais de service sur ce qui est dépensé.',
     confirm: 'Retenir {price} et démarrer',
     buyTitle: 'Acheter une recherche approfondie',

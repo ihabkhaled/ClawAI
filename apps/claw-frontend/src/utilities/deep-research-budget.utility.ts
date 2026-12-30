@@ -1,7 +1,15 @@
 import type {
+  DeepResearchPriceLineKey,
+  DeepResearchQuote,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
+
+import { DEEP_RESEARCH_PRICE_LINE_KEYS } from '@/constants/deep-research-money.constants';
+import type {
   DeepResearchBudgetChoice,
   DeepResearchBudgetTerms,
 } from '@/types/deep-research-chat.types';
+import type { DeepResearchOptionsChoice } from '@/types/deep-research-jobs.types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -72,4 +80,39 @@ export function budgetFromQuery(value: string | null): number | null {
     return null;
   }
   return wholeNumber(Number(value));
+}
+
+/**
+ * What can be ticked. Extras are paid inside the budget, so each one raises the smallest budget by its
+ * price; one that would pass the largest budget is disabled. Null when there is nothing to offer.
+ */
+export function optionsChoiceOf(
+  quote: DeepResearchQuote | null | undefined,
+  picked: readonly DeepResearchPriceLineKey[],
+): Omit<DeepResearchOptionsChoice, 'toggle'> | null {
+  if (!quote || quote.limit.minMicroUsd > quote.limit.maxMicroUsd) {
+    return null;
+  }
+  const { maxMicroUsd } = quote.limit;
+  const offered = quote.options.filter((line) => line.key in DEEP_RESEARCH_PRICE_LINE_KEYS);
+  if (offered.length === 0) {
+    return null;
+  }
+  let minMicroUsd = quote.limit.minMicroUsd;
+  const chosen: DeepResearchQuoteLine[] = [];
+  for (const line of offered) {
+    if (picked.includes(line.key) && minMicroUsd + line.priceMicroUsd <= maxMicroUsd) {
+      chosen.push(line);
+      minMicroUsd += line.priceMicroUsd;
+    }
+  }
+  const rows = offered.map((line) => {
+    const checked = chosen.includes(line);
+    return {
+      ...line,
+      checked,
+      disabled: !checked && minMicroUsd + line.priceMicroUsd > maxMicroUsd,
+    };
+  });
+  return { rows, chosen, minMicroUsd, maxMicroUsd };
 }

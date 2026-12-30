@@ -1,6 +1,7 @@
 import {
   type DeepResearchLineFacts,
   type DeepResearchMoneyView,
+  type DeepResearchOptionCap,
   DeepResearchPriceLineKey,
   type DeepResearchQuoteLine,
   DeepResearchSettleCause,
@@ -86,6 +87,21 @@ function frozenTermsOf(row: DeepResearchFrozenRow): DeepResearchPriceTerms | nul
     optionGoodResultBps: row.refundThresholdBps,
     optionFullPriceBps: row.fullPriceBps,
   });
+}
+
+/** The most each option may spend: its own price less the margin, never money of the job itself or of another. */
+export function optionCapsOf(
+  row: DeepResearchFrozenRow,
+  stored: ReadonlyArray<Pick<DeepResearchStoredLine, 'lineKey' | 'priceMicroUsd'>>,
+): DeepResearchOptionCap[] {
+  const terms = frozenTermsOf(row);
+  if (terms === null) return [];
+  return stored
+    .filter((line) => line.lineKey !== DeepResearchPriceLineKey.BASE)
+    .map((line) => ({
+      key: line.lineKey as DeepResearchPriceLineKey,
+      maxCostMicroUsd: Number(maxCostForPrice(line.priceMicroUsd, terms)),
+    }));
 }
 
 /** At or under the frozen success line: too little of the counted work got an answer. Nothing counted = not our failure. */

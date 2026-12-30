@@ -72,6 +72,13 @@ export const deepResearchSettleSchema = z.strictObject({
 });
 export type DeepResearchSettleDto = z.infer<typeof deepResearchSettleSchema>;
 
+export const deepResearchQuoteSchema = z.strictObject({
+  userId,
+  // The newest price rule the caller can run.
+  pricePolicyVersion: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
+export type DeepResearchQuoteDto = z.infer<typeof deepResearchQuoteSchema>;
+
 export const deepResearchMoneySchema = z.strictObject({
   userId,
   requestId,

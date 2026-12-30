@@ -7,6 +7,15 @@ export type DeepLedgerJob = {
   pricePolicyVersion: number | null;
 };
 
+/** The money columns of a job row right after a hold was added to it. */
+export type DeepHeldJobRow = {
+  optionCaps: unknown;
+  maxCostMicroUsd: bigint | null;
+  costMicroUsd: bigint;
+  heldMicroUsd: bigint;
+  finalizationReserveMicroUsd: bigint;
+};
+
 export type DeepChargeHoldInput = {
   jobId: string;
   leaseToken: string;

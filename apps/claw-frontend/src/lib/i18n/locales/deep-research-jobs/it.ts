@@ -179,6 +179,7 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     who: 'Paghi questa attività con un budget a tua scelta: viene trattenuto dal tuo credito quando premi Avvia, l’attività si ferma a quel limite e la parte non usata viene restituita. Le ricerche e le letture di pagine contano comunque nella quota di ricerca web e lettura pagine del tuo piano, come la ricerca in chat.',
     label: 'Budget',
     range: 'Da {min} a {max}',
+    options: 'Aggiungi a questo lavoro',
     fee: 'Include una commissione di servizio sulla spesa.',
     confirm: 'Trattieni {price} e avvia',
     buyTitle: 'Acquista ricerca approfondita',

@@ -175,6 +175,7 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     who: '这次任务用你选择的预算支付：点击开始时从你的余额中冻结，任务到预算为止，未使用的部分退回。搜索和读取页面仍计入你套餐的网页搜索和页面读取额度，与聊天中的研究相同。',
     label: '预算',
     range: '从 {min} 到 {max}',
+    options: '为此任务添加',
     fee: '已花费的金额另收服务费。',
     confirm: '冻结 {price} 并开始',
     buyTitle: '购买深度研究',

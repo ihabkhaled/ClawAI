@@ -1,3 +1,5 @@
+import type { DeepResearchPriceLineKey, DeepResearchQuoteLine } from '@claw/shared-types';
+
 import type {
   DeepResearchExportFormat,
   DeepResearchJobBilling,
@@ -148,7 +150,29 @@ export type DeepResearchJobRowActionsProps = {
   actions: UseDeepResearchRowActionsReturn;
 };
 
+/** The extras the server quoted, what is ticked, and the budget range that follows from it. */
+export type DeepResearchOptionsChoice = {
+  rows: (DeepResearchQuoteLine & { checked: boolean; disabled: boolean })[];
+  chosen: DeepResearchQuoteLine[];
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  toggle: (key: DeepResearchPriceLineKey) => void;
+};
+
+export type UseDeepResearchOptionsReturn = {
+  choice: DeepResearchOptionsChoice | null;
+  reset: () => void;
+};
+
+export type DeepResearchOptionListProps = {
+  t: TranslateFunction;
+  locale: string;
+  options: DeepResearchOptionsChoice;
+};
+
 export type DeepResearchConsentDialogProps = {
+  /** Extras offered for this job; absent or null shows none. */
+  options?: DeepResearchOptionsChoice | null;
   t: TranslateFunction;
   locale: string;
   open: boolean;
