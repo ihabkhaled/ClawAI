@@ -32,16 +32,13 @@ export class PlanAffordabilityService {
     private readonly plans: PlansRepository,
   ) {}
 
-  /** What this user's plan hides now: nothing while the rule is off or the price list was never read. */
+  /** What this user's plan hides now. With no price list only the models forced off by name stay hidden. */
   async hiddenFor(plan: PlanWithAccess): Promise<HiddenPlanModel[]> {
     const { planModelAffordabilityEnabled } = authSettingsRegistry.settings;
     if (!this.tunables.get(planModelAffordabilityEnabled)) {
       return [];
     }
-    const prices = await this.prices.list();
-    if (prices === null) {
-      return [];
-    }
+    const prices = (await this.prices.list()) ?? [];
     const onSale = await this.affordability.listOnSaleMonthly();
     return this.viewOf(plan, onSale, prices, this.savedRule()).hidden;
   }

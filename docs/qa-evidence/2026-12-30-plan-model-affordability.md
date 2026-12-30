@@ -31,3 +31,8 @@ Verdict: PARTIAL
 
 - Which models each live plan loses was not listed: it needs the live preview page.
 - The 75/25 input share is an assumption, not measured usage.
+
+## Security follow-up (2026-12-30)
+
+Three medium findings fixed: force-off with no price row, fail-open of manual force-off, media adapter aliases.
+Auth plans and entitlements specs: 818 passed, 53 skipped. Not run live.

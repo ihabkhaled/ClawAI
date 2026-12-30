@@ -1,4 +1,8 @@
-import { modelMatchKey } from '@claw/shared-utilities';
+import {
+  MEDIA_ADAPTER_PRICE_CONNECTORS,
+  mediaPriceConnector,
+  modelMatchKey,
+} from '@claw/shared-utilities';
 import {
   type AffordabilityPlanFacts,
   type AffordabilityRule,
@@ -20,6 +24,47 @@ export function blendedPerMillionMicroUsd(price: ModelTokenPrice, inputShareBps:
   );
 }
 
+/** `PROVIDER/model` under the name its price is stored under; a cost class stays as it is. */
+export function normaliseOverride(entry: string): string {
+  const slash = entry.indexOf('/');
+  return slash < 0
+    ? entry
+    : modelMatchKey(
+        mediaPriceConnector(entry.slice(0, slash).toUpperCase()),
+        entry.slice(slash + 1),
+      );
+}
+
+/** Every name a hidden model can be asked for: its price connector and that connector's media adapters. */
+export function hiddenModelKeysOf(hidden: readonly HiddenPlanModel[]): string[] {
+  const keys = hidden.flatMap(({ provider, model }) => {
+    const connector = mediaPriceConnector(provider.toUpperCase());
+    const aliases = [...MEDIA_ADAPTER_PRICE_CONNECTORS]
+      .filter(([, target]) => target === connector)
+      .map(([alias]) => alias);
+    return [connector, ...aliases].map((name) => modelMatchKey(name, model));
+  });
+  return [...new Set(keys)];
+}
+
+/** A model hidden by name with no price row has no cost class. */
+function unpricedHidden(
+  hide: ReadonlySet<string>,
+  listed: readonly HiddenPlanModel[],
+): HiddenPlanModel[] {
+  const known = new Set(
+    listed.map((entry) => normaliseOverride(`${entry.provider}/${entry.model}`)),
+  );
+  return [...hide]
+    .filter((entry) => entry.includes('/') && !known.has(entry))
+    .map((entry) => ({
+      provider: entry.slice(0, entry.indexOf('/')),
+      model: entry.slice(entry.indexOf('/') + 1),
+      costClass: '',
+      affordableTokens: null,
+    }));
+}
+
 /**
  * The models a plan does not show (ADR-350). Order: hidden by model, shown by model, hidden by class, shown by
  * class, the top plan, then the budget rule.
@@ -29,15 +74,15 @@ export function hiddenModelsForPlan(
   prices: readonly ModelTokenPrice[],
   rule: AffordabilityRule,
 ): HiddenPlanModel[] {
-  const show = new Set(facts.show);
-  const hide = new Set(facts.hide);
+  const show = new Set(facts.show.map(normaliseOverride));
+  const hide = new Set(facts.hide.map(normaliseOverride));
   const budget =
     facts.monthlyBudgetMicroUsd === null
       ? null
       : (facts.monthlyBudgetMicroUsd * rule.periodDays) / AFFORDABILITY_DAYS_PER_MONTH;
   const hidden: HiddenPlanModel[] = [];
   for (const price of prices) {
-    const key = modelMatchKey(price.provider, price.model);
+    const key = normaliseOverride(`${price.provider}/${price.model}`);
     const base = { provider: price.provider, model: price.model, costClass: price.costClass };
     if (hide.has(key) || (!show.has(key) && hide.has(price.costClass))) {
       hidden.push({ ...base, affordableTokens: null });
@@ -55,7 +100,7 @@ export function hiddenModelsForPlan(
       hidden.push({ ...base, affordableTokens });
     }
   }
-  return hidden;
+  return [...hidden, ...unpricedHidden(hide, hidden)];
 }
 
 /** Credit is `monthly minor units x bps` in micro-USD; a plan with none is judged by its cost ceiling. */

@@ -1,13 +1,13 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { UserRole } from '@claw/shared-types';
-import { modelMatchKey } from '@claw/shared-utilities';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { CreditFallbackMode, PlanModelAccessMode } from '../../../generated/prisma';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { RolesService } from '../../roles/services/roles.service';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { PlanAffordabilityService } from '../../plans/services/plan-affordability.service';
+import { hiddenModelKeysOf } from '../../plans/utilities/plan-affordability.utility';
 import { type ActiveTrialState, type PlanWithAccess } from '../../plans/types/plans.types';
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
 import { boughtCreditMicroUsd } from '../../credit/utilities/bought-credit.utility';
@@ -101,7 +101,7 @@ export class EntitlementsService {
   /** Models the plan's model credit cannot afford (ADR-350). An administrator has no plan here. */
   private async hiddenModelKeys(plan: PlanWithAccess | null): Promise<string[]> {
     const hidden = plan === null ? [] : await this.affordability.hiddenFor(plan);
-    return hidden.map((entry) => modelMatchKey(entry.provider, entry.model));
+    return hiddenModelKeysOf(hidden);
   }
 
   private async resolveQuota(

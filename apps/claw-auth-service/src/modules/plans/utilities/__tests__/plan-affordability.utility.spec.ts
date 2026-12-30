@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   blendedPerMillionMicroUsd,
+  hiddenModelKeysOf,
   hiddenModelsForPlan,
   monthlyBudgetMicroUsd,
 } from '../plan-affordability.utility';
+import { affordabilityOverridesSchema } from '../../dto/plan-affordability.dto';
+import { parseModelTokenPrices } from '../../dto/model-token-price.dto';
 
 const rule = { tokens: 1_000_000, inputShareBps: 7_500, periodDays: 30 };
 // Blended: cheap $1 per million, dear $30 per million.
@@ -72,5 +75,35 @@ describe('plan affordability rule', () => {
     expect(names(null, { hide: ['ULTRA'], show: ['OPENAI/dear'] })).toEqual([]);
     expect(names(1, { isTopPlan: true, hide: ['OPENAI/cheap'] })).toEqual(['cheap']);
     expect(names(null, { hide: ['OPENAI/dear'], show: ['ULTRA'] })).toEqual(['dear']);
+  });
+});
+
+describe('plan affordability security fixes', () => {
+  it('hides a model forced off by name even with no price row', () => {
+    expect(
+      hiddenModelsForPlan(plan(null, { hide: ['IMAGE_GEMINI/pic', 'ULTRA'] }), [], rule),
+    ).toEqual([{ provider: 'GEMINI', model: 'pic', costClass: '', affordableTokens: null }]);
+  });
+
+  it('hides a model under its price connector and every media adapter of it', () => {
+    const keys = hiddenModelKeysOf([
+      { provider: 'GEMINI', model: 'pic', costClass: '', affordableTokens: null },
+    ]);
+    expect(keys).toEqual(expect.arrayContaining(['GEMINI/pic', 'IMAGE_GEMINI/pic']));
+  });
+
+  it('refuses an override that is neither a cost class nor PROVIDER/model, and normalises the rest', () => {
+    for (const bad of ['ultra', 'dear', 'OPENAI/', '/dear']) {
+      expect(affordabilityOverridesSchema.safeParse({ show: [], hide: [bad] }).success).toBe(false);
+    }
+    expect(
+      affordabilityOverridesSchema.parse({ show: ['ULTRA'], hide: ['gemini/models/Pic'] }),
+    ).toEqual({ show: ['ULTRA'], hide: ['GEMINI/pic'] });
+  });
+
+  it('drops one bad price row only', () => {
+    expect(parseModelTokenPrices([cheap, { provider: 'x' }])).toEqual([cheap]);
+    expect(parseModelTokenPrices([{ provider: 'x' }])).toBeNull();
+    expect(parseModelTokenPrices('nope')).toBeNull();
   });
 });

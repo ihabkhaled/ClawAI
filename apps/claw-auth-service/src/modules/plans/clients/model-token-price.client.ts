@@ -9,7 +9,7 @@ import {
   MODEL_TOKEN_PRICES_PATH,
   MODEL_TOKEN_PRICES_TIMEOUT_MS,
 } from '../constants/plan-affordability.constants';
-import { modelTokenPricesSchema } from '../dto/model-token-price.dto';
+import { parseModelTokenPrices } from '../dto/model-token-price.dto';
 import { type ModelTokenPrice } from '../types/plan-affordability.types';
 
 /** routing-service's token price list, reused for a short time. */
@@ -30,10 +30,10 @@ export class ModelTokenPriceClient {
         headers: { Authorization: buildInterServiceAuthHeader() },
         timeoutMs: MODEL_TOKEN_PRICES_TIMEOUT_MS,
       });
-      const parsed = modelTokenPricesSchema.safeParse(response.data);
-      if (response.ok && parsed.success) {
-        this.cached = { prices: parsed.data, readAt: Date.now() };
-        return parsed.data;
+      const prices = response.ok ? parseModelTokenPrices(response.data) : null;
+      if (prices !== null) {
+        this.cached = { prices, readAt: Date.now() };
+        return prices;
       }
       this.logger.error(`list: routing price list refused status=${String(response.status)}`);
     } catch (error) {

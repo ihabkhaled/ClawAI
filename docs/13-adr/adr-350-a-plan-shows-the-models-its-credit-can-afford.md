@@ -31,8 +31,13 @@ price moved.
 - Turning it on can take models from current subscribers. Read the preview per plan first.
 - Models priced per picture, second or character are not covered; class rules still apply to them.
 - The rule limits which models a plan reaches, not what a request costs: credit holds are unchanged. If the price list
-  was never read, or a model has no token price, nothing is hidden.
+  was never read, or a model has no token price, the credit rule hides nothing; a model forced off by name stays hidden
+  (switch on).
 - Deploy auth, routing and chat together. An older consumer ignores `hiddenModels`.
+
+- An override is a cost class or `PROVIDER/model`; anything else is refused. A hidden model is also hidden under
+  every media adapter name of its connector (`IMAGE_*`, `VIDEO_*`, `AUDIO_*`). One unreadable price row drops only
+  that row.
 
 ## Alternatives
 

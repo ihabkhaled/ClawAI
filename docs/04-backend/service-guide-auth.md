@@ -2028,3 +2028,5 @@ only for a job of a price rule above 1, and no image runs such a rule yet.
 plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hide}` saves the overrides. Both need
 `ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`). Prices come from
 routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.
+
+A model forced off stays hidden with no price row or price list, and under its media adapter names.
