@@ -1,10 +1,10 @@
 import type {
   DeepResearchAllowanceSnapshot,
   DeepResearchBillingKind,
+  DeepResearchBudgetChoice,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
   DeepResearchMoneyView,
-  DeepResearchOptionCap,
   DeepResearchPause,
 } from '@claw/shared-types';
 import type {
@@ -18,6 +18,7 @@ import type {
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
 import type { DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
+import type { DeepJobOptionTerms, DeepJobOptionWork } from './deep-job-option.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import type { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import type { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
@@ -147,6 +148,8 @@ export type DeepJobPlanState = {
   languages?: Record<string, DeepJobLanguageTally>;
   /** Searches by whether any engine answered. Kept only for a job of a newer price rule, which is priced on them. */
   searchUnits?: DeepJobSearchUnits;
+  /** The work of the options a person added, by price line. Absent on a job without options. */
+  optionWork?: Record<string, DeepJobOptionWork>;
 };
 
 /** One unit = one search, however many engines and result pages it was sent to. */
@@ -301,6 +304,13 @@ export type DeepJobOpenResult =
   | { refusal: DeepJobRefusal; job: null; existing: false }
   | { refusal: null; job: ResearchJob; existing: boolean };
 
+/** What the person chose for the moment the accepted limit is used up. */
+export type DeepJobAtLimit = {
+  choice: DeepResearchBudgetChoice;
+  /** The second limit in customer price; null unless the choice is to continue to it. */
+  secondLimitMicroUsd: number | null;
+};
+
 /** What the activation of a pending start writes once auth-service has said yes. */
 export type DeepJobActivation = {
   jobId: string;
@@ -313,8 +323,12 @@ export type DeepJobActivation = {
   openTier: boolean;
   /** The price rule auth-service admitted the job under; null = the older ones. */
   pricePolicyVersion: number | null;
+  /** Kept for writing the report, out of reach of every search; absent = the older rules. */
+  finalizationReserveMicroUsd?: number;
   /** The most each added option may spend; absent = the job has none. */
-  optionCaps?: DeepResearchOptionCap[];
+  optionCaps?: DeepJobOptionTerms[];
+  /** What happens when the accepted limit is used up; absent = the job has no such limit. */
+  atLimit?: DeepJobAtLimit;
   now: Date;
   expiresAt: Date;
 };
@@ -334,6 +348,7 @@ export type DeepJobStepResult =
   | { step: DeepJobStep.CONTINUE; job: ResearchJob }
   | { step: DeepJobStep.STOP; job: ResearchJob; reason: DeepJobStopReason }
   | { step: DeepJobStep.BACKOFF; job: ResearchJob; delayMs: number }
+  | { step: DeepJobStep.PAUSE; job: ResearchJob }
   | { step: DeepJobStep.LOST };
 
 /** What one website allows: pages at once, and the least time between two starts (registry `deepWorker.perSite*`). */
@@ -357,6 +372,8 @@ export type DeepJobRunLimits = {
   jobTtlMs: number;
   jobListLimit: number;
   sourcesShownLimit: number;
+  /** How long a job that used its accepted limit waits for its owner. */
+  budgetDecisionHours: number;
 };
 
 /** The worker container's limits (registry keys `research.deepWorker.*`) and the job-run limits, read once per slice. */
@@ -613,3 +630,9 @@ export interface DeepJobReportView {
   reportMarkdown: string | null;
   reportWordCount: number | null;
 }
+
+/** The activation columns only some price rules write. */
+export type DeepJobRuleFields = Pick<
+  DeepJobActivation,
+  'optionCaps' | 'finalizationReserveMicroUsd'
+>;

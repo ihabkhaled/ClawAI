@@ -183,6 +183,7 @@ export const DEEP_JOB_STOP_TEXT: Readonly<Record<DeepJobStopReason, string>> = {
   [DeepJobStopReason.NO_SEARCH_PROVIDER]: 'no search provider is available for background research',
   [DeepJobStopReason.ALLOWANCE_USED]: 'the web search or page read allowance ran out',
   [DeepJobStopReason.CANCELLED_BY_USER]: 'it was cancelled',
+  [DeepJobStopReason.FINISHED_BY_USER]: 'its owner asked for the report early',
   [DeepJobStopReason.FEATURE_SWITCHED_OFF]: 'background research was switched off',
   [DeepJobStopReason.PLAN_NO_LONGER_ALLOWS]: 'the plan no longer allows background research',
   [DeepJobStopReason.TOO_MANY_RESTARTS]: 'it was interrupted too many times',

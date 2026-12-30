@@ -89,6 +89,9 @@ export {
   DeepResearchReadRoute,
   DeepResearchReportOutcome,
   DeepResearchSettlement,
+  DeepResearchExtendRefusal,
+  DeepResearchReportCallOutcome,
+  DeepResearchReportCallRefusal,
   DeepResearchSourceType,
   DeepResearchStage,
 } from './deep-research.enum';

@@ -110,13 +110,16 @@ export type DeepResearchWriteOutcome = {
 };
 
 /** A model call for one prompt: the seam the writer is tested through. */
-export type DeepResearchModelCall = (input: {
+export type DeepResearchModelCallInput = {
   provider: string;
   model: string;
   system: string;
   prompt: string;
   maxOutputTokens: number;
-}) => Promise<{ content: string; provider: string; model: string }>;
+};
+export type DeepResearchModelCall = (
+  input: DeepResearchModelCallInput,
+) => Promise<{ content: string; provider: string; model: string }>;
 
 export type { DeepResearchEvidence };
 

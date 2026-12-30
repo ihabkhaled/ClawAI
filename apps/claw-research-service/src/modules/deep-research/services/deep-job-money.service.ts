@@ -42,7 +42,10 @@ export class DeepJobMoneyService {
         userId: job.userId,
         requestId: requestKey,
         pricePolicyVersion,
-        heldCostMicroUsd: Number(job.heldMicroUsd + job.finalizationReserveMicroUsd),
+        // An ended job writes no report any more, so nothing is kept for one.
+        heldCostMicroUsd: Number(
+          job.heldMicroUsd + (job.finishedAt === null ? job.finalizationReserveMicroUsd : 0n),
+        ),
         lines: await this.linesOf(job),
       });
     } catch (error) {

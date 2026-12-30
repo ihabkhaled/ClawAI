@@ -143,6 +143,9 @@ export type DeepResearchJobsLocaleTranslation = {
     delete: string;
     export: string;
     noReport: string;
+    pauseDecided: string;
+    nothingToFinish: string;
+    reportFundsSpent: string;
   };
   form: {
     model: string;

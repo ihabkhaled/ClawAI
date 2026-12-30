@@ -145,6 +145,10 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     delete: 'Impossible de supprimer la tâche.',
     export: 'L’export a échoué. Réessayez.',
     noReport: 'Cette tâche n’a pas de rapport à exporter.',
+    pauseDecided:
+      'Cette question a déjà reçu une réponse. Rechargez pour voir où en est le rapport.',
+    nothingToFinish: 'Il n’y a encore rien à partir de quoi rédiger un rapport.',
+    reportFundsSpent: 'L’argent réservé à ce rapport a été épuisé pendant sa rédaction.',
   },
   form: {
     model: 'Modèle du rapport',

@@ -9,11 +9,23 @@ import {
 } from '../constants/deep-research.constants';
 import { knownPricePolicy } from './deep-price-policy.utility';
 
-/** A job that counts against its owner and the platform: it holds a count and a price until it ends. */
+/** Statuses in which no worker holds the job and nothing runs. They are never claimed, expired or swept as stale. */
+export const PAUSED_JOB_STATUSES: ResearchJobStatus[] = [
+  ResearchJobStatus.PAUSED_BUDGET,
+  ResearchJobStatus.EXTENDING,
+  ResearchJobStatus.PAUSED_OWNER,
+  ResearchJobStatus.WAITING_REMOTE,
+];
+
+/**
+ * A job that counts against its owner and the platform: it holds a count and a price until it ends, also while it is
+ * paused. A paused job takes no worker slot.
+ */
 export const ACTIVE_JOB_STATUSES: ResearchJobStatus[] = [
   ResearchJobStatus.QUEUED,
   ResearchJobStatus.RUNNING,
   ResearchJobStatus.WRITING,
+  ...PAUSED_JOB_STATUSES,
 ];
 
 /** A job a worker may claim and run. A WRITING job waits for its report and is never claimed. */
@@ -61,13 +73,15 @@ export const unownedJob = (now: Date): Prisma.ResearchJobWhereInput => ({
 });
 
 /**
- * Due now, or waiting with a cancel to carry out: a cancel never waits out a back-off. A job of a price rule this
+ * Due now, or waiting with a cancel or a "finish now" to carry out: neither waits out a back-off. A job of a price rule this
  * image does not run is not due here, so the job behind it is.
  */
 export const dueJob = (now: Date): Prisma.ResearchJobWhereInput => ({
   status: { in: RUNNABLE_JOB_STATUSES },
   AND: [
-    { OR: [{ nextRunAt: { lte: now } }, { cancelRequested: true }] },
+    {
+      OR: [{ nextRunAt: { lte: now } }, { cancelRequested: true }, { finishReason: { not: null } }],
+    },
     unownedJob(now),
     knownPricePolicy(),
   ],

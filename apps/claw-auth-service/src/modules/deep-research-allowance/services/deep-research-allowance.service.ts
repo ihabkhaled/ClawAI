@@ -80,6 +80,7 @@ import {
   toDeepResearchPlanFacts,
 } from '../utilities/deep-research-decision.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
+import { DeepResearchExtensionService } from './deep-research-extension.service';
 import { DeepResearchPricePolicyService } from './deep-research-price-policy.service';
 import { DeepResearchWalletService } from './deep-research-wallet.service';
 
@@ -115,6 +116,7 @@ export class DeepResearchAllowanceService {
     private readonly tunables: CachedSettingsReader,
     private readonly policies: DeepResearchPricePolicyService,
     private readonly walletRule: DeepResearchWalletService,
+    private readonly extensions: DeepResearchExtensionService,
   ) {}
 
   async admit(
@@ -236,7 +238,7 @@ export class DeepResearchAllowanceService {
     // effect, again for a repeat of the same settlement. Each effect is idempotent by itself.
     const effect =
       current.state === target
-        ? await this.applySideEffect(current, input.settlement, input.spentMicroUsd)
+        ? await this.applySideEffect(current, input.settlement, now, input.spentMicroUsd)
         : NO_EFFECT;
     return this.settleResult(current, input.settlement, moved, effect);
   }
@@ -439,6 +441,7 @@ export class DeepResearchAllowanceService {
         await this.applySideEffect(
           { ...row, state: DeepResearchAdmissionState.RELEASED },
           DeepResearchSettlement.RELEASE,
+          context.now,
         );
       }
       return this.walletAnswer(input, context, DeepResearchStartRefusal.DAILY_CHARGE_LIMIT);
@@ -797,7 +800,7 @@ export class DeepResearchAllowanceService {
     // A released attempt (abandoned here or settled earlier) may still owe its refund or its slot: give
     // both back before the id is decided again as a new attempt.
     if (reusing.state === DeepResearchAdmissionState.RELEASED) {
-      await this.applySideEffect(reusing, DeepResearchSettlement.RELEASE);
+      await this.applySideEffect(reusing, DeepResearchSettlement.RELEASE, context.now);
     }
     if (!(await this.admissions.takeOver(reusing, fresh))) return DeepResearchReuseBlock.LOST;
     return this.owned(input, quoted ? row.priceMicroUsd : null);
@@ -875,14 +878,15 @@ export class DeepResearchAllowanceService {
   private async applySideEffect(
     row: DeepResearchAdmissionRow,
     settlement: DeepResearchSettlement,
+    now: Date,
     spentMicroUsd?: number,
   ): Promise<DeepResearchSideEffect> {
     const releasing = settlement === DeepResearchSettlement.RELEASE;
     if (row.billing === DeepResearchAdmissionBilling.EXEMPT) return NO_EFFECT;
     if (!releasing && typeof row.budgetMicroUsd === 'bigint') {
-      return this.settleBudget(row, row.budgetMicroUsd, spentMicroUsd);
+      return this.settleBudget(row, row.budgetMicroUsd, now, spentMicroUsd);
     }
-    return this.settleCountOrCharge(row, releasing);
+    return this.settleCountOrCharge(row, releasing, now);
   }
 
   /** PAID and WALLET both took the user's money, so a release owes it back. */
@@ -897,13 +901,14 @@ export class DeepResearchAllowanceService {
   private async settleCountOrCharge(
     row: DeepResearchAdmissionRow,
     releasing: boolean,
+    now: Date,
   ): Promise<DeepResearchSideEffect> {
     const abandoned = row.featureUsageId === null && row.creditRequestId === null;
     if (row.billing === DeepResearchAdmissionBilling.INCLUDED || (abandoned && releasing)) {
       await this.settleSlot(row, releasing);
     }
     const owesRefund = releasing && (DeepResearchAllowanceService.tookMoney(row) || abandoned);
-    return owesRefund ? this.refundCharge(row) : NO_EFFECT;
+    return owesRefund ? this.refundCharge(row, now) : NO_EFFECT;
   }
 
   /**
@@ -916,14 +921,17 @@ export class DeepResearchAllowanceService {
   private async settleBudget(
     row: DeepResearchAdmissionRow,
     budget: bigint,
+    now: Date,
     spentMicroUsd: number | undefined,
   ): Promise<DeepResearchSideEffect> {
     if (row.refundedMicroUsd !== null) {
       return { refundedMicroUsd: row.refundedMicroUsd, refundPending: false };
     }
-    const charges = await this.chargesOf(row);
+    const charges = await this.chargesOf(row, now);
     if (charges.undecided) {
-      this.logger.warn(`settle: a top-up is still undecided request=${row.requestId}`);
+      this.logger.warn(
+        `settle: a top-up is still undecided or being returned request=${row.requestId}`,
+      );
       return { refundedMicroUsd: 0n, refundPending: true };
     }
     const total = budget + charges.toppedUpMicroUsd;
@@ -949,16 +957,19 @@ export class DeepResearchAllowanceService {
   }
 
   /** What this attempt was paid with: the charge at its start, then every top-up that was applied. */
-  private async chargesOf(row: DeepResearchAdmissionRow): Promise<DeepResearchCharges> {
+  private async chargesOf(row: DeepResearchAdmissionRow, now: Date): Promise<DeepResearchCharges> {
     const topUps = await this.admissions.findTopUps(row);
-    const applied = topUps.filter((topUp) => topUp.state === DeepResearchExtensionState.APPLIED);
+    const applied = topUps.filter(
+      (topUp) =>
+        topUp.state === DeepResearchExtensionState.APPLIED && topUp.attempt === row.attempt,
+    );
     return {
       creditRequestIds: [
         row.creditRequestId ?? creditRequestIdFor(row),
         ...applied.map((topUp) => topUp.creditRequestId),
       ],
       toppedUpMicroUsd: applied.reduce((sum, topUp) => sum + topUp.addMicroUsd, 0n),
-      undecided: applied.length < topUps.length,
+      undecided: await this.extensions.closeLeftovers(row, topUps, now),
     };
   }
 
@@ -970,13 +981,16 @@ export class DeepResearchAllowanceService {
 
   /**
    * Gives back all the job paid. Each charge returns whole under its own key, so the settled ones do not wait for a
-   * top-up that is still undecided: that one gives its own charge back when it finds the job over.
+   * top-up that is still undecided: that one gives its own charge back when it finds the job over, or a repeat does.
    */
-  private async refundCharge(row: DeepResearchAdmissionRow): Promise<DeepResearchSideEffect> {
+  private async refundCharge(
+    row: DeepResearchAdmissionRow,
+    now: Date,
+  ): Promise<DeepResearchSideEffect> {
     if (row.refundedMicroUsd !== null) {
       return { refundedMicroUsd: row.refundedMicroUsd, refundPending: false };
     }
-    const charges = await this.chargesOf(row);
+    const charges = await this.chargesOf(row, now);
     let refunded = 0n;
     let pending = charges.undecided;
     for (const creditRequestId of charges.creditRequestIds) {
@@ -1092,7 +1106,7 @@ export class DeepResearchAllowanceService {
       );
     }
     const released = { ...row, state: DeepResearchAdmissionState.RELEASED };
-    const effect = await this.applySideEffect(released, DeepResearchSettlement.RELEASE);
+    const effect = await this.applySideEffect(released, DeepResearchSettlement.RELEASE, now);
     return this.settleResult(released, DeepResearchSettlement.RELEASE, true, effect);
   }
 

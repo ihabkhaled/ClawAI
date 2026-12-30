@@ -1,6 +1,7 @@
 import type { PaygHold } from '@claw/shared-entitlements';
 import type { PaygSurface } from '@claw/shared-types';
 import type { AssembledContext } from './context.types';
+import type { DeepResearchJobFunding } from './deep-research-report-funding.types';
 import type { ThreadSettings } from './execution.types';
 
 /**
@@ -34,6 +35,11 @@ export type PaygCallOptions = {
    * settling it — finalize on success, release on a throw.
    */
   hold?: PaygHold;
+  /**
+   * A Deep research job pays for this one call: no hold on the user's credit, no count on their allowance. Only an
+   * object `issueJobFunding` made from research-service's grant is accepted, once; anything else fails the call.
+   */
+  jobFunding?: DeepResearchJobFunding;
 };
 
 /** What a metered call reports back about its hold. */

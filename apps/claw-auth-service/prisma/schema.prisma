@@ -1831,6 +1831,8 @@ model DeepResearchBudgetExtension {
   expectedTotalMicroUsd BigInt                     @map("expected_total_micro_usd")
   creditRequestId       String                     @unique @map("credit_request_id") @db.VarChar(220)
   state                 DeepResearchExtensionState @default(PENDING)
+  /// Why it was REFUSED (DeepResearchExtendRefusal), so a repeat of the same approval gets the same answer.
+  refusal               String?                    @db.VarChar(20)
   createdAt             DateTime                   @default(now()) @map("created_at")
   decidedAt             DateTime?                  @map("decided_at")
 

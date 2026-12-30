@@ -1168,8 +1168,8 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 ## Deep research price-policy storage (2026-12-30)
 
 [Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---storage-for-a-versioned-deep-research-price-policy).
-Admit, settle and money read and write `WALLET`, its frozen terms and its line rows for a caller that names a newer rule (none does yet). Top-ups
-(the extension table), pauses and the expiry month of plan credit have no writer yet.
+Admit, settle and money read and write `WALLET`, its frozen terms and its line rows for a caller that names a newer rule (none does yet). Pauses
+and the expiry month of plan credit have no writer yet.
 
 - **This image runs price rule 1 only** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Ask `DeepResearchPricePolicyService` before any new code
   keeps money for a row, and before the row's state changes. Never check the rule on a RELEASE. A `WALLET` row never takes a slot.
@@ -1237,3 +1237,11 @@ payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_
 
 `POST internal/deep-research/quote` reads only. An option is sold only when it is in `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` (empty)
 and its price setting is above 0; add one only with the search step that books on its price line.
+
+## Deep research top-up (2026-12-30, dark)
+
+`POST internal/deep-research/extend` ([guide](../../docs/04-backend/service-guide-auth.md#topping-up-a-running-job-2026-12-30-dark)). Easy to break:
+
+- Only the call that inserted the PENDING row may charge. Never charge on a takeover: `charge` is not safe for two callers with one id.
+- Lock order is the user's day, then the admission row. APPLIED only under the admission lock while it is ACTIVE.
+- Never raise `budgetMicroUsd` on the row. Anything not decided is a 5xx, never a 4xx or `applied: false`.

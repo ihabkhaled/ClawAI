@@ -44,6 +44,11 @@ export function readDeepPlannerLimits(reader?: CachedSettingsReader): DeepPlanne
     evidenceMaxSources: readResearchSetting(reader, s.evidenceMaxSources),
     evidenceExcerptChars: readResearchSetting(reader, s.evidenceExcerptChars),
     reportMaxChars: readResearchSetting(reader, s.reportMaxChars),
+    reportReservePercent: readResearchSetting(reader, s.reportReservePercent),
+    reportCallMinutes: readResearchSetting(reader, s.reportCallMinutes),
+    reportBookingWaitMinutes: readResearchSetting(reader, s.reportBookingWaitMinutes),
+    optionQueriesPerLanguage: readResearchSetting(reader, s.optionQueriesPerLanguage),
+    optionQueriesPerRound: readResearchSetting(reader, s.optionQueriesPerRound),
   };
 }
 

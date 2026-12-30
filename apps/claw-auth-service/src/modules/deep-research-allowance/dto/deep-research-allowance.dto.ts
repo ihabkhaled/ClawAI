@@ -6,7 +6,10 @@ import {
 import { z } from 'zod';
 
 import { CREDIT_USER_ID_MAX_LENGTH } from '../../credit/constants/credit.constants';
-import { DEEP_RESEARCH_REQUEST_ID_MAX_LENGTH } from '../constants/deep-research-allowance.constants';
+import {
+  DEEP_RESEARCH_PAUSE_ID_MAX_LENGTH,
+  DEEP_RESEARCH_REQUEST_ID_MAX_LENGTH,
+} from '../constants/deep-research-allowance.constants';
 import { DEEP_RESEARCH_MAX_OPTION_LINES } from '../constants/deep-research-price-policy.constants';
 
 const userId = z.string().min(1).max(CREDIT_USER_ID_MAX_LENGTH);
@@ -88,6 +91,17 @@ export const deepResearchMoneySchema = z.strictObject({
   lines: lineFacts,
 });
 export type DeepResearchMoneyDto = z.infer<typeof deepResearchMoneySchema>;
+
+export const deepResearchExtendSchema = z.strictObject({
+  userId,
+  requestId,
+  pauseId: z.string().min(1).max(DEEP_RESEARCH_PAUSE_ID_MAX_LENGTH),
+  approvalKey: z.string().min(1).max(DEEP_RESEARCH_REQUEST_ID_MAX_LENGTH),
+  addMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  // The whole budget after this top-up, as the person approved it.
+  expectedTotalMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
+export type DeepResearchExtendDto = z.infer<typeof deepResearchExtendSchema>;
 
 export const deepResearchAllowanceParamSchema = z.strictObject({ userId });
 export type DeepResearchAllowanceParamDto = z.infer<typeof deepResearchAllowanceParamSchema>;

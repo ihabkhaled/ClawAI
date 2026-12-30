@@ -31,6 +31,7 @@ import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.util
 import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service';
 import { DeepJobFinalizeManager } from './deep-job-finalize.manager';
 import { DeepJobHandoverManager } from './deep-job-handover.manager';
+import { DeepJobPauseManager } from './deep-job-pause.manager';
 import { DeepJobSliceManager } from './deep-job-slice.manager';
 import { type ResearchJob, ResearchJobBilling } from '../../../generated/prisma';
 import type { DeepJobSliceContext, DeepWorkerLimits } from '../types/deep-research.types';
@@ -63,6 +64,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly catalogProbeRuns?: CatalogProbeRunService,
+    @Optional() private readonly pauses?: DeepJobPauseManager,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -329,6 +331,12 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       }
       if (result.step === DeepJobStep.STOP) {
         await this.finalizer.finalize(result.job, leaseToken, result.reason);
+        return;
+      }
+      if (result.step === DeepJobStep.PAUSE) {
+        await (this.pauses === undefined
+          ? this.finalizer.finalize(result.job, leaseToken, DeepJobStopReason.COST_CAP)
+          : this.pauses.atLimit(result.job, leaseToken));
         return;
       }
       if (result.step === DeepJobStep.BACKOFF) {

@@ -419,11 +419,33 @@ path does not send them yet.
 1. **Start.** `ChatMessagesService.createMessage` branches to `DeepResearchStartManager.start`: model required, allowance preflight (429 `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL`), then `POST /internal/research/deep/jobs` (key `chat:<userMessageId>`) BEFORE any model call. The body names no search, page or minute numbers: research-service starts the job on its registry defaults (`research.deepAdmission.defaultMax*`), never the plan maximum (2026-12-18). 409 `DEEP_RESEARCH_CONSENT_REQUIRED` / 402 `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT` store nothing; a retry with `confirmedPaid: true` continues. Started: the user message plus a placeholder assistant message (metadata `type: deep_research`, `deepResearch.jobId`). No search, no answer, no token spend.
 2. **Write.** `DeepResearchReportConsumer` handles `research.deep_job.sources_ready`; `DeepResearchReportWriterManager` is idempotent (Redis done marker plus a renewed lock, safe for 4 replicas), reads the evidence route, writes section by section with the model stored on the job through `ModeExecutionGatewayManager` (the token chokepoint: counts against daily and monthly limits), cleans citations to known numbers, assembles summary, sections, disagreements, unverified, source list and coverage line, stores it in the message, streams it on the stream bus and writes back (`WRITTEN` or `FAILED`, `partial`). Evidence is fenced as hostile web text. Limit exhausted or Stop keeps the finished sections and marks the report partial. Stop key is `deep-research:<jobId>`, never the thread id.
 3. **Endpoints** (`/api/v1/chat-messages/deep-research`): `POST preflight`, `POST messages/:id/stop`, `POST messages/:id/summary` (short version, ordinary chat spend).
-   **Newer price rule (2026-12-30).** A job whose `pricePolicyVersion` is above 1 may be written only with a funding grant, and none can be given yet. Its event (`research.deep_job.priced_sources_ready`) is refused and acked, and the writer, a rewrite and every surface run refuse when the evidence names such a rule (`needsFundingGrant`): no model is called.
+   **Newer price rule (2026-12-30).** A job whose `pricePolicyVersion` is above 1 may be written only with a funding grant. The report writer asks for one before each call (see "A report the job pays for" below); a surface run (Compare, a lab) cannot and still refuses such a job (`needsFundingGrant`). No such job can be started yet.
 4. **Follow-ups** use the latest finished job in the thread: `ContextAssemblyManager.assemble` adds its fenced sources, so every surface gets them.
 5. **Other surfaces refuse it.** `researchFields` (compare, consensus, escalation, judge, labs, pipelines) rejects it with `DEEP_RESEARCH_NOT_AVAILABLE_HERE` (400); regenerate and edit-and-resend answer 409 `DEEP_RESEARCH_RERUN_NOT_SUPPORTED`; voice-note-only, attachment-only, zero-retention and local-only turns are refused. Agents have no research mode; shared chats are read-only.
 6. **Known gaps.** No router fallback model yet (`DeepResearchFallbackModelClient.resolve` returns null, so a failing model writes back FAILED); no "known slow" warning; AUTO thread with no picked model is refused (`DEEP_RESEARCH_MODEL_REQUIRED`); a deleted chat makes the writer write back FAILED, there is no cancel route; streaming is per section, not per token.
 7. **Settings:** 15 `chat.deepResearch*` keys (report words 2,000-6,000, evidence window, retries, warn thresholds, timeouts, lock TTL and more). Audited 2026-12-18 (rule 76): `chat-messages/constants/deep-research.constants.ts` holds no tunable number any more. What is left is names, codes, Redis prefixes, Lua scripts, the citation regex, marker lists and a few size caps on text that came from the open web, each with an `// invariant(...)` note; `tunables:check` is green and the chat baseline has no Deep research entry.
+
+## A report the job pays for (2026-12-30, dark)
+
+For jobs of a price rule above 1, which cannot be started yet. Jobs of rule 1 are written and billed as before.
+
+1. **Who pays.** `research.deep_job.priced_sources_ready` reaches the same writer with `priced: true`. The evidence decides: a job of a
+   newer rule is paid by the job; an event that says so for a job of rule 1 is refused.
+2. **How long the report can be.** `DeepResearchReportFundingManager.terms` asks research-service what is left for the report and what each
+   usable writer model costs. `reportBudgetOf` plans it: the first model that can write the full length, else the one that answers the most
+   sub-questions. Sections get shorter first, then read fewer sources, then sub-questions are left out; the "what could not be verified" part
+   says what. Nothing fits: the source list, as when no model can write.
+3. **Each call.** `open` asks for a grant (new operation id, prompt tokens estimated high, most output wanted), the chokepoint takes it once
+   and touches neither credit nor allowance, and `close` sends the real tokens. Amounts are worked out by research-service only.
+4. **How it ended.** `ANSWERED` with tokens; `NOT_SENT` when nothing left or the provider refused (money back); `UNUSABLE` for a stop, a
+   timeout or an empty answer (money stays held). An answer without token counts is `UNUSABLE` too: its section is kept, the platform pays.
+5. **A booking that fails.** The end is in Redis (`chat:deep-research:bookings:<jobId>`) before the call leaves. It is sent again at the next
+   run, before the report is written back, after it (`chat.deepResearchBusyRetries` times), and when the event comes again.
+6. **Limits.** The start check still asks for the user's allowance; a report cut by the job's money uses the same "partial" words as a used-up
+   allowance; money left over from the search is not lent to the report.
+
+Tests: `deep-research-paid-report-chokepoint.spec.ts` (real chokepoint), `deep-research-report-writer.paid.spec.ts` (writer, runner and
+funding against a ledger double), `deep-research-funding.client.spec.ts` (exact bodies over HTTP).
 
 ## Clarifying questions in an answer
 

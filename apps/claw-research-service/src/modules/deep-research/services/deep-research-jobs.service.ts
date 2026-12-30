@@ -19,6 +19,7 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
@@ -33,6 +34,7 @@ import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.util
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
 import { FINISHED_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
+import { hasAcceptedLimit } from '../utilities/deep-job-pause.utility';
 import { wordCountOf } from '../utilities/deep-evidence.utility';
 import { fallbackReportOf, needsFallbackReport } from '../utilities/deep-fallback-report.utility';
 import { readDeepPlannerLimits } from '../utilities/deep-planner-limits.utility';
@@ -61,6 +63,7 @@ export class DeepResearchJobsService {
     // Absent: an ended job without a report shows none, only its sources.
     @Optional() private readonly fallbackSources?: ResearchJobEvidenceRepository,
     @Optional() private readonly money?: DeepJobMoneyService,
+    @Optional() private readonly pauses?: DeepJobPauseManager,
   ) {}
 
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
@@ -163,8 +166,30 @@ export class DeepResearchJobsService {
     );
     if (free !== null) {
       await this.finalizer.finalize(free, leaseToken, DeepJobStopReason.CANCELLED_BY_USER);
+    } else {
+      await this.cancelPaused(userId, id);
     }
     return this.get(userId, id);
+  }
+
+  /**
+   * A job waiting for a decision has no worker either. The wish is already on the row, so a pause that changes hands
+   * right now is still cancelled by the next sweep; one that just went to its report ends here.
+   */
+  private async cancelPaused(userId: string, id: string): Promise<void> {
+    const job = await this.jobs.findById(id);
+    if (job === null || !hasAcceptedLimit(job)) {
+      return;
+    }
+    if (job.status !== ResearchJobStatus.WRITING) {
+      await this.pauses?.cancel(job);
+      return;
+    }
+    if (
+      await this.jobs.cancelWriting(id, userId, DeepJobStopReason.CANCELLED_BY_USER, new Date())
+    ) {
+      await this.ends.ended(id);
+    }
   }
 
   /**

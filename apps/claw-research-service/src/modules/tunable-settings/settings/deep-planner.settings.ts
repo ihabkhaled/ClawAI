@@ -275,6 +275,24 @@ export const deepPlannerSettings = {
     unit: 'notes',
     description: 'A sub-question with fewer notes than this has weak evidence.',
   }),
+  optionQueriesPerLanguage: plannerSetting({
+    key: 'research.deepOptions.queriesPerLanguage',
+    default: 4,
+    min: 1,
+    max: 20,
+    unit: 'queries',
+    description:
+      'Most searches the extra languages option sends in each language it adds, inside the money of that option.',
+  }),
+  optionQueriesPerRound: plannerSetting({
+    key: 'research.deepOptions.queriesPerRound',
+    default: 20,
+    min: 1,
+    max: 100,
+    unit: 'queries',
+    description:
+      'Most searches one round of the exhaustive search option adds after the job finished its own, inside the money of that option.',
+  }),
   followUpSharePercent: plannerSetting({
     key: 'research.deepGaps.heldBackSharePercent',
     default: 10,
@@ -371,5 +389,33 @@ export const deepPlannerSettings = {
     max: 2_000_000,
     unit: 'characters',
     description: 'Longest report text accepted back from the writer.',
+  }),
+  reportReservePercent: plannerSetting({
+    key: 'research.deepHandover.reportReservePercent',
+    default: 40,
+    min: 5,
+    max: 90,
+    unit: 'percent',
+    description:
+      'For a job with an accepted spending limit: the share of its budget kept for writing the report. Searching and reading can never spend it. Options the person added keep their own money and are not counted. Higher gives longer reports and less searching.',
+    danger: SettingDanger.Dangerous,
+  }),
+  reportCallMinutes: plannerSetting({
+    key: 'research.deepHandover.reportCallMinutes',
+    default: 15,
+    min: 1,
+    max: 60,
+    unit: 'minutes',
+    description:
+      'For a job with an accepted spending limit: how long the writer may wait before it uses a payment it was granted for one part of the report. After that the payment is refused.',
+  }),
+  reportBookingWaitMinutes: plannerSetting({
+    key: 'research.deepHandover.reportBookingWaitMinutes',
+    default: 30,
+    min: 1,
+    max: 1440,
+    unit: 'minutes',
+    description:
+      'For a job with an accepted spending limit: how long the final price waits, after the job ended, for the cost of report calls that were not booked yet. After that the platform carries them and the person is not charged for them.',
   }),
 } as const;

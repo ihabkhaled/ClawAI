@@ -144,6 +144,9 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     delete: 'Não foi possível excluir o trabalho.',
     export: 'A exportação falhou. Tente novamente.',
     noReport: 'Este trabalho não tem relatório para exportar.',
+    pauseDecided: 'Esta pergunta já foi respondida. Recarregue para ver como está o relatório.',
+    nothingToFinish: 'Ainda não há nada a partir do qual escrever um relatório.',
+    reportFundsSpent: 'O dinheiro reservado para este relatório acabou enquanto ele era escrito.',
   },
   form: {
     model: 'Modelo do relatório',

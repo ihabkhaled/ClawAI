@@ -144,6 +144,10 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     delete: 'कार्य हटाया नहीं जा सका।',
     export: 'निर्यात विफल रहा। फिर कोशिश करें।',
     noReport: 'इस कार्य में निर्यात करने के लिए रिपोर्ट नहीं है।',
+    pauseDecided:
+      'इस प्रश्न का उत्तर पहले ही दिया जा चुका है। रिपोर्ट की स्थिति देखने के लिए पेज दोबारा लोड करें।',
+    nothingToFinish: 'रिपोर्ट लिखने के लिए अभी कुछ नहीं है।',
+    reportFundsSpent: 'इस रिपोर्ट के लिए अलग रखी गई राशि लिखते समय ख़त्म हो गई।',
   },
   form: {
     model: 'रिपोर्ट का मॉडल',

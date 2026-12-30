@@ -53,20 +53,20 @@ export class DeepResearchReportConsumer implements OnModuleInit {
   }
 
   /**
-   * A job of a newer price rule. Its report may be written only with a valid funding grant, and no image can give or
-   * check one yet, so every such message is refused before anything is read or spent. It is acked, not thrown:
-   * research-service sends it again while the job waits and ends the job without a report (all returned) if none comes.
+   * A job of a newer price rule: the job pays for its report. The writer asks research-service for a grant before each
+   * model call and refuses the job when it cannot, so nothing of it is ever billed to the person. A refusal is acked,
+   * not thrown: research-service sends the event again while the job waits and ends the job without a report (all
+   * returned) if none comes.
    */
   onPricedSourcesReady(data: unknown): Promise<void> {
-    const parsed = sourcesReadySchema.safeParse(data);
-    const job = parsed.success ? parsed.data.jobId : 'unreadable';
-    this.logger.error(
-      `onPricedSourcesReady: job ${job} ${DeepResearchWriterOutcome.REFUSED_NO_GRANT}: no model is called`,
-    );
-    return Promise.resolve();
+    return this.write(data, true);
   }
 
-  async onSourcesReady(data: unknown): Promise<void> {
+  onSourcesReady(data: unknown): Promise<void> {
+    return this.write(data, false);
+  }
+
+  private async write(data: unknown, priced: boolean): Promise<void> {
     const parsed = sourcesReadySchema.safeParse(data);
     if (!parsed.success) {
       this.logger.warn('onSourcesReady: unreadable payload, dropped');
@@ -75,11 +75,12 @@ export class DeepResearchReportConsumer implements OnModuleInit {
     const s = chatSettingsRegistry.settings;
     const retries = readChatSetting(this.settings, s.deepResearchBusyRetries);
     const delayMs = readChatSetting(this.settings, s.deepResearchBusyRetryDelayMs);
-    const payload = {
+    const payload: DeepResearchSourcesReady = {
       jobId: parsed.data.jobId,
       ownerId: parsed.data.ownerId,
       threadId: parsed.data.threadId ?? null,
       assistantMessageId: parsed.data.assistantMessageId ?? null,
+      ...(priced ? { priced } : {}),
     };
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       // A job started from Compare, Consensus, Escalation or a lab is answered by that surface, not written as a report.

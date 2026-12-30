@@ -9,7 +9,7 @@ import {
 } from '@claw/shared-types';
 import { type Mock, vi } from 'vitest';
 
-import { BusinessException } from '../../../../common/errors';
+import { BusinessException, DeepResearchModelCallError } from '../../../../common/errors';
 import { DeepResearchMessageState } from '../../enums/deep-research-state.enum';
 import {
   DeepResearchRewriteResult,
@@ -17,7 +17,6 @@ import {
 } from '../../enums/deep-research-writer-outcome.enum';
 import type { DeepResearchSourcesReady } from '../../types/deep-research-writer.types';
 import { deepResearchMetadata } from '../../utilities/deep-research-metadata.utility';
-import { DeepResearchModelCallError } from '../deep-research-model-runner.manager';
 import { DeepResearchReportWriterManager } from '../deep-research-report-writer.manager';
 import { sleep } from '../../utilities/deep-research-sleep.utility';
 

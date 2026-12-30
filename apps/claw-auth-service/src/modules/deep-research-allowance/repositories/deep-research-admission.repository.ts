@@ -21,6 +21,7 @@ import {
   type DeepResearchWalletStart,
 } from '../types/deep-research-wallet.types';
 import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
+import { toppedUpToday } from '../utilities/deep-research-extension.utility';
 
 /**
  * The memory behind idempotent admit and settle. Every transition is a conditional `updateMany` on the
@@ -209,9 +210,7 @@ export class DeepResearchAdmissionRepository {
   ): Promise<DeepResearchWalletActivation> {
     const { start, ...charge } = data;
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`deep-research-day:${row.userId}`}, 0))`,
-      );
+      await this.lockDay(tx, row.userId);
       const today = await this.chargedToday(tx, row.userId, row.periodKey, now);
       if (today + charge.chargedMicroUsd > start.dailyChargeCapMicroUsd) {
         return DeepResearchWalletActivation.OVER_DAILY_LIMIT;
@@ -234,35 +233,60 @@ export class DeepResearchAdmissionRepository {
     });
   }
 
-  /** What wallet jobs of this UTC day took from the user and did not give back, top-ups included. */
+  /** One start or top-up of a user at a time counts the day, until its transaction ends. */
+  async lockDay(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`deep-research-day:${userId}`}, 0))`,
+    );
+  }
+
+  /** What wallet jobs took from the user on this UTC day and did not give back, top-ups included. */
   async walletChargedToday(userId: string, periodKey: string, now: Date): Promise<bigint> {
     return this.chargedToday(this.prisma, userId, periodKey, now);
   }
 
-  private async chargedToday(
+  /**
+   * A top-up counts on its own day, whenever its job started, and from the moment it is PENDING. The last credit added
+   * is the first returned, so a refund of an earlier day's job comes off today's top-ups.
+   */
+  async chargedToday(
     db: Prisma.TransactionClient,
     userId: string,
     periodKey: string,
     now: Date,
   ): Promise<bigint> {
-    const jobs = {
-      userId,
-      periodKey,
-      billing: DeepResearchAdmissionBilling.WALLET,
-      state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
-      claimedAt: { gte: utcDayStart(now) },
-    };
+    const dayStart = utcDayStart(now);
     const charges = await db.deepResearchAdmission.aggregate({
-      where: jobs,
+      where: {
+        userId,
+        periodKey,
+        billing: DeepResearchAdmissionBilling.WALLET,
+        state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
+        claimedAt: { gte: dayStart },
+      },
       _sum: { chargedMicroUsd: true, refundedMicroUsd: true },
     });
-    const topUps = await db.deepResearchBudgetExtension.aggregate({
-      where: { state: DeepResearchExtensionState.APPLIED, admission: jobs },
-      _sum: { addMicroUsd: true },
+    const topUps = await db.deepResearchBudgetExtension.findMany({
+      where: {
+        state: { not: DeepResearchExtensionState.REFUSED },
+        createdAt: { gte: dayStart },
+        admission: {
+          userId,
+          billing: DeepResearchAdmissionBilling.WALLET,
+          state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
+        },
+      },
+      select: {
+        attempt: true,
+        addMicroUsd: true,
+        admission: {
+          select: { id: true, attempt: true, claimedAt: true, refundedMicroUsd: true },
+        },
+      },
     });
     return (
       (charges._sum.chargedMicroUsd ?? 0n) +
-      (topUps._sum.addMicroUsd ?? 0n) -
+      toppedUpToday(topUps, dayStart) -
       (charges._sum.refundedMicroUsd ?? 0n)
     );
   }
@@ -396,16 +420,20 @@ export class DeepResearchAdmissionRepository {
     });
   }
 
-  /** The top-ups of this attempt that took money or still may; a refused one gave its own charge back. */
+  /** Every top-up of the admission, of earlier attempts too, whatever became of it. */
   async findTopUps(row: DeepResearchAdmissionRow): Promise<DeepResearchTopUp[]> {
     return this.prisma.deepResearchBudgetExtension.findMany({
-      where: {
-        admissionId: row.id,
-        attempt: row.attempt,
-        state: { not: DeepResearchExtensionState.REFUSED },
+      where: { admissionId: row.id },
+      select: {
+        id: true,
+        admissionId: true,
+        attempt: true,
+        state: true,
+        addMicroUsd: true,
+        creditRequestId: true,
+        createdAt: true,
       },
-      select: { state: true, addMicroUsd: true, creditRequestId: true },
-      orderBy: { sequence: 'asc' },
+      orderBy: [{ attempt: 'asc' }, { sequence: 'asc' }],
     });
   }
 

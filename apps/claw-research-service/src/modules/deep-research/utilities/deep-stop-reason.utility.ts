@@ -7,3 +7,14 @@ export const stopReasonOf = (stored: string | null): DeepJobStopReason =>
   stored !== null && stored !== DeepJobStopReason.CANCELLED_BY_USER && STOP_REASONS.has(stored)
     ? (stored as DeepJobStopReason)
     : DeepJobStopReason.NO_NEW_QUERIES;
+
+/** What the owner asked of a running job: a cancel wins over a finish. Null = nothing. */
+export function ownersEndOf(held: {
+  cancelRequested: boolean;
+  finishing: boolean;
+}): DeepJobStopReason | null {
+  if (held.cancelRequested) {
+    return DeepJobStopReason.CANCELLED_BY_USER;
+  }
+  return held.finishing ? DeepJobStopReason.FINISHED_BY_USER : null;
+}

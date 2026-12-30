@@ -13,6 +13,8 @@ export enum DeepJobStopReason {
   /** The owner's web search or page read allowance ran out. */
   ALLOWANCE_USED = 'ALLOWANCE_USED',
   CANCELLED_BY_USER = 'CANCELLED_BY_USER',
+  /** The owner asked for the report from what was found so far. */
+  FINISHED_BY_USER = 'FINISHED_BY_USER',
   FEATURE_SWITCHED_OFF = 'FEATURE_SWITCHED_OFF',
   PLAN_NO_LONGER_ALLOWS = 'PLAN_NO_LONGER_ALLOWS',
   TOO_MANY_RESTARTS = 'TOO_MANY_RESTARTS',

@@ -145,6 +145,10 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     delete: 'Der Auftrag konnte nicht gelöscht werden.',
     export: 'Der Export ist fehlgeschlagen. Versuche es erneut.',
     noReport: 'Dieser Auftrag hat keinen Bericht zum Exportieren.',
+    pauseDecided:
+      'Diese Frage wurde bereits beantwortet. Lade neu, um den Stand des Berichts zu sehen.',
+    nothingToFinish: 'Es gibt noch nichts, woraus ein Bericht geschrieben werden kann.',
+    reportFundsSpent: 'Das für diesen Bericht zurückgelegte Geld ging beim Schreiben aus.',
   },
   form: {
     model: 'Berichtsmodell',

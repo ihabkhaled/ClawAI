@@ -44,6 +44,7 @@ import {
   REMOVED_REPORT,
   writtenReport,
 } from '../utilities/deep-job-removal.utility';
+import { atLimitColumnsOf } from '../utilities/deep-job-pause.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type {
   DeepJobActivation,
@@ -118,6 +119,10 @@ export class ResearchJobRepository {
           openTier: input.openTier,
           pricePolicyVersion: input.pricePolicyVersion,
           ...(input.optionCaps === undefined ? {} : { optionCaps: input.optionCaps }),
+          ...(input.finalizationReserveMicroUsd === undefined
+            ? {}
+            : { finalizationReserveMicroUsd: BigInt(input.finalizationReserveMicroUsd) }),
+          ...atLimitColumnsOf(input.atLimit),
           nextRunAt: input.now,
           expiresAt: input.expiresAt,
         },
@@ -293,7 +298,26 @@ export class ResearchJobRepository {
     });
   }
 
-  /** Takes one named job when nobody holds it (an immediate cancel). */
+  /**
+   * Writes "finish now" down on a job that searches or waits to. Once, and never over a cancel. From then on no paid
+   * call starts and the job goes to its report.
+   */
+  async requestFinish(id: string, userId: string, stopReason: string): Promise<boolean> {
+    const asked = await this.prisma.researchJob.updateMany({
+      where: {
+        id,
+        userId,
+        status: { in: RUNNABLE },
+        cancelRequested: false,
+        finishReason: null,
+        AND: [knownPricePolicy()],
+      },
+      data: { finishReason: stopReason },
+    });
+    return asked.count === 1;
+  }
+
+  /** Takes one named job when nobody holds it (an immediate cancel or finish). */
   async claimById(
     id: string,
     leaseToken: string,
@@ -349,14 +373,21 @@ export class ResearchJobRepository {
     id: string,
     leaseToken: string,
     leaseUntil: Date,
-  ): Promise<{ cancelRequested: boolean } | null> {
+  ): Promise<{ cancelRequested: boolean; finishing: boolean } | null> {
     const kept = await this.prisma.researchJob.updateMany({
       where: { id, leaseToken, status: ResearchJobStatus.RUNNING },
       data: { leaseUntil },
     });
-    return kept.count === 1
-      ? this.prisma.researchJob.findUnique({ where: { id }, select: { cancelRequested: true } })
-      : null;
+    const job =
+      kept.count === 1
+        ? await this.prisma.researchJob.findUnique({
+            where: { id },
+            select: { cancelRequested: true, finishReason: true },
+          })
+        : null;
+    return job === null
+      ? null
+      : { cancelRequested: job.cancelRequested, finishing: job.finishReason !== null };
   }
 
   /** Counters, sources and the cost row in one transaction. Null when the lease is lost. */

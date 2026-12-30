@@ -1,9 +1,12 @@
 import type {
   DeepResearchAdmissionOutcome,
   DeepResearchAdmissionReason,
+  DeepResearchExtendRefusal,
   DeepResearchJobSize,
   DeepResearchOwnershipLabel,
   DeepResearchReadRoute,
+  DeepResearchReportCallOutcome,
+  DeepResearchReportCallRefusal,
   DeepResearchReportOutcome,
   DeepResearchSettlement,
   DeepResearchSourceType,
@@ -210,3 +213,94 @@ export type DeepResearchReportWriteback = {
   /** The text ends early (a limit or a failed section) but is worth keeping. */
   partial?: boolean;
 };
+
+/**
+ * How the report of a job with an accepted limit is paid: by the job, from the money kept for it. chat-service asks
+ * research-service before every model call and tells it how the call ended. Between services only (service token), and
+ * chat-service never names an amount: research-service holds and books what the call costs.
+ */
+export type DeepResearchReportFundingRequest = {
+  userId: string;
+  /** The models that could write the report. */
+  models: DeepResearchReportModel[];
+};
+
+/** The highest price per million tokens a model can bill, to plan how long the report can be. */
+export type DeepResearchReportModelRate = DeepResearchReportModel & {
+  inputPerMillionMicroUsd: number;
+  outputPerMillionMicroUsd: number;
+};
+
+export type DeepResearchReportFundingAnswer = {
+  /** False: the job does not wait for a report it pays for, and no call will be granted. */
+  waiting: boolean;
+  /** What is left of the money kept for the report, micro-USD; null for a job without a limit. */
+  reserveMicroUsd: number | null;
+  /** A model without a price of its own is left out. */
+  models: DeepResearchReportModelRate[];
+};
+
+export type DeepResearchReportCallRequest = DeepResearchReportModel & {
+  userId: string;
+  /** Names this one call. It is granted once, whatever comes of it. */
+  operationId: string;
+  /** The most tokens the prompt can come to. */
+  promptTokens: number;
+  maxOutputTokens: number;
+  /** The least output worth paying for: with room for less the call is refused, never cut further. */
+  minOutputTokens: number;
+};
+
+/** Pays for one call of one job, once, for a short time. */
+export type DeepResearchReportCallGrant = DeepResearchReportModel & {
+  grantId: string;
+  jobId: string;
+  operationId: string;
+  /** What was asked for, or less when the money left covers less. */
+  maxOutputTokens: number;
+  /** ISO 8601: the call may not start after it. */
+  expiresAt: string;
+};
+
+export type DeepResearchReportCallAnswer =
+  | { granted: true; grant: DeepResearchReportCallGrant }
+  | { granted: false; refusal: DeepResearchReportCallRefusal };
+
+/** The tokens the provider billed. The three prompt counts do not overlap. */
+export type DeepResearchReportCallUsage = {
+  inputTokens: number;
+  cachedInputTokens: number;
+  cacheWriteInputTokens: number;
+  /** Hidden thinking included. */
+  outputTokens: number;
+};
+
+export type DeepResearchReportCallResult = {
+  userId: string;
+  grantId: string;
+  outcome: DeepResearchReportCallOutcome;
+  /** Absent when nothing was sent, or nobody knows what was billed. */
+  usage?: DeepResearchReportCallUsage;
+};
+
+/** research-service asks for more budget for a paused job. Same approval key = the same answer, one charge. */
+export type DeepResearchExtendRequest = {
+  userId: string;
+  requestId: string;
+  pauseId: string;
+  /** The pause id for a person's approval; `auto:<jobId>` for the second ceiling accepted at start. */
+  approvalKey: string;
+  addMicroUsd: number;
+  /** The whole budget after this top-up. A different figure on the row refuses. */
+  expectedTotalMicroUsd: number;
+};
+
+/** A decided answer. No answer (network, 5xx) is unknown: ask again with the same key. Internal only. */
+export type DeepResearchExtendResult =
+  | {
+      applied: true;
+      totalBudgetMicroUsd: number;
+      maxCostMicroUsd: number;
+      optionCaps?: DeepResearchOptionCap[];
+    }
+  | { applied: false; refusal: DeepResearchExtendRefusal };

@@ -116,6 +116,10 @@ import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { PluginToolLoopManager } from './plugin-tool-loop.manager';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
+import {
+  isRedeemedJobFunding,
+  redeemJobFunding,
+} from '../utilities/deep-research-job-funding.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
 import { hasPluginRefs, needsPluginLoop } from '../utilities/plugin-refs.utility';
 import { paygForPluginRound } from '../utilities/plugin-payg-round.utility';
@@ -223,6 +227,9 @@ export class ChatExecutionManager implements OnModuleInit {
 
   // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
   private readonly takenCallerHolds = new WeakSet<PaygHold>();
+
+  // Calls a Deep research job pays for: its ledger holds and books them, so nothing of the user's is touched.
+  private readonly jobFundedHolds = new WeakSet<PaygHold>();
 
   // Hidden thinking a failed stream had already reported, keyed by the error it ended with (ADR-267).
   private readonly thinkingOfFailedStreams = new WeakMap<Error, UnbilledThinkingSpend>();
@@ -1188,6 +1195,8 @@ export class ChatExecutionManager implements OnModuleInit {
         laneInput.callAbortSignal?.throwIfAborted();
         // Before any hold or dial: a local-only turn reaches no cloud model it does not answer with.
         assertLocalOnlyAllows(provider, model);
+        // Used up here, so the same grant can never carry a second call (the one credit retry keeps it).
+        redeemJobFunding(paygCall?.jobFunding, provider, model);
         return this.routeProviderCall(
           provider,
           model,
@@ -1196,7 +1205,15 @@ export class ChatExecutionManager implements OnModuleInit {
           usedFallback,
           threadSettings,
           routingMode,
-          executionOptions,
+          // The grant covers a plain text call: no vendor search, whose fee it does not hold.
+          paygCall?.jobFunding === undefined
+            ? executionOptions
+            : {
+                fastPathEnabled: false,
+                applyShortResponseConstraint: false,
+                ...executionOptions,
+                vendorToolsOff: true,
+              },
           tokenContext,
           paygCall,
         );
@@ -1219,7 +1236,8 @@ export class ChatExecutionManager implements OnModuleInit {
   ): Promise<LlmResponse> {
     // @mentioned plugins (rule 59): the one place every surface's model call passes.
     // Each tool round re-enters here without `pluginRefs`, as its own metered call.
-    if (this.pluginToolLoop !== undefined && needsPluginLoop(laneInput)) {
+    const jobFunded = paygCall?.jobFunding !== undefined;
+    if (!jobFunded && this.pluginToolLoop !== undefined && needsPluginLoop(laneInput)) {
       const loop = this.pluginToolLoop;
       const run = (context: AssembledContext): Promise<LlmResponse> =>
         loop.run({
@@ -1251,6 +1269,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // The same chokepoint as plugins, so every surface listed in MEDIA_TOOL_SURFACES behaves alike.
     // Each round re-enters here with `mediaToolsHandled`, as its own metered call.
     if (
+      !jobFunded &&
       !hasPluginRefs(laneInput) &&
       this.offersMediaTools(laneInput, provider, model, executionOptions)
     ) {
@@ -1987,7 +2006,9 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall: PaygCallOptions | undefined;
     executionOptions?: ExecutionOptions;
   }): Promise<PaygHold> {
-    const supplied = this.takeCallerHold(args.paygCall?.hold);
+    const supplied =
+      this.takeCallerHold(args.paygCall?.hold) ??
+      this.jobFundedHold(args.paygCall, args.requestedMax);
     if (supplied !== undefined) {
       return supplied;
     }
@@ -2025,18 +2046,27 @@ export class ChatExecutionManager implements OnModuleInit {
           ...heldVendorToolCost(args.executionOptions),
           promptTokens: textAndCatalogTokens + heldVendorToolTokens(args.executionOptions),
           cachedPromptTokens: 0,
-          // Native audio is held at the model's audio rate when it has one.
-          ...(nativeAudioTokenEstimate(args.context) > 0
-            ? { audioPromptTokens: nativeAudioTokenEstimate(args.context) }
-            : {}),
-          // F093: a call that asks Anthropic to cache could be billed the whole
-          // prompt as a cache WRITE. Settlement is capped at the hold, so the
-          // hold must already cover that premium or it is silently absorbed.
-          ...(args.executionOptions?.anthropicPromptCache === true
-            ? { cacheWritePromptTokens: textAndCatalogTokens }
-            : {}),
+          ...this.optionalHoldFields(args.context, args.executionOptions, textAndCatalogTokens),
           requestedMaxOutputTokens: args.requestedMax,
         });
+  }
+
+  /** Hold fields only some calls have. */
+  private optionalHoldFields(
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+    textAndCatalogTokens: number,
+  ): { audioPromptTokens?: number; cacheWritePromptTokens?: number } {
+    const audioPromptTokens = nativeAudioTokenEstimate(context);
+    return {
+      // Native audio is held at the model's audio rate when it has one.
+      ...(audioPromptTokens > 0 ? { audioPromptTokens } : {}),
+      // F093: a call that asks Anthropic to cache could be billed the whole prompt as a cache WRITE.
+      // Settlement is capped at the hold, so the hold must already cover that premium.
+      ...(options?.anthropicPromptCache === true
+        ? { cacheWritePromptTokens: textAndCatalogTokens }
+        : {}),
+    };
   }
 
   /**
@@ -2060,6 +2090,23 @@ export class ChatExecutionManager implements OnModuleInit {
       estimatePromptTokens(this.contextAssembly, context) +
       this.requestBodies.anthropic.cachedToolCatalogTokens(provider, options, context)
     );
+  }
+
+  /** The job's ledger already holds this call's cost; the provider may answer only as long as it granted. */
+  private jobFundedHold(
+    paygCall: PaygCallOptions | undefined,
+    requestedMax: number,
+  ): PaygHold | undefined {
+    const funding = paygCall?.jobFunding;
+    if (funding === undefined) {
+      return undefined;
+    }
+    if (!isRedeemedJobFunding(funding)) {
+      throw new Error('job funding was not accepted for this call');
+    }
+    const hold = paygUnmeteredHold(Math.min(requestedMax, funding.maxOutputTokens));
+    this.jobFundedHolds.add(hold);
+    return hold;
   }
 
   /** That service bills on its own, so a turn run again must not ask it twice (ADR-286). */
@@ -2111,7 +2158,8 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions: ExecutionOptions | undefined,
     paygCall: PaygCallOptions | undefined,
   ): Promise<ExecutionOptions | undefined> {
-    if (this.promptCachePolicy === undefined) {
+    // A job's grant is sized without the cache-write premium.
+    if (this.promptCachePolicy === undefined || paygCall?.jobFunding !== undefined) {
       return executionOptions;
     }
     try {
@@ -2234,6 +2282,10 @@ export class ChatExecutionManager implements OnModuleInit {
     threadId?: string,
     chargeId?: string,
   ): Promise<{ settledCost: number | undefined; recorded: Promise<void> }> {
+    if (this.jobFundedHolds.has(hold)) {
+      // The report writer books the call's tokens on the job (`DeepResearchReportFundingManager`).
+      return { settledCost: undefined, recorded: Promise.resolve() };
+    }
     let outcome: PaygFinalizeOutcome | undefined;
     let recorded: Promise<void> = Promise.resolve();
     try {

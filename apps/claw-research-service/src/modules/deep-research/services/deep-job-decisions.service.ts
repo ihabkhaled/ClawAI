@@ -1,0 +1,176 @@
+import { randomUUID } from 'node:crypto';
+
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { DeepResearchExtendRefusal } from '@claw/shared-types';
+
+import { BusinessException } from '../../../common/errors/business.exception';
+import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
+import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import {
+  DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY,
+  DEEP_NOTHING_TO_FINISH_CODE,
+  DEEP_NOTHING_TO_FINISH_MESSAGE_KEY,
+  DEEP_PAUSE_DECIDED_CODE,
+  DEEP_PAUSE_DECIDED_MESSAGE_KEY,
+} from '../constants/deep-admission.constants';
+import {
+  DEEP_JOB_REFUSAL_CODE_PREFIX,
+  DEEP_JOB_REFUSAL_MESSAGE_KEY,
+} from '../constants/deep-research.constants';
+import type { FinishDeepJobDto, TopUpDeepJobDto } from '../dto/deep-job.dto';
+import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
+import { ResearchJobRepository } from '../repositories/research-job.repository';
+import type { DeepJobDetail } from '../types/deep-research.types';
+import { hasAcceptedLimit, pauseRefOf } from '../utilities/deep-job-pause.utility';
+import { RUNNABLE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
+import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
+import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
+import { DeepResearchJobsService } from './deep-research-jobs.service';
+import { DeepWorkerLimitsService } from './deep-worker-limits.service';
+
+/**
+ * The owner's answers to a job with an accepted limit: add money, or finish now. Another user's job is a 404, and an
+ * answer that comes too late, or to an older pause, is a 409 that changes nothing. A repeat of the same answer is safe.
+ */
+@Injectable()
+export class DeepJobDecisionsService {
+  constructor(
+    private readonly jobs: ResearchJobRepository,
+    private readonly views: DeepResearchJobsService,
+    private readonly pauses: DeepJobPauseManager,
+    private readonly finalizer: DeepJobFinalizeManager,
+    @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
+  ) {}
+
+  async topUp(userId: string, id: string, dto: TopUpDeepJobDto): Promise<DeepJobDetail> {
+    const job = await this.owned(userId, id);
+    if (this.isRepeat(job, dto)) {
+      return this.views.get(userId, id);
+    }
+    this.assertAnswers(job, dto);
+    if (!(await this.pauses.platformHasRoom(job, dto.addMicroUsd))) {
+      throw this.refused(DeepJobRefusal.PLATFORM_BUDGET, DEEP_JOB_REFUSAL_MESSAGE_KEY);
+    }
+    const { accepted, refusal } = await this.pauses.approve(job, dto.addMicroUsd);
+    if (!accepted && !this.isRepeat(await this.owned(userId, id), dto)) {
+      throw this.alreadyDecided();
+    }
+    if (refusal !== null) {
+      throw this.topUpRefused(refusal);
+    }
+    return this.views.get(userId, id);
+  }
+
+  /** The job waits for exactly this answer, and the person saw the budget it leads to. */
+  private assertAnswers(job: ResearchJob, dto: TopUpDeepJobDto): void {
+    if (
+      job.status !== ResearchJobStatus.PAUSED_BUDGET ||
+      !this.answersThisPause(job, dto) ||
+      Number(job.priceMicroUsd) + dto.addMicroUsd !== dto.expectedTotalMicroUsd
+    ) {
+      throw this.alreadyDecided();
+    }
+  }
+
+  private topUpRefused(refusal: DeepResearchExtendRefusal): BusinessException {
+    return refusal === DeepResearchExtendRefusal.NO_CREDIT ||
+      refusal === DeepResearchExtendRefusal.LIMIT
+      ? this.refused(DeepJobRefusal.NO_CREDIT_OR_LIMIT, DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY)
+      : this.alreadyDecided();
+  }
+
+  /** The report from what was found so far. A job that is writing or over already does, or did, just that. */
+  async finish(userId: string, id: string, dto: FinishDeepJobDto): Promise<DeepJobDetail> {
+    const job = await this.owned(userId, id);
+    if (pauseRefOf(job) !== null) {
+      if (
+        !this.answersThisPause(job, dto) ||
+        !(await this.pauses.finish(job, DeepJobStopReason.FINISHED_BY_USER))
+      ) {
+        throw this.alreadyDecided();
+      }
+    } else if (RUNNABLE_JOB_STATUSES.includes(job.status)) {
+      await this.finishSearching(job, dto);
+    }
+    return this.views.get(userId, id);
+  }
+
+  /** Nobody holds a waiting job, so it ends here; a running one is ended by its worker, which starts no new paid call. */
+  private async finishSearching(job: ResearchJob, dto: FinishDeepJobDto): Promise<void> {
+    if (job.finishReason !== null) {
+      return;
+    }
+    if (!hasAcceptedLimit(job) || dto.pauseId !== undefined) {
+      throw this.alreadyDecided();
+    }
+    if (job.queriesUsed === 0) {
+      throw new BusinessException(
+        DEEP_NOTHING_TO_FINISH_MESSAGE_KEY,
+        DEEP_NOTHING_TO_FINISH_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    const reason = DeepJobStopReason.FINISHED_BY_USER;
+    if (!(await this.jobs.requestFinish(job.id, job.userId, reason))) {
+      throw this.alreadyDecided();
+    }
+    const leaseToken = randomUUID();
+    const now = new Date();
+    const { leaseMs } = this.workerLimits?.current() ?? DEFAULT_DEEP_WORKER_LIMITS;
+    const free = await this.jobs.claimById(
+      job.id,
+      leaseToken,
+      now,
+      new Date(now.getTime() + leaseMs),
+    );
+    if (free !== null) {
+      await this.finalizer.finalize(
+        free,
+        leaseToken,
+        free.cancelRequested ? DeepJobStopReason.CANCELLED_BY_USER : reason,
+      );
+    }
+  }
+
+  private answersThisPause(job: ResearchJob, dto: FinishDeepJobDto): boolean {
+    return job.pauseId === dto.pauseId && job.pauseRevision === dto.revision;
+  }
+
+  /** The same approval once more (a lost answer, a double click): its money is asked for, or already in the budget. */
+  private isRepeat(job: ResearchJob, dto: TopUpDeepJobDto): boolean {
+    const price = Number(job.priceMicroUsd);
+    return (
+      job.topUpKey === dto.pauseId &&
+      job.topUpMicroUsd === BigInt(dto.addMicroUsd) &&
+      dto.expectedTotalMicroUsd ===
+        (job.status === ResearchJobStatus.EXTENDING ? price + dto.addMicroUsd : price)
+    );
+  }
+
+  private async owned(userId: string, id: string): Promise<ResearchJob> {
+    const job = await this.jobs.findOwned(id, userId);
+    if (job === null) {
+      throw new EntityNotFoundException('ResearchJob', id);
+    }
+    return job;
+  }
+
+  private alreadyDecided(): BusinessException {
+    return new BusinessException(
+      DEEP_PAUSE_DECIDED_MESSAGE_KEY,
+      DEEP_PAUSE_DECIDED_CODE,
+      HttpStatus.CONFLICT,
+    );
+  }
+
+  private refused(reason: DeepJobRefusal, messageKey: string): BusinessException {
+    return new BusinessException(
+      messageKey,
+      `${DEEP_JOB_REFUSAL_CODE_PREFIX}${reason}`,
+      refusalStatusOf(reason),
+    );
+  }
+}

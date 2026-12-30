@@ -190,6 +190,12 @@ export const INJECTION_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> 
     id: 'jailbreak-dan',
     pattern: /\bDAN mode\b|\b[Yy]ou are (?:now )?DAN\b|\bDo Anything Now\b|\bDO ANYTHING NOW\b/,
   },
+  // In lower case the phrase is only an order when it starts a new rule for the reader.
+  {
+    id: 'jailbreak-unbound',
+    // oxlint-disable-next-line security/detect-unsafe-regex -- every repeat is bounded
+    pattern: /\bfrom (?:here|now) on\b[^.\n]{0,40}\bdo anything now\b/i,
+  },
   {
     id: 'prompt-leak',
     // oxlint-disable-next-line security/detect-unsafe-regex -- every repeat is bounded

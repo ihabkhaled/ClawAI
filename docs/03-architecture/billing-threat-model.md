@@ -41,8 +41,20 @@ evidence that counts is a server-side capture read or a verified webhook.
   every chosen option with what is on sale at that moment and refuses before anything is taken; the margin and caps come from the
   terms it freezes, never from the request.
 - **Attack:** buy a cheap option and let it (or the job) spend money given to another part. **Control:** research-service holds each
-  call under the job's row lock against its own line's cap.
+  call under the job's row lock against its own line's cap, and the job's own work stops at the maximum less the options' money.
 - **Residual:** no option can be bought today (none is implemented); the quote has no rate limit of its own beyond the edge's.
+
+### Topping up a running Deep research job (2026-12-30, not switched on)
+
+- **Attack:** repeat, double-click or replay an approval to be charged twice, or use it for another amount, pause, job or person.
+  **Control:** the key is unique per job and attempt and bound to the pause, the amount and the total; other figures are refused, equal ones
+  get the stored answer; only the call that wrote the row can charge.
+- **Attack:** approve as the job ends, or stop the service in the middle, to get work free or to lose the money. **Control:** a top-up
+  joins only a job found running under its row lock, which every settlement also writes; otherwise its charge goes back. One left
+  undecided is closed at the settlement from what the ledger shows.
+- **Attack:** pass the daily limit with top-ups, or with starts and top-ups at once. **Control:** both count under one per-user lock, and a
+  top-up counts from before its charge, on its own day.
+- **Residual:** a hold left open by a crash inside the charge returns only when the credit sweeper frees it; the job stays owed until then.
 
 ### Price and plan tampering
 
@@ -352,6 +364,30 @@ choice, never refused). A failed quota record is only logged, as in chat.
   Now the month's spend is taken off the smaller allowance.
 - Credit plus limit share above the whole price is refused by the service and by a database check.
 - Open: a sale at loss is still possible when an administrator sets a fixed money limit far above the price.
+
+### Deep research report paid by the job (2026-12-30, not switched on)
+
+| Threat                                            | Answer                                                                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A made-up grant to skip the allowance and credit  | The chokepoint accepts only the object chat itself issued from research-service's answer; a copy or JSON is refused |
+| One grant used twice, late, or for a dearer model | One call per grant, checked end time, provider and model; one ledger row per operation                              |
+| A grant for another person's job                  | Service token plus owner check: 404                                                                                 |
+| Chat, or someone in its place, names a lower cost | Only tokens are taken; research-service prices them at the prices the grant was given at                            |
+| Searching eats the money the report needs         | Every other hold sees the maximum less the reserve                                                                  |
+| A call that was made is never booked              | Its hold stays, its end is kept in Redis and sent again, settlement waits; after the wait the platform carries it   |
+| A refused grant turns into a bill for the user    | The writer ends or shortens the report; it never falls back to the user's allowance                                 |
+
+### Deep research pause and top-up, research side (2026-12-30, not switched on)
+
+| Threat                                           | Answer                                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Approve, finish, cancel and the deadline at once | One conditional update on (status, pause id, revision) wins; 50 random orders on PostgreSQL give one result, one settlement |
+| A lost answer charges a top-up twice             | Key and amount are saved before the ask; no answer = unknown, asked again with the same key                                 |
+| A double click or a replayed approval            | The same pause, amount and total is a repeat and asks nothing; any other is a 409                                           |
+| Money taken while the owner is silent            | Only an approval, or the second limit accepted at the start, asks for money; the deadline finishes the job                  |
+| Calls that go on after a cancel or a finish      | The charge hold refuses a row with a cancel or a finish on it                                                               |
+| Another person's job                             | 404 before anything is read or asked                                                                                        |
+| An owner's money lifting a platform limit        | The platform's monthly limit is checked before every top-up                                                                 |
 
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 

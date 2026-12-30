@@ -144,6 +144,9 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     delete: 'تعذّر حذف المهمة.',
     export: 'فشل التصدير. حاول مرة أخرى.',
     noReport: 'لا يوجد تقرير لتصديره في هذه المهمة.',
+    pauseDecided: 'تم الرد على هذا السؤال من قبل. أعد التحميل لمعرفة حالة التقرير.',
+    nothingToFinish: 'لا يوجد بعد ما يمكن كتابة تقرير منه.',
+    reportFundsSpent: 'نفد المبلغ المخصص لهذا التقرير أثناء كتابته.',
   },
   form: {
     model: 'نموذج التقرير',

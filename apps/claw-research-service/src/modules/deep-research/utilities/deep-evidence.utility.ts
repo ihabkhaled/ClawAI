@@ -132,8 +132,11 @@ export function evidenceOf(
   plan: DeepResearchPlanDocument | null,
   limits: Pick<DeepPlannerLimits, 'evidenceExcerptChars' | 'copyOverlapPercent'>,
 ): DeepResearchEvidence {
-  const searched = planStateOf(job.planState).languages ?? {};
-  const planned = plan?.languages ?? job.languages;
+  const state = planStateOf(job.planState);
+  const searched = state.languages ?? {};
+  // The languages an added option searched are part of what was done, not of the job's own plan.
+  const added = Object.values(state.optionWork ?? {}).flatMap(({ languages }) => languages);
+  const planned = [...(plan?.languages ?? job.languages), ...added];
   const language = plan?.language ?? job.language ?? 'en';
   const numbered = sources
     .flatMap((source) =>

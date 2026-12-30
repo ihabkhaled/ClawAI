@@ -795,6 +795,13 @@ model ResearchJob {
   pauseReason                 String?
   pausedAt                    DateTime?
   decisionDeadlineAt          DateTime?
+  /// The customer price of the second limit accepted at the start. NULL = none.
+  secondLimitMicroUsd         BigInt?
+  /// The last top-up asked of auth-service: its approval key and amount. The key repeats, so the charge does not.
+  topUpKey                    String?
+  topUpMicroUsd               BigInt?
+  /// Set once: the job starts no new paid call and goes to its report, ending with this stop reason.
+  finishReason                String?
   /// NULL = the platform-wide retention, 0 = never expires, else whole days.
   reportRetentionDays         Int?
   reportExpiresAt             DateTime?
@@ -876,6 +883,8 @@ model ResearchJobCharge {
   costMicroUsd    BigInt?
   /// The provider's own id of the request, to ask it about a call that never answered.
   vendorRequestId String?
+  /// A report call only: the model it was granted for and its prices at that moment. Its cost is worked out from these.
+  modelRates      Json?
   cancelEpoch     Int                  @default(0)
   createdAt       DateTime             @default(now())
   settledAt       DateTime?

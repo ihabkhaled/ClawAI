@@ -216,7 +216,7 @@ export class DeepJobEnginesManager {
     }
     // The same job, row, query and page give the same id, so a restarted worker never pays twice.
     const prefix = `s:${engine.row.id}:${sha256Hex(request.query).slice(0, 32)}:${String(page)}`;
-    return this.ledger?.requests(request.ledger, prefix, engine.callPriceMicroUsd);
+    return this.ledger?.requests(request.ledger, prefix, engine.callPriceMicroUsd, request.lineKey);
   }
 
   private charged<T>(

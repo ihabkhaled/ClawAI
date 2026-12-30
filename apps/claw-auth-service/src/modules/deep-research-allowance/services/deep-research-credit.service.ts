@@ -42,6 +42,20 @@ export class DeepResearchCreditService {
     return balances.availableMicroUsd > 0n ? balances.availableMicroUsd : 0n;
   }
 
+  /** True when the ledger shows a settled charge under this id that was not given back. */
+  async isCharged(input: {
+    userId: string;
+    creditRequestId: string;
+    since: Date;
+  }): Promise<boolean> {
+    const paid = await this.debits.debits({
+      userId: input.userId,
+      since: input.since,
+      groups: [{ key: 'job', requestIds: [input.creditRequestId] }],
+    });
+    return (paid.items[0]?.debitedMicroUsd ?? 0) > 0;
+  }
+
   /**
    * Takes exactly `priceMicroUsd` from the wallet. Returns the amount charged, or null when the wallet
    * could not pay (a concurrent spend took the credit, or metering is off). Repeating it with the same
@@ -54,12 +68,7 @@ export class DeepResearchCreditService {
     priceMicroUsd: bigint;
     since: Date;
   }): Promise<bigint | null> {
-    const paid = await this.debits.debits({
-      userId: input.userId,
-      since: input.since,
-      groups: [{ key: 'job', requestIds: [input.creditRequestId] }],
-    });
-    if ((paid.items[0]?.debitedMicroUsd ?? 0) > 0) return input.priceMicroUsd;
+    if (await this.isCharged(input)) return input.priceMicroUsd;
     const fixedCostMicroUsd = Number(input.priceMicroUsd);
     try {
       const hold = await this.reservations.reserve({

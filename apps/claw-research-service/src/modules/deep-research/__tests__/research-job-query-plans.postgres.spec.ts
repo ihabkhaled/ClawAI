@@ -10,6 +10,7 @@ import type { PrismaService } from '../../../infrastructure/database/prisma/pris
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobGaugesRepository } from '../repositories/research-job-gauges.repository';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
+import { ResearchJobPauseRepository } from '../repositories/research-job-pause.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
 
@@ -81,6 +82,7 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
   let list: ResearchJobListRepository;
   let writing: ResearchJobEvidenceRepository;
   let gauges: ResearchJobGaugesRepository;
+  let pauses: ResearchJobPauseRepository;
   let sent: { query: string; params: string }[] = [];
 
   beforeAll(async () => {
@@ -93,6 +95,7 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
     list = new ResearchJobListRepository(client);
     writing = new ResearchJobEvidenceRepository(client);
     gauges = new ResearchJobGaugesRepository(client);
+    pauses = new ResearchJobPauseRepository(client);
     if ((await prisma.researchJob.count()) !== 0) {
       throw new Error('DEEP_QUERY_PLAN_PG_URL must be a throwaway database with no job in it');
     }
@@ -197,6 +200,8 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
       ...(await plansOf('sweep.retention', () => jobs.emptyExpired(daysAgo(89), NOW, 25))),
       ...(await plansOf('sweep.goneAccounts', () => jobs.deleteSettledOfGoneAccounts(25))),
       ...(await plansOf('sweep.writing', () => writing.listWriting(20))),
+      ...(await plansOf('sweep.pausesOver', () => pauses.listToEnd(20))),
+      ...(await plansOf('sweep.topUps', () => pauses.listExtending(20))),
       ...(await plansOf('gauge.due', () => gauges.oldestDueSince(NOW))),
       ...(await plansOf('gauge.unsettled', () => gauges.oldestUnsettledSince())),
     ];

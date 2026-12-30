@@ -31,6 +31,7 @@ export class ResearchJobChargeRepository {
         UPDATE "research_jobs" SET "heldMicroUsd" = "heldMicroUsd" + ${max}
         WHERE "id" = ${jobId} AND "leaseToken" = ${leaseToken}
           AND "status" = ${ResearchJobStatus.RUNNING}::"ResearchJobStatus"
+          AND NOT "cancelRequested" AND "finishReason" IS NULL
           AND ("maxCostMicroUsd" IS NULL
             OR "costMicroUsd" + "heldMicroUsd" + "finalizationReserveMicroUsd" + ${max} <= "maxCostMicroUsd")
         RETURNING "optionCaps", "maxCostMicroUsd", "costMicroUsd", "heldMicroUsd",
@@ -97,9 +98,14 @@ export class ResearchJobChargeRepository {
     );
   }
 
+  /** What each option of a job holds or has spent now. */
+  optionUsageOf(jobId: string): Promise<Map<string, bigint>> {
+    return this.optionUsage(this.prisma, jobId);
+  }
+
   /** What each option holds or has spent: a call in flight or unknown at its hold, a booked one at most its hold. */
   private async optionUsage(
-    tx: Prisma.TransactionClient,
+    tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
     jobId: string,
   ): Promise<Map<string, bigint>> {
     const rows = await tx.$queryRaw<Array<{ key: string; used: bigint }>>`
@@ -131,7 +137,7 @@ export class ResearchJobChargeRepository {
         where: { id: row.id },
         data: { status: ResearchChargeStatus.SETTLED, costMicroUsd: cost, settledAt: new Date() },
       });
-      await this.giveBack(tx, jobId, row.maxMicroUsd);
+      await this.endHold(tx, jobId, row, cost);
       await tx.researchJob.updateMany({
         where: {
           id: jobId,
@@ -162,7 +168,7 @@ export class ResearchJobChargeRepository {
         where: { id: row.id },
         data: { status: ResearchChargeStatus.RELEASED, settledAt: new Date() },
       });
-      await this.giveBack(tx, jobId, row.maxMicroUsd);
+      await this.endHold(tx, jobId, row, 0n);
       return true;
     });
   }
@@ -236,6 +242,7 @@ export class ResearchJobChargeRepository {
     id: string;
     status: ResearchChargeStatus;
     maxMicroUsd: bigint;
+    fromReserve: boolean;
     capped: boolean;
   } | null> {
     const [job] = await tx.$queryRaw<Array<{ capped: boolean }>>`
@@ -246,9 +253,25 @@ export class ResearchJobChargeRepository {
         operationId,
         status: { in: [ResearchChargeStatus.HELD, ResearchChargeStatus.UNKNOWN] },
       },
-      select: { id: true, status: true, maxMicroUsd: true },
+      select: { id: true, status: true, maxMicroUsd: true, fromReserve: true },
     });
     return row === null ? null : { ...row, capped: job?.capped ?? true };
+  }
+
+  /** Ends one hold. What a report call held and did not use goes back to the money kept for the report. */
+  private async endHold(
+    tx: Prisma.TransactionClient,
+    jobId: string,
+    row: { maxMicroUsd: bigint; fromReserve: boolean; capped: boolean },
+    cost: bigint,
+  ): Promise<void> {
+    await this.giveBack(tx, jobId, row.maxMicroUsd);
+    if (row.fromReserve && row.capped && cost < row.maxMicroUsd) {
+      await tx.researchJob.updateMany({
+        where: { id: jobId },
+        data: { finalizationReserveMicroUsd: { increment: row.maxMicroUsd - cost } },
+      });
+    }
   }
 
   private async giveBack(

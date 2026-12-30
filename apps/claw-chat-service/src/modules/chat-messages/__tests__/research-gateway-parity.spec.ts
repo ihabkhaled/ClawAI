@@ -20,6 +20,7 @@ const GATEWAY_FILES: readonly string[] = [
   'common/constants/research-client.constants.ts',
   // Deep research jobs are a separate internal job API (start, evidence, write-back), not search (ADR-307).
   'modules/chat-messages/clients/deep-research.client.ts',
+  'modules/chat-messages/clients/deep-research-funding.client.ts',
   'modules/chat-messages/constants/deep-research.constants.ts',
 ];
 

@@ -2,6 +2,8 @@ import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchExtendRequest,
+  type DeepResearchExtendResult,
   type DeepResearchMoneyView,
   type DeepResearchQuoteAnswer,
   DeepResearchSettlement,
@@ -14,6 +16,7 @@ import type { ZodType } from 'zod';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   DEEP_ALLOWANCE_ADMIT_PATH,
+  DEEP_ALLOWANCE_EXTEND_PATH,
   DEEP_ALLOWANCE_MONEY_PATH,
   DEEP_ALLOWANCE_OUTAGE_STATUSES,
   DEEP_ALLOWANCE_QUOTE_PATH,
@@ -28,6 +31,7 @@ import { DeepAllowanceUnknownRequestError } from '../errors/deep-allowance-unkno
 import {
   admissionResultSchema,
   allowanceSnapshotSchema,
+  extendAnswerSchema,
   moneyAnswerSchema,
   quoteAnswerSchema,
 } from '../schemas/deep-allowance.schema';
@@ -109,6 +113,14 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
       input,
     );
     return answer.money;
+  }
+
+  /**
+   * Asks for more budget for a paused job. The same approval key always gets the same answer and one charge, so a
+   * throw (no answer, or one that cannot be read) means "unknown": ask again with the same key.
+   */
+  extend(input: DeepResearchExtendRequest): Promise<DeepResearchExtendResult> {
+    return this.call(HttpMethod.POST, DEEP_ALLOWANCE_EXTEND_PATH, extendAnswerSchema, input);
   }
 
   allowance(userId: string): Promise<DeepResearchAllowanceSnapshot> {

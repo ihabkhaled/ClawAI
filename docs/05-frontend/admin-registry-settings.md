@@ -130,6 +130,8 @@ The research catalogue section also holds an import panel (paste or file, dry-ru
 
 - 2026-12-18: the 13 `research.deepJob.*` keys (how a background research job paces, retries and gives up: `failuresBeforeBackoff`, `maxConsecutiveFailures`, `maxResumes`, `maxDryQueries`, `planRetryMs`, `pagesPhaseMs`, `termMinHosts`, `sliceQueries`, `derivedPerRefill`, `sitePerRefill`, `jobTtlHours`, `jobListLimit`, `sourcesShownLimit`) have a title and description in all 13 locales in `registry-setting-text/research-deep-job.ts`. They sit in the existing group "Deep research worker" and use units that already have rows (`failures`, `count`, `searches`, `ms`, `sites`, `hours`, `jobs`, `sources`), so no group or unit row was added. `deep-job.settings.ts` is a sixth research file in the guard's `SCOPES` list; the research registry now holds 182 definitions (`research.settings.spec.ts`). The chat scope needed no new text: its Deep research numbers were already registry keys (`chat.deepResearch*`) and what is left in `deep-research.constants.ts` is names, codes, regexes and capped web-text sizes, each with an `invariant(...)` note.
 
+- 2026-12-30: `research.deepJob.budgetDecisionHours` (24, 1 to 168 hours), the 14th `research.deepJob.*` key: how long a job that used its accepted limit waits for its owner. Text in all 13 locales in the same file.
+
 Research headless-browser text (2026-12-18): `registry-setting-text/research-headless.ts`, merged into the research scope by
 `registry-setting-text-translations.ts`, carries `research.headless.recycleAfterPages` (40), `research.headless.recycleRssMb` (1200) and
 `research.headless.closeTimeoutSeconds` (5), group "Pages", in 13 languages. They say when research-service asks the research browser to restart

@@ -933,6 +933,8 @@ limits and the rule for adding a new awaited call have one home:
 | POST       | `/internal/research/deep/jobs/:id/cancel` | `ServiceTokenGuard`; body `{userId}`; the user's cancel rules: another user's job 404, free before the first search, a repeat is safe   |
 | GET        | `/research/deep/jobs[/:id]`               | owner; the list is paginated, see below (another user or a removed job = 404)                                                           |
 | POST       | `/research/deep/jobs/:id/cancel`          | owner; a WRITING job can be cancelled too                                                                                               |
+| POST       | `/research/deep/jobs/:id/top-up`          | owner; body `{pauseId, revision, addMicroUsd, expectedTotalMicroUsd}`; adds money to a job paused at its limit (dark)                   |
+| POST       | `/research/deep/jobs/:id/finish`          | owner; body `{pauseId, revision}` for a paused job, else empty; the report from what was found (dark)                                   |
 | DELETE     | `/research/deep/jobs/:id`                 | owner; finished jobs only (texts wiped, counters kept); 409 if active                                                                   |
 | POST       | `/research/deep/jobs/:id/chat`            | owner; body `{threadId}`; 409 when there is no result                                                                                   |
 | GET/PATCH  | `/research/deep/admin`                    | admin + `RESEARCH_PROVIDERS_MANAGE`; `availability` OFF/ADMINS/EVERYONE (wins over `enabled`) and `worker` `{alive,seenAt}` in the view |
@@ -1976,6 +1978,24 @@ planner, notes and gap model calls, the social round, and a vendor's read of one
 - Tests: `deep-job-ledger.spec.ts`, `deep-job-ledger-calls.spec.ts`, and `deep-job-ledger.postgres.spec.ts` with
   `DEEP_LEDGER_PG_URL` (a throwaway database: it deletes every job).
 
+## Update 2026-12-30 - the report is paid from money kept for it (dark)
+
+For a job whose `pricePolicyVersion` is above 1 and that has a limit. Jobs of today's rules keep nothing back and book nothing here.
+
+- **Reserve.** At activation `research.deepHandover.reportReservePercent` of the job's own money (options not counted) goes to
+  `finalizationReserveMicroUsd`. A hold of any other step sees the maximum less this reserve, so searching can never spend it.
+- **Routes** (service token, the job's owner, exact bodies; an amount is refused as an unknown field):
+  `POST /internal/research/deep/jobs/:id/report-funding` (what is left, prices per model), `.../report-calls` (a grant for one call) and
+  `.../report-calls/result` (how it ended, with tokens). Another person's job or grant is a 404; unreadable prices are a 503.
+- **A grant is a ledger row** (`fromReserve`, prices frozen in `modelRates`): one per operation, valid for
+  `research.deepHandover.reportCallMinutes`. When the money does not cover the length asked for, a shorter one is granted, or `NO_ROOM`.
+- **Booking.** `ANSWERED` settles at the frozen prices, at most what was held; the rest goes back to the reserve. `NOT_SENT` releases.
+  `UNUSABLE` becomes `UNKNOWN`: the money stays out of the reserve and is not the owner's cost. A second booking changes nothing.
+- **Settlement waits** while a report call is `HELD`, up to `research.deepHandover.reportBookingWaitMinutes` after the job ended.
+- **Not built:** a top-up does not raise the reserve; an answer to `report-calls` that is lost leaves its hold until the wait ends.
+- Tests: `deep-report-funding*.spec.ts`, `deep-report-settlement.spec.ts`, and `deep-report-funding.postgres.spec.ts` with
+  `DEEP_REPORT_PG_URL` (a throwaway database of its own: it deletes every job).
+
 ## Update 2026-12-30 - ending and showing a job with an accepted limit
 
 For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of today's rules send and show what they did before.
@@ -1991,8 +2011,38 @@ For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of
   providers died are counted as not done. The counts are in `planState.searchUnits`.
 - **Job view.** `GET research/deep/jobs/:id` adds `money` (`DeepResearchMoneyView`, worked out by auth-service). It is absent for a job
   of today's rules or an administrator, and null when auth-service cannot answer: the page still opens. The view and the list
-  add `pause` (`reason`, `deadlineAt`, ...) while a job is paused; nothing pauses a job yet.
+  add `pause` (`reason`, `deadlineAt`, ...) while a job is paused (see "pause at the accepted limit" below).
 - Tests: `deep-job-money.spec.ts`, `deep-job-ledger.postgres.spec.ts`, `deep-price-policy-newer.postgres.spec.ts`.
+
+## Update 2026-12-30 - pause at the accepted limit, top-up and finish now (dark)
+
+Only a job of the newer price rule paid from credit (`hasAcceptedLimit`) can pause, and no image starts one yet. A job of
+the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `ResearchJobPauseRepository`,
+`DeepJobDecisionsService`, `utilities/deep-job-pause.utility.ts`.
+
+- **When.** The worker stops with `COST_CAP` and nothing else would stop the job anyway (`pausesAtLimit`). A plateau, an
+  outage, the search, page or time cap never ask for money. Pages it can still afford are read first; notes are not.
+- **States.** `RUNNING -> PAUSED_BUDGET`; approve `-> EXTENDING`, then `-> QUEUED` (paid, same `createdAt`) or back to
+  `PAUSED_BUDGET` (refused: new `pauseId`, same deadline); finish or the deadline `-> WRITING`; cancel `-> CANCELLED`.
+  Every arrow is one conditional update on (`status`, `pauseId`, `pauseRevision`) that raises the revision. Deadlines are
+  compared with the database's clock. A cancel already written down wins over a finish and over the deadline.
+- **Choices at the start** (`budgetChoice`, `secondLimitMicroUsd` on `POST /research/deep/jobs`): `ASK` (default), `FINISH`
+  (no pause), `CONTINUE_TO_SECOND_LIMIT`. The second limit is asked for only when the first is used up, once, under the key
+  `auto:<jobId>`; refused, or past the platform's monthly limit, it becomes `ASK`. Chat starts send none.
+- **Top-up.** `POST internal/deep-research/extend` at auth-service. The amount and the approval key (the pause id) are saved
+  first; no answer, a 5xx or an unreadable one leaves the job in `EXTENDING` and the sweep asks again with the same key.
+- **Finish now** writes `finishReason` on the row. From then on no charge can be held, a running worker stops before its next
+  search, and the job goes to its report without notes or gap rounds (`FINISHED_BY_USER`). A crash in between is finished by
+  the next worker from the same column.
+- **Time.** `research.deepJob.budgetDecisionHours` (24, 1 to 168). No answer in time = finish from what was found. Leaving a
+  pause moves `expiresAt` by its length. A paused job holds no worker slot, but counts against its owner's active jobs and
+  the platform's committed money. The sweep is the first step of the settlement loop (API role).
+- **Refusals.** 409 `DEEP_RESEARCH_PAUSE_DECIDED` (late, or an older pause), 409 `DEEP_RESEARCH_NOTHING_TO_FINISH`, 402
+  `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT`, 429 `DEEP_RESEARCH_PLATFORM_BUDGET`. The same approval sent twice is one top-up.
+- **Not built:** notifications and emails, the web screens and the texts of the new codes and stop reason, the top-up range on the
+  job view (`pause.topUp` is null), pausing by the owner.
+- **Tests:** `deep-job-budget-pause.spec.ts`, `deep-job-limit-choice.spec.ts`, `deep-research-routes.spec.ts`, and on a real
+  PostgreSQL (`DEEP_PAUSE_PG_URL`, throwaway only) `deep-job-pause-race.postgres.spec.ts`: 50 random orders per race.
 
 ## Update 2026-12-30 - quote, options and a cap for each (dark)
 
@@ -2002,8 +2052,29 @@ For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of
 - The admit answer's `optionCaps` are stored on `research_jobs.optionCaps` (migration `20261231090000_deep_job_option_caps`,
   nullable) and never appear in a user answer.
 - **Holds.** An option holds at most its cap (calls in flight and unknown ones count at their hold). The job's own line never
-  holds into money given to options. A line nobody bought holds nothing. No search step books on an option line yet, so an option
-  must not be listed as implemented until its step passes its line key to `DeepJobLedgerService.open`.
+  holds into money given to options. A line nobody bought holds nothing. Which options have a step that does the work: next section.
+
+## Update 2026-12-30 - the searches of the added options (dark)
+
+`DeepJobOptionsManager` runs them, only for a job with a charge ledger and `optionCaps`. `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` stays
+empty, so no job has any yet.
+
+- **Two shares.** `ownWorkBounds` takes the options' money out of the slice's money cap, so the job's own searches, pages and media
+  stop at the job's share. An option's step passes its line key to every search and model call and stops at its own cap.
+- **`EXTRA_LANGUAGES`** runs after the plan and before the job's own searches. The planner model writes up to
+  `research.deepOptions.queriesPerLanguage` searches for each language sold, paid on the option's line, only in languages the job
+  does not search already. No planner model, or no usable answer before a payment: nothing runs.
+- **`EXHAUSTIVE_SEARCH`** runs once the job's own searching ended (money share, query cap, nothing new). A round is up to
+  `research.deepOptions.queriesPerRound` new searches from the pages found, the sub-questions and the site list. Not after a
+  cancel, "finish now", the time or page cap, or an outage.
+- **Units.** One language or one round, kept in `planState.optionWork`. One answered search makes a unit done; a unit whose searches
+  all failed counts and is not done; a unit the option's cap stopped before any search leaves the count; never ran is 0. Option
+  searches count in the job's coverage, never in its query cap, its base units or its failure streak.
+- **Limits.** Pages found by an option are opened with the job's own share; when that is used they stay listed, not read.
+  A worker that dies between a paid search and its checkpoint never pays it twice, and its cost stays on the option's line.
+- **Not built:** `AUDIOVISUAL_VIDEO` (the social round searches platforms by topic, it does not analyse video) and `SECOND_REVIEW`
+  (needs the written report). Their money would only be set aside, so they must not be listed as implemented.
+- Tests: `deep-job-options.spec.ts`, `deep-job-ledger.postgres.spec.ts`.
 
 ## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
 
@@ -2079,3 +2150,5 @@ it arrived and as it would be sent, decides ranking, origin marks, notes and wha
 - **Linked pages and videos (chat).** The detector moved to `@claw/shared-utilities` (`detectPromptInjection`).
   chat-service screens platform records, video descriptions, captions and downloaded transcripts before a model sees
   them ([chat guide](service-guide-chat.md#platform-links-in-chat-2026-12-04-adr-271)).
+
+The injection detector also flags a lower-case "from now on ... do anything now" order (2026-12-31); the research benchmark accepts a withheld page only for its hostile pages.

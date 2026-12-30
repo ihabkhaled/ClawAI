@@ -249,6 +249,8 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
     await expect(on(job, VIDEO, 'v2', 300)).resolves.toBe(DeepJobHoldResult.HELD);
     await expect(on(job, VIDEO, 'v3', 1)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
     expect(await money(job.id)).toEqual({ held: 900, cost: 0 });
+    // What the job's own work reads before it searches or opens a page: only the option's part, holds included.
+    await expect(charges.optionUsageOf(job.id)).resolves.toEqual(new Map([[VIDEO, 300n]]));
   });
 
   it('frees only the real cost of a booked call for its own line', async () => {
@@ -257,6 +259,7 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
     await charges.settle(job.id, 'v1', 100);
 
     await expect(on(job, VIDEO, 'v2', 201)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(charges.optionUsageOf(job.id)).resolves.toEqual(new Map([[VIDEO, 100n]]));
     await expect(on(job, VIDEO, 'v3', 200)).resolves.toBe(DeepJobHoldResult.HELD);
     await expect(on(job, 'BASE', 'b1', 600)).resolves.toBe(DeepJobHoldResult.HELD);
   });

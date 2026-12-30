@@ -4,6 +4,7 @@ import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
 import { ownBoundsOf } from './deep-job-bounds.utility';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
+import { stopReasonOf } from './deep-stop-reason.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { DeepJobBounds } from '../types/deep-discovery.types';
@@ -42,7 +43,10 @@ function interruptionOf(
   if (!mayUseWhileSwitch(settings, job.startedByAdmin)) {
     return DeepJobStopReason.FEATURE_SWITCHED_OFF;
   }
-  return job.resumeCount > limits.maxResumes ? DeepJobStopReason.TOO_MANY_RESTARTS : null;
+  if (job.resumeCount > limits.maxResumes) {
+    return DeepJobStopReason.TOO_MANY_RESTARTS;
+  }
+  return typeof job.finishReason === 'string' ? stopReasonOf(job.finishReason) : null;
 }
 
 /**

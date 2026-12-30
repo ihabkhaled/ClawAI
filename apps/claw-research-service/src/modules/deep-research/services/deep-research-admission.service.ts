@@ -55,7 +55,14 @@ import {
   reserveFor,
   snapshotCapOf,
 } from '../utilities/deep-job-admission.utility';
-import { implementsPricePolicy, newestPricePolicy } from '../utilities/deep-price-policy.utility';
+import { atLimitFieldOf } from '../utilities/deep-job-pause.utility';
+import {
+  hasNewerPricePolicy,
+  implementsPricePolicy,
+  newestPricePolicy,
+} from '../utilities/deep-price-policy.utility';
+import { readDeepPlannerLimits } from '../utilities/deep-planner-limits.utility';
+import { reportReserveOf } from '../utilities/deep-report-funding.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import { availabilityOf } from '../utilities/deep-research-availability.utility';
@@ -79,6 +86,7 @@ import type {
   DeepJobEligibility,
   DeepJobOpenInput,
   DeepJobRequestedCaps,
+  DeepJobRuleFields,
   DeepJobUsage,
   DeepJobUsageWindow,
   DeepJobView,
@@ -353,7 +361,8 @@ export class DeepResearchAdmissionService {
         planSlug: context.facts.planSlug,
         openTier: context.facts.openTier === true,
         pricePolicyVersion: admitted.pricePolicyVersion,
-        ...(admitted.optionCaps === undefined ? {} : { optionCaps: admitted.optionCaps }),
+        ...this.rulesFieldsOf(admitted, caps.maxCostMicroUsd),
+        ...atLimitFieldOf(request, admitted),
         now,
         expiresAt: this.expiryOf(now),
       })
@@ -375,6 +384,26 @@ export class DeepResearchAdmissionService {
       );
     }
     return toJobView(current, now);
+  }
+
+  /** The job columns only some price rules write. */
+  private rulesFieldsOf(
+    admitted: Awaited<ReturnType<DeepResearchAdmissionService['askAuth']>>,
+    maxCostMicroUsd: Parameters<typeof reportReserveOf>[1],
+  ): Partial<DeepJobRuleFields> {
+    return {
+      ...(admitted.optionCaps === undefined ? {} : { optionCaps: admitted.optionCaps }),
+      ...(hasNewerPricePolicy(admitted.pricePolicyVersion)
+        ? {
+            finalizationReserveMicroUsd: reportReserveOf(
+              admitted.pricePolicyVersion,
+              maxCostMicroUsd,
+              admitted.optionCaps ?? [],
+              readDeepPlannerLimits(this.reader).reportReservePercent,
+            ),
+          }
+        : {}),
+    };
   }
 
   /**
@@ -444,7 +473,7 @@ export class DeepResearchAdmissionService {
       priceMicroUsd:
         result.outcome === DeepResearchAdmissionOutcome.PAID ? result.priceMicroUsd : 0,
       maxCostMicroUsd: result.maxCostMicroUsd ?? null,
-      ...optionCapsFieldOf(result.optionCaps),
+      ...optionCapsFieldOf(result.optionCaps, request.options),
     };
   }
 

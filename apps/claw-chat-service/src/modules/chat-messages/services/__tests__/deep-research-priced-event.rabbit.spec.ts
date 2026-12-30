@@ -38,11 +38,10 @@ describe.skipIf(URL === undefined || PREVIOUS === undefined)(
       await Promise.all(buses.map((bus) => bus.onModuleDestroy()));
     });
 
-    it('gives the previous image the old event only, and this image refuses the new one', async () => {
+    it('gives the previous image the old event only, and this image writes the new one as paid by the job', async () => {
       const { DeepResearchReportConsumer: Old } = (await import(
         /* @vite-ignore */ `${PREVIOUS}/modules/chat-messages/services/deep-research-report.consumer`
       )) as { DeepResearchReportConsumer: typeof DeepResearchReportConsumer };
-      const refused = vi.spyOn(DeepResearchReportConsumer.prototype, 'onPricedSourcesReady');
       const previous = await start(Old, 'previous');
       const current = await start(DeepResearchReportConsumer, 'current');
       const ids = { ownerId: 'u1', threadId: null, assistantMessageId: null };
@@ -58,14 +57,16 @@ describe.skipIf(URL === undefined || PREVIOUS === undefined)(
         jobId: 'older',
       });
       await vi.waitFor(() => {
-        expect(refused).toHaveBeenCalledTimes(1);
         expect(previous.writer.handle).toHaveBeenCalledTimes(1);
-        expect(current.writer.handle).toHaveBeenCalledTimes(1);
+        expect(current.writer.handle).toHaveBeenCalledTimes(2);
       });
 
       for (const { writer } of [previous, current]) {
         expect(writer.handle).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'older' }));
       }
+      expect(current.writer.handle).toHaveBeenCalledWith(
+        expect.objectContaining({ jobId: 'newer', priced: true }),
+      );
     });
   },
 );

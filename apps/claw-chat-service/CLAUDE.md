@@ -101,6 +101,17 @@ reads a job's evidence and then calls a model must ask it first. Do not hand `re
 When chat can write a newer rule, raise `LABEL claw.deep-research.price-rules` in its Dockerfile in the same change
 ([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
 
+**A report the job pays for (2026-12-30, dark).** The one exception to "every call is billed to the user" in the chokepoint:
+
+- `PaygCallOptions.jobFunding` is accepted only when `issueJobFunding` made that very object from research-service's grant. It carries one
+  call (plus the one retry after a refusal that bills nothing), for one model, for a short time. Never build it from a request, never pass it
+  to another call, and never fall back to the user's allowance when a grant is refused.
+- Such a call takes no credit hold and writes no usage row: `DeepResearchReportFundingManager.close` must book its real tokens on the job,
+  however it ended. A new way for a call to end needs its outcome in `callEndOf` or `isUnbilledRefusal`.
+- It carries no vendor tool, plugin, media tool or prompt cache: the grant does not hold money for them.
+- Rewriting a finished report is ordinary spend of the user, under every rule.
+- [Guide](../../docs/04-backend/service-guide-chat.md#a-report-the-job-pays-for-2026-12-30-dark).
+
 ## Deep research on every surface (ADR-307)
 
 Compare, consensus, escalation and every lab take `researchMode: DEEP_RESEARCH` (`deepResearchFields` on all ten DTOs, checked by `orchestration-parity.spec.ts`). The service seam is `startDeepSurface` (after the surface's own gates, before its thread and manager): it admits ONE job through `DeepResearchSurfaceRunManager.start` and returns the accepted shape plus `deepResearch: true`. `research.deep_job.sources_ready` reaches `DeepResearchSurfaceRunManager.handle` first (the consumer falls back to the report writer for a card of normal chat), which packs the sources once and calls the same entry point again under `runWithDeepResearchSources` with `DEEP_RESEARCH_SURFACE_EVIDENCE_BEARER` as the bearer. Rules: `ResearchEnricherManager` answers Deep research only from that scope (nothing outside it, so no model, tool or helper can start a job or search); `ChatMessagesRepository.create` hands the first USER message of the run to the one stored at the send (`takeUserMessageSlot`), so the daily count stays 1 and a re-run is not counted; regenerate on a surface answer is `DeepResearchSurfaceRunManager.rerun` (same sources, no new job); editing a surface run's question is refused. New surface: add a `DeepResearchSurfaceKind`, its spec in `deep-research-surface-spec.constants.ts`, the seam call and the runner entry.

@@ -37,14 +37,23 @@ describe('DeepResearchReportConsumer', () => {
     );
   });
 
-  it.each([{ jobId: 'j1', ownerId: 'u1', pricePolicyVersion: 2 }, null, { jobId: 7 }])(
-    'refuses that event without a funding grant and acks it: nothing is written (%j)',
-    async (event) => {
-      const t = build();
-      await expect(t.consumer.onPricedSourcesReady(event)).resolves.toBeUndefined();
-      expect(t.writer.handle).not.toHaveBeenCalled();
-    },
-  );
+  it('hands that event to the writer as a job that pays for its report', async () => {
+    const t = build();
+    await t.consumer.onPricedSourcesReady({ jobId: 'j1', ownerId: 'u1', pricePolicyVersion: 2 });
+    expect(t.writer.handle).toHaveBeenCalledWith({
+      jobId: 'j1',
+      ownerId: 'u1',
+      threadId: null,
+      assistantMessageId: null,
+      priced: true,
+    });
+  });
+
+  it.each([null, { jobId: 7 }])('acks an unreadable event of that kind (%j)', async (event) => {
+    const t = build();
+    await expect(t.consumer.onPricedSourcesReady(event)).resolves.toBeUndefined();
+    expect(t.writer.handle).not.toHaveBeenCalled();
+  });
 
   it('hands a valid event to the writer', async () => {
     const t = build();

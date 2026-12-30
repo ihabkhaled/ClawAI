@@ -78,14 +78,18 @@ export class DeepModelCallService {
       Math.ceil((input.system.length + input.user.length) / DEEP_MODEL_CHARS_PER_TOKEN_UPPER),
       input.maxOutputTokens,
     );
-    if (worst > limits.modelCallCapMicroUsd || !(await this.fitsJobCap(job, worst))) {
+    const charges = this.charges?.appliesTo(job) === true ? this.charges : undefined;
+    // A ledger job's room is decided by the hold itself: only it knows the share of each price line.
+    const fits = charges !== undefined || (await this.fitsJobCap(job, worst));
+    if (worst > limits.modelCallCapMicroUsd || !fits) {
       this.logger.log(`research.deep model call skipped job=${job.id} reason=cap`);
       return null;
     }
-    const charges = this.charges?.appliesTo(job) === true ? this.charges : undefined;
     // The same job and prompt give the same id, so a restarted worker never pays twice.
     const operationId = `m:${sha256Hex(`${input.system}\n${input.user}`).slice(0, 32)}`;
-    if (!(await this.holdBoth(job, session, worst, charges, operationId))) {
+    if (
+      !(await this.holdBoth(job, session, worst, charges, { operationId, lineKey: input.lineKey }))
+    ) {
       return null;
     }
     let [spend, reply]: [ClaimModelSpend, ClaimModelReply | null] = [NO_MODEL_SPEND, null];
@@ -117,11 +121,11 @@ export class DeepModelCallService {
     session: DeepModelSession,
     worst: number,
     charges: DeepJobLedgerService | undefined,
-    operationId: string,
+    { operationId, lineKey }: { operationId: string; lineKey: string | undefined },
   ): Promise<boolean> {
     if (
       charges !== undefined &&
-      (await charges.open(job, operationId, worst)) !== DeepJobHoldResult.HELD
+      (await charges.open(job, operationId, worst, lineKey)) !== DeepJobHoldResult.HELD
     ) {
       this.logger.log(`research.deep model call skipped job=${job.id} reason=cap`);
       return false;

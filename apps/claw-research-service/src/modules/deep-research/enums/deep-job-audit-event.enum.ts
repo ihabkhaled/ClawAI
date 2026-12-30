@@ -2,6 +2,8 @@
 export enum DeepJobAuditEvent {
   START = 'start',
   CHARGE = 'charge',
+  /** The owner's limit was raised, and paid for. */
+  TOP_UP = 'top_up',
   REFUND = 'refund',
   FINISH = 'finish',
 }

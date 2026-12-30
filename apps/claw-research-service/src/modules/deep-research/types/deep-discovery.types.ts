@@ -164,6 +164,8 @@ export type DeepJobQueryAnswer = {
 export type DeepJobQueryRequest = {
   /** Set for a job that holds money before every paid call. */
   ledger?: DeepLedgerJob;
+  /** The price line that pays; absent = the job itself. */
+  lineKey?: string;
   userId: string;
   query: string;
   meta: DeepJobQueryMeta | undefined;
@@ -205,6 +207,8 @@ export type DeepJobSearchInput = {
   maxMinutes?: number;
   /** Money still free under the job's cap, counting what this slice has already spent; null = no cap. */
   moneyLeft: () => number | null;
+  /** The price line that pays for these searches; absent = the job itself. */
+  lineKey?: string;
 };
 
 /** What one slice works under, read once at its start so it never sees two values of a setting. */

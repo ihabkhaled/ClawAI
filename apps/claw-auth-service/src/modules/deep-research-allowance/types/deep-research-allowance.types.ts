@@ -46,10 +46,10 @@ export type DeepResearchAdmissionRow = DeepResearchAdmission;
 /** One top-up of an admission, as the settlement reads it. */
 export type DeepResearchTopUp = Pick<
   DeepResearchBudgetExtension,
-  'state' | 'addMicroUsd' | 'creditRequestId'
+  'id' | 'admissionId' | 'attempt' | 'state' | 'addMicroUsd' | 'creditRequestId' | 'createdAt'
 >;
 
-/** Every charge a job paid with, and whether a top-up is still being decided. */
+/** Every charge a job paid with, and whether a top-up is still being decided or returned. */
 export type DeepResearchCharges = {
   creditRequestIds: string[];
   toppedUpMicroUsd: bigint;

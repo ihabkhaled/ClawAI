@@ -17,11 +17,13 @@ import { ResearchEvidenceStoreService } from '../../research/services/research-e
 import { DeepResearchAdminController } from '../controllers/deep-research-admin.controller';
 import { DeepResearchController } from '../controllers/deep-research.controller';
 import { DeepJobEndManager } from '../managers/deep-job-end.manager';
+import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
+import { DeepJobDecisionsService } from '../services/deep-job-decisions.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
 import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
 import { toJobView } from '../utilities/deep-job-view.utility';
@@ -40,6 +42,8 @@ const jobs = {
   findOwned: vi.fn(),
   listOwned: vi.fn(),
   requestCancel: vi.fn(),
+  findById: vi.fn(async () => null),
+  requestFinish: vi.fn(),
   claimById: vi.fn(),
   countAttached: vi.fn(),
   setThread: vi.fn(),
@@ -53,6 +57,14 @@ const runs = { findById: vi.fn() };
 const evidence = { persist: vi.fn() };
 const finalizer = { finalize: vi.fn() };
 const ends = { ended: vi.fn() };
+const pauses = {
+  approve: vi.fn(),
+  finish: vi.fn(),
+  cancel: vi.fn(async () => false),
+  platformHasRoom: vi.fn(),
+};
+const PAUSE = { pauseId: '7f4a0f0e-5f0e-4a53-9d0c-3a1f7f0b2c11', revision: 1 };
+const TOP_UP = { ...PAUSE, addMicroUsd: 400, expectedTotalMicroUsd: 1_400 };
 
 /** Stands in for the JWT guard: `Bearer <user id>:<role>`. */
 class FakeUserGuard implements CanActivate {
@@ -74,6 +86,8 @@ class FakeUserGuard implements CanActivate {
   controllers: [DeepResearchController, DeepResearchAdminController],
   providers: [
     DeepResearchJobsService,
+    DeepJobDecisionsService,
+    { provide: DeepJobPauseManager, useValue: pauses },
     { provide: DeepResearchAdmissionService, useValue: admission },
     { provide: DeepResearchSettingsService, useValue: settings },
     { provide: ResearchJobRepository, useValue: jobs },
@@ -323,6 +337,8 @@ describe('background research routes', () => {
       call('POST', '/research/deep/jobs/job-1/cancel', undefined, 'intruder:USER'),
       call('POST', '/research/deep/jobs/job-1/chat', { threadId: 't1' }, 'intruder:USER'),
       call('DELETE', '/research/deep/jobs/job-1', undefined, 'intruder:USER'),
+      call('POST', '/research/deep/jobs/job-1/top-up', TOP_UP, 'intruder:USER'),
+      call('POST', '/research/deep/jobs/job-1/finish', {}, 'intruder:USER'),
     ];
     for (const result of await Promise.all(attempts)) {
       expect(result.status).toBe(404);
@@ -332,6 +348,49 @@ describe('background research routes', () => {
     expect(evidence.persist).not.toHaveBeenCalled();
     expect(finalizer.finalize).not.toHaveBeenCalled();
     expect(jobs.softDelete).not.toHaveBeenCalled();
+    expect(pauses.approve).not.toHaveBeenCalled();
+    expect(jobs.requestFinish).not.toHaveBeenCalled();
+  });
+
+  it('takes a top-up and a finish only in their exact shape, with the permission', async () => {
+    const badTopUps = [
+      {},
+      { ...TOP_UP, addMicroUsd: 0 },
+      { ...TOP_UP, addMicroUsd: -5 },
+      { ...TOP_UP, addMicroUsd: 1.5 },
+      { ...TOP_UP, pauseId: 'x' },
+      { ...TOP_UP, userId: 'someone' },
+    ];
+    for (const body of badTopUps) {
+      const result = await call('POST', '/research/deep/jobs/job-1/top-up', body);
+      expect(result.status, JSON.stringify(body)).toBe(400);
+    }
+    for (const body of [{ pauseId: PAUSE.pauseId }, { revision: 1 }, { reason: 'x' }]) {
+      const result = await call('POST', '/research/deep/jobs/job-1/finish', body);
+      expect(result.status, JSON.stringify(body)).toBe(400);
+    }
+    expect(jobs.findOwned).not.toHaveBeenCalled();
+    grant([]);
+    for (const [path, body] of [
+      ['top-up', TOP_UP],
+      ['finish', PAUSE],
+    ] as const) {
+      expect((await call('POST', `/research/deep/jobs/job-1/${path}`, body)).status).toBe(403);
+    }
+  });
+
+  it('answers 409 to a top-up of a job that is not waiting for one, and asks for no money', async () => {
+    jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner' }));
+    const result = await call('POST', '/research/deep/jobs/job-1/top-up', TOP_UP);
+    expect(result).toMatchObject({ status: 409, body: { code: 'DEEP_RESEARCH_PAUSE_DECIDED' } });
+    expect(pauses.approve).not.toHaveBeenCalled();
+  });
+
+  it('never finishes a job of the first price rule early', async () => {
+    jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner', queriesUsed: 4 }));
+    const result = await call('POST', '/research/deep/jobs/job-1/finish');
+    expect(result.status).toBe(409);
+    expect(jobs.requestFinish).not.toHaveBeenCalled();
   });
 
   it('deletes only a finished job of its owner, and answers 409 for one that is not over', async () => {

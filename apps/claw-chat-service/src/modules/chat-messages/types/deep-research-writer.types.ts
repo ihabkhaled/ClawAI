@@ -4,6 +4,7 @@ import type {
   DeepResearchClosingPart,
   DeepResearchLoopEnd,
 } from '../enums/deep-research-writer-outcome.enum';
+import type { DeepResearchFundedJob, ReportBudget } from './deep-research-report-funding.types';
 import type {
   DeepResearchMessageMeta,
   DeepResearchWrittenPart,
@@ -16,6 +17,8 @@ export type DeepResearchSourcesReady = {
   ownerId: string;
   threadId: string | null;
   assistantMessageId: string | null;
+  /** True when the job pays for its own report (a newer price rule): every call then needs its grant. */
+  priced?: boolean;
   /** True for a regenerate of a finished report: same job, no write-back. */
   rewrite?: boolean;
 };
@@ -62,6 +65,23 @@ export type DeepResearchMessageTarget = { content: string; meta: DeepResearchMes
 
 /** The closing parts that were written: a part that was not reached is absent or null. */
 export type WriterExtras = ReadonlyMap<DeepResearchClosingPart, string | null>;
+
+/** What a job that pays for its report can have written: the job, and the plan its money covers. */
+export type WriterFunding = {
+  job: DeepResearchFundedJob;
+  budget: ReportBudget;
+  /** Sections left out by the reader's own choice of a smaller report. */
+  leftOutByChoice: number;
+};
+
+/** The model a paid report is written with, and its plan. */
+export type WriterFundedPick = {
+  model: { provider: string; model: string };
+  funded: WriterFunding;
+};
+
+/** The model that goes on after one failed; with its plan when the job pays. */
+export type WriterNextModel = Pick<WriterFundedPick, 'model'> & Partial<WriterFundedPick>;
 
 export type WriterLoop = {
   parts: DeepResearchWrittenPart[];

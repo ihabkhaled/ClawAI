@@ -12,6 +12,7 @@ import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { DeepSizeBounds } from '../types/deep-admission.types';
+import type { DeepJobOptionTerms } from '../types/deep-job-option.types';
 import type {
   DeepJobAdmissionInput,
   DeepJobCaps,
@@ -91,11 +92,22 @@ export function budgetFieldOf(
   return options.length === 0 ? { budgetMicroUsd } : { budgetMicroUsd, options };
 }
 
-/** The option caps the admission answered with; an answer without them adds no field. */
-export function optionCapsFieldOf(optionCaps: DeepResearchOptionCap[] | undefined): {
-  optionCaps?: DeepResearchOptionCap[];
-} {
-  return optionCaps === undefined ? {} : { optionCaps };
+/**
+ * The option caps the admission answered with, each with the units the person was shown (auth-service refuses a start
+ * whose units are not the offered ones); an answer without caps adds no field.
+ */
+export function optionCapsFieldOf(
+  optionCaps: DeepResearchOptionCap[] | undefined,
+  chosen: readonly DeepResearchQuoteLine[] = [],
+): { optionCaps?: DeepJobOptionTerms[] } {
+  return optionCaps === undefined
+    ? {}
+    : {
+        optionCaps: optionCaps.map((cap) => {
+          const plannedUnits = chosen.find((option) => option.key === cap.key)?.plannedUnits;
+          return plannedUnits === undefined ? cap : { ...cap, plannedUnits };
+        }),
+      };
 }
 
 export function effectiveCaps(

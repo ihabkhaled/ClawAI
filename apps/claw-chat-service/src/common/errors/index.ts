@@ -3,6 +3,7 @@ export {
   EntityNotFoundException,
   DuplicateEntityException,
 } from './business.exception';
+export { DeepResearchModelCallError } from './deep-research-model-call.error';
 export { SpeechProviderError } from './speech-provider.error';
 export { StreamCeilingError, StreamIdleTimeoutError } from './stream-timeout.errors';
 export { FileStillRunningError } from './file-still-running.error';

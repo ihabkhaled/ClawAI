@@ -608,6 +608,8 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
     tunables as never,
     policies,
     new WalletServiceWith(tunables as never, credit as never, admissions as never),
+    // No top-up exists here; deep-research-extension.postgres.spec.ts runs the real ones.
+    { closeLeftovers: vi.fn(async () => Promise.resolve(false)) } as never,
   );
   return {
     service,

@@ -77,6 +77,16 @@ export const DEEP_GAP_SYSTEM = [
   'Reply with JSON only, no other text: {"queries":[{"q":"...","lang":"en","sub":1}]}. "sub" is the 1-based number of the sub-question a query serves.',
 ].join('\n');
 
+/** The counts are written by code, outside the DATA block. */
+export const deepLanguagesSystem = (languages: number, queriesPerLanguage: number): string =>
+  [
+    'You add languages to a web research job. You see the topic, the focus, the languages the job already searches and, if any, languages its owner asked for.',
+    UNTRUSTED_RULES,
+    `Pick up to ${String(languages)} other languages in which independent sources about this topic are most likely to be published, the ones the owner asked for first. For each, write up to ${String(queriesPerLanguage)} web search queries IN that language, as a native speaker would search.`,
+    'Queries are words only: no web addresses, no quotation marks, no operators such as site: or OR, no minus signs.',
+    'Reply with JSON only, no other text: {"queries":[{"q":"...","lang":"ja"}]}. "lang" is the BCP 47 tag of the language the query is written in.',
+  ].join('\n');
+
 export const DEEP_NOTES_SYSTEM = [
   'You write short research notes. You get numbered web pages and the question they are read for.',
   UNTRUSTED_RULES,

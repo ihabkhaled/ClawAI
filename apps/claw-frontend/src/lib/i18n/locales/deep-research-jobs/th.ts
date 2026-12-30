@@ -144,6 +144,9 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     delete: 'ไม่สามารถลบงานได้',
     export: 'ส่งออกไม่สำเร็จ โปรดลองอีกครั้ง',
     noReport: 'งานนี้ไม่มีรายงานให้ส่งออก',
+    pauseDecided: 'คำถามนี้ได้รับคำตอบไปแล้ว โหลดหน้าใหม่เพื่อดูสถานะของรายงาน',
+    nothingToFinish: 'ยังไม่มีข้อมูลให้เขียนรายงาน',
+    reportFundsSpent: 'เงินที่กันไว้สำหรับรายงานนี้หมดระหว่างการเขียน',
   },
   form: {
     model: 'โมเดลสำหรับรายงาน',

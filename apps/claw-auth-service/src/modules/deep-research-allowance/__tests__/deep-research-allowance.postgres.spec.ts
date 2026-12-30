@@ -83,6 +83,7 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
         tunables,
       ),
       new DeepResearchWalletService(tunables, credit as never, admissions),
+      { closeLeftovers: async () => Promise.resolve(false) } as never,
     );
   };
 

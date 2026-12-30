@@ -287,15 +287,18 @@ describe('settling and showing', () => {
     ).get('user-1', job.id);
 
   it('shows the owner the money auth-service worked out, and nothing internal', async () => {
-    const job = limitJob({ heldMicroUsd: 30n, finalizationReserveMicroUsd: 12n });
+    const money = { heldMicroUsd: 30n, finalizationReserveMicroUsd: 12n };
 
-    const view = await shown(job);
+    const view = await shown(limitJob({ ...money, finishedAt: null }));
 
     expect(view.money).toEqual(MONEY);
     expect(ask).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: 'page:1', pricePolicyVersion: 2, heldCostMicroUsd: 42 }),
     );
     expect(JSON.stringify(view)).not.toMatch(/margin|costMicroUsd|reserveMicroUsd|maxCost/iu);
+    // Nothing is kept for a report once the job ended.
+    await shown(limitJob({ ...money, finishedAt: new Date() }));
+    expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ heldCostMicroUsd: 30 }));
   });
 
   it('keeps the page alive when auth-service cannot answer: the money is unknown, not zero', async () => {

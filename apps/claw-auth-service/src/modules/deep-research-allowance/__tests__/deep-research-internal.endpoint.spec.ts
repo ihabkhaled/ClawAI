@@ -1,4 +1,4 @@
-// The three internal routes through the real HTTP entry point: the service token is the only way in,
+// The internal routes through the real HTTP entry point: the service token is the only way in,
 // and the body is validated before the allowance is asked anything.
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { DeepResearchInternalController } from '../controllers/deep-research-internal.controller';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+import { DeepResearchExtensionService } from '../services/deep-research-extension.service';
 
 vi.mock('../../../app/config/app.config', () => ({
   AppConfig: { get: () => ({ INTER_SERVICE_AUTH_TOKEN: 'test-token' }) },
@@ -21,8 +22,19 @@ const MONEY = {
   heldCostMicroUsd: 0,
   lines: [LINE],
 };
+const EXTEND = {
+  userId: 'user-1',
+  requestId: 'chat:msg-1',
+  pauseId: 'pause-1',
+  approvalKey: 'pause-1',
+  addMicroUsd: 2_000_000,
+  expectedTotalMicroUsd: 7_000_000,
+};
 
 describe('internal/deep-research', () => {
+  const extensions = {
+    extend: vi.fn().mockResolvedValue({ applied: false, refusal: 'NO_CREDIT' }),
+  };
   const allowance = {
     admit: vi.fn().mockResolvedValue({ outcome: 'INCLUDED' }),
     settle: vi.fn().mockResolvedValue({ applied: true }),
@@ -35,7 +47,10 @@ describe('internal/deep-research', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [DeepResearchInternalController],
-      providers: [{ provide: DeepResearchAllowanceService, useValue: allowance }],
+      providers: [
+        { provide: DeepResearchAllowanceService, useValue: allowance },
+        { provide: DeepResearchExtensionService, useValue: extensions },
+      ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.listen(0, '127.0.0.1');
@@ -64,6 +79,7 @@ describe('internal/deep-research', () => {
     ['admit', '/admit', 'POST', ADMIT],
     ['settle', '/settle', 'POST', SETTLE],
     ['money', '/money', 'POST', MONEY],
+    ['extend', '/extend', 'POST', EXTEND],
     ['allowance', '/allowance/user-1', 'GET', undefined],
   ])(
     'refuses %s without the service token, with a user token or with a wrong one',
@@ -76,8 +92,34 @@ describe('internal/deep-research', () => {
       expect(allowance.settle).not.toHaveBeenCalled();
       expect(allowance.snapshot).not.toHaveBeenCalled();
       expect(allowance.moneyView).not.toHaveBeenCalled();
+      expect(extensions.extend).not.toHaveBeenCalled();
     },
   );
+
+  it('answers a refused top-up as a decision, with 200', async () => {
+    const response = await call('/extend', 'POST', EXTEND, 'Service test-token');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ applied: false, refusal: 'NO_CREDIT' });
+    expect(extensions.extend).toHaveBeenCalledWith(EXTEND);
+  });
+
+  it.each([
+    ['nothing to add', { addMicroUsd: 0 }],
+    ['a negative amount', { addMicroUsd: -1 }],
+    ['a fraction', { addMicroUsd: 0.5 }],
+    ['an amount as text', { addMicroUsd: '2000000' }],
+    ['a total past the safe integers', { expectedTotalMicroUsd: 1e300 }],
+    ['no key', { approvalKey: '' }],
+    ['a huge key', { approvalKey: 'k'.repeat(201) }],
+    ['a huge pause id', { pauseId: 'p'.repeat(65) }],
+    ['a limit of its own', { maxCostMicroUsd: 1 }],
+  ])('refuses a top-up with %s', async (_label, over) => {
+    const response = await call('/extend', 'POST', { ...EXTEND, ...over }, 'Service test-token');
+
+    expect(response.status).toBe(400);
+    expect(extensions.extend).not.toHaveBeenCalled();
+  });
 
   it('admits through the service for a service caller', async () => {
     const response = await call('/admit', 'POST', ADMIT, 'Service test-token');

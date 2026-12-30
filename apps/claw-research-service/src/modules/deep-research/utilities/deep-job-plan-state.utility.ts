@@ -39,6 +39,25 @@ const planStateSchema = z.object({
   searchUnits: z
     .object({ answered: z.number().int().min(0), failed: z.number().int().min(0) })
     .optional(),
+  optionWork: z
+    .record(
+      z.string(),
+      z.object({
+        units: z.array(
+          z.object({
+            queries: z.array(z.object({ query: z.string(), language: z.string().nullable() })),
+            answered: z.number().int().min(0),
+            failed: z.number().int().min(0),
+          }),
+        ),
+        started: z.number().int().min(0),
+        done: z.number().int().min(0),
+        failed: z.number().int().min(0),
+        ended: z.boolean(),
+        languages: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 
 export const emptyPlanState = (): DeepJobPlanState => ({

@@ -49,6 +49,12 @@ export type DeepPlannerLimits = {
   evidenceMaxSources: number;
   evidenceExcerptChars: number;
   reportMaxChars: number;
+  /** Percent of a job's own cap kept for writing its report (accepted limit only). */
+  reportReservePercent: number;
+  reportCallMinutes: number;
+  reportBookingWaitMinutes: number;
+  optionQueriesPerLanguage: number;
+  optionQueriesPerRound: number;
 };
 
 /** Where a query of the plan came from. Only the first is model text, and every one is vetted by code. */
@@ -126,6 +132,8 @@ export type DeepModelCallInput = {
   user: string;
   maxOutputTokens: number;
   timeoutMs: number;
+  /** The price line that pays; absent = the job itself. */
+  lineKey?: string;
 };
 
 export type DeepModelCallResult = {

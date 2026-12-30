@@ -1047,13 +1047,24 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---storage-for-paused-jobs-a-charge-ledger-and-query-indexes).
 
 - `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER`, `WAITING_REMOTE`, `research_job_charges` and the new job columns exist and
-  nothing writes them yet. They are not in the active or claimable status lists; adding a writer means deciding both.
+  written by the pause below. They are active (`ACTIVE_JOB_STATUSES`) and never claimable (`RUNNABLE_JOB_STATUSES`).
 - An image from before these states fails a whole list on one such row:
   [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
 - A new query on `research_jobs` gets a case in `research-job-query-plans.postgres.spec.ts`: no sequential scan on the
   list, the claim or a sweep.
 
+## Deep research pause at the accepted limit (2026-12-30, dark)
+
+- Every change of a pause goes through `ResearchJobPauseRepository`: one conditional update on (status, `pauseId`,
+  `pauseRevision`) on the database's clock. Never write a pause column anywhere else.
+- Only `COST_CAP` asks for money, and only when nothing else would stop the job (`pausesAtLimit`). Silence never spends.
+- No answer to a top-up is "unknown": the job stays `EXTENDING` and the same approval key is asked again.
+- `cancelRequested` or `finishReason` on the row stops every new charge hold. A new paid path must go through the ledger.
+- [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---pause-at-the-accepted-limit-top-up-and-finish-now-dark).
+
 ## Deep research option caps (2026-12-30, dark)
 
 `research_jobs.optionCaps` keeps each option's money apart in `ResearchJobChargeRepository.hold`. A step that runs an option must
 pass its line key to `DeepJobLedgerService.open`; without caps only the `BASE` line can hold.
+`DeepJobOptionsManager` does it for `EXTRA_LANGUAGES` and `EXHAUSTIVE_SEARCH`. The slice's `bounds.maxCostMicroUsd` is the job's own
+share (`ownWorkBounds`), never the whole maximum: a new paid step of the job must check against it. No other option has a step.

@@ -1394,6 +1394,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/deep-research/extend",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/deep-research/money",
           "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
         },
@@ -4959,6 +4964,21 @@
         },
         {
           "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report-calls",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report-calls/result",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report-funding",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/research/deep/jobs/:id/writing",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
         },
@@ -5060,6 +5080,16 @@
         {
           "method": "POST",
           "route": "/research/deep/jobs/:id/chat",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/finish",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/top-up",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
         },
         {
@@ -15971,11 +16001,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 418
+        "testFiles": 419
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 782
+        "testFiles": 787
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16039,7 +16069,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 380
+        "testFiles": 389
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17134,7 +17164,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1315,
+    "endpointCount": 1321,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 231,
@@ -17146,7 +17176,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5844,
+    "totalTestFiles": 5859,
     "workspaceCount": 36
   }
 }

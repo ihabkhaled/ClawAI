@@ -170,3 +170,5 @@ research-service and chat-service. It folds runs of space, so padding cannot sep
 `@claw/shared-entitlements`: access checks honour bought credit only with `honourBoughtCredit: true` (ADR-350).
 
 `@claw/shared-types`: the deep research contracts carry the quoted options and their caps; none is offered yet.
+
+`@claw/shared-types`: the deep research contracts carry the pause and top-up shapes (2026-12-31); nothing is switched on.

@@ -13,6 +13,7 @@ export const DEEP_ALLOWANCE_ADMIT_PATH = '/api/v1/internal/deep-research/admit';
 export const DEEP_ALLOWANCE_SETTLE_PATH = '/api/v1/internal/deep-research/settle';
 export const DEEP_ALLOWANCE_QUOTE_PATH = '/api/v1/internal/deep-research/quote';
 export const DEEP_ALLOWANCE_MONEY_PATH = '/api/v1/internal/deep-research/money';
+export const DEEP_ALLOWANCE_EXTEND_PATH = '/api/v1/internal/deep-research/extend';
 export const DEEP_ALLOWANCE_SNAPSHOT_PATH = '/api/v1/internal/deep-research/allowance';
 /** The route of chat-service that checks the report can be paid for before a page or API start is admitted. */
 export const DEEP_WRITER_PREFLIGHT_PATH = '/api/v1/internal/chat/deep-research/preflight';
@@ -28,6 +29,14 @@ export const DEEP_REQUEST_KEY_TAKEN_CODE = 'DEEP_RESEARCH_REQUEST_KEY_TAKEN';
 export const DEEP_REQUEST_KEY_TAKEN_MESSAGE_KEY = 'research.deep.request_key_taken';
 export const DEEP_NOT_DELETABLE_CODE = 'DEEP_RESEARCH_STILL_ACTIVE';
 export const DEEP_NOT_DELETABLE_MESSAGE_KEY = 'research.deep.still_active';
+
+/** An answer to a pause that was decided another way, or is not the pause the person saw. */
+export const DEEP_PAUSE_DECIDED_CODE = 'DEEP_RESEARCH_PAUSE_DECIDED';
+export const DEEP_PAUSE_DECIDED_MESSAGE_KEY = 'research.deep.pause_decided';
+export const DEEP_NOTHING_TO_FINISH_CODE = 'DEEP_RESEARCH_NOTHING_TO_FINISH';
+export const DEEP_NOTHING_TO_FINISH_MESSAGE_KEY = 'research.deep.nothing_to_finish';
+/** The approval key of the second limit accepted at the start: one per job, so it is charged once. */
+export const DEEP_SECOND_LIMIT_KEY_PREFIX = 'auto:';
 
 /** Idempotency key of a start from chat: the user message id (CONTRACTS section 4). */
 export const DEEP_CHAT_REQUEST_KEY_PREFIX = 'chat:';

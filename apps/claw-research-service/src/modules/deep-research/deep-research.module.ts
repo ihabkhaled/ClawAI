@@ -17,6 +17,7 @@ import { DeepResearchDashboardController } from './controllers/deep-research-das
 import { DeepResearchController } from './controllers/deep-research.controller';
 import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
 import { DeepAllowanceClient } from './clients/deep-allowance.client';
+import { DeepReportRateClient } from './clients/deep-report-rate.client';
 import { DeepWriterPreflightClient } from './clients/deep-writer-preflight.client';
 import { DeepJobEndManager } from './managers/deep-job-end.manager';
 import { DeepJobEnder } from './services/deep-job-ender';
@@ -31,6 +32,8 @@ import { DeepJobFinalizeManager } from './managers/deep-job-finalize.manager';
 import { DeepJobGapsManager } from './managers/deep-job-gaps.manager';
 import { DeepJobHandoverManager } from './managers/deep-job-handover.manager';
 import { DeepJobNotesManager } from './managers/deep-job-notes.manager';
+import { DeepJobOptionsManager } from './managers/deep-job-options.manager';
+import { DeepJobPauseManager } from './managers/deep-job-pause.manager';
 import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
 import { DeepJobPlannerManager } from './managers/deep-job-planner.manager';
 import { DeepJobSearchManager } from './managers/deep-job-search.manager';
@@ -51,8 +54,11 @@ import { ResearchJobSourceRepository } from './repositories/research-job-source.
 import { ResearchJobListRepository } from './repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from './repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from './repositories/research-job.repository';
+import { ResearchJobPauseRepository } from './repositories/research-job-pause.repository';
 import { ResearchJobChargeRepository } from './repositories/research-job-charge.repository';
+import { ResearchJobReportChargeRepository } from './repositories/research-job-report-charge.repository';
 import { DeepJobLedgerService } from './services/deep-job-ledger.service';
+import { DeepReportFundingService } from './services/deep-report-funding.service';
 import { DeepJobMoneyService } from './services/deep-job-money.service';
 import { DeepJobEvidenceService } from './services/deep-job-evidence.service';
 import { DeepJobReportWritebackService } from './services/deep-job-report-writeback.service';
@@ -66,6 +72,7 @@ import { DeepVendorLiveSpendService } from './services/deep-vendor-live-spend.se
 import { DeepResearchAdmissionService } from './services/deep-research-admission.service';
 import { DeepResearchFactsService } from './services/deep-research-facts.service';
 import { DeepJobNoticeService } from './services/deep-job-notice.service';
+import { DeepJobDecisionsService } from './services/deep-job-decisions.service';
 import { DeepResearchJobsService } from './services/deep-research-jobs.service';
 import { DeepResearchPacerService } from './services/deep-research-pacer.service';
 import { DeepResearchSettingsService } from './services/deep-research-settings.service';
@@ -105,7 +112,13 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     ResearchClaimRepository,
     ResearchEvidenceStoreService,
     ResearchJobRepository,
+    ResearchJobPauseRepository,
+    DeepJobPauseManager,
+    DeepJobDecisionsService,
     ResearchJobChargeRepository,
+    ResearchJobReportChargeRepository,
+    DeepReportRateClient,
+    DeepReportFundingService,
     DeepJobLedgerService,
     DeepJobMoneyService,
     ResearchJobListRepository,
@@ -141,6 +154,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepJobSocialManager,
     DeepJobFreeSourcesManager,
     DeepJobPagesManager,
+    DeepJobOptionsManager,
     DeepJobSliceManager,
     ClaimModelClient,
     ClaimModelLedgerRepository,

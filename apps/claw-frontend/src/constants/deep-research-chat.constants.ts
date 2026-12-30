@@ -126,6 +126,9 @@ export const DEEP_RESEARCH_ERROR_KEYS: ReadonlyArray<readonly [string, string]> 
   [DeepResearchApiCode.ADMISSION_UNAVAILABLE, 'deepResearchChat.errors.admissionUnavailable'],
   [DeepResearchApiCode.REQUEST_KEY_TAKEN, 'deepResearchChat.errors.requestKeyTaken'],
   [DeepResearchApiCode.NO_RESULT, 'deepResearchChat.errors.reportNotFinished'],
+  ['DEEP_RESEARCH_PAUSE_DECIDED', 'deepResearchJobs.errors.pauseDecided'],
+  ['DEEP_RESEARCH_NOTHING_TO_FINISH', 'deepResearchJobs.errors.nothingToFinish'],
+  ['DEEP_RESEARCH_JOB_MONEY_SPENT', 'deepResearchJobs.errors.reportFundsSpent'],
   // The research-service refusals use the jobs page's table: one set of words for both surfaces.
   ...Object.entries(DEEP_RESEARCH_REFUSAL_KEYS).map(([refusal, key]): readonly [string, string] => [
     `${DEEP_RESEARCH_REFUSAL_PREFIX}${refusal}`,

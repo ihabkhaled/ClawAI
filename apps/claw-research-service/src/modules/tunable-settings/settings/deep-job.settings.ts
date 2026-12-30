@@ -158,4 +158,14 @@ export const deepJobSettings = {
     description:
       'The most sources the job detail page lists (a view limit; the job itself may hold more). Higher makes the page heavier to open. 600 is what the page always showed.',
   }),
+  budgetDecisionHours: jobSetting({
+    key: 'research.deepJob.budgetDecisionHours',
+    default: 24,
+    min: 1,
+    max: 168,
+    unit: 'hours',
+    danger: SettingDanger.Dangerous,
+    description:
+      'How long a job that used up its accepted limit waits for its owner to add money, finish or cancel. With no answer in time the report is written from what was found and the unused money goes back. Applies to pauses that start after the change.',
+  }),
 } as const;

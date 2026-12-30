@@ -89,6 +89,14 @@ function frozenTermsOf(row: DeepResearchFrozenRow): DeepResearchPriceTerms | nul
   });
 }
 
+/** The most a job may spend for a whole budget, by the terms frozen on its row; null when they cannot be read. */
+export function maxCostOfTotal(row: DeepResearchFrozenRow, totalMicroUsd: bigint): bigint | null {
+  const terms = frozenTermsOf(row);
+  return terms === null || row.budgetMicroUsd === null
+    ? null
+    : maxCostForPrice(totalMicroUsd, terms);
+}
+
 /** The most each option may spend: its own price less the margin, never money of the job itself or of another. */
 export function optionCapsOf(
   row: DeepResearchFrozenRow,

@@ -1,4 +1,4 @@
-import { DeepResearchPriceLineKey } from '@claw/shared-types';
+import { DeepResearchBudgetChoice, DeepResearchPriceLineKey } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { RESEARCH_THREAD_ID_MAX_LENGTH } from '../../../common/constants/research-engine.constants';
@@ -115,6 +115,10 @@ export const startDeepJobSchema = z
     budgetMicroUsd: budgetSchema.optional(),
     /** Options added to a bought budget, at the price shown by the quote. */
     options: optionsSchema.optional(),
+    /** What to do when the budget is used up; absent = ask. */
+    budgetChoice: z.enum(DeepResearchBudgetChoice).optional(),
+    /** The second whole budget the job may go on to by itself; only with that choice. */
+    secondLimitMicroUsd: budgetSchema.optional(),
     maxQueries: z.number().int().min(DEEP_JOB_QUERIES_MIN).max(DEEP_JOB_QUERIES_CEILING).optional(),
     maxPages: z.number().int().min(DEEP_JOB_PAGES_MIN).max(DEEP_JOB_PAGES_CEILING).optional(),
     maxMinutes: z.number().int().min(DEEP_JOB_MINUTES_MIN).max(DEEP_JOB_MINUTES_CEILING).optional(),
@@ -122,7 +126,19 @@ export const startDeepJobSchema = z
     /** Retired (a job no longer spends the person's search and read allowance). Accepted and ignored. */
     acknowledgeUsage: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ budgetChoice, budgetMicroUsd, secondLimitMicroUsd }) =>
+      budgetChoice === DeepResearchBudgetChoice.CONTINUE_TO_SECOND_LIMIT
+        ? budgetMicroUsd !== undefined &&
+          secondLimitMicroUsd !== undefined &&
+          secondLimitMicroUsd > budgetMicroUsd
+        : secondLimitMicroUsd === undefined,
+    {
+      path: ['secondLimitMicroUsd'],
+      message: 'must be above the budget, with the choice to continue',
+    },
+  );
 
 export type StartDeepJobDto = z.infer<typeof startDeepJobSchema>;
 
@@ -170,5 +186,28 @@ export type InternalStartDeepJobDto = z.infer<typeof internalStartDeepJobSchema>
 export const attachDeepJobSchema = z.object({ threadId: threadIdSchema }).strict();
 
 export type AttachDeepJobDto = z.infer<typeof attachDeepJobSchema>;
+
+/** The pause an answer belongs to, as the job view showed it. An answer to an older one is refused. */
+const pauseIdSchema = z.uuid();
+const pauseRevisionSchema = z.int32().min(0);
+
+/** `POST /research/deep/jobs/:id/top-up`: the owner adds money to a job that used its accepted limit. */
+export const topUpDeepJobSchema = z.strictObject({
+  pauseId: pauseIdSchema,
+  revision: pauseRevisionSchema,
+  addMicroUsd: budgetSchema,
+  /** The whole budget the person agreed to; a different sum is refused. */
+  expectedTotalMicroUsd: budgetSchema,
+});
+
+export type TopUpDeepJobDto = z.infer<typeof topUpDeepJobSchema>;
+
+/** `POST /research/deep/jobs/:id/finish`. A paused job names its pause; a job still searching has none. */
+export const finishDeepJobSchema = z
+  .strictObject({ pauseId: pauseIdSchema.optional(), revision: pauseRevisionSchema.optional() })
+  .refine(({ pauseId, revision }) => (pauseId === undefined) === (revision === undefined))
+  .default({});
+
+export type FinishDeepJobDto = z.infer<typeof finishDeepJobSchema>;
 
 export const deepJobIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u);

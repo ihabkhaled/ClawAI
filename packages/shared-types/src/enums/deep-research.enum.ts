@@ -91,3 +91,32 @@ export enum DeepResearchOwnershipLabel {
   INDEPENDENT = 'INDEPENDENT',
   UNKNOWN = 'UNKNOWN',
 }
+
+export enum DeepResearchExtendRefusal {
+  NOT_ACTIVE = 'NOT_ACTIVE',
+  CONFLICT = 'CONFLICT',
+  NO_CREDIT = 'NO_CREDIT',
+  LIMIT = 'LIMIT',
+}
+
+/** Why the job does not pay for one call of its report writer. */
+export enum DeepResearchReportCallRefusal {
+  /** The job does not wait for a report, or its price rule has none to pay. */
+  NOT_WAITING = 'NOT_WAITING',
+  /** The model has no price of its own. */
+  NO_PRICE = 'NO_PRICE',
+  /** What is left of the money kept for the report is too little. */
+  NO_ROOM = 'NO_ROOM',
+  /** This operation was already granted once. */
+  REPEATED = 'REPEATED',
+}
+
+/** How one granted call of the report writer ended. */
+export enum DeepResearchReportCallOutcome {
+  /** The model gave usable text: the job pays what it cost. */
+  ANSWERED = 'ANSWERED',
+  /** The request never left, or the provider turned it away unbilled. */
+  NOT_SENT = 'NOT_SENT',
+  /** Sent, with no usable text: never the owner's to pay. */
+  UNUSABLE = 'UNUSABLE',
+}

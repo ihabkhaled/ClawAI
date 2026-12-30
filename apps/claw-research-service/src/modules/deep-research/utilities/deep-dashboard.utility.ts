@@ -19,7 +19,7 @@ export const emptyStatusCounts = (): Record<ResearchJobStatus, number> => ({
   [ResearchJobStatus.COMPLETED_PARTIAL]: 0,
   [ResearchJobStatus.CANCELLED]: 0,
   [ResearchJobStatus.FAILED]: 0,
-  // Declared ahead of use: no job holds these yet, so they count 0 and the dashboard page shows none of them.
+  // Only a job with an accepted limit is ever paused; the dashboard page shows none of these yet.
   [ResearchJobStatus.PAUSED_BUDGET]: 0,
   [ResearchJobStatus.EXTENDING]: 0,
   [ResearchJobStatus.PAUSED_OWNER]: 0,

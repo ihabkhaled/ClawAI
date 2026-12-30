@@ -11,6 +11,7 @@ import {
 import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchExtendResult,
   type DeepResearchMoneyView,
   type DeepResearchQuoteAnswer,
 } from '@claw/shared-types';
@@ -23,6 +24,8 @@ import {
   deepResearchAdmitSchema,
   type DeepResearchAllowanceParamDto,
   deepResearchAllowanceParamSchema,
+  type DeepResearchExtendDto,
+  deepResearchExtendSchema,
   type DeepResearchMoneyDto,
   deepResearchMoneySchema,
   type DeepResearchQuoteDto,
@@ -31,6 +34,7 @@ import {
   deepResearchSettleSchema,
 } from '../dto/deep-research-allowance.dto';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+import { DeepResearchExtensionService } from '../services/deep-research-extension.service';
 import { type DeepResearchSettleResult } from '../types/deep-research-allowance.types';
 
 /**
@@ -42,7 +46,10 @@ import { type DeepResearchSettleResult } from '../types/deep-research-allowance.
 @Public()
 @UseGuards(ServiceTokenGuard)
 export class DeepResearchInternalController {
-  constructor(private readonly allowance: DeepResearchAllowanceService) {}
+  constructor(
+    private readonly allowance: DeepResearchAllowanceService,
+    private readonly extensions: DeepResearchExtensionService,
+  ) {}
 
   @Post('admit')
   @HttpCode(HttpStatus.OK)
@@ -58,6 +65,15 @@ export class DeepResearchInternalController {
     @Body(new ZodValidationPipe(deepResearchSettleSchema)) dto: DeepResearchSettleDto,
   ): Promise<DeepResearchSettleResult> {
     return this.allowance.settle(dto);
+  }
+
+  /** Adds credit to a running job. 200 is a decision, applied or refused; a 5xx is not one: ask again, same key. */
+  @Post('extend')
+  @HttpCode(HttpStatus.OK)
+  async extend(
+    @Body(new ZodValidationPipe(deepResearchExtendSchema)) dto: DeepResearchExtendDto,
+  ): Promise<DeepResearchExtendResult> {
+    return this.extensions.extend(dto);
   }
 
   /** What a start would offer this person: options on sale and the limits they can accept. Reads only. */

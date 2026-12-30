@@ -270,6 +270,42 @@ describe('the typed client of auth-service allowance (against a local fake)', ()
     }
   });
 
+  describe('more budget for a paused job', () => {
+    const ask = {
+      userId: 'user-1',
+      requestId: 'page:1',
+      pauseId: 'pause-1',
+      approvalKey: 'pause-1',
+      addMicroUsd: 400,
+      expectedTotalMicroUsd: 1_400,
+    };
+
+    it('is asked for as it was approved, and a decision is an answer either way', async () => {
+      const yes = { applied: true, totalBudgetMicroUsd: 1_400, maxCostMicroUsd: 700 };
+      reply = { status: 200, body: { ...yes, grossMarginBps: 1 } };
+      await expect(client.extend(ask)).resolves.toEqual(yes);
+      expect(seen.at(-1)).toMatchObject({
+        method: 'POST',
+        url: '/api/v1/internal/deep-research/extend',
+        body: ask,
+      });
+      const no = { applied: false, refusal: 'NO_CREDIT' };
+      reply = { status: 200, body: no };
+      await expect(client.extend(ask)).resolves.toEqual(no);
+    });
+
+    it.each([
+      [500, {}],
+      [503, { code: 'X' }],
+      [404, {}],
+      [200, { applied: true }],
+      [200, { applied: false, refusal: 'SOMETHING_NEW' }],
+    ])('is unknown, never a no, on %i %j', async (status, body) => {
+      reply = { status, body };
+      await expect(client.extend(ask)).rejects.toBeInstanceOf(DeepAllowanceUnavailableError);
+    });
+  });
+
   describe('the money of a job', () => {
     const line = {
       key: 'BASE',

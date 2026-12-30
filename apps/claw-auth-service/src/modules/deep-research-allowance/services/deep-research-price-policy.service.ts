@@ -110,12 +110,16 @@ export class DeepResearchPricePolicyService {
     );
   }
 
-  private assertImplemented(row: DeepResearchAdmissionRow): void {
-    const version = pricePolicyOf(row.pricePolicyVersion);
+  /** False for a row written under a rule this image does not have. */
+  hasRuleOf(row: DeepResearchAdmissionRow): boolean {
     // WALLET belongs to a versioned rule: without a version there are no terms to settle it by.
     const unversionedWallet =
       row.billing === DeepResearchAdmissionBilling.WALLET && row.pricePolicyVersion === null;
-    if (this.implemented.includes(version) && !unversionedWallet) return;
+    return this.implemented.includes(pricePolicyOf(row.pricePolicyVersion)) && !unversionedWallet;
+  }
+
+  private assertImplemented(row: DeepResearchAdmissionRow): void {
+    if (this.hasRuleOf(row)) return;
     this.logger.error(
       `price rule ${String(row.pricePolicyVersion)} is not in this image; request=${row.requestId} is left untouched`,
     );

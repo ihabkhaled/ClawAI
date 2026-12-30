@@ -2,15 +2,18 @@ import type {
   DeepResearchAdmissionResult,
   DeepResearchAllowanceSnapshot,
   DeepResearchBillingKind,
+  DeepResearchBudgetChoice,
+  DeepResearchExtendRequest,
+  DeepResearchExtendResult,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
   DeepResearchLineFacts,
   DeepResearchMoneyView,
-  DeepResearchOptionCap,
   DeepResearchQuoteLine,
   DeepResearchSettleRequest,
 } from '@claw/shared-types';
 
+import type { DeepJobOptionTerms } from './deep-job-option.types';
 import type { DeepJobCaps } from './deep-research.types';
 
 /** The registry numbers of admission, sizing and settlement, read once per use. */
@@ -54,6 +57,10 @@ export type DeepJobStartRequest = {
   budgetMicroUsd: number | null;
   /** The options added at the price the person saw, inside the budget. auth-service checks each one. */
   options?: DeepResearchQuoteLine[];
+  /** What to do when the budget is used up; absent = ask. */
+  budgetChoice?: DeepResearchBudgetChoice;
+  /** The second limit the person accepted, as a whole budget. */
+  secondLimitMicroUsd?: number;
   requested: { maxQueries?: number; maxPages?: number; maxMinutes?: number };
 };
 
@@ -67,7 +74,7 @@ export type DeepJobAdmitted = {
   /** The price rule the job runs by; null = the older ones. */
   pricePolicyVersion: number | null;
   /** The most each added option may spend; absent = none. */
-  optionCaps?: DeepResearchOptionCap[];
+  optionCaps?: DeepJobOptionTerms[];
 };
 
 /** What auth-service needs to work out the money an owner sees. Facts and ids only. */
@@ -90,5 +97,6 @@ export type DeepAllowanceClientApi = {
   }): Promise<DeepResearchAdmissionResult>;
   settle(input: DeepResearchSettleRequest): Promise<void>;
   money(input: DeepAllowanceMoneyRequest): Promise<DeepResearchMoneyView | null>;
+  extend(input: DeepResearchExtendRequest): Promise<DeepResearchExtendResult>;
   allowance(userId: string): Promise<DeepResearchAllowanceSnapshot>;
 };

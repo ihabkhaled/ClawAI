@@ -16,6 +16,16 @@ export type {
   DeepResearchReportWriteback,
   DeepResearchSettleRequest,
   DeepResearchLineFacts,
+  DeepResearchExtendRequest,
+  DeepResearchExtendResult,
+  DeepResearchReportCallAnswer,
+  DeepResearchReportCallGrant,
+  DeepResearchReportCallRequest,
+  DeepResearchReportCallResult,
+  DeepResearchReportCallUsage,
+  DeepResearchReportFundingAnswer,
+  DeepResearchReportFundingRequest,
+  DeepResearchReportModelRate,
 } from './deep-research.type';
 export type {
   DeepResearchEligibility,

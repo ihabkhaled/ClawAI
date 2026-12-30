@@ -144,6 +144,9 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     delete: 'The job could not be deleted.',
     export: 'The export failed. Try again.',
     noReport: 'This job has no report to export.',
+    pauseDecided: 'This question was already answered. Reload to see where the report stands.',
+    nothingToFinish: 'There is nothing to write a report from yet.',
+    reportFundsSpent: 'The money set aside for this report ran out while it was being written.',
   },
   form: {
     model: 'Report model',

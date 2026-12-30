@@ -19,10 +19,15 @@ import {
   type AttachDeepJobDto,
   attachDeepJobSchema,
   deepJobIdSchema,
+  type FinishDeepJobDto,
+  finishDeepJobSchema,
   type StartDeepJobDto,
   startDeepJobSchema,
+  type TopUpDeepJobDto,
+  topUpDeepJobSchema,
 } from '../dto/deep-job.dto';
 import { pageStartRequestOf } from '../utilities/deep-job-start-request.utility';
+import { DeepJobDecisionsService } from '../services/deep-job-decisions.service';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
@@ -46,6 +51,7 @@ export class DeepResearchController {
   constructor(
     private readonly admission: DeepResearchAdmissionService,
     private readonly jobs: DeepResearchJobsService,
+    private readonly decisions: DeepJobDecisionsService,
   ) {}
 
   @Get('eligibility')
@@ -99,6 +105,28 @@ export class DeepResearchController {
     @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
   ): Promise<DeepJobDetail> {
     return this.jobs.cancel(user.id, id);
+  }
+
+  /** Adds money to a job that used the limit its owner accepted. */
+  @Post('jobs/:id/top-up')
+  @HttpCode(HttpStatus.OK)
+  topUp(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+    @Body(new ZodValidationPipe(topUpDeepJobSchema)) dto: TopUpDeepJobDto,
+  ): Promise<DeepJobDetail> {
+    return this.decisions.topUp(user.id, id, dto);
+  }
+
+  /** Stops the searching and writes the report from what was found so far. */
+  @Post('jobs/:id/finish')
+  @HttpCode(HttpStatus.OK)
+  finish(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+    @Body(new ZodValidationPipe(finishDeepJobSchema)) dto: FinishDeepJobDto,
+  ): Promise<DeepJobDetail> {
+    return this.decisions.finish(user.id, id, dto);
   }
 
   @Delete('jobs/:id')

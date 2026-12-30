@@ -144,6 +144,10 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     delete: 'ジョブを削除できませんでした。',
     export: '書き出しに失敗しました。もう一度お試しください。',
     noReport: 'このジョブには書き出せるレポートがありません。',
+    pauseDecided:
+      'この質問にはすでに回答されています。再読み込みしてレポートの状況を確認してください。',
+    nothingToFinish: 'レポートを書くための材料がまだありません。',
+    reportFundsSpent: 'このレポート用に確保した金額が、作成中に使い切られました。',
   },
   form: {
     model: 'レポート作成モデル',

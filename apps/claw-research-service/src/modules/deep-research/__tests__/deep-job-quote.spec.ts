@@ -57,8 +57,27 @@ describe('options of a Deep research start', () => {
       budgetMicroUsd: BUDGET,
       options: [VIDEO],
     });
-    expect(activate.mock.calls[0]?.[0]).toMatchObject({ optionCaps: CAPS });
+    // The units the person was shown stay with the cap: they say how much the option may promise.
+    expect(activate.mock.calls[0]?.[0]).toMatchObject({
+      optionCaps: [{ ...CAPS[0], plannedUnits: VIDEO.plannedUnits }],
+    });
     expect(JSON.stringify(view)).not.toContain('maxCostMicroUsd');
+  });
+
+  it('keeps part of the budget for the report under the newer price rule only', async () => {
+    const activate = vi.spyOn(t.store, 'activate');
+    await t.service.start(startRequest(bought));
+    const kept = activate.mock.calls[0]?.[0].finalizationReserveMicroUsd ?? 0;
+    const own = 3_750_000 - CAPS.reduce((sum, cap) => sum + cap.maxCostMicroUsd, 0);
+    expect(kept).toBe(Math.floor((own * 40) / 100));
+
+    const older = makeAdmission();
+    older.allowance.admit = vi
+      .fn()
+      .mockResolvedValue({ ...admitted, pricePolicyVersion: undefined }) as never;
+    const activateOlder = vi.spyOn(older.store, 'activate');
+    await older.service.start(startRequest(bought));
+    expect(activateOlder.mock.calls[0]?.[0]).not.toHaveProperty('finalizationReserveMicroUsd');
   });
 
   it('never sends options without a budget', async () => {

@@ -144,6 +144,9 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     delete: 'حذف کار ممکن نبود.',
     export: 'خروجی گرفتن ناموفق بود. دوباره تلاش کنید.',
     noReport: 'این کار گزارشی برای خروجی گرفتن ندارد.',
+    pauseDecided: 'به این پرسش قبلاً پاسخ داده شده است. برای دیدن وضعیت گزارش، صفحه را تازه کنید.',
+    nothingToFinish: 'هنوز چیزی برای نوشتن گزارش وجود ندارد.',
+    reportFundsSpent: 'پول کنار گذاشته‌شده برای این گزارش هنگام نوشتن تمام شد.',
   },
   form: {
     model: 'مدل گزارش',

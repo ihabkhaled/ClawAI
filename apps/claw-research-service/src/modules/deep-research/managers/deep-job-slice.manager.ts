@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { totalsOf } from '../../governance/utilities/spend-cost.utility';
@@ -9,6 +10,7 @@ import {
   DEEP_JOB_CANCEL_REASONS,
   DEEP_JOB_FAILURE_REASONS,
 } from '../constants/deep-research.constants';
+import { DEEP_EXHAUSTIVE_AFTER } from '../constants/deep-option.constants';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
@@ -36,6 +38,8 @@ import {
   sliceQueryRoom,
   stopReasonBeforeSlice,
 } from '../utilities/deep-job-limits.utility';
+import { pausesAtLimit } from '../utilities/deep-job-pause.utility';
+import { ownersEndOf, stopReasonOf } from '../utilities/deep-stop-reason.utility';
 import { planStateOf, takeQueries } from '../utilities/deep-job-plan-state.utility';
 import { refillPlanState } from '../utilities/deep-job-query-planner.utility';
 import { plannedQueriesOf, withPlannerQueries } from '../utilities/deep-job-query-spec.utility';
@@ -47,6 +51,7 @@ import { DeepJobFreeSourcesManager } from './deep-job-free-sources.manager';
 import { DeepJobSocialManager } from './deep-job-social.manager';
 import { DeepJobGapsManager } from './deep-job-gaps.manager';
 import { DeepJobNotesManager } from './deep-job-notes.manager';
+import { DeepJobOptionsManager } from './deep-job-options.manager';
 import { DeepJobPagesManager } from './deep-job-pages.manager';
 import { DeepJobPlannerManager } from './deep-job-planner.manager';
 import { DeepJobSearchManager } from './deep-job-search.manager';
@@ -87,17 +92,26 @@ export class DeepJobSliceManager {
     @Optional() private readonly reader?: CachedSettingsReader,
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly freeSources?: DeepJobFreeSourcesManager,
+    @Optional() private readonly options?: DeepJobOptionsManager,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
     const result = await this.step(context);
-    return result.step === DeepJobStep.STOP ? this.conclude(context, result) : result;
+    if (result.step !== DeepJobStep.STOP) {
+      return result;
+    }
+    const bounds = deepJobBoundsOf(result.job, readDeepDiscoveryTunables(this.reader));
+    return pausesAtLimit(result.job, result.reason, { ...context, bounds })
+      ? { step: DeepJobStep.PAUSE, job: result.job }
+      : this.conclude(context, result);
   }
 
   private async step(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
     const { job } = context;
     const tunables = readDeepDiscoveryTunables(this.reader);
-    const bounds = deepJobBoundsOf(job, tunables);
+    const sized = deepJobBoundsOf(job, tunables);
+    // The job's own work stops at its own share: the money of an added option is not its to spend.
+    const bounds = (await this.options?.ownWorkBounds(job, sized)) ?? sized;
     const maxQueries = queriesBeforeFollowUp(
       bounds.maxQueries,
       planDocumentOf(job.researchPlan),
@@ -112,7 +126,10 @@ export class DeepJobSliceManager {
       context.limits,
     );
     if (bound !== null) {
-      return this.endOrDrain(context, rules, job, bound);
+      // "Finish now" reads nothing more; every other end may still read the pages it found.
+      return job.finishReason === null
+        ? this.endOrDrain(context, rules, job, bound)
+        : { step: DeepJobStep.STOP, job, reason: bound };
     }
     const gate = await this.planGate(job, context.limits.planRetryMs);
     if (gate !== null) {
@@ -136,6 +153,12 @@ export class DeepJobSliceManager {
         ),
       },
     };
+    const languages = await this.options?.turn(plannedContext, searchRules, [
+      DeepResearchPriceLineKey.EXTRA_LANGUAGES,
+    ]);
+    if (languages !== undefined && languages !== null) {
+      return languages;
+    }
     const engines = await this.engines.enginesFor(context.prices);
     const queryCost = queryCostOf(engines, tunables.pagesPerQuery);
     const room = sliceQueryRoom(planned, queryCost, searchRules.bounds, context.limits);
@@ -156,6 +179,15 @@ export class DeepJobSliceManager {
   ): Promise<DeepJobStepResult> {
     if (!DRAINABLE_STOP_REASONS.has(reason)) {
       return { step: DeepJobStep.STOP, job, reason };
+    }
+    const deeper = DEEP_EXHAUSTIVE_AFTER.has(reason)
+      ? await this.options?.turn({ ...context, job, startedAt: Date.now() }, rules, [
+          DeepResearchPriceLineKey.EXTRA_LANGUAGES,
+          DeepResearchPriceLineKey.EXHAUSTIVE_SEARCH,
+        ])
+      : undefined;
+    if (deeper !== undefined && deeper !== null) {
+      return deeper;
     }
     const read = await this.pages.run(
       { ...context, job, startedAt: Date.now() },
@@ -188,14 +220,17 @@ export class DeepJobSliceManager {
     const limits = this.plannerLimits.current();
     const { leaseToken } = context;
     const job = (await this.jobs.findById(stop.job.id)) ?? stop.job;
+    if (job.finishReason !== null) {
+      return { step: DeepJobStep.STOP, job, reason: stopReasonOf(job.finishReason) };
+    }
     const plan = planDocumentOf(job.researchPlan);
     const timeMs =
       deepJobBoundsOf(job, readDeepDiscoveryTunables(this.reader)).maxMinutes * MS_PER_MINUTE;
-    let cancelled = false;
+    const lease: { endedBy: DeepJobStopReason | null } = { endedBy: null };
     const keepLease = async (): Promise<boolean> => {
       const held = await this.jobs.heartbeat(job.id, leaseToken, sliceLeaseUntil(context));
-      cancelled = held?.cancelRequested === true;
-      return held !== null && !cancelled;
+      lease.endedBy = held === null ? null : ownersEndOf(held);
+      return held !== null && lease.endedBy === null;
     };
     await this.evidence.saveStage(job.id, leaseToken, 'NOTES');
     // The notes run inside what is left of the job's time plus a small grace, never the whole stage budget after the cap.
@@ -213,8 +248,8 @@ export class DeepJobSliceManager {
       keepLease,
     );
     await this.countTime(context, job.id, notesStartedAt);
-    if (cancelled) {
-      return { step: DeepJobStep.STOP, job, reason: DeepJobStopReason.CANCELLED_BY_USER };
+    if (lease.endedBy !== null) {
+      return { step: DeepJobStep.STOP, job, reason: lease.endedBy };
     }
     if (notes.lost) {
       return { step: DeepJobStep.LOST };

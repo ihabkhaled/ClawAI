@@ -10,6 +10,7 @@ import type { ResearchJob } from '../../../generated/prisma';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepJobOptionTotals } from '../types/deep-job-money.types';
 import { planStateOf } from './deep-job-plan-state.utility';
+import { optionWorkOf, unitTotalsOf } from './deep-option-work.utility';
 
 /** The job ended because no search provider was left: what it still planned is our failure. */
 const OUTAGE_REASONS: ReadonlySet<string> = new Set([
@@ -48,14 +49,38 @@ export function lineFactsOf(
       countedUnits: sent + lostToOutage(job, sent),
       doneUnits: units.answered,
     },
-    ...options.map((option) => ({
-      key: option.key,
-      usedCostMicroUsd: option.costMicroUsd,
-      ran: option.done > 0,
-      countedUnits: option.tried,
-      doneUnits: option.done,
-    })),
+    ...optionFactsOf(job, options),
   ];
+}
+
+/**
+ * The units of an option are what it sold (languages, rounds), not its calls; an option this image keeps no units for
+ * is told by its calls. Paid work that brought no unit counts as one that failed, so nobody pays for nothing.
+ */
+function optionFactsOf(
+  job: MoneyRow,
+  options: readonly DeepJobOptionTotals[],
+): DeepResearchLineFacts[] {
+  const state = planStateOf(job.planState);
+  const outage = job.stopReason !== null && OUTAGE_REASONS.has(job.stopReason);
+  const worked = Object.values(DeepResearchPriceLineKey).filter((key) =>
+    new Map(Object.entries(state.optionWork ?? {})).has(key),
+  );
+  const keys = new Set([...options.map((option) => option.key), ...worked]);
+  return [...keys].map((key) => {
+    const calls = options.find((option) => option.key === key);
+    const cost = calls?.costMicroUsd ?? 0;
+    const units = worked.includes(key)
+      ? unitTotalsOf(optionWorkOf(state, key), outage)
+      : { counted: calls?.tried ?? 0, done: calls?.done ?? 0 };
+    return {
+      key,
+      usedCostMicroUsd: cost,
+      ran: units.done > 0 || (calls?.done ?? 0) > 0,
+      countedUnits: Math.max(units.counted, cost > 0 ? 1 : 0),
+      doneUnits: units.done,
+    };
+  });
 }
 
 /** The stored caps of a job's options by line; a value that is not such a list is no option at all. */
@@ -98,7 +123,7 @@ export function pauseOf(
     revision: job.pauseRevision,
     pausedAt: pausedAt.toISOString(),
     deadlineAt: job.decisionDeadlineAt?.toISOString() ?? null,
-    // The range comes with the top-up itself, which no image offers yet.
+    // No range is told yet: auth-service checks the amount when it is approved.
     topUp: null,
   };
 }

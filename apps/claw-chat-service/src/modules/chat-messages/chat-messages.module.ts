@@ -162,11 +162,13 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
 import { DeepResearchController } from './controllers/deep-research.controller';
 import { DeepResearchSurfaceController } from './controllers/deep-research-surface.controller';
 import { DeepResearchClient } from './clients/deep-research.client';
+import { DeepResearchFundingClient } from './clients/deep-research-funding.client';
 import { DeepResearchFallbackModelClient } from './clients/deep-research-fallback-model.client';
 import { DeepResearchWalletClient } from './clients/deep-research-wallet.client';
 import { DeepResearchModelRunnerManager } from './managers/deep-research-model-runner.manager';
 import { DeepResearchPreflightManager } from './managers/deep-research-preflight.manager';
 import { ModelSpeedManager } from './managers/model-speed.manager';
+import { DeepResearchReportFundingManager } from './managers/deep-research-report-funding.manager';
 import { DeepResearchReportWriterManager } from './managers/deep-research-report-writer.manager';
 import { DeepResearchStartManager } from './managers/deep-research-start.manager';
 import { DeepResearchSurfacePreflightManager } from './managers/deep-research-surface-preflight.manager';
@@ -216,6 +218,8 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
   providers: [
     // Deep research in chat (ADR-307): start, model check, report writer and its event consumer.
     DeepResearchClient,
+    DeepResearchFundingClient,
+    DeepResearchReportFundingManager,
     DeepResearchFallbackModelClient,
     DeepResearchWalletClient,
     DeepResearchModelRunnerManager,

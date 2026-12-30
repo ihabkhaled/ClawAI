@@ -1662,8 +1662,8 @@ reason). The line is best effort; the history row is the record.
 
 - `auth.deepResearchUserDailyChargeCapMicroUsd` (50,000,000 micro-USD, 0 to 1,000,000,000; dangerous, refuse) limits what one
   user is charged in a day; 0 refuses every paid start. `auth.deepResearchMaxExtensionsPerJob` (5, 0 to 50; caution, fails to
-  its default) limits the top-ups of one job. `readDeepResearchLimits` reads both; a null daily limit means refuse. The day's
-  total and the top-up flow are not built yet.
+  its default) limits the top-ups of one job. `readDeepResearchLimits` reads both; a null daily limit means refuse. Used by
+  the start and the [top-up](#topping-up-a-running-job-2026-12-30-dark) of a wallet job.
 - `auth.deepResearchPricePhase` (`TRIAL` default, or `FINAL`; caution, fails to its default) says whether the new rule's prices
   are announced as a trial. It does not drive any notice yet.
 - The good-result line cannot sit above the full-price line: the registry relation refuses a save that crosses them. The limit
@@ -1815,7 +1815,7 @@ The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`)
 
 ### One refund for a job with several charges (2026-12-30)
 
-A budget and its top-ups are separate charges in the ledger. No route starts a top-up yet; the settlement is ready for them.
+A budget and its top-ups are separate charges in the ledger. The [top-up](#topping-up-a-running-job-2026-12-30-dark) writes them; no released image does yet.
 
 - **The kept amount is stored once.** `settleBudget` moves the row to CONSUMED and writes `keep_micro_usd` in one transaction, over
   the budget plus the APPLIED top-ups. Every repeat uses the stored amount, whatever spend it names. A row an earlier image
@@ -1931,6 +1931,40 @@ No released image answers rule 2, so nothing below runs yet. `deep-research-wall
 - **Caps.** The admit answer of a wallet job with options carries `optionCaps` (each option's price less the frozen margin), for
   research-service only.
 - Tests: `deep-research-quote.spec.ts`.
+
+### Topping up a running job (2026-12-30, dark)
+
+**`POST internal/deep-research/extend`** (service token) `{userId, requestId, pauseId, approvalKey, addMicroUsd,
+expectedTotalMicroUsd}`. Only a running `WALLET` job can be topped up. Code: `deep-research-extension.service.ts` and
+`deep-research-extension.repository.ts`.
+
+- **200 is a decision**: `{applied: true, totalBudgetMicroUsd, maxCostMicroUsd, optionCaps?}` or `{applied: false, refusal}`.
+  **A 5xx is not one** (`DEEP_RESEARCH_EXTENSION_UNDECIDED`, 503): ask again with the same key.
+- **Steps.** Lock the user's day and the admission, check, write the row PENDING; charge under `dr:<row>:<attempt>:x<n>`; lock the
+  admission again: still ACTIVE gives APPLIED, else REFUSED and the charge goes back.
+- **One key, one decision, at most one charge.** Only the call that wrote the row charges. Equal calls wait
+  (`auth.deepResearchClaimWaitSeconds`), then get the stored answer. A refusal is stored too (`refusal`, migration
+  `20261231100000`), so **after a refusal a new approval needs a new key**, also when credit was added meanwhile.
+- **The new limits** come from the terms frozen on the row and the whole new budget. The top-up goes to the base line; option caps do
+  not move. `budget_micro_usd` on the row is never raised: the settlement adds the APPLIED top-ups to it.
+
+| Refusal      | When                                                                                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOT_ACTIVE` | no such job for this user, an included, flat-price, older budget or administrator job, a job that ended (also while the charge was taken), a key of an earlier attempt |
+| `CONFLICT`   | another total than the row gives, a used key with other figures, or the first call died before it charged                                                              |
+| `NO_CREDIT`  | the wallet cannot pay, or credit is not charged for this account (metering off, now an administrator)                                                                  |
+| `LIMIT`      | `auth.deepResearchMaxExtensionsPerJob` APPLIED top-ups, or the daily limit                                                                                             |
+
+- **The daily limit** counts a top-up on the day it was made, from PENDING on, under the lock a start takes. The refund of a job
+  that started on an earlier day comes off today's top-ups first.
+- **A dead call.** A PENDING row older than `auth.deepResearchClaimStaleSeconds` is decided from the ledger: paid is APPLIED while the
+  job runs, unpaid is refused. It is never charged again, because its first caller may only be slow; that one finds the
+  refusal and returns its own charge.
+- **At settlement** a stale PENDING top-up is refused and every refused one, of earlier attempts too, returns its charge again
+  (it moves money once). A young one, or a hold still open, answers `refundPending`; a repeat finishes it.
+- Not checked here: the budget range of one start (`auth.deepResearchBudgetMaxMicroUsd`) and whether the account may still start jobs.
+- Tests: `deep-research-extension.postgres.spec.ts` (opt-in, the variables of the money matrix),
+  `deep-research-internal.endpoint.spec.ts`.
 
 ## Late settle, media margin and the media quote (2026-12-24)
 

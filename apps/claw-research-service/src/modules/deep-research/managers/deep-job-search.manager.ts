@@ -116,7 +116,7 @@ export class DeepJobSearchManager {
       sliceLeaseUntil(context),
     );
     phase.lost = held === null;
-    return held !== null && !held.cancelRequested;
+    return held !== null && !held.cancelRequested && !held.finishing;
   }
 
   private async searchOne(
@@ -139,6 +139,7 @@ export class DeepJobSearchManager {
       ...(this.ledger?.appliesTo(context.job) === true
         ? { ledger: { ...context.job, leaseToken: context.leaseToken } }
         : {}),
+      ...(input.lineKey === undefined ? {} : { lineKey: input.lineKey }),
     });
     // The cap is full: the query counts as sent and the slice stops asking.
     phase.moneyCapped = phase.moneyCapped || answer.moneyRefused;

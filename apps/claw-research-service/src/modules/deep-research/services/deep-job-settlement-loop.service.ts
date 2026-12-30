@@ -15,13 +15,14 @@ import { ResearchMetricsService } from '../../metrics/services/research-metrics.
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
+import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
 import { DeepJobSettlementService } from './deep-job-settlement.service';
 
 /**
  * The sweep that makes an outage at auth-service harmless: it sends every settlement a finished job still
  * owes, and it releases starts that were written down but never answered (the process died while auth-service
- * was asked). Runs in every process that loads the module; a doubled round is harmless because every call is idempotent.
+ * was asked). It also ends the pauses nobody answered in time and asks again about top-ups. Runs in every process that loads the module; a doubled round is harmless because every call is idempotent.
  */
 @Injectable()
 export class DeepJobSettlementLoopService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -36,6 +37,7 @@ export class DeepJobSettlementLoopService implements OnApplicationBootstrap, OnM
     private readonly allowance: DeepAllowanceClient,
     @Optional() private readonly limits?: DeepAdmissionLimitsService,
     @Optional() private readonly metrics?: ResearchMetricsService,
+    @Optional() private readonly pauses?: DeepJobPauseManager,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -58,6 +60,8 @@ export class DeepJobSettlementLoopService implements OnApplicationBootstrap, OnM
 
   /** One round. Public so a test (and an operator's one-off call) can run it without waiting for the timer. */
   async runOnce(): Promise<{ settled: number; released: number }> {
+    // First: a pause that ends here owes its settlement at once. Never throws.
+    await this.pauses?.sweep();
     const settled = await this.settlement.retryOwed();
     const released = await this.releaseStarts();
     await this.measureOldestOwed();

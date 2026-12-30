@@ -84,13 +84,14 @@ export class DeepJobLedgerService {
     job: DeepLedgerJob,
     operationPrefix: string,
     priceMicroUsd: number,
+    lineKey: string = DEEP_BASE_LINE_KEY,
   ): DeepJobRequestCharges {
     const sent: string[] = [];
     let asked = 0;
     const open = async (): Promise<PaidRequestTicket> => {
       asked += 1;
       const operationId = `${operationPrefix}:${String(asked)}`;
-      const result = await this.open(job, operationId, priceMicroUsd);
+      const result = await this.open(job, operationId, priceMicroUsd, lineKey);
       if (result !== DeepJobHoldResult.HELD) {
         throw this.refusal(result);
       }

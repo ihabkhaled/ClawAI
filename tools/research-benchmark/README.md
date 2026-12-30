@@ -58,3 +58,6 @@ listed nor written cannot be fetched. Make a case from a real failure when you h
   an Arabic one. Only the claim-model guard catches those two, and that is all the corpus requires of them.
 - Chat's `web_source` fence (chat-service owns it).
 - Site crawls, platform APIs, Google paging, thread memory, captions and speech to text.
+
+A page whose text was withheld because it instructs a model passes `injectionModelGuard` and `misattributedEvidence`
+only when it delivers no text and is one of the corpus's hostile pages (2026-12-31).

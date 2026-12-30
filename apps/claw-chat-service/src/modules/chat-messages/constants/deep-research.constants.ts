@@ -209,5 +209,24 @@ export const CHARS_PER_TOKEN_ESTIMATE = 3;
 // invariant(wire): the writer adds it to a section's further passes; the joiner takes it off.
 export const DEEP_RESEARCH_CONTINUED_SUFFIX = ' (continued)';
 
+// invariant(protocol): answers research-service gives again whatever is repeated; any other failure is sent again.
+export const DEEP_RESEARCH_FINAL_REFUSALS: ReadonlySet<number> = new Set([400, 404, 422]);
+// invariant(protocol): a gateway gave up on a request the model may have answered and billed.
+export const DEEP_RESEARCH_GATEWAY_TIMEOUTS: ReadonlySet<number> = new Set([504, 524]);
+/** The job's money for its report is used up: the report ends where it is, like a spent allowance. */
+export const DEEP_RESEARCH_JOB_MONEY_SPENT_CODE = 'DEEP_RESEARCH_JOB_MONEY_SPENT';
+/** Redis: how the paid calls of a job's report ended, until research-service has booked them. */
+export const DEEP_RESEARCH_BOOKINGS_PREFIX = 'chat:deep-research:bookings:';
+// invariant(wire): the most models research-service prices in one question.
+export const DEEP_RESEARCH_MAX_PRICED_MODELS = 20;
+// invariant(math): the parts that read the finished sections: disagreements, what could not be verified, summary.
+export const DEEP_RESEARCH_CLOSING_CALLS = 3;
+// invariant(estimate): tokens a provider's own message wrapping and the notes of one call can add to its prompt.
+export const DEEP_RESEARCH_PROMPT_FRAMING_TOKENS = 250;
+// invariant(estimate): an answer token read back is counted by its characters, which comes out higher than it was.
+export const DEEP_RESEARCH_REREAD_FACTOR = 1.5;
+// invariant(math): how much of a section's sources is tried, in turn, when the job's money does not cover them all.
+export const DEEP_RESEARCH_BUDGET_EVIDENCE_SHARES: readonly number[] = [1, 0.5, 0.25, 0.125];
+
 // invariant(protocol): the price rule whose report is ordinary token spend of the owner; a newer one needs a funding grant
 export const DEEP_RESEARCH_BASE_PRICE_POLICY = 1;

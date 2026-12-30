@@ -1,8 +1,10 @@
 import { sliceLeaseUntil } from './deep-job-limits.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
+import { afterUnitSearch, optionWorkOf, withOptionWork } from './deep-option-work.utility';
 import { addedTallies } from './deep-language-outcomes.utility';
 import { mergeHits } from './deep-job-sources.utility';
 import { hasNewerPricePolicy } from './deep-price-policy.utility';
+import type { DeepResearchPriceLineKey } from '@claw/shared-types';
 import type { SpendTotals } from '../../governance/types/research-governance.types';
 import type {
   DeepJobCheckpoint,
@@ -82,5 +84,37 @@ export function checkpointAfterSearch(
     consecutiveFailures: phase.consecutiveFailures,
     progressed: phase.attempted.length > phase.failed,
     hits: storableHits(phase, context.job.sourcesFound, maxLinks),
+  };
+}
+
+/**
+ * The write after an option's searches. They are the option's units, so they never use the job's own search count,
+ * its searches answered or failed as a priced part, its "nothing new" counter or its failure counter. The requests and
+ * the links join the job's coverage like any other.
+ */
+export function checkpointAfterOptionSearch(
+  context: DeepJobSliceContext,
+  option: { key: DeepResearchPriceLineKey; sent: number; phase: DeepJobSearchPhase },
+  totals: SpendTotals,
+  maxLinks: number,
+): DeepJobCheckpoint {
+  const { key, sent, phase } = option;
+  const own = checkpointAfterSearch(context, phase, totals, maxLinks);
+  const state = planStateOf(context.job.planState);
+  const { queriesUsed: _notTheJobs, ...add } = own.add;
+  const { consecutiveFailures: _notTheJobsEither, ...checkpoint } = own;
+  return {
+    ...checkpoint,
+    add,
+    planState: withOptionWork(
+      {
+        ...state,
+        cachedSearches: state.cachedSearches + phase.cachedSearches,
+        languages: addedTallies(state.languages ?? {}, phase.languages),
+        providersUsed: [...new Set([...state.providersUsed, ...phase.providersUsed])],
+      },
+      key,
+      afterUnitSearch(optionWorkOf(state, key), sent, phase),
+    ),
   };
 }

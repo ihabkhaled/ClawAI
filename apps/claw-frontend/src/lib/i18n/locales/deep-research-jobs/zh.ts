@@ -144,6 +144,9 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     delete: '无法删除任务。',
     export: '导出失败，请重试。',
     noReport: '此任务没有可导出的报告。',
+    pauseDecided: '这个问题已经回答过了。请刷新页面查看报告进度。',
+    nothingToFinish: '目前还没有可用于撰写报告的内容。',
+    reportFundsSpent: '为本报告预留的金额在撰写过程中用完了。',
   },
   form: {
     model: '报告模型',

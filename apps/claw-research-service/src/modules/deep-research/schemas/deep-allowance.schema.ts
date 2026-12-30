@@ -2,6 +2,7 @@ import {
   DeepResearchAdmissionOutcome,
   DeepResearchAdmissionReason,
   DeepResearchEligibilityReason,
+  DeepResearchExtendRefusal,
   DeepResearchJobSize,
   DeepResearchPriceLineKey,
 } from '@claw/shared-types';
@@ -81,6 +82,19 @@ export const moneyAnswerSchema = z.object({
     })
     .nullable(),
 });
+
+/** auth-service `POST /internal/deep-research/extend`. Anything else is no answer. */
+export const extendAnswerSchema = z.discriminatedUnion('applied', [
+  z.object({
+    applied: z.literal(true),
+    totalBudgetMicroUsd: count,
+    maxCostMicroUsd: count,
+    optionCaps: z
+      .array(z.object({ key: z.nativeEnum(DeepResearchPriceLineKey), maxCostMicroUsd: count }))
+      .optional(),
+  }),
+  z.object({ applied: z.literal(false), refusal: z.nativeEnum(DeepResearchExtendRefusal) }),
+]);
 
 /** auth-service `GET /internal/deep-research/allowance/:userId`. */
 export const allowanceSnapshotSchema = z.object({

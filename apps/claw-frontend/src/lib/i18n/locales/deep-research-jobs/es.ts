@@ -144,6 +144,9 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     delete: 'No se pudo eliminar el trabajo.',
     export: 'La exportación falló. Inténtalo de nuevo.',
     noReport: 'Este trabajo no tiene informe que exportar.',
+    pauseDecided: 'Esta pregunta ya se respondió. Recarga para ver cómo va el informe.',
+    nothingToFinish: 'Todavía no hay nada con lo que escribir un informe.',
+    reportFundsSpent: 'El dinero reservado para este informe se agotó mientras se escribía.',
   },
   form: {
     model: 'Modelo del informe',

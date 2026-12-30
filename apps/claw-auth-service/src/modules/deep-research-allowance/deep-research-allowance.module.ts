@@ -8,8 +8,10 @@ import { SystemSettingsModule } from '../system-settings/system-settings.module'
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
 import { DeepResearchAdmissionRepository } from './repositories/deep-research-admission.repository';
+import { DeepResearchExtensionRepository } from './repositories/deep-research-extension.repository';
 import { DeepResearchAllowanceService } from './services/deep-research-allowance.service';
 import { DeepResearchCreditService } from './services/deep-research-credit.service';
+import { DeepResearchExtensionService } from './services/deep-research-extension.service';
 import { DeepResearchPricePolicyService } from './services/deep-research-price-policy.service';
 import { DeepResearchWalletService } from './services/deep-research-wallet.service';
 
@@ -22,9 +24,11 @@ import { DeepResearchWalletService } from './services/deep-research-wallet.servi
   controllers: [DeepResearchInternalController],
   providers: [
     DeepResearchAdmissionRepository,
+    DeepResearchExtensionRepository,
     DeepResearchCreditService,
     DeepResearchPricePolicyService,
     DeepResearchWalletService,
+    DeepResearchExtensionService,
     DeepResearchAllowanceService,
     AuthRepository,
   ],

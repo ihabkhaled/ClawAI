@@ -15,6 +15,7 @@ import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import { deepJobBoundsOf } from './deep-job-bounds.utility';
 import { pauseOf } from './deep-job-money.utility';
+import { ACTIVE_JOB_STATUSES } from './deep-job-queries.utility';
 import { implementsPricePolicy } from './deep-price-policy.utility';
 import type { DeepDiscoveryTunables } from '../types/deep-discovery.types';
 import type {
@@ -33,11 +34,9 @@ const numberOrNull = (value: bigint | null): number | null =>
 
 const isoOrNull = (value: Date | null): string | null => value?.toISOString() ?? null;
 
-/** A job that is not over: waiting, running or having its report written (WRITING counts, ADR-307). */
+/** A job that is not over: waiting, running, paused or having its report written (WRITING counts, ADR-307). */
 export const isActiveStatus = (status: ResearchJobStatus): boolean =>
-  status === ResearchJobStatus.QUEUED ||
-  status === ResearchJobStatus.RUNNING ||
-  status === ResearchJobStatus.WRITING;
+  ACTIVE_JOB_STATUSES.includes(status);
 
 /** A written report exists: the Markdown from the owner's chat model, or the older stored summary. */
 export const hasWrittenReport = (job: ResearchJob): boolean =>
