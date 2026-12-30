@@ -80,6 +80,7 @@ import {
   RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
+  waitsForTheUser,
 } from '../utilities/runtime-v2-model-output.utility';
 import { runtimeV2Narration } from '../utilities/runtime-v2-model-events.utility';
 import {
@@ -843,6 +844,8 @@ export class RuntimeV2LoopManager {
       const gone = await this.tellToGoOn(binding, runtimeContext, routingMode);
       if (gone !== null) return gone;
     }
+    // A question only the user may answer ends the run: no correction below may push the model past it.
+    if (waitsForTheUser(turn.output.content)) return turn;
     const announces = firstTurn ? isUnfulfilledIntent : isUnfulfilledIntentAfterTools;
     if (announces(turn.output.content)) {
       return this.nudgeIntoActing(

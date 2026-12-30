@@ -108,6 +108,8 @@ export const DEEP_JOB_HEAD_END_MARKS: ReadonlySet<string> = new Set([
 
 // Slice size, the detail-page source cap, the pages-phase deadline and the follow-up counts are registry keys `research.deepJob.*`.
 export const DEEP_JOB_SNIPPET_MAX_CHARS = 6000;
+/** invariant(wire): the excerpt kept of a hit whose page text we hold apart and have not yet been allowed to use. */
+export const DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS = 1_200;
 /** One search can be several metered network calls; used for the upper cost estimate. */
 export const DEEP_JOB_CALLS_PER_QUERY = 3;
 /** The topic itself ranks its pages twice as high as a follow-up query does. */

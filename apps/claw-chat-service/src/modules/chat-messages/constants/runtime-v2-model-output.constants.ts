@@ -96,6 +96,8 @@ export const RUNTIME_V2_MODEL_INSTRUCTION = [
   'Once the results answer the question and every requested change is applied, respond normally with the final user-facing answer and no JSON.',
   // Owner report, 2026-12-30: runs stopped after a plan or one small fix and the user had to type "don't stop".
   'Do not stop while the request is unfinished, and never ask whether to continue: the user has already asked for all of it. A reply without a tool request ends the run, so never end one by naming your next step. Stop only when every part is done, or when you are blocked on something only the user can give, and then say exactly what.',
+  // Going on without asking is not permission for more than was asked.
+  'Destructive or out-of-scope actions still need the user to confirm them first: deleting or overwriting work you were not asked to change, dropping data, force-pushing, deploying, publishing, paying, or using credentials. Unless the request itself names that action, stop and ask.',
   // The workspace.files tool's JSON schema declares `transaction` as an opaque
   // empty object — the model gets no structural cue for it at all. The only
   // place the real shape is taught is a free-text tool description, and a
@@ -461,10 +463,115 @@ export const RUNTIME_V2_CONTINUE_QUESTION_PATTERNS: readonly RegExp[] = [
   /(?<![\p{L}])(?:[أا]كمل|[أا]تابع|[أا]ستمر) ?[؟?]/u,
 ];
 
+// The only questions answered for the user: a bare "shall I continue?" that ends the reply and names nothing
+// but the rest of the work. "Shall I continue with rewriting the login?" is the user's to answer. Whole phrases,
+// not patterns: nothing else can slip in between the words.
+const CONTINUE_VERBS = ['continue', 'proceed', 'go on', 'go ahead', 'keep going', 'carry on'];
+const CONTINUE_NOUNS = [
+  '',
+  'one',
+  'ones',
+  'step',
+  'steps',
+  'item',
+  'items',
+  'fix',
+  'fixes',
+  'task',
+  'tasks',
+];
+const CONTINUE_TAILS = [
+  '',
+  'now',
+  'with the rest',
+  'the rest',
+  ...['other', 'remaining', 'next'].flatMap((which) =>
+    CONTINUE_NOUNS.map((noun) => `with the ${which} ${noun}`.trim()),
+  ),
+];
+const ASKING_OPENINGS = [
+  ...['shall i', 'should i', 'may i', 'can i'].flatMap((ask) => [ask, `so ${ask}`, `${ask} now`]),
+  ...['do you want', 'would you like', 'want'].map((ask) => `${ask} me to`),
+];
+const TELLING_OPENINGS = ['let me know', 'tell me', 'say'].flatMap((ask) =>
+  ['if', 'whether', 'when'].flatMap((when) =>
+    [
+      'you want me to',
+      'you would like me to',
+      'you’d like me to',
+      "you'd like me to",
+      'i should',
+    ].map((who) => `${ask} ${when} ${who}`),
+  ),
+);
+const ARABIC_OPENINGS = [
+  '',
+  'هل',
+  ...['تحب', 'تريد', 'تريدني', 'عايزني', 'عاوزني', 'حابب'].flatMap((ask) =>
+    ['', 'هل '].flatMap((question) => ['', ' أن', ' ان'].map((that) => `${question}${ask}${that}`)),
+  ),
+];
+const ARABIC_VERBS = [
+  'أكمل',
+  'اكمل',
+  'أتابع',
+  'اتابع',
+  'أستمر',
+  'استمر',
+  'أواصل',
+  'اواصل',
+  'أبدأ',
+  'ابدأ',
+  'المتابعة',
+  'الاستمرار',
+];
+const ARABIC_TAILS = [
+  '',
+  'الآن',
+  'دلوقتي',
+  ...['باقي', 'بقية', 'في باقي'].flatMap((rest) =>
+    ['', 'النقاط', 'الخطوات', 'البنود', 'المهام', 'التعديلات', 'الإصلاحات'].map((noun) =>
+      `${rest} ${noun}`.trim(),
+    ),
+  ),
+];
+
+function phrasesOf(
+  openings: readonly string[],
+  verbs: readonly string[],
+  tails: readonly string[],
+): string[] {
+  return openings.flatMap((opening) =>
+    verbs.flatMap((verb) =>
+      tails.map((tail) => [opening, verb, tail].filter((part) => part !== '').join(' ')),
+    ),
+  );
+}
+
+/** Answered for the user only when the sentence is a question. */
+export const RUNTIME_V2_BARE_CONTINUE_QUESTIONS: ReadonlySet<string> = new Set([
+  ...phrasesOf(ASKING_OPENINGS, CONTINUE_VERBS, CONTINUE_TAILS),
+  ...phrasesOf(ARABIC_OPENINGS, ARABIC_VERBS, ARABIC_TAILS),
+]);
+
+/** "Let me know if I should continue." asks without a question mark. */
+export const RUNTIME_V2_BARE_CONTINUE_REQUESTS: ReadonlySet<string> = new Set(
+  phrasesOf(TELLING_OPENINGS, CONTINUE_VERBS, CONTINUE_TAILS),
+);
+
+// An ending that names one of these goes back to the user, never answered for them. Arabic is matched on the
+// root, because the verb carries its prefixes ("هحذف", "ننشر").
+export const RUNTIME_V2_RISKY_ACTION_PATTERN =
+  /\b(?:delet(?:e|es|ed|ing|ion)|drop(?:s|ped|ping)?|overwrit(?:e|es|ing|ten)|overwrote|wip(?:e|es|ed|ing)|force[- ]?push(?:es|ed|ing)?|deploy(?:s|ed|ing|ment)?|publish(?:es|ed|ing)?|pay(?:s|ing|ment)?|paid|purchas(?:e|es|ed|ing)|credentials?|passwords?|secrets?)\b|حذف|مسح|[أا]سقاط|[أا]سقط|استبدال|فوق الملف|نشر|دفع|بيانات (?:الدخول|الاعتماد)|كلمة (?:السر|المرور)/iu;
+
+/** invariant(wire): how much of the reply's end is read for a risky action; a plan lists its steps before it asks. */
+export const RUNTIME_V2_RISKY_ACTION_TAIL_CHARACTERS = 1_000;
+
 // Sent once when the model asked permission to continue.
 export const RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION = [
   'Your previous response asked whether to continue. The user has not asked you to stop: continue now.',
   'Request ONE tool for the next unfinished step, as a Runtime Protocol 2.0 tool JSON object and no prose.',
+  'This confirms nothing destructive or out of scope: deleting or overwriting work, dropping data, force-pushing, deploying, publishing, paying or using credentials still needs the user to confirm it, unless the request itself names that action. If the next step is one of those, ask instead.',
   'Answer in prose only when every part of the request is done, or when you are blocked on something only the user can give, and then say exactly what.',
 ].join(' ');
 

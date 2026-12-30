@@ -967,8 +967,14 @@ A run ends on any reply without a tool request, and only English announcements w
   part is done or when blocked on something only the user can give.
 - Arabic announcements are read as work still owed, like English ones (up to three corrections, then
   `MODEL_ANNOUNCED_WITHOUT_ACTING`).
-- "Shall I continue?" (English or Arabic) costs one extra turn telling the model to go on. If it asks again, the
-  first reply is kept. Read-only (Plan) runs may ask.
+- A bare "Shall I continue?" (English or Arabic) that ends the reply costs one extra turn telling the model to go
+  on. If it asks again, the first reply is kept. Read-only (Plan) runs may ask.
+- **The user's own questions stay the user's.** The reply goes back to him, with no extra turn and no other
+  correction, when its ending names a destructive or out-of-scope action (delete, drop, overwrite, force-push,
+  deploy, publish, pay, credentials, and their Arabic roots) and asks something, or when the continue question names
+  more than "the rest" (`asksToContinue`, `waitsForTheUser`).
+- The model instruction and the go-on correction both say that going on confirms nothing destructive or out of
+  scope.
 
 Limit: the check is a phrase list. A model can still stop with a reply no list matches, in particular in a language
 other than English or Arabic.

@@ -1452,6 +1452,7 @@ safe XML gate. Other slices read it through `CatalogQueryService` or the interna
 Provider rows can now do two job-only things. Chat research can never reach either (three signs: `deepResearchOnly`, `purpose` not SEARCH, kind ACTOR_RUN; the repository, `assertEnabled` and the adapter each refuse).
 
 - **ACTOR_RUN adapter** (`modules/search/adapters/actor-run.adapter.ts`, client `modules/vendor-read/clients/actor-run.client.ts`): start a run, poll with a bound, read the dataset, abort on failure or timeout. The key is only in the `Authorization` header. `{{query}}` and `{{limit}}` are whole-value placeholders filled as JSON values. Actor ids are allow-listed by shape. The money cap per run is sent to the vendor and checked again by us. A run needs `deepResearchJobId` in the adapter context.
+- **The run's charge is read twice** (2026-12-30): a pay-per-event actor still shows 0, or only its start fee, at the moment a run ends; the vendor posts the charge 3 to 10 seconds later. The client waits `ACTOR_CHARGE_SETTLE_MS`, reads the run again and books the higher figure; a second read that fails books the run cap.
 - **PLATFORM_READ rows** are one more step in the platform-content chain: own server first, then the vendor row, then archive, then snippet. Only a request with `deepResearchJobId` reaches it (the DTO is strict, chat cannot send it). New provenance `vendor`. NOT_FOUND and SCAN_REFUSED never go to a vendor.
 - **Social search** (`SocialSearchService.search`): given query, languages and platforms, asks the enabled rows and returns ordinary results plus platform and author handle. The discovery step of a job calls it with its job id.
 - **Money**: Redis atomic counters per job and per day (Facebook has its own pair). The step holds the cap before the call, gives back what was not used and settles to the vendor-reported cost. A cap reached means the step is skipped and the job continues. Unreadable Redis fails closed.
@@ -1760,8 +1761,9 @@ said hundreds "could not be opened". 326 links had never been tried.
   Row flag `llmContext: false` keeps the old web search. Settings `research.search.braveContextMaxTokens` and
   `braveContextMaxTokensPerUrl`. Price $5 per 1,000 requests: store it on the row or in `unitCosts.search.BRAVE`.
 - **Ollama web search** hands its `content` on as `pageText`.
-- **Deep research reads the provider's text.** `hitsOfPage` keeps it as the excerpt; `DeepJobSearchManager`
-  marks the ones that are long enough (`providerContentMinChars`) and that our own fetch would be allowed to
+- **Deep research reads the provider's text.** `hitsOfPage` keeps it apart from the excerpt, which stays the short
+  search snippet (`DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS`), so a refused page and the switch-off case never store it;
+  `DeepJobSearchManager` marks the ones that are long enough (`providerContentMinChars`) and that our own fetch would be allowed to
   open (`mayUseProviderText`), within the slice's `fetchesPerJob` and `pagesPhaseMs`; the checkpoint stores
   them `fetched`, `fetchTried`, `readRoute = VENDOR`. `research.useProviderContent = false` turns it off.
 

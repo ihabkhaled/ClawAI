@@ -2,6 +2,8 @@ import {
   RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS,
   RUNTIME_V2_ARABIC_OFFER_PATTERN,
   RUNTIME_V2_ASK_PATTERN,
+  RUNTIME_V2_BARE_CONTINUE_QUESTIONS,
+  RUNTIME_V2_BARE_CONTINUE_REQUESTS,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
   RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN,
@@ -20,6 +22,8 @@ import {
   RUNTIME_V2_REPAIR_INSTRUCTION,
   RUNTIME_V2_REPORT_LEAD_IN_PATTERNS,
   RUNTIME_V2_REPORT_OPENING_PATTERN,
+  RUNTIME_V2_RISKY_ACTION_PATTERN,
+  RUNTIME_V2_RISKY_ACTION_TAIL_CHARACTERS,
   RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS,
   RUNTIME_V2_TOOL_CALL_TAG_PATTERN,
   RUNTIME_V2_TOOL_OBJECT_SCAN_LIMIT,
@@ -102,10 +106,42 @@ export function isUnfulfilledIntent(content: string): boolean {
   return announcesWork(sentencesOwedByTheModel(content).join(' '));
 }
 
-/** The reply ends by asking permission to go on: "Shall I continue?". */
+/** The reply ends with a bare "shall I continue?" and names no destructive action: safe to answer for the user. */
 export function asksToContinue(content: string): boolean {
+  return !namesRiskyAction(content) && isBareContinue(sentencesOf(content).at(-1) ?? '');
+}
+
+/** The sentence's last clause, without its closing mark, is one of the bare phrases. */
+function isBareContinue(sentence: string): boolean {
+  const clause = (
+    withoutDiacritics(sentence)
+      .split(/[,;:—–،؛]| - /u)
+      .at(-1) ?? ''
+  )
+    .trim()
+    .toLowerCase();
+  const phrase = clause.replace(/[?؟.!]$/u, '').trim();
+  return /[?؟]$/u.test(clause)
+    ? RUNTIME_V2_BARE_CONTINUE_QUESTIONS.has(phrase) ||
+        RUNTIME_V2_BARE_CONTINUE_REQUESTS.has(phrase)
+    : RUNTIME_V2_BARE_CONTINUE_REQUESTS.has(phrase);
+}
+
+/**
+ * The reply asks for something only the user may answer: a question whose ending names a destructive or
+ * out-of-scope action, or a "shall I continue ...?" that is more than the bare one. No correction may push past it.
+ */
+export function waitsForTheUser(content: string): boolean {
   const ending = withoutDiacritics(sentencesOf(content).slice(-2).join(' '));
-  return RUNTIME_V2_CONTINUE_QUESTION_PATTERNS.some((pattern) => pattern.test(ending));
+  const asksToGoOn = RUNTIME_V2_CONTINUE_QUESTION_PATTERNS.some((pattern) => pattern.test(ending));
+  return namesRiskyAction(content)
+    ? asksToGoOn || /[?؟]\s*$/u.test(content)
+    : asksToGoOn && !asksToContinue(content);
+}
+
+function namesRiskyAction(content: string): boolean {
+  const tail = content.slice(-RUNTIME_V2_RISKY_ACTION_TAIL_CHARACTERS);
+  return RUNTIME_V2_RISKY_ACTION_PATTERN.test(withoutDiacritics(tail));
 }
 
 /** Whether the reply opens by reporting work as finished: "I created `src/a.ts`." */

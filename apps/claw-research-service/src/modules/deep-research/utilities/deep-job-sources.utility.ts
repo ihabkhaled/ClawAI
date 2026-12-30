@@ -17,7 +17,11 @@ import {
   DEEP_JOB_SITE_QUERY,
   DEEP_JOB_TYPE_PRIORITY,
 } from '../constants/deep-discovery.constants';
-import { DEEP_JOB_RRF_K, DEEP_JOB_SNIPPET_MAX_CHARS } from '../constants/deep-research.constants';
+import {
+  DEEP_JOB_RRF_K,
+  DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS,
+  DEEP_JOB_SNIPPET_MAX_CHARS,
+} from '../constants/deep-research.constants';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
 import type { DeepJobQueryMeta } from '../types/deep-discovery.types';
 import type { DeepJobHit } from '../types/deep-research.types';
@@ -44,12 +48,17 @@ function isAboutTheQuery(query: string, result: PlatformTaggedResult): boolean {
   return sharedTokenCount(wanted, found) >= Math.min(DEEP_JOB_SITE_MIN_SHARED_TOKENS, wanted.size);
 }
 
-/** The hit's excerpt: the page text its provider returned when there is one, else its snippet. */
+/**
+ * The hit's excerpt and, apart from it, the page text its provider returned. The excerpt stays the short search
+ * snippet (some providers send the whole page as their snippet): the page text becomes a source's text only in the
+ * checkpoint, after the site's own rules allowed it and `research.useProviderContent` is on.
+ */
 function excerptOf(result: PlatformTaggedResult): Pick<DeepJobHit, 'snippet' | 'providerText'> {
   const text = decodeEntities(result.pageText ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS);
+  const snippet = decodeEntities(result.snippet ?? '');
   return text === ''
-    ? { snippet: decodeEntities(result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS) }
-    : { snippet: text, providerText: text };
+    ? { snippet: snippet.slice(0, DEEP_JOB_SNIPPET_MAX_CHARS) }
+    : { snippet: snippet.slice(0, DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS), providerText: text };
 }
 
 /** One query's answer as job hits, scored by reciprocal rank (`weight` for the topic itself). */
@@ -93,13 +102,16 @@ export function sourceColumnsOf(
   return columns;
 }
 
-/** The first hit of a page, with the scores added and the fuller of the two provider texts. */
+/** The first hit of a page, with the scores added, the fuller provider text and either hit's read mark. */
 function mergedHit(kept: DeepJobHit, next: DeepJobHit): DeepJobHit {
-  const score = kept.score + next.score;
   const fuller = (next.providerText?.length ?? 0) > (kept.providerText?.length ?? 0);
-  return fuller && next.providerText !== undefined
-    ? { ...kept, score, snippet: next.providerText, providerText: next.providerText }
-    : { ...kept, score };
+  return {
+    ...kept,
+    score: kept.score + next.score,
+    ...(fuller && next.providerText !== undefined ? { providerText: next.providerText } : {}),
+    // The mark is about the address, which both hits share.
+    ...(next.providerRead === true ? { providerRead: true } : {}),
+  };
 }
 
 export type PageOfHits = {

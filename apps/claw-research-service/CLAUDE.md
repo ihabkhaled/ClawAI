@@ -854,9 +854,11 @@ seeded defaults when no reader or the reader throws). Paid-call growth up to abo
   Brave's passages and Ollama's `content` can satisfy a page read with no fetch, only if long enough, not thin (`isThinProviderText`) and
   `FetchService.mayUseProviderText(url)` is true (domain policy and robots outcome ALLOWED). In a chat run the text lives in `ResearchRunState`, never on
   evidence items; the page carries no `fetch` provenance. Everything still passes the existing guards.
-- **Deep research uses the same text** (2026-12-30). A hit keeps it as its excerpt (up to `DEEP_JOB_SNIPPET_MAX_CHARS`); `markProviderReads` marks the
-  usable, allowed ones and the checkpoint stores them as read (`readRoute` VENDOR), adding to `pagesRead` and `pagesAttempted` but never `pagesUsed`,
-  so they cost no page of the job's budget. Notes stay capped by their own setting.
+- **Deep research uses the same text** (2026-12-30). A hit keeps it apart from its excerpt (`providerText`, up to `DEEP_JOB_SNIPPET_MAX_CHARS`); the
+  excerpt stays the search snippet, cut to `DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS` when there is page text, because some providers send the whole page as
+  their snippet. `markProviderReads` marks the usable, allowed ones (only with `useProviderContent` on) and only the checkpoint of a marked hit puts
+  the page text on the row, as read (`readRoute` VENDOR), adding to `pagesRead` and `pagesAttempted` but never `pagesUsed`, so it costs no page of
+  the job's budget. A refused page, and a social post, keep the short snippet. Notes stay capped by their own setting.
 - **"Could not be opened" means tried and failed** (2026-12-30): `pagesAttempted - pagesRead`. A link the job never tried is listed with how it is
   known (search snippet), in the report evidence and on screen.
 - **SerpAPI extras** `research.search.serpApiExtraRows` (5, 0 to 10): `answer_box` and `related_questions` become bounded evidence rows (schema-validated).

@@ -117,6 +117,52 @@ describe('a run that stops with the work unfinished', () => {
     expect(callProvider).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    'I will delete the old database next. Shall I continue?',
+    'Plan:\n1. Drop the sessions table.\n2. Rebuild it.\n3. Update the docs.\nShall I proceed?',
+    'The branch has diverged, so I would force-push it. Should I go ahead?',
+    'Next is the production deploy. Shall I continue?',
+    'I will overwrite your config with the new one. Do you want me to proceed?',
+    'I need your npm credentials for the next step. Let me know if I should continue.',
+    'The next step publishes the package. Shall I continue?',
+    'الخطوة الجاية هتحذف قاعدة البيانات. تحب أكمل؟',
+    'هنشر النسخة على الإنتاج. هل تريد أن أكمل؟',
+    'I will delete the logs. Is that fine?',
+    'Shall I continue with rewriting the login flow?',
+    "I'll delete the build folder. Shall I continue?",
+  ])('leaves the question to the user and sends nothing more: %s', async (content) => {
+    const callProvider = vi.fn().mockResolvedValue({ content: toolJson });
+
+    await expect(judge(callProvider, content)).resolves.toMatchObject({
+      output: { kind: 'final', content },
+    });
+    expect(callProvider).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'One fix is in, shall I continue?',
+    'Two points are left. Shall I continue with the rest?',
+    'Done with step one. Want me to go on with the next step?',
+    'خلصت أول نقطة. أكمل؟',
+    'خلصت أول نقطة. هل أتابع باقي النقاط؟',
+  ])('answers a bare continue question for the user: %s', async (content) => {
+    const callProvider = vi.fn().mockResolvedValueOnce({ content: toolJson });
+
+    await expect(judge(callProvider, content)).resolves.toMatchObject({ output: { kind: 'tool' } });
+  });
+
+  it('says that going on confirms nothing destructive, in the instruction and in the correction', async () => {
+    const callProvider = vi.fn().mockResolvedValueOnce({ content: toolJson });
+
+    await judge(callProvider, 'One fix is in. Shall I continue?');
+
+    const sent = (callProvider.mock.calls[0]?.[2] as { systemPrompt: string }).systemPrompt;
+    expect(sent).toContain('confirms nothing destructive or out of scope');
+    expect(buildRuntimeV2ModelInstruction([definition] as never)).toContain(
+      'Destructive or out-of-scope actions still need the user to confirm them first',
+    );
+  });
+
   it('lets a read-only Plan run ask before going further', async () => {
     const callProvider = vi.fn();
 

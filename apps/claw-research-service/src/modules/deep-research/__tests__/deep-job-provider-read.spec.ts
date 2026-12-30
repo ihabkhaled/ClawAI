@@ -30,13 +30,18 @@ const hitsOf = (rows: Array<{ url: string; snippet: string; pageText?: string }>
 const options = { minChars: 1_500, concurrency: 2, deadlineMs: 1_000 };
 
 describe('the page text a search provider returns, in a Deep research job', () => {
-  it('becomes the excerpt, cut to the excerpt length', () => {
+  it('is held apart from the excerpt, which stays the short search snippet', () => {
     const [hit] = hitsOf([
       { url: 'https://a.example/1', snippet: 'short', pageText: 'x'.repeat(9_000) },
     ]);
+    // A provider that sends the whole page as its snippet is cut the same way.
+    const [whole] = hitsOf([
+      { url: 'https://a.example/2', snippet: 'x'.repeat(9_000), pageText: 'x'.repeat(9_000) },
+    ]);
 
-    expect(hit?.snippet).toHaveLength(6_000);
-    expect(hit?.providerText).toBe(hit?.snippet);
+    expect(hit?.snippet).toBe('short');
+    expect(hit?.providerText).toHaveLength(6_000);
+    expect(whole?.snippet).toHaveLength(1_200);
   });
 
   it('is kept from the fuller of two answers that found the same page', () => {
@@ -48,8 +53,20 @@ describe('the page text a search provider returns, in a Deep research job', () =
     );
 
     expect(merged).toHaveLength(1);
-    expect(merged[0]?.providerText).toBe(merged[0]?.snippet);
-    expect(merged[0]?.snippet.length).toBeGreaterThan(1_500);
+    expect(merged[0]?.snippet).toBe('short');
+    expect(merged[0]?.providerText?.length).toBeGreaterThan(1_500);
+  });
+
+  it('keeps the read mark of the later of two hits on one page', () => {
+    const [first, second] = hitsOf([
+      { url: 'https://a.example/1', snippet: 'short' },
+      { url: 'https://a.example/1', snippet: 'short', pageText: LONG },
+    ]);
+
+    const merged = mergeHits([first!, { ...second!, providerRead: true }]);
+
+    expect(merged[0]?.providerRead).toBe(true);
+    expect(merged[0]?.providerText).toBe(second?.providerText);
   });
 
   it('counts as a read only when it is long enough and a fetch would be allowed', async () => {
@@ -120,7 +137,10 @@ describe('storing a page read from the provider text', () => {
     const created = tx.researchJobSource.upsert.mock.calls[0]?.[0].create;
     expect(created).not.toHaveProperty('providerText');
     expect(created).not.toHaveProperty('providerRead');
+    // The page text reaches the row only through the marked read.
+    expect(created.snippet).toBe('s');
     const marked = tx.researchJobSource.updateMany.mock.calls[0]?.[0];
+    expect(marked.data.snippet).toBe(read()[0]?.providerText);
     expect(marked.where).toMatchObject({ fetched: false, fetchTried: false });
     expect(marked.data).toMatchObject({ fetched: true, fetchTried: true, readRoute: 'VENDOR' });
     expect(job.update.mock.calls[0]?.[0].data).toEqual({
@@ -128,6 +148,19 @@ describe('storing a page read from the provider text', () => {
       pagesRead: { increment: 1 },
       pagesAttempted: { increment: 1 },
     });
+  });
+
+  it('stores only the search snippet of a page its own rules refuse, or with the switch off', async () => {
+    const { repository, tx } = makeRepository(0);
+    const hits = await markProviderReads(
+      hitsOf([{ url: 'https://refused.example/2', snippet: 's', pageText: LONG }]),
+      { ...options, mayUse: async () => false },
+    );
+
+    await repository.checkpoint(checkpoint(hits));
+
+    expect(tx.researchJobSource.upsert.mock.calls[0]?.[0].create.snippet).toBe('s');
+    expect(tx.researchJobSource.updateMany).not.toHaveBeenCalled();
   });
 
   it('counts nothing for a source already read or tried', async () => {

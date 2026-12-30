@@ -1259,9 +1259,12 @@ run that had written its file was failed with "nothing ran". Every new pattern n
 
 **Arabic, and "shall I continue?" (2026-12-30).** The announcement patterns are English, so an Arabic run that
 said "I will go on" was stored as completed. `RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS` judges the last two sentences
-(diacritics removed, `(?<![\p{L}])` instead of `\b`). A reply that asks permission to go on (`asksToContinue`) gets
-ONE extra turn (`tellToGoOn`); if the model asks again, or the call fails, the first reply is kept: a question never
-fails a run. A read-only (Plan) run may ask. Spec: `utilities/__tests__/runtime-v2-stop-early.spec.ts`. Other
+(diacritics removed, `(?<![\p{L}])` instead of `\b`). A reply ending in a BARE "shall I continue?" (`asksToContinue`)
+gets ONE extra turn (`tellToGoOn`); if the model asks again, or the call fails, the first reply is kept: a question
+never fails a run. `waitsForTheUser` returns the reply untouched, before any other correction, when its ending names a
+destructive or out-of-scope action (`RUNTIME_V2_RISKY_ACTION_PATTERN`) and asks, or asks more than the bare question.
+The bare questions are whole phrases (`RUNTIME_V2_BARE_CONTINUE_QUESTIONS`), never a
+pattern that takes a free object. A read-only (Plan) run may ask. Spec: `utilities/__tests__/runtime-v2-stop-early.spec.ts`. Other
 languages are not covered by any pattern; the model instruction is their only guard.
 
 ## An agent run can carry attachments
