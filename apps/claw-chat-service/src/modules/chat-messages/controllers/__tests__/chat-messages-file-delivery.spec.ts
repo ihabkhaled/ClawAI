@@ -1,5 +1,6 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { HttpStatus } from '@nestjs/common';
+import type { EffortOptionsService } from '../../services/effort-options.service';
 import { ChatMessagesController } from '../chat-messages.controller';
 import { type ChatMessagesService } from '../../services/chat-messages.service';
 import { type FileDeliveryRecordService } from '../../services/file-delivery-record.service';
@@ -27,6 +28,7 @@ describe('ChatMessagesController — GET /chat-messages/:id/file-delivery', () =
     controller = new ChatMessagesController(
       chatMessagesService as unknown as ChatMessagesService,
       fileDeliveryRecordService as unknown as FileDeliveryRecordService,
+      {} as unknown as EffortOptionsService,
     );
   });
 

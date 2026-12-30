@@ -3,4 +3,5 @@ export enum ComposerPlusMenuView {
   MAIN = 'main',
   RESEARCH = 'research',
   PACKS = 'packs',
+  EFFORT = 'effort',
 }

@@ -22,3 +22,6 @@
 export const OPENAI_REASONING_MODEL_PATTERN = /^(?:gpt-(?:[5-9]|[1-9]\d)|o[134])/u;
 
 export const OPENAI_PROVIDER = 'OPENAI';
+
+// The one OpenAI-compatible provider that takes reasoning effort as `reasoning: { effort }`.
+export const OPENROUTER_PROVIDER = 'OPENROUTER';

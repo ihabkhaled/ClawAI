@@ -21,6 +21,7 @@ import { ContextSaveCard } from '@/components/chat/context-save-card';
 import { CreditClampedNotice } from '@/components/chat/credit-clamped-notice';
 import { CreditFallbackNotice } from '@/components/chat/credit-fallback-notice';
 import { DeliveredFiles } from '@/components/chat/delivered-files';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { FileDeleteCard } from '@/components/chat/file-delete-card';
 import { FileGenerationBubble } from '@/components/chat/file-generation-bubble';
 import { FileLimitNotice } from '@/components/chat/file-limit-notice';
@@ -350,6 +351,7 @@ function MessageBubbleBase({
 
         {/* What the model said between tool calls, before its final answer. */}
         <AnswerSegments segments={answerSegments} />
+        {isUser ? null : <EffortNoticeLine metadata={metadata ?? null} />}
 
         {/* data-quote-source-id: a selection inside this element can be quoted
             into the composer with this message as its source (Batch 2). */}

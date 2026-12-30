@@ -1,3 +1,14 @@
+import { ModelCapabilityClient } from '../clients/model-capability.client';
+import {
+  currentTurnEffort,
+  isFixedLowEffortCall,
+  noteEffort,
+  pickedEffortOf,
+  withoutEffortOptions,
+  withResolvedEffort,
+} from '../utilities/turn-effort.utility';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { HttpStatus, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { CachedSettingsReader } from '@claw/shared-settings';
@@ -36,6 +47,7 @@ import { VendorToolsManager } from './vendor-tools.manager';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
 import {
+  ANTHROPIC_PROVIDER,
   FILE_GENERATION_PROVIDER,
   GEMINI_PROVIDER,
   IMAGE_PROVIDER_PREFIX,
@@ -164,7 +176,11 @@ import {
   normalizeCloudOllamaModel,
   resolveOllamaConnectorBaseUrl,
 } from '../utilities/ollama-connector-url.utility';
-import { hasNativeToolCatalog } from '../utilities/provider-request-shape.utility';
+import {
+  hasNativeToolCatalog,
+  usesAnthropicNativeTransport,
+  usesGeminiNativeBody,
+} from '../utilities/provider-request-shape.utility';
 import { isGenerationResponse } from '../utilities/candidate-attempt.utility';
 import { cancelledCall, estimatePromptTokens } from '../utilities/prompt-estimate.utility';
 import { isPaygRefusal } from '../utilities/payg-refusal.utility';
@@ -213,6 +229,7 @@ export class ChatExecutionManager implements OnModuleInit {
   private readonly logger = new Logger(ChatExecutionManager.name);
 
   private readonly modelExposure = new ModelExposureClient();
+  private readonly modelCapability = new ModelCapabilityClient();
 
   private readonly authorizationMetrics = new ModelAuthorizationMetricsService();
 
@@ -299,7 +316,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // (the pre-fix behaviour); Nest always supplies it.
     @Optional() private readonly generationConcurrency?: GenerationConcurrencyService,
     // Optional for the same reason. Without it the registry defaults apply (rule 76); Nest always supplies it.
-    @Optional() settings?: CachedSettingsReader,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {
     const lanes = this.buildLanes({
       geminiFilesApiManager,
@@ -1005,7 +1022,12 @@ export class ChatExecutionManager implements OnModuleInit {
       paygCall,
       { requested: limitedOptions },
     );
-    const executionOptions = this.withLabCeiling(lab, candidate.provider, context, limitedOptions);
+    const executionOptions = await this.withTurnEffortOptions(
+      candidate,
+      context,
+      this.withLabCeiling(lab, candidate.provider, context, limitedOptions),
+      isFixedLowEffortCall(ledgerContext, paygCall?.workflow),
+    );
     try {
       return await this.reserveStreamSettle(
         candidate,
@@ -1312,13 +1334,53 @@ export class ChatExecutionManager implements OnModuleInit {
     const lab = await this.admitIfLabCall(provider, model, context, ledgerContext, paygCall, {
       requested: limitedOptions,
     });
-    const executionOptions = this.withLabCeiling(lab, provider, context, limitedOptions);
+    const executionOptions = await this.withTurnEffortOptions(
+      { provider, model },
+      context,
+      this.withLabCeiling(lab, provider, context, limitedOptions),
+      isFixedLowEffortCall(ledgerContext, paygCall?.workflow),
+    );
     try {
       return await this.reserveDispatchSettle(call, executionOptions, ledgerContext, paygCall, lab);
     } finally {
       // A call that never produced usage frees its quota and run hold (no-op once settled).
       lab?.settle(0);
     }
+  }
+
+  /**
+   * The effort the user picked, as far as this model and this request shape can carry it. Gemini's native body and
+   * Anthropic outside the Messages API have no effort field, so they count as a model with no level. Graders and
+   * input readers, and every call while `chat.effortEnabled` is off, are left as they were.
+   */
+  private async withTurnEffortOptions(
+    target: { provider: string; model: string },
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+    isFixedLow: boolean,
+  ): Promise<ExecutionOptions | undefined> {
+    const requested = pickedEffortOf(options?.effortProfile) ?? currentTurnEffort();
+    if (requested === undefined) {
+      return options;
+    }
+    if (
+      isFixedLow ||
+      !readChatSetting(this.settings, chatSettingsRegistry.settings.effortEnabled)
+    ) {
+      return withoutEffortOptions(options);
+    }
+    if (options?.effortOff === true) {
+      noteEffort(target, requested, null);
+      return withoutEffortOptions(options);
+    }
+    const reachable =
+      !usesGeminiNativeBody(target.provider, context, options) &&
+      (target.provider !== ANTHROPIC_PROVIDER ||
+        usesAnthropicNativeTransport(target.provider, options));
+    const supported = reachable
+      ? await this.modelCapability.resolveEffortValues(target.provider, target.model)
+      : [];
+    return withResolvedEffort(target, requested, supported, options);
   }
 
   /** The paid part of one buffered pass: hold, provider call, usage record and settlement. */

@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react';
 
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CostTierBadge } from '@/components/chat/cost-tier-badge';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { COST_TIER_LABEL_KEYS } from '@/constants';
@@ -67,6 +68,7 @@ export function CostEnsembleResultCard({
         </CardHeader>
         <CardContent>
           <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
     </div>

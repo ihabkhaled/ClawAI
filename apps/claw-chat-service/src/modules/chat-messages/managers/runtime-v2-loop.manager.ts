@@ -96,6 +96,7 @@ import {
   withRunReadOnly,
   workspaceContextPart,
 } from '../utilities/runtime-v2-run-carriers.utility';
+import { runWithTurnEffort } from '../utilities/turn-effort.utility';
 import { withResearchNote } from '../utilities/runtime-v2-research.utility';
 import { RuntimeV2ChatTurnManager } from './runtime-v2-chat-turn.manager';
 import type { RuntimeV2FirstTurn } from '../types/runtime-v2-chat-turn.types';
@@ -189,14 +190,25 @@ export class RuntimeV2LoopManager {
     }
 
     try {
-      await runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
-        this.executeClaimedRun(binding, payload, live),
+      await this.atRunEffort(binding, () =>
+        runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
+          this.executeClaimedRun(binding, payload, live),
+        ),
       );
     } catch (error: unknown) {
       // Stop can end the run before the claim does: there is nothing to answer.
       if (!(await this.endedByStop(binding, error))) throw error;
     }
     return true;
+  }
+
+  /** Runs a turn at the effort the run was started with; an unreadable first message means the default. */
+  private async atRunEffort<T>(binding: RuntimeV2BoundInput, work: () => Promise<T>): Promise<T> {
+    const effort = await this.runCarriers(binding).then(
+      (carriers) => carriers.effortProfile,
+      () => undefined,
+    );
+    return runWithTurnEffort(effort, work);
   }
 
   /**
@@ -235,8 +247,10 @@ export class RuntimeV2LoopManager {
     }
     const claimId = binding.claimId;
     try {
-      await runWithStepScope(command.idempotencyKey, () =>
-        this.continueClaimedRun(binding, command, thread, claimId),
+      await this.atRunEffort(binding, () =>
+        runWithStepScope(command.idempotencyKey, () =>
+          this.continueClaimedRun(binding, command, thread, claimId),
+        ),
       );
     } catch (error: unknown) {
       // Stop already ended the run with `run.cancelled`: the result was accepted,

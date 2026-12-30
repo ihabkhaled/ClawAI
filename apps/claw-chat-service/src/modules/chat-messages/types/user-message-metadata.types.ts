@@ -1,4 +1,4 @@
-import type { ContextSaveMode } from '@claw/shared-types';
+import type { ClawEffortProfile, ContextSaveMode } from '@claw/shared-types';
 import type { ResearchMode } from '../../../common/enums/research-mode.enum';
 import type { ResearchEvidenceBundle } from './research.types';
 import type { ResearchTranscript } from './research-transcript.types';
@@ -27,6 +27,8 @@ export type UserMessageMetadata = {
   /** The thread of the run that started this one (a sub-agent); its connected-app hold applies here too. */
   parentThreadId?: string;
   approvalCards?: true;
+  /** Runtime V2 start only: the model effort the user chose. Absent means none was chosen. */
+  effortProfile?: ClawEffortProfile;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;
   fileIds?: string[];

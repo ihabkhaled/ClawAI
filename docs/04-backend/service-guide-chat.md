@@ -1243,7 +1243,11 @@ min(cap, 90% of N), as a separate PAYG hold (`<requestId>:provider-retry`).
 | Output cap         | `max_completion_tokens`   | `max_tokens`                            |
 | Custom temperature | not sent                  | sent                                    |
 
-Effort goes to OpenAI as `reasoning_effort`; the other OpenAI-compatible providers get `reasoning: { effort }`.
+Effort goes to OpenRouter as `reasoning: { effort }`; every other OpenAI-compatible provider gets `reasoning_effort`.
+
+**xAI reasoning tokens.** When a Grok reply's `total_tokens` equals prompt + completion + reasoning, the reasoning was
+reported beside the completion count; it is added to the completion count before settlement, on the buffered and the
+streamed path (`utilities/grok-reasoning-usage.utility.ts`). Every other shape is left as reported.
 
 ## Tool turns on gpt-5.6 and later use the Responses API (2026-12-10)
 
@@ -3028,3 +3032,33 @@ are never turned into one model: the second keeps its old name and its lane repo
 Every lane streams on the thread's one channel with a `laneId`. The single chat bubble keeps each lane's words under its
 own model name (`lane-live-text.utility.ts`); it never appends one lane to another. Stored lane rows carry
 `metadata.parallelLaneIndex`, the pick order, because the rows are written together and their timestamps cannot keep it.
+
+## Effort reaches the model (2026-12-30, ADR-340)
+
+Off until an admin turns on the registry setting `chat.effortEnabled` (default off, no restart). Off: the web app hides
+the choice and a level any client sends is ignored.
+
+Nothing about effort is sent to a provider until the user picks. Six levels can be picked: Instant (`MINIMAL`), `LOW`,
+`MEDIUM`, `HIGH`, Extra high (`XHIGH`) and `MAX`.
+
+| Step    | Where                                                            | What happens                                                                                                    |
+| ------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Offered | `GET /chat-messages/effort-options?provider&model`               | `{ enabled, levels }`: the levels the picked model takes. No model (Auto, Compare, labs): all six.              |
+| Carried | `X-Claw-Effort` header, `app/interceptors/effort.interceptor.ts` | The one transport for the web app and the coding agent. An unknown value counts as not sent.                    |
+| Stored  | `ChatMessagesRepository` create paths                            | `metadata.effortProfile` on the USER message; regenerate and edit take the picker's current value.              |
+| Scoped  | routed turns, Deep Research surfaces, Runtime V2 loop entry      | The stored value of the turn applies to every model call made for it.                                           |
+| Applied | `ChatExecutionManager.withTurnEffortOptions`                     | `resolveEffort` against the connector model's `effortValues`, stepping down, never up.                          |
+| Told    | `metadata.effortNotice` on the ASSISTANT message                 | `{ requested, applied }`, only when they differ; `applied: null` means the model or path has no effort setting. |
+| Retried | `ProviderRecoveryManager`                                        | A 400 or 422 naming reasoning, effort or thinking is retried once without the field, only when one was sent.    |
+
+**Instant** asks for thinking off where the catalog lists `none` or `minimal`. Elsewhere it takes the lowest listed
+level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice.
+
+**Always at the provider default:** the judge, the verify lab's grader, the long-input reader and the vision prompt
+helper. A pick is for the answer, not for the platform's own helpers.
+
+Paths that cannot carry a level, so the user is told: the Gemini native body (files, video, audio, server tools) and
+Anthropic outside the native Messages transport (which needs prompt caching on).
+
+A higher level costs more tokens and can use more of the answer budget on thinking. On Gemini the hidden thinking is not
+in the billed count, so the platform pays for it; on Grok a long think can pass the held amount.

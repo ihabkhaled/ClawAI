@@ -187,9 +187,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/constants/video-timestamp.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/controllers/__tests__/chat-messages-file-delivery.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/context-assembly-window-fit.spec.ts": {
       "@typescript-eslint/no-shadow": 1
     },
@@ -219,10 +216,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/image-generation-prompt.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/provider-effort.utility.ts": {
-      "security/detect-object-injection": 1,
-      "unicorn/prefer-ternary": 3
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/provider-tool-dialect.utility.ts": {
       "security/detect-object-injection": 1,

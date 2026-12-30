@@ -24,6 +24,7 @@ import { AppConfig } from './config/app.config';
 import { AuthGuard } from './guards/auth.guard';
 import { AppLanguageInterceptor } from './interceptors/app-language.interceptor';
 import { ClientSurfaceInterceptor } from './interceptors/client-surface.interceptor';
+import { EffortInterceptor } from './interceptors/effort.interceptor';
 import { RetiredModelInterceptor } from './interceptors/retired-model.interceptor';
 import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
@@ -182,6 +183,11 @@ import { TunableSettingsModule } from '../modules/tunable-settings/tunable-setti
       // A retired model named in any request body becomes its successor.
       provide: APP_INTERCEPTOR,
       useClass: RetiredModelInterceptor,
+    },
+    {
+      // The model effort the user picked, for every surface.
+      provide: APP_INTERCEPTOR,
+      useClass: EffortInterceptor,
     },
     {
       provide: APP_GUARD,

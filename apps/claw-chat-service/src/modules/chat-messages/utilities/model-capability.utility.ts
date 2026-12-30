@@ -60,6 +60,14 @@ export function snapshotPromptCaching(
 }
 
 /** Whether the catalog proves this model takes function tools. Any doubt reads as no. */
+export function snapshotEffortValues(
+  index: ModelsSnapshotIndex | null,
+  provider: string,
+  model: string,
+): readonly string[] {
+  return index?.get(modelMatchKey(provider, model))?.effortValues ?? [];
+}
+
 export function snapshotSupportsTools(
   index: ModelsSnapshotIndex | null,
   provider: string,

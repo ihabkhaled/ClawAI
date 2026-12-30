@@ -59,7 +59,7 @@ export function toOpenAiResponsesRequest(
   }
   const isGrok = serverTools?.vendor === 'GROK';
   const effort = body.reasoning_effort ?? body.reasoning?.effort;
-  if (effort !== undefined && !isGrok) {
+  if (effort !== undefined) {
     request.reasoning = { effort };
   }
   if (body.response_format !== undefined) {

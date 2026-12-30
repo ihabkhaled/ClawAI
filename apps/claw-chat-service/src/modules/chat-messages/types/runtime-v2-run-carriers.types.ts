@@ -1,3 +1,5 @@
+import type { ClawEffortProfile } from '@claw/shared-types';
+
 /** What a Runtime V2 run's first user message holds for the loop. */
 export type RuntimeV2RunCarriers = {
   readonly readOnly: boolean;
@@ -6,6 +8,8 @@ export type RuntimeV2RunCarriers = {
   readonly chatTurn?: true;
   /** A chat question whose client shows a permission card for a change in a connected app. */
   readonly approvalCards?: true;
+  /** The model effort the user chose for this run. */
+  readonly effortProfile?: ClawEffortProfile;
   /** Research was asked for and the run has nothing from the web. */
   readonly noWebResults?: true;
   /** Research was asked for by a run that can write, so it was not run. */

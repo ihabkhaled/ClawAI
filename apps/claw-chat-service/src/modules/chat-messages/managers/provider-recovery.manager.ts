@@ -10,7 +10,7 @@ import type { ContextAssemblyManager } from './context-assembly.manager';
 import { computeWindowFitMaxTokens } from '../constants/output-token-bounds.constants';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { delay } from '../utilities/runtime-v2-provider-failure.utility';
-import { isAccountExhaustion, providerRetryPlan } from '../utilities/provider-http-failure.utility';
+import { isAccountExhaustion } from '../utilities/provider-http-failure.utility';
 import type { ProviderRetryPlan } from '../types/provider-retry.types';
 import { type ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import { type ModelUnavailableClient } from '../clients/model-unavailable.client';
@@ -23,6 +23,8 @@ import { ProviderCreditHeadroomClient } from '../clients/provider-credit-headroo
 import type { PaygCallOptions } from '../types/payg.types';
 import { estimatePromptTokens } from '../utilities/prompt-estimate.utility';
 import type { RequestedOutputCapResolver } from '../types/chat-execution-collaborators.types';
+import { retryPlanFor, withoutRefused } from '../utilities/provider-retry.utility';
+import { wasEffortSent } from '../utilities/turn-effort.utility';
 
 /**
  * What keeps a provider call from being refused: the output cap clamps sent before it,
@@ -94,7 +96,7 @@ export class ProviderRecoveryManager {
       if (error instanceof ProviderModelUnavailableException) {
         await this.modelUnavailable?.record(provider, model);
       }
-      const plan = providerRetryPlan(error);
+      const plan = retryPlanFor(error, executionOptions, wasEffortSent(provider, model));
       if (plan === undefined) {
         throw error;
       }
@@ -103,10 +105,7 @@ export class ProviderRecoveryManager {
         plan.ceiling === undefined
           ? executionOptions
           : withOutputCeiling(executionOptions, plan.ceiling);
-      const retryOptions =
-        plan.dropVendorTools === true && ceilinged !== undefined
-          ? { ...ceilinged, vendorToolsOff: true }
-          : ceilinged;
+      const retryOptions = withoutRefused(ceilinged, plan);
       try {
         return await this.trackBreaker(
           provider,

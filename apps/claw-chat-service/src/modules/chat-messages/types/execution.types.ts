@@ -355,7 +355,7 @@ export type OllamaGenerateRequest = {
   model: string;
   prompt: string;
   stream?: boolean;
-  think?: boolean;
+  think?: boolean | string;
   keep_alive?: string;
   images?: string[];
   options?: {
@@ -431,7 +431,7 @@ export type OllamaChatRequest = {
   // rather than a level, which is why effort on this lane resolves through
   // the boolean resolver and reports that intermediate levels are not
   // distinguishable here.
-  think?: boolean;
+  think?: boolean | string;
 };
 
 export type OllamaChatResponse = {

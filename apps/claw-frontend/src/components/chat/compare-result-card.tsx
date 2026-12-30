@@ -7,6 +7,7 @@ import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
 import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
@@ -174,6 +175,7 @@ export function CompareResultCard({
         ) : null}
         {/* Media this lane's model made with a media tool: image, video cards under its text. */}
         {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
+        <EffortNoticeLine metadata={laneMetadata} />
         {/* Pages this lane's provider cited with its own search or fetch tool: the same badge as normal chat. */}
         {vendorTranscript === null ? null : (
           <ResearchTranscriptPanel transcript={vendorTranscript} />

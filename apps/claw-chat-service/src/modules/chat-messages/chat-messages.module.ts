@@ -123,6 +123,7 @@ import { LocalModelSelectionService } from './services/local-model-selection.ser
 import { ChatMessagesRepository } from './repositories/chat-messages.repository';
 import { FileDeliveryRecordRepository } from './repositories/file-delivery-record.repository';
 import { FileDeliveryRecordService } from './services/file-delivery-record.service';
+import { EffortOptionsService } from './services/effort-options.service';
 import { ChatThreadsRepository } from '../chat-threads/repositories/chat-threads.repository';
 import { ContextReceiptsModule } from '../context-receipts/context-receipts.module';
 import { RuntimeV2RunController } from './controllers/runtime-v2-run.controller';
@@ -366,6 +367,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     ChatMessagesRepository,
     FileDeliveryRecordRepository,
     FileDeliveryRecordService,
+    EffortOptionsService,
     ChatThreadsRepository,
     RuntimeV2Store,
     ZeroRetentionMarkerStore,

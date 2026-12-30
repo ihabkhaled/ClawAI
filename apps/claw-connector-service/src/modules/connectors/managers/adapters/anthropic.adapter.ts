@@ -11,6 +11,7 @@ import {
   type ProviderCapabilities,
 } from '../provider-adapter.interface';
 import { ANTHROPIC_DEFAULT_BASE_URL, ANTHROPIC_VERSION } from '../../constants/anthropic.constants';
+import { parseAnthropicEffortValues } from '../../utilities/listed-effort.utility';
 
 const logger = new Logger('AnthropicAdapter');
 
@@ -129,6 +130,7 @@ export class AnthropicAdapter implements ProviderAdapter {
         supportsAudio: false,
         supportsVideoInput: false,
         supportsStructuredOutput: true,
+        effortValues: parseAnthropicEffortValues(model.capabilities),
       },
     }));
   }

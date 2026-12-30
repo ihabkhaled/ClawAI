@@ -1448,4 +1448,16 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  effortEnabled: defineSetting({
+    key: 'chat.effortEnabled',
+    type: SettingType.Bool,
+    default: false,
+    unit: 'on/off',
+    description:
+      'Let people pick how hard the model thinks (Instant, Low, Medium, High, Extra high, Max) on every chat surface and in the coding agent. Off: the web app hides the choice and a level sent by any client is ignored, so every call is as before. A higher level costs the user more tokens. On Gemini the hidden thinking is not in the billed count, so the platform pays for it; on Grok a long think can pass the held amount, and the platform pays the difference.',
+    group: 'Effort',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
 });

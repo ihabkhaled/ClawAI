@@ -15,6 +15,13 @@ import {
   type ModelBehaviorProbeResult,
 } from '@claw/shared-types';
 import { resolveOllamaCloudModelMetadata } from '../../constants/ollama-cloud-models.constants';
+import { connectorSettingsRegistry } from '../../../tunable-settings/settings/connector.settings';
+import { mapWithConcurrency } from '../../utilities/bounded-concurrency.utility';
+import {
+  ollamaVisionFields,
+  parseOllamaCapabilities,
+} from '../../utilities/ollama-capabilities.utility';
+import { parseOllamaEffortValues } from '../../utilities/listed-effort.utility';
 import {
   OLLAMA_CATALOG_CLOUD_URL,
   OLLAMA_CATALOG_LIBRARY_LINK_REGEX,
@@ -28,13 +35,8 @@ import {
   OLLAMA_SHOW_MAX_LOOKUPS_PER_SYNC,
   OLLAMA_SHOW_SYNC_BUDGET_MS,
   OLLAMA_SHOW_TIMEOUT_MS,
+  OLLAMA_THINKING_CAPABILITY,
 } from '../../constants/ollama.constants';
-import { connectorSettingsRegistry } from '../../../tunable-settings/settings/connector.settings';
-import { mapWithConcurrency } from '../../utilities/bounded-concurrency.utility';
-import {
-  ollamaVisionFields,
-  parseOllamaCapabilities,
-} from '../../utilities/ollama-capabilities.utility';
 import { parseOllamaContextLength } from '../../utilities/ollama-context-length.utility';
 import {
   OLLAMA_TOOL_PROBE_FAILURE_NO_CALL,
@@ -215,7 +217,8 @@ export class OllamaAdapter implements ProviderAdapter {
   private needsShow(model: NormalizedModel): boolean {
     return (
       model.capabilities.maxContextTokens === undefined ||
-      model.capabilities.visionUnreported === true
+      model.capabilities.visionUnreported === true ||
+      model.capabilities.effortUnreported === true
     );
   }
 
@@ -227,7 +230,7 @@ export class OllamaAdapter implements ProviderAdapter {
     if (facts === undefined) {
       return model;
     }
-    const { visionUnreported, ...listed } = model.capabilities;
+    const { visionUnreported, effortUnreported: _asked, ...listed } = model.capabilities;
     const vision =
       visionUnreported === true
         ? ollamaVisionFields(facts.capabilities)
@@ -239,6 +242,7 @@ export class OllamaAdapter implements ProviderAdapter {
         ...listed,
         ...vision,
         ...(tokens === undefined ? {} : { maxContextTokens: tokens }),
+        ...(facts.effortValues === undefined ? {} : { effortValues: facts.effortValues }),
       },
     };
   }
@@ -263,6 +267,7 @@ export class OllamaAdapter implements ProviderAdapter {
         facts = {
           tokens: parseOllamaContextLength(response.data),
           capabilities: parseOllamaCapabilities(response.data),
+          effortValues: parseOllamaEffortValues(response.data),
         };
       } else {
         this.logger.debug(
@@ -436,6 +441,9 @@ export class OllamaAdapter implements ProviderAdapter {
           rationale: describeOllamaToolCapability(modelKey),
         },
         ...ollamaVisionFields(listedCapabilities),
+        ...(listedCapabilities?.includes(OLLAMA_THINKING_CAPABILITY) === true
+          ? { effortUnreported: true as const }
+          : {}),
         supportsAudio: false,
         supportsVideoInput: false,
         supportsStructuredOutput: false,

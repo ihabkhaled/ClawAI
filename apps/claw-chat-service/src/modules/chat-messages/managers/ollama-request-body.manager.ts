@@ -7,7 +7,7 @@ import type {
   ThreadSettings,
 } from '../types/execution.types';
 import { resolveToolChoicePayload } from '../utilities/provider-tool-dialect.utility';
-import { effortFlagForRequest } from '../utilities/provider-effort.utility';
+import { effortFlagForRequest, effortLevelForRequest } from '../utilities/provider-effort.utility';
 import {
   buildOllamaToolTurnMessages,
   toOpenAiToolSpecs,
@@ -152,12 +152,12 @@ export class OllamaRequestBodyManager {
   // `content`: kimi-k2.7-code answered with 148 tokens of reasoning,
   // done_reason "stop", and nothing to show the user, which surfaced as
   // CLOUD_PROVIDER_EMPTY_RESPONSE and killed the run.
-  private resolveOllamaThink(executionOptions: ExecutionOptions | undefined): boolean {
+  private resolveOllamaThink(executionOptions: ExecutionOptions | undefined): boolean | string {
     const ollamaEffort = this.params.resolveEffortForDialect(
       executionOptions,
       ProviderToolDialect.OLLAMA,
     );
-    return effortFlagForRequest(ollamaEffort) ?? false;
+    return effortLevelForRequest(ollamaEffort) ?? effortFlagForRequest(ollamaEffort) ?? false;
   }
 
   buildOllamaRequest(

@@ -575,6 +575,13 @@ prompt was left about 170px wide.
 thread shows the run (live progress, then the lanes). It used to keep the receipt and draw "Processing your message"
 from it, which stayed for ever and came back on every reopen. A dialog never shows run state from a send receipt.
 
+## The effort level in the "+" menu (ADR-340)
+
+`ComposerPlusMenu` shows an effort item when `useEffortOptions` says the choice is on (`chat.effortEnabled`, off by
+default). Levels the picked model lacks are disabled. The pick is one per browser (`useComposerEffortStore`, null
+until chosen), and `http-client` sends it as `X-Claw-Effort` on `/chat-` requests only once picked. When the server
+steps a level down, `EffortNoticeLine` says so under the answer and on every lab result card.
+
 ## Big pastes and the pick-overridden notice (ADR-219, ADR-218, 2026-11-22)
 
 A paste over 20,000 characters (`PASTED_TEXT_ATTACHMENT_THRESHOLD_CHARS`) is not put in the composer: `use-composer-dropzone` turns it into a `Pasted text N.txt` attachment through the normal chunked upload, on every surface that shares the composer. Inline text is capped at `MESSAGE_CONTENT_MAX_CHARS` (100,000). An assistant bubble whose metadata has `intentPickOverridden` shows `IntentPickOverriddenNotice` (13 locales): the picked image/video/file model was replaced by a chat model for a text turn.

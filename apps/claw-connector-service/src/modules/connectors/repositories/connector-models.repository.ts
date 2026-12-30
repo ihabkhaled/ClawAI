@@ -19,6 +19,7 @@ import {
 import { isPricedMediaModel } from '@claw/shared-utilities';
 import { EXPOSED_PAIR_MODEL_KINDS, PICKER_MODEL_KINDS } from '../constants/model-kind.constants';
 import { newMediaModelExposure } from '../utilities/adapter-kind-fields.utility';
+import { syncEffortFields } from '../utilities/model-effort.utility';
 import { syncKindFields } from '../utilities/sync-kind-fields.utility';
 import { syncVisionUpdate } from '../utilities/sync-vision-field.utility';
 import { isConnectorProvider } from '../utilities/connector-provider.utility';
@@ -54,6 +55,7 @@ export class ConnectorModelsRepository {
           cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
           outputUsdPerMillion: model.usage?.outputUsdPerMillion,
           ...extraPriceColumns(model.usage),
+          ...syncEffortFields(model, provider),
           ...syncKindFields(model, true, provider),
           syncedAt: new Date(),
         },
@@ -76,6 +78,7 @@ export class ConnectorModelsRepository {
           cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
           outputUsdPerMillion: model.usage?.outputUsdPerMillion,
           ...extraPriceColumns(model.usage),
+          ...syncEffortFields(model, provider),
           ...syncKindFields(model, false, provider),
           ...newMediaModelExposure(provider, model.modelKey),
         },
@@ -137,6 +140,7 @@ export class ConnectorModelsRepository {
             cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
             outputUsdPerMillion: model.usage?.outputUsdPerMillion,
             ...extraPriceColumns(model.usage),
+            ...syncEffortFields(model, provider),
             ...syncKindFields(model, true, provider),
             syncedAt: new Date(),
             lastSeenAt: new Date(),
@@ -160,6 +164,7 @@ export class ConnectorModelsRepository {
             cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
             outputUsdPerMillion: model.usage?.outputUsdPerMillion,
             ...extraPriceColumns(model.usage),
+            ...syncEffortFields(model, provider),
             ...syncKindFields(model, false, provider),
             ...newMediaModelExposure(provider, model.modelKey),
             lastSeenAt: new Date(),

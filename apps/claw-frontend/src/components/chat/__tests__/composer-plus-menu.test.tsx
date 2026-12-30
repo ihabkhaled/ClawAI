@@ -33,6 +33,11 @@ vi.mock('@/lib/i18n', () => ({
       values?.['value'] === undefined ? key : `${key}:${values['value']}`,
   }),
 }));
+// The server's effort switch is off here, so the menu has no Effort row.
+vi.mock('@/hooks/chat/use-effort-options', () => ({
+  useEffortOptions: () => ({ enabled: false, levels: [] }),
+}));
+
 vi.mock('@/components/chat/file-library-menu', () => ({
   FileLibraryMenu: (props: FileLibraryMenuInnerProps) => {
     lastLibraryProps.current = props;

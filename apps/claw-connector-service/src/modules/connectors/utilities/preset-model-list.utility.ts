@@ -1,3 +1,4 @@
+import { OPENROUTER_ALL_EFFORTS } from '../constants/openrouter-effort.constants';
 import {
   CLOUDFLARE_TEXT_GENERATION_TASK,
   COHERE_CHAT_ENDPOINT,
@@ -139,6 +140,7 @@ export function toNormalizedPresetModel(
       supportsAudio: false,
       supportsVideoInput: false,
       supportsStructuredOutput: supportsTools,
+      ...(entry.effortValues === undefined ? {} : { effortValues: entry.effortValues }),
       ...(entry.contextWindow === undefined ? {} : { maxContextTokens: entry.contextWindow }),
       ...(entry.maxOutputTokens === undefined ? {} : { maxOutputTokens: entry.maxOutputTokens }),
     },
@@ -270,6 +272,11 @@ function fromOpenAIEntry(entry: OpenAICompatibleModelEntry): PresetModelListEntr
       entry.output_modalities ??
       [],
     supportedParameters: entry.supported_parameters ?? [],
+    ...(entry.reasoning === undefined || entry.reasoning === null
+      ? {}
+      : {
+          effortValues: entry.reasoning.supported_efforts ?? [...OPENROUTER_ALL_EFFORTS],
+        }),
     completionChat: capabilityObject?.completion_chat ?? undefined,
     functionCalling:
       capabilityObject?.function_calling ?? (capabilityList.includes('tool_calling') || undefined),

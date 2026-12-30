@@ -26,6 +26,7 @@ import { resolveBooleanEffort, resolveEffort, resolveSpeed } from '@claw/shared-
 import { ProviderToolDialect } from '../../../common/enums';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { EFFORT_PATH_BY_DIALECT, OLLAMA_THINK_FIELD } from '../constants/provider-tool.constants';
+import { EFFORT_OFF_VALUE } from '../constants/turn-effort.constants';
 
 // Returns undefined when the caller asked for no effort at all, which leaves
 // every existing request byte-identical to before this feature existed.
@@ -47,7 +48,22 @@ export function resolveExecutionEffort(
     return resolveBooleanEffort(requested, OLLAMA_THINK_FIELD);
   }
 
-  return resolveEffort(requested, supported, EFFORT_PATH_BY_DIALECT[dialect]);
+  // Instant on a catalog that spells thinking off `none` rather than `minimal`.
+  const off =
+    requested === ClawEffortProfile.MINIMAL &&
+    !supported.includes('minimal') &&
+    supported.includes(EFFORT_OFF_VALUE);
+  const resolved = resolveEffort(
+    requested,
+    off ? ['minimal'] : supported,
+    EFFORT_PATH_BY_DIALECT.get(dialect),
+  );
+  return off && resolved.providerParameter !== undefined
+    ? {
+        ...resolved,
+        providerParameter: { ...resolved.providerParameter, value: EFFORT_OFF_VALUE },
+      }
+    : resolved;
 }
 
 /**
@@ -105,10 +121,9 @@ export function resolveExecutionSpeed(
   parameterPath: string | undefined,
 ): ResolvedSpeed | undefined {
   const requested = executionOptions?.speedProfile;
-  if (requested === undefined) {
-    return undefined;
-  }
-  return resolveSpeed(requested, executionOptions?.speedSupportedValues ?? [], parameterPath);
+  return requested === undefined
+    ? undefined
+    : resolveSpeed(requested, executionOptions?.speedSupportedValues ?? [], parameterPath);
 }
 
 /** The tier value to put on a request, or undefined when none was granted. */
@@ -135,8 +150,7 @@ export function buildObservedSpeed(
   tokensPerSecond: number | undefined,
   wallTimeMs: number,
 ): ObservedSpeed | undefined {
-  if (timeToFirstTokenMs === undefined || tokensPerSecond === undefined) {
-    return undefined;
-  }
-  return { timeToFirstTokenMs, outputTokensPerSecond: tokensPerSecond, wallTimeMs };
+  return timeToFirstTokenMs === undefined || tokensPerSecond === undefined
+    ? undefined
+    : { timeToFirstTokenMs, outputTokensPerSecond: tokensPerSecond, wallTimeMs };
 }

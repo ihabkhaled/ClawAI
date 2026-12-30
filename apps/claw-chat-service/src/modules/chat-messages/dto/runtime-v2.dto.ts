@@ -366,6 +366,7 @@ export const runtimeStartSchema = z
     parentThreadId: z.string().regex(RUNTIME_V2_ID_PATTERN).optional(),
     // The client shows a permission card, so a change in a connected app may pause on one. Chat questions only.
     approvalCards: z.boolean().optional(),
+    // The effort the user chose for the model itself. Stored with the run; no model call reads it yet.
   })
   .strict()
   .superRefine((value, context) => {

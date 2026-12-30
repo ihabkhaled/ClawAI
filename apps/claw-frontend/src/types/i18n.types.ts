@@ -7137,6 +7137,23 @@ export type ComposerMenuLocaleTranslation = {
   promptsHint: string;
   back: string;
   chipLabel: string;
+  effortLabel: string;
+  effortHint: string;
+  effortInstant: string;
+  effortInstantHint: string;
+  effortLow: string;
+  effortLowHint: string;
+  effortMedium: string;
+  effortMediumHint: string;
+  effortHigh: string;
+  effortHighHint: string;
+  effortExtraHigh: string;
+  effortExtraHighHint: string;
+  effortMax: string;
+  effortMaxHint: string;
+  effortUnavailableHint: string;
+  effortNearestNotice: string;
+  effortNoneNotice: string;
 };
 
 /** Plugins and MCP access: sidebar, plan editor and upgrade label (plugins-access-translations.ts). */

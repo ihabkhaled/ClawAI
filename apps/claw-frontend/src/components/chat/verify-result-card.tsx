@@ -3,6 +3,7 @@
 import { CheckCircle2, ExternalLink, ShieldCheck } from 'lucide-react';
 
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,6 +52,7 @@ export function VerifyResultCard({
           content={result.content}
           className="bg-muted text-foreground rounded-md p-3 text-sm"
         />
+        <EffortNoticeLine metadata={result.metadata} />
 
         {hasIssues ? (
           <div>

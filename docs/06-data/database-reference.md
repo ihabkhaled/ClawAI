@@ -200,6 +200,7 @@ ClawAI follows a **database-per-service** pattern. Each microservice owns its da
 | `supports_audio`             | Boolean                  | Not null          | `false`  |                                   |
 | `supports_structured_output` | Boolean                  | Not null          | `false`  |                                   |
 | `max_context_tokens`         | Int?                     | Nullable          | --       |                                   |
+| `effort_values`              | String[]                 | Not null          | `{}`     | Effort levels the model accepts   |
 | `synced_at`                  | DateTime                 | Not null          | `now()`  |                                   |
 
 **Unique constraint:** `(connector_id, model_key)`

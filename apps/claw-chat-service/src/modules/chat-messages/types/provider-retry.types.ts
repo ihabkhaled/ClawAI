@@ -12,4 +12,6 @@ export type ProviderRetryPlan = {
   dropSamplingParameter?: string;
   /** Resend without the provider's own search, fetch and code tools (it refused one of them). */
   dropVendorTools?: boolean;
+  /** Resend without the reasoning-effort field (the provider refused it). */
+  dropEffort?: boolean;
 };

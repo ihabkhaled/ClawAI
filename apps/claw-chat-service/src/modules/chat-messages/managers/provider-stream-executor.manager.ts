@@ -14,6 +14,7 @@ import {
   redactProviderText,
   toProviderHttpFailure,
 } from '../utilities/provider-http-failure.utility';
+import { grokOutsideReasoningTokens } from '../utilities/grok-reasoning-usage.utility';
 import {
   METRICS_THROTTLE_MS,
   SIMULATED_CHUNK_DELAY_MS,
@@ -251,7 +252,7 @@ export class ProviderStreamExecutor {
       return;
     }
     if (fragment.kind === 'usage') {
-      this.applyUsage(fragment, state);
+      this.applyUsage(ctx.provider, fragment, state);
       return;
     }
     if (fragment.kind === 'tool-calls') {
@@ -269,11 +270,15 @@ export class ProviderStreamExecutor {
   }
 
   private applyUsage(
+    provider: string,
     fragment: Extract<NormalizedStreamFragment, { kind: 'usage' }>,
     state: LoopState,
   ): void {
     state.inputTokens = fragment.promptTokens ?? state.inputTokens;
-    state.outputTokens = fragment.completionTokens ?? state.outputTokens;
+    state.outputTokens =
+      fragment.completionTokens === undefined
+        ? state.outputTokens
+        : fragment.completionTokens + grokOutsideReasoningTokens(provider, fragment);
     // `??` and not `|| 0`: a provider that reports nothing must stay absent
     // so the PAYG finalize can tell "no measured sub-count" from a measured
     // zero. Coercing to 0 here would make a cache hit indistinguishable from

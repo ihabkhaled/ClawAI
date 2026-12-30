@@ -1,6 +1,7 @@
 import { CheckCircle2, ExternalLink, GitFork } from 'lucide-react';
 import type * as React from 'react';
 
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,7 +20,7 @@ export function EscalationResultCard({
 
   return (
     <Card>
-      <CardHeader className="pb-2 pt-4">
+      <CardHeader className="pt-4 pb-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <GitFork className="h-4 w-4" />
@@ -62,9 +63,10 @@ export function EscalationResultCard({
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">{t('escalation.finalAnswer')}</p>
-          <div className="rounded-md border bg-muted/30 p-3 text-sm">
+          <p className="text-muted-foreground text-xs font-medium">{t('escalation.finalAnswer')}</p>
+          <div className="bg-muted/30 rounded-md border p-3 text-sm">
             <MarkdownRenderer content={result.content} />
+            <EffortNoticeLine metadata={result.metadata} />
           </div>
         </div>
       </CardContent>

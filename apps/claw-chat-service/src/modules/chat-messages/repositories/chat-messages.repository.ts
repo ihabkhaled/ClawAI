@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withTurnEffortMetadata } from '../utilities/turn-effort.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   ChatDailyUsageKind,
@@ -30,7 +31,7 @@ export class ChatMessagesRepository {
    * A USER turn is still counted toward the day.
    */
   async create(unsafeData: CreateMessageData): Promise<ChatMessage> {
-    const data = toPostgresSafeMessage(unsafeData);
+    const data = toPostgresSafeMessage(withTurnEffortMetadata(unsafeData));
     if (data.role !== 'USER') return this.prisma.chatMessage.create({ data });
     // The run of a Deep research job's sources (rule 59): its first user message is the one stored at the send.
     const slot = takeUserMessageSlot();
@@ -87,7 +88,7 @@ export class ChatMessagesRepository {
     unsafeData: CreateMessageData,
     limit: number | null,
   ): Promise<ChatMessage | null> {
-    const data = toPostgresSafeMessage(unsafeData);
+    const data = toPostgresSafeMessage(withTurnEffortMetadata(unsafeData));
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${userId}`}, 0))`;
       const counted = await takeDailyUsage(transaction, {

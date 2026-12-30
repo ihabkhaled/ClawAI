@@ -130,6 +130,11 @@ import {
   selectedLabTargets,
 } from '../utilities/lab-model-target.utility';
 import { compareReviewConfigs } from '../utilities/compare-judge.utility';
+import {
+  currentTurnEffort,
+  runWithTurnEffort,
+  storedEffortOf,
+} from '../utilities/turn-effort.utility';
 import { runAsLabRun, runAsLabRunKeepingStandInPrices } from '../utilities/lab-run.utility';
 import type { LabModelTarget } from '../types/lab-run.types';
 import type { PlatformCandidate } from '../types/plugin-connect.types';
@@ -2811,13 +2816,20 @@ export class ChatMessagesService implements OnModuleInit {
     message: ChatMessage,
     contextSaveMode: ContextSaveMode | undefined,
   ): Promise<ChatMessage> {
-    if (contextSaveMode === undefined) return message;
+    // The picked effort follows the picker as it is now, so a re-run at Low drops the stored level.
+    const effort = currentTurnEffort();
+    if (contextSaveMode === undefined && effort === storedEffortOf(message.metadata))
+      return message;
     const current = message.metadata;
     const base =
       typeof current === 'object' && current !== null && !Array.isArray(current)
         ? (current as Record<string, unknown>)
         : {};
-    const metadata = { ...base, contextSaveMode };
+    const metadata = {
+      ...base,
+      ...(contextSaveMode === undefined ? {} : { contextSaveMode }),
+      effortProfile: effort,
+    };
     await this.chatMessagesRepository.updateMetadata(message.id, metadata as Prisma.InputJsonValue);
     return { ...message, metadata: metadata as Prisma.JsonValue };
   }
@@ -3008,7 +3020,12 @@ export class ChatMessagesService implements OnModuleInit {
         progress.thread?.routingMode,
         routedAnswerTargets(payload),
       ),
-      () => this.answerLoadedMessage(payload, startedAt, progress),
+      () =>
+        // No request carries a routed turn: the level picked at the send is on the user's message.
+        runWithTurnEffort(
+          this.extractLatestUserMetadata(progress.routedMessages)?.['effortProfile'],
+          () => this.answerLoadedMessage(payload, startedAt, progress),
+        ),
     );
   }
 

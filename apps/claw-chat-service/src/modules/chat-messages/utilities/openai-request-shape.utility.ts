@@ -1,6 +1,6 @@
 import {
-  OPENAI_PROVIDER,
   OPENAI_REASONING_MODEL_PATTERN,
+  OPENROUTER_PROVIDER,
 } from '../constants/openai-request-shape.constants';
 
 function isOpenAiReasoningModel(model: string): boolean {
@@ -20,12 +20,14 @@ export function modelRejectsCustomTemperature(model: string): boolean {
   return isOpenAiReasoningModel(model);
 }
 
-// OpenAI's own Chat Completions names the field `reasoning_effort` and refuses
-// `reasoning` ("Unknown parameter", verified live 2026-12-10). The other
-// OpenAI-compatible providers on this builder (OpenRouter) take the object.
+// Chat Completions names the field `reasoning_effort`: OpenAI refuses `reasoning`
+// ("Unknown parameter", verified live 2026-12-10), and xAI, DeepSeek and Gemini
+// document `reasoning_effort`. Only OpenRouter takes the object.
 export function openAiEffortField(
   provider: string,
   effort: string,
 ): { reasoning_effort: string } | { reasoning: { effort: string } } {
-  return provider === OPENAI_PROVIDER ? { reasoning_effort: effort } : { reasoning: { effort } };
+  return provider === OPENROUTER_PROVIDER
+    ? { reasoning: { effort } }
+    : { reasoning_effort: effort };
 }

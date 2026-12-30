@@ -10,6 +10,14 @@ describe('readRunCarriers', () => {
     expect(readRunCarriers({ metadata: { readOnly: false } })).toEqual({ readOnly: false });
   });
 
+  it('reads a known effort profile and ignores anything else', () => {
+    expect(readRunCarriers({ metadata: { effortProfile: 'HIGH' } })).toEqual({
+      readOnly: false,
+      effortProfile: 'HIGH',
+    });
+    expect(readRunCarriers({ metadata: { effortProfile: 'turbo' } })).toEqual({ readOnly: false });
+  });
+
   it('reads the context only as text, and any odd readOnly value as read-only', () => {
     expect(readRunCarriers({ metadata: { readOnly: true, workspaceContext: 'file' } })).toEqual({
       readOnly: true,

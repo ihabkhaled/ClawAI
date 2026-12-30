@@ -120,6 +120,7 @@ describe('chat settings registry', () => {
     ['projectWriterMaxRounds', 6],
     ['vendorToolsEnabled', true],
     ['vendorToolsFreePlanEnabled', false],
+    ['effortEnabled', false],
     ['vendorWebSearchEnabled', true],
     ['vendorCodeExecutionEnabled', true],
     ['vendorWebSearchesPerAnswer', 3],
@@ -218,7 +219,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(97);
+    expect(chatSettingsRegistry.definitions).toHaveLength(98);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -393,6 +394,7 @@ describe('chat settings registry', () => {
       'chat.deepResearchWarnSmallOutputTokens',
       'chat.deepResearchWriterListCacheMs',
       'chat.deepResearchWriterLockTtlMs',
+      'chat.effortEnabled',
       'chat.fileEditPlanMaxChars',
       'chat.fileEditPlanMinOutputTokens',
       'chat.fileRepeatMaxWaitMs',

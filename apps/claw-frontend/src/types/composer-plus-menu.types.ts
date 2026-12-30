@@ -6,6 +6,7 @@ import type {
   UseComposerContextMenuReturn,
   UseComposerContextPacksReturn,
 } from '@/types/composer-context.types';
+import type { EffortModel } from '@/types/composer-effort.types';
 import type { PromptLibraryDialogProps } from '@/types/prompt-library.types';
 import type { ResearchOptions, ResearchProviderChoice } from '@/types/research.types';
 
@@ -33,6 +34,8 @@ export type ComposerPlusMenuProps = {
    * picker a thread has, minus the dialogs that need a thread (what is sent, memory).
    */
   draftContextPacks?: { selectedIds: string[]; onChange: (next: string[]) => void };
+  /** The single model this composer answers with, so effort levels it lacks are disabled. */
+  effortModel?: EffortModel | null;
 };
 
 export type UseComposerPlusMenuKeyboardReturn = {
@@ -114,6 +117,11 @@ export type ComposerPlusSubPanelProps = {
   title: string;
   onBack: () => void;
   children: ReactNode;
+};
+
+export type ComposerPlusMenuEffortItemProps = {
+  effortModel?: EffortModel | null;
+  onClick: () => void;
 };
 
 export type ComposerResearchPanelProps = {

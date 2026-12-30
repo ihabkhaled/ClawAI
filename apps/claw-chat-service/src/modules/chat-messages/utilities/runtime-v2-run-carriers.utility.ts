@@ -1,3 +1,5 @@
+import { ClawEffortProfile } from '@claw/shared-types';
+
 import type { RuntimeV2RunCarriers } from '../types/runtime-v2-run-carriers.types';
 import { hasNoWebResults, isResearchWithheld } from './runtime-v2-research.utility';
 
@@ -34,6 +36,9 @@ export function readRunCarriers(
   }
   const stored = metadata as Record<string, unknown>;
   const context = stored['workspaceContext'];
+  const effort = Object.values(ClawEffortProfile).find(
+    (value) => value === stored['effortProfile'],
+  );
   const readOnly = stored['readOnly'] !== undefined && stored['readOnly'] !== false;
   return {
     readOnly,
@@ -44,5 +49,6 @@ export function readRunCarriers(
     ...(typeof context === 'string' && context.length > 0 ? { workspaceContext: context } : {}),
     ...(hasNoWebResults(metadata) ? { noWebResults: true as const } : {}),
     ...(isResearchWithheld(metadata) ? { webResearchWithheld: true as const } : {}),
+    ...(effort === undefined ? {} : { effortProfile: effort }),
   };
 }

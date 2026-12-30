@@ -49,6 +49,7 @@ import {
   readSurfacePlan,
 } from '../utilities/deep-research-surface-metadata.utility';
 import { needsFundingGrant } from '../utilities/deep-research-funding.utility';
+import { runWithTurnEffort, storedEffortOf } from '../utilities/turn-effort.utility';
 import { runWithDeepResearchSources } from '../utilities/deep-research-surface-scope.utility';
 import { requestPicks, surfaceSpec } from '../utilities/deep-research-surface-spec.utility';
 import type { ChatMessage } from '../../../generated/prisma';
@@ -261,8 +262,9 @@ export class DeepResearchSurfaceRunManager {
       rerun: mode.rerun,
       consumed: false,
     };
-    await runWithDeepResearchSources(scope, () =>
-      runner(found.plan.kind, userId, prepared.request),
+    const user = await this.messages.findById(found.plan.userMessageId);
+    await runWithTurnEffort(storedEffortOf(user?.metadata), () =>
+      runWithDeepResearchSources(scope, () => runner(found.plan.kind, userId, prepared.request)),
     );
   }
 

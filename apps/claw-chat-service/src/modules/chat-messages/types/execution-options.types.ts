@@ -48,6 +48,8 @@ export type ExecutionOptions = {
   // evidence registry. Empty or absent means nothing is proven, which resolves
   // to ClawAI-side orchestration rather than an invented provider value.
   effortSupportedValues?: readonly string[];
+  // Set on the one retry after a provider refused the effort field.
+  effortOff?: boolean;
   // Requested speed tier. Orthogonal to effort: high effort at standard speed
   // and medium effort on an accelerated tier are both valid combinations.
   speedProfile?: ClawSpeedProfile;

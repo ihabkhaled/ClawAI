@@ -3,6 +3,7 @@
 import { ExternalLink } from 'lucide-react';
 
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { PipelineStageItem } from '@/components/chat/pipeline-stage-item';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,6 +24,7 @@ export function PipelineResultCard({ result, onViewInThread, t }: PipelineResult
         </CardHeader>
         <CardContent>
           <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
 

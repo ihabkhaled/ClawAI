@@ -4,6 +4,7 @@ import { Layers } from 'lucide-react';
 
 import { ConsensusModelBreakdown } from '@/components/chat/consensus-model-breakdown';
 import { ConsensusSynthesisCard } from '@/components/chat/consensus-synthesis-card';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { OrchestrationLabInfo } from '@/components/chat/orchestration/orchestration-lab-info';
 import { OrchestrationPageShell } from '@/components/chat/orchestration/orchestration-page-shell';
 import { ParallelModelSelector } from '@/components/chat/parallel-model-selector';
@@ -86,6 +87,7 @@ export default function ConsensusPage(): React.ReactElement {
               onViewInThread={handleViewInThread}
               t={t}
             />
+            <EffortNoticeLine metadata={synthesisMessage.metadata} />
             <ConsensusModelBreakdown breakdown={synthesisMessage.metadata.modelBreakdown} t={t} />
           </>
         ) : null

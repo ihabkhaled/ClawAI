@@ -1739,6 +1739,11 @@
       },
       {
         "method": "GET",
+        "route": "/chat-messages/:id",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/chat-messages/:id/context-receipt",
         "source": "apps/claw-chat-service/src/modules/context-receipts/controllers/context-receipt.controller.ts"
       },
@@ -1830,6 +1835,11 @@
       {
         "method": "POST",
         "route": "/chat-messages/decompose",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/chat-messages/effort-options",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
       },
       {
@@ -6558,5 +6568,5 @@
     ]
   },
   "generated": true,
-  "total": 1302
+  "total": 1304
 }

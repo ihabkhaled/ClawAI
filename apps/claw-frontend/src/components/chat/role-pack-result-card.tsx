@@ -3,6 +3,7 @@
 import { ExternalLink } from 'lucide-react';
 
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { RolePackMemberCard } from '@/components/chat/role-pack-member-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ export function RolePackResultCard({
         </CardHeader>
         <CardContent>
           <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
 

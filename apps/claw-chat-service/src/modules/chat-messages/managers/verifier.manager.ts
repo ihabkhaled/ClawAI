@@ -56,6 +56,8 @@ import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.co
  * without being allowed to see the conversation that produced it, then scored
  * it for "completeness".
  */
+import { runWithTurnEffort } from '../utilities/turn-effort.utility';
+
 @Injectable()
 export class VerifierManager {
   private readonly logger = new Logger(VerifierManager.name);
@@ -431,19 +433,22 @@ Return ONLY JSON: { "score": <average 0-1>, "issues": ["..."], "suggestions": ["
     const target = resolveLabCallTarget(selection.actualModel, selection);
 
     try {
-      const response = await this.modeExecutionGateway.run({
-        bundle,
-        prompt: verifierPrompt,
-        provider: target.provider,
-        model: target.model,
-        ledgerContext: TokenLedgerContext.VERIFY,
-        // A grader, not an answer.
-        longIo: LongIoPolicy.NONE,
-        paygCall: {
-          workflow: PAYG_WORKFLOW_VERIFIER,
-          requestId: `verifier:check:${randomUUID()}`,
-        },
-      });
+      // A grader takes no picked effort, like the judge.
+      const response = await runWithTurnEffort(undefined, () =>
+        this.modeExecutionGateway.run({
+          bundle,
+          prompt: verifierPrompt,
+          provider: target.provider,
+          model: target.model,
+          ledgerContext: TokenLedgerContext.VERIFY,
+          // A grader, not an answer.
+          longIo: LongIoPolicy.NONE,
+          paygCall: {
+            workflow: PAYG_WORKFLOW_VERIFIER,
+            requestId: `verifier:check:${randomUUID()}`,
+          },
+        }),
+      );
 
       return this.parseVerifierResponse(response.content ?? '');
     } catch (error: unknown) {

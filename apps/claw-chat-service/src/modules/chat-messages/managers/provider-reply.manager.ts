@@ -33,6 +33,7 @@ import {
 import { audioUsageOf } from '../utilities/audio-usage.utility';
 import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
 import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
+import { withGrokReasoningInCompletion } from '../utilities/grok-reasoning-usage.utility';
 import type { NativeToolCatalogManager } from './native-tool-catalog.manager';
 
 /** Turns each provider's buffered reply into one LlmResponse, and refuses an empty one. */
@@ -227,7 +228,8 @@ export class ProviderReplyManager {
     // Feature 2 — fill any missing native usage from a CHAR_DIV_4 estimate so
     // every cloud / llama.cpp call yields a complete, tagged TokenUsage. The
     // extractor prefers native counts and only estimates the missing side.
-    const usage = extractOpenAiCompatibleUsage(data, {
+    const billable = withGrokReasoningInCompletion(provider, data);
+    const usage = extractOpenAiCompatibleUsage(billable, {
       promptText,
       completionText: responseContent,
     });
@@ -242,7 +244,7 @@ export class ProviderReplyManager {
       executionOptions,
     );
 
-    const hidden = unreportedOutputTokens(data);
+    const hidden = unreportedOutputTokens(billable);
 
     return {
       content: responseContent,

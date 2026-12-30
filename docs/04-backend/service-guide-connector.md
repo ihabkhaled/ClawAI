@@ -111,8 +111,13 @@ inference running on their own hardware. The toggle is the lever.
 | supportsVideoInput       | Boolean           | Native video input (migration `20260925120000_add_connector_model_video_input`)                                                   |
 | supportsStructuredOutput | Boolean           | JSON mode support                                                                                                                 |
 | maxContextTokens         | Int?              | Context window size                                                                                                               |
+| effortValues             | String[]          | Effort levels the model accepts (`effort_values`, ADR-340). Empty means no effort setting; chat never sends one then.             |
 | kind                     | ModelKind         | CHAT, TOOL, EMBEDDING, AUDIO, RERANKER. Only CHAT (and audio-output AUDIO) reaches the picker                                     |
 | kindReason               | String?           | Why a sync said non-CHAT ("Google lists only: createDecision"). Migration `20261122120000_connector_model_kind_reason_and_events` |
+
+`effortValues` comes from the provider listing where it says (Anthropic `capabilities.effort`, Ollama `/api/show`
+`thinking.values`, OpenRouter `reasoning.supported_efforts`), else from the exact-id table in
+`constants/model-effort.constants.ts` (OpenAI, Gemini, Grok, DeepSeek; taken from public documentation, not live-proven).
 
 ### ConnectorHealthEvent
 

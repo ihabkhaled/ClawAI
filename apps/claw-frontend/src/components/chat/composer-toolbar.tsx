@@ -76,6 +76,7 @@ export function ComposerToolbar({
           threadId={threadId}
           draft={draft}
           onInsertPrompt={onInsertPrompt}
+          effortModel={selectedModel}
         />
         <ModelSelector
           value={selectedModel}

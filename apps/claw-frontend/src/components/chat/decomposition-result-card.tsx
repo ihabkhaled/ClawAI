@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { SubTaskResultCard } from '@/components/chat/sub-task-result-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +26,7 @@ export function DecompositionResultCard({
         </CardHeader>
         <CardContent>
           <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
 

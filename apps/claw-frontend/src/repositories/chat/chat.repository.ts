@@ -39,10 +39,19 @@ import type {
   ThreadsListResponse,
 } from '@/types';
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
+import type { EffortModel, EffortOptions } from '@/types/composer-effort.types';
 import type { LocalModelsAvailability } from '@/types/local-model-availability.types';
 import { withPlatformCards } from '@/utilities/platform-cards.utility';
 
 export const chatRepository = {
+  async getEffortOptions(target: EffortModel | null): Promise<EffortOptions> {
+    const response = await apiClient.get<EffortOptions>(
+      '/chat-messages/effort-options',
+      target === null ? undefined : { provider: target.provider, model: target.model },
+    );
+    return response.data;
+  },
+
   async createThread(data: CreateThreadRequest): Promise<ChatThread> {
     const response = await apiClient.post<ChatThread>('/chat-threads', data);
     return response.data;

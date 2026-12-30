@@ -317,6 +317,8 @@ export const queryKeys = {
       [...queryKeys.chat.all, 'model-access', catalogueKey] as const,
     modelAccessAll: () => [...queryKeys.chat.all, 'model-access'] as const,
     localModelAccess: () => [...queryKeys.chat.all, 'local-model-access'] as const,
+    effortOptions: (provider: string, model: string) =>
+      [...queryKeys.chat.all, 'effort-options', provider, model] as const,
   },
   // Read aloud (text-to-speech, multimodal batch 9). `availability` is ONE
   // query for the whole page — every bubble reads the same entry. `synthesize`

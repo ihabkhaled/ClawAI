@@ -23,3 +23,10 @@ Connected apps in agent mode are not recommended without a security review (outs
 - The watchdog log snapshot: the internal window route was never called on a running stack, and no e2e spec covers it.
 - Device attack block: no curl or e2e run is recorded.
 - The QA records of 28 and 29 December are mostly `PARTIAL`, with commit fields not filled in.
+
+## Effort (ADR-340)
+
+- No live or paid call has proved any level; the model value table is from public documentation.
+- Gemini native and non-Messages Anthropic paths cannot carry a level.
+- The agent's Model effort control does not hide while the server switch is off.
+- Not built: a per-plan cap, a per-thread default, a composer chip for a kept raised level, an e2e spec for the picker.
