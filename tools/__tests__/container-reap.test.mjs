@@ -1,3 +1,4 @@
+import '../lib/test-git-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,11 +7,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { reapTargets } from '../dev/container-reap.mjs';
-
-// Inherited GIT_* variables would point these commands at the real repository.
-for (const key of Object.keys(process.env)) {
-  if (key.startsWith('GIT_')) Reflect.deleteProperty(process.env, key);
-}
 
 const git = (dir, ...args) =>
   execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@local', ...args], {
