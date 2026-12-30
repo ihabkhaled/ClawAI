@@ -220,6 +220,13 @@ export const RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE =
 export const RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN = /"kind"\s*:\s*"?tool\b/u;
 
 /**
+ * A reply that OPENS as a tool request. One that then fails to parse is a broken
+ * call to repair, however its braces count: on 2026-12-30 one wrong bracket in a
+ * patch call left the braces balanced, and the raw JSON was shown as the answer.
+ */
+export const RUNTIME_V2_OPENING_TOOL_REQUEST_PATTERN = /^\{\s*"kind"\s*:\s*"?tool\b/u;
+
+/**
  * The discriminator where a request STARTS: directly after an opening brace,
  * which is the only place it can be when the object is a genuine one.
  *

@@ -731,3 +731,20 @@ describe('isUnfulfilledIntentAfterTools', () => {
     expect(reportsFinishedWork('The controller exists.')).toBe(false);
   });
 });
+
+describe('a tool request with one wrong bracket', () => {
+  const broken =
+    '{"kind":"tool","toolName":"workspace.files","operation":"patch","arguments":{"operations":[{"hunks":["a"}]}]}},"targetId":"target:workspace"}';
+
+  it('goes to the repair turn instead of being shown as the answer', () => {
+    expect(() => parseRuntimeV2ModelOutput(broken, definitions)).toThrow();
+  });
+
+  it('still answers prose that merely starts with a brace', () => {
+    const prose = '{ this is how a block opens } and nothing more';
+    expect(parseRuntimeV2ModelOutput(prose, definitions)).toEqual({
+      kind: 'final',
+      content: prose,
+    });
+  });
+});

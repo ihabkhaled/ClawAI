@@ -21,6 +21,7 @@ import {
   RUNTIME_V2_NATIVE_NARRATION_INSTRUCTION,
   RUNTIME_V2_NO_TOOLS_INSTRUCTION,
   RUNTIME_V2_OFFER_PATTERN,
+  RUNTIME_V2_OPENING_TOOL_REQUEST_PATTERN,
   RUNTIME_V2_REPAIR_INSTRUCTION,
   RUNTIME_V2_REPORT_LEAD_IN_PATTERNS,
   RUNTIME_V2_REPORT_OPENING_PATTERN,
@@ -346,6 +347,12 @@ function isToolRequestAttempt(document: unknown): boolean {
  * treated as the answer and shown to the user, so the run ends having done
  * nothing while displaying raw tool syntax.
  */
+function assertNotBrokenToolRequest(content: string): void {
+  if (RUNTIME_V2_OPENING_TOOL_REQUEST_PATTERN.test(content.trim())) {
+    throw new Error(RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE);
+  }
+}
+
 function assertNotDialectToolCall(content: string): void {
   const normalized = content.toLowerCase();
   if (
@@ -546,6 +553,7 @@ export function parseRuntimeV2ModelOutput(
       // to start with a brace, not an attempt at a tool request, so it is
       // answered rather than repaired.
       assertNotDialectToolCall(content);
+      assertNotBrokenToolRequest(content);
       return { kind: 'final', content };
     }
     document = scanned.value;
