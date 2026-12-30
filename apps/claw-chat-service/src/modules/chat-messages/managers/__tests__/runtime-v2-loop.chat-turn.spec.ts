@@ -450,7 +450,10 @@ describe('the outside-text marker on a new-engine chat answer', () => {
     ['a linked video transcript', { mediaLinkEvidence: 'transcript' }],
     ['a remembered image', { rememberedImages: [{ fileId: 'f-3' }] }],
     ['a connected workspace source', { workspaceCitations: [{ id: 'c-1' }] }],
-    ['search evidence', { researchEvidence: [{ url: 'https://example.com' }] }],
+    [
+      'search evidence',
+      { researchEvidence: [{ title: null, url: 'https://example.com', snippet: '' }] },
+    ],
     ['an earlier answer that used an app', { threadMessages: [earlier] }],
     ['a run already flagged', { pluginTaint: { tainted: true, calls: [] } }],
   ])('is stored when the answer had %s', async (_label, context) => {
@@ -493,7 +496,10 @@ describe('the outside-text marker on a new-engine chat answer', () => {
     saved.flatMap(([label, context]) =>
       (
         [
-          ['web results', { context: { ...context, researchEvidence: [{ url: 'x' }] } }],
+          [
+            'web results',
+            { context: { ...context, researchEvidence: [{ title: null, url: 'x', snippet: '' }] } },
+          ],
           ['an app call', { context, response: { pluginCalls: [{ callId: 'c-1' }] } }],
           ['a linked transcript', { context: { ...context, mediaLinkEvidence: 'transcript' } }],
           ['a file', { context: { ...context, fileContents: [{ filename: 'a.pdf' }] } }],

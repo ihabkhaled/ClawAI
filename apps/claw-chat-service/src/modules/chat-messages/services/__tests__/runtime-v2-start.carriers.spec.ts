@@ -287,8 +287,8 @@ describe('RuntimeV2RunService.start carriers', () => {
   });
 });
 
-describe('RuntimeV2RunService.start and a run already researching', () => {
-  it('keeps the stored research when it marks the message published', async () => {
+describe('RuntimeV2RunService.start and what the row already holds', () => {
+  it('keeps the picked effort, the language and the stored research when it marks the message published', async () => {
     const updateMetadata = vi.fn().mockResolvedValue(undefined);
     const research = { runId: 'research_1', mode: 'SEARCH', bundle: { items: [] } };
     const service = new RuntimeV2RunService(
@@ -298,7 +298,12 @@ describe('RuntimeV2RunService.start and a run already researching', () => {
       {
         createUserMessageWithinDailyLimit: vi.fn().mockResolvedValue({ id: 'msg_1' }),
         findById: vi.fn().mockResolvedValue({
-          metadata: { research, runtimeV2Research: 'done', unrelated: 'dropped' },
+          metadata: {
+            research,
+            runtimeV2Research: 'done',
+            effortProfile: 'HIGH',
+            appLanguage: 'ar',
+          },
         }),
         updateMetadata,
       } as never,
@@ -314,7 +319,12 @@ describe('RuntimeV2RunService.start and a run already researching', () => {
     await service.start(ownerId, request({ researchMode: ResearchMode.SEARCH }));
 
     const written = updateMetadata.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(written).toMatchObject({ research, runtimeV2Research: 'done' });
-    expect(written).not.toHaveProperty('unrelated');
+    expect(written).toMatchObject({
+      research,
+      runtimeV2Research: 'done',
+      effortProfile: 'HIGH',
+      appLanguage: 'ar',
+      runtimeV2: { publicationState: 'confirmed' },
+    });
   });
 });

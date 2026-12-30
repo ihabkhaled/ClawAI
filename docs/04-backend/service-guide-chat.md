@@ -1646,6 +1646,21 @@ Specs: `utilities/__tests__/runtime-v2-outside-reading.utility.spec.ts`,
 `managers/__tests__/runtime-v2-outside-reading.manager.spec.ts`,
 `managers/__tests__/runtime-v2-loop.outside-reading.spec.ts`, `managers/__tests__/chat-context-gateway-media-links.spec.ts`.
 
+### Marking an agent start as published (2026-12-30)
+
+`markPublished` replaces the metadata of the run's first message, so its base is the stored row, read again. Until
+2026-12-30 the base was rebuilt from the request body, which dropped what the server adds at create time: the picked
+effort (`effortProfile`, from the `X-Claw-Effort` header) and the app language. So no agent run ever used the picked
+effort, although `chat.effortEnabled` was on. Proof on a local stack, same question to `openai/gpt-oss-20b`: Low 490 and
+High 1,442 output tokens after the fix, 560 and 606 before. Spec: `services/__tests__/runtime-v2-start.carriers.spec.ts`.
+
+### The web sources of an agent run (2026-12-30)
+
+An answer written by the agent engine is stored with `citations`, built by `toStoredCitations` from the evidence its
+last context showed the model, and its `【n】` and `[1, 2]` marks become `[n]`, as in normal chat. Before, the answer
+cited numbers and no client could say what they meant. Without web results nothing is added. Spec:
+`managers/__tests__/runtime-v2-loop.sources.spec.ts`.
+
 ### A retried agent start (2026-11-30)
 
 `POST /chat-messages/runtime/runs` with the same `idempotencyKey` and the same body answers the first start again

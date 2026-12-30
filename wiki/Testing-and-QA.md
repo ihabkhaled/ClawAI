@@ -1,7 +1,7 @@
 # Testing and QA
 
-Current generated test-file count: **<!-- count:specFiles -->5861<!-- /count -->** across **<!-- count:workspaces -->36<!-- /count -->** workspaces.
-Current generated test-file count: **<!-- count:specFiles -->5861<!-- /count -->** across **<!-- count:workspaces -->36<!-- /count -->** workspaces.
+Current generated test-file count: **<!-- count:specFiles -->5862<!-- /count -->** across **<!-- count:workspaces -->36<!-- /count -->** workspaces.
+Current generated test-file count: **<!-- count:specFiles -->5862<!-- /count -->** across **<!-- count:workspaces -->36<!-- /count -->** workspaces.
 
 | Workspace                    | Runner | Test files |
 | ---------------------------- | ------ | ---------- |

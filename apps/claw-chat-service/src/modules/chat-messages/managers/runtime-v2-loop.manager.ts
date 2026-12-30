@@ -106,6 +106,7 @@ import {
 } from '../utilities/runtime-v2-outside-reading.utility';
 import { runWithTurnEffort } from '../utilities/turn-effort.utility';
 import { withResearchNote } from '../utilities/runtime-v2-research.utility';
+import { normaliseCitationMarkers, toStoredCitations } from '../utilities/stored-citations.utility';
 import { RuntimeV2ChatTurnManager } from './runtime-v2-chat-turn.manager';
 import type { RuntimeV2FirstTurn } from '../types/runtime-v2-chat-turn.types';
 import { RuntimeV2OutsideReadingManager } from './runtime-v2-outside-reading.manager';
@@ -453,9 +454,13 @@ export class RuntimeV2LoopManager {
       response,
       content,
     );
+    // The numbered sources this context showed the model, as chat stores them: a client links `[n]` through them.
+    const citations = toStoredCitations(runtimeContext.researchEvidence);
     return {
       ...answer,
+      content: normaliseCitationMarkers(answer.content, citations.length),
       metadata: {
+        ...(citations.length > 0 ? { citations } : {}),
         ...buildTruncationMetaPart(answer.response),
         ...runtimeOutsideMetaPart(runtimeContext),
         ...(isChat

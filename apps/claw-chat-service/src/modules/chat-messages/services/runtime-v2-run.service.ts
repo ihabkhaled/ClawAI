@@ -113,11 +113,13 @@ export class RuntimeV2RunService {
     researchMode: ResearchMode | undefined,
   ): Promise<void> {
     try {
-      // The same base the message was stored with: markPublished REPLACES the metadata.
+      // markPublished REPLACES the metadata, so the stored row is the base. It holds more than the request says: the
+      // picked effort and the app language are added at create time, and the run may already have written to it.
+      const stored = await this.messages.findById(acknowledgement.messageId);
       await this.markPublished(acknowledgement, request, {
-        ...(await this.researchAlreadyStored(acknowledgement.messageId, researchMode)),
         ...this.attachmentMetadata(request),
         ...runtimeStartCarrierMetadata(request, researchMode),
+        ...this.storedMetadata(stored?.metadata),
       });
     } catch {
       throw new BusinessException(
@@ -126,21 +128,6 @@ export class RuntimeV2RunService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
-  }
-
-  /**
-   * The run may have started before this mark is written, and the mark replaces the metadata: what its research
-   * stored is carried over, so it is neither lost nor done twice.
-   */
-  private async researchAlreadyStored(
-    messageId: string,
-    researchMode: ResearchMode | undefined,
-  ): Promise<Record<string, unknown>> {
-    if (researchMode === undefined || researchMode === ResearchMode.NONE) return {};
-    const stored = this.storedMetadata((await this.messages.findById(messageId))?.metadata);
-    return Object.fromEntries(
-      Object.entries(stored).filter(([key]) => key === 'research' || key === 'runtimeV2Research'),
-    );
   }
 
   private async publishOrUndo(
@@ -336,8 +323,8 @@ export class RuntimeV2RunService {
   /**
    * `updateMetadata` REPLACES the whole object. Writing only `{ runtimeV2 }`
    * here wiped the `fileIds` stored at create time, so an image attached to a
-   * run never reached the model. The mark is merged over `base`: the stored
-   * metadata on a replay, or the attachments this request carried.
+   * run never reached the model. The mark is merged over `base`, the stored
+   * metadata.
    */
   private markPublished(
     acknowledgement: RuntimeV2StartAck,

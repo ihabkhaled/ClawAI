@@ -220,6 +220,7 @@ describe('RuntimeV2RunService with zero data retention', () => {
           provide: ChatMessagesRepository,
           useValue: {
             createUserMessageWithinDailyLimit: createMessage,
+            findById: vi.fn().mockResolvedValue(null),
             updateMetadata: vi.fn(async () => {}),
           },
         },
