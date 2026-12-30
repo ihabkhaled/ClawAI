@@ -1,0 +1,37 @@
+# QA evidence - deep-research-consent-voice
+
+Batch: deep-research-consent-voice
+Date: 2026-12-30
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+| Lane | What                                                                    | Status  | Evidence or reason                                                                                                                                                                                                                                                                                         |
+| ---- | ----------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS    | research-service `vitest run deep- tunable settings`: 82 files, 1116 passed, 125 skipped (Postgres specs); frontend `vitest run registry-setting-text-guard use-deep-research deep-research-consent deep-research-budget file-size architecture`: 14 files, 1514 passed; upload-entry-points guard 78 pass |
+| L02  | Typecheck, lint and build (touched workspaces)                          | NOT_RUN | tsc --noEmit clean in research-service and frontend; oxlint errors on changed files fixed (4 bounded-regex warnings stay); build not run                                                                                                                                                                   |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN | no running stack; the new route is covered by the HTTP route spec only                                                                                                                                                                                                                                     |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN | no browser run; the dialog and microphone were not seen on a screen                                                                                                                                                                                                                                        |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN | no Playwright spec run or added                                                                                                                                                                                                                                                                            |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS    | deep-research-routes.spec.ts: disclosure-check is 200 with research permission, 403 without                                                                                                                                                                                                                |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_RUN | no screen run; RTL and widths unchecked                                                                                                                                                                                                                                                                    |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN | needs a running stack with the switch on                                                                                                                                                                                                                                                                   |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS    | specs: no consent writes nothing; changed text asks again; a password is never accepted; a failed record starts nothing; a slice without consent plans and searches nothing; voice records nothing before agreement and never starts a job. Gaps in ADR-352                                                |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_RUN | transcription price is not quoted as a figure; warning text says it is charged to credit                                                                                                                                                                                                                   |
+| L11  | Regression (neighbouring features still work)                           | PASS    | the research-service and frontend runs in L01, switch off by default                                                                                                                                                                                                                                       |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS    | security:check 7 PASS 0 FAIL 0 SKIPPED; unknown body field 400; consent stores a keyed hash, no text; audio goes through the already scanned transcribe-text route                                                                                                                                         |
+| L13  | Performance and accessibility                                           | NOT_RUN | only a linear-time test of the patterns (long hostile input under 2 s)                                                                                                                                                                                                                                     |
+| L14  | i18n (13 locales, RTL)                                                  | PASS    | 13 locales added for the page and the setting text; typecheck and registry-setting-text guard pass. No human review of the translations                                                                                                                                                                    |
+| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN | ADR-352, guides and upload table updated; knowledge build and GitHub checks happen at landing                                                                                                                                                                                                              |
+
+## Findings
+
+- A new on/off key inside the all-numbers job settings broke typing; it has its own settings file now.
+- Chat, Compare and the labs have no consent step, so the switch stays off (ADR-352).
+
+## Open gaps
+
+- L02 to L05, L07, L08, L10, L13, L15: the lead, at landing and before the switch is turned on (running stack, browser, build, knowledge build, CI).

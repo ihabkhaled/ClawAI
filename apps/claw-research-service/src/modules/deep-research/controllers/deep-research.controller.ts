@@ -19,6 +19,8 @@ import {
   type AttachDeepJobDto,
   attachDeepJobSchema,
   deepJobIdSchema,
+  type DisclosureCheckDto,
+  disclosureCheckSchema,
   type FinishDeepJobDto,
   finishDeepJobSchema,
   type StartDeepJobDto,
@@ -27,9 +29,11 @@ import {
   topUpDeepJobSchema,
 } from '../dto/deep-job.dto';
 import { pageStartRequestOf } from '../utilities/deep-job-start-request.utility';
+import { DeepDisclosureService } from '../services/deep-disclosure.service';
 import { DeepJobDecisionsService } from '../services/deep-job-decisions.service';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
+import type { DeepDisclosureCheck } from '../types/deep-disclosure.types';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
 import type {
   DeepJobDetail,
@@ -52,6 +56,7 @@ export class DeepResearchController {
     private readonly admission: DeepResearchAdmissionService,
     private readonly jobs: DeepResearchJobsService,
     private readonly decisions: DeepJobDecisionsService,
+    private readonly disclosure: DeepDisclosureService,
   ) {}
 
   @Get('eligibility')
@@ -62,6 +67,19 @@ export class DeepResearchController {
   @Get('quote')
   quote(@CurrentUser() user: AuthenticatedUser): Promise<DeepResearchQuoteAnswer> {
     return this.admission.quote(user.id);
+  }
+
+  /** What the privacy warning would show. A local pattern check: nothing is stored and nothing leaves. */
+  @Post('disclosure-check')
+  @HttpCode(HttpStatus.OK)
+  disclosureCheck(
+    @Body(new ZodValidationPipe(disclosureCheckSchema)) dto: DisclosureCheckDto,
+  ): DeepDisclosureCheck {
+    return this.disclosure.check({
+      topic: dto.topic,
+      questions: dto.questions ?? [],
+      focus: dto.focus ?? null,
+    });
   }
 
   @Post('jobs')

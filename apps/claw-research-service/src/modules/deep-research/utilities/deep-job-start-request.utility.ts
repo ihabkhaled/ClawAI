@@ -34,6 +34,7 @@ export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJo
     ...(dto.secondLimitMicroUsd === undefined
       ? {}
       : { secondLimitMicroUsd: dto.secondLimitMicroUsd }),
+    ...(dto.disclosureConsent === undefined ? {} : { disclosureConsent: dto.disclosureConsent }),
     requested: {
       ...(dto.maxQueries === undefined ? {} : { maxQueries: dto.maxQueries }),
       ...(dto.maxPages === undefined ? {} : { maxPages: dto.maxPages }),

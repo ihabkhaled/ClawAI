@@ -5021,6 +5021,11 @@
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/research/deep/disclosure-check",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/research/deep/eligibility",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
@@ -6653,5 +6658,5 @@
     ]
   },
   "generated": true,
-  "total": 1321
+  "total": 1322
 }

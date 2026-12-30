@@ -45,6 +45,8 @@ import { DeepJobFreeSourcesManager } from './managers/deep-job-free-sources.mana
 import { DeepJobSocialManager } from './managers/deep-job-social.manager';
 import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
+import { ResearchDisclosureConsentRepository } from './repositories/research-disclosure-consent.repository';
+import { DeepDisclosureService } from './services/deep-disclosure.service';
 import { ResearchJobEvidenceRepository } from './repositories/research-job-evidence.repository';
 import { VendorDaySpendPort } from './ports/vendor-day-spend.port';
 import { ResearchJobDashboardRepository } from './repositories/research-job-dashboard.repository';
@@ -145,6 +147,8 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     ResearchJobGaugesRepository,
     DeepGaugesService,
     DeepResearchFactsService,
+    ResearchDisclosureConsentRepository,
+    DeepDisclosureService,
     DeepResearchAdmissionService,
     DeepResearchJobsService,
     DeepResearchPacerService,

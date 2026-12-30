@@ -2,7 +2,9 @@ import { useSearchParams } from 'next/navigation';
 
 import { DeepResearchAllowanceLine } from '@/components/research/deep/deep-research-allowance-line';
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
+import { DeepResearchDisclosureDialog } from '@/components/research/deep/deep-research-disclosure-dialog';
 import { DeepResearchModelField } from '@/components/research/deep/deep-research-model-field';
+import { DeepResearchVoiceStart } from '@/components/research/deep/deep-research-voice-start';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -69,6 +71,16 @@ export function DeepResearchStartCard({
               onChange={(event) => form.change({ topic: event.target.value })}
             />
           </label>
+          {eligibility.disclosureCheck === true ? (
+            <DeepResearchVoiceStart
+              t={t}
+              onTranscript={(words) =>
+                form.change({
+                  topic: `${form.draft.topic} ${words}`.trim().slice(0, DEEP_RESEARCH_TOPIC_MAX),
+                })
+              }
+            />
+          ) : null}
           <label htmlFor="deep-questions" className="flex flex-col gap-1 text-sm font-medium">
             {t('deepResearch.form.questions')}
             <Textarea
@@ -157,6 +169,7 @@ export function DeepResearchStartCard({
             {form.isStarting ? t('deepResearch.form.starting') : t('deepResearch.form.start')}
           </Button>
         </form>
+        <DeepResearchDisclosureDialog t={t} locale={locale} disclosure={form.disclosure} />
         <DeepResearchConsentDialog
           t={t}
           locale={locale}

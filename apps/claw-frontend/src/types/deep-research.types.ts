@@ -13,6 +13,11 @@ import type {
 import type { ResearchEvidenceBundle } from '@/types';
 import type { DeepResearchAllowance } from '@/types/deep-research-chat.types';
 import type {
+  DeepResearchDisclosureDecision,
+  DeepResearchDisclosureText,
+  UseDeepResearchDisclosureReturn,
+} from '@/types/deep-research-disclosure.types';
+import type {
   DeepResearchJobsAllowance,
   DeepResearchOptionsChoice,
   UseDeepResearchJobsListReturn,
@@ -115,10 +120,14 @@ export type DeepResearchEligibility = {
   running?: number;
   /** The switch's state, sent to administrators only; null or absent for everyone else. */
   availability?: DeepResearchAvailability | null;
+  /** True: a flagged question needs consent, and the form may offer a voice start. */
+  disclosureCheck?: boolean;
 };
 
 export type StartDeepResearchRequest = {
   topic: string;
+  /** The answer to the privacy warning, bound to the exact text. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
   /** The model that writes the report; absent means the user's default chat model. */
   model?: { provider: string; model: string };
   /** What to look at most closely. */
@@ -208,6 +217,8 @@ export type UseDeepResearchFormReturn = {
   confirmPaid: (budgetMicroUsd?: number) => void;
   /** Null when the server offers no extras: nothing extra is shown or sent. */
   options: DeepResearchOptionsChoice | null;
+  /** The privacy step for a flagged question. */
+  disclosure: UseDeepResearchDisclosureReturn;
   dismissConsent: () => void;
   change: (patch: Partial<DeepResearchFormDraft>) => void;
   submit: () => void;
@@ -323,4 +334,12 @@ export type DeepResearchQueriesReturn = {
 export type UseDeepResearchComposerLinkReturn = {
   visible: boolean;
   label: string;
+};
+
+export type UseDeepResearchDisclosureParams = {
+  /** Off: a start goes straight on. The server enforces the rule whatever the browser does. */
+  enabled: boolean;
+  onCleared: (request: StartDeepResearchRequest) => void;
+  onRedacted: (text: DeepResearchDisclosureText) => void;
+  onFailed: () => void;
 };

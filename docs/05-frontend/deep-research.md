@@ -172,3 +172,12 @@ returned. 13 languages, `deep-research-rule-translations.ts`.
 3. The chosen lines are sent with `POST /research/deep/jobs` exactly as quoted (`options`). A refused start reads the
    quote again.
 4. Start page only; chat and compare do not have the picker.
+
+## Privacy step and voice start (2026-12-31, off until the server's `disclosureCheck` is true)
+
+- `use-deep-research-disclosure.ts` checks the text before a start; `deep-research-disclosure-dialog.tsx` offers Edit,
+  Remove these details and Send as written (absent for a password or key). The paid box sends the cleared request.
+- `deep-research-voice-start.tsx` warns, records, reads the audio with `POST /files/transcribe-text` and appends the
+  words to the question. It never starts a research.
+- Only the Deep research page has both. Chat, Compare and the labs do not yet
+  ([ADR-352](../13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md)).

@@ -47,6 +47,7 @@ export enum DeepResearchStopReason {
   PLAN_NO_LONGER_ALLOWS = 'PLAN_NO_LONGER_ALLOWS',
   TOO_MANY_RESTARTS = 'TOO_MANY_RESTARTS',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
+  CONSENT_MISSING = 'CONSENT_MISSING',
 }
 
 export enum DeepResearchRefusal {
@@ -114,4 +115,12 @@ export enum DeepResearchHubLinkId {
   CATALOGUE = 'catalogue',
   DASHBOARD = 'dashboard',
   PLANS = 'plans',
+}
+
+/** What the privacy check found in a question. */
+export enum DeepResearchDisclosureCategory {
+  CREDENTIAL = 'CREDENTIAL',
+  PERSONAL = 'PERSONAL',
+  HEALTH_MONEY = 'HEALTH_MONEY',
+  CONFIDENTIAL = 'CONFIDENTIAL',
 }

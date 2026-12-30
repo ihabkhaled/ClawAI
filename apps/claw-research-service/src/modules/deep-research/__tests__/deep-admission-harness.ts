@@ -445,7 +445,13 @@ export type AdmissionRig = {
   writerPreflight: { assertCanWrite: Mock };
 };
 
-export function makeAdmission(): AdmissionRig {
+export function makeAdmission(
+  disclosure: unknown = {
+    enabled: () => false,
+    assertStartAllowed: () => {},
+    record: async () => {},
+  },
+): AdmissionRig {
   const store = new FakeAdmissionStore();
   const allowance = new FakeAllowance();
   const state = {
@@ -470,6 +476,7 @@ export function makeAdmission(): AdmissionRig {
     limits,
     events as never,
     writerPreflight as never,
+    disclosure as never,
   );
   const settlement = new DeepJobSettlementService(
     store as never,

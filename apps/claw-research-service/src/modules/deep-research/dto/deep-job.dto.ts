@@ -97,6 +97,21 @@ const optionsSchema = z
   )
   .max(DEEP_JOB_OPTIONS_MAX);
 
+/** The answer to the privacy warning: the revision the check returned, and the language it was read in. */
+const disclosureConsentSchema = z.strictObject({
+  revision: z.string().regex(/^[\da-f]{64}$/u),
+  locale: languageSchema,
+});
+
+/** `POST /research/deep/disclosure-check`: the same text rules as a start, so both hash the same words. */
+export const disclosureCheckSchema = z.strictObject({
+  topic: topicSchema,
+  questions: questionsSchema.optional(),
+  focus: focusSchema.optional(),
+});
+
+export type DisclosureCheckDto = z.infer<typeof disclosureCheckSchema>;
+
 /** `POST /research/deep/jobs`. The caller may only lower its caps, and must accept the usage. */
 export const startDeepJobSchema = z
   .object({
@@ -113,6 +128,7 @@ export const startDeepJobSchema = z
     confirmedPriceMicroUsd: priceSchema.optional(),
     /** Buy this job with a budget instead of the monthly count: held from credit, the unused part comes back. */
     budgetMicroUsd: budgetSchema.optional(),
+    disclosureConsent: disclosureConsentSchema.optional(),
     /** Options added to a bought budget, at the price shown by the quote. */
     options: optionsSchema.optional(),
     /** What to do when the budget is used up; absent = ask. */

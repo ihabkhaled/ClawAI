@@ -42,6 +42,7 @@ import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { DeepAllowanceRequestReleasedError } from '../errors/deep-allowance-request-released.error';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
+import { DeepDisclosureService } from './deep-disclosure.service';
 import { DeepJobEventsService } from './deep-job-events.service';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import {
@@ -121,6 +122,7 @@ export class DeepResearchAdmissionService {
     private readonly limits: DeepAdmissionLimitsService,
     private readonly events: DeepJobEventsService,
     private readonly writerPreflight: DeepWriterPreflightClient,
+    private readonly disclosure: DeepDisclosureService,
     @Optional() private readonly reader?: CachedSettingsReader,
   ) {}
 
@@ -195,6 +197,7 @@ export class DeepResearchAdmissionService {
       queueLength: queued.length,
       running,
       availability: this.availabilityShown(context),
+      disclosureCheck: this.disclosure.enabled(),
     };
   }
 
@@ -244,6 +247,7 @@ export class DeepResearchAdmissionService {
     if (known !== null) {
       return this.resolveKnown(known, request, now, limits, retryIfGone);
     }
+    this.disclosure.assertStartAllowed(request, request.disclosureConsent);
     await this.facts.assertTrialLive(request.userId);
     await this.assertReportAffordable(request);
     const input = this.openInput(request, context, limits, now);
@@ -342,6 +346,7 @@ export class DeepResearchAdmissionService {
     limits: DeepAdmissionLimits,
     now: Date,
   ): Promise<DeepJobView> {
+    await this.recordConsent(job, request);
     const admitted = await this.askAuth(job, request);
     const caps = effectiveCaps(
       context.settings,
@@ -385,6 +390,19 @@ export class DeepResearchAdmissionService {
       );
     }
     return toJobView(current, now);
+  }
+
+  /** Stored before anything else happens; without the record the start ends here, nothing held. */
+  private async recordConsent(job: ResearchJob, request: DeepJobStartRequest): Promise<void> {
+    try {
+      await this.disclosure.record(job, request, request.disclosureConsent);
+    } catch (error) {
+      this.logger.warn(
+        `research.deep consent not stored job=${job.id}: ${describeErrorForLog(error)}`,
+      );
+      await this.jobs.discardPending(job.id);
+      throw this.unavailable();
+    }
   }
 
   /** The job columns only some price rules write. */

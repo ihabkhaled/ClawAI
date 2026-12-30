@@ -597,6 +597,8 @@ export type DeepJobEligibility = {
   running: number;
   /** The switch's state, told to administrators only so a non-admin never learns it (null for everyone else). */
   availability: DeepResearchAvailability | null;
+  /** True: a flagged question needs consent, and the page may offer a voice start. */
+  disclosureCheck: boolean;
 };
 
 export type DeepJobAdminUsage = {

@@ -22,6 +22,7 @@ import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { DeepDisclosureService } from '../services/deep-disclosure.service';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepJobDecisionsService } from '../services/deep-job-decisions.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
@@ -65,6 +66,8 @@ const pauses = {
 const PAUSE = { pauseId: '7f4a0f0e-5f0e-4a53-9d0c-3a1f7f0b2c11', revision: 1 };
 const TOP_UP = { ...PAUSE, addMicroUsd: 400, expectedTotalMicroUsd: 1_400 };
 
+const disclosure = { check: vi.fn(() => ({ findings: [] })) };
+
 /** Stands in for the JWT guard: `Bearer <user id>:<role>`. */
 class FakeUserGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -88,6 +91,7 @@ class FakeUserGuard implements CanActivate {
     DeepJobDecisionsService,
     { provide: DeepJobPauseManager, useValue: pauses },
     { provide: DeepResearchAdmissionService, useValue: admission },
+    { provide: DeepDisclosureService, useValue: disclosure },
     { provide: DeepResearchSettingsService, useValue: settings },
     { provide: ResearchJobRepository, useValue: jobs },
     { provide: ResearchJobListRepository, useValue: lists },
@@ -501,5 +505,18 @@ describe('background research routes', () => {
       ),
     ).resolves.toMatchObject({ status: 200 });
     expect(settings.savePlan).toHaveBeenCalledOnce();
+  });
+
+  it('checks a question for sensitive text for its owner only, and refuses an unknown field', async () => {
+    const path = '/research/deep/disclosure-check';
+    expect((await call('POST', path, { topic: 'lithium recovery' })).status).toBe(200);
+    expect(disclosure.check).toHaveBeenCalledWith({
+      topic: 'lithium recovery',
+      questions: [],
+      focus: null,
+    });
+    expect((await call('POST', path, { topic: 'lithium recovery', userId: 'x' })).status).toBe(400);
+    grant([]);
+    expect((await call('POST', path, { topic: 'lithium recovery' })).status).toBe(403);
   });
 });

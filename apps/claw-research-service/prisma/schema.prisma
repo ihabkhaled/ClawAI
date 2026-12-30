@@ -1178,3 +1178,25 @@ model ResearchBlockedDomain {
 
   @@map("research_blocked_domains")
 }
+
+/// Consent given before a Deep research job sent flagged text to outside services. No copy of the text, and no
+/// relation to the job: the record stays when the job is removed.
+model ResearchDisclosureConsent {
+  id                  String    @id @default(cuid())
+  userId              String
+  jobId               String
+  /// Keyed hash of the exact text, wording version and recipients.
+  inputHash           String
+  scope               String
+  recipientCategories String[]
+  categories          String[]
+  purpose             String
+  disclosureVersion   String
+  locale              String
+  decision            String
+  decidedAt           DateTime  @default(now())
+  withdrawnAt         DateTime?
+
+  @@index([jobId, userId])
+  @@map("research_disclosure_consents")
+}

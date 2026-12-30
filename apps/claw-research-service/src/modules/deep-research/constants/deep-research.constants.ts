@@ -169,6 +169,7 @@ export const DEEP_JOB_CANCEL_REASONS: ReadonlySet<DeepJobStopReason> = new Set([
 export const DEEP_JOB_FAILURE_REASONS: ReadonlySet<DeepJobStopReason> = new Set([
   DeepJobStopReason.TOO_MANY_RESTARTS,
   DeepJobStopReason.INTERNAL_ERROR,
+  DeepJobStopReason.CONSENT_MISSING,
 ]);
 
 /** Fixed text for the bundle warning: numbers are added, never page text. */
@@ -189,6 +190,7 @@ export const DEEP_JOB_STOP_TEXT: Readonly<Record<DeepJobStopReason, string>> = {
   [DeepJobStopReason.TOO_MANY_RESTARTS]: 'it was interrupted too many times',
   [DeepJobStopReason.INTERNAL_ERROR]: 'an internal error stopped it',
   [DeepJobStopReason.REPORT_NOT_WRITTEN]: 'the report could not be written in time',
+  [DeepJobStopReason.CONSENT_MISSING]: 'its privacy approval was missing',
 };
 
 /** Checkpoint counters that are 64-bit money columns (the rest are plain integers). */

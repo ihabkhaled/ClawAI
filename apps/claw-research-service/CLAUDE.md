@@ -1068,3 +1068,10 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 pass its line key to `DeepJobLedgerService.open`; without caps only the `BASE` line can hold.
 `DeepJobOptionsManager` does it for `EXTRA_LANGUAGES` and `EXHAUSTIVE_SEARCH`. The slice's `bounds.maxCostMicroUsd` is the job's own
 share (`ownWorkBounds`), never the whole maximum: a new paid step of the job must check against it. No other option has a step.
+
+## Consent before text leaves (2026-12-31, dark)
+
+- `DeepDisclosureService` is the only gate: at admission (before anything is written) and before every slice. A new path
+  that sends a job's own words outside calls it first.
+- A credential never gets a consent. A consent record never holds the text.
+- [ADR-352](../../docs/13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md) lists the gaps.

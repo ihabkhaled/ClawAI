@@ -13,6 +13,7 @@ import {
 import { DEEP_EXHAUSTIVE_AFTER } from '../constants/deep-option.constants';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
+import { DeepDisclosureService } from '../services/deep-disclosure.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { planDocumentOf } from '../utilities/deep-plan-document.utility';
 import { queriesBeforeFollowUp } from '../utilities/deep-follow-up-share.utility';
@@ -93,9 +94,18 @@ export class DeepJobSliceManager {
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly freeSources?: DeepJobFreeSourcesManager,
     @Optional() private readonly options?: DeepJobOptionsManager,
+    @Optional() private readonly disclosure?: DeepDisclosureService,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
+    // Before anything this slice could send out. A record that cannot be read throws, and nothing is sent.
+    if (this.disclosure !== undefined && !(await this.disclosure.mayDispatch(context.job))) {
+      return {
+        step: DeepJobStep.STOP,
+        job: context.job,
+        reason: DeepJobStopReason.CONSENT_MISSING,
+      };
+    }
     const result = await this.step(context);
     if (result.step !== DeepJobStep.STOP) {
       return result;

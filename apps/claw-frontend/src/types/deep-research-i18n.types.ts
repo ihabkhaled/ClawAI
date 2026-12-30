@@ -13,6 +13,36 @@ export type DeepResearchLocaleTranslation = {
     start: string;
     starting: string;
   };
+  disclosure: {
+    title: string;
+    intro: string;
+    categoryCredential: string;
+    categoryPersonal: string;
+    categoryHealthMoney: string;
+    categoryConfidential: string;
+    recipients: string;
+    limits: string;
+    credential: string;
+    edit: string;
+    remove: string;
+    send: string;
+  };
+  voice: {
+    button: string;
+    title: string;
+    leaves: string;
+    cost: string;
+    review: string;
+    confirm: string;
+    cancel: string;
+    recording: string;
+    stop: string;
+    discard: string;
+    transcribing: string;
+    added: string;
+    failed: string;
+    micFailed: string;
+  };
   cost: {
     who: string;
     limits: string;
@@ -45,6 +75,7 @@ export type DeepResearchLocaleTranslation = {
     featureOff: string;
     planChanged: string;
     tooManyRestarts: string;
+    consentMissing: string;
     internalError: string;
   };
   refusal: {

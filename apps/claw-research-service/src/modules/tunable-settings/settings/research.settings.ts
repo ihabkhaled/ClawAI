@@ -12,6 +12,7 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
 import { deepAdmissionSettings } from './deep-admission.settings';
 import { deepDiscoverySettings } from './deep-discovery.settings';
 import { deepFreeSettings } from './deep-free.settings';
+import { deepDisclosureSettings } from './deep-disclosure.settings';
 import { deepJobSettings } from './deep-job.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
@@ -612,6 +613,7 @@ export const researchSettingsRegistry = defineRegistry(
     ...deepWorkerSettings,
     // How a job paces, retries and builds follow-up searches (rule 76).
     ...deepJobSettings,
+    ...deepDisclosureSettings,
 
     // ---- Deep research discovery (2026-12-17): engines, pages, fair selection, job size.
     ...deepDiscoverySettings,

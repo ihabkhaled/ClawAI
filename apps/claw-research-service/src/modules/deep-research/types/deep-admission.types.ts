@@ -13,6 +13,7 @@ import type {
   DeepResearchSettleRequest,
 } from '@claw/shared-types';
 
+import type { DeepDisclosureDecision } from './deep-disclosure.types';
 import type { DeepJobOptionTerms } from './deep-job-option.types';
 import type { DeepJobCaps } from './deep-research.types';
 
@@ -62,6 +63,8 @@ export type DeepJobStartRequest = {
   /** The second limit the person accepted, as a whole budget. */
   secondLimitMicroUsd?: number;
   requested: { maxQueries?: number; maxPages?: number; maxMinutes?: number };
+  /** The person's answer to the privacy warning, bound to the exact text. */
+  disclosureConsent?: DeepDisclosureDecision;
 };
 
 /** What auth-service decided, once the start may go on. */

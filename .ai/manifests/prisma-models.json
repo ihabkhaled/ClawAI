@@ -308,6 +308,7 @@
       "ResearchClaim",
       "ResearchClaimEvidence",
       "ResearchCostEntry",
+      "ResearchDisclosureConsent",
       "ResearchGovernanceConfig",
       "ResearchJob",
       "ResearchJobCharge",

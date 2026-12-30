@@ -2162,3 +2162,17 @@ it arrived and as it would be sent, decides ranking, origin marks, notes and wha
   them ([chat guide](service-guide-chat.md#platform-links-in-chat-2026-12-04-adr-271)).
 
 The injection detector also flags a lower-case "from now on ... do anything now" order (2026-12-31); the research benchmark accepts a withheld page only for its hostile pages.
+
+## Update 2026-12-31 - consent before sensitive text leaves, and a voice start (dark)
+
+Switch: `research.deepJob.disclosureCheckEnabled`, default off.
+[ADR-352](../13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md) lists what is not covered yet; read it
+before turning the switch on.
+
+- `POST /research/deep/disclosure-check` `{ topic, questions?, focus? }` returns `findings[{category, excerpt}]` (masked),
+  `revision`, `recipients`, `sendAsWrittenAllowed` and `redacted`. Local patterns; stores nothing, sends nothing.
+- `POST /research/deep/jobs` takes `disclosureConsent { revision, locale }`. Refusals (409):
+  `DEEP_DISCLOSURE_CONSENT_REQUIRED`, `DEEP_DISCLOSURE_CREDENTIAL`. A consent that cannot be stored is a 503.
+- `GET /research/deep/eligibility` adds `disclosureCheck`.
+- Table `research_disclosure_consents` (migration `20261231143000`, additive; rows stay when a job is removed).
+- The slice asks `DeepDisclosureService.mayDispatch` first; a missing record ends the job `CONSENT_MISSING`.

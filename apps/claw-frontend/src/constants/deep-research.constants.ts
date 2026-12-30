@@ -1,4 +1,5 @@
 import {
+  DeepResearchDisclosureCategory,
   DeepResearchAvailability,
   DeepResearchJobStatus,
   DeepResearchPauseReason,
@@ -118,6 +119,7 @@ export const DEEP_RESEARCH_STOP_KEYS: Readonly<Record<DeepResearchStopReason, st
   [DeepResearchStopReason.PLAN_NO_LONGER_ALLOWS]: 'deepResearch.stop.planChanged',
   [DeepResearchStopReason.TOO_MANY_RESTARTS]: 'deepResearch.stop.tooManyRestarts',
   [DeepResearchStopReason.INTERNAL_ERROR]: 'deepResearch.stop.internalError',
+  [DeepResearchStopReason.CONSENT_MISSING]: 'deepResearch.stop.consentMissing',
 };
 
 export const DEEP_RESEARCH_REFUSAL_KEYS: Readonly<Record<DeepResearchRefusal, string>> = {
@@ -176,3 +178,12 @@ export const DEEP_RESEARCH_AVAILABILITY_CHOICES: ReadonlyArray<{
     hintKey: 'deepResearchHub.availability.everyoneHint',
   },
 ];
+
+export const DEEP_RESEARCH_DISCLOSURE_CATEGORY_KEYS: Readonly<
+  Record<DeepResearchDisclosureCategory, string>
+> = {
+  [DeepResearchDisclosureCategory.CREDENTIAL]: 'deepResearch.disclosure.categoryCredential',
+  [DeepResearchDisclosureCategory.PERSONAL]: 'deepResearch.disclosure.categoryPersonal',
+  [DeepResearchDisclosureCategory.HEALTH_MONEY]: 'deepResearch.disclosure.categoryHealthMoney',
+  [DeepResearchDisclosureCategory.CONFIDENTIAL]: 'deepResearch.disclosure.categoryConfidential',
+};

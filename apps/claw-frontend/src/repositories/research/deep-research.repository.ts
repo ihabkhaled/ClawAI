@@ -8,6 +8,11 @@ import type {
   DeepResearchWireJob,
 } from '@/types/deep-research-chat.types';
 import type {
+  DeepResearchDisclosureCheck,
+  DeepResearchDisclosureText,
+  DeepResearchTranscript,
+} from '@/types/deep-research-disclosure.types';
+import type {
   DeepResearchJobFullDetail,
   DeepResearchJobListResult,
 } from '@/types/deep-research-jobs.types';
@@ -20,6 +25,7 @@ import type {
   DeepResearchSettings,
   StartDeepResearchRequest,
 } from '@/types/deep-research.types';
+import { readFileAsBase64 } from '@/utilities/file-read.utility';
 
 const BASE = '/research/deep';
 /** chat-service `/deep-research`: the chat side of the feature (preflight, stop, summary). */
@@ -30,6 +36,27 @@ const jobPath = (jobId: string): string => `${BASE}/jobs/${encodeURIComponent(jo
 
 /** research-service `/research/deep`: the signed-in user's jobs, and the admin settings. */
 export const deepResearchRepository = {
+  /** What the privacy warning would show. The server looks locally; nothing leaves. */
+  async checkDisclosure(text: DeepResearchDisclosureText): Promise<DeepResearchDisclosureCheck> {
+    const { topic, questions, focus } = text;
+    const response = await apiClient.post<DeepResearchDisclosureCheck>(`${BASE}/disclosure-check`, {
+      topic,
+      questions,
+      ...(focus === null ? {} : { focus }),
+    });
+    return response.data;
+  },
+
+  /** A recording read as text: billed to the caller, scanned first, nothing stored (ADR-216). */
+  async transcribe(file: File): Promise<DeepResearchTranscript> {
+    const response = await apiClient.post<DeepResearchTranscript>('/files/transcribe-text', {
+      fileName: file.name,
+      contentBase64: await readFileAsBase64(file),
+      mimeType: file.type,
+    });
+    return response.data;
+  },
+
   async eligibility(): Promise<DeepResearchEligibility> {
     const response = await apiClient.get<DeepResearchEligibility>(`${BASE}/eligibility`);
     return response.data;

@@ -5048,6 +5048,11 @@
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/research/deep/disclosure-check",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/research/deep/eligibility",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
@@ -15389,6 +15394,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchDisclosureConsent"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchGovernanceConfig"
           },
           {
@@ -16029,7 +16039,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1638
+        "testFiles": 1639
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16069,7 +16079,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 389
+        "testFiles": 391
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17164,7 +17174,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1321,
+    "endpointCount": 1322,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 231,
@@ -17176,7 +17186,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5863,
+    "totalTestFiles": 5866,
     "workspaceCount": 36
   }
 }
