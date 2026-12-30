@@ -11910,7 +11910,7 @@
           "file": "rules/75-a-new-service-is-not-done-until-it-runs-in-production.md"
         },
         {
-          "bytes": 13749,
+          "bytes": 14075,
           "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
         },
         {
@@ -12180,7 +12180,7 @@
           "file": "skills/connect-a-platform-in-chat.md"
         },
         {
-          "bytes": 13216,
+          "bytes": 13696,
           "file": "skills/convert-a-constant-to-a-setting.md"
         },
         {
@@ -15849,7 +15849,7 @@
       },
       "@claw/shared-settings": {
         "runner": "vitest",
-        "testFiles": 7
+        "testFiles": 8
       },
       "@claw/shared-settings-nest": {
         "runner": "vitest",
@@ -15857,7 +15857,7 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 18
+        "testFiles": 19
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
@@ -15873,7 +15873,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 400
+        "testFiles": 405
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -17048,7 +17048,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5746,
+    "totalTestFiles": 5753,
     "workspaceCount": 36
   }
 }

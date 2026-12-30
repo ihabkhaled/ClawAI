@@ -1636,10 +1636,38 @@ the `settings.changed` audit line and the key history) and `ClawSettingsReplicas
 No auth Grafana dashboard exists, so no panel was added.
 
 **Audit.** Every change and reset writes the history row in the same transaction, then the structured audit line `settings.changed` (actor id,
-key, change, version, reason, old and new value of a number; never the value of a secret-like key). The line is best effort; the history row is the
-record.
+key, change, version, reason, old and new value of a number; never the value of a secret-like or confidential key, nor a confidential key's
+reason). The line is best effort; the history row is the record.
 
 **Rollback.** `DELETE` a key to return it to its default. An older image ignores both tables and reads the constants it still has.
+
+**Keys of the next Deep research price rule (2026-12-30, no route reads them yet).**
+
+| Key                                         | Default    | Bounds                   | Danger    | Fail mode |
+| ------------------------------------------- | ---------- | ------------------------ | --------- | --------- |
+| `auth.deepResearchWalletPolicyEnabled`      | off        | on or off                | dangerous | refuse    |
+| `auth.deepResearchGrossMarginBps`           | 0, not set | 0 to 9,999, confidential | dangerous | refuse    |
+| `auth.deepResearchOptionRefundThresholdBps` | 3,000      | 0 to 10,000, whole %     | dangerous | refuse    |
+| `auth.deepResearchOptionFullPriceBps`       | 5,000      | 0 to 10,000, whole %     | dangerous | refuse    |
+| `auth.deepResearchSuccessCoverageBps`       | 3,000      | 0 to 10,000, whole %     | dangerous | refuse    |
+
+- `auth.deepResearchUserDailyChargeCapMicroUsd` (50,000,000 micro-USD, 0 to 1,000,000,000; dangerous, refuse) limits what one
+  user is charged in a day; 0 refuses every paid start. `auth.deepResearchMaxExtensionsPerJob` (5, 0 to 50; caution, fails to
+  its default) limits the top-ups of one job. `readDeepResearchLimits` reads both; a null daily limit means refuse. The day's
+  total and the top-up flow are not built yet.
+- `auth.deepResearchPricePhase` (`TRIAL` default, or `FINAL`; caution, fails to its default) says whether the new rule's prices
+  are announced as a trial. It does not drive any notice yet.
+- The good-result line cannot sit above the full-price line: the registry relation refuses a save that crosses them. The limit
+  range of a job stays `auth.deepResearchBudgetMinMicroUsd` and `auth.deepResearchBudgetMaxMicroUsd`.
+- `readDeepResearchPriceRule` (`deep-research-allowance/utilities/`) reads the settings through `toDeepResearchPriceTerms` and
+  adds the success line. null means a new paid job must be refused: the margin is not set, or the table has never been read.
+- `DEEP_RESEARCH_ELIGIBILITY_REASON_BY_REFUSAL` gives each start refusal its shared wire word.
+
+**Confidential values ([ADR-343](../13-adr/adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md)).** A key with
+`confidential: true` answers a viewer without `ADMIN_SETTINGS_MANAGE` with no value and `redacted: true`, in the list and in the
+history (the written reason goes too). Its audit line has neither value nor reason. Only auth-service honours the flag, and
+`tools/__tests__/confidential-settings.test.mjs` refuses it elsewhere. Never set the margin from a migration, seed or script, and
+not while a rollback could reach an image that does not know the key: that image lists the row as an orphan, with its value.
 
 ### Money-adjacent constants that stay constants (ADR-299)
 
@@ -1754,6 +1782,45 @@ Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemS
 ## Deep research bought budget (ADR-311, 2026-12-18)
 
 The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it. `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+
+## Deep research second price policy (2026-12-30, not in use)
+
+Pure functions in `modules/deep-research-allowance/utilities/`, tested and not called by any route, setting or row. The policy of
+ADR-311 above still decides, charges and settles every job. All money is BigInt micro-USD.
+
+**Price** (`deep-research-price-policy.utility.ts`)
+
+- `toDeepResearchPriceTerms` checks the three terms (margin, good-result line, full-price line, in basis points). Anything missing,
+  fractional or out of range answers null, and null means no paid job. A margin of 0 is "not set", never "sell at cost".
+- The margin is a share of the price, so it is not the markup of ADR-311: `cap = floor(price * (10000 - m) / 10000)` and
+  `charge = min(ceiling, ceil(cost * 10000 / (10000 - m)))`.
+- `priceDeepResearchJob` prices a whole job from its lines: one base line, and one line for each option the user added.
+
+| End of the job         | Base line     | Option at or below the full-price line | Option above it |
+| ---------------------- | ------------- | -------------------------------------- | --------------- |
+| Delivered              | its used work | its used work                          | its full price  |
+| Cancelled by the owner | its used work | its used work                          | its used work   |
+| Our fault              | nothing       | nothing                                | nothing         |
+
+- The line is compared in whole numbers before rounding: `cost * 10000 * 10000 > price * line * (10000 - m)`. Exactly on the line
+  still pays only the used work. The good-result line changes a word on the screen, never an amount.
+- The job is rounded once. Options show their part rounded down and the base line carries the leftover micro-dollars.
+- A line that cost more than its own cap pays its price and no more. The rest is `overrunCostMicroUsd`: the platform carries it, and
+  a value above 0 means a cap was passed.
+- Null means the numbers do not add up (no base line, a repeated key, a cost on a line that never ran, prices above the budget):
+  move no money.
+
+**Start** (`deep-research-start-policy.utility.ts`), three questions asked in this order:
+
+1. `startEligibility`: account active, email verified, a plan that is neither the default nor a trial, and the plan's own start
+   switch. A switch nobody has set refuses. The monthly included count and the credit are not asked.
+2. `paymentModeOf`: an administrator is exempt; everyone else pays a confirmed budget inside the allowed range from credit. No
+   confirmed budget answers `BUDGET_NEEDED`, which is a question to the user.
+3. `safetyLimitRefusal`: the user's daily limit, then credit that covers the whole budget. It only reads; the charge itself
+   decides a race between two starts. Active-job, platform and vendor limits stay in research-service.
+
+Tests: `deep-research-price-policy.spec.ts` (10,000 random amounts for each margin and 10,000 random jobs, checked without the
+formula) and `deep-research-start-policy.spec.ts`.
 
 ## Late settle, media margin and the media quote (2026-12-24)
 

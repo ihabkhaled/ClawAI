@@ -2,6 +2,7 @@ import {
   SettingAppliesAt,
   SettingDanger,
   SettingFailMode,
+  SettingRelationOperator,
   validateValue,
 } from '@claw/shared-settings';
 
@@ -41,6 +42,15 @@ describe('auth settings registry', () => {
     ['deepResearchBudgetMinMicroUsd', 1_000_000],
     ['deepResearchBudgetMaxMicroUsd', 20_000_000],
     ['deepResearchBudgetMarginBps', 1060],
+    // The new price rule: off, and its margin not set.
+    ['deepResearchWalletPolicyEnabled', false],
+    ['deepResearchGrossMarginBps', 0],
+    ['deepResearchOptionRefundThresholdBps', 3_000],
+    ['deepResearchOptionFullPriceBps', 5_000],
+    ['deepResearchSuccessCoverageBps', 3_000],
+    ['deepResearchPricePhase', 'TRIAL'],
+    ['deepResearchUserDailyChargeCapMicroUsd', 50_000_000],
+    ['deepResearchMaxExtensionsPerJob', 5],
     ['mediaMarginBps', 2000],
     ['deepResearchFreeMinAccountAgeHours', 24],
     ['deepResearchClaimStaleSeconds', 60],
@@ -72,7 +82,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(44);
+    expect(authSettingsRegistry.definitions).toHaveLength(52);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -105,6 +115,32 @@ describe('auth settings registry', () => {
     ]);
   });
 
+  it('fails the new price rule closed and keeps only its margin confidential', () => {
+    for (const definition of [
+      settings.deepResearchWalletPolicyEnabled,
+      settings.deepResearchGrossMarginBps,
+      settings.deepResearchOptionRefundThresholdBps,
+      settings.deepResearchOptionFullPriceBps,
+      settings.deepResearchSuccessCoverageBps,
+      settings.deepResearchUserDailyChargeCapMicroUsd,
+    ]) {
+      expect(definition.danger).toBe(SettingDanger.Dangerous);
+      expect(definition.failMode).toBe(SettingFailMode.Refuse);
+    }
+    const confidential = authSettingsRegistry.definitions.filter((item) => item.confidential);
+    expect(confidential.map((item) => item.key)).toEqual(['auth.deepResearchGrossMarginBps']);
+  });
+
+  it('keeps the lower option line at or below the full-price line', () => {
+    expect(authSettingsRegistry.relations).toEqual([
+      {
+        left: 'auth.deepResearchOptionRefundThresholdBps',
+        operator: SettingRelationOperator.LessOrEqual,
+        right: 'auth.deepResearchOptionFullPriceBps',
+      },
+    ]);
+  });
+
   it('states the bounds of the grace (0 to 5 minutes) and of the lifetime (1 hour to 30 days)', () => {
     expect([settings.refreshReuseGraceMs.min, settings.refreshReuseGraceMs.max]).toEqual([
       0, 300_000,
@@ -127,6 +163,16 @@ describe('auth settings registry', () => {
     ['freeTurnCeilingMicroUsd', 1_000_001],
     ['threadFreeRefundsPerDay', 21],
     ['threadFreeRefundsPerDay', -1],
+    ['deepResearchGrossMarginBps', 10_000],
+    ['deepResearchGrossMarginBps', -1],
+    ['deepResearchOptionFullPriceBps', 10_100],
+    ['deepResearchOptionRefundThresholdBps', 3_050],
+    ['deepResearchSuccessCoverageBps', 1],
+    ['deepResearchUserDailyChargeCapMicroUsd', -1],
+    ['deepResearchUserDailyChargeCapMicroUsd', 1_000_000_001],
+    ['deepResearchMaxExtensionsPerJob', -1],
+    ['deepResearchMaxExtensionsPerJob', 51],
+    ['deepResearchMaxExtensionsPerJob', 1.5],
   ] as const)('refuses %s = %i and never clamps it', (name, value) => {
     const result = validateValue(settings[name], value);
     expect(result.ok).toBe(false);

@@ -92,6 +92,16 @@ export {
   DeepResearchSourceType,
   DeepResearchStage,
 } from './deep-research.enum';
+export {
+  DeepResearchBudgetChoice,
+  DeepResearchEligibilityReason,
+  DeepResearchPauseReason,
+  DeepResearchPauseState,
+  DeepResearchPaymentMode,
+  DeepResearchPriceLineKey,
+  DeepResearchPricePhase,
+  DeepResearchPricePolicyVersion,
+} from './deep-research-pricing.enum';
 // === Highlight Studio ===
 export { HighlightActivityKind } from './highlight-activity-kind.enum';
 export { HighlightAgreement } from './highlight-agreement.enum';

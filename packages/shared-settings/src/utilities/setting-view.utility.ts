@@ -1,7 +1,11 @@
 import { SettingAppliesAt, SettingDanger } from '../enums/setting-definition.enum';
 import { SettingSource } from '../enums/setting-state.enum';
 import type { AnySettingDefinition, SettingValue } from '../types/setting-definition.types';
-import type { SettingView, SettingViewerCapabilities } from '../types/setting-contract.types';
+import type {
+  SettingHistoryEntry,
+  SettingView,
+  SettingViewerCapabilities,
+} from '../types/setting-contract.types';
 import type { StoredSettingRow } from '../types/setting-reader.types';
 import { serializeValue, toWireBound, toWireValue, validateValue } from './setting-value.utility';
 
@@ -15,6 +19,35 @@ export function canEditSetting(
   return definition.editPermission === undefined
     ? capabilities.canEdit
     : (capabilities.permissions ?? []).includes(definition.editPermission);
+}
+
+/** A confidential value is seen only by someone who may change it. */
+export function isHiddenFrom(
+  definition: { confidential?: boolean; editPermission?: string },
+  capabilities: SettingViewerCapabilities,
+): boolean {
+  return definition.confidential === true && !canEditSetting(definition, capabilities);
+}
+
+/**
+ * History as this viewer may read it. For a hidden value the old and new values go, and so does the written
+ * reason, which may name the number. Who changed it, when and at which version stay.
+ */
+export function redactHistory(
+  definition: { confidential?: boolean; editPermission?: string } | undefined,
+  entries: readonly SettingHistoryEntry[],
+  capabilities: SettingViewerCapabilities,
+): SettingHistoryEntry[] {
+  if (definition === undefined || !isHiddenFrom(definition, capabilities)) {
+    return [...entries];
+  }
+  return entries.map((entry) => ({
+    ...entry,
+    oldValue: null,
+    newValue: null,
+    reason: '',
+    redacted: true,
+  }));
 }
 
 function isoTimestamp(value: Date | string): string {
@@ -37,7 +70,9 @@ function effectiveValue(
 /**
  * Builds what the admin API returns for one defined key. A missing row shows the default at
  * version 0; a stored value that fails validation shows the default and says so
- * (`source: invalid_stored`) instead of showing, or clamping, the bad value.
+ * (`source: invalid_stored`) instead of showing, or clamping, the bad value. A confidential key shown to
+ * someone who may not change it carries no value and says `redacted`; `isDefault` and `source` are fixed,
+ * so they do not tell whether it was ever set.
  */
 export function toSettingView(
   definition: AnySettingDefinition,
@@ -49,7 +84,7 @@ export function toSettingView(
     source === SettingSource.Default ||
     (source === SettingSource.Stored &&
       serializeValue(value) === serializeValue(definition.default));
-  return {
+  const view: SettingView = {
     key: definition.key,
     type: definition.type,
     value: toWireValue(value),
@@ -72,6 +107,9 @@ export function toSettingView(
     orphan: false,
     ...(definition.modelRole === undefined ? {} : { modelRole: definition.modelRole }),
   };
+  return isHiddenFrom(definition, capabilities)
+    ? { ...view, value: '', isDefault: false, source: SettingSource.Stored, redacted: true }
+    : view;
 }
 
 /** A row with no definition behind it: shown so an admin can see it, never editable. */

@@ -20,11 +20,13 @@ export function RegistrySettingBadges({ setting, t }: RegistrySettingBadgesProps
           {t(REGISTRY_SETTING_DANGER_KEYS[setting.danger])}
         </Badge>
       )}
-      <Badge variant={setting.isDefault ? BadgeVariant.OUTLINE : BadgeVariant.DEFAULT}>
-        {setting.isDefault
-          ? t('registrySettings.badge.default')
-          : t('registrySettings.badge.custom')}
-      </Badge>
+      {setting.redacted === true ? null : (
+        <Badge variant={setting.isDefault ? BadgeVariant.OUTLINE : BadgeVariant.DEFAULT}>
+          {setting.isDefault
+            ? t('registrySettings.badge.default')
+            : t('registrySettings.badge.custom')}
+        </Badge>
+      )}
       {setting.appliesAt === RegistrySettingAppliesAt.NextRun ? (
         <Badge variant={BadgeVariant.OUTLINE}>
           {t(REGISTRY_SETTING_APPLIES_AT_KEYS[setting.appliesAt])}

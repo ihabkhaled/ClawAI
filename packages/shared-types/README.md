@@ -174,6 +174,8 @@ All additive.
 
 `DeepResearchBudgetTerms.marginBps` is optional too (2026-12-30): screens no longer read the fee percentage, so a later release can stop sending it.
 
+`deep-research-pricing` enums and types (2026-12-30) are the contracts of the coming price rule: policy version, eligibility reasons, quote lines, public and frozen terms, money view and pause states. Nothing sends them yet.
+
 ## Archive operations (ADR-312, 2026-12-22)
 
 `ArchiveOperation*` enums describe what chat asks file-service to do with an archive and why it refused.

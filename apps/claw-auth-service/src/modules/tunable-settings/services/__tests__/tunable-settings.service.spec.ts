@@ -16,6 +16,9 @@ import { TunableSettingsService } from '../tunable-settings.service';
 
 const PUSH_KEY = 'auth.pushMaxSubscriptionsPerUser';
 const GRACE_KEY = 'auth.refreshReuseGraceMs';
+const MARGIN_KEY = 'auth.deepResearchGrossMarginBps';
+const LINE_KEY = 'auth.deepResearchOptionRefundThresholdBps';
+const FULL_PRICE_KEY = 'auth.deepResearchOptionFullPriceBps';
 const MANAGER = 'admin-1';
 const VIEWER = 'admin-2';
 const OTHER_MANAGER = 'admin-3';
@@ -344,10 +347,67 @@ describe('TunableSettingsService', () => {
       await service.update(MANAGER, PUSH_KEY, { value: 12, reason: 'two', expectedVersion: 1 });
       await service.reset(MANAGER, PUSH_KEY, { reason: 'three' });
 
-      const all = await service.history(PUSH_KEY, 50);
+      const all = await service.history(MANAGER, PUSH_KEY, 50);
       expect(all.map((entry) => entry.reason)).toEqual(['three', 'two', 'one']);
-      expect(await service.history(PUSH_KEY, 2)).toHaveLength(2);
-      expect(await service.history(GRACE_KEY, 50)).toEqual([]);
+      expect(await service.history(MANAGER, PUSH_KEY, 2)).toHaveLength(2);
+      expect(await service.history(MANAGER, GRACE_KEY, 50)).toEqual([]);
+    });
+  });
+
+  describe('a confidential key', () => {
+    async function withMargin() {
+      const built = build();
+      await built.service.update(MANAGER, MARGIN_KEY, {
+        value: 2500,
+        reason: 'set it to 2500',
+        expectedVersion: 0,
+      });
+      return built;
+    }
+
+    it('shows its value and history to someone who may change it', async () => {
+      const { service } = await withMargin();
+
+      const items = (await service.list(MANAGER)).items;
+      expect(items.find((item) => item.key === MARGIN_KEY)).toMatchObject({ value: 2500 });
+      expect(await service.history(MANAGER, MARGIN_KEY, 50)).toMatchObject([
+        { newValue: '2500', reason: 'set it to 2500' },
+      ]);
+    });
+
+    it('has no value in the list or the history for a viewer', async () => {
+      const { service } = await withMargin();
+
+      const items = (await service.list(VIEWER)).items;
+      const shown = items.find((item) => item.key === MARGIN_KEY);
+      expect(shown).toMatchObject({ value: '', isDefault: false, redacted: true, version: 1 });
+
+      const history = await service.history(VIEWER, MARGIN_KEY, 50);
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({
+        oldValue: null,
+        newValue: null,
+        reason: '',
+        redacted: true,
+      });
+      expect(JSON.stringify([shown, history])).not.toContain('2500');
+    });
+  });
+
+  describe('the option lines', () => {
+    it.each([
+      [LINE_KEY, 5100, 'a lower line above the full-price line'],
+      [FULL_PRICE_KEY, 2900, 'a full-price line below the lower line'],
+      [FULL_PRICE_KEY, 4050, 'a part of a percent'],
+    ])('refuses %s = %i: %s', async (key, value) => {
+      const { service, repository } = build();
+
+      const refusal = await refusalOf(
+        service.update(MANAGER, key, { value, reason: 'try', expectedVersion: 0 }),
+      );
+
+      expect(refusal.status).toBe(400);
+      expect(await repository.find(key)).toBeNull();
     });
   });
 });

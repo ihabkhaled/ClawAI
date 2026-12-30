@@ -10,6 +10,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 
 | Record                                                                                                                                  | Verdict |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| [2026-12-30-confidential-settings-and-price-keys](2026-12-30-confidential-settings-and-price-keys.md)                                   | PARTIAL |
 | [2026-10-03-chat-surface-parity](2026-10-03-chat-surface-parity.md)                                                                     | PARTIAL |
 | [2026-10-04-provider-management-fixes](2026-10-04-provider-management-fixes.md)                                                         | PARTIAL |
 | [2026-10-04-virtualised-model-picker](2026-10-04-virtualised-model-picker.md)                                                           | PARTIAL |
@@ -742,6 +743,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-compare-stuck-processing](2026-12-30-compare-stuck-processing.md)                                                           | PARTIAL |
 | [2026-12-30-deep-research-source-access](2026-12-30-deep-research-source-access.md)                                                     | PARTIAL |
 | [2026-12-30-deep-search-double-booking](2026-12-30-deep-search-double-booking.md)                                                       | PARTIAL |
+| [2026-12-30-deep-research-second-price-policy](2026-12-30-deep-research-second-price-policy.md)                                         | PARTIAL |
 | [2026-12-30-docs-audit-27-to-30-december](2026-12-30-docs-audit-27-to-30-december.md)                                                   | PARTIAL |
 | [2026-12-30-first-price-access-class](2026-12-30-first-price-access-class.md)                                                           | PARTIAL |
 | [2026-12-30-ollama-january-retirements](2026-12-30-ollama-january-retirements.md)                                                       | PARTIAL |

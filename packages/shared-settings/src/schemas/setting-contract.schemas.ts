@@ -41,6 +41,7 @@ export const settingViewSchema: z.ZodType<SettingView> = z.strictObject({
   canEdit: z.boolean(),
   orphan: z.boolean(),
   modelRole: z.string().optional(),
+  redacted: z.boolean().optional(),
 });
 
 export const settingListResponseSchema: z.ZodType<SettingListResponse> = z.strictObject({
@@ -87,6 +88,7 @@ export const settingHistoryEntrySchema: z.ZodType<SettingHistoryEntry> = z.stric
   reason: z.string(),
   actor: z.string(),
   createdAt: z.string(),
+  redacted: z.boolean().optional(),
 });
 
 export const settingErrorBodySchema: z.ZodType<SettingErrorBody> = z.strictObject({

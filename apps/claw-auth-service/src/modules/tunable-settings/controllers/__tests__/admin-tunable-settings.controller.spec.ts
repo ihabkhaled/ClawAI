@@ -97,7 +97,7 @@ describe('AdminTunableSettingsController delegation', () => {
 
   it('passes the history limit through', async () => {
     const { controller, settings } = build();
-    await controller.history({ key: 'auth.k' }, { limit: 25 });
-    expect(settings.history).toHaveBeenCalledWith('auth.k', 25);
+    await controller.history({ key: 'auth.k' }, { limit: 25 }, { id: 'admin-1' } as never);
+    expect(settings.history).toHaveBeenCalledWith('admin-1', 'auth.k', 25);
   });
 });

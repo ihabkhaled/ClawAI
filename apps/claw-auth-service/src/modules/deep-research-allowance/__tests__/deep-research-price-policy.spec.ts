@@ -1,0 +1,334 @@
+// The second price policy as pure functions. Neutral terms only: the margin in force is an admin setting.
+import {
+  DeepResearchJobEnd as End,
+  DeepResearchPriceLineKind as Kind,
+  DeepResearchLineOutcome as Outcome,
+} from '../enums/deep-research-price-policy.enum';
+import {
+  type DeepResearchJobPrice,
+  type DeepResearchPriceLine,
+  type DeepResearchPriceTerms,
+} from '../types/deep-research-price-policy.types';
+import {
+  chargeForCost,
+  maxCostForPrice,
+  priceDeepResearchJob,
+  toDeepResearchPriceTerms,
+} from '../utilities/deep-research-price-policy.utility';
+
+const WHOLE = 10_000n;
+const MARGINS = [1, 2500, 3333, 9999];
+const DOLLAR = 1_000_000n;
+
+function termsOf(margin = 2500, full = 5000, good = Math.min(3000, full)): DeepResearchPriceTerms {
+  const terms = toDeepResearchPriceTerms({
+    grossMarginBps: margin,
+    optionFullPriceBps: full,
+    optionGoodResultBps: good,
+  });
+  if (terms === null) throw new Error('the test terms must be valid');
+  return terms;
+}
+
+/** Repeatable pseudo-random whole numbers, so a failure can be run again. */
+function seeded(seed: number): (max: number) => bigint {
+  let state = seed;
+  return (max) => {
+    state = (state * 48_271) % 2_147_483_647;
+    return BigInt(state % (max + 1));
+  };
+}
+
+function line(
+  key: string,
+  priceMicroUsd: bigint,
+  usedCostMicroUsd: bigint,
+  ran = true,
+): DeepResearchPriceLine {
+  return {
+    key,
+    kind: key === 'BASE' ? Kind.BASE : Kind.OPTION,
+    priceMicroUsd,
+    usedCostMicroUsd,
+    ran,
+  };
+}
+
+function priceOf(
+  lines: DeepResearchPriceLine[],
+  terms = termsOf(),
+  end = End.DELIVERED,
+  budgetMicroUsd = lines.reduce((sum, item) => sum + item.priceMicroUsd, 0n),
+): DeepResearchJobPrice {
+  const price = priceDeepResearchJob({ budgetMicroUsd, terms, end, lines });
+  if (price === null) throw new Error('the test lines must add up');
+  return price;
+}
+
+/** One $1.00 option beside an unused base. `used` is the customer price of its work at the 2500 margin. */
+function optionUsing(used: bigint, full: number, end = End.DELIVERED): DeepResearchJobPrice {
+  return priceOf(
+    [line('BASE', DOLLAR, 0n), line('VIDEO', DOLLAR, (used * 3n) / 4n)],
+    termsOf(2500, full),
+    end,
+  );
+}
+
+describe('terms (DR-104)', () => {
+  it.each([0, -1, 10_000, 2500.5, Number.NaN, Infinity, undefined, null, '2500'])(
+    'refuses the margin %s',
+    (grossMarginBps) => {
+      expect(
+        toDeepResearchPriceTerms({
+          grossMarginBps,
+          optionFullPriceBps: 5000,
+          optionGoodResultBps: 3000,
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it.each([
+    [-1, 0],
+    [10_001, 0],
+    [undefined, 0],
+    [5000, undefined],
+    [5000, -1],
+    [5000, 30.5],
+    [3000, 3001],
+  ])('refuses a full-price line of %s with a good-result line of %s', (full, good) => {
+    expect(
+      toDeepResearchPriceTerms({
+        grossMarginBps: 2500,
+        optionFullPriceBps: full,
+        optionGoodResultBps: good,
+      }),
+    ).toBeNull();
+  });
+
+  it('accepts the ends of every range', () => {
+    expect(termsOf(1, 0, 0)).toEqual({
+      grossMarginBps: 1,
+      optionFullPriceBps: 0,
+      optionGoodResultBps: 0,
+    });
+    expect(termsOf(9999, 10_000, 10_000).optionFullPriceBps).toBe(10_000);
+  });
+});
+
+describe('cap and charge (DR-103)', () => {
+  // The oracle never divides: it checks that each answer is the only whole number its definition allows.
+  it.each(MARGINS)('are exact for 10,000 random amounts at margin %s', (margin) => {
+    const terms = termsOf(margin);
+    const share = WHOLE - BigInt(margin);
+    const random = seeded(margin + 7);
+    const wrong: string[] = [];
+    for (let i = 0; i < 10_000; i += 1) {
+      const budget = random(100_000_000) + 1n;
+      const cost = random(120_000_000);
+      const cap = maxCostForPrice(budget, terms);
+      const charge = chargeForCost(cost, budget, terms);
+      const capExact = cap * WHOLE <= budget * share && (cap + 1n) * WHOLE > budget * share;
+      const chargeExact =
+        charge === budget
+          ? cost * WHOLE > (budget - 1n) * share
+          : charge * share >= cost * WHOLE && (charge - 1n) * share < cost * WHOLE;
+      const fits = charge <= budget && chargeForCost(cap, budget, terms) <= budget;
+      if (!capExact || !chargeExact || !fits) wrong.push(`${budget}/${cost}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('charges nothing for no work', () => {
+    expect(chargeForCost(0n, DOLLAR, termsOf())).toBe(0n);
+  });
+});
+
+describe('one option, job delivered', () => {
+  it.each([
+    [0n, 0n, 0n],
+    [100_000n, 100_000n, 100_000n],
+    [300_000n, 300_000n, 300_000n],
+    [310_000n, 310_000n, DOLLAR],
+    [450_000n, 450_000n, DOLLAR],
+    [500_000n, 500_000n, DOLLAR],
+    [510_000n, DOLLAR, DOLLAR],
+  ])('used %s pays %s with the line at 5000 and %s at 3000', (used, at5000, at3000) => {
+    expect(optionUsing(used, 5000).chargedMicroUsd).toBe(at5000);
+    expect(optionUsing(used, 3000).chargedMicroUsd).toBe(at3000);
+  });
+
+  it.each(MARGINS)('pays part at exactly the line and all one micro above, margin %s', (margin) => {
+    // The price is chosen so that half of it is a whole cost, whatever the margin.
+    const price = 20_000n;
+    const onTheLine = WHOLE - BigInt(margin);
+    const outcome = (cost: bigint): Outcome | undefined =>
+      priceOf([line('BASE', DOLLAR, 0n), line('VIDEO', price, cost)], termsOf(margin)).lines[1]
+        ?.outcome;
+
+    expect(outcome(onTheLine - 1n)).toBe(Outcome.PART_USED);
+    expect(outcome(onTheLine)).toBe(Outcome.PART_USED);
+    expect(outcome(onTheLine + 1n)).toBe(Outcome.FULL_PRICE);
+  });
+
+  it('decides the line before rounding', () => {
+    // Half of 1,000,001 is not whole. The work prices at 500,001 rounded up, and is under the line unrounded.
+    const terms = termsOf(3333);
+    const under = priceOf([line('BASE', DOLLAR, 0n), line('VIDEO', 1_000_001n, 333_350n)], terms);
+    const over = priceOf([line('BASE', DOLLAR, 0n), line('VIDEO', 1_000_001n, 333_351n)], terms);
+
+    expect(under.lines[1]?.outcome).toBe(Outcome.PART_USED);
+    expect(over.lines[1]?.outcome).toBe(Outcome.FULL_PRICE);
+  });
+
+  it('returns the whole price of an option that never ran, and of one answered from cache', () => {
+    const never = priceOf([line('BASE', DOLLAR, 0n), line('VIDEO', DOLLAR, 0n, false)]);
+    const cached = priceOf([line('BASE', DOLLAR, 0n), line('VIDEO', DOLLAR, 0n)], termsOf(2500, 0));
+
+    expect(never).toMatchObject({ chargedMicroUsd: 0n, refundMicroUsd: 2n * DOLLAR });
+    expect(never.lines[1]).toMatchObject({ outcome: Outcome.NOT_RUN, goodResult: false });
+    expect(cached.chargedMicroUsd).toBe(0n);
+    expect(cached.lines[1]?.outcome).toBe(Outcome.PART_USED);
+  });
+
+  it('takes any use in full with the line at 0, and only a fully used option at 10000', () => {
+    expect(optionUsing(4n, 0).chargedMicroUsd).toBe(DOLLAR);
+    expect(optionUsing(990_000n, 10_000).chargedMicroUsd).toBe(990_000n);
+    expect(optionUsing(DOLLAR, 10_000).chargedMicroUsd).toBe(DOLLAR);
+  });
+
+  it('names a good result from its line on, without changing the amount', () => {
+    const good = (used: bigint): boolean | undefined =>
+      optionUsing(used, 5000).lines[1]?.goodResult;
+
+    expect([good(299_996n), good(300_000n), good(400_000n)]).toEqual([false, true, true]);
+    expect(optionUsing(400_000n, 5000).lines[0]?.goodResult).toBe(false);
+  });
+});
+
+describe('a whole job', () => {
+  // At these costs the base used 2.2 of its 3 dollars, the video a tenth of its price and the languages over half.
+  const lines = [
+    line('BASE', 3n * DOLLAR, 1_650_000n),
+    line('VIDEO', DOLLAR, 75_000n),
+    line('LANGUAGES', DOLLAR, 450_000n),
+  ];
+
+  it('delivered: the option past the line pays its price, the base never does', () => {
+    const price = priceOf(lines);
+
+    expect(price).toMatchObject({
+      chargedMicroUsd: 3_300_000n,
+      refundMicroUsd: 1_700_000n,
+      overrunCostMicroUsd: 0n,
+    });
+    expect(price.lines.map((item) => item.chargedMicroUsd)).toEqual([2_200_000n, 100_000n, DOLLAR]);
+  });
+
+  it.each([0, 3000, 5000, 10_000])('cancelled: exactly the used work, line at %s', (full) => {
+    const price = priceOf(lines, termsOf(2500, full), End.CANCELLED_BY_OWNER);
+
+    expect(price).toMatchObject({ chargedMicroUsd: 2_900_000n, refundMicroUsd: 2_100_000n });
+  });
+
+  it.each([1n, 45n, 60n, 99n])(
+    'cancelled with %s percent of an option used: pays that part',
+    (n) => {
+      const used = n * 10_000n;
+
+      expect(optionUsing(used, 3000, End.CANCELLED_BY_OWNER).chargedMicroUsd).toBe(used);
+    },
+  );
+
+  it('our fault: everything returns', () => {
+    const price = priceOf(lines, termsOf(), End.OUR_FAULT);
+
+    expect(price).toMatchObject({ chargedMicroUsd: 0n, refundMicroUsd: 5n * DOLLAR });
+    expect(price.lines.every((item) => item.outcome === Outcome.RETURNED)).toBe(true);
+  });
+
+  it('returns the part of the budget no line was given', () => {
+    expect(priceOf(lines, termsOf(), End.DELIVERED, 7n * DOLLAR).refundMicroUsd).toBe(3_700_000n);
+  });
+
+  it.each([End.DELIVERED, End.CANCELLED_BY_OWNER])(
+    'a line past its own cap pays its price and no other line pays for it (%s)',
+    (end) => {
+      const price = priceOf(
+        [line('BASE', DOLLAR, 900_000n), line('VIDEO', DOLLAR, 75_000n)],
+        termsOf(),
+        end,
+      );
+
+      expect(price).toMatchObject({ chargedMicroUsd: 1_100_000n, overrunCostMicroUsd: 150_000n });
+    },
+  );
+
+  it('rounds once: the leftover sits on the base line', () => {
+    const price = priceOf([
+      line('BASE', DOLLAR, 1n),
+      line('VIDEO', DOLLAR, 1n),
+      line('LANGUAGES', DOLLAR, 1n),
+    ]);
+
+    // Three times 1.33 is 4. Rounding each line up would have charged 6.
+    expect(price.chargedMicroUsd).toBe(4n);
+    expect(price.lines.map((item) => item.chargedMicroUsd)).toEqual([2n, 1n, 1n]);
+  });
+
+  it('agrees with a separate check on 10,000 random jobs', () => {
+    const random = seeded(99);
+    const wrong: number[] = [];
+    for (let i = 0; i < 10_000; i += 1) {
+      const margin = MARGINS[i % MARGINS.length] ?? 2500;
+      const full = Number(random(100)) * 100;
+      const share = WHOLE - BigInt(margin);
+      const end = i % 3 === 0 ? End.CANCELLED_BY_OWNER : End.DELIVERED;
+      const jobLines = ['BASE', 'VIDEO', 'LANGUAGES'].map((key) => {
+        const price = random(5_000_000) + 1n;
+        return line(key, price, random(Number((price * share) / WHOLE)));
+      });
+      const budget = jobLines.reduce((sum, item) => sum + item.priceMicroUsd, 0n);
+      const price = priceOf(jobLines, termsOf(margin, full, 0), end);
+      let whole = 0n;
+      let costs = 0n;
+      for (const item of jobLines) {
+        const over =
+          end === End.DELIVERED &&
+          item.key !== 'BASE' &&
+          item.usedCostMicroUsd * WHOLE * WHOLE > item.priceMicroUsd * BigInt(full) * share;
+        if (over) whole += item.priceMicroUsd;
+        else costs += item.usedCostMicroUsd;
+      }
+      const work = price.chargedMicroUsd - whole;
+      const exact = work * share >= costs * WHOLE && (work - 1n) * share < costs * WHOLE;
+      const shown = price.lines.reduce((sum, item) => sum + item.chargedMicroUsd, 0n);
+      const adds =
+        price.chargedMicroUsd + price.refundMicroUsd === budget &&
+        price.refundMicroUsd >= 0n &&
+        shown === price.chargedMicroUsd &&
+        price.lines.every((item) => item.chargedMicroUsd >= 0n);
+      if (!exact || !adds) wrong.push(i);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    ['no base line', [line('VIDEO', DOLLAR, 0n)]],
+    ['two base lines', [line('BASE', 1n, 0n), line('BASE', 1n, 0n)]],
+    ['a repeated option', [line('BASE', 1n, 0n), line('VIDEO', 1n, 0n), line('VIDEO', 1n, 0n)]],
+    ['a negative cost', [line('BASE', DOLLAR, -1n)]],
+    ['a line with no price', [line('BASE', 0n, 0n)]],
+    ['a cost on a line that never ran', [line('BASE', DOLLAR, 1n, false)]],
+    ['prices above the budget', [line('BASE', 3n * DOLLAR, 0n)]],
+  ])('settles nothing for %s', (_name, broken) => {
+    expect(
+      priceDeepResearchJob({
+        budgetMicroUsd: 2n * DOLLAR,
+        terms: termsOf(),
+        end: End.DELIVERED,
+        lines: broken,
+      }),
+    ).toBeNull();
+  });
+});

@@ -1106,6 +1106,9 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
   overwrite what an admin set. It soft-fails; the reader then serves the registry defaults.
 - **Every change writes a history row (`tunable_setting_history`, append-only) and the audit line `settings.changed`**, ids and keys,
   never the value of a secret-like key. A secret is never a setting.
+- **`confidential: true` (ADR-343)** hides a value and its history from a viewer who may not change it and keeps it out of the audit
+  line. Today only `auth.deepResearchGrossMarginBps`; never write its value in a migration, seed, script, log or test fixture name.
+  A new route that returns stored values must call `redactHistory` or `toSettingView`.
 - A change is live on the replica that took it at once and on the others within the cache TTL (60 s, plus or minus 20 %).
 - **The registry is observable** (ADR-295 addendum): `TunableSettingsMetricsExporter` adds `claw_auth_settings_*` series to the auth scrape
   (invalid, load failures, staleness, changes by `key` and `danger`, loaded version fingerprint) and `infra/prometheus/rules/settings.rules.yml`
@@ -1169,6 +1172,10 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 2. **A budget is an admit with `budgetMicroUsd`.** Range-checked first (`BUDGET_OUT_OF_RANGE`), never takes an included slot, charged at start through the same reserve+finalize call, stored with the margin in force on `deep_research_admissions`. Settle CONSUME carries `spentMicroUsd`; `refundUnused` (own P2002 retry, not `refund`) gives back `budget - keep` once through `CreditJobRefundService`, whose `keepMicroUsd` takes the kept part from the grant bucket first. RELEASE refunds all.
 3. **Three settings:** `auth.deepResearchBudgetMinMicroUsd`, `...MaxMicroUsd`, `...MarginBps` (default 1060). They are the only places these numbers live; `auth.settings.spec.ts` counts them.
 4. **Never compute the cap or the keep outside `deep-research-decision.utility.ts`** (`budgetSpendCap`, `budgetKeep`): one formula for the hold, the cap and the refund.
+5. **The second price policy is built but nothing calls it.** `deep-research-price-policy.utility.ts` owns its cap, charge and
+   per-line rule; `deep-research-start-policy.utility.ts` asks who may start, how it is paid and which money limit stops it. Never
+   mix the two policies on one job, never read the monthly included count to decide who may start under the second one, and
+   settle nothing when `priceDeepResearchJob` answers null. Rules: [service guide](../../docs/04-backend/service-guide-auth.md#deep-research-second-price-policy-2026-12-30-not-in-use).
 
 ## Email footer carries the copyright (ADR-316)
 

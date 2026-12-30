@@ -1,0 +1,139 @@
+/**
+ * Shapes of the Deep research price rule where a job is paid from credit up to an accepted limit.
+ * Contract only: nothing sends them yet. Amounts are whole micro-USD at the price the customer pays. No
+ * shape here carries the service margin or what a vendor charged; only auth-service holds those and it
+ * computes every amount.
+ */
+import type {
+  DeepResearchEligibilityReason,
+  DeepResearchPauseReason,
+  DeepResearchPauseState,
+  DeepResearchPaymentMode,
+  DeepResearchPriceLineKey,
+  DeepResearchPricePhase,
+  DeepResearchPricePolicyVersion,
+} from '../enums/deep-research-pricing.enum';
+
+/** One priced part of a quote. The lines of a quote never add up to more than the accepted limit. */
+export type DeepResearchQuoteLine = {
+  key: DeepResearchPriceLineKey;
+  priceMicroUsd: number;
+  /** Units of work (languages, videos, passes) this line plans. */
+  plannedUnits: number;
+};
+
+/** What a person reads before paying. Safe for a public page. */
+export type DeepResearchPublicTerms = {
+  /** From this share of an option's price used, the option counts as a good result. Basis points. */
+  optionRefundThresholdBps: number;
+  /** Above this share of an option's price used, its full price is charged. Basis points. */
+  optionFullPriceBps: number;
+  pricePhase: DeepResearchPricePhase;
+  /** Changes when the text, either share or the phase changes. */
+  version: string;
+  /** ISO 8601. */
+  inForceSince: string;
+};
+
+/** The limits a person may accept for one job. */
+export type DeepResearchLimitRange = {
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  suggestedMicroUsd: number;
+};
+
+export type DeepResearchEligibility = {
+  canStart: boolean;
+  reason: DeepResearchEligibilityReason | null;
+  /** Null when `canStart` is false. */
+  paymentMode: DeepResearchPaymentMode | null;
+  creditAvailableMicroUsd: number;
+};
+
+/** What is offered before the person accepts a limit. */
+export type DeepResearchQuote = {
+  quoteId: string;
+  revision: number;
+  policyVersion: DeepResearchPricePolicyVersion;
+  lines: DeepResearchQuoteLine[];
+  estimateMinMicroUsd: number;
+  estimateMaxMicroUsd: number;
+  limit: DeepResearchLimitRange;
+  creditAvailableMicroUsd: number;
+  /** Days the report is kept; 0 = no automatic expiry. */
+  retentionDays: number;
+  terms: DeepResearchPublicTerms;
+};
+
+/**
+ * What one job was accepted under, copied at the start and never read again from settings. It passes between
+ * services only: `maxCostMicroUsd` must not reach a customer answer.
+ */
+export type DeepResearchFrozenTerms = {
+  /** A plain number: a reader may meet a version it does not implement, and must then leave the job alone. */
+  policyVersion: number;
+  acceptedLimitMicroUsd: number;
+  secondLimitMicroUsd: number | null;
+  /** The most the job may spend on searching, reading and writing. */
+  maxCostMicroUsd: number;
+  /** Set aside inside `maxCostMicroUsd` for writing the report, before the first search. */
+  reportReserveMicroUsd: number;
+  priceTableSnapshotId: string;
+  lines: DeepResearchQuoteLine[];
+  optionRefundThresholdBps: number;
+  optionFullPriceBps: number;
+  successCoverageBps: number;
+  termsVersion: string;
+  /** Null = the older global rule; 0 = no automatic expiry. */
+  retentionDays: number | null;
+};
+
+/** One line while a job runs or after it ends. */
+export type DeepResearchMoneyLine = {
+  key: DeepResearchPriceLineKey;
+  priceMicroUsd: number;
+  /** The price of the work used so far. */
+  usedMicroUsd: number;
+  plannedUnits: number;
+  doneUnits: number;
+  /** True once the line is past the full-price share: the whole price is charged when the report is done. */
+  chargedInFull: boolean;
+};
+
+/** The end of a job's money. The two amounts add up to what was accepted, top-ups included. */
+export type DeepResearchMoneyOutcome = {
+  chargedMicroUsd: number;
+  returnedMicroUsd: number;
+};
+
+/** What the owner of a job sees about its money. */
+export type DeepResearchMoneyView = {
+  limitMicroUsd: number;
+  usedMicroUsd: number;
+  /** Set aside for work that is in flight or for writing the report. */
+  heldMicroUsd: number;
+  leftMicroUsd: number;
+  lines: DeepResearchMoneyLine[];
+  /** Null until the job is settled. */
+  final: DeepResearchMoneyOutcome | null;
+};
+
+export type DeepResearchTopUpRange = {
+  minMicroUsd: number;
+  maxMicroUsd: number;
+};
+
+/** A paused job as its owner sees it. */
+export type DeepResearchPause = {
+  state: DeepResearchPauseState;
+  reason: DeepResearchPauseReason;
+  pauseId: string;
+  /** Goes up on every change, so an answer to an older pause is refused. */
+  revision: number;
+  /** ISO 8601. */
+  pausedAt: string;
+  /** ISO 8601: after it the job finishes with what it has. Null when the pause has no deadline. */
+  deadlineAt: string | null;
+  /** Null unless the reason is `BUDGET_REACHED`. */
+  topUp: DeepResearchTopUpRange | null;
+};

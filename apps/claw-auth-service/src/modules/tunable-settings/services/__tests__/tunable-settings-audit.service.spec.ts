@@ -58,6 +58,29 @@ describe('TunableSettingsAuditService', () => {
     expect(line).not.toContain('newValue');
   });
 
+  it('writes neither the value nor the reason of a confidential key', async () => {
+    const { service, publish } = build();
+
+    service.recordChange({
+      actorUserId: 'admin-1',
+      key: 'auth.deepResearchGrossMarginBps',
+      action: SettingChangeAction.Update,
+      version: 2,
+      reason: 'reason-must-not-leak',
+      oldValue: 'old-value-must-not-leak',
+      newValue: 'new-value-must-not-leak',
+    });
+    await Promise.resolve();
+
+    const line = JSON.stringify(lastPayload(publish));
+    expect(line).toContain('auth.deepResearchGrossMarginBps');
+    expect(line).toContain('admin-1');
+    expect(line).not.toContain('must-not-leak');
+    expect(line).not.toContain('oldValue');
+    expect(line).not.toContain('newValue');
+    expect(line).not.toContain('reason');
+  });
+
   it('never throws when the broker is down', () => {
     const publish = vi.fn().mockRejectedValue(new Error('broker down'));
     const service = new TunableSettingsAuditService({ publish } as never);

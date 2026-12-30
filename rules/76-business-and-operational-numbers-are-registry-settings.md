@@ -43,7 +43,10 @@ operator would flip. It does **not** apply to the things in "Constants that stay
    readable and no last-known-good exists; other keys fail to their default. "Registry is down" is a case the key's trade-off
    note answers.
 6. **Every change is audited.** A history table records key, old and new value, actor, reason and time. `PUT` carries
-   `expectedVersion` and a `reason`; `DELETE` resets to the default (and is audited the same way).
+   `expectedVersion` and a `reason`; `DELETE` resets to the default (and is audited the same way). A number that only its
+   editors may see says `confidential: true`, and the owning service hides it in the list, the history and the audit line
+   ([ADR-343](../docs/13-adr/adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md)). A share shown in whole percents
+   says `multipleOf`: `step` only guides the editor.
 7. **One generic admin page.** It reads the definitions and the bounds **from the server**, so a bound is never written in
    the frontend and cannot drift. A new key shows up with no frontend change. No hand-built settings form for a number.
 8. **Permissions.** `ADMIN_SETTINGS_MANAGE` (new, added with the registry) for writes, `ADMIN_SYSTEM_VIEW` for reads, and

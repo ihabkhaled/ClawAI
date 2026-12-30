@@ -15,6 +15,19 @@ export type {
   DeepResearchReportWriteback,
   DeepResearchSettleRequest,
 } from './deep-research.type';
+export type {
+  DeepResearchEligibility,
+  DeepResearchFrozenTerms,
+  DeepResearchLimitRange,
+  DeepResearchMoneyLine,
+  DeepResearchMoneyOutcome,
+  DeepResearchMoneyView,
+  DeepResearchPause,
+  DeepResearchQuoteLine,
+  DeepResearchPublicTerms,
+  DeepResearchQuote,
+  DeepResearchTopUpRange,
+} from './deep-research-pricing.type';
 export type { ResearchCrawlProgressMessage } from './research-crawl-progress.type';
 export type { HttpRequestOptions, HttpResponse } from './http-client.type';
 export type {

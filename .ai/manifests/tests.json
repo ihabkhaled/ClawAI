@@ -26,7 +26,7 @@
     },
     "@claw/shared-settings": {
       "runner": "vitest",
-      "testFiles": 7
+      "testFiles": 8
     },
     "@claw/shared-settings-nest": {
       "runner": "vitest",
@@ -34,7 +34,7 @@
     },
     "@claw/shared-types": {
       "runner": "vitest",
-      "testFiles": 18
+      "testFiles": 19
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
@@ -50,7 +50,7 @@
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 400
+      "testFiles": 405
     },
     "claw-chat-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5746
+  "total": 5753
 }

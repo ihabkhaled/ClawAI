@@ -35,6 +35,8 @@ export type RegistrySettingView = {
   canEdit: boolean;
   orphan: boolean;
   modelRole?: string;
+  /** A confidential value this viewer may not see: `value` is empty. */
+  redacted?: boolean;
 };
 
 export type RegistrySettingListResponse = {
@@ -62,6 +64,8 @@ export type RegistrySettingHistoryEntry = {
   reason: string;
   actor: string;
   createdAt: string;
+  /** The old and new values and the reason were removed for this viewer. */
+  redacted?: boolean;
 };
 
 /** What a typed value became: the wire value, or the reason it cannot be sent. */

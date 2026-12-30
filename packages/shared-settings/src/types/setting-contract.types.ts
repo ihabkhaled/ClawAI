@@ -47,6 +47,8 @@ export type SettingView = {
   /** A row exists with no definition behind it. */
   orphan: boolean;
   modelRole?: string;
+  /** Present on a confidential key this viewer may not read: `value` is then empty. */
+  redacted?: boolean;
 };
 
 export type SettingListResponse = {
@@ -79,6 +81,8 @@ export type SettingHistoryWrite = {
 
 export type SettingHistoryEntry = SettingHistoryWrite & {
   createdAt: string;
+  /** Present when the values and the reason were removed for this viewer. */
+  redacted?: boolean;
 };
 
 export type SettingErrorBody = {
