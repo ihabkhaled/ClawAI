@@ -35,6 +35,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 2026-12-23: `shared-constants` gained `INCIDENT_SERVICE` / `INCIDENT_SERVICE_PORT` (4024). 4023 is the convert worker, which is not a Nest service.
 2026-12-25: `shared-types` `PaygReservationOutcome` gained the unmetered reason `ALREADY_CHARGED` (charge-once reserve).
 
+2026-12-31: `shared-types` Deep research quote and admission result gained the report retention days (ADR-347).
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

@@ -54,6 +54,7 @@ import {
   optionCapsFieldOf,
   planRowOf,
   reserveFor,
+  retentionFieldOf,
   secondLimitFieldOf,
   snapshotCapOf,
 } from '../utilities/deep-job-admission.utility';
@@ -412,6 +413,7 @@ export class DeepResearchAdmissionService {
   ): Partial<DeepJobRuleFields> {
     return {
       ...(admitted.optionCaps === undefined ? {} : { optionCaps: admitted.optionCaps }),
+      ...retentionFieldOf(admitted.reportRetentionDays),
       ...(hasNewerPricePolicy(admitted.pricePolicyVersion)
         ? {
             finalizationReserveMicroUsd: reportReserveOf(
@@ -494,6 +496,7 @@ export class DeepResearchAdmissionService {
         result.outcome === DeepResearchAdmissionOutcome.PAID ? result.priceMicroUsd : 0,
       maxCostMicroUsd: result.maxCostMicroUsd ?? null,
       ...optionCapsFieldOf(result.optionCaps, request.options),
+      ...retentionFieldOf(result.reportRetentionDays),
     };
   }
 

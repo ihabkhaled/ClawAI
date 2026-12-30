@@ -1111,8 +1111,8 @@ and the page gate (`research.deepWorker.fetchesTotal`). Waiting for them costs a
 
 **Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
 Migrations `20261201150000_research_background_jobs` and
-`20261211090000_deep_research_report` are additive. The retention sweep **empties** a finished, settled job after
-`research.deepAdmission.retentionDays` (default 90, 7 to 365): its texts and `research_job_sources` go, the job is hidden, and
+`20261211090000_deep_research_report` are additive. The retention sweep **empties** a finished, settled job past its
+report's own expiry date ([below](#update-2026-12-31---each-report-has-its-own-expiry-date)): its texts and `research_job_sources` go, the job is hidden, and
 the row stays as the money record ([below](#update-2026-12-30---the-money-of-a-job-outlives-its-report)). The linked
 `research_runs` row is not part of the sweep; the owner's own delete empties that one too.
 
@@ -1195,6 +1195,7 @@ with `DEEP_QUERY_PLAN_PG_URL`; `DEEP_QUERY_PLAN_PRINT=1` prints each plan):
 | Ended jobs still owed a settlement    | read the whole table     | `research_jobs_settledAt_finishedAt` |
 | Age of the oldest owed settlement     | read the whole table     | `research_jobs_finishedAt`           |
 | Retention sweep                       | read the whole table     | `research_jobs_finishedAt`           |
+| Expiry dates (added 2026-12-31)       | not asked                | `research_jobs_reportExpiresAt`      |
 | List, filters, search, paging, counts | already through an index | unchanged                            |
 
 One walk remains: the claim's "paid, or Free that waited long enough" query reads the `createdAt` index from the oldest
@@ -1203,6 +1204,26 @@ change. A partial index on the runnable states did not help: Prisma sends the st
 cannot match the index's condition. Fixing it means changing the query.
 
 Going back past these states: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+
+## Update 2026-12-31 - each report has its own expiry date
+
+- **Days.** `reportRetentionDays` is copied from the admission answer at the start (only a job of the newer price rule
+  gets one): the number set on the plan, else `auth.deepResearchRetentionDays<Plan>`; 0 = never deleted. NULL = the
+  platform number `research.deepAdmission.retentionDays` (default 90, 7 to 365).
+- **Date.** The sweep first dates finished jobs (`stampReportExpiry`): `finishedAt` plus those days, written once, in
+  batches of `settlementBatch`, safe to restart and to run twice. The same step dates the jobs that finished before
+  dates existed, with the number in force on the first sweep, so a later change of a plan or setting moves no date.
+- **Reads.** `readableJob` hides an expired report on every owner read (open, both lists, use in chat, delete) at once,
+  before any cleanup. Another account still gets the same 404.
+- **Cleanup.** `emptyExpired` empties dated jobs past their date (and, not yet dated and without own days, past the old
+  cutoff). An unsettled job waits; the money record stays.
+- **Without a plan.** Reading needs `RESEARCH_USE` only. `GET /research/deep/eligibility` adds `hasHistory`, so the web
+  keeps the menu entry for somebody who may start nothing but still has reports.
+- **Shown.** A finished job carries `reportExpiresAt`, or `reportNeverExpires`; the detail page says which.
+- **Not covered.** The copy of a report written into a chat message is not removed when the report expires, and nobody
+  is told before an expiry.
+- **Rollback.** An older image empties by `finishedAt` and today's platform number, whatever a job's own date says.
+  Only jobs of the newer price rule, which is not switched on, have other days.
 
 ## Update 2026-12-30 - the money of a job outlives its report
 

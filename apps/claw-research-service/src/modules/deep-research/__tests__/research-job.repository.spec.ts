@@ -232,10 +232,13 @@ describe('the claim and the retention sweep, as the database is asked today', ()
     const { repository, job } = makeRepository();
     // A row the account erasure marked is left alone.
     const expired = {
-      finishedAt: { lt: cutoff },
       settledAt: { not: null },
       deletedAt: null,
       removal: null,
+      OR: [
+        { reportExpiresAt: { lte: now } },
+        { reportExpiresAt: null, reportRetentionDays: null, finishedAt: { lt: cutoff } },
+      ],
     };
     job.findMany.mockResolvedValue([{ id: 'j1' }, { id: 'j2' }]);
     job.updateMany.mockResolvedValue({ count: 2 });

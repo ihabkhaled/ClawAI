@@ -54,3 +54,8 @@ spec `tests/e2e/deep-research-jobs.spec.ts` (mocked `/research/deep/**`).
   written" is only for a job that has ended.
 - The live modal re-checks the translation wait on its own clock (`use-live-translation-clock.ts`), so a
   card stops showing "Translating..." when the wait passes even if nothing else changes.
+
+## Report retention (2026-12-31)
+
+The job page shows "kept until" with the date, or "no automatic expiry". An expired report is refused by the server on
+every surface. The menu entry stays for a person without a plan who still has a report (`hasHistory`).

@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [Deep research: each report has its own expiry date, old reports stay readable](2026-12-31-deep-research-report-retention.md)                                               |
 | 2026-12-31 | [Deep research: public reuse (off), labelled video lines, no future dates](2026-12-31-deep-research-public-reuse.md)                                                        |
 | 2026-12-31 | [Deep research: twelve money gaps of the pause and the top-up closed](2026-12-31-deep-research-money-fixes.md)                                                              |
 | 2026-12-30 | [An agent run keeps its effort and its web sources](2026-12-30-agent-run-effort-and-sources.md)                                                                             |

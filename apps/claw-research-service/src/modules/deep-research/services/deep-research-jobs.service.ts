@@ -96,6 +96,11 @@ export class DeepResearchJobsService {
     return rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id), tunables));
   }
 
+  /** Whether this person still has a job of their own to open. */
+  hasHistory(userId: string): Promise<boolean> {
+    return this.jobs.hasOwned(userId);
+  }
+
   async get(userId: string, id: string): Promise<DeepJobDetail> {
     const job = await this.owned(userId, id);
     const run = isActiveStatus(job.status) ? null : await this.runs.findById(job.runId, userId);

@@ -92,3 +92,15 @@ export const NEVER_RAN_JOB: Prisma.ResearchJobWhereInput = {
   status: { in: [ResearchJobStatus.CANCELLED, ResearchJobStatus.FAILED] },
   queriesUsed: 0,
 };
+
+/**
+ * A job its owner may still open: not removed and its report not past its own expiry date. Checked on every read, so
+ * an expired report is gone at once, however late the cleanup runs.
+ */
+export function readableJob(now: Date): Prisma.ResearchJobWhereInput {
+  // AND, never OR at the top: the visibility rule already has its own OR, which must stay.
+  return {
+    ...VISIBLE_JOB,
+    AND: [{ OR: [{ reportExpiresAt: null }, { reportExpiresAt: { gt: now } }] }],
+  };
+}

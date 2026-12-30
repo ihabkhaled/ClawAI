@@ -329,6 +329,8 @@ export type DeepJobActivation = {
   optionCaps?: DeepJobOptionTerms[];
   /** What happens when the accepted limit is used up; absent = the job has no such limit. */
   atLimit?: DeepJobAtLimit;
+  /** Days the report is kept, frozen at the start: 0 = never deleted; absent = the platform-wide number. */
+  reportRetentionDays?: number;
   now: Date;
   expiresAt: Date;
 };
@@ -472,6 +474,10 @@ export type DeepJobView = {
   title: string;
   languages: string[];
   hasReport: boolean;
+  /** When the report is deleted; absent while the job runs and for a report kept without expiry. */
+  reportExpiresAt?: string;
+  /** Set when the report has no automatic expiry. */
+  reportNeverExpires?: boolean;
   questions: string[];
   threadId: string | null;
   runId: string;
@@ -580,6 +586,8 @@ export type DeepJobReport =
 
 export type DeepJobEligibility = {
   available: boolean;
+  /** The person has a job to open: its history stays reachable when they may start no new one. */
+  hasHistory?: boolean;
   reason: DeepJobRefusal | null;
   caps: DeepJobShownCaps | null;
   /** What a start with no choices runs under (the page left as is, and chat): the registry defaults, lowered by the same bounds. */
@@ -636,5 +644,5 @@ export interface DeepJobReportView {
 /** The activation columns only some price rules write. */
 export type DeepJobRuleFields = Pick<
   DeepJobActivation,
-  'optionCaps' | 'finalizationReserveMicroUsd'
+  'optionCaps' | 'finalizationReserveMicroUsd' | 'reportRetentionDays'
 >;

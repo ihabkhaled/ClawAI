@@ -78,6 +78,8 @@ export type DeepJobAdmitted = {
   pricePolicyVersion: number | null;
   /** The most each added option may spend; absent = none. */
   optionCaps?: DeepJobOptionTerms[];
+  /** Days the report is kept, frozen by auth-service: 0 = never deleted; absent = the platform-wide number. */
+  reportRetentionDays?: number;
 };
 
 /** What auth-service needs to work out the money an owner sees. Facts and ids only. */

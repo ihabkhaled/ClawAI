@@ -61,6 +61,8 @@ export type DeepResearchQuote = {
    */
   limit: DeepResearchLimitRange;
   creditAvailableMicroUsd: number;
+  /** Days a report of a job started now is kept: 0 = never deleted; null = the platform-wide number. */
+  retentionDays?: number | null;
 };
 
 /** The answer to a quote request. Both null: the person is not paying under this rule (off, or an administrator). */

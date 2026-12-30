@@ -100,6 +100,9 @@ export function toAdmissionResult(input: DeepResearchResultInput): DeepResearchA
       : {}),
     ...(input.eligibility === undefined ? {} : { eligibility: input.eligibility }),
     ...(input.optionCaps === undefined ? {} : { optionCaps: input.optionCaps }),
+    ...(typeof input.reportRetentionDays === 'number'
+      ? { reportRetentionDays: input.reportRetentionDays }
+      : {}),
   };
 }
 
@@ -201,9 +204,13 @@ export function chargedBillingOf(row: {
 export function acceptedCapOf(row: {
   billing: DeepResearchAdmissionBilling;
   maxCostMicroUsd: bigint | null;
-}): { maxCostMicroUsd?: number | null } {
+  reportRetentionDays: number | null;
+}): { maxCostMicroUsd?: number | null; reportRetentionDays?: number | null } {
   if (row.billing !== DeepResearchAdmissionBilling.WALLET) return {};
-  return { maxCostMicroUsd: row.maxCostMicroUsd === null ? null : Number(row.maxCostMicroUsd) };
+  return {
+    maxCostMicroUsd: row.maxCostMicroUsd === null ? null : Number(row.maxCostMicroUsd),
+    reportRetentionDays: row.reportRetentionDays,
+  };
 }
 
 /** One credit request id per attempt: a released request that is admitted again can never find the old debit. */

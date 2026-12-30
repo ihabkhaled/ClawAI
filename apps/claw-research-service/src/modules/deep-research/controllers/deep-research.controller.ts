@@ -60,8 +60,12 @@ export class DeepResearchController {
   ) {}
 
   @Get('eligibility')
-  eligibility(@CurrentUser() user: AuthenticatedUser): Promise<DeepJobEligibility> {
-    return this.admission.eligibility(user.id);
+  async eligibility(@CurrentUser() user: AuthenticatedUser): Promise<DeepJobEligibility> {
+    const [eligibility, hasHistory] = await Promise.all([
+      this.admission.eligibility(user.id),
+      this.jobs.hasHistory(user.id),
+    ]);
+    return { ...eligibility, hasHistory };
   }
 
   @Get('quote')

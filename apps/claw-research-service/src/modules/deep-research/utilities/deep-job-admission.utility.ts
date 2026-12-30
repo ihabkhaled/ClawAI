@@ -228,3 +228,10 @@ export function loadRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | nu
   }
   return moneyRefusalOf(input);
 }
+
+/** The days the report is kept, as auth-service froze them; no field when it froze none. */
+export function retentionFieldOf(days: number | null | undefined): {
+  reportRetentionDays?: number;
+} {
+  return typeof days === 'number' ? { reportRetentionDays: days } : {};
+}

@@ -230,6 +230,10 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       const deleted = await this.inBatches(settlementBatch, () =>
         this.jobs.deleteSettledOfGoneAccounts(settlementBatch),
       );
+      // Dated first, so every report is emptied by its own date; this also dates the jobs finished before dates existed.
+      await this.inBatches(settlementBatch, () =>
+        this.jobs.stampReportExpiry(retentionDays, settlementBatch),
+      );
       const emptied = await this.inBatches(settlementBatch, () =>
         this.jobs.emptyExpired(before, now, settlementBatch),
       );

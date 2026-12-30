@@ -96,7 +96,11 @@ describe('the retention sweep', () => {
   it('empties finished jobs older than the retention setting, 90 days by default', async () => {
     const harness = makeHarness();
     const emptyExpired = vi.fn(async () => 0);
-    Object.assign(harness.store, { emptyExpired, deleteSettledOfGoneAccounts: async () => 0 });
+    Object.assign(harness.store, {
+      emptyExpired,
+      stampReportExpiry: async () => 0,
+      deleteSettledOfGoneAccounts: async () => 0,
+    });
     const worker = new DeepJobWorkerManager(
       harness.store as never,
       { current: async () => ({ settings: harness.state.settings, plans: [] }) } as never,
@@ -124,7 +128,11 @@ describe('the retention sweep', () => {
     ]);
     const harness = makeHarness();
     const emptyExpired = vi.fn(async () => 0);
-    Object.assign(harness.store, { emptyExpired, deleteSettledOfGoneAccounts: async () => 0 });
+    Object.assign(harness.store, {
+      emptyExpired,
+      stampReportExpiry: async () => 0,
+      deleteSettledOfGoneAccounts: async () => 0,
+    });
     const worker = new DeepJobWorkerManager(
       harness.store as never,
       { current: async () => ({ settings: harness.state.settings, plans: [] }) } as never,

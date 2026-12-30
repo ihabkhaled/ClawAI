@@ -207,6 +207,13 @@ export type DeepResearchJobDetailProps = {
   onCancel: (jobId: string) => void;
 };
 
+export type DeepResearchReportExpiryProps = {
+  t: TranslateFunction;
+  locale: string;
+  reportExpiresAt: string | undefined;
+  reportNeverExpires: boolean | undefined;
+};
+
 export type DeepResearchSourceGroupsProps = {
   t: TranslateFunction;
   sources: DeepResearchJobSourceView[];

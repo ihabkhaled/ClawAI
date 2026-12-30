@@ -213,5 +213,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} جست‌وجو · {read} صفحه خوانده شد · {found} یافت شد · {duration}',
     notFoundTitle: 'کار پیدا نشد',
     notFoundDescription: 'ممکن است حذف شده باشد.',
+    keptUntil: 'گزارش تا {date} نگهداری و سپس حذف می‌شود.',
+    noExpiry: 'این گزارش انقضای خودکار ندارد.',
   },
 };

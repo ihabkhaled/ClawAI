@@ -141,7 +141,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 421,
+      "testFiles": 422,
       "testRunner": "vitest"
     },
     {
@@ -699,7 +699,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 393,
+      "testFiles": 394,
       "testRunner": "vitest"
     },
     {

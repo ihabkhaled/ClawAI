@@ -208,5 +208,7 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} 次搜索 · 已读 {read} 页 · 找到 {found} 个 · {duration}',
     notFoundTitle: '未找到任务',
     notFoundDescription: '它可能已被删除。',
+    keptUntil: '报告保留至 {date}，之后删除。',
+    noExpiry: '报告不会自动过期。',
   },
 };

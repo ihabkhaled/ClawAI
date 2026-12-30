@@ -208,5 +208,7 @@ export type DeepResearchJobsLocaleTranslation = {
     counters: string;
     notFoundTitle: string;
     notFoundDescription: string;
+    keptUntil: string;
+    noExpiry: string;
   };
 };

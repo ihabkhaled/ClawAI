@@ -51,6 +51,21 @@ describe('starting a job asks auth-service first', () => {
     expect(t.events.audit).toHaveBeenCalledWith(expect.objectContaining({ id: view.id }), 'start');
   });
 
+  it.each([10, 0])(
+    'copies the %i days auth-service froze for the report onto the job',
+    async (days) => {
+      const answer = t.allowance.admit.getMockImplementation();
+      t.allowance.admit.mockImplementationOnce(async (input) => ({
+        ...(await answer!(input)),
+        reportRetentionDays: days,
+      }));
+
+      await t.service.start(startRequest());
+
+      expect(t.store.visible()[0]).toMatchObject({ reportRetentionDays: days });
+    },
+  );
+
   it('uses the LARGE bound for a LARGE answer and the STANDARD bound otherwise', async () => {
     t.state.settings = {
       ...t.state.settings,

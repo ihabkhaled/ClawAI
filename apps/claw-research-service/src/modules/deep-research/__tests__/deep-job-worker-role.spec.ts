@@ -21,6 +21,7 @@ function build(
     release: vi.fn(async (..._args: [string, string, Date, boolean]) => true),
     releaseTokens: vi.fn(async (_tokens: string[]) => {}),
     emptyExpired: vi.fn(async () => 0),
+    stampReportExpiry: vi.fn(async () => 0),
     deleteSettledOfGoneAccounts: vi.fn(async () => 0),
     findById: vi.fn(async () => null),
   };
@@ -253,6 +254,7 @@ describe('the deep job worker timers and limits', () => {
     const jobs = {
       claimNext: vi.fn(async () => null),
       emptyExpired: vi.fn(async () => 0),
+      stampReportExpiry: vi.fn(async () => 0),
       deleteSettledOfGoneAccounts: vi.fn(async () => 0),
       releaseTokens: vi.fn(async () => {}),
     };

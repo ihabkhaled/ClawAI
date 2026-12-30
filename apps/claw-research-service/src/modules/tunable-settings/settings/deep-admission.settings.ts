@@ -132,7 +132,7 @@ export const deepAdmissionSettings = {
     unit: 'days',
     danger: SettingDanger.Dangerous,
     description:
-      'How long the text of a finished Deep research job, its sources and its report are kept before they are deleted for good. The cost and price record of the job stays, without any text. A job that is still owed a settlement with the billing service is not touched. The job text is personal data: raise this only with a privacy reason.',
+      'How long the text, sources and report of a finished Deep research job are kept before they are deleted for good. The cost record stays, without text. A job still owed a billing settlement is not touched. A job with its own days (set by its plan under the newer price rule) uses those. The delete date is set once after the job finishes, so a change moves no date already given. Job text is personal data: raise this only with a privacy reason.',
   }),
   allowanceTimeoutMs: admissionSetting({
     key: 'research.deepAdmission.allowanceTimeoutMs',

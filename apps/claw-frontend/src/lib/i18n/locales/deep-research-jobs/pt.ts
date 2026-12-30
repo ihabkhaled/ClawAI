@@ -214,5 +214,7 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} buscas · {read} páginas lidas · {found} encontradas · {duration}',
     notFoundTitle: 'Trabalho não encontrado',
     notFoundDescription: 'Ele pode ter sido excluído.',
+    keptUntil: 'O relatório é mantido até {date} e depois excluído.',
+    noExpiry: 'O relatório não expira automaticamente.',
   },
 };

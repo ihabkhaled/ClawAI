@@ -59,6 +59,9 @@ export type DeepResearchJob = {
   stopReason: DeepResearchStopReason | null;
   topic: string;
   questions: string[];
+  /** When the report is deleted; absent while the job runs, without expiry, or from an older server. */
+  reportExpiresAt?: string;
+  reportNeverExpires?: boolean;
   threadId: string | null;
   runId: string;
   cancelRequested: boolean;
@@ -106,6 +109,8 @@ export type DeepResearchReportViewProps = {
 
 export type DeepResearchEligibility = {
   available: boolean;
+  /** The person has a job to open, also when they may start no new one. Absent from an older server. */
+  hasHistory?: boolean;
   reason: DeepResearchRefusal | null;
   caps: DeepResearchCaps | null;
   /** What a start with the form left as is runs under (the registry defaults); absent from an older server. */

@@ -61,6 +61,7 @@ describe('Deep research quote', () => {
         options: [VIDEO, LANGUAGES],
         limit: { minMicroUsd: 1_000_000, maxMicroUsd: 20_000_000, suggestedMicroUsd: 1_000_000 },
         creditAvailableMicroUsd: 20_000_000,
+        retentionDays: null,
       },
     });
     expect(h.rows).toHaveLength(0);

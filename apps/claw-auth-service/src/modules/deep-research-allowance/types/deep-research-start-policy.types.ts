@@ -16,6 +16,9 @@ export type DeepResearchStartPlan = {
   isTrial: boolean;
   /** null or missing: nobody has decided for this plan yet. */
   deepResearchStartAllowed?: boolean | null;
+  slug?: string;
+  /** The plan's own days a report is kept; null or missing: the setting of that plan. 0 = never deleted. */
+  deepResearchRetentionDays?: number | null;
 };
 
 export type DeepResearchPaymentInput = {

@@ -28,7 +28,9 @@ export function useSidebarVisibleItems(): UseSidebarVisibleItemsReturn {
   const live = useFeatureAccess(ProductFeature.LIVE_VIDEOS);
   const highlights = useFeatureAccess(ProductFeature.HIGHLIGHTS);
   const { t } = useTranslation();
-  const { offered: deepResearch, availability } = useDeepResearchEntry();
+  const { offered, hasHistory, availability } = useDeepResearchEntry();
+  // Old reports stay reachable for a person who may start nothing new.
+  const deepResearch = offered || hasHistory === true;
   // Only an administrator is ever told the state: the entry says Off or Admins only, so they always find it.
   const deepMarks: Partial<Record<DeepResearchAvailability, string>> = {
     [DeepResearchAvailability.OFF]: t('deepResearchHub.sidebarOff'),

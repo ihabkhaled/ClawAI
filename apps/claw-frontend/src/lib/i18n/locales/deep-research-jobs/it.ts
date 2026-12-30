@@ -216,5 +216,7 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} ricerche · {read} pagine lette · {found} trovate · {duration}',
     notFoundTitle: 'Lavoro non trovato',
     notFoundDescription: 'Potrebbe essere stato eliminato.',
+    keptUntil: 'Il rapporto è conservato fino al {date}, poi viene eliminato.',
+    noExpiry: 'Il rapporto non scade automaticamente.',
   },
 };

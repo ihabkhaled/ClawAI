@@ -16016,7 +16016,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 421
+        "testFiles": 422
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -16044,7 +16044,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1639
+        "testFiles": 1640
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16084,7 +16084,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 393
+        "testFiles": 394
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17191,7 +17191,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5868,
+    "totalTestFiles": 5871,
     "workspaceCount": 36
   }
 }

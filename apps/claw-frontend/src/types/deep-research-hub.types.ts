@@ -11,6 +11,8 @@ import type { TranslateFunction } from '@/types/i18n.types';
 export type DeepResearchEntry = {
   /** The feature is shown to this person (an admin still sees it while it is off). */
   offered: boolean;
+  /** Old reports exist, so the menu keeps the entry even when nothing new can be started. */
+  hasHistory?: boolean;
   /** The switch's state, for administrators only; null for everyone else. */
   availability: DeepResearchAvailability | null;
   eligibility: DeepResearchEligibility | null;

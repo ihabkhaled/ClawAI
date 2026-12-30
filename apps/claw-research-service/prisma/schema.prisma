@@ -820,6 +820,8 @@ model ResearchJob {
   @@index([settledAt, finishedAt])
   @@index([finishedAt])
   @@index([removal, settledAt])
+  // Each report has its own expiry date (migration deep_job_report_expiry_index).
+  @@index([reportExpiresAt])
   // Search indexes made by SQL; declared here so a later generated migration does not drop them.
   @@index([searchDocument], map: "research_jobs_search_document_idx", type: Gin)
   @@index([title(ops: raw("gin_trgm_ops"))], map: "research_jobs_title_trgm_idx", type: Gin)

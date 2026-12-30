@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchReportExpiry } from '@/components/research/deep/deep-research-report-expiry';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
 import { DeepResearchResultCard } from '@/components/research/deep/deep-research-result-card';
 import { DeepResearchSourceGroups } from '@/components/research/deep/deep-research-source-groups';
@@ -64,6 +65,12 @@ export function DeepResearchJobDetail({
             {t(pauseKey)}
           </p>
         )}
+        <DeepResearchReportExpiry
+          t={t}
+          locale={locale}
+          reportExpiresAt={job.reportExpiresAt}
+          reportNeverExpires={job.reportNeverExpires}
+        />
         <DeepResearchMoneyBlock job={job} />
         {job.stopReason === null ? null : (
           <p className="text-muted-foreground text-xs">

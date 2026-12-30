@@ -34,6 +34,7 @@ export const admissionResultSchema = z.object({
   budgetMicroUsd: nullableCount.optional(),
   budget: budgetTermsSchema.optional(),
   // Only a newer auth-service that was told which rule this image runs answers these.
+  reportRetentionDays: count.nullable().optional(),
   pricePolicyVersion: count.optional(),
   eligibility: z.nativeEnum(DeepResearchEligibilityReason).optional(),
   optionCaps: z
@@ -55,6 +56,8 @@ export const quoteAnswerSchema = z.object({
       ),
       limit: z.object({ minMicroUsd: count, maxMicroUsd: count, suggestedMicroUsd: count }),
       creditAvailableMicroUsd: count,
+      // Shown before payment; 0 = never deleted, null or absent = the platform-wide number.
+      retentionDays: count.nullable().optional(),
     })
     .nullable(),
   reason: z.nativeEnum(DeepResearchEligibilityReason).nullable(),

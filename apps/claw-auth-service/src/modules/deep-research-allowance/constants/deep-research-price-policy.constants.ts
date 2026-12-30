@@ -43,6 +43,7 @@ export const DEEP_RESEARCH_NO_FROZEN_TERMS = {
   priceTableSnapshotId: null,
   settleReason: null,
   cancelledAt: null,
+  reportRetentionDays: null,
 } as const;
 
 /** The formula a wallet job was priced with, stored on the row beside the version. */

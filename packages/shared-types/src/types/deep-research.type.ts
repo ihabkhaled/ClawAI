@@ -110,6 +110,8 @@ export type DeepResearchAdmissionResult = {
   eligibility?: DeepResearchEligibilityReason;
   /** The most each added option may spend; the rest of `maxCostMicroUsd` is the job's own. Internal. */
   optionCaps?: DeepResearchOptionCap[];
+  /** Days this job's report is kept, frozen at the start: 0 = never deleted; absent = the platform-wide number. */
+  reportRetentionDays?: number | null;
 };
 
 /** What one priced part of a job did. Facts only: auth-service turns them into an amount. Internal. */

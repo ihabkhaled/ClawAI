@@ -151,4 +151,5 @@ export type DeepResearchResultInput = {
   pricePolicyVersion?: number | null;
   eligibility?: DeepResearchEligibilityReason;
   optionCaps?: DeepResearchOptionCap[];
+  reportRetentionDays?: number | null;
 };

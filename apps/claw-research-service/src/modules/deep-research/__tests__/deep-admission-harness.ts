@@ -160,6 +160,9 @@ export class FakeAdmissionStore {
       maxCostMicroUsd:
         input.caps.maxCostMicroUsd === null ? null : BigInt(input.caps.maxCostMicroUsd),
       pricePolicyVersion: input.pricePolicyVersion,
+      ...(input.reportRetentionDays === undefined
+        ? {}
+        : { reportRetentionDays: input.reportRetentionDays }),
       nextRunAt: input.now,
     } as ResearchJob);
     return true;

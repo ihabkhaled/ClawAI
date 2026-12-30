@@ -33,7 +33,8 @@ export type DeepResearchFrozenColumns = Pick<
 };
 
 export type DeepResearchWalletStart = {
-  terms: DeepResearchFrozenColumns;
+  /** `reportRetentionDays`: frozen for this job; 0 = never deleted, null = the platform-wide number. */
+  terms: DeepResearchFrozenColumns & { reportRetentionDays: number | null };
   lines: DeepResearchNewLine[];
   dailyChargeCapMicroUsd: bigint;
 };

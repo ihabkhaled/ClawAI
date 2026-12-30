@@ -1704,6 +1704,9 @@ catalogue behave as before.
 - Report retention per plan is a registry setting, not a seeded number: `auth.deepResearchRetentionDays` followed by
   `Starter`, `Plus`, `Pro`, `Team`, `Scale` or `Unlimited` (group Retention, 0 to 3650, 0 = never). Free and custom plans
   have none and use research-service's platform-wide retention.
+- Read since 2026-12-31: a wallet admission freezes `deep_research_admissions.report_retention_days` (plan column, else
+  the setting, else NULL) and answers it as `reportRetentionDays`; the quote answers `retentionDays`. A replay answers
+  from the row.
 
 Going back past `WALLET`: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
 

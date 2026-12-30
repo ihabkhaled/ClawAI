@@ -76,6 +76,13 @@ describe('who finds Deep research in the menu', () => {
     expect(result.current.availability).toBeNull();
   });
 
+  it('tells the menu about old reports of a person who may start nothing', async () => {
+    answer({ available: false, reason: DeepResearchRefusal.NOT_ON_PLAN, hasHistory: true });
+    const { result } = renderHook(() => useDeepResearchEntry(), { wrapper });
+    await waitFor(() => expect(result.current.hasHistory).toBe(true));
+    expect(result.current.offered).toBe(false);
+  });
+
   it('never tells a non-admin the state, even if a server sent it', async () => {
     answer({ availability: DeepResearchAvailability.ADMINS });
     const { result } = renderHook(() => useDeepResearchEntry(), { wrapper });

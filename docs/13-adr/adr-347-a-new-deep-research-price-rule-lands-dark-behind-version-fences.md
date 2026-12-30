@@ -43,6 +43,10 @@ stay correct while services are rolled out one by one, and after a rollback to a
     repeat, so a retry can neither charge twice nor strand money.
 14. **The platform's monthly limit is decided under one lock** (2026-12-31), for starts, claims and top-ups, a top-up being asked for included.
 
+**Report retention (2026-12-31).** A report has its own expiry date: the days are frozen at the start (auth), the date
+is written once after the job finishes (research), and reads check the date themselves instead of waiting for the
+cleanup. This part runs for every job now; only the per-plan days wait for the switch.
+
 ## Contracts
 
 | Where                                         | What                                      | Meaning                                                                               |

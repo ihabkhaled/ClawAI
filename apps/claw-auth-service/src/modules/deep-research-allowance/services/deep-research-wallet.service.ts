@@ -25,6 +25,7 @@ import {
   type DeepResearchWalletDecision,
   type DeepResearchWalletEnd,
   type DeepResearchWalletFacts,
+  type DeepResearchWalletStart,
 } from '../types/deep-research-wallet.types';
 import { readDeepResearchLimits } from '../utilities/deep-research-limits.utility';
 import { readDeepResearchPriceRule } from '../utilities/deep-research-price-rule.utility';
@@ -46,6 +47,7 @@ import {
   optionCapsOf,
   splitIntoLines,
 } from '../utilities/deep-research-wallet.utility';
+import { reportRetentionDaysOf } from '../utilities/deep-research-retention.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
 
 /**
@@ -105,7 +107,7 @@ export class DeepResearchWalletService {
     });
     return limited === null
       ? {
-          start: { terms: freezeTerms(budget, rule), lines, dailyChargeCapMicroUsd },
+          start: { terms: this.termsOf(budget, rule, context), lines, dailyChargeCapMicroUsd },
           refusal: null,
         }
       : refused(limited);
@@ -126,6 +128,18 @@ export class DeepResearchWalletService {
     return lines === null
       ? DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE
       : (this.optionRefusal(chosen, lines, context.budget.minMicroUsd) ?? lines);
+  }
+
+  /** What is frozen on the admission: the price terms, and how long the report will be kept. */
+  private termsOf(
+    budget: bigint,
+    rule: Parameters<typeof freezeTerms>[1],
+    context: DeepResearchContext,
+  ): DeepResearchWalletStart['terms'] {
+    return {
+      ...freezeTerms(budget, rule),
+      reportRetentionDays: reportRetentionDaysOf(context.startPlan, this.tunables),
+    };
   }
 
   /** Why the chosen options cannot be sold inside this budget, or null. */
@@ -185,6 +199,7 @@ export class DeepResearchWalletService {
         options: offeredOptions(this.tunables, this.implementedOptions),
         limit,
         creditAvailableMicroUsd: Number(creditAvailableMicroUsd),
+        retentionDays: reportRetentionDaysOf(context.startPlan, this.tunables),
       },
       reason: null,
     };

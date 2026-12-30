@@ -30,6 +30,7 @@ import {
   FINISHED_JOB_STATUSES as FINISHED,
   NEVER_RAN_JOB as NEVER_RAN,
   PENDING_ADMISSION_STAGES as PENDING,
+  readableJob,
   RUNNABLE_JOB_STATUSES as RUNNABLE,
   DEEP_JOB_TX_OPTIONS as TX_OPTIONS,
   unownedJob as unowned,
@@ -120,6 +121,9 @@ export class ResearchJobRepository {
             ? {}
             : { finalizationReserveMicroUsd: BigInt(input.finalizationReserveMicroUsd) }),
           ...atLimitColumnsOf(input.atLimit),
+          ...(input.reportRetentionDays === undefined
+            ? {}
+            : { reportRetentionDays: input.reportRetentionDays }),
           nextRunAt: input.now,
           expiresAt: input.expiresAt,
         },
@@ -240,7 +244,7 @@ export class ResearchJobRepository {
    */
   async softDelete(id: string, userId: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const owned = { id, userId, status: { in: FINISHED }, ...VISIBLE };
+      const owned = { id, userId, status: { in: FINISHED }, ...readableJob(now) };
       const job = await tx.researchJob.findFirst({ where: owned, select: { runId: true } });
       // Hiding comes first: it locks the row, so a late report cannot slip in between the two writes.
       const hidden =
@@ -276,15 +280,24 @@ export class ResearchJobRepository {
   }
 
   async findOwned(id: string, userId: string): Promise<ResearchJob | null> {
-    return this.prisma.researchJob.findFirst({ where: { id, userId, ...VISIBLE } });
+    return this.prisma.researchJob.findFirst({ where: { id, userId, ...readableJob(new Date()) } });
   }
 
   async listOwned(userId: string, take: number): Promise<ResearchJob[]> {
     return this.prisma.researchJob.findMany({
-      where: { userId, ...VISIBLE },
+      where: { userId, ...readableJob(new Date()) },
       orderBy: { createdAt: 'desc' },
       take,
     });
+  }
+
+  /** Whether this person still has a job to open: their history stays reachable when they may start no new one. */
+  async hasOwned(userId: string): Promise<boolean> {
+    const found = await this.prisma.researchJob.findFirst({
+      where: { userId, ...readableJob(new Date()) },
+      select: { id: true },
+    });
+    return found !== null;
   }
 
   /** Writes the owner's wish down on any job that has not ended, also one that only a newer image can end. */
@@ -485,18 +498,42 @@ export class ResearchJobRepository {
   }
 
   /**
-   * One bounded step of retention: settled jobs that ended before the cutoff lose their texts and sources and are
-   * hidden, oldest first. The row and its charges STAY: the money record outlives the report. A job still owed a
+   * Gives finished jobs that have none their expiry date: their own days, else the platform number in force now, so a
+   * later change of that number moves no date. 0 own days means never. One bounded, restartable step; returns how
+   * many it dated.
+   */
+  async stampReportExpiry(platformDays: number, take: number): Promise<number> {
+    return this.prisma.$executeRaw(Prisma.sql`
+      WITH due AS MATERIALIZED (
+        SELECT "id" FROM "research_jobs"
+        WHERE "reportExpiresAt" IS NULL AND "finishedAt" IS NOT NULL AND "deletedAt" IS NULL
+          AND ("reportRetentionDays" IS NULL OR "reportRetentionDays" > 0)
+        ORDER BY "finishedAt"
+        LIMIT ${take}
+        FOR UPDATE SKIP LOCKED
+      )
+      UPDATE "research_jobs" AS job
+      SET "reportExpiresAt" = job."finishedAt" + make_interval(days => COALESCE(job."reportRetentionDays", ${platformDays}::int))
+      FROM due
+      WHERE job."id" = due."id"`);
+  }
+
+  /**
+   * One bounded step of retention: settled jobs past their expiry date (one not dated yet and carrying no days of its
+   * own: ended before the cutoff) lose their texts and sources and are hidden, oldest first. The row and its charges STAY: the money record outlives the report. A job still owed a
    * settlement is not touched. One transaction, so a crash leaves a job whole or emptied. Returns how many it emptied.
    */
   async emptyExpired(before: Date, now: Date, take: number): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
       // A row another removal already marked keeps its mark: the account erasure's decides when the row is deleted.
-      const expired = {
-        finishedAt: { lt: before },
+      const expired: Prisma.ResearchJobWhereInput = {
         settledAt: { not: null },
         deletedAt: null,
         removal: null,
+        OR: [
+          { reportExpiresAt: { lte: now } },
+          { reportExpiresAt: null, reportRetentionDays: null, finishedAt: { lt: before } },
+        ],
       };
       const rows = await tx.researchJob.findMany({
         where: expired,

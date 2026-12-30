@@ -213,5 +213,7 @@ export const deepResearchJobsRu: DeepResearchJobsLocaleTranslation = {
     counters: 'Поисков: {searches} · прочитано страниц: {read} · найдено: {found} · {duration}',
     notFoundTitle: 'Задача не найдена',
     notFoundDescription: 'Возможно, она удалена.',
+    keptUntil: 'Отчёт хранится до {date}, затем удаляется.',
+    noExpiry: 'У отчёта нет автоматического срока удаления.',
   },
 };

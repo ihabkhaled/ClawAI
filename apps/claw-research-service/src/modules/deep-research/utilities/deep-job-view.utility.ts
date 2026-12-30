@@ -87,6 +87,19 @@ function capsOf(
   };
 }
 
+/** How long a finished job's report stays; nothing while it runs, or before the date is given. */
+function expiryOf(job: ResearchJob): Pick<DeepJobView, 'reportExpiresAt' | 'reportNeverExpires'> {
+  if (job.finishedAt === null) {
+    return {};
+  }
+  if (job.reportRetentionDays === 0) {
+    return { reportNeverExpires: true };
+  }
+  return job.reportExpiresAt instanceof Date
+    ? { reportExpiresAt: job.reportExpiresAt.toISOString() }
+    : {};
+}
+
 /** What the owner sees: no lease, no query queue and no spending cap. `queuePosition` is 1 for the next job to run. */
 export function toJobView(
   job: ResearchJob,
@@ -136,6 +149,7 @@ export function toJobView(
     startedAt: isoOrNull(job.startedAt),
     finishedAt: isoOrNull(job.finishedAt),
     ...(pause === null ? {} : { pause }),
+    ...expiryOf(job),
   };
 }
 

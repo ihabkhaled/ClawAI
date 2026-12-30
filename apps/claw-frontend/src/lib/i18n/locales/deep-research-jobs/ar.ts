@@ -211,5 +211,7 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
       'عمليات البحث: {searches} · الصفحات المقروءة: {read} · المصادر التي عُثر عليها: {found} · {duration}',
     notFoundTitle: 'المهمة غير موجودة',
     notFoundDescription: 'ربما حُذفت.',
+    keptUntil: 'يبقى التقرير محفوظاً حتى {date} ثم يُحذف.',
+    noExpiry: 'لا ينتهي التقرير تلقائياً.',
   },
 };

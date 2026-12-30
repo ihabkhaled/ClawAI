@@ -211,5 +211,7 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} खोजें · {read} पृष्ठ पढ़े · {found} मिले · {duration}',
     notFoundTitle: 'कार्य नहीं मिला',
     notFoundDescription: 'हो सकता है इसे हटा दिया गया हो।',
+    keptUntil: 'रिपोर्ट {date} तक रखी जाएगी, फिर हटा दी जाएगी।',
+    noExpiry: 'रिपोर्ट अपने आप समाप्त नहीं होती।',
   },
 };

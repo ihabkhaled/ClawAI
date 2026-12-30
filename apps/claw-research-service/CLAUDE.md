@@ -760,6 +760,10 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
   and the mark that a report existed. Never delete a `research_jobs` row outside account deletion or an unanswered start, and
   never set `reportMarkdown` to null on a job that had a report: it would be refunded.
   [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---the-money-of-a-job-outlives-its-report).
+- **A report has its own expiry date.** Every owner read goes through `readableJob` (an expired report is refused before
+  cleanup); never read an owner's job with `VISIBLE_JOB` alone, and never derive deletion from today's platform number for a
+  dated job. `stampReportExpiry` writes the date once. Combine visibility rules with `AND`: `VISIBLE_JOB` already has an `OR`.
+  [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-31---each-report-has-its-own-expiry-date).
 - Sizes and the daily start limit are `research.deepAdmission.*` registry settings, never constants. A size has ONE number per limit: pages read are `research.deepDiscovery.standardMaxPages` / `largeMaxPages` (500 / 1,500; the admission page keys were removed), minutes 30 / 90, searches 300 / 600, money $0.75 / $1.25 (fallback only), pages studied 160 / 300, sources cited `research.deepHandover.evidenceSources` 120. The worker enforces `deepJobBoundsOf` = the LOWER of the caps saved on the job and the size's registry number now, except money: the money cap saved on the job (the plan's per-job cap, or a bought budget less the margin, ADR-311) wins and the size's money number is only the fallback for a job with none (found by the live budget QA 2026-12-18: a $20 budget ran under the $0.75 size number); the job view shows the same bounds. The platform `ResearchJobConfig` caps and new plan rows default to the code ceilings and an unsaved config row (`updatedBy` null) reads as the ceilings, so untouched defaults never clamp below a size.
 - A job's end is one `audit.event` line (`finish`) plus the K3 count, both in `DeepJobEndManager.ended(jobId, first)`; there is no `research.deep_job.finished` event. A late report passes `first = false`.
 

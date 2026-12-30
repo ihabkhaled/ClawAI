@@ -209,5 +209,7 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     counters: 'ค้นหา {searches} ครั้ง · อ่าน {read} หน้า · พบ {found} · {duration}',
     notFoundTitle: 'ไม่พบงาน',
     notFoundDescription: 'งานนี้อาจถูกลบไปแล้ว',
+    keptUntil: 'เก็บรายงานไว้ถึง {date} แล้วจะลบ',
+    noExpiry: 'รายงานนี้ไม่หมดอายุโดยอัตโนมัติ',
   },
 };

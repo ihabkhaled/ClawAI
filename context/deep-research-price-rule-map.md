@@ -29,4 +29,6 @@ Operating it: [runbook](../docs/11-runbooks/runbook-deep-research-price-rule.md)
 | Money and pause on the job view             | `research/services/deep-job-money.service.ts`, `pauseOf`; amounts come from auth `internal/deep-research/money` | no                   |
 | Shared types                                | `packages/shared-types` `deep-research-pricing.*`                                                               | types only           |
 | Report days per plan                        | `auth/settings/deep-research-retention.settings.ts`                                                             | no                   |
+| Report days frozen for one job              | `auth/utilities/deep-research-retention.utility.ts`, column `report_retention_days`                             | no                   |
+| Expiry date, hiding and cleanup of a report | `research` `research-job.repository.ts` (`stampReportExpiry`, `emptyExpired`), `readableJob`                    | yes, every job       |
 | Pause states and their words                | research `DeepJobPauseManager`, `ResearchJobPauseRepository`; web reads them                                    | no                   |

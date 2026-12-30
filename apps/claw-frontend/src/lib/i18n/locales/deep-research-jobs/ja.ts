@@ -215,5 +215,7 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     counters: '検索 {searches} 回 · 読み取り {read} ページ · 発見 {found} 件 · {duration}',
     notFoundTitle: 'ジョブが見つかりません',
     notFoundDescription: '削除された可能性があります。',
+    keptUntil: 'レポートは {date} まで保存され、その後削除されます。',
+    noExpiry: 'このレポートに自動の有効期限はありません。',
   },
 };

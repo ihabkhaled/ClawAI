@@ -1784,6 +1784,8 @@ model DeepResearchAdmission {
   priceTableSnapshotId        String?              @map("price_table_snapshot_id") @db.VarChar(64)
   settleReason                String?              @map("settle_reason") @db.VarChar(40)
   cancelledAt                 DateTime?            @map("cancelled_at")
+  /// Days the report of this job is kept, frozen at the start: 0 = never deleted, NULL = the platform-wide number.
+  reportRetentionDays         Int?                 @map("report_retention_days")
 
   user             User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
   lines            DeepResearchAdmissionLine[]
