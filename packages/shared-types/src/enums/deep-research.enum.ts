@@ -97,6 +97,8 @@ export enum DeepResearchExtendRefusal {
   CONFLICT = 'CONFLICT',
   NO_CREDIT = 'NO_CREDIT',
   LIMIT = 'LIMIT',
+  /** The person may start no such job now: their account or their plan changed since this one began. */
+  NOT_ALLOWED = 'NOT_ALLOWED',
 }
 
 /** Why the job does not pay for one call of its report writer. */
@@ -119,4 +121,6 @@ export enum DeepResearchReportCallOutcome {
   NOT_SENT = 'NOT_SENT',
   /** Sent, with no usable text: never the owner's to pay. */
   UNUSABLE = 'UNUSABLE',
+  /** Sent, then stopped by the owner: the owner pays the tokens the model reported, and nothing when it reported none. */
+  STOPPED_BY_OWNER = 'STOPPED_BY_OWNER',
 }

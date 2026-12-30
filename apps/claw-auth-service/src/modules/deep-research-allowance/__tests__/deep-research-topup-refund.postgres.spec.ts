@@ -17,7 +17,11 @@ import {
   DeepResearchExtensionState as Extension,
 } from '../../../generated/prisma';
 import { CreditLedgerRepository } from '../../credit/repositories/credit-ledger.repository';
+import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { CreditJobRefundService } from '../../credit/services/credit-job-refund.service';
+import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
+import { DeepResearchExtensionRepository } from '../repositories/deep-research-extension.repository';
+import { DeepResearchTopUpSweeperService } from '../services/deep-research-top-up-sweeper.service';
 import {
   assignPlan,
   createUser,
@@ -176,6 +180,49 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
 
     expect(BigInt(answer.refundedMicroUsd)).toBe(paid - keep);
     await expectPaid(job, keep);
+  });
+
+  it('gives back a charge that landed after its top-up was refused and the job was closed (L7)', async () => {
+    const job = await buyJob(20n * DOLLAR);
+    await stack.build().settle({
+      userId: job.userId,
+      requestId: job.requestId,
+      settlement: Settle.RELEASE,
+    });
+    // The slow owner charges now and dies before it gives the charge back.
+    await extend(job, 1, Extension.REFUSED);
+    await expectPaid(job, TOP_UP);
+    const sweeper = new DeepResearchTopUpSweeperService(
+      new RedisService(stack.redis),
+      new DeepResearchExtensionRepository(
+        stack.prisma as never,
+        new DeepResearchAdmissionRepository(stack.prisma as never),
+      ),
+      stack.credit,
+      { get: ({ default: value }: { default: unknown }) => value } as never,
+    );
+
+    await sweeper.refundRefused(new Date());
+    await expectPaid(job, TOP_UP);
+    const later = new Date(Date.now() + 3_600_000);
+    await Promise.all([sweeper.refundRefused(later), sweeper.refundRefused(later)]);
+    await expectPaid(job, 0n);
+    const checked = await stack.prisma.deepResearchBudgetExtension.findFirstOrThrow({
+      where: { admissionId: job.row.id },
+    });
+    expect(checked.refundCheckedAt).toEqual(later);
+  });
+
+  it('never takes back a top-up that joined its job', async () => {
+    const job = await buyJob(20n * DOLLAR);
+    await extend(job, 1);
+    const repository = new DeepResearchExtensionRepository(
+      stack.prisma as never,
+      new DeepResearchAdmissionRepository(stack.prisma as never),
+    );
+    const found = await repository.listUnchecked(new Date(Date.now() + 3_600_000), 1_000);
+    expect(found.map(({ admission }) => admission.requestId)).not.toContain(job.requestId);
+    await expectPaid(job, BUDGET + TOP_UP);
   });
 
   it('lands once when 20 settlements with different spends arrive together', async () => {

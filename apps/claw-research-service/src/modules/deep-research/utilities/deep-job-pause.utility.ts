@@ -9,8 +9,14 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepJobAdmitted, DeepJobStartRequest } from '../types/deep-admission.types';
 import type { DeepJobOptionTerms } from '../types/deep-job-option.types';
-import type { DeepJobPauseCheck, DeepJobPauseRef } from '../types/deep-job-pause.types';
+import type {
+  DeepJobBudgetBefore,
+  DeepJobNewBudget,
+  DeepJobPauseCheck,
+  DeepJobPauseRef,
+} from '../types/deep-job-pause.types';
 import type { DeepJobActivation, DeepJobAtLimit } from '../types/deep-research.types';
+import { optionCapsOf } from './deep-job-money.utility';
 import { stopReasonBeforeSlice } from './deep-job-limits.utility';
 import { hasNewerPricePolicy, implementsPricePolicy } from './deep-price-policy.utility';
 
@@ -63,11 +69,26 @@ export function secondLimitAddOf(job: ResearchJob): number | null {
 }
 
 /** What an added budget may cost the platform at most: the job's own share of cost, rounded up. */
-export function addedCostOf(job: ResearchJob, addMicroUsd: number): number {
+export function addedCostOf(
+  job: Pick<ResearchJob, 'priceMicroUsd' | 'maxCostMicroUsd'>,
+  addMicroUsd: number,
+): number {
   const price = Number(job.priceMicroUsd);
   return job.maxCostMicroUsd === null || price <= 0
     ? addMicroUsd
     : Math.ceil((addMicroUsd * Number(job.maxCostMicroUsd)) / price);
+}
+
+/**
+ * The money kept for the report under a raised limit: the same share of the job's own part as before, so a larger
+ * research does not get a report of the old size. The options' money is not counted, and it never goes down.
+ */
+export function raisedReserveOf(before: DeepJobBudgetBefore, budget: DeepJobNewBudget): bigint {
+  const ownPart = (total: bigint, caps: unknown): bigint =>
+    [...optionCapsOf(caps).values()].reduce((left, cap) => left - cap, total);
+  const was = before.maxCost === null ? 0n : ownPart(before.maxCost, before.optionCaps);
+  const now = ownPart(BigInt(budget.maxCostMicroUsd), budget.optionCaps ?? before.optionCaps);
+  return was <= 0n || now <= was ? before.reserve : (before.reserve * now) / was;
 }
 
 /** The pause a job is in now; null when it waits for no decision about its budget. */

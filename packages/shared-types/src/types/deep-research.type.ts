@@ -82,6 +82,8 @@ export type DeepResearchAdmissionRequest = {
   pricePolicyVersion?: number;
   /** The options the user added, at the price they saw. They are part of the budget, never on top of it. */
   options?: DeepResearchQuoteLine[];
+  /** The second whole budget the job may go on to by itself. Checked now, so it cannot fail its range later. */
+  secondLimitMicroUsd?: number;
 };
 
 export type DeepResearchAdmissionResult = {
@@ -242,7 +244,7 @@ export type DeepResearchReportFundingAnswer = {
 
 export type DeepResearchReportCallRequest = DeepResearchReportModel & {
   userId: string;
-  /** Names this one call. It is granted once, whatever comes of it. */
+  /** Names this one call. It is granted once: asked again while the call is open, the answer is the same grant. */
   operationId: string;
   /** The most tokens the prompt can come to. */
   promptTokens: number;
@@ -275,13 +277,13 @@ export type DeepResearchReportCallUsage = {
   outputTokens: number;
 };
 
+/** The end of a call, by its grant. By its operation only when the grant never arrived, so the call was never made. */
 export type DeepResearchReportCallResult = {
   userId: string;
-  grantId: string;
   outcome: DeepResearchReportCallOutcome;
   /** Absent when nothing was sent, or nobody knows what was billed. */
   usage?: DeepResearchReportCallUsage;
-};
+} & ({ grantId: string; operationId?: undefined } | { grantId?: undefined; operationId: string });
 
 /** research-service asks for more budget for a paused job. Same approval key = the same answer, one charge. */
 export type DeepResearchExtendRequest = {

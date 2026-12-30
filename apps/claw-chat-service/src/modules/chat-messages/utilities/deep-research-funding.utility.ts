@@ -41,18 +41,30 @@ export function callUsageOf(response: LlmResponse): DeepResearchReportCallUsage 
   };
 }
 
-/** How a call that came back ended. Without its token counts its cost is unknown, so the money stays held. */
-export function callEndOf(response: LlmResponse, usable: boolean): DeepResearchCallEnd {
+/**
+ * How a call that came back ended. Without its token counts its cost is unknown, so the money stays held. A call the
+ * owner stopped is the owner's to pay for as far as it got; any other unusable one is ours.
+ */
+export function callEndOf(
+  response: LlmResponse,
+  usable: boolean,
+  stoppedByOwner: boolean,
+): DeepResearchCallEnd {
   if (response.requestNeverSent === true) {
     return { outcome: DeepResearchReportCallOutcome.NOT_SENT };
   }
   const usage = callUsageOf(response);
+  if (usage === undefined) {
+    return { outcome: DeepResearchReportCallOutcome.UNUSABLE };
+  }
+  if (usable) {
+    return { outcome: DeepResearchReportCallOutcome.ANSWERED, usage };
+  }
   return {
-    outcome:
-      usable && usage !== undefined
-        ? DeepResearchReportCallOutcome.ANSWERED
-        : DeepResearchReportCallOutcome.UNUSABLE,
-    ...(usage === undefined ? {} : { usage }),
+    outcome: stoppedByOwner
+      ? DeepResearchReportCallOutcome.STOPPED_BY_OWNER
+      : DeepResearchReportCallOutcome.UNUSABLE,
+    usage,
   };
 }
 

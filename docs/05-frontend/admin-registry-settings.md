@@ -132,6 +132,14 @@ The research catalogue section also holds an import panel (paste or file, dry-ru
 
 - 2026-12-30: `research.deepJob.budgetDecisionHours` (24, 1 to 168 hours), the 14th `research.deepJob.*` key: how long a job that used its accepted limit waits for its owner. Text in all 13 locales in the same file.
 
+- 2026-12-30: five more keys for jobs with an accepted limit, all dark, text in all 13 locales: `research.deepHandover.reportReservePercent`
+  (the share of a job's own money kept for its report), `research.deepHandover.reportCallMinutes` (how long a grant for one report call is
+  good), `research.deepHandover.reportBookingWaitMinutes` (how long the settlement waits for the end of a report call),
+  `research.deepOptions.queriesPerLanguage` and `research.deepOptions.queriesPerRound` (searches of one unit of an option).
+
+- 2026-12-31: `auth.deepResearchTopUpMinMicroUsd` (1 dollar, 0.10 to 50): the least one top-up may add. Text in all 13 locales in
+  `registry-setting-text/deep-research.ts`.
+
 Research headless-browser text (2026-12-18): `registry-setting-text/research-headless.ts`, merged into the research scope by
 `registry-setting-text-translations.ts`, carries `research.headless.recycleAfterPages` (40), `research.headless.recycleRssMb` (1200) and
 `research.headless.closeTimeoutSeconds` (5), group "Pages", in 13 languages. They say when research-service asks the research browser to restart

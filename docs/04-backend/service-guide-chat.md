@@ -435,10 +435,12 @@ For jobs of a price rule above 1, which cannot be started yet. Jobs of rule 1 ar
    usable writer model costs. `reportBudgetOf` plans it: the first model that can write the full length, else the one that answers the most
    sub-questions. Sections get shorter first, then read fewer sources, then sub-questions are left out; the "what could not be verified" part
    says what. Nothing fits: the source list, as when no model can write.
-3. **Each call.** `open` asks for a grant (new operation id, prompt tokens estimated high, most output wanted), the chokepoint takes it once
+3. **Each call.** `open` asks for a grant (new operation id, prompt tokens estimated high, most output wanted). The question is in Redis
+   before it is asked; without an answer it is asked once more under the same id, and a grant that never arrives is given back by that id. The chokepoint takes a grant once
    and touches neither credit nor allowance, and `close` sends the real tokens. Amounts are worked out by research-service only.
-4. **How it ended.** `ANSWERED` with tokens; `NOT_SENT` when nothing left or the provider refused (money back); `UNUSABLE` for a stop, a
-   timeout or an empty answer (money stays held). An answer without token counts is `UNUSABLE` too: its section is kept, the platform pays.
+4. **How it ended.** `ANSWERED` with tokens; `NOT_SENT` when nothing left or the provider refused (money back); `UNUSABLE` for a
+   stop of ours, a timeout or an empty answer (money stays held); `STOPPED_BY_OWNER` for the owner's own stop, with the tokens reported so
+   far (charged) or without (money stays held, the platform pays). A lost run lock is a stop of ours. An answer without token counts is `UNUSABLE` too: its section is kept, the platform pays.
 5. **A booking that fails.** The end is in Redis (`chat:deep-research:bookings:<jobId>`) before the call leaves. It is sent again at the next
    run, before the report is written back, after it (`chat.deepResearchBusyRetries` times), and when the event comes again.
 6. **Limits.** The start check still asks for the user's allowance; a report cut by the job's money uses the same "partial" words as a used-up

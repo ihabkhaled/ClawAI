@@ -277,6 +277,16 @@ describe("the owner's answers", () => {
     expect(after.pauseId).not.toBe(job.pauseId);
   });
 
+  it('says that the account or the plan does not allow it any more', async () => {
+    const { harness, job, decisions } = await paused();
+    harness.extend.mockResolvedValue({ applied: false, refusal: 'NOT_ALLOWED' });
+
+    await expect(decisions.topUp('user-1', 'job-1', answerOf(job, 400))).rejects.toMatchObject({
+      code: 'DEEP_RESEARCH_NOT_ON_PLAN',
+    });
+    expect(harness.store.job().status).toBe(PAUSED_BUDGET);
+  });
+
   it('refuses another person, an older pause and a total the person did not see', async () => {
     const { harness, job, decisions } = await paused();
     const dto = answerOf(job, 400);

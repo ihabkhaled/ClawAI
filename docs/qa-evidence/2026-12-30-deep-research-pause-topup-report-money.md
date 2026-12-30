@@ -33,6 +33,13 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - Open: a top-up does not raise the money set aside for the report.
 - Open: the start check of the new rule still asks for the person's AI allowance.
 
+## Corrections (2026-12-31)
+
+- The counts for chat (10114) and web (5336) differ from the hand-over notes of the same batch (10179 and 5322). Nobody can say which run
+  each came from, so neither is proof of an exact number.
+- The first two open findings above are fixed; see `2026-12-31-deep-research-money-fixes.md`.
+- The hand-over notes also named js-yaml 4.3.2 as a red audit; `aad9228089` on main fixed it.
+
 ## Open gaps
 
 - L03, L04, L05, L08, L13: whoever switches the rule on, on a local stack, before the switch.

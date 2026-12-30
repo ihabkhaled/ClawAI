@@ -31,6 +31,7 @@ import {
   DEEP_RESEARCH_STREAM_RUN_PREFIX,
   DEEP_RESEARCH_WRITER_LOCK_PREFIX,
 } from '../constants/deep-research.constants';
+import { STREAM_RUN_LOCK_LOST_MESSAGE } from '../constants/stream-cancellation.constants';
 import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
 import type { Prisma } from '../../../generated/prisma';
@@ -525,7 +526,7 @@ export class DeepResearchReportWriterManager {
     );
     if (!kept) {
       lock.lost = true;
-      controller.abort();
+      controller.abort(new DOMException(STREAM_RUN_LOCK_LOST_MESSAGE, 'AbortError'));
       return;
     }
     if (!this.isStopping()) {

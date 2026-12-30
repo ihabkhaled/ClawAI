@@ -10,6 +10,7 @@ import {
 
 type Row = {
   jobId: string;
+  operationId: string;
   model: string;
   maxMicroUsd: number;
   state: 'HELD' | 'SETTLED' | 'RELEASED' | 'UNKNOWN';
@@ -29,6 +30,8 @@ export class FakeDeepReportLedger {
   readonly closed: DeepResearchReportCallResult[] = [];
   waiting = true;
   down = { terms: false, open: false, close: false };
+  /** So many next grants are given but their answers never arrive. */
+  lostAnswers = 0;
 
   constructor(
     public reserve: number | null,
@@ -83,6 +86,12 @@ export class FakeDeepReportLedger {
         refusal: DeepResearchReportCallRefusal.NOT_WAITING,
       });
     }
+    const known = this.byOperation(body.operationId);
+    if (known !== undefined) {
+      return known[1].state === 'HELD'
+        ? this.answer(this.grantOf(known[0], jobId, body, body.maxOutputTokens))
+        : Promise.resolve({ granted: false, refusal: DeepResearchReportCallRefusal.REPEATED });
+    }
     let maxOutputTokens = body.maxOutputTokens;
     if (this.reserve !== null) {
       const forOutput = this.reserve - this.cost(body.model, body.promptTokens, 0);
@@ -96,30 +105,23 @@ export class FakeDeepReportLedger {
     const maxMicroUsd = this.cost(body.model, body.promptTokens, maxOutputTokens);
     this.rows.set(grantId, {
       jobId,
+      operationId: body.operationId,
       model: body.model,
       maxMicroUsd,
       state: 'HELD',
       costMicroUsd: 0,
     });
     this.give(-maxMicroUsd);
-    return Promise.resolve({
-      granted: true,
-      grant: {
-        grantId,
-        jobId,
-        operationId: body.operationId,
-        provider: body.provider,
-        model: body.model,
-        maxOutputTokens,
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      },
-    });
+    return this.answer(this.grantOf(grantId, jobId, body, maxOutputTokens));
   };
 
   close = (_jobId: string, body: DeepResearchReportCallResult): Promise<boolean> => {
     if (this.down.close) return Promise.reject(new Error('unreachable'));
     this.closed.push(body);
-    const row = this.rows.get(body.grantId);
+    const row =
+      body.grantId === undefined
+        ? this.byOperation(body.operationId)?.[1]
+        : this.rows.get(body.grantId);
     if (row?.state !== 'HELD') return Promise.resolve(row !== undefined);
     if (body.outcome === DeepResearchReportCallOutcome.NOT_SENT) {
       row.state = 'RELEASED';
@@ -141,6 +143,29 @@ export class FakeDeepReportLedger {
 
   private rateOf(model: string): { input: number; output: number } | undefined {
     return new Map(Object.entries(this.rates)).get(model);
+  }
+
+  private byOperation(operationId: string): [string, Row] | undefined {
+    return [...this.rows].find(([, row]) => row.operationId === operationId);
+  }
+
+  private grantOf(
+    grantId: string,
+    jobId: string,
+    { operationId, provider, model }: DeepResearchReportCallRequest,
+    maxOutputTokens: number,
+  ): DeepResearchReportCallAnswer {
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    return {
+      granted: true,
+      grant: { grantId, jobId, operationId, provider, model, maxOutputTokens, expiresAt },
+    };
+  }
+
+  private answer(answer: DeepResearchReportCallAnswer): Promise<DeepResearchReportCallAnswer> {
+    if (this.lostAnswers === 0) return Promise.resolve(answer);
+    this.lostAnswers -= 1;
+    return Promise.reject(new Error('timed out'));
   }
 
   private give(microUsd: number): void {

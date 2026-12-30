@@ -27,6 +27,17 @@ export type DeepJobNewBudget = {
   optionCaps: DeepJobOptionTerms[] | null;
 };
 
+/** The money columns of a job as they are before its limit is raised, read under its row lock. */
+export type DeepJobBudgetBefore = {
+  maxCost: bigint | null;
+  reserve: bigint;
+  optionCaps: unknown;
+  runId: string;
+};
+
+/** The platform's own limit on a month of Deep research; null = none. */
+export type DeepPlatformLimit = { limitMicroUsd: number | null; monthStart: Date };
+
 /** A paused job taken by one caller, who then ends it. */
 export type DeepJobPauseTake = {
   leaseToken: string;
@@ -40,6 +51,8 @@ export type DeepJobPauseTake = {
 export type DeepJobTopUpOutcome = {
   /** False: the pause was already decided another way. */
   accepted: boolean;
+  /** True: the platform's monthly limit leaves no room, and nothing was asked. */
+  noRoom: boolean;
   /** Why auth-service said no; the job waits for its owner again. */
   refusal: DeepResearchExtendRefusal | null;
 };

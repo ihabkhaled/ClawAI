@@ -15,6 +15,7 @@ import { DEEP_RESEARCH_NO_FROZEN_TERMS } from '../constants/deep-research-price-
 import { DeepResearchWalletActivation } from '../enums/deep-research-start-policy.enum';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchPricePolicyService } from '../services/deep-research-price-policy.service';
+import { DeepResearchSubjectService } from '../services/deep-research-subject.service';
 import { DeepResearchWalletService } from '../services/deep-research-wallet.service';
 import {
   type DeepResearchWalletEnd,
@@ -600,7 +601,7 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       : new PolicyServiceWith(settingReader, tunables, options.implemented);
   const service = new DeepResearchAllowanceService(
     users as never,
-    plans as never,
+    new DeepResearchSubjectService(users as never, plans as never),
     usage as never,
     admissions as never,
     credit as never,

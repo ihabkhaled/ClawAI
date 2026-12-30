@@ -35,6 +35,13 @@ stay correct while services are rolled out one by one, and after a rollback to a
    delivered report; an option that failed entirely costs nothing.
 10. **A search is one unit, whatever the number of engines asked.** Counting requests would refund a good report because one vendor
     of several was down.
+11. **A job given back stays given back** (2026-12-31). A report that arrives later is kept, and the platform carries it. A second answer that
+    keeps money would charge a person who was told that everything returned.
+12. **A stop by the owner is their cost, a stop by us is ours** (2026-12-31; owner: a cancel pays what was used). Chat tells the two apart, and
+    only tokens the provider reported are charged. Without them the platform pays.
+13. **A lost answer is asked again under the same name** (2026-12-31). A top-up, a report call and a settlement each give the same answer to a
+    repeat, so a retry can neither charge twice nor strand money.
+14. **The platform's monthly limit is decided under one lock** (2026-12-31), for starts, claims and top-ups, a top-up being asked for included.
 
 ## Contracts
 
@@ -70,9 +77,16 @@ sequenceDiagram
 
 ## Not built
 
-The quote and the option picker (no caller sends options yet), a spending cap for each option while a job runs, top-ups,
-funding grants for the report writer, the server side of the pause states, the expiry of returned plan credit, and the writer of the cutover
-marker. research-service and auth-service still send the fee fields to customers; removing them is a later release.
+Built since, still dark: the quote, the option picker and a cap for each option
+([record](../changes/2026-12-30-deep-research-quote-and-option-caps.md)); top-ups, funding grants for the report writer and the server side of
+the pause ([record](../changes/2026-12-30-deep-research-pause-topup-report-money.md), [fixes](../changes/2026-12-31-deep-research-money-fixes.md)).
+
+Not built: the web screens of the pause, the expiry of returned plan credit, and the writer of the cutover marker.
+
+Not decided by the owner: whether the full price above the 50% line also applies to the job's own part (today options only), and whether the
+30% delivery test should judge the job's searches and its options apart (today together).
+
+research-service and auth-service still send the fee fields to customers; removing them is a later release.
 
 ## Consequences
 

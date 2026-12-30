@@ -42,6 +42,23 @@ function isBudgetInRange(
   );
 }
 
+/**
+ * A second limit is a top-up accepted in advance, so the rules of a top-up hold for it at the start: the whole budget
+ * stays within the largest one, and the part it adds is not below the smallest top-up.
+ */
+export function isSecondLimitInRange(
+  ask: { budgetMicroUsd?: number; secondLimitMicroUsd?: number },
+  range: DeepResearchPaymentInput['range'],
+  minTopUpMicroUsd: bigint,
+): boolean {
+  const { budgetMicroUsd = 0, secondLimitMicroUsd } = ask;
+  return (
+    secondLimitMicroUsd === undefined ||
+    (isBudgetInRange(secondLimitMicroUsd, range) &&
+      BigInt(secondLimitMicroUsd) - BigInt(budgetMicroUsd) >= minTopUpMicroUsd)
+  );
+}
+
 /** Question 2: how is it paid? An administrator is not charged; everyone else pays a confirmed budget from credit. */
 export function paymentModeOf(input: DeepResearchPaymentInput): DeepResearchPaymentDecision {
   if (input.isAdmin) return { payment: { mode: DeepResearchPaymentMode.EXEMPT }, refusal: null };

@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [Deep research: twelve money gaps of the pause and the top-up closed](2026-12-31-deep-research-money-fixes.md)                                                              |
 | 2026-12-30 | [Deep research: pause, top-up, report money, option searches](2026-12-30-deep-research-pause-topup-report-money.md)                                                         |
 | 2026-12-30 | [Rich answers are tested in every language; three wording and digit fixes](2026-12-30-rich-answers-language-tests.md)                                                       |
 | 2026-12-30 | [Charts in answers](2026-12-30-answer-charts.md)                                                                                                                            |

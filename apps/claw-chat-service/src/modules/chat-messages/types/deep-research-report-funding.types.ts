@@ -40,8 +40,11 @@ export type DeepResearchFundedCall = { funding: DeepResearchJobFunding; grantId:
 
 export type DeepResearchCallEnd = Pick<DeepResearchReportCallResult, 'outcome' | 'usage'>;
 
-/** Ends of granted calls research-service has not taken yet, by grant. */
-export type DeepResearchPendingBookings = Map<string, DeepResearchCallEnd>;
+/** An end research-service has not taken yet. `byOperation`: its id is the operation, for the grant never arrived. */
+export type DeepResearchPendingEnd = DeepResearchCallEnd & { byOperation?: true };
+
+/** Ends research-service has not taken yet, by grant or by operation. */
+export type DeepResearchPendingBookings = Map<string, DeepResearchPendingEnd>;
 
 export type DeepResearchGrantCheck = {
   grant: DeepResearchReportCallGrant;

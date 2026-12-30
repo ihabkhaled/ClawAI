@@ -17,6 +17,8 @@ describe('readDeepResearchLimits', () => {
     expect(readDeepResearchLimits(await createLoadedSettingsReader())).toEqual({
       dailyChargeCapMicroUsd: 50_000_000n,
       maxExtensionsPerJob: 5,
+      minTopUpMicroUsd: 1_000_000n,
+      maxBudgetMicroUsd: 20_000_000n,
     });
   });
 
@@ -43,10 +45,12 @@ describe('readDeepResearchLimits', () => {
     expect(limits.maxExtensionsPerJob).toBe(5);
   });
 
-  it('gives no daily limit when the settings have never been read', () => {
+  it('gives no daily limit and no largest budget when the settings have never been read', () => {
     expect(readDeepResearchLimits(createSettingsReader())).toEqual({
       dailyChargeCapMicroUsd: null,
       maxExtensionsPerJob: 5,
+      minTopUpMicroUsd: 1_000_000n,
+      maxBudgetMicroUsd: null,
     });
   });
 });

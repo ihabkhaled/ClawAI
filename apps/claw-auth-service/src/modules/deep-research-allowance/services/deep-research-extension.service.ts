@@ -19,13 +19,17 @@ import {
   type DeepResearchAdmissionRow,
   type DeepResearchTopUp,
 } from '../types/deep-research-allowance.types';
-import { type DeepResearchExtensionRow } from '../types/deep-research-extension.types';
+import {
+  type DeepResearchExtensionLimits,
+  type DeepResearchExtensionRow,
+} from '../types/deep-research-extension.types';
 import { sleep } from '../utilities/deep-research-decision.utility';
 import { storedRefusalOf } from '../utilities/deep-research-extension.utility';
 import { readDeepResearchLimits } from '../utilities/deep-research-limits.utility';
 import { maxCostOfTotal } from '../utilities/deep-research-wallet.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
 import { DeepResearchPricePolicyService } from './deep-research-price-policy.service';
+import { DeepResearchSubjectService } from './deep-research-subject.service';
 import { DeepResearchWalletService } from './deep-research-wallet.service';
 
 /**
@@ -47,6 +51,7 @@ export class DeepResearchExtensionService {
     private readonly policies: DeepResearchPricePolicyService,
     private readonly walletRule: DeepResearchWalletService,
     private readonly tunables: CachedSettingsReader,
+    private readonly subjects: DeepResearchSubjectService,
   ) {}
 
   async extend(
@@ -58,11 +63,13 @@ export class DeepResearchExtensionService {
       return { applied: false, refusal: DeepResearchExtendRefusal.NOT_ACTIVE };
     }
     const limits = this.limits();
+    const mayStart = await this.subjects.mayStart(ask.userId, now);
     const deadline = Date.now() + this.waitMs();
     do {
       const begun = await this.extensions.begin({
         admissionId: row.id,
         ask,
+        mayStart,
         ...limits,
         now,
       });
@@ -117,10 +124,13 @@ export class DeepResearchExtensionService {
     return false;
   }
 
-  private limits(): { dailyChargeCapMicroUsd: bigint; maxExtensionsPerJob: number } {
-    const { dailyChargeCapMicroUsd, maxExtensionsPerJob } = readDeepResearchLimits(this.tunables);
-    if (dailyChargeCapMicroUsd !== null) return { dailyChargeCapMicroUsd, maxExtensionsPerJob };
-    this.logger.error('top-up: the daily limit cannot be read');
+  private limits(): DeepResearchExtensionLimits {
+    const limits = readDeepResearchLimits(this.tunables);
+    const { dailyChargeCapMicroUsd, maxBudgetMicroUsd } = limits;
+    if (dailyChargeCapMicroUsd !== null && maxBudgetMicroUsd !== null) {
+      return { ...limits, dailyChargeCapMicroUsd, maxBudgetMicroUsd };
+    }
+    this.logger.error('top-up: the daily limit or the largest budget cannot be read');
     throw this.unavailable();
   }
 

@@ -53,6 +53,7 @@ import {
   optionCapsFieldOf,
   planRowOf,
   reserveFor,
+  secondLimitFieldOf,
   snapshotCapOf,
 } from '../utilities/deep-job-admission.utility';
 import { atLimitFieldOf } from '../utilities/deep-job-pause.utility';
@@ -419,6 +420,7 @@ export class DeepResearchAdmissionService {
         requestId: request.requestKey,
         confirmedPaid: await this.believedConfirmation(request),
         ...budgetFieldOf(request.budgetMicroUsd, request.options),
+        ...secondLimitFieldOf(request),
         ...newestPricePolicy(),
       });
     } catch (error) {

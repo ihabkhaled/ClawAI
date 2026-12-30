@@ -12,7 +12,7 @@ import { DeepPlannerLimitsService } from '../services/deep-planner-limits.servic
 import type { DeepHandoverLimits, DeepResearchPlanDocument } from '../types/deep-planner.types';
 import { citationNumbersOf } from '../utilities/deep-evidence.utility';
 import { documentFromDraft, planDocumentOf } from '../utilities/deep-plan-document.utility';
-import { implementsPricePolicy } from '../utilities/deep-price-policy.utility';
+import { hasNewerPricePolicy, implementsPricePolicy } from '../utilities/deep-price-policy.utility';
 import { codePlanOf } from '../utilities/deep-plan-vetting.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
@@ -185,14 +185,26 @@ export class DeepJobHandoverManager {
    * One waiting job. A writer that reported progress recently is alive: it is left alone past the window, up to the
    * longest window. One that was seen and fell silent (a restart or a release stopped it) is asked again, whatever
    * the number of sends so far, and keeps its sections. When the job does end, the writer is asked one last time, so
-   * the chat still gets a report that replaces the source list.
+   * the chat still gets a report that replaces the source list. A job that pays for its report is asked BEFORE it ends
+   * and never after (`lastCall`).
    */
   private async sweepOne(job: ResearchJob, limits: DeepHandoverLimits, now: Date): Promise<void> {
     const handover = planDocumentOf(job.researchPlan)?.handover ?? null;
     const waited = now.getTime() - (job.reportRequestedAt?.getTime() ?? 0);
     const lastSeen = handover?.lastProgressAt ? Date.parse(handover.lastProgressAt) : null;
     const silentFor = lastSeen === null ? null : now.getTime() - lastSeen;
-    if (this.isOver(waited, silentFor, limits)) {
+    if (handover !== null && hasNewerPricePolicy(job.pricePolicyVersion)) {
+      if (handover.lastCallAt) {
+        // Not asked again: a report after this end is a gift the platform would pay for.
+        const lastCallAge = now.getTime() - Date.parse(handover.lastCallAt);
+        if (lastCallAge >= limits.retryMinutes * MS_PER_MINUTE) await this.endWithoutReport(job.id);
+        return;
+      }
+      if (this.isOver(waited, silentFor, limits)) {
+        await this.lastCall(job, now);
+        return;
+      }
+    } else if (this.isOver(waited, silentFor, limits)) {
       await this.endAtWindow(job);
       return;
     }
@@ -229,6 +241,22 @@ export class DeepJobHandoverManager {
         ? handover !== null && handover.publishAttempts < limits.publishMax
         : silentFor >= retryMs;
     return due && now.getTime() - lastTry >= retryMs;
+  }
+
+  /**
+   * A job that pays for its report is not ended while finished sections may be waiting in the chat: ending refunds
+   * everything, and the sections would still arrive. The mark is saved before the message goes out, so the writer that
+   * reads it gets no new call granted and sends what it has while the job still waits.
+   */
+  private async lastCall(job: ResearchJob, now: Date): Promise<void> {
+    const plan = planDocumentOf(job.researchPlan);
+    if (!plan?.handover) return;
+    await this.evidence.savePlanDocument(job.id, {
+      ...plan,
+      handover: { ...plan.handover, lastCallAt: now.toISOString() },
+    });
+    this.logger.log(`research.deep last call for the report job=${job.id}`);
+    await this.publish(job.id);
   }
 
   private async endAtWindow(job: ResearchJob): Promise<void> {

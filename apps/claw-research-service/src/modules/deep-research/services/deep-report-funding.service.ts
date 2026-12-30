@@ -9,7 +9,11 @@ import {
 
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
-import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import {
+  ResearchChargeStatus,
+  type ResearchJob,
+  ResearchJobStatus,
+} from '../../../generated/prisma';
 import { DeepReportRateClient } from '../clients/deep-report-rate.client';
 import { MS_PER_MINUTE } from '../constants/deep-planner.constants';
 import { DEEP_PRICE_POLICY_UNKNOWN_CODE } from '../constants/deep-price-policy.constants';
@@ -29,14 +33,16 @@ import { ResearchJobChargeRepository } from '../repositories/research-job-charge
 import { ResearchJobReportChargeRepository } from '../repositories/research-job-report-charge.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { deepReportRatesSchema } from '../schemas/deep-report-rates.schema';
+import type { DeepReportCharge } from '../types/deep-report-funding.types';
 import { hasNewerPricePolicy, implementsPricePolicy } from '../utilities/deep-price-policy.utility';
 import { callCostOf, callSizeOf, highestRatesOf } from '../utilities/deep-report-funding.utility';
+import { isPastLastCall } from '../utilities/deep-plan-document.utility';
 import { DeepPlannerLimitsService } from './deep-planner-limits.service';
 
 /**
  * Pays for the report of a job with an accepted limit, out of the money kept for it. chat-service writes the report
  * and asks here before every model call: a grant is one row of the job's ledger, so it belongs to one job, is given
- * once per operation and is good for a short time. chat-service then tells how the call ended, and the cost is worked
+ * once per operation and is good for a short time. Asked again while that call is open, the answer is the same grant. chat-service then tells how the call ended, and the cost is worked
  * out here at the prices the grant was given at. A failed booking is an error to the caller, never swallowed: the
  * hold stays and chat-service sends the same words again.
  */
@@ -55,7 +61,7 @@ export class DeepReportFundingService {
   /** What is left for the report and what each model would cost, so the writer can plan how long it can be. */
   async terms(jobId: string, body: DeepReportFundingDto): Promise<DeepResearchReportFundingAnswer> {
     const job = await this.jobOf(jobId, body.userId);
-    if (!this.waits(job)) {
+    if (!this.waits(job) || isPastLastCall(job)) {
       return { waiting: false, reserveMicroUsd: 0, models: [] };
     }
     const priced = await Promise.all(
@@ -72,8 +78,13 @@ export class DeepReportFundingService {
     body: DeepReportCallOpenDto,
     now: Date = new Date(),
   ): Promise<DeepResearchReportCallAnswer> {
-    if (!this.waits(await this.jobOf(jobId, body.userId))) {
+    const job = await this.jobOf(jobId, body.userId);
+    if (!this.waits(job)) {
       return this.refused(jobId, DeepResearchReportCallRefusal.NOT_WAITING);
+    }
+    // Like money that ran out: the writer stops there and sends the sections it has.
+    if (isPastLastCall(job)) {
+      return this.refused(jobId, DeepResearchReportCallRefusal.NO_ROOM);
     }
     const rates = await this.rates.of(body.provider, body.model);
     if (rates === null) {
@@ -91,9 +102,16 @@ export class DeepReportFundingService {
   /** Books how a granted call ended. Also after the job ended or the grant ran out: the call was made. */
   async close(jobId: string, body: DeepReportCallResultDto): Promise<DeepReportCallBooking> {
     await this.jobOf(jobId, body.userId);
-    const charge = await this.reportCharges.find(jobId, body.grantId);
+    const key =
+      body.grantId === undefined
+        ? { operationId: this.rowNameOf(body.operationId ?? '') }
+        : { grantId: body.grantId };
+    const charge = await this.reportCharges.find(jobId, key);
     if (charge === null) {
-      throw new EntityNotFoundException('ResearchJobCharge', body.grantId);
+      throw new EntityNotFoundException(
+        'ResearchJobCharge',
+        body.grantId ?? body.operationId ?? '',
+      );
     }
     if (body.outcome === DeepResearchReportCallOutcome.NOT_SENT) {
       return { booked: await this.charges.release(jobId, charge.operationId) };
@@ -107,13 +125,19 @@ export class DeepReportFundingService {
       : { booked: await this.charges.settle(jobId, charge.operationId, cost) };
   }
 
-  /** Null when another call took the money between the look and the hold: look again. */
+  /** Null when another request came between the look and the hold: look again. */
   private async tryOpen(
     jobId: string,
     body: DeepReportCallOpenDto,
     rates: ModelCostRates,
     now: Date,
   ): Promise<DeepResearchReportCallAnswer | null> {
+    const operationId = this.rowNameOf(body.operationId);
+    // Before the money left is looked at: this call may be what took it.
+    const known = await this.reportCharges.find(jobId, { operationId });
+    if (known !== null) {
+      return this.answerAgain(jobId, body, rates, known);
+    }
     const job = await this.jobOf(jobId, body.userId);
     const size = callSizeOf(rates, body, this.leftOf(job));
     if (size === null) {
@@ -121,29 +145,55 @@ export class DeepReportFundingService {
     }
     const held = await this.reportCharges.hold({
       jobId,
-      operationId: `${DEEP_REPORT_OPERATION_PREFIX}${body.operationId}`,
+      operationId,
       maxMicroUsd: size.maxMicroUsd,
       modelRates: rates,
+      createdAt: now,
     });
-    if (held.result === DeepJobHoldResult.REPEAT) {
-      return this.refused(jobId, DeepResearchReportCallRefusal.REPEATED);
-    }
-    if (held.result !== DeepJobHoldResult.HELD) {
-      return null;
-    }
+    return held.result === DeepJobHoldResult.HELD
+      ? this.granted(jobId, body, held.grantId, size.maxOutputTokens, now)
+      : null;
+  }
+
+  /**
+   * The answer to a request may be lost on its way, so chat-service asks once more under the same name. While that
+   * call is open and is for the same model, it gets the grant it was given, good until the same moment.
+   */
+  private answerAgain(
+    jobId: string,
+    body: DeepReportCallOpenDto,
+    rates: ModelCostRates,
+    known: DeepReportCharge,
+  ): DeepResearchReportCallAnswer {
+    const stored = deepReportRatesSchema.parse(known.modelRates) as ModelCostRates;
+    const size =
+      known.status === ResearchChargeStatus.HELD &&
+      stored.provider === rates.provider &&
+      stored.model === rates.model
+        ? callSizeOf(stored, body, Number(known.maxMicroUsd))
+        : null;
+    return size === null
+      ? this.refused(jobId, DeepResearchReportCallRefusal.REPEATED)
+      : this.granted(jobId, body, known.id, size.maxOutputTokens, known.createdAt);
+  }
+
+  private granted(
+    jobId: string,
+    { operationId, provider, model }: DeepReportCallOpenDto,
+    grantId: string,
+    maxOutputTokens: number,
+    since: Date,
+  ): DeepResearchReportCallAnswer {
     const life = this.planner.current().reportCallMinutes * MS_PER_MINUTE;
+    const expiresAt = new Date(since.getTime() + life).toISOString();
     return {
       granted: true,
-      grant: {
-        grantId: held.grantId,
-        jobId,
-        operationId: body.operationId,
-        provider: body.provider,
-        model: body.model,
-        maxOutputTokens: size.maxOutputTokens,
-        expiresAt: new Date(now.getTime() + life).toISOString(),
-      },
+      grant: { grantId, jobId, operationId, provider, model, maxOutputTokens, expiresAt },
     };
+  }
+
+  private rowNameOf(operationId: string): string {
+    return `${DEEP_REPORT_OPERATION_PREFIX}${operationId}`;
   }
 
   /** Another person's job is a 404. A rule this image does not run is a 503, so the caller waits for one that does. */

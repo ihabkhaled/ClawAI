@@ -27,6 +27,7 @@ import { promptTokenCeiling } from '../utilities/deep-research-report-budget.uti
 import { readingContext } from '../utilities/long-input.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { AccessControlService } from '../services/access-control.service';
+import { StreamCancellationService } from '../services/stream-cancellation.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { DeepResearchReportFundingManager } from './deep-research-report-funding.manager';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
@@ -120,7 +121,7 @@ export class DeepResearchModelRunnerManager {
       });
       sent = true;
       const usable = this.isUsable(response, signal);
-      end = callEndOf(response, usable);
+      end = callEndOf(response, usable, StreamCancellationService.wasStoppedByOwner(signal));
       if (!usable) {
         throw this.failureOf(response, signal);
       }

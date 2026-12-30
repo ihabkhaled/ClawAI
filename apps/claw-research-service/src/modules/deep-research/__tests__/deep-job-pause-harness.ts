@@ -2,9 +2,11 @@ import { type Mock, vi } from 'vitest';
 import { DeepResearchPauseReason } from '@claw/shared-types';
 
 import { type ResearchJob, ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
+import { DeepJobApprovalResult } from '../enums/deep-job-approval-result.enum';
 import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import type { ResearchJobPauseRepository } from '../repositories/research-job-pause.repository';
 import type { DeepJobPauseRef } from '../types/deep-job-pause.types';
+import { addedCostOf } from '../utilities/deep-job-pause.utility';
 import { type DeepHarness, type FakeJobStore, makeHarness, makeJob } from './deep-research-harness';
 
 const HOUR = 3_600_000;
@@ -22,7 +24,10 @@ type PausePort = Pick<
 >;
 
 /** The pause repository's rules in memory, on the test's clock. The real SQL has its own spec on PostgreSQL. */
-export function pauseStoreOn(store: FakeJobStore): PausePort {
+export function pauseStoreOn(
+  store: FakeJobStore,
+  committed: { microUsd: number } = { microUsd: 0 },
+): PausePort {
   const all = (): ResearchJob[] => [...store.jobs.values()];
   const write = (id: string, patch: Partial<ResearchJob>): boolean => {
     const job = store.job(id);
@@ -45,10 +50,14 @@ export function pauseStoreOn(store: FakeJobStore): PausePort {
   });
   const overdue = (job: ResearchJob): boolean =>
     job.decisionDeadlineAt !== null && job.decisionDeadlineAt.getTime() <= Date.now();
+  const fits = (job: ResearchJob, addMicroUsd: number, limit: number | null): boolean =>
+    limit === null || committed.microUsd + addedCostOf(job, addMicroUsd) <= limit;
   const { PAUSED_BUDGET, EXTENDING, RUNNING, QUEUED } = ResearchJobStatus;
   return {
-    stopAtLimit: async (input) => {
-      const job = store.job(input.jobId);
+    stopAtLimit: async (asked, { limitMicroUsd }) => {
+      const job = store.job(asked.jobId);
+      const hasRoom = fits(job, asked.topUp?.addMicroUsd ?? 0, limitMicroUsd);
+      const input = hasRoom ? asked : { ...asked, topUp: null };
       if (
         job.leaseToken !== input.leaseToken ||
         job.status !== RUNNING ||
@@ -71,15 +80,18 @@ export function pauseStoreOn(store: FakeJobStore): PausePort {
         nextRunAt: new Date(),
       });
     },
-    approve: async (ref, topUp) => {
+    approve: async (ref, topUp, { limitMicroUsd }) => {
+      if (!fits(store.job(ref.jobId), topUp.addMicroUsd, limitMicroUsd)) {
+        return DeepJobApprovalResult.NO_ROOM;
+      }
       const job = at(ref, [PAUSED_BUDGET]);
-      return job === null || overdue(job) || job.cancelRequested
-        ? false
-        : write(job.id, {
-            status: EXTENDING,
-            topUpKey: topUp.key,
-            topUpMicroUsd: BigInt(topUp.addMicroUsd),
-          });
+      if (job === null || overdue(job) || job.cancelRequested) return DeepJobApprovalResult.DECIDED;
+      write(job.id, {
+        status: EXTENDING,
+        topUpKey: topUp.key,
+        topUpMicroUsd: BigInt(topUp.addMicroUsd),
+      });
+      return DeepJobApprovalResult.ACCEPTED;
     },
     resume: async (ref, budget) => {
       const job = at(ref, [EXTENDING]);
@@ -101,7 +113,10 @@ export function pauseStoreOn(store: FakeJobStore): PausePort {
     },
     take: async (ref, take) => {
       const cancels = take.finishReason === null;
-      const job = at(ref, cancels ? [PAUSED_BUDGET, EXTENDING] : [PAUSED_BUDGET]);
+      const job = at(
+        ref,
+        cancels || take.overdueOnly ? [PAUSED_BUDGET, EXTENDING] : [PAUSED_BUDGET],
+      );
       return job === null ||
         (!cancels && job.cancelRequested) ||
         (take.overdueOnly && !overdue(job))
@@ -141,12 +156,9 @@ export function makePauseHarness(allowance?: { settle: Mock }): PauseHarness {
   const harness = makeHarness({
     ...(allowance === undefined ? {} : { allowance }),
     pauses: ({ store, finalizer, settings, reader, events }) => {
-      Object.assign(store, {
-        usage: async () => ({ platformCommittedMicroUsd: committed.microUsd }),
-      });
       made = new DeepJobPauseManager(
         store as never,
-        pauseStoreOn(store) as never,
+        pauseStoreOn(store, committed) as never,
         finalizer,
         { extend } as never,
         settings as never,

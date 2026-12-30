@@ -51,10 +51,10 @@ export class DeepJobDecisionsService {
       return this.views.get(userId, id);
     }
     this.assertAnswers(job, dto);
-    if (!(await this.pauses.platformHasRoom(job, dto.addMicroUsd))) {
+    const { accepted, noRoom, refusal } = await this.pauses.approve(job, dto.addMicroUsd);
+    if (noRoom) {
       throw this.refused(DeepJobRefusal.PLATFORM_BUDGET, DEEP_JOB_REFUSAL_MESSAGE_KEY);
     }
-    const { accepted, refusal } = await this.pauses.approve(job, dto.addMicroUsd);
     if (!accepted && !this.isRepeat(await this.owned(userId, id), dto)) {
       throw this.alreadyDecided();
     }
@@ -76,6 +76,9 @@ export class DeepJobDecisionsService {
   }
 
   private topUpRefused(refusal: DeepResearchExtendRefusal): BusinessException {
+    if (refusal === DeepResearchExtendRefusal.NOT_ALLOWED) {
+      return this.refused(DeepJobRefusal.NOT_ON_PLAN, DEEP_JOB_REFUSAL_MESSAGE_KEY);
+    }
     return refusal === DeepResearchExtendRefusal.NO_CREDIT ||
       refusal === DeepResearchExtendRefusal.LIMIT
       ? this.refused(DeepJobRefusal.NO_CREDIT_OR_LIMIT, DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY)

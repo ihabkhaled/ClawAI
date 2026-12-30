@@ -54,6 +54,10 @@ evidence that counts is a server-side capture read or a verified webhook.
   undecided is closed at the settlement from what the ledger shows.
 - **Attack:** pass the daily limit with top-ups, or with starts and top-ups at once. **Control:** both count under one per-user lock, and a
   top-up counts from before its charge, on its own day.
+- **Attack:** top up from a suspended account or a plan without Deep research, or with a dust or a huge amount. **Control:** the account and
+  the plan are read again for every top-up; an admin-set least amount and the largest budget of a start bound it, the second limit too.
+- **Attack:** none needed: a charge that stalls can land after its refusal and after the job was closed. **Control:** a sweep looks at every
+  refused top-up once no hold can be open any more, and gives such a charge back, once.
 - **Residual:** a hold left open by a crash inside the charge returns only when the credit sweeper frees it; the job stays owed until then.
 
 ### Price and plan tampering
@@ -367,15 +371,18 @@ choice, never refused). A failed quota record is only logged, as in chat.
 
 ### Deep research report paid by the job (2026-12-30, not switched on)
 
-| Threat                                            | Answer                                                                                                              |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A made-up grant to skip the allowance and credit  | The chokepoint accepts only the object chat itself issued from research-service's answer; a copy or JSON is refused |
-| One grant used twice, late, or for a dearer model | One call per grant, checked end time, provider and model; one ledger row per operation                              |
-| A grant for another person's job                  | Service token plus owner check: 404                                                                                 |
-| Chat, or someone in its place, names a lower cost | Only tokens are taken; research-service prices them at the prices the grant was given at                            |
-| Searching eats the money the report needs         | Every other hold sees the maximum less the reserve                                                                  |
-| A call that was made is never booked              | Its hold stays, its end is kept in Redis and sent again, settlement waits; after the wait the platform carries it   |
-| A refused grant turns into a bill for the user    | The writer ends or shortens the report; it never falls back to the user's allowance                                 |
+| Threat                                            | Answer                                                                                                                                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A made-up grant to skip the allowance and credit  | The chokepoint accepts only the object chat itself issued from research-service's answer; a copy or JSON is refused                                                                                                       |
+| One grant used twice, late, or for a dearer model | One call per grant, checked end time, provider and model; one ledger row per operation                                                                                                                                    |
+| A grant for another person's job                  | Service token plus owner check: 404                                                                                                                                                                                       |
+| Chat, or someone in its place, names a lower cost | Only tokens are taken; research-service prices them at the prices the grant was given at                                                                                                                                  |
+| Searching eats the money the report needs         | Every other hold sees the maximum less the reserve                                                                                                                                                                        |
+| A call that was made is never booked              | Its hold stays, its end is kept in Redis and sent again, settlement waits; after the wait the platform carries it                                                                                                         |
+| The answer with the grant is lost                 | Asked again under the same operation it is the same grant and hold; one that never arrives is given back by that name, also by the next run. A request that arrives after chat gave up keeps its hold until the wait ends |
+| A cancel during a call to get its text for free   | The owner's own stop is told apart from ours; the tokens the provider reported are charged to the job                                                                                                                     |
+| Reports asked for, then the refund too            | A job given back is never charged again; the writer's last call comes before the end, and no call is granted after it                                                                                                     |
+| A refused grant turns into a bill for the user    | The writer ends or shortens the report; it never falls back to the user's allowance                                                                                                                                       |
 
 ### Deep research pause and top-up, research side (2026-12-30, not switched on)
 
@@ -387,7 +394,8 @@ choice, never refused). A failed quota record is only logged, as in chat.
 | Money taken while the owner is silent            | Only an approval, or the second limit accepted at the start, asks for money; the deadline finishes the job                  |
 | Calls that go on after a cancel or a finish      | The charge hold refuses a row with a cancel or a finish on it                                                               |
 | Another person's job                             | 404 before anything is read or asked                                                                                        |
-| An owner's money lifting a platform limit        | The platform's monthly limit is checked before every top-up                                                                 |
+| An owner's money lifting a platform limit        | Checked in the transaction that accepts the top-up, under the lock starts and claims take; a top-up being asked for counts  |
+| A job kept waiting for ever                      | At the deadline it is asked once more, then ends with its report; a charge that lands later goes back at the settlement     |
 
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 

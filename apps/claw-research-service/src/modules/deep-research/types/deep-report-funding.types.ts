@@ -9,16 +9,24 @@ export type DeepReportHoldInput = {
   /** The most the call may cost. */
   maxMicroUsd: number;
   modelRates: ModelCostRates;
+  /** The grant's time runs from here, however often it is answered. */
+  createdAt?: Date;
 };
 
 export type DeepReportHold =
   | { result: DeepJobHoldResult.HELD; grantId: string }
   | { result: DeepJobHoldResult.NO_ROOM | DeepJobHoldResult.REPEAT };
 
+/** A granted call by its grant, or by the name it was asked under. */
+export type DeepReportChargeKey = { grantId: string } | { operationId: string };
+
 /** One granted call as the ledger keeps it. */
 export type DeepReportCharge = {
+  id: string;
   operationId: string;
   status: ResearchChargeStatus;
+  maxMicroUsd: bigint;
+  createdAt: Date;
   modelRates: unknown;
 };
 

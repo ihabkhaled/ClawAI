@@ -164,25 +164,59 @@ describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
     expect(await money(job.id)).toEqual({ held: 0, cost: 320, reserve: 0 });
   });
 
-  it('grants, books and closes one call through the service, for its own job only', async () => {
-    const job = await add();
-    const other = await add({ userId: job.userId });
-    const funding = new DeepReportFundingService(
+  const fundingService = () =>
+    new DeepReportFundingService(
       new ResearchJobRepository(prisma as never),
       reportCharges,
       charges,
       { of: async () => modelRates() } as never,
       new DeepPlannerLimitsService(),
     );
-    const answer = await funding.open(job.id, {
-      userId: job.userId,
-      operationId: 'a1',
-      provider: 'GEMINI',
-      model: 'writer-1',
-      promptTokens: 10_000,
-      maxOutputTokens: 2000,
-      minOutputTokens: 400,
-    });
+  const ask = (job: ResearchJob) => ({
+    userId: job.userId,
+    operationId: 'a1',
+    provider: 'GEMINI',
+    model: 'writer-1',
+    promptTokens: 10_000,
+    maxOutputTokens: 2000,
+    minOutputTokens: 400,
+  });
+
+  it('answers a request whose answer was lost with the same grant and one hold (L1)', async () => {
+    // Room for one call only: the repeat must not be told that the money is gone.
+    const job = await add({ finalizationReserveMicroUsd: 30n });
+    const funding = fundingService();
+
+    const [first, second] = await Promise.all([
+      funding.open(job.id, ask(job)),
+      funding.open(job.id, ask(job)),
+    ]);
+    expect(first).toMatchObject({ granted: true });
+    expect(second).toEqual(first);
+    expect(await money(job.id)).toEqual({ held: 30, cost: 300, reserve: 0 });
+  });
+
+  it('gives back the hold of a grant that never arrived, by the name of its operation (L1)', async () => {
+    const job = await add();
+    const other = await add({ userId: job.userId });
+    const funding = fundingService();
+    await funding.open(job.id, { ...ask(job), operationId: 'a0' });
+    await funding.open(job.id, ask(job));
+    const lost = { userId: job.userId, operationId: 'a1', outcome: Outcome.NOT_SENT } as const;
+
+    await expect(funding.close(other.id, lost)).rejects.toMatchObject({ status: 404 });
+    await expect(funding.close(job.id, lost)).resolves.toEqual({ booked: true });
+    await expect(funding.close(job.id, lost)).resolves.toEqual({ booked: false });
+    // The other call keeps its hold.
+    expect(await money(job.id)).toEqual({ held: 30, cost: 300, reserve: 170 });
+    await expect(funding.open(job.id, ask(job))).resolves.toMatchObject({ refusal: 'REPEATED' });
+  });
+
+  it('grants, books and closes one call through the service, for its own job only', async () => {
+    const job = await add();
+    const other = await add({ userId: job.userId });
+    const funding = fundingService();
+    const answer = await funding.open(job.id, ask(job));
     if (!answer.granted) {
       throw new Error('expected a grant');
     }

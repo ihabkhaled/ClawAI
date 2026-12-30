@@ -14,6 +14,7 @@ import {
   STREAM_CANCEL_CARRY_KEY_PREFIX,
   STREAM_CANCEL_CARRY_TTL_SECONDS,
   STREAM_CANCEL_CHANNEL,
+  STREAM_RUN_LOCK_LOST_MESSAGE,
   STREAM_RUN_REPLACED_MESSAGE,
 } from '../constants/stream-cancellation.constants';
 import { describeStreamError } from '../utilities/chat-stream-frame.utility';
@@ -76,6 +77,14 @@ export class StreamCancellationService implements OnModuleInit {
   static wasReplaced(signal: AbortSignal): boolean {
     const reason: unknown = signal.reason;
     return reason instanceof DOMException && reason.message === STREAM_RUN_REPLACED_MESSAGE;
+  }
+
+  /** True when the person pressed Stop: not a newer run on the key, and not a writer that lost its job. */
+  static wasStoppedByOwner(signal: AbortSignal): boolean {
+    const reason: unknown = signal.reason;
+    const lockLost =
+      reason instanceof DOMException && reason.message === STREAM_RUN_LOCK_LOST_MESSAGE;
+    return signal.aborted && !lockLost && !StreamCancellationService.wasReplaced(signal);
   }
 
   /**

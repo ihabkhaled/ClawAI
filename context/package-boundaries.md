@@ -172,3 +172,5 @@ research-service and chat-service. It folds runs of space, so padding cannot sep
 `@claw/shared-types`: the deep research contracts carry the quoted options and their caps; none is offered yet.
 
 `@claw/shared-types`: the deep research contracts carry the pause and top-up shapes (2026-12-31); nothing is switched on.
+
+`@claw/shared-types`: the deep research contracts gained the owner-stop end and the smallest top-up shapes (2026-12-31); still switched off.

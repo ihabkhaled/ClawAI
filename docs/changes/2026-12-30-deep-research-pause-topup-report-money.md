@@ -31,3 +31,7 @@ Additive migrations only. Previous images ignore the new columns. A job of rule 
 
 Web screens for the pause and the top-up, notices and email, the video and second-review options, the start check that still
 asks for the person's AI allowance, compare and lab runs under the new rule, chat-service's price-rule label, and the switch.
+
+This change also left three gaps it did not name: a top-up did not raise the money kept for the report, a job could stay in `EXTENDING` for
+ever, and a top-up did not check that the account may still use Deep research. All three, and nine more, are closed by
+[the money fixes of 2026-12-31](2026-12-31-deep-research-money-fixes.md).

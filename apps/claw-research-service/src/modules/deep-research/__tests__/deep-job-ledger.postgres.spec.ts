@@ -5,6 +5,10 @@ import {
   ResearchJobStatus,
 } from '../../../generated/prisma';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
+import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
+import { ResearchJobReportChargeRepository } from '../repositories/research-job-report-charge.repository';
 import { ResearchJobChargeRepository } from '../repositories/research-job-charge.repository';
 import { addJob, connect, emptyJobs, NEWER, NOW } from './deep-price-policy-pg-harness';
 
@@ -190,7 +194,7 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
     await expect(rows(job.id, ResearchChargeStatus.UNKNOWN)).resolves.toBe(1);
   });
 
-  it('adds up each option on its own: real cost up to the hold, only what was booked before the end', async () => {
+  it('adds up each option on its own: real cost up to the hold, only what was booked', async () => {
     const job = await running({
       maxCostMicroUsd: 10_000n,
       optionCaps: [
@@ -214,13 +218,74 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
 
     const video = { key: 'AUDIOVISUAL_VIDEO', costMicroUsd: 160, tried: 3, done: 2 };
     const languages = { key: 'EXTRA_LANGUAGES', costMicroUsd: 0, tried: 1, done: 0 };
-    await expect(charges.optionTotals(job.id, null)).resolves.toEqual([video, languages]);
-    const endedBefore = new Date(Date.now() - 60 * 60_000);
-    await expect(charges.optionTotals(job.id, endedBefore)).resolves.toEqual([
-      { ...video, costMicroUsd: 0, done: 0 },
-      languages,
+    await expect(charges.optionTotals(job.id)).resolves.toEqual([video, languages]);
+    await expect(charges.optionTotals('no-such-job')).resolves.toEqual([]);
+  });
+
+  it('says of an option exactly what the job was charged for it, also when a call ends after the job', async () => {
+    const job = await running({ optionCaps: [{ key: VIDEO, maxCostMicroUsd: 400 }] });
+    for (const id of ['in-time', 'after-the-end', 'after-the-settlement']) {
+      await on(job, VIDEO, id, 100);
+    }
+    await charges.settle(job.id, 'in-time', 60);
+    await prisma.researchJob.update({
+      where: { id: job.id },
+      data: { status: ResearchJobStatus.CANCELLED, finishedAt: new Date(Date.now() - 60_000) },
+    });
+    await charges.settle(job.id, 'after-the-end', 50);
+    await charges.closeOpen(job.id);
+    await charges.settle(job.id, 'after-the-settlement', 70);
+
+    const { cost } = await money(job.id);
+    expect(cost).toBe(110);
+    await expect(charges.optionTotals(job.id)).resolves.toEqual([
+      { key: VIDEO, costMicroUsd: cost, tried: 3, done: 2 },
     ]);
-    await expect(charges.optionTotals('no-such-job', null)).resolves.toEqual([]);
+  });
+
+  it("puts a cost booked after the search on the month's spend too, once, like on the job", async () => {
+    const job = await running({ finalizationReserveMicroUsd: 500n });
+    const ledgerKey = runLedgerKey(job.runId);
+    await prisma.researchCostEntry.create({
+      data: { ledgerKey, origin: 'RUN', userId: job.userId, runId: job.runId },
+    });
+    const spent = async (): Promise<number> =>
+      Number(
+        (await prisma.researchCostEntry.findUniqueOrThrow({ where: { ledgerKey } })).costMicroUsd,
+      );
+    await hold(job, 'search', 100);
+    await hold(job, 'slow', 100);
+    // The copy of the job the worker holds was read before this booking.
+    const stale = await prisma.researchJob.findUniqueOrThrow({ where: { id: job.id } });
+    await charges.settle(job.id, 'search', 40);
+    expect(await spent()).toBe(0);
+
+    const evidence = new ResearchJobEvidenceRepository(prisma as never);
+    await expect(
+      evidence.handOver({
+        job: stale,
+        leaseToken: 'lease',
+        stopReason: DeepJobStopReason.COST_CAP,
+        bundle: {} as never,
+        document: {} as never,
+        numbers: new Map(),
+        now: new Date(),
+      }),
+    ).resolves.toBe(true);
+    expect(await spent()).toBe(40);
+
+    await charges.settle(job.id, 'slow', 30);
+    const reports = new ResearchJobReportChargeRepository(prisma as never);
+    await reports.hold({
+      jobId: job.id,
+      operationId: 'report:1',
+      maxMicroUsd: 300,
+      modelRates: {} as never,
+    });
+    await charges.settle(job.id, 'report:1', 250);
+    await charges.settle(job.id, 'report:1', 250);
+    expect((await money(job.id)).cost).toBe(320);
+    expect(await spent()).toBe(320);
   });
 
   const on = (

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ResearchJob } from '../../../generated/prisma';
 import type { DeepPlanDraft, DeepResearchPlanDocument } from '../types/deep-planner.types';
 
 const queryShape = z.object({
@@ -37,6 +38,7 @@ const documentShape = z.object({
       lastPublishAttemptAt: z.string().nullable(),
       publishedAt: z.string().nullable(),
       lastProgressAt: z.string().nullable().optional(),
+      lastCallAt: z.string().nullable().optional(),
     })
     .nullable(),
 });
@@ -45,6 +47,11 @@ const documentShape = z.object({
 export function planDocumentOf(stored: unknown): DeepResearchPlanDocument | null {
   const parsed = documentShape.safeParse(stored);
   return parsed.success ? (parsed.data as DeepResearchPlanDocument) : null;
+}
+
+/** True once the writer was asked for what it has: the job ends soon, so it starts no other model call. */
+export function isPastLastCall(job: Pick<ResearchJob, 'researchPlan'>): boolean {
+  return Boolean(planDocumentOf(job.researchPlan)?.handover?.lastCallAt);
 }
 
 /** A vetted draft as the first stored document. */

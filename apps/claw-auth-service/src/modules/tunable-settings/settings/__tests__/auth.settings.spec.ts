@@ -51,6 +51,7 @@ describe('auth settings registry', () => {
     ['deepResearchPricePhase', 'TRIAL'],
     ['deepResearchUserDailyChargeCapMicroUsd', 50_000_000],
     ['deepResearchMaxExtensionsPerJob', 5],
+    ['deepResearchTopUpMinMicroUsd', 1_000_000],
     ['mediaMarginBps', 2000],
     ['deepResearchFreeMinAccountAgeHours', 24],
     ['deepResearchClaimStaleSeconds', 60],
@@ -88,7 +89,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(67);
+    expect(authSettingsRegistry.definitions).toHaveLength(68);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -179,6 +180,8 @@ describe('auth settings registry', () => {
     ['deepResearchMaxExtensionsPerJob', -1],
     ['deepResearchMaxExtensionsPerJob', 51],
     ['deepResearchMaxExtensionsPerJob', 1.5],
+    ['deepResearchTopUpMinMicroUsd', 0],
+    ['deepResearchTopUpMinMicroUsd', 99_999],
   ] as const)('refuses %s = %i and never clamps it', (name, value) => {
     const result = validateValue(settings[name], value);
     expect(result.ok).toBe(false);

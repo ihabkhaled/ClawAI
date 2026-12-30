@@ -1990,9 +1990,14 @@ For a job whose `pricePolicyVersion` is above 1 and that has a limit. Jobs of to
 - **A grant is a ledger row** (`fromReserve`, prices frozen in `modelRates`): one per operation, valid for
   `research.deepHandover.reportCallMinutes`. When the money does not cover the length asked for, a shorter one is granted, or `NO_ROOM`.
 - **Booking.** `ANSWERED` settles at the frozen prices, at most what was held; the rest goes back to the reserve. `NOT_SENT` releases.
-  `UNUSABLE` becomes `UNKNOWN`: the money stays out of the reserve and is not the owner's cost. A second booking changes nothing.
+  `UNUSABLE` becomes `UNKNOWN`: the money stays out of the reserve and is not the owner's cost. `STOPPED_BY_OWNER` (the owner cancelled during
+  the call) settles the tokens reported, because a cancel pays what was used; without tokens it is `UNKNOWN` too. A second booking changes nothing.
+- **A lost answer.** `report-calls` with the operation of a call that is still open answers the same grant with the same end time; an operation
+  that ended is `REPEATED`. `.../result` names a grant, or for `NOT_SENT` only the operation, for a grant that never arrived.
+- **The last call.** When the job's time for its report is over, the writer is asked once more (`handover.lastCallAt`). From then on no call is
+  granted; it has `research.deepHandover.retryMinutes` to send the sections it has, then the job ends without a report and all returns.
+- **Month's spend.** A call booked after the search ended is added to the job's `ResearchCostEntry` as well.
 - **Settlement waits** while a report call is `HELD`, up to `research.deepHandover.reportBookingWaitMinutes` after the job ended.
-- **Not built:** a top-up does not raise the reserve; an answer to `report-calls` that is lost leaves its hold until the wait ends.
 - Tests: `deep-report-funding*.spec.ts`, `deep-report-settlement.spec.ts`, and `deep-report-funding.postgres.spec.ts` with
   `DEEP_REPORT_PG_URL` (a throwaway database of its own: it deletes every job).
 
@@ -2030,7 +2035,11 @@ the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `Research
   (no pause), `CONTINUE_TO_SECOND_LIMIT`. The second limit is asked for only when the first is used up, once, under the key
   `auto:<jobId>`; refused, or past the platform's monthly limit, it becomes `ASK`. Chat starts send none.
 - **Top-up.** `POST internal/deep-research/extend` at auth-service. The amount and the approval key (the pause id) are saved
-  first; no answer, a 5xx or an unreadable one leaves the job in `EXTENDING` and the sweep asks again with the same key.
+  first; no answer, a 5xx or an unreadable one leaves the job in `EXTENDING` and the sweep asks again with the same key. After the
+  decision deadline it asks once more and then finishes the job from what was found.
+- **The platform's monthly limit** is checked in the transaction that accepts a top-up, under the advisory lock of starts and claims
+  (`utilities/deep-platform-money.utility.ts`). A job in `EXTENDING` counts with what its top-up would add.
+- **The report's share.** A raised limit raises `finalizationReserveMicroUsd` in proportion to the job's own part (`raisedReserveOf`).
 - **Finish now** writes `finishReason` on the row. From then on no charge can be held, a running worker stops before its next
   search, and the job goes to its report without notes or gap rounds (`FINISHED_BY_USER`). A crash in between is finished by
   the next worker from the same column.
@@ -2038,7 +2047,8 @@ the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `Research
   pause moves `expiresAt` by its length. A paused job holds no worker slot, but counts against its owner's active jobs and
   the platform's committed money. The sweep is the first step of the settlement loop (API role).
 - **Refusals.** 409 `DEEP_RESEARCH_PAUSE_DECIDED` (late, or an older pause), 409 `DEEP_RESEARCH_NOTHING_TO_FINISH`, 402
-  `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT`, 429 `DEEP_RESEARCH_PLATFORM_BUDGET`. The same approval sent twice is one top-up.
+  `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT`, 429 `DEEP_RESEARCH_PLATFORM_BUDGET`, `DEEP_RESEARCH_NOT_ON_PLAN` when auth-service answers that the
+  account may not use Deep research any more. The same approval sent twice is one top-up.
 - **Not built:** notifications and emails, the web screens and the texts of the new codes and stop reason, the top-up range on the
   job view (`pause.topUp` is null), pausing by the owner.
 - **Tests:** `deep-job-budget-pause.spec.ts`, `deep-job-limit-choice.spec.ts`, `deep-research-routes.spec.ts`, and on a real

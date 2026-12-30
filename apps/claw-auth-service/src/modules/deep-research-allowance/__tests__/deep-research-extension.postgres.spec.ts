@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   type DeepResearchAdmission,
   type DeepResearchBudgetExtension,
+  UserStatus,
 } from '../../../generated/prisma';
 import { type CreditReservationManager } from '../../credit/managers/credit-reservation.manager';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
@@ -309,6 +310,61 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
     });
     expect(await one.extend(second)).toEqual(refused(Refusal.LIMIT));
     await expectPaid(job.userId, 7n * DOLLAR);
+  });
+
+  it('keeps the whole budget under the largest one and every top-up above the smallest', async () => {
+    const job = await running(await person(100n * DOLLAR));
+    const over = 16n * DOLLAR;
+    const tooMuch = ask(job, {
+      approvalKey: 'over',
+      addMicroUsd: Number(over),
+      expectedTotalMicroUsd: Number(BUDGET + over),
+    });
+    const tooLittle = ask(job, {
+      approvalKey: 'under',
+      addMicroUsd: 1,
+      expectedTotalMicroUsd: Number(BUDGET) + 1,
+    });
+    expect(await topUps().extend(tooMuch)).toEqual(refused(Refusal.LIMIT));
+    expect(await topUps().extend(tooLittle)).toEqual(refused(Refusal.LIMIT));
+    await expectPaid(job.userId, BUDGET);
+    // Neither used one of the job's top-ups up.
+    const one = topUps({ [settings.deepResearchMaxExtensionsPerJob.key]: 1 });
+    expect(await one.extend(ask(job))).toEqual(appliedAt(7n * DOLLAR));
+  });
+
+  it.each([
+    [
+      'a suspended account',
+      async (userId: string) => {
+        await stack.prisma.user.update({
+          where: { id: userId },
+          data: { status: UserStatus.SUSPENDED },
+        });
+      },
+    ],
+    [
+      'a plan that starts no such job any more',
+      async (userId: string) => {
+        await assignPlan(stack, userId, 'free');
+      },
+    ],
+  ])('takes no more money for %s; what was decided before stays decided', async (_name, change) => {
+    const job = await running();
+    await topUps().extend(ask(job));
+    await change(job.userId);
+
+    const second = ask(job, {
+      pauseId: 'pause-2',
+      approvalKey: 'pause-2',
+      expectedTotalMicroUsd: Number(BUDGET + ADD * 2n),
+    });
+    expect(await topUps().extend(second)).toEqual(refused(Refusal.NOT_ALLOWED));
+    expect(await topUps().extend(ask(job))).toEqual(appliedAt(7n * DOLLAR));
+    await expectPaid(job.userId, 7n * DOLLAR);
+    // The job itself ends and pays as agreed.
+    await deliver(job, 1);
+    await expectPaid(job.userId, DOLLAR);
   });
 
   it('keeps top-ups and starts of one person under the daily limit together', async () => {

@@ -20,6 +20,8 @@ Operating it: [runbook](../docs/11-runbooks/runbook-deep-research-price-rule.md)
 | Starting, ending and showing a wallet job   | `auth/services/deep-research-wallet.service.ts`, `auth/utilities/deep-research-wallet.utility.ts`               | no                   |
 | Quote and options on sale (none listed)     | `auth/utilities/deep-research-quote.utility.ts`, `auth/settings/deep-research-option.settings.ts`               | no                   |
 | Topping up a running job                    | `auth/services/deep-research-extension.service.ts`, `auth/repositories/deep-research-extension.repository.ts`   | no                   |
+| Charges of refused top-ups that landed late | `auth/services/deep-research-top-up-sweeper.service.ts`                                                         | runs, finds nothing  |
+| The platform's monthly limit under one lock | `research/utilities/deep-platform-money.utility.ts`                                                             | yes, for starts      |
 | A cap for each option while the job runs    | `research/repositories/research-job-charge.repository.ts` (`lineHasRoom`)                                       | no                   |
 | Searches of an option, base share           | `research/managers/deep-job-options.manager.ts`, `utilities/deep-option-work.utility.ts`                        | no                   |
 | Picker on the start page                    | web `deep-research-option-list.tsx`, `use-deep-research-options.ts`                                             | shows nothing        |

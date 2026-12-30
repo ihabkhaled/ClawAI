@@ -37,7 +37,10 @@ export function extensionRefusal(
     (facts.row.budgetMicroUsd ?? 0n) + facts.addMicroUsd,
   );
   if (total !== facts.expectedTotalMicroUsd) return DeepResearchExtendRefusal.CONFLICT;
+  if (!facts.mayStart) return DeepResearchExtendRefusal.NOT_ALLOWED;
   const overLimit =
+    facts.addMicroUsd < facts.minTopUpMicroUsd ||
+    total > facts.maxBudgetMicroUsd ||
     facts.applied.length >= facts.maxExtensionsPerJob ||
     facts.chargedTodayMicroUsd + facts.addMicroUsd > facts.dailyChargeCapMicroUsd;
   return overLimit ? DeepResearchExtendRefusal.LIMIT : null;

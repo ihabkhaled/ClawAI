@@ -236,6 +236,27 @@ describe('a start under the wallet rule', () => {
     },
   );
 
+  it.each([
+    ['above the largest budget', 20_000_001, true],
+    ['at the largest budget', 20_000_000, false],
+    ['less than the smallest top-up above the first', BUDGET + 999_999, true],
+    ['the smallest top-up above the first', BUDGET + 1_000_000, false],
+    ['below the first', BUDGET - 1, true],
+  ])('asks nothing of the credit for a second limit %s', async (_name, second, isRefused) => {
+    const h = build();
+    const answer = await h.service.admit(start({ secondLimitMicroUsd: second }), NOW);
+    if (isRefused) {
+      expect(answer).toMatchObject({
+        outcome: Outcome.REFUSED,
+        reason: Reason.BUDGET_OUT_OF_RANGE,
+      });
+      expect(h.rows).toEqual([]);
+    } else {
+      expect(answer.outcome).toBe(Outcome.PAID);
+    }
+    expect(paid(h)).toBe(isRefused ? 0n : 5n * DOLLAR);
+  });
+
   it('follows the admin switch: off means the older rule, also for a caller that can run the newer', async () => {
     const h = build({
       settings: { 'auth.deepResearchWalletPolicyEnabled': false },
@@ -361,6 +382,28 @@ describe('what the end of a job costs', () => {
     const h = await running();
     await h.service.settle(release, NOW);
     expect(paid(h)).toBe(0n);
+  });
+
+  it('finishes a refund still on its way when the next settlement says the report arrived', async () => {
+    const h = await running();
+    h.setRefundPending(true);
+    expect(await h.service.settle(release, NOW)).toMatchObject({ refundPending: true });
+
+    // The report was saved between the two tries. The promise to return everything stands, and is still owed.
+    const late = consume(Cause.DELIVERED, [used(Key.BASE, 1)]);
+    expect(await h.service.settle(late, NOW)).toMatchObject({
+      applied: false,
+      state: 'RELEASED',
+      refundPending: true,
+    });
+    h.setRefundPending(false);
+    expect(await h.service.settle(late, NOW)).toMatchObject({
+      refundedMicroUsd: BUDGET,
+      refundPending: false,
+    });
+    await h.service.settle(late, NOW);
+    expect(paid(h)).toBe(0n);
+    expect(h.refunded.size).toBe(1);
   });
 
   it('moves money once when 20 settlements with different facts arrive together', async () => {

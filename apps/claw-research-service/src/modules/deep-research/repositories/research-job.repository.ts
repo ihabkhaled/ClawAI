@@ -23,11 +23,7 @@ import {
   DEEP_JOB_NOT_YET_DUE,
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
-import {
-  DEEP_JOB_BIGINT_COUNTERS,
-  DEEP_JOB_LOCK_KEY,
-  DEEP_QUEUE_ORDER,
-} from '../constants/deep-research.constants';
+import { DEEP_JOB_BIGINT_COUNTERS, DEEP_QUEUE_ORDER } from '../constants/deep-research.constants';
 import {
   ACTIVE_JOB_STATUSES as ACTIVE,
   dueJob,
@@ -45,6 +41,7 @@ import {
   writtenReport,
 } from '../utilities/deep-job-removal.utility';
 import { atLimitColumnsOf } from '../utilities/deep-job-pause.utility';
+import { lockPlatformMoney, platformCommittedOf } from '../utilities/deep-platform-money.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type {
   DeepJobActivation,
@@ -80,7 +77,7 @@ export class ResearchJobRepository {
     decide: (usage: DeepJobUsage) => DeepJobOpenDecision,
   ): Promise<DeepJobOpenResult> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lock(tx);
+      await lockPlatformMoney(tx);
       const existing = await tx.researchJob.findUnique({ where: { requestKey } });
       if (existing !== null) {
         return { refusal: null, job: existing, existing: true };
@@ -342,7 +339,7 @@ export class ResearchJobRepository {
     maxConcurrent: number,
   ): Promise<ResearchJob | null> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lock(tx);
+      await lockPlatformMoney(tx);
       const held = await tx.researchJob.count({
         where: { status: ResearchJobStatus.RUNNING, leaseUntil: { gte: now } },
       });
@@ -602,10 +599,6 @@ export class ResearchJobRepository {
     return hidden.count;
   }
 
-  private async lock(tx: Prisma.TransactionClient): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${DEEP_JOB_LOCK_KEY}, 0))`;
-  }
-
   private async usageOf(
     tx: Prisma.TransactionClient,
     window: DeepJobUsageWindow,
@@ -635,27 +628,9 @@ export class ResearchJobRepository {
       queuedFree,
       jobsToday,
       userStartsToday,
-      platformCommittedMicroUsd: await this.committedOf(tx, monthStart),
+      platformCommittedMicroUsd: await platformCommittedOf(tx, monthStart),
       userMonthSpentMicroUsd: await this.userSpentOf(tx, userId, monthStart),
     };
-  }
-
-  /** Finished jobs of the month at what they cost, active ones at what they may still cost. */
-  private async committedOf(tx: Prisma.TransactionClient, monthStart: Date): Promise<number> {
-    const finished = await tx.researchJob.aggregate({
-      where: { createdAt: { gte: monthStart }, status: { notIn: ACTIVE } },
-      _sum: { costMicroUsd: true },
-    });
-    const active = await tx.researchJob.findMany({
-      where: { status: { in: ACTIVE } },
-      select: { costMicroUsd: true, reservedMicroUsd: true },
-    });
-    return active.reduce(
-      (total, job) =>
-        total +
-        Number(job.costMicroUsd > job.reservedMicroUsd ? job.costMicroUsd : job.reservedMicroUsd),
-      Number(finished._sum.costMicroUsd ?? 0),
-    );
   }
 
   private async userSpentOf(
@@ -822,6 +797,11 @@ export class ResearchJobRepository {
 
   private async closeRun(tx: Prisma.TransactionClient, final: DeepJobFinal): Promise<void> {
     const completed = final.bundle !== null;
+    // Read under the job's row lock: a call booked since the worker read its copy is in here, later ones add to it.
+    const { costMicroUsd } = await tx.researchJob.findUniqueOrThrow({
+      where: { id: final.job.id },
+      select: { costMicroUsd: true },
+    });
     await tx.researchRun.updateMany({
       where: { id: final.job.runId },
       data: {
@@ -838,7 +818,7 @@ export class ResearchJobRepository {
         searchCalls: final.job.searchCalls,
         platformCalls: final.job.platformCalls,
         pageFetches: final.job.pageFetches,
-        costMicroUsd: final.job.costMicroUsd,
+        costMicroUsd,
         heldMicroUsd: 0n,
         completedAt: final.now,
       },

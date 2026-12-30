@@ -61,6 +61,7 @@ function makeEngine() {
         },
       ),
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => rows.get(where.id) ?? null),
+      findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => rows.get(where.id)),
       findMany: vi.fn(async ({ where }: { where: Where }) =>
         [...rows.values()].filter((row) => matches(row as never, where)),
       ),

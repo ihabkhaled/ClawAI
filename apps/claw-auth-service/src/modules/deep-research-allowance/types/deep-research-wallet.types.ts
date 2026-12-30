@@ -45,6 +45,8 @@ export type DeepResearchWalletDecision =
 export type DeepResearchWalletAsk = {
   budgetMicroUsd?: number;
   options?: readonly DeepResearchQuoteLine[];
+  /** The second whole budget the job may go on to by itself. */
+  secondLimitMicroUsd?: number;
 };
 
 /** What research-service says about the end of a job. */

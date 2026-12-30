@@ -887,6 +887,7 @@ model ResearchJobCharge {
   modelRates      Json?
   cancelEpoch     Int                  @default(0)
   createdAt       DateTime             @default(now())
+  /// When the cost was put on the job. NULL on a SETTLED row: it came too late, so it stays the platform's cost.
   settledAt       DateTime?
 
   @@unique([jobId, operationId])

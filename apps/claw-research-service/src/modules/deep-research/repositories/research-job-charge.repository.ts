@@ -3,6 +3,7 @@ import { DeepResearchPriceLineKey } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type Prisma, ResearchChargeStatus, ResearchJobStatus } from '../../../generated/prisma';
+import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { ACTIVE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
 import { optionCapsOf } from '../utilities/deep-job-money.utility';
@@ -124,7 +125,8 @@ export class ResearchJobChargeRepository {
   /**
    * The call ran: its hold ends and its cost is the job's. Once. The owner never pays more than was held: the row keeps
    * the real cost, the job gets at most the hold (a job without a cap holds nothing and gets the real cost). A cost that
-   * arrives after the job was settled, or after settlement closed the call, stays on its row only (the platform's).
+   * arrives after the job was settled, or after settlement closed the call, stays on its row only (the platform's):
+   * `settledAt` says that the cost was put on the job, so every other reader counts exactly those rows.
    */
   async settle(jobId: string, operationId: string, costMicroUsd: number): Promise<boolean> {
     const cost = BigInt(costMicroUsd);
@@ -133,12 +135,9 @@ export class ResearchJobChargeRepository {
       if (row === null) {
         return false;
       }
-      await tx.researchJobCharge.update({
-        where: { id: row.id },
-        data: { status: ResearchChargeStatus.SETTLED, costMicroUsd: cost, settledAt: new Date() },
-      });
       await this.endHold(tx, jobId, row, cost);
-      await tx.researchJob.updateMany({
+      const paid = row.capped && cost > row.maxMicroUsd ? row.maxMicroUsd : cost;
+      const booked = await tx.researchJob.updateMany({
         where: {
           id: jobId,
           settledAt: null,
@@ -147,13 +146,40 @@ export class ResearchJobChargeRepository {
             ? { status: { in: ACTIVE_JOB_STATUSES } }
             : {}),
         },
+        data: { costMicroUsd: { increment: paid } },
+      });
+      const onTheJob = booked.count === 1;
+      await tx.researchJobCharge.update({
+        where: { id: row.id },
         data: {
-          costMicroUsd: {
-            increment: row.capped && cost > row.maxMicroUsd ? row.maxMicroUsd : cost,
-          },
+          status: ResearchChargeStatus.SETTLED,
+          costMicroUsd: cost,
+          settledAt: onTheJob ? new Date() : null,
         },
       });
+      if (onTheJob) {
+        await this.addToMonthlySpend(tx, jobId, paid);
+      }
       return true;
+    });
+  }
+
+  /**
+   * The month's spend row of a job is written when its search ends. A call booked after that, every call of the report
+   * among them, is added here; before that nothing is, because the end writes the whole cost.
+   */
+  private async addToMonthlySpend(
+    tx: Prisma.TransactionClient,
+    jobId: string,
+    paid: bigint,
+  ): Promise<void> {
+    const { runId } = await tx.researchJob.findUniqueOrThrow({
+      where: { id: jobId },
+      select: { runId: true },
+    });
+    await tx.researchCostEntry.updateMany({
+      where: { ledgerKey: runLedgerKey(runId), completedAt: { not: null } },
+      data: { costMicroUsd: { increment: paid } },
     });
   }
 
@@ -204,24 +230,23 @@ export class ResearchJobChargeRepository {
   }
 
   /**
-   * The calls of each option, added up. A call booked after `endedAt` is tried but not done: what the job cost was
-   * already decided. The base part is not here: it is whatever of the job's cost no option used.
+   * The calls of each option, added up. A call whose cost never reached the job is tried but not done: one rule for
+   * both, so an option is never told less than the job was charged for it. The base part is not here: it is whatever of the job's cost no option used.
    */
-  async optionTotals(jobId: string, endedAt: Date | null): Promise<DeepJobOptionTotals[]> {
+  async optionTotals(jobId: string): Promise<DeepJobOptionTotals[]> {
     const options = Object.values(DeepResearchPriceLineKey).filter(
       (key) => key !== DeepResearchPriceLineKey.BASE,
     );
-    const until = endedAt ?? new Date();
     const rows = await this.prisma.$queryRaw<
       Array<{ key: DeepResearchPriceLineKey; cost: bigint; tried: bigint; done: bigint }>
     >`
       SELECT "lineKey" AS "key",
         COUNT(*) FILTER (WHERE "status" <> ${ResearchChargeStatus.HELD}::"ResearchChargeStatus") AS "tried",
         COUNT(*) FILTER (WHERE "status" = ${ResearchChargeStatus.SETTLED}::"ResearchChargeStatus"
-          AND "settledAt" <= ${until}) AS "done",
+          AND "settledAt" IS NOT NULL) AS "done",
         COALESCE(SUM(LEAST("costMicroUsd", "maxMicroUsd")) FILTER (
           WHERE "status" = ${ResearchChargeStatus.SETTLED}::"ResearchChargeStatus"
-          AND "settledAt" <= ${until}), 0)::bigint AS "cost"
+          AND "settledAt" IS NOT NULL), 0)::bigint AS "cost"
       FROM "research_job_charges"
       WHERE "jobId" = ${jobId} AND "lineKey" = ANY(${options})
       GROUP BY "lineKey" ORDER BY "lineKey"`;

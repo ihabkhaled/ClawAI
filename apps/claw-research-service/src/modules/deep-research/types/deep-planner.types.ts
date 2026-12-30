@@ -86,6 +86,8 @@ export type DeepPlanHandover = {
   publishedAt: string | null;
   /** When the report writer last said it was working; absent until it does, and on a job of an older image. */
   lastProgressAt?: string | null;
+  /** When the writer of a paying job was asked for what it has: from then on no new model call is granted. */
+  lastCallAt?: string | null;
 };
 
 /** The numbers the sweep of waiting jobs uses. */

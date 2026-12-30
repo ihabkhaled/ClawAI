@@ -16,6 +16,7 @@ import { FeatureUsageRepository } from '../../quota/repositories/feature-usage.r
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchPricePolicyService } from '../services/deep-research-price-policy.service';
+import { DeepResearchSubjectService } from '../services/deep-research-subject.service';
 import { DeepResearchWalletService } from '../services/deep-research-wallet.service';
 import { SystemSettingRepository } from '../../system-settings/repositories/system-setting.repository';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
@@ -70,9 +71,10 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
     };
     const admissions = new DeepResearchAdmissionRepository(prisma as never);
     const tunables = { get: (setting: { default: number }) => setting.default } as never;
+    const users = new AuthRepository(prisma as never);
     return new DeepResearchAllowanceService(
-      new AuthRepository(prisma as never),
-      plans as never,
+      users,
+      new DeepResearchSubjectService(users, plans as never),
       new FeatureUsageRepository(prisma as never),
       admissions,
       credit as never,

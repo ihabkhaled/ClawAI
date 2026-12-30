@@ -13,6 +13,8 @@ import { DeepResearchAllowanceService } from './services/deep-research-allowance
 import { DeepResearchCreditService } from './services/deep-research-credit.service';
 import { DeepResearchExtensionService } from './services/deep-research-extension.service';
 import { DeepResearchPricePolicyService } from './services/deep-research-price-policy.service';
+import { DeepResearchSubjectService } from './services/deep-research-subject.service';
+import { DeepResearchTopUpSweeperService } from './services/deep-research-top-up-sweeper.service';
 import { DeepResearchWalletService } from './services/deep-research-wallet.service';
 
 /**
@@ -27,8 +29,10 @@ import { DeepResearchWalletService } from './services/deep-research-wallet.servi
     DeepResearchExtensionRepository,
     DeepResearchCreditService,
     DeepResearchPricePolicyService,
+    DeepResearchSubjectService,
     DeepResearchWalletService,
     DeepResearchExtensionService,
+    DeepResearchTopUpSweeperService,
     DeepResearchAllowanceService,
     AuthRepository,
   ],

@@ -4,6 +4,7 @@ import {
   DeepResearchAdmissionOutcome,
   DeepResearchAdmissionReason,
   type DeepResearchAdmissionResult,
+  DeepResearchBudgetChoice,
   DeepResearchEligibilityReason,
   DeepResearchJobSize,
   type DeepResearchMoneyView,
@@ -95,6 +96,12 @@ describe('why an ended job is settled', () => {
       null,
     ],
     ['a failure, even with a report on the row', { status: FAILED }, 'RELEASE', null],
+    [
+      'a report that came after the job was given up: the refund already promised stands',
+      { status: COMPLETED_PARTIAL, stopReason: DeepJobStopReason.REPORT_NOT_WRITTEN },
+      'RELEASE',
+      null,
+    ],
   ])('%s', (_name, over, settlement, cause) => {
     expect(settleDecisionOf(limitJob(over))).toEqual({ settlement, cause });
   });
@@ -378,6 +385,18 @@ describe('starting under the newest rule this image runs', () => {
       expect.objectContaining({ pricePolicyVersion: 2, budgetMicroUsd: 5_000_000 }),
     );
     expect(t.store.visible()[0]?.pricePolicyVersion).toBe(2);
+  });
+
+  it('has a second limit checked before anything is charged', async () => {
+    const t = makeAdmission();
+    t.allowance.admit.mockResolvedValue(answer({ pricePolicyVersion: 2 }));
+    const second = { secondLimitMicroUsd: 8_000_000 };
+    await t.service.start({
+      ...bought,
+      ...second,
+      budgetChoice: DeepResearchBudgetChoice.CONTINUE_TO_SECOND_LIMIT,
+    });
+    expect(t.allowance.admit).toHaveBeenLastCalledWith(expect.objectContaining(second));
   });
 
   it('stores no rule for a job of the older ones', async () => {

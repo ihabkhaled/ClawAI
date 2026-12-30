@@ -123,6 +123,9 @@ describe.skipIf(URL === undefined)('a newer price rule on the image that runs it
   it('ends without a report when none ever comes, and gives everything back', async () => {
     const { job, repo, allowance, sweepAfter } = await rig();
     await sweepAfter(LIMITS.windowMinutes + 1);
+    // The writer's last call comes first: a writer that is still there sends what it has.
+    expect((await repo.findById(job.id))?.status).toBe(ResearchJobStatus.WRITING);
+    await sweepAfter(LIMITS.windowMinutes + LIMITS.retryMinutes + 2);
 
     expect(await repo.findById(job.id)).toMatchObject({
       status: ResearchJobStatus.COMPLETED_PARTIAL,

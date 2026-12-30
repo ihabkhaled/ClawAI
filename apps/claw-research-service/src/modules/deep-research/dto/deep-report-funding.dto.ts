@@ -2,6 +2,7 @@ import { DeepResearchReportCallOutcome } from '@claw/shared-types';
 import { z } from 'zod';
 
 const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u);
+const operationIdSchema = z.string().regex(/^[A-Za-z0-9:._-]{1,120}$/u);
 const tokens = z.number().int().min(0).max(100_000_000);
 const modelFields = {
   provider: z.string().trim().min(1).max(64),
@@ -18,7 +19,7 @@ export type DeepReportFundingDto = z.infer<typeof deepReportFundingSchema>;
 export const deepReportCallOpenSchema = z
   .object({
     userId: idSchema,
-    operationId: z.string().regex(/^[A-Za-z0-9:._-]{1,120}$/u),
+    operationId: operationIdSchema,
     ...modelFields,
     promptTokens: tokens,
     maxOutputTokens: tokens.min(1),
@@ -40,7 +41,8 @@ const usageSchema = z
 export const deepReportCallResultSchema = z
   .object({
     userId: idSchema,
-    grantId: idSchema,
+    grantId: idSchema.optional(),
+    operationId: operationIdSchema.optional(),
     outcome: z.nativeEnum(DeepResearchReportCallOutcome),
     usage: usageSchema.optional(),
   })
@@ -49,6 +51,15 @@ export const deepReportCallResultSchema = z
     ({ outcome, usage }) =>
       outcome !== DeepResearchReportCallOutcome.ANSWERED || usage !== undefined,
     { message: 'an answered call names its tokens', path: ['usage'] },
+  )
+  .refine(({ grantId, operationId }) => (grantId === undefined) !== (operationId === undefined), {
+    message: 'an end names a grant or an operation',
+    path: ['grantId'],
+  })
+  .refine(
+    ({ operationId, outcome }) =>
+      operationId === undefined || outcome === DeepResearchReportCallOutcome.NOT_SENT,
+    { message: 'only a call that was not sent is named by its operation', path: ['operationId'] },
   );
 export type DeepReportCallResultDto = z.infer<typeof deepReportCallResultSchema>;
 

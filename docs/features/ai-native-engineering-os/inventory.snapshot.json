@@ -16001,7 +16001,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 419
+        "testFiles": 421
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -17176,7 +17176,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5859,
+    "totalTestFiles": 5861,
     "workspaceCount": 36
   }
 }

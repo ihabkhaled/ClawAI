@@ -4,15 +4,21 @@ import { DeepResearchBudgetChoice, DeepResearchPauseReason } from '@claw/shared-
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { Prisma, type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
+import { DeepJobApprovalResult } from '../enums/deep-job-approval-result.enum';
+import { addedCostOf, raisedReserveOf } from '../utilities/deep-job-pause.utility';
+import { DEEP_JOB_TX_OPTIONS } from '../utilities/deep-job-queries.utility';
+import { lockPlatformMoney, platformCommittedOf } from '../utilities/deep-platform-money.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import { DB_NOW_SQL, PAUSE_OVER_SQL } from '../constants/deep-job-pause.constants';
 import { jobStatusSql } from '../utilities/deep-job-pause-sql.utility';
 import type {
+  DeepJobBudgetBefore,
   DeepJobNewBudget,
   DeepJobPauseRef,
   DeepJobPauseTake,
   DeepJobStopAtLimit,
   DeepJobTopUp,
+  DeepPlatformLimit,
 } from '../types/deep-job-pause.types';
 
 /**
@@ -23,10 +29,27 @@ import type {
 export class ResearchJobPauseRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The worker lets go of a job that used its limit. False when the lease is lost, or a cancel or a finish waits. */
-  async stopAtLimit(input: DeepJobStopAtLimit): Promise<boolean> {
+  /**
+   * The worker lets go of a job that used its limit. False when the lease is lost, or a cancel or a finish waits. A
+   * second limit the platform has no room for is not asked for: the job waits for its owner instead.
+   */
+  async stopAtLimit(input: DeepJobStopAtLimit, platform: DeepPlatformLimit): Promise<boolean> {
     const { topUp } = input;
-    const count = await this.prisma.$executeRaw`
+    if (topUp === null) {
+      return this.stop(this.prisma, input);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const fits = await this.platformHasRoom(tx, input.jobId, topUp.addMicroUsd, platform);
+      return this.stop(tx, fits ? input : { ...input, topUp: null });
+    }, DEEP_JOB_TX_OPTIONS);
+  }
+
+  private async stop(
+    db: Pick<Prisma.TransactionClient, '$executeRaw'>,
+    input: DeepJobStopAtLimit,
+  ): Promise<boolean> {
+    const { topUp } = input;
+    const count = await db.$executeRaw`
       UPDATE "research_jobs" SET
         "status" = ${jobStatusSql(topUp === null ? ResearchJobStatus.PAUSED_BUDGET : ResearchJobStatus.EXTENDING)},
         "pauseId" = ${input.pauseId}, "pauseRevision" = "pauseRevision" + 1,
@@ -41,24 +64,57 @@ export class ResearchJobPauseRepository {
     return count === 1;
   }
 
-  /** The owner adds money, in time. The amount is written down before auth-service is asked. */
-  approve(ref: DeepJobPauseRef, topUp: DeepJobTopUp): Promise<boolean> {
-    return this.move(
-      this.prisma,
-      ref,
-      [ResearchJobStatus.PAUSED_BUDGET],
-      Prisma.sql`"status" = ${jobStatusSql(ResearchJobStatus.EXTENDING)}, "topUpKey" = ${topUp.key},
-        "topUpMicroUsd" = ${this.amountOf(topUp)}, "nextRunAt" = ${DB_NOW_SQL}`,
-      Prisma.sql`"decisionDeadlineAt" > ${DB_NOW_SQL} AND NOT "cancelRequested"`,
-    );
+  /**
+   * The owner adds money, in time. The amount is written down before auth-service is asked, and counts against the
+   * platform's monthly limit from that moment.
+   */
+  approve(
+    ref: DeepJobPauseRef,
+    topUp: DeepJobTopUp,
+    platform: DeepPlatformLimit,
+  ): Promise<DeepJobApprovalResult> {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await this.platformHasRoom(tx, ref.jobId, topUp.addMicroUsd, platform))) {
+        return DeepJobApprovalResult.NO_ROOM;
+      }
+      const moved = await this.move(
+        tx,
+        ref,
+        [ResearchJobStatus.PAUSED_BUDGET],
+        Prisma.sql`"status" = ${jobStatusSql(ResearchJobStatus.EXTENDING)}, "topUpKey" = ${topUp.key},
+          "topUpMicroUsd" = ${this.amountOf(topUp)}, "nextRunAt" = ${DB_NOW_SQL}`,
+        Prisma.sql`"decisionDeadlineAt" > ${DB_NOW_SQL} AND NOT "cancelRequested"`,
+      );
+      return moved ? DeepJobApprovalResult.ACCEPTED : DeepJobApprovalResult.DECIDED;
+    }, DEEP_JOB_TX_OPTIONS);
+  }
+
+  /** The platform's own monthly limit comes first: no owner's money lifts it. Holds the lock until the caller ends. */
+  private async platformHasRoom(
+    tx: Prisma.TransactionClient,
+    jobId: string,
+    addMicroUsd: number,
+    { limitMicroUsd, monthStart }: DeepPlatformLimit,
+  ): Promise<boolean> {
+    if (limitMicroUsd === null) {
+      return true;
+    }
+    await lockPlatformMoney(tx);
+    const job = await tx.researchJob.findUnique({ where: { id: jobId } });
+    if (job === null) {
+      return false;
+    }
+    const committed = await platformCommittedOf(tx, monthStart);
+    return committed + addedCostOf(job, addMicroUsd) <= limitMicroUsd;
   }
 
   /** The money is in: the job takes its old place in the line (`createdAt` never changes) under its new limit. */
   async resume(ref: DeepJobPauseRef, budget: DeepJobNewBudget): Promise<boolean> {
     const maxCost = BigInt(budget.maxCostMicroUsd);
     return this.prisma.$transaction(async (tx) => {
-      const [before] = await tx.$queryRaw<Array<{ maxCost: bigint | null; runId: string }>>`
-        SELECT "maxCostMicroUsd" AS "maxCost", "runId" FROM "research_jobs"
+      const [before] = await tx.$queryRaw<DeepJobBudgetBefore[]>`
+        SELECT "maxCostMicroUsd" AS "maxCost", "finalizationReserveMicroUsd" AS "reserve", "optionCaps", "runId"
+        FROM "research_jobs"
         WHERE "id" = ${ref.jobId} FOR UPDATE`;
       if (before === undefined) {
         return false;
@@ -71,7 +127,8 @@ export class ResearchJobPauseRepository {
         ref,
         [ResearchJobStatus.EXTENDING],
         Prisma.sql`"status" = ${jobStatusSql(ResearchJobStatus.QUEUED)}, "priceMicroUsd" = ${BigInt(budget.totalMicroUsd)},
-          "maxCostMicroUsd" = ${maxCost}, "reservedMicroUsd" = "reservedMicroUsd" + ${added},
+          "maxCostMicroUsd" = ${maxCost}, "finalizationReserveMicroUsd" = ${raisedReserveOf(before, budget)},
+          "reservedMicroUsd" = "reservedMicroUsd" + ${added},
           "optionCaps" = COALESCE(${caps}::jsonb, "optionCaps"), "nextRunAt" = ${DB_NOW_SQL}, ${PAUSE_OVER_SQL}`,
       );
       if (moved && added > 0n) {
@@ -97,14 +154,15 @@ export class ResearchJobPauseRepository {
 
   /**
    * One caller takes a paused job to end it. What it is ended with stays on the row, so when that caller dies the
-   * worker ends the job the same way. A cancel may also take a job whose top-up is still being asked.
+   * worker ends the job the same way. A cancel, and the deadline, may also take a job whose top-up is still being
+   * asked: auth-service gives back at the settlement what that top-up took and the job did not use.
    */
   take(ref: DeepJobPauseRef, take: DeepJobPauseTake): Promise<boolean> {
     const cancels = take.finishReason === null;
     return this.move(
       this.prisma,
       ref,
-      cancels
+      cancels || take.overdueOnly
         ? [ResearchJobStatus.PAUSED_BUDGET, ResearchJobStatus.EXTENDING]
         : [ResearchJobStatus.PAUSED_BUDGET],
       Prisma.sql`"status" = ${jobStatusSql(ResearchJobStatus.RUNNING)}, "leaseToken" = ${take.leaseToken},

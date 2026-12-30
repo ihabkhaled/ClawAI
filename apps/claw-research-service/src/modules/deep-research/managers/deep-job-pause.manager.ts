@@ -6,9 +6,10 @@ import type { DeepResearchExtendRefusal, DeepResearchExtendResult } from '@claw/
 
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
-import { utcDayStart, utcMonthStart } from '../../governance/utilities/spend-cost.utility';
+import { utcMonthStart } from '../../governance/utilities/spend-cost.utility';
 import { DeepAllowanceClient } from '../clients/deep-allowance.client';
 import { DEEP_SECOND_LIMIT_KEY_PREFIX } from '../constants/deep-admission.constants';
+import { DeepJobApprovalResult } from '../enums/deep-job-approval-result.enum';
 import { DeepJobAuditEvent } from '../enums/deep-job-audit-event.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
@@ -18,11 +19,14 @@ import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.se
 import { DeepJobEventsService } from '../services/deep-job-events.service';
 import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
 import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service';
-import type { DeepJobPauseRef, DeepJobTopUpOutcome } from '../types/deep-job-pause.types';
+import type {
+  DeepJobPauseRef,
+  DeepJobTopUpOutcome,
+  DeepPlatformLimit,
+} from '../types/deep-job-pause.types';
 import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
 import { leaseUntilFor } from '../utilities/deep-job-limits.utility';
 import {
-  addedCostOf,
   hasAcceptedLimit,
   newOptionCapsOf,
   pauseRefOf,
@@ -57,16 +61,19 @@ export class DeepJobPauseManager {
   /** The worker's job used its limit: it waits for its owner, or goes on to the second limit they accepted. */
   async atLimit(job: ResearchJob, leaseToken: string): Promise<void> {
     const second = secondLimitAddOf(job);
-    const goesOn = second !== null && (await this.platformHasRoom(job, second));
-    const stopped = await this.pauses.stopAtLimit({
-      jobId: job.id,
-      leaseToken,
-      pauseId: randomUUID(),
-      decisionHours: readDeepJobRunLimits(this.reader).budgetDecisionHours,
-      topUp: goesOn
-        ? { key: `${DEEP_SECOND_LIMIT_KEY_PREFIX}${job.id}`, addMicroUsd: second }
-        : null,
-    });
+    const stopped = await this.pauses.stopAtLimit(
+      {
+        jobId: job.id,
+        leaseToken,
+        pauseId: randomUUID(),
+        decisionHours: readDeepJobRunLimits(this.reader).budgetDecisionHours,
+        topUp:
+          second === null
+            ? null
+            : { key: `${DEEP_SECOND_LIMIT_KEY_PREFIX}${job.id}`, addMicroUsd: second },
+      },
+      await this.platformLimit(),
+    );
     const current = await this.jobs.findById(job.id);
     if (current === null) {
       return;
@@ -75,6 +82,7 @@ export class DeepJobPauseManager {
       await this.endInstead(current, leaseToken);
       return;
     }
+    const goesOn = current.status === ResearchJobStatus.EXTENDING;
     this.logger.log(`research.deep at its limit job=${job.id} second=${String(goesOn)}`);
     if (goesOn) {
       await this.ask(current);
@@ -84,12 +92,22 @@ export class DeepJobPauseManager {
   /** The owner's approval. One pause takes one approval; the money moves at auth-service under the pause's own key. */
   async approve(job: ResearchJob, addMicroUsd: number): Promise<DeepJobTopUpOutcome> {
     const ref = pauseRefOf(job);
-    if (ref === null || !(await this.pauses.approve(ref, { key: ref.pauseId, addMicroUsd }))) {
-      return { accepted: false, refusal: null };
+    const result =
+      ref === null
+        ? DeepJobApprovalResult.DECIDED
+        : await this.pauses.approve(
+            ref,
+            { key: ref.pauseId, addMicroUsd },
+            await this.platformLimit(),
+          );
+    if (result !== DeepJobApprovalResult.ACCEPTED) {
+      const noRoom = result === DeepJobApprovalResult.NO_ROOM;
+      return { accepted: false, noRoom, refusal: null };
     }
     const current = await this.jobs.findById(job.id);
     const answer = current === null ? null : await this.ask(current);
-    return { accepted: true, refusal: answer === null || answer.applied ? null : answer.refusal };
+    const refusal = answer === null || answer.applied ? null : answer.refusal;
+    return { accepted: true, noRoom: false, refusal };
   }
 
   /** Ends the pause with the report from what was found. False when it was already decided another way. */
@@ -105,23 +123,18 @@ export class DeepJobPauseManager {
     return this.end(job, null);
   }
 
-  /** The platform's own monthly limit comes first: no owner's money lifts it. */
-  async platformHasRoom(job: ResearchJob, addMicroUsd: number): Promise<boolean> {
+  private async platformLimit(): Promise<DeepPlatformLimit> {
     const { settings } = await this.settings.current();
-    const limit = settings.platformMonthlyBudgetMicroUsd;
-    if (limit === null) {
-      return true;
-    }
-    const now = new Date();
-    const usage = await this.jobs.usage({
-      userId: job.userId,
-      dayStart: utcDayStart(now),
-      monthStart: utcMonthStart(now),
-    });
-    return usage.platformCommittedMicroUsd + addedCostOf(job, addMicroUsd) <= limit;
+    return {
+      limitMicroUsd: settings.platformMonthlyBudgetMicroUsd,
+      monthStart: utcMonthStart(new Date()),
+    };
   }
 
-  /** Ends the pauses nobody answered in time and asks again about every top-up without an answer. Never throws. */
+  /**
+   * Ends the pauses nobody answered in time and asks again about every top-up without an answer. One that is still
+   * unanswered at the deadline is ended like any other pause, so no job waits for ever. Never throws.
+   */
   async sweep(): Promise<void> {
     try {
       const batch = (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
@@ -131,6 +144,7 @@ export class DeepJobPauseManager {
       }
       for (const job of await this.pauses.listExtending(batch)) {
         if ((await this.ask(job)) === null) {
+          await this.endOverdue(job);
           // auth-service gives no answer: the others wait for the next round too.
           break;
         }

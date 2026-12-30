@@ -45,8 +45,19 @@ const USAGE = {
   outputTokens: 1000,
 };
 
+const ROW = {
+  id: 'grant-1',
+  operationId: 'report:a1:section-1',
+  status: ResearchChargeStatus.HELD as ResearchChargeStatus,
+  maxMicroUsd: 30n,
+  createdAt: new Date('2026-12-30T12:00:00Z'),
+  modelRates: modelRates(),
+};
+
 describe('the money a report is written with', () => {
   let job: ResearchJob;
+  /** The row of the asked operation, when it was granted before. */
+  let known: typeof ROW | null;
   const reportCharges = { hold: vi.fn(), find: vi.fn() };
   const charges = { settle: vi.fn(), release: vi.fn(), unknown: vi.fn() };
   const rates = { of: vi.fn() };
@@ -62,11 +73,10 @@ describe('the money a report is written with', () => {
       finalizationReserveMicroUsd: 100n,
     });
     reportCharges.hold.mockResolvedValue({ result: DeepJobHoldResult.HELD, grantId: 'grant-1' });
-    reportCharges.find.mockResolvedValue({
-      operationId: 'report:a1:section-1',
-      status: ResearchChargeStatus.HELD,
-      modelRates: modelRates(),
-    });
+    known = null;
+    reportCharges.find.mockImplementation(async (_jobId: string, by: { operationId?: string }) =>
+      by.operationId === undefined ? ROW : known,
+    );
     charges.settle.mockResolvedValue(true);
     charges.release.mockResolvedValue(true);
     charges.unknown.mockResolvedValue(true);
@@ -123,6 +133,7 @@ describe('the money a report is written with', () => {
       operationId: 'report:a1:section-1',
       maxMicroUsd: 30,
       modelRates: modelRates(),
+      createdAt: new Date('2026-12-30T12:00:00Z'),
     });
     expect(answer).toEqual({
       granted: true,
@@ -170,13 +181,47 @@ describe('the money a report is written with', () => {
     });
   });
 
-  it.each([
-    [DeepJobHoldResult.REPEAT, Refusal.REPEATED],
-    [DeepJobHoldResult.NO_ROOM, Refusal.NO_ROOM],
-  ])('passes on that a call was %s', async (result, refusal) => {
-    reportCharges.hold.mockResolvedValue({ result });
+  it('passes on that no room was found', async () => {
+    reportCharges.hold.mockResolvedValue({ result: DeepJobHoldResult.NO_ROOM });
 
-    await expect(funding.open(job.id, OPEN)).resolves.toEqual({ granted: false, refusal });
+    await expect(funding.open(job.id, OPEN)).resolves.toEqual({
+      granted: false,
+      refusal: Refusal.NO_ROOM,
+    });
+  });
+
+  it('repeats a grant word for word while its call is open, whatever is left now (L1)', async () => {
+    const createdAt = new Date('2026-12-30T12:00:00Z');
+    known = { ...ROW, maxMicroUsd: 30n, createdAt };
+    job.finalizationReserveMicroUsd = 0n;
+
+    const answer = await funding.open(job.id, OPEN, new Date('2026-12-30T12:05:00Z'));
+    expect(answer).toMatchObject({
+      granted: true,
+      grant: {
+        grantId: 'grant-1',
+        operationId: OPEN.operationId,
+        maxOutputTokens: 2000,
+        // From the first answer on, not from this one.
+        expiresAt: '2026-12-30T12:15:00.000Z',
+      },
+    });
+    expect(reportCharges.hold).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['already ended', { status: ResearchChargeStatus.SETTLED }],
+    ['given back', { status: ResearchChargeStatus.RELEASED }],
+    ['of another model', { modelRates: modelRates({ model: 'dearer' }) }],
+    ['smaller than what is asked now', { maxMicroUsd: 12n }],
+  ])('grants an operation no second time when its call is %s', async (_name, over) => {
+    known = { ...ROW, ...over };
+
+    await expect(funding.open(job.id, OPEN)).resolves.toEqual({
+      granted: false,
+      refusal: Refusal.REPEATED,
+    });
+    expect(reportCharges.hold).not.toHaveBeenCalled();
   });
 
   it('refuses a model without a price of its own', async () => {
@@ -271,6 +316,18 @@ describe('the money a report is written with', () => {
     expect(charges.settle).not.toHaveBeenCalled();
   });
 
+  it('books what a call the owner stopped had used, and nothing for one that reported no tokens', async () => {
+    const stopped = { userId: 'user-1', grantId: 'grant-1', outcome: Outcome.STOPPED_BY_OWNER };
+
+    await funding.close(job.id, { ...stopped, usage: USAGE });
+    expect(charges.settle).toHaveBeenCalledWith(job.id, 'report:a1:section-1', 15);
+    expect(charges.unknown).not.toHaveBeenCalled();
+
+    await funding.close(job.id, stopped);
+    expect(charges.unknown).toHaveBeenCalledWith(job.id, 'report:a1:section-1', null);
+    expect(charges.settle).toHaveBeenCalledOnce();
+  });
+
   it('refuses a grant this job never got', async () => {
     reportCharges.find.mockResolvedValue(null);
 
@@ -304,6 +361,8 @@ describe('what chat-service may send', () => {
     });
     const result = { userId: 'u', grantId: 'g', outcome: Outcome.ANSWERED, usage: USAGE };
     expect(deepReportCallResultSchema.parse(result)).toEqual(result);
+    const lost = { userId: 'u', operationId: 'a1', outcome: Outcome.NOT_SENT };
+    expect(deepReportCallResultSchema.parse(lost)).toEqual(lost);
   });
 
   it.each([
@@ -312,6 +371,14 @@ describe('what chat-service may send', () => {
     ['a negative prompt', { ...OPEN, promptTokens: -1 }],
   ])('refuses a request with %s', (_name, body) => {
     expect(deepReportCallOpenSchema.safeParse(body).success).toBe(false);
+  });
+
+  it.each([
+    ['neither a grant nor an operation', { outcome: Outcome.NOT_SENT }],
+    ['both', { grantId: 'g', operationId: 'a1', outcome: Outcome.NOT_SENT }],
+    ['an operation for a call that was made', { operationId: 'a1', outcome: Outcome.UNUSABLE }],
+  ])('refuses an end that names %s', (_name, body) => {
+    expect(deepReportCallResultSchema.safeParse({ userId: 'u', ...body }).success).toBe(false);
   });
 
   it('refuses an answered call that does not say what was used, and a cost', () => {

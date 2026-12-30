@@ -472,6 +472,21 @@ const definitions = {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  deepResearchTopUpMinMicroUsd: defineSetting({
+    key: 'auth.deepResearchTopUpMinMicroUsd',
+    type: SettingType.Int,
+    default: 1_000_000,
+    min: 100_000,
+    max: 50_000_000,
+    step: 50_000,
+    unit: 'micro-USD',
+    description:
+      'The least one top-up may add to a paused Deep research job, and the least a second limit chosen at the start must be above the first. A smaller one is refused by the server. The whole budget with its top-ups also stays within the largest budget. 1,000,000 is $1.00. Nothing reads it until the new price rule is released.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   mediaMarginBps: defineSetting({
     key: 'auth.mediaMarginBps',
     type: SettingType.Int,

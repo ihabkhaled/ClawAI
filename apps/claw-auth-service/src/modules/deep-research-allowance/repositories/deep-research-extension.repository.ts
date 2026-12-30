@@ -15,6 +15,7 @@ import {
   type DeepResearchExtensionBeginInput,
   type DeepResearchExtensionRow,
   type DeepResearchTopUpRef,
+  type DeepResearchUncheckedTopUp,
 } from '../types/deep-research-extension.types';
 import {
   extensionCreditRequestIdFor,
@@ -72,8 +73,11 @@ export class DeepResearchExtensionRepository {
           utcMonthKey(now),
           now,
         ),
+        mayStart: input.mayStart,
         dailyChargeCapMicroUsd: input.dailyChargeCapMicroUsd,
         maxExtensionsPerJob: input.maxExtensionsPerJob,
+        minTopUpMicroUsd: input.minTopUpMicroUsd,
+        maxBudgetMicroUsd: input.maxBudgetMicroUsd,
       });
       const sequence = (topUps.at(-1)?.sequence ?? 0) + 1;
       const extension = await tx.deepResearchBudgetExtension.create({
@@ -136,6 +140,31 @@ export class DeepResearchExtensionRepository {
       select: { state: true },
     });
     return found?.state === DeepResearchExtensionState.PENDING;
+  }
+
+  /** Refused top-ups of before then that the sweep has not looked at, the oldest first. */
+  async listUnchecked(before: Date, limit: number): Promise<DeepResearchUncheckedTopUp[]> {
+    return this.prisma.deepResearchBudgetExtension.findMany({
+      where: {
+        state: DeepResearchExtensionState.REFUSED,
+        refundCheckedAt: null,
+        createdAt: { lt: before },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: {
+        id: true,
+        creditRequestId: true,
+        admission: { select: { userId: true, requestId: true, createdAt: true } },
+      },
+    });
+  }
+
+  async markChecked(id: string, now: Date): Promise<void> {
+    await this.prisma.deepResearchBudgetExtension.updateMany({
+      where: { id, state: DeepResearchExtensionState.REFUSED },
+      data: { refundCheckedAt: now },
+    });
   }
 
   private answerKnown(

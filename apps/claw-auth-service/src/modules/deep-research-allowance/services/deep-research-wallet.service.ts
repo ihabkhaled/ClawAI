@@ -34,6 +34,7 @@ import {
   offeredOptions,
 } from '../utilities/deep-research-quote.utility';
 import {
+  isSecondLimitInRange,
   paymentModeOf,
   safetyLimitRefusal,
   startEligibility,
@@ -76,7 +77,7 @@ export class DeepResearchWalletService {
     const blocked = startEligibility(context.subject, context.startPlan);
     if (blocked !== null) return refused(blocked);
     const rule = readDeepResearchPriceRule(this.tunables);
-    const { dailyChargeCapMicroUsd } = readDeepResearchLimits(this.tunables);
+    const { dailyChargeCapMicroUsd, minTopUpMicroUsd } = readDeepResearchLimits(this.tunables);
     if (rule === null || dailyChargeCapMicroUsd === null) {
       this.logger.error('start refused: the price rule or the daily limit is not set');
       return refused(DeepResearchStartRefusal.PRICE_POLICY_NOT_SET);
@@ -89,11 +90,8 @@ export class DeepResearchWalletService {
     });
     if (refusal !== null) return refused(refusal);
     const budget = BigInt(ask.budgetMicroUsd ?? 0);
-    const chosen = ask.options ?? [];
-    const lines = splitIntoLines(budget, chosen);
-    if (lines === null) return refused(DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE);
-    const unsold = this.optionRefusal(chosen, lines, context.budget.minMicroUsd);
-    if (unsold !== null) return refused(unsold);
+    const lines = this.sellableLines(ask, context, budget, minTopUpMicroUsd);
+    if (!Array.isArray(lines)) return refused(lines);
     const { userId } = context.subject;
     const [chargedTodayMicroUsd, creditAvailableMicroUsd] = await Promise.all([
       this.admissions.walletChargedToday(userId, utcMonthKey(context.now), context.now),
@@ -111,6 +109,23 @@ export class DeepResearchWalletService {
           refusal: null,
         }
       : refused(limited);
+  }
+
+  /** The budget split into its lines, or why this start cannot be sold. */
+  private sellableLines(
+    ask: DeepResearchWalletAsk,
+    context: DeepResearchContext,
+    budget: bigint,
+    minTopUpMicroUsd: bigint,
+  ): NonNullable<ReturnType<typeof splitIntoLines>> | DeepResearchStartRefusal {
+    if (!isSecondLimitInRange(ask, context.budget, minTopUpMicroUsd)) {
+      return DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE;
+    }
+    const chosen = ask.options ?? [];
+    const lines = splitIntoLines(budget, chosen);
+    return lines === null
+      ? DeepResearchStartRefusal.BUDGET_OUT_OF_RANGE
+      : (this.optionRefusal(chosen, lines, context.budget.minMicroUsd) ?? lines);
   }
 
   /** Why the chosen options cannot be sold inside this budget, or null. */

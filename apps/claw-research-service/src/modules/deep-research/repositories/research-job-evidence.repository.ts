@@ -306,6 +306,11 @@ export class ResearchJobEvidenceRepository {
   }
 
   private async closeRun(tx: Prisma.TransactionClient, input: DeepHandOver): Promise<void> {
+    // Read under the job's row lock: a call booked since the worker read its copy is in here, later ones add to it.
+    const { costMicroUsd } = await tx.researchJob.findUniqueOrThrow({
+      where: { id: input.job.id },
+      select: { costMicroUsd: true },
+    });
     await tx.researchRun.updateMany({
       where: { id: input.job.runId },
       data: {
@@ -322,7 +327,7 @@ export class ResearchJobEvidenceRepository {
         searchCalls: input.job.searchCalls,
         platformCalls: input.job.platformCalls,
         pageFetches: input.job.pageFetches,
-        costMicroUsd: input.job.costMicroUsd,
+        costMicroUsd,
         heldMicroUsd: 0n,
         completedAt: input.now,
       },

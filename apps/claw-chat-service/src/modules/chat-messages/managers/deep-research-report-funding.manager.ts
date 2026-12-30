@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  type DeepResearchReportCallAnswer,
   DeepResearchReportCallOutcome,
   DeepResearchReportCallRefusal,
+  type DeepResearchReportCallRequest,
   type DeepResearchReportFundingAnswer,
   type DeepResearchReportModel,
 } from '@claw/shared-types';
@@ -16,12 +18,14 @@ import {
   DEEP_RESEARCH_MAX_PRICED_MODELS,
   DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS,
 } from '../constants/deep-research.constants';
+import { DEEP_RESEARCH_GRANT_NOT_SEEN } from '../constants/deep-research-report-funding.constants';
 import type {
   DeepResearchCallEnd,
   DeepResearchFundedCall,
   DeepResearchFundedCallInput,
   DeepResearchFundedJob,
   DeepResearchPendingBookings,
+  DeepResearchPendingEnd,
 } from '../types/deep-research-report-funding.types';
 import { readPendingBookings } from '../utilities/deep-research-bookings.utility';
 import { issueJobFunding } from '../utilities/deep-research-job-funding.utility';
@@ -74,7 +78,8 @@ export class DeepResearchReportFundingManager {
 
   /**
    * Asks the job to pay for one call. No money left is a limit, like a spent allowance; a model without a price is a
-   * model that cannot write, so another one is tried; a job that no longer waits stops the writer.
+   * model that cannot write, so another one is tried; a job that no longer waits stops the writer. The question is
+   * written down before it is asked: the money is held there even when the answer is lost, and must go back.
    */
   async open(
     job: DeepResearchFundedJob,
@@ -85,26 +90,52 @@ export class DeepResearchReportFundingManager {
       provider: normalizePaygProvider(call.provider),
       model: call.model,
     };
-    const answer = await this.client.open(
-      job.jobId,
-      {
+    const { operationId } = asked;
+    await this.remember(job, operationId, DEEP_RESEARCH_GRANT_NOT_SEEN);
+    let mayBeHeld = true;
+    try {
+      const { answer, repeated } = await this.ask(job, {
         userId: job.userId,
         ...asked,
         promptTokens: call.promptTokens,
         maxOutputTokens: call.maxOutputTokens,
         minOutputTokens: Math.min(call.maxOutputTokens, DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS),
-      },
-      job.timeoutMs,
-    );
-    if (!answer.granted) {
-      throw this.refused(answer.refusal);
+      });
+      if (!answer.granted) {
+        // A repeated question may be refused although the first one was granted.
+        mayBeHeld = repeated;
+        throw this.refused(answer.refusal);
+      }
+      const { grant } = answer;
+      const funding = issueJobFunding({ grant, jobId: job.jobId, ...asked }, call.provider);
+      await this.change(job, (all) => {
+        all.delete(operationId);
+        all.set(grant.grantId, { outcome: DeepResearchReportCallOutcome.UNUSABLE });
+      });
+      return { funding, grantId: grant.grantId };
+    } catch (error: unknown) {
+      await (mayBeHeld
+        ? this.send(job, operationId, DEEP_RESEARCH_GRANT_NOT_SEEN)
+        : this.forget(job, operationId));
+      throw error;
     }
-    const { grant } = answer;
-    const funding = issueJobFunding({ grant, jobId: job.jobId, ...asked }, call.provider);
-    await this.remember(job, grant.grantId, {
-      outcome: DeepResearchReportCallOutcome.UNUSABLE,
-    });
-    return { funding, grantId: grant.grantId };
+  }
+
+  /** Asks once more when no answer came: the same name gets the same grant. */
+  private async ask(
+    job: DeepResearchFundedJob,
+    request: DeepResearchReportCallRequest,
+  ): Promise<{ answer: DeepResearchReportCallAnswer; repeated: boolean }> {
+    try {
+      const answer = await this.client.open(job.jobId, request, job.timeoutMs);
+      return { answer, repeated: false };
+    } catch (error: unknown) {
+      this.logger.warn(
+        `ask: job ${job.jobId} no answer, asked again - ${error instanceof Error ? error.message : 'error'}`,
+      );
+      const answer = await this.client.open(job.jobId, request, job.timeoutMs);
+      return { answer, repeated: true };
+    }
   }
 
   /** Books how a call ended. Never throws: what cannot be booked now is kept and sent again. */
@@ -120,8 +151,8 @@ export class DeepResearchReportFundingManager {
   /** Sends every end not booked yet. True when nothing is left. Never throws. */
   async flush(job: DeepResearchFundedJob): Promise<boolean> {
     let left = 0;
-    for (const [grantId, end] of await this.pending(job.jobId)) {
-      left += (await this.send(job, grantId, end)) ? 0 : 1;
+    for (const [id, end] of await this.pending(job.jobId)) {
+      left += (await this.send(job, id, end)) ? 0 : 1;
     }
     return left === 0;
   }
@@ -144,18 +175,19 @@ export class DeepResearchReportFundingManager {
 
   private async send(
     job: DeepResearchFundedJob,
-    grantId: string,
-    end: DeepResearchCallEnd,
+    id: string,
+    { byOperation, ...end }: DeepResearchPendingEnd,
   ): Promise<boolean> {
+    const name = byOperation === true ? { operationId: id } : { grantId: id };
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         // A refusal is final (logged by the client): keeping it would only repeat it.
-        await this.client.close(job.jobId, { userId: job.userId, grantId, ...end }, job.timeoutMs);
-        await this.forget(job, grantId);
+        await this.client.close(job.jobId, { userId: job.userId, ...name, ...end }, job.timeoutMs);
+        await this.forget(job, id);
         return true;
       } catch (error: unknown) {
         this.logger.warn(
-          `send: job ${job.jobId} grant ${grantId} outcome ${end.outcome} not booked - ${error instanceof Error ? error.message : 'error'}`,
+          `send: job ${job.jobId} grant ${id} outcome ${end.outcome} not booked - ${error instanceof Error ? error.message : 'error'}`,
         );
       }
     }
@@ -188,14 +220,14 @@ export class DeepResearchReportFundingManager {
 
   private remember(
     job: DeepResearchFundedJob,
-    grantId: string,
-    end: DeepResearchCallEnd,
+    id: string,
+    end: DeepResearchPendingEnd,
   ): Promise<void> {
-    return this.change(job, (all) => all.set(grantId, end));
+    return this.change(job, (all) => all.set(id, end));
   }
 
-  private forget(job: DeepResearchFundedJob, grantId: string): Promise<void> {
-    return this.change(job, (all) => all.delete(grantId));
+  private forget(job: DeepResearchFundedJob, id: string): Promise<void> {
+    return this.change(job, (all) => all.delete(id));
   }
 
   /** Best effort: without Redis a call is still booked at once, only a failed booking is not sent again. */

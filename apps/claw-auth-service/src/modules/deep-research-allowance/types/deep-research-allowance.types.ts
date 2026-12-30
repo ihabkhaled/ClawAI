@@ -105,7 +105,10 @@ export type DeepResearchPlanInForce = {
   startPlan: DeepResearchStartPlan | null;
 };
 
-export type DeepResearchContext = DeepResearchPlanInForce & {
+/** One account with the plan it is on now. */
+export type DeepResearchPerson = DeepResearchPlanInForce & { subject: DeepResearchSubject };
+
+export type DeepResearchContext = DeepResearchPerson & {
   subject: DeepResearchSubject;
   priceMicroUsd: bigint;
   budget: DeepResearchBudgetSettings;

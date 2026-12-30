@@ -37,6 +37,7 @@ import { DeepResearchExtensionRepository } from '../repositories/deep-research-e
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchCreditService } from '../services/deep-research-credit.service';
 import { DeepResearchExtensionService } from '../services/deep-research-extension.service';
+import { DeepResearchSubjectService } from '../services/deep-research-subject.service';
 import { DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES } from '../constants/deep-research-price-policy.constants';
 import { PolicyServiceWith, WalletServiceWith } from './deep-research-allowance.fixture';
 
@@ -237,6 +238,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     new CreditDebitLookupService(ledger),
     settingService,
   );
+  const subjects = new DeepResearchSubjectService(users, plans);
   const parts = (
     settings: Record<string, number | boolean>,
     implemented: readonly number[],
@@ -254,6 +256,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
       policies,
       walletRule,
       tunables as never,
+      subjects,
     );
     return { tunables, admissions, policies, walletRule, extensions };
   };
@@ -268,7 +271,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     const { tunables, admissions, policies, walletRule, extensions } = parts(settings, implemented);
     return new DeepResearchAllowanceService(
       users,
-      plans,
+      subjects,
       new FeatureUsageRepository(p),
       admissions,
       credit,

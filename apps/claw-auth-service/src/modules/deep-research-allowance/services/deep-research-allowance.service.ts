@@ -15,7 +15,6 @@ import {
   type DeepResearchQuoteLine,
   type DeepResearchSettleCause,
   DeepResearchSettlement,
-  UserRole,
 } from '@claw/shared-types';
 
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
@@ -26,11 +25,9 @@ import {
   DeepResearchExtensionState,
   PlanFeatureKey,
   PlanFeatureWindow,
-  UserStatus,
 } from '../../../generated/prisma';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
-import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { FeatureUsageRepository } from '../../quota/repositories/feature-usage.repository';
 import { type FeatureAllowanceSnapshot } from '../../quota/types/quota.types';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
@@ -56,10 +53,8 @@ import {
   type DeepResearchMoney,
   type DeepResearchOwnedClaim,
   type DeepResearchPlanFacts,
-  type DeepResearchPlanInForce,
   type DeepResearchSettleResult,
   type DeepResearchSideEffect,
-  type DeepResearchSubject,
 } from '../types/deep-research-allowance.types';
 import { type DeepResearchWalletFacts } from '../types/deep-research-wallet.types';
 import {
@@ -77,11 +72,11 @@ import {
   toAdmissionResult,
   toAllowanceSnapshot,
   toBudgetTerms,
-  toDeepResearchPlanFacts,
 } from '../utilities/deep-research-decision.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
 import { DeepResearchExtensionService } from './deep-research-extension.service';
 import { DeepResearchPricePolicyService } from './deep-research-price-policy.service';
+import { DeepResearchSubjectService } from './deep-research-subject.service';
 import { DeepResearchWalletService } from './deep-research-wallet.service';
 
 /** A released request is NOT here: it is decided afresh, as a new attempt (CONTRACTS section 3). */
@@ -108,7 +103,7 @@ export class DeepResearchAllowanceService {
 
   constructor(
     private readonly users: AuthRepository,
-    private readonly plans: PlansRepository,
+    private readonly subjects: DeepResearchSubjectService,
     private readonly usage: FeatureUsageRepository,
     private readonly admissions: DeepResearchAdmissionRepository,
     private readonly credit: DeepResearchCreditService,
@@ -129,6 +124,8 @@ export class DeepResearchAllowanceService {
       pricePolicyVersion?: number;
       /** The options the user added; read only under the wallet rule. */
       options?: DeepResearchQuoteLine[];
+      /** The second whole budget the user accepted; read only under the wallet rule. */
+      secondLimitMicroUsd?: number;
     },
     now: Date = new Date(),
   ): Promise<DeepResearchAdmissionResult> {
@@ -222,11 +219,24 @@ export class DeepResearchAllowanceService {
     if (row === null || DeepResearchAllowanceService.isUndecided(row)) {
       return this.settleUndecided(row, input, now);
     }
+    if (row.state === DeepResearchAdmissionState.RELEASED)
+      return this.settleReleased(row, input, now);
     // Before the state moves: afterwards the row would read as settled and nobody would come back for its money.
     if (!releasing) this.policies.assertConsumable(row, input.pricePolicyVersion);
     const target = releasing
       ? DeepResearchAdmissionState.RELEASED
       : DeepResearchAdmissionState.CONSUMED;
+    return this.endAndApply(row, input, target, now);
+  }
+
+  /** Moves the row to its end and runs the side effect that goes with it. */
+  private async endAndApply(
+    row: DeepResearchAdmissionRow,
+    input: Parameters<DeepResearchAllowanceService['settle']>[0],
+    target: Parameters<DeepResearchAllowanceService['moveToEnd']>[1],
+    now: Date,
+  ): Promise<DeepResearchSettleResult> {
+    const releasing = input.settlement === DeepResearchSettlement.RELEASE;
     const facts = releasing ? null : this.policies.factsOf(row, input, now);
     const moved = await this.moveToEnd(row, target, { facts, spent: input.spentMicroUsd }, now);
     // A bought budget is read again: what it keeps was stored when it ended, and only that amount counts.
@@ -234,6 +244,9 @@ export class DeepResearchAllowanceService {
       moved && typeof row.budgetMicroUsd !== 'bigint'
         ? { ...row, state: target }
         : await this.reread(row);
+    if (current.state === DeepResearchAdmissionState.RELEASED && !releasing) {
+      return this.settleReleased(current, input, now);
+    }
     // The side effect runs for the winner and, to heal a crash between the state change and the
     // effect, again for a repeat of the same settlement. Each effect is idempotent by itself.
     const effect =
@@ -241,6 +254,19 @@ export class DeepResearchAllowanceService {
         ? await this.applySideEffect(current, input.settlement, now, input.spentMicroUsd)
         : NO_EFFECT;
     return this.settleResult(current, input.settlement, moved, effect);
+  }
+
+  /**
+   * A row that was given back stays given back, whatever the caller asks for now: a report that arrived while the
+   * refund was still moving must not end the retries that bring the money home. Every step is idempotent.
+   */
+  private async settleReleased(
+    row: DeepResearchAdmissionRow,
+    input: { settlement: DeepResearchSettlement },
+    now: Date,
+  ): Promise<DeepResearchSettleResult> {
+    const effect = await this.applySideEffect(row, DeepResearchSettlement.RELEASE, now);
+    return this.settleResult(row, input.settlement, false, effect);
   }
 
   /** True for the one caller that ended the row. A wallet job is priced from its facts, inside that write. */
@@ -405,6 +431,7 @@ export class DeepResearchAllowanceService {
       confirmedPaid: boolean;
       budgetMicroUsd?: number;
       options?: DeepResearchQuoteLine[];
+      secondLimitMicroUsd?: number;
     },
     context: DeepResearchContext,
   ): Promise<DeepResearchAdmissionResult> {
@@ -436,19 +463,23 @@ export class DeepResearchAllowanceService {
       return this.replay(await this.reread(row), context);
     }
     if (done === DeepResearchWalletActivation.OVER_DAILY_LIMIT) {
-      // The claim is given up first, so the charge returns through the one path every ended claim uses.
-      if (await this.admissions.abandonStale(row, context.now)) {
-        await this.applySideEffect(
-          { ...row, state: DeepResearchAdmissionState.RELEASED },
-          DeepResearchSettlement.RELEASE,
-          context.now,
-        );
-      }
+      await this.giveUpOverLimit(row, context.now);
       return this.walletAnswer(input, context, DeepResearchStartRefusal.DAILY_CHARGE_LIMIT);
     }
     // A slow owner whose claim was taken over: give back what it took itself and answer 409.
     await this.credit.refund({ userId: input.userId, creditRequestId, since: row.createdAt });
     throw this.inProgress();
+  }
+
+  /** The claim is given up first, so the charge returns through the one path every ended claim uses. */
+  private async giveUpOverLimit(row: DeepResearchAdmissionRow, now: Date): Promise<void> {
+    if (await this.admissions.abandonStale(row, now)) {
+      await this.applySideEffect(
+        { ...row, state: DeepResearchAdmissionState.RELEASED },
+        DeepResearchSettlement.RELEASE,
+        now,
+      );
+    }
   }
 
   private async walletAnswer(
@@ -1137,26 +1168,13 @@ export class DeepResearchAllowanceService {
     now: Date,
     callerPolicyVersion?: number,
   ): Promise<DeepResearchContext> {
-    const user = await this.users.findUserById(userId);
-    if (user === null) throw new EntityNotFoundException('User', userId);
-    const isAdmin = user.role === UserRole.ADMIN;
-    const subject: DeepResearchSubject = {
-      userId,
-      isAdmin,
-      accountActive: user.status === UserStatus.ACTIVE,
-      emailVerified: user.emailVerifiedAt !== null,
-      accountCreatedAt: user.createdAt,
-    };
-    const { facts, startPlan } = isAdmin
-      ? { facts: null, startPlan: null }
-      : await this.resolvePlan(userId, now);
+    const person = await this.subjects.find(userId, now);
+    if (person === null) throw new EntityNotFoundException('User', userId);
     return {
-      subject,
-      facts,
-      startPlan,
+      ...person,
       // The plan's own price when it has one, else the one global setting. A trial gets Free's, like its count.
       priceMicroUsd:
-        facts?.priceMicroUsd ??
+        person.facts?.priceMicroUsd ??
         BigInt(this.tunables.get(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd)),
       budget: this.budgetSettings(),
       monthKey: utcMonthKey(now),
@@ -1174,14 +1192,6 @@ export class DeepResearchAllowanceService {
       maxMicroUsd: this.tunables.get(settings.deepResearchBudgetMaxMicroUsd),
       marginBps: this.tunables.get(settings.deepResearchBudgetMarginBps),
     };
-  }
-
-  private async resolvePlan(userId: string, now: Date): Promise<DeepResearchPlanInForce> {
-    const effective =
-      (await this.plans.findEffectiveForUser(userId, now)) ?? (await this.plans.findDefault());
-    if (effective === null) return { facts: null, startPlan: null };
-    const freePlan = effective.isTrial ? await this.plans.findDefault() : null;
-    return { facts: toDeepResearchPlanFacts(effective, freePlan), startPlan: effective };
   }
 
   private async includedUsed(userId: string, monthKey: string): Promise<number> {

@@ -4,17 +4,23 @@ import { authSettingsRegistry } from '../../tunable-settings/settings/auth.setti
 import type { DeepResearchLimits } from '../types/deep-research-limits.types';
 
 /**
- * The daily charge limit and the top-ups allowed per job. The daily limit fails closed (null); the
- * top-up count falls back to its default.
+ * The daily charge limit, the largest budget and what a top-up may be. The first two fail closed (null); the
+ * top-up count and the smallest top-up fall back to their defaults.
  */
 export function readDeepResearchLimits(reader: CachedSettingsReader): DeepResearchLimits {
   const { settings } = authSettingsRegistry;
-  const maxExtensionsPerJob = reader.get(settings.deepResearchMaxExtensionsPerJob);
+  const topUps = {
+    maxExtensionsPerJob: reader.get(settings.deepResearchMaxExtensionsPerJob),
+    minTopUpMicroUsd: BigInt(reader.get(settings.deepResearchTopUpMinMicroUsd)),
+  };
   try {
-    const cap = reader.get(settings.deepResearchUserDailyChargeCapMicroUsd);
-    return { dailyChargeCapMicroUsd: BigInt(cap), maxExtensionsPerJob };
+    return {
+      ...topUps,
+      dailyChargeCapMicroUsd: BigInt(reader.get(settings.deepResearchUserDailyChargeCapMicroUsd)),
+      maxBudgetMicroUsd: BigInt(reader.get(settings.deepResearchBudgetMaxMicroUsd)),
+    };
   } catch {
-    // The reader throws for this key until it has read the table once.
-    return { dailyChargeCapMicroUsd: null, maxExtensionsPerJob };
+    // The reader throws for these keys until it has read the table once.
+    return { ...topUps, dailyChargeCapMicroUsd: null, maxBudgetMicroUsd: null };
   }
 }

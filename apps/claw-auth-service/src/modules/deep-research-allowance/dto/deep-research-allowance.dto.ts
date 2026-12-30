@@ -57,6 +57,8 @@ export const deepResearchAdmitSchema = z.strictObject({
   pricePolicyVersion,
   // The options the user added, inside the budget. Read only under the newer rule.
   options: options.optional(),
+  // The second whole budget the job may go on to by itself. Read only under the newer rule.
+  secondLimitMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
 });
 export type DeepResearchAdmitDto = z.infer<typeof deepResearchAdmitSchema>;
 

@@ -78,6 +78,58 @@ describe('a job that pays for its own report', () => {
     expect(ledger.states()).toEqual(['UNKNOWN']);
   });
 
+  it('gets the grant whose first answer was lost, with one hold (L1)', async () => {
+    const { ledger, manager } = build();
+    ledger.lostAnswers = 1;
+    await manager.close(job, await manager.open(job, call), answered);
+    expect(ledger.states()).toEqual(['SETTLED']);
+    expect(ledger.reserve).toBe(100_000 - 3500);
+  });
+
+  it('gives back the hold of a grant that never arrived (L1)', async () => {
+    const { ledger, manager, store } = build();
+    ledger.lostAnswers = 2;
+    await expect(manager.open(job, call)).rejects.toThrow('timed out');
+    expect(ledger.states()).toEqual(['RELEASED']);
+    expect(ledger.reserve).toBe(100_000);
+    expect(store.size).toBe(0);
+  });
+
+  it('gives it back later when research-service cannot be reached at all (L1)', async () => {
+    const { ledger, manager, redis } = build();
+    ledger.lostAnswers = 2;
+    ledger.down.close = true;
+    await expect(manager.open(job, call)).rejects.toThrow('timed out');
+    expect(ledger.states()).toEqual(['HELD']);
+    ledger.down.close = false;
+    // Another process, the same Redis.
+    const next = new DeepResearchReportFundingManager(ledger as never, redis as never);
+    await expect(next.flush(job)).resolves.toBe(true);
+    expect(ledger.states()).toEqual(['RELEASED']);
+  });
+
+  it('gives back a hold when the repeated question is refused, for the first may have been granted (L1)', async () => {
+    const { ledger, manager } = build();
+    ledger.lostAnswers = 1;
+    const open = ledger.open;
+    ledger.open = async (jobId, body): Promise<DeepResearchReportCallAnswer> => {
+      try {
+        return await open(jobId, body);
+      } finally {
+        ledger.waiting = false;
+      }
+    };
+    await expect(manager.open(job, call)).rejects.toMatchObject({ stopped: true });
+    expect(ledger.states()).toEqual(['RELEASED']);
+  });
+
+  it('keeps nothing to send again for a call that was plainly refused', async () => {
+    const { ledger, manager, store } = build(100);
+    await manager.open(job, call).catch(() => null);
+    expect(ledger.closed).toEqual([]);
+    expect(store.size).toBe(0);
+  });
+
   it('tries a few more times after the report, then stops', async () => {
     const { ledger, manager } = build();
     const granted = await manager.open(job, call);
@@ -136,6 +188,8 @@ describe('a job that pays for its own report', () => {
       return answer.granted ? { granted: true, grant: { ...answer.grant, ...change } } : answer;
     };
     await expect(manager.open(job, call)).rejects.toThrow('grant');
+    // Its call is never made, so the money goes back.
+    expect(ledger.states()).toEqual(['RELEASED']);
   });
 
   it('gives the terms under the names chat asked with, and none for a job that no longer waits', async () => {

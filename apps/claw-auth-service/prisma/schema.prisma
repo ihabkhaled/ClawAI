@@ -1835,10 +1835,13 @@ model DeepResearchBudgetExtension {
   refusal               String?                    @db.VarChar(20)
   createdAt             DateTime                   @default(now()) @map("created_at")
   decidedAt             DateTime?                  @map("decided_at")
+  /// When the sweep made sure that a REFUSED top-up keeps no money. NULL = not looked at yet.
+  refundCheckedAt       DateTime?                  @map("refund_checked_at")
 
   admission DeepResearchAdmission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
 
   @@unique([admissionId, attempt, approvalKey])
   @@unique([admissionId, attempt, sequence])
+  @@index([state, refundCheckedAt])
   @@map("deep_research_budget_extensions")
 }

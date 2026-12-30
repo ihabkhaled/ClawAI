@@ -6,6 +6,7 @@ import { type Prisma, ResearchChargeStatus, ResearchJobStatus } from '../../../g
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import type {
   DeepReportCharge,
+  DeepReportChargeKey,
   DeepReportHold,
   DeepReportHoldInput,
 } from '../types/deep-report-funding.types';
@@ -52,6 +53,7 @@ export class ResearchJobReportChargeRepository {
           fromReserve: true,
           maxMicroUsd: max,
           modelRates: input.modelRates as Prisma.InputJsonObject,
+          createdAt: input.createdAt ?? new Date(),
         },
         select: { id: true },
       });
@@ -59,11 +61,22 @@ export class ResearchJobReportChargeRepository {
     });
   }
 
-  /** The call a grant was given for; null when this job never got that grant. */
-  async find(jobId: string, grantId: string): Promise<DeepReportCharge | null> {
+  /** One granted call; null when this job never got that grant, or was never granted that operation. */
+  async find(jobId: string, key: DeepReportChargeKey): Promise<DeepReportCharge | null> {
     return this.prisma.researchJobCharge.findFirst({
-      where: { id: grantId, jobId, fromReserve: true },
-      select: { operationId: true, status: true, modelRates: true },
+      where: {
+        ...('grantId' in key ? { id: key.grantId } : { operationId: key.operationId }),
+        jobId,
+        fromReserve: true,
+      },
+      select: {
+        id: true,
+        operationId: true,
+        status: true,
+        maxMicroUsd: true,
+        createdAt: true,
+        modelRates: true,
+      },
     });
   }
 

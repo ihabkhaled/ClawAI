@@ -85,7 +85,9 @@ export class DeepResearchFundingClient {
   ): Promise<boolean> {
     const { status } = await this.post(jobId, 'report-calls/result', body, timeoutMs, true);
     if (status >= 400) {
-      this.logger.error(`close: job ${jobId} refused grant ${body.grantId} (${String(status)})`);
+      this.logger.error(
+        `close: job ${jobId} refused grant ${body.grantId ?? body.operationId} (${String(status)})`,
+      );
     }
     return status < 400;
   }

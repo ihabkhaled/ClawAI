@@ -69,6 +69,11 @@ export function settleDecisionOf(job: DeepJobSettleRow): DeepJobSettleDecision |
         }
       : { settlement: DeepResearchSettlement.RELEASE, cause: null };
   }
+  // The job was given up without a report and its owner was told so. A late report is a gift: `stopReason` never
+  // changes after the end, so every retry answers the same, whether the text arrived before or after the refund.
+  if (job.stopReason === DeepJobStopReason.REPORT_NOT_WRITTEN) {
+    return { settlement: DeepResearchSettlement.RELEASE, cause: null };
+  }
   return settlement === DeepResearchSettlement.CONSUME
     ? { settlement, cause: DeepResearchSettleCause.DELIVERED }
     : { settlement, cause: null };

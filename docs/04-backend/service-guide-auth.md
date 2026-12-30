@@ -1948,12 +1948,13 @@ expectedTotalMicroUsd}`. Only a running `WALLET` job can be topped up. Code: `de
 - **The new limits** come from the terms frozen on the row and the whole new budget. The top-up goes to the base line; option caps do
   not move. `budget_micro_usd` on the row is never raised: the settlement adds the APPLIED top-ups to it.
 
-| Refusal      | When                                                                                                                                                                   |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOT_ACTIVE` | no such job for this user, an included, flat-price, older budget or administrator job, a job that ended (also while the charge was taken), a key of an earlier attempt |
-| `CONFLICT`   | another total than the row gives, a used key with other figures, or the first call died before it charged                                                              |
-| `NO_CREDIT`  | the wallet cannot pay, or credit is not charged for this account (metering off, now an administrator)                                                                  |
-| `LIMIT`      | `auth.deepResearchMaxExtensionsPerJob` APPLIED top-ups, or the daily limit                                                                                             |
+| Refusal       | When                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOT_ACTIVE`  | no such job for this user, an included, flat-price, older budget or administrator job, a job that ended (also while the charge was taken), a key of an earlier attempt               |
+| `CONFLICT`    | another total than the row gives, a used key with other figures, or the first call died before it charged                                                                            |
+| `NO_CREDIT`   | the wallet cannot pay, or credit is not charged for this account (metering off, now an administrator)                                                                                |
+| `NOT_ALLOWED` | the account is not active any more, or its plan has no Deep research; read again for every top-up                                                                                    |
+| `LIMIT`       | less than `auth.deepResearchTopUpMinMicroUsd`, a whole budget above `auth.deepResearchBudgetMaxMicroUsd`, `auth.deepResearchMaxExtensionsPerJob` APPLIED top-ups, or the daily limit |
 
 - **The daily limit** counts a top-up on the day it was made, from PENDING on, under the lock a start takes. The refund of a job
   that started on an earlier day comes off today's top-ups first.
@@ -1962,7 +1963,12 @@ expectedTotalMicroUsd}`. Only a running `WALLET` job can be topped up. Code: `de
   refusal and returns its own charge.
 - **At settlement** a stale PENDING top-up is refused and every refused one, of earlier attempts too, returns its charge again
   (it moves money once). A young one, or a hold still open, answers `refundPending`; a repeat finishes it.
-- Not checked here: the budget range of one start (`auth.deepResearchBudgetMaxMicroUsd`) and whether the account may still start jobs.
+- **The sweep** (`DeepResearchTopUpSweeperService`, every 5 minutes, one replica) looks once at every refused top-up that is older than the
+  stale time plus the life of a credit hold, and returns a charge that landed after the refusal. `refund_checked_at` marks it done
+  (migration `20261231110000`); an open hold or a failure is tried again in the next pass.
+- **At the start** `admit` takes an optional `secondLimitMicroUsd`; outside the budget range, or not above the budget, it answers
+  `BUDGET_OUT_OF_RANGE` before anything is taken.
+- **A released job stays released.** Any later settlement of it only finishes the same refund and answers `RELEASED`; it never keeps money.
 - Tests: `deep-research-extension.postgres.spec.ts` (opt-in, the variables of the money matrix),
   `deep-research-internal.endpoint.spec.ts`.
 

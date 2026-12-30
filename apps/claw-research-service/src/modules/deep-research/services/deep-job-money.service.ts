@@ -23,7 +23,7 @@ export class DeepJobMoneyService {
   ) {}
 
   async linesOf(job: ResearchJob): Promise<DeepResearchLineFacts[]> {
-    return lineFactsOf(job, await this.charges.optionTotals(job.id, job.finishedAt));
+    return lineFactsOf(job, await this.charges.optionTotals(job.id));
   }
 
   /** Undefined for a job without such a limit; null when its money cannot be read now. Never fails the job's page. */

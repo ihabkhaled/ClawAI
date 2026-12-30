@@ -1,6 +1,10 @@
 import { DeepResearchReportCallOutcome } from '@claw/shared-types';
 import { type Mock, vi } from 'vitest';
 
+import {
+  STREAM_RUN_LOCK_LOST_MESSAGE,
+  STREAM_RUN_REPLACED_MESSAGE,
+} from '../constants/stream-cancellation.constants';
 import { DeepResearchModelRunnerManager } from '../managers/deep-research-model-runner.manager';
 import { DeepResearchReportFundingManager } from '../managers/deep-research-report-funding.manager';
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
@@ -211,6 +215,47 @@ describe('a report the job pays for', () => {
     const { ledger, runner } = build();
     await expect(runner.forRun('u1', new AbortController().signal, job)(input)).rejects.toThrow();
     expect(ledger.states()).toEqual(['UNKNOWN']);
+  });
+
+  it.each([
+    ['the owner pressed Stop: the tokens used are paid', undefined, 'STOPPED_BY_OWNER', 'SETTLED'],
+    [
+      'another replica took the job over',
+      new DOMException(STREAM_RUN_LOCK_LOST_MESSAGE, 'AbortError'),
+      'UNUSABLE',
+      'UNKNOWN',
+    ],
+    [
+      'a newer run replaced this one',
+      new DOMException(STREAM_RUN_REPLACED_MESSAGE, 'AbortError'),
+      'UNUSABLE',
+      'UNKNOWN',
+    ],
+  ])('books a call cut off because %s', async (_name, reason, outcome, state) => {
+    const controller = new AbortController();
+    provider = () => {
+      controller.abort(reason);
+      return reply();
+    };
+    const { access, ledger, runner } = build();
+    await expect(runner.forRun('u1', controller.signal, job)(input)).rejects.toMatchObject({
+      stopped: true,
+    });
+    expect(ledger.closed).toMatchObject([{ outcome, usage: { outputTokens: 40 } }]);
+    expect(ledger.states()).toEqual([state]);
+    expect(billed(access)).toEqual([]);
+  });
+
+  it('charges nothing for a stopped call that reported no tokens', async () => {
+    const controller = new AbortController();
+    provider = () => {
+      controller.abort();
+      throw new DOMException('aborted', 'AbortError');
+    };
+    const { ledger, runner } = build();
+    await expect(runner.forRun('u1', controller.signal, job)(input)).rejects.toThrow();
+    expect(ledger.states()).toEqual(['UNKNOWN']);
+    expect(ledger.booked).toBe(0);
   });
 
   it('asks for no grant once the writer was stopped', async () => {

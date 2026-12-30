@@ -59,7 +59,7 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
   const settle = vi.fn(async (_input: { requestId: string; settlement: string }) => {});
   const extend = vi.fn();
 
-  const rig = () => {
+  const rig = (platformMonthlyBudgetMicroUsd: number | null = null) => {
     const client = prisma as never;
     const jobs = new ResearchJobRepository(client);
     const evidence = new ResearchJobEvidenceRepository(client);
@@ -91,7 +91,7 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
       allowance,
       {
         current: async () => ({
-          settings: { searchIntervalMs: 0, platformMonthlyBudgetMicroUsd: null },
+          settings: { searchIntervalMs: 0, platformMonthlyBudgetMicroUsd },
         }),
       } as never,
       events as never,
@@ -311,13 +311,16 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
         leaseUntil: later(HOUR),
         ...over,
       });
-      const stopped = await pauseRows.stopAtLimit({
-        jobId: job.id,
-        leaseToken: token,
-        pauseId: randomUUID(),
-        decisionHours: 24,
-        topUp: null,
-      });
+      const stopped = await pauseRows.stopAtLimit(
+        {
+          jobId: job.id,
+          leaseToken: token,
+          pauseId: randomUUID(),
+          decisionHours: 24,
+          topUp: null,
+        },
+        { limitMicroUsd: null, monthStart: later(-HOUR) },
+      );
       return { stopped, row: await read(job.id) };
     };
     const { stopped, row } = await stop({});
@@ -363,7 +366,7 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
       pauseId: randomUUID(),
       pauseReason: 'BUDGET_REACHED',
       pausedAt: later(-HOUR),
-      decisionDeadlineAt: later(-1_000),
+      decisionDeadlineAt: later(HOUR),
       topUpKey: 'k',
       topUpMicroUsd: 400n,
       expiresAt: later(-1_000),
@@ -380,8 +383,115 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
     const window = { userId: waiting.userId, dayStart: later(-HOUR), monthStart: later(-HOUR) };
     await expect(jobs.usage(window)).resolves.toMatchObject({
       userActive: 2,
-      platformCommittedMicroUsd: 1_000,
+      // The top-up being asked for counts as well: 400 of price is 200 of cost.
+      platformCommittedMicroUsd: 1_200,
     });
+  });
+
+  const extendingJob = (deadlineInMs: number): Promise<ResearchJob> =>
+    limitJob({
+      status: EXTENDING,
+      pauseId: randomUUID(),
+      pauseRevision: 1,
+      pauseReason: 'BUDGET_REACHED',
+      pausedAt: later(-HOUR),
+      decisionDeadlineAt: later(deadlineInMs),
+      topUpKey: 'k',
+      topUpMicroUsd: 400n,
+    });
+
+  it('ends a job whose top-up got no answer until the deadline, and only then', async () => {
+    const { pauses } = rig();
+    extend.mockRejectedValue(new DeepAllowanceUnavailableError('no answer'));
+    const early = await extendingJob(HOUR);
+    await pauses.sweep();
+    expect((await read(early.id)).status).toBe(EXTENDING);
+    await empty();
+
+    const [first, second] = [await extendingJob(-2_000), await extendingJob(-1_000)];
+    // Each is asked once more before it is ended: one a round while auth-service is silent.
+    await pauses.sweep();
+    await pauses.sweep();
+    for (const job of [first, second]) {
+      // Ended like every pause nobody answered: the report is written from what was found, then it is settled.
+      expect(await read(job.id)).toMatchObject({
+        status: WRITING,
+        finishReason: 'COST_CAP',
+        priceMicroUsd: 1_000n,
+      });
+      expect(settledTimes(job)).toBe(0);
+    }
+    expect(extend).toHaveBeenCalledTimes(3);
+  });
+
+  it('takes the answer that comes at last, even past the deadline', async () => {
+    const { pauses } = rig();
+    const job = await extendingJob(-1_000);
+    await pauses.sweep();
+    expect(await read(job.id)).toMatchObject({ status: QUEUED, priceMicroUsd: 1_400n });
+  });
+
+  it('raises the money kept for the report by the same share as the limit', async () => {
+    const { pauseRows } = rig();
+    const raised = async (
+      over: Partial<Prisma.ResearchJobUncheckedCreateInput>,
+      optionCaps: Array<{ key: never; maxCostMicroUsd: number }> | null = null,
+    ): Promise<bigint> => {
+      const job = await extendingJob(HOUR);
+      await prisma.researchJob.update({ where: { id: job.id }, data: over });
+      await pauseRows.resume(
+        { jobId: job.id, pauseId: job.pauseId as string, revision: job.pauseRevision },
+        { totalMicroUsd: 2_000, maxCostMicroUsd: 1_000, optionCaps },
+      );
+      return (await read(job.id)).finalizationReserveMicroUsd;
+    };
+    const video = (maxCostMicroUsd: number) => ({
+      key: 'AUDIOVISUAL_VIDEO' as never,
+      maxCostMicroUsd,
+    });
+    await expect(raised({ finalizationReserveMicroUsd: 200n })).resolves.toBe(400n);
+    await expect(raised({ finalizationReserveMicroUsd: 0n })).resolves.toBe(0n);
+    // Cap 500 with 100 for an option: the report's 160 is 40% of 400, and becomes 40% of 900.
+    await expect(
+      raised({ finalizationReserveMicroUsd: 160n, optionCaps: [video(100)] }, [video(100)]),
+    ).resolves.toBe(360n);
+    await expect(
+      raised({ finalizationReserveMicroUsd: 160n, optionCaps: [video(100)] }),
+    ).resolves.toBe(360n);
+  });
+
+  it("keeps many top-ups at the same moment under the platform's monthly limit together", async () => {
+    // Five jobs hold 500 each; each top-up adds 200. Room for two of them.
+    const { pauses } = rig(2_900);
+    const jobs = await Promise.all(Array.from({ length: 5 }, () => pausedJob(HOUR)));
+
+    const outcomes = await Promise.all(jobs.map((job) => pauses.approve(job, 400)));
+
+    expect(outcomes.filter((outcome) => outcome.accepted)).toHaveLength(2);
+    expect(outcomes.filter((outcome) => outcome.noRoom)).toHaveLength(3);
+    expect(extend).toHaveBeenCalledTimes(2);
+    const after = await Promise.all(jobs.map((job) => read(job.id)));
+    expect(after.filter((job) => job.status === PAUSED_BUDGET)).toHaveLength(3);
+    expect(after.reduce((sum, job) => sum + Number(job.reservedMicroUsd), 0)).toBe(2_900);
+  });
+
+  it('counts a second limit under the same lock, and asks the owner when it does not fit', async () => {
+    const { pauses } = rig(1_300);
+    const running = () =>
+      limitJob({
+        status: RUNNING,
+        leaseToken: 'mine',
+        leaseUntil: later(HOUR),
+        budgetChoice: 'CONTINUE_TO_SECOND_LIMIT',
+        secondLimitMicroUsd: 1_400n,
+      });
+    const jobs = [await running(), await running()];
+
+    await Promise.all(jobs.map((job) => pauses.atLimit(job, 'mine')));
+
+    const after = await Promise.all(jobs.map((job) => read(job.id)));
+    expect(after.map((job) => job.status).sort()).toEqual([PAUSED_BUDGET, QUEUED].sort());
+    expect(extend).toHaveBeenCalledTimes(1);
   });
 
   it('is finished by the worker when the process that took it died', async () => {

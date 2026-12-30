@@ -1,4 +1,8 @@
-import type { DeepResearchOptionCap, DeepResearchQuoteLine } from '@claw/shared-types';
+import {
+  DeepResearchBudgetChoice,
+  type DeepResearchOptionCap,
+  type DeepResearchQuoteLine,
+} from '@claw/shared-types';
 import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import {
   DEEP_JOB_ACADEMIC_CALLS,
@@ -9,9 +13,10 @@ import {
 } from '../constants/deep-research.constants';
 import { DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE } from '../constants/deep-admission.constants';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import { newestPricePolicy } from './deep-price-policy.utility';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
-import type { DeepSizeBounds } from '../types/deep-admission.types';
+import type { DeepJobStartRequest, DeepSizeBounds } from '../types/deep-admission.types';
 import type { DeepJobOptionTerms } from '../types/deep-job-option.types';
 import type {
   DeepJobAdmissionInput,
@@ -90,6 +95,19 @@ export function budgetFieldOf(
   // Options are paid inside a budget, so without one they are never sent.
   if (budgetMicroUsd === null) return {};
   return options.length === 0 ? { budgetMicroUsd } : { budgetMicroUsd, options };
+}
+
+/** The second limit the person accepted, so auth-service checks it before it charges. An older rule has none. */
+export function secondLimitFieldOf(
+  request: Pick<DeepJobStartRequest, 'budgetMicroUsd' | 'budgetChoice' | 'secondLimitMicroUsd'>,
+): { secondLimitMicroUsd?: number } {
+  const goesOn = request.budgetChoice === DeepResearchBudgetChoice.CONTINUE_TO_SECOND_LIMIT;
+  return !goesOn ||
+    request.budgetMicroUsd === null ||
+    request.secondLimitMicroUsd === undefined ||
+    newestPricePolicy().pricePolicyVersion === undefined
+    ? {}
+    : { secondLimitMicroUsd: request.secondLimitMicroUsd };
 }
 
 /**

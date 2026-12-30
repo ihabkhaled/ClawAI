@@ -61,7 +61,6 @@ const pauses = {
   approve: vi.fn(),
   finish: vi.fn(),
   cancel: vi.fn(async () => false),
-  platformHasRoom: vi.fn(),
 };
 const PAUSE = { pauseId: '7f4a0f0e-5f0e-4a53-9d0c-3a1f7f0b2c11', revision: 1 };
 const TOP_UP = { ...PAUSE, addMicroUsd: 400, expectedTotalMicroUsd: 1_400 };
