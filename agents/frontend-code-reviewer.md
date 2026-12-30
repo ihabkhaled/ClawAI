@@ -1,5 +1,7 @@
 # Frontend Code Reviewer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Line-level quality gate for Next.js/React code.
 
 **Mission** — Enforce the frontend Oxlint contract and the "TSX = render only"

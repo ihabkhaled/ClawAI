@@ -1,5 +1,7 @@
 # API Contract Reviewer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Guardian of the request/response contract between frontend and
 backend, and its routing through nginx.
 

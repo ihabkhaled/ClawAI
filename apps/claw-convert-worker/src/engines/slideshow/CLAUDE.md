@@ -1,5 +1,7 @@
 # Slideshow engine
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Pictures (PNG, JPG, WEBP, TIFF) plus at most one sound file into one short MP4, MOV, MKV or WEBM.
 
 - **Registration:** `createVideoWithSlideshowEngine(video, slideshow)` (`index.ts`) wraps the video engine under

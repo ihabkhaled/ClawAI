@@ -68,6 +68,7 @@ The list is code: [`tools/knowledge/docs-policy.mjs`](../tools/knowledge/docs-po
 | `docs:refs`   | `knowledge:verify` (pre-commit, pre-push, CI)           | a living doc links to a file that does not exist, names a missing repo path in code, an `npm run` script nobody defines, or an `npx` command not in the lockfile |
 | counts        | `knowledge:verify`                                      | a living doc hand-writes a total of services, workspaces, spec files, Prisma clients or shared packages outside a generated `<!-- count:… -->` fragment          |
 | duplication   | `knowledge:verify`                                      | ten or more identical lines appear in two living docs — one of them must link to the other                                                                       |
+| Akinator line | `knowledge:verify` (pre-commit, pre-push, CI)           | a router, agent definition or workspace `CLAUDE.md`/`AGENTS.md` does not link [rule 65](65-akinator-runs-on-every-change.md)                                     |
 
 The code-to-docs map is [`tools/knowledge/docs-impact.mjs`](../tools/knowledge/docs-impact.mjs):
 each workspace's `src/` maps to its `CLAUDE.md`, `README.md` and service guide; the

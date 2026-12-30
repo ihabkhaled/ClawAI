@@ -1,5 +1,7 @@
 # claw-convert-worker
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 The one place existing user bytes are decoded (file studio, slice S11). Plain Node, no NestJS, no database, no
 secret, no internet. Port 4023, internal network only. claw-file-service is the only caller; settings, limits,
 the frame and the client live in [`packages/shared-convert`](../../packages/shared-convert/CLAUDE.md).

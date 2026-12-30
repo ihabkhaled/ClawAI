@@ -1,5 +1,7 @@
 # Delivery: send a produced file to yourself
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Lives here because workspace-service holds the user's Drive tokens and the outbound scan gate.
 
 - `POST /api/v1/workspace/deliveries` `{fileId, channel: EMAIL|DRIVE, connectorId?, language?}` sends nothing;

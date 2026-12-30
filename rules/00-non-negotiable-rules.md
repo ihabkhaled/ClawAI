@@ -1,5 +1,7 @@
 # 00 — Non-Negotiable Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](65-akinator-runs-on-every-change.md)).**
+
 ## Purpose
 
 These are the hard blockers. Each one, alone, fails review and blocks delivery

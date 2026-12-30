@@ -1,5 +1,7 @@
 # ClawAI Context Layer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 This directory is the **stable, human-authored structural map** of the ClawAI
 monorepo. It sits between the long-form operating policy (`CLAUDE.md`) and the
 machine-generated manifests under `.ai/`. Where `CLAUDE.md` tells you _how to

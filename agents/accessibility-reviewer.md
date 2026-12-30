@@ -1,5 +1,7 @@
 # Accessibility Reviewer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — a11y and inclusive-UX lens for the Next.js frontend.
 
 **Mission** — Ensure every UI change is usable by keyboard and screen reader,

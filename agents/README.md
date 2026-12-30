@@ -1,5 +1,7 @@
 # ClawAI Reviewer Roles
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 This directory defines the **specialist reviewer roles** for ClawAI's AI-native
 engineering operating system. Each file is a self-contained review charter: a
 narrow lens an agent (or human) adopts to inspect a change before it merges.

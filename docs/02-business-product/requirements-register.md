@@ -700,6 +700,96 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 - **Current state:** built; live from the release that carries it ([payment guide](../04-backend/service-guide-payment.md)).
 - **History:** 2026-12-25 recorded.
 
+## Orders of 27 to 30 December 2026 (added 2026-12-30)
+
+### REQ-AGENT-005
+
+- **Statement:** The Autonomous Scoped approval mode is merged into Auto. The safety limits stay as they were; nothing widens.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-006
+
+- **Statement:** Web search is Automatic by default: the agent decides when to search.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-007
+
+- **Statement:** The request helper and the file and media creation tools are on by default.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** helper built ([ADR-334](../13-adr/adr-334-a-coding-runs-first-turn-gets-request-notes.md)); creation default built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-008
+
+- **Statement:** Bypass permissions still asks before any paid media (images, audio, video). Plain files are made freely.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-30.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-009
+
+- **Statement:** Web search does not ask in Auto. Ask for Approval and Strict still ask. It covers the search operation only; fetching a page is unchanged.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-30.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-010
+
+- **Statement:** Later writes ask only after the web was actually read, not because Automatic is selected.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-30.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-ROUTE-002
+
+- **Statement:** Speed is real: Fast picks quicker, cheaper models and Thorough stronger, slower ones. It never overrides a model the user picked.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** built ([ADR-335](../13-adr/adr-335-speed-modes-rank-by-catalog-price-with-a-ceiling.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-001
+
+- **Statement:** An alert says whether the attack succeeded, failed or cannot be proven, and a successful one is never hidden by a missing outcome.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built ([ADR-278](../13-adr/adr-278-watchdog-attack-outcome-and-grouping.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-002
+
+- **Statement:** The accounts and devices behind a blocked attacking address are blocked too, for a limited time.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built ([ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md), [ADR-233](../13-adr/adr-233-abuse-auto-suspension-and-token-hardening.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-003
+
+- **Statement:** Our own work is labelled by a signed short-lived pass and never hidden.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built ([ADR-332](../13-adr/adr-332-our-own-work-is-named-by-a-signed-short-lived-pass.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-004
+
+- **Statement:** A high alert can keep a small snapshot of the log lines around it.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built, off until an admin turns it on ([ADR-333](../13-adr/adr-333-an-alert-keeps-a-small-snapshot-of-the-log-lines-around-it.md)). Not proven on a running stack.
+- **History:** 2026-12-30 recorded.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

@@ -1,5 +1,7 @@
 # Platform media hand-back (`modules/platform-media`, 2026-12-22)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 `POST internal/platform-media/deliver` (service token): `{ userId, url, format: mp3|m4a|mp4, rightsConfirmed, language }`
 returns `{ ok, fileId, provenance, summarySource }` or `{ ok: false, code, limit, message }` (13 locales).
 Owner decision 2026-12-22: ON by default, short and small, may be charged in tokens (the caller's model writes the

@@ -1,5 +1,7 @@
 # Assemble engine (provider-tools part E5)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Joins generated clips, a voice-over and music into one MP4: one picture size and frame rate, short dips
 between clips, music lowered under the voice, even loudness, captions burned from our own text.
 

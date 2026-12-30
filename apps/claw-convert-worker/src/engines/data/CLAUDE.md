@@ -1,5 +1,7 @@
 # Data engine (slice S14)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Converts and edits data files and spreadsheets in code; a model only supplies the validated `FileOp`
 list and never sees or retypes a row.
 

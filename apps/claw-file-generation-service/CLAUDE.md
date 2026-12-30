@@ -1,5 +1,7 @@
 # Claw File Generation Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 File generation microservice for the Claw platform. Renders new files from text, a spec or an owned source file, one renderer per `kind` (see "Kinds"). Runs on port 4013 with its own PostgreSQL database (claw_file_generations).

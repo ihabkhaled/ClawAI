@@ -1,5 +1,7 @@
 # Claw Server Logs Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 This is the Server Logs microservice for the Claw platform. It owns backend/server-side structured log entries. Uses MongoDB via Mongoose (NOT Prisma).

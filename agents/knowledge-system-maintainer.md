@@ -1,5 +1,7 @@
 # Knowledge System Maintainer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Custodian of the AI-native knowledge tooling under `tools/knowledge/`
 and its generated artifacts.
 

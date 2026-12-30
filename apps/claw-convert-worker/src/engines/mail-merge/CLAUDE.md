@@ -1,5 +1,7 @@
 # Mail merge engine
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 A template plus a table gives one document per row, one combined document, or a ZIP of them.
 
 - **Inputs:** exactly two, in either order. Template: DOCX, TXT, MD, HTML. Table: CSV, TSV, XLSX, JSON

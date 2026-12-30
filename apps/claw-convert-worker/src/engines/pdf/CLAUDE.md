@@ -1,5 +1,7 @@
 # PDF engine (slice S19)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Merge (named order), extract/delete pages, reorder, rotate, split every N, add/remove a password, compression,
 page numbers, a text watermark, form filling (mail merge), PDF to PNG/JPG/TXT. `qpdf` and poppler do the work; `pdf-lib` sanitises,
 stamps and fills.

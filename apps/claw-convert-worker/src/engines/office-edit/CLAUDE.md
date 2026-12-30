@@ -1,5 +1,7 @@
 # office-edit engine (S24)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Changes an uploaded DOCX, XLSX or PPTX **in place**: no LibreOffice, no rebuild. Parts an edit does not
 touch keep their bytes, so styles, images, masters and charts survive.
 

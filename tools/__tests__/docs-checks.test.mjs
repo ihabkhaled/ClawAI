@@ -61,7 +61,8 @@ test('a path that differs only in case is a missing path, as Linux CI sees it', 
 });
 
 test('the generated husky hooks directory is not a missing path', () => {
-  const doc = 'Hooks live in `.husky/_` after `npx husky`; `.husky/not-a-file.sh` is a real typo.\n';
+  const doc =
+    'Hooks live in `.husky/_` after `npx husky`; `.husky/not-a-file.sh` is a real typo.\n';
   const problems = referenceProblems('AGENTS.md', doc).map((p) => p.problem);
   assert.deepEqual(problems, ['missing path .husky/not-a-file.sh']);
 });
@@ -214,11 +215,11 @@ test('the per-model routers are AGENTS.md plus their emphasis, and say they are 
 });
 
 test('AGENTS.md stays a router and CLAUDE.md stays small', () => {
-  assert.ok(Buffer.byteLength(readFileSync(repoPath('AGENTS.md'))) <= 6 * 1024, 'AGENTS.md ≤ 6 kB');
-  assert.ok(
-    Buffer.byteLength(readFileSync(repoPath('CLAUDE.md'))) < 15 * 1024,
-    'CLAUDE.md < 15 kB',
-  );
+  // Measured as committed (LF): a Windows checkout adds a byte per line that CI never sees.
+  const size = (file) =>
+    Buffer.byteLength(readFileSync(repoPath(file), 'utf8').replace(/\r\n/gu, '\n'));
+  assert.ok(size('AGENTS.md') <= 6 * 1024, 'AGENTS.md ≤ 6 kB');
+  assert.ok(size('CLAUDE.md') < 15 * 1024, 'CLAUDE.md < 15 kB');
 });
 
 test('wiki mirrors point at real files and render with absolute links', () => {

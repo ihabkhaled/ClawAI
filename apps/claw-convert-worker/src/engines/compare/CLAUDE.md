@@ -1,5 +1,7 @@
 # compare engine
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Compares two files and writes a difference report. No model, no network.
 
 - **Order:** the first input is the old side, the second the new one. Op: `COMPARE`.

@@ -1,5 +1,7 @@
 # Motion scene pictures
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 `drawScene(scene, context)` draws one MotionSpec scene: an opaque background layer, picture slots and
 transparent full-frame SVG layers (one per movable part: heading, each list row, each bar). Pure, no disk, no network.
 

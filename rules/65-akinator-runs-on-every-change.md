@@ -82,6 +82,9 @@ ask, resolve, audit, plan, implement, document, skillify, rule, contextify, memo
 - Hooks: `docs:impact` and the `Docs:` trailer (rule 63) reject a code change that ships no knowledge delta; the QA record check
   (rule 60) rejects `DONE` over an open lane.
 - `npm run knowledge:coverage` fails when a rule or skill is not reachable from its index, or a rule names no real mechanism.
+- `npm run knowledge:verify` (pre-commit, pre-push, CI) fails when a router, an agent definition or a workspace
+  `CLAUDE.md`/`AGENTS.md` does not link this rule (`tools/knowledge/akinator-notice.mjs`,
+  `tools/__tests__/akinator-notice.test.mjs`).
 - Review checklist: a reviewer rejects a change whose plan names no knowledge delta, or whose delta paths do not exist.
 - Follow-up (not built yet): a CI check that a feat or fix commit's message or change note states its knowledge delta. Owner: the
   tooling owner of `tools/`.

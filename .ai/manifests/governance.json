@@ -17,7 +17,7 @@
       "file": "AGENTS.md"
     },
     {
-      "bytes": 1577,
+      "bytes": 1722,
       "file": ".cursorrules"
     }
   ],
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 11994,
+      "bytes": 12150,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -350,7 +350,7 @@
       "file": "rules/62-portal-shell-must-never-scroll-as-a-document.md"
     },
     {
-      "bytes": 7423,
+      "bytes": 7662,
       "file": "rules/63-docs-move-with-code.md"
     },
     {
@@ -358,7 +358,7 @@
       "file": "rules/64-subagent-model-selection.md"
     },
     {
-      "bytes": 8705,
+      "bytes": 8954,
       "file": "rules/65-akinator-runs-on-every-change.md"
     },
     {
@@ -428,7 +428,7 @@
   ],
   "skills": [
     {
-      "bytes": 59833,
+      "bytes": 60416,
       "file": "skills/00-index.md"
     },
     {
@@ -518,6 +518,10 @@
     {
       "bytes": 4916,
       "file": "skills/add-a-platform-adapter.md"
+    },
+    {
+      "bytes": 1266,
+      "file": "skills/add-a-platform-paid-helper-call.md"
     },
     {
       "bytes": 2837,

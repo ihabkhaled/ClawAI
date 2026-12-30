@@ -1,5 +1,7 @@
 # Shared file contract (build plan section 2)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 The one contract for file work: `FileIntent` (actions, handles, typed ops), `FileErrorCode`, the capability
 matrix and the `FileEngine` interface every converter implements. No runtime dependencies.
 

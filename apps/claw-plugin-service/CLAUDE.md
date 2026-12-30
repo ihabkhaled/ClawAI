@@ -1,5 +1,7 @@
 # Plugin Service
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 Owns the plugin and MCP module: the catalog of first-party and curated plugins, their versions and tool rows, the
 users' installs with their tool consents and write-only credentials, the users' own MCP servers, the invoke path that
 runs a tool, the invocation audit table, and the admin `PluginSetting` table. Port 4021, database `claw_plugin`, route `/api/v1/plugins`. It does not own chat,

@@ -1,5 +1,7 @@
 # Live Service
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 Owns Live Intelligence: shared analysis of a live stream (captions, summaries, highlights, translations), the per-viewer
 sessions and coverage, the hybrid usage billing and the versioned admin policy. Port 4022, database `claw_live`, route
 `/api/v1/live`. It does not own chat, auth or payment data; it calls those services over HTTP and never crosses a

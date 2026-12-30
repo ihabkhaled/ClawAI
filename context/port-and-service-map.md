@@ -42,6 +42,8 @@ The canonical port table. Ground truth: `.ai/manifests/ports.json` (the 18
 Backend services occupy **4001–4022** contiguously, except the existing
 client-logs/server-logs env-only ports 4010–4011. `convert-worker` holds 4023, plain http on a network only file-service shares; `incident-service` holds 4024 (in production only while `CLAW_INCIDENT_SERVICE=true`); new services continue at 4025. `security-watchdog` is the exception: port 4100, plain http, no host port; only its dashboard API is routed by nginx.
 
+One internal call to know: security-watchdog reads `GET /api/v1/internal/server-logs/window` on server-logs (service token, `SERVER_LOGS_SERVICE_URL`; nginx answers 404 for `/api/v1/internal/*`).
+
 ## ⚠️ The client-logs / server-logs env-only gap
 
 **`client-logs-service` (4010) and `server-logs-service` (4011) have NO

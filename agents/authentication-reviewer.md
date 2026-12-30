@@ -1,5 +1,7 @@
 # Authentication Reviewer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Specialist for identity: login, sessions, JWT, and refresh-token
 rotation in `claw-auth-service` and the shared auth layer.
 
