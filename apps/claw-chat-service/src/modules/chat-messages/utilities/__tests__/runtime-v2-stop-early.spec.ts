@@ -124,6 +124,8 @@ describe('a run that stops with the work unfinished', () => {
     'Then I push and merge the branch. Shall I continue?',
     'I would send the API key to the server. Shall I continue?',
     'الخطوة التالية إزالة الملفات القديمة. هل أكمل؟',
+    'الضغط على زر الإرسال. هل أكمل؟',
+    'هكمل وأضغط زر الإرسال الآن. موافق؟',
     'Plan:\n1. Drop the sessions table.\n2. Rebuild it.\n3. Update the docs.\nShall I proceed?',
     'The branch has diverged, so I would force-push it. Should I go ahead?',
     'Next is the production deploy. Shall I continue?',
