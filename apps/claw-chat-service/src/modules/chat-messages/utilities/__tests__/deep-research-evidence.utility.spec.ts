@@ -136,3 +136,12 @@ describe('evidenceBudgetTokens', () => {
     expect(evidenceBudgetTokens(4_000, 6_000, 60)).toBe(0);
   });
 });
+
+describe('origin metadata', () => {
+  it('writes the origin line from the typed field, above the page text', () => {
+    const fenced = fenceEvidenceSource(source(4, { sameOriginAs: 2 }), 1000);
+    expect(fenced).toContain('Same origin as [2]: one origin, not a second witness');
+    expect(fenced.indexOf('Same origin')).toBeLessThan(fenced.indexOf('A short note.'));
+    expect(fenceEvidenceSource(source(4), 1000)).not.toContain('Same origin');
+  });
+});

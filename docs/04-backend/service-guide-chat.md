@@ -3136,3 +3136,8 @@ for a shorter request.
 
 Every `message.created` and Runtime V2 AUTO start carries `deniedModels` from the entitlements `hiddenModels`
 ([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). The send gate and the picker refuse them through the shared access check.
+
+## Deep research: copied sources (2026-12-30)
+
+The "Same origin as [n]" line in a section prompt is written by code from the evidence field `sameOriginAs`
+(research-service). It is never read from the page's own text.

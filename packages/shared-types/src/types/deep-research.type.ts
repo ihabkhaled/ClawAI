@@ -125,6 +125,8 @@ export type DeepResearchEvidenceSource = {
   readRoute: DeepResearchReadRoute;
   ownershipLabel: DeepResearchOwnershipLabel;
   publishedAt: string | null;
+  /** Code-computed: the lower-numbered source this one mostly repeats. Never web text. */
+  sameOriginAs?: number;
 };
 
 /** What the owner is told about the job's own reading. */

@@ -153,3 +153,6 @@ always-deliver-a-report fix ([record](../docs/changes/2026-12-30-deep-research-m
 language ([record](../docs/changes/2026-12-30-deep-research-evidence-hygiene.md)).
 
 `@claw/shared-entitlements` (2026-12-30): the plan gained the optional `isDefault`, read by research-service.
+
+`shared-types` deep research (2026-12-30): an evidence source gained the optional `sameOriginAs`, computed by
+research-service and written into the writer's prompt by chat-service, never taken from web text.

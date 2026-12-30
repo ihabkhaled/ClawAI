@@ -30,6 +30,9 @@ export function fenceEvidenceSource(
     `Read: ${source.readRoute}`,
     `Type: ${source.sourceType}`,
     `Ownership: ${ownershipText(source.ownershipLabel)}`,
+    ...(source.sameOriginAs === undefined
+      ? []
+      : [`Same origin as [${String(source.sameOriginAs)}]: one origin, not a second witness`]),
     ...(source.publishedAt === null ? [] : [`Published: ${source.publishedAt}`]),
     ...(source.language === null ? [] : [`Language: ${source.language}`]),
   ];

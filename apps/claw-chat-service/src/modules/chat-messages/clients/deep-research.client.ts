@@ -48,6 +48,7 @@ const sourceSchema = z.object({
     .nativeEnum(DeepResearchOwnershipLabel)
     .catch(DeepResearchOwnershipLabel.UNKNOWN),
   publishedAt: text(40).nullable().default(null),
+  sameOriginAs: z.number().int().min(1).max(100_000).optional().catch(undefined),
 });
 
 const evidenceSchema = z.object({

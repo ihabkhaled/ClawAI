@@ -23,7 +23,7 @@ const hasNote = (source: Pick<ResearchJobSource, 'note'>): boolean =>
  * then the other pages read, then the best search hits; each group in score order. The numbers are 1..n and are
  * what the report may cite; a number that is not here does not exist. The identical text at another address gets no
  * number of its own: one text is one source, never two that agree with each other. A page that addresses a model
- * never stands for another one.
+ * comes after every other page and never stands for one; identical ones are still counted once among themselves.
  */
 export function citationNumbersOf(
   sources: readonly ResearchJobSource[],
@@ -35,11 +35,16 @@ export function citationNumbersOf(
     }
     return source.fetched ? 1 : 2;
   };
+  const flagged = new Set(sources.filter(pageAddressesAModel));
   const ordered = [...sources].sort(
-    (a, b) => rank(a) - rank(b) || b.score - a.score || a.id.localeCompare(b.id),
+    (a, b) =>
+      Number(flagged.has(a)) - Number(flagged.has(b)) ||
+      rank(a) - rank(b) ||
+      b.score - a.score ||
+      a.id.localeCompare(b.id),
   );
   return new Map(
-    withoutCopies(ordered)
+    withoutCopies(ordered, flagged)
       .slice(0, Math.max(0, maxSources))
       .map((source, position) => [source.id, position + 1]),
   );
@@ -49,14 +54,18 @@ export function citationNumbersOf(
  * The first of each identical text, in the order given. A source without a text hash (a search snippet, never
  * opened) is always kept: too little text to call it a copy.
  */
-function withoutCopies(ordered: readonly ResearchJobSource[]): ResearchJobSource[] {
+function withoutCopies(
+  ordered: readonly ResearchJobSource[],
+  flagged: ReadonlySet<ResearchJobSource>,
+): ResearchJobSource[] {
   const seen = new Set<string>();
   return ordered.filter((source) => {
-    if (typeof source.contentHash !== 'string' || pageAddressesAModel(source)) {
+    if (typeof source.contentHash !== 'string') {
       return true;
     }
-    const fresh = !seen.has(source.contentHash);
-    seen.add(source.contentHash);
+    const key = `${String(flagged.has(source))}:${source.contentHash}`;
+    const fresh = !seen.has(key);
+    seen.add(key);
     return fresh;
   });
 }
@@ -80,6 +89,11 @@ function originsOf(
   return origins;
 }
 
+// The wording of the line chat-service writes from `sameOriginAs`; web text may not imitate it.
+const ORIGIN_LOOKALIKE = /same\s{1,8}origin\s{1,8}as/giu;
+
+const webText = (text: string): string => promptLine(text).replaceAll(ORIGIN_LOOKALIKE, '');
+
 /** One numbered source as the writer receives it. Note and excerpt are untrusted web text: one plain line each. */
 export function evidenceSourceOf(
   source: ResearchJobSource,
@@ -90,7 +104,7 @@ export function evidenceSourceOf(
   const talksToAModel = pageAddressesAModel(source);
   const excerpt = talksToAModel
     ? ''
-    : promptLine(source.snippet.slice(0, limits.evidenceExcerptChars * 2)).slice(
+    : webText(source.snippet.slice(0, limits.evidenceExcerptChars * 2)).slice(
         0,
         limits.evidenceExcerptChars,
       );
@@ -98,8 +112,11 @@ export function evidenceSourceOf(
     index,
     url: source.url,
     host: source.host,
-    title: source.title === null ? null : promptLine(source.title).slice(0, 300),
-    note: talksToAModel || !hasNote(source) ? null : source.note,
+    title: source.title === null ? null : webText(source.title).slice(0, 300),
+    note:
+      talksToAModel || !hasNote(source)
+        ? null
+        : (source.note?.replaceAll(ORIGIN_LOOKALIKE, '') ?? null),
     excerpt: excerpt === '' ? null : excerpt,
     sourceType: source.sourceType as DeepResearchSourceType,
     language: source.language,
@@ -136,9 +153,7 @@ export function evidenceOf(
     sources: numbered.map(({ source, index }) => {
       const entry = evidenceSourceOf(source, index, limits);
       const origin = origins.get(index);
-      return origin === undefined
-        ? entry
-        : { ...entry, excerpt: `Same origin as [${String(origin)}]. ${entry.excerpt ?? ''}` };
+      return origin === undefined ? entry : { ...entry, sameOriginAs: origin };
     }),
     coverage: {
       searches:

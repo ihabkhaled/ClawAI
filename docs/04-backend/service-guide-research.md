@@ -2017,5 +2017,6 @@ setting. All of them answered one small live call on 2026-12-30.
 ## Deep research queue class and near copies (2026-12-30, security)
 
 A trial or default plan counts as Free for the queue cap (`research_jobs.open_tier`). Only identical text loses its
-citation number; a near copy stays citable and is marked `Same origin as [n]`, and a page that addresses a model never
-stands for another one.
+citation number; a near copy stays citable and carries `sameOriginAs` (computed by code; chat-service writes the
+`Same origin as [n]` line, and that wording is removed from web text). A page that addresses a model is numbered after
+every other page, is counted once among identical ones, and never stands for a clean one.
