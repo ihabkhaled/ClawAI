@@ -6,6 +6,7 @@ import {
   DEEP_JOB_PAGES_CEILING,
   DEEP_JOB_QUERIES_CEILING,
 } from '../constants/deep-research.constants';
+import { DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE } from '../constants/deep-admission.constants';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
@@ -18,6 +19,15 @@ import type {
   DeepJobSettings,
   DeepJobUserFacts,
 } from '../types/deep-research.types';
+
+/** True for Prisma's P2028. Read by shape: the generated client can exist twice. */
+export function isTransactionUnavailable(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE
+  );
+}
 
 /**
  * The plan's optional bounds row. It no longer decides whether a user may start (auth-service does, ADR-307):

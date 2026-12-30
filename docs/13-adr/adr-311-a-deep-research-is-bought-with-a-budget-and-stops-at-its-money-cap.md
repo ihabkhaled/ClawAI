@@ -51,6 +51,18 @@ part refunded. A job must also **stop at its cap and still write its report**, n
 - **Order rule.** A sender may stop sending either field only after these readers are deployed everywhere, including the
   image a rollback would return to. The internal admission answer must keep `maxCostMicroUsd`: it is the job's cap.
 
+## Amendment (2026-12-30): one settlement, one refund, however many charges
+
+Point 5 assumed one charge per job. With several (a budget and its top-ups), a refund planned per charge could be taken twice:
+two settlements that read the charges in another order returned the unused part from different charges, under different keys.
+
+- What the job keeps is stored on the row in the transaction that ends it. A repeat uses it, whatever spend it names.
+- All charges are refunded in one batch under one key per admission and attempt. Plan credit of every charge is kept before any
+  bought credit.
+- A job with one charge keeps the old ledger key, so an older and a newer image cannot both refund it.
+- Rejected: only sorting the ledger read. It hides the race but not a repeat with a smaller spend, and nothing enforces it.
+- Rejected: one ledger row for the whole job. A row belongs to one hold, and the spend lookup reads refunds per hold.
+
 ## Consequences
 
 - Money paths added: hold, spend to cap, refund the remainder, full refund without a report, replay and double click,

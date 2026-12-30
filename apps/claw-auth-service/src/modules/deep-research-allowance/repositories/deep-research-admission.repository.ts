@@ -4,10 +4,14 @@ import { type DeepResearchJobSize } from '@claw/shared-types';
 import {
   DeepResearchAdmissionBilling,
   DeepResearchAdmissionState,
+  DeepResearchExtensionState,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { DEEP_RESEARCH_NO_FROZEN_TERMS as NO_FROZEN_TERMS } from '../constants/deep-research-price-policy.constants';
-import { type DeepResearchAdmissionRow } from '../types/deep-research-allowance.types';
+import {
+  type DeepResearchAdmissionRow,
+  type DeepResearchTopUp,
+} from '../types/deep-research-allowance.types';
 import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 
 /**
@@ -216,6 +220,50 @@ export class DeepResearchAdmissionRepository {
       data: { state: to, settledAt: now },
     });
     return moved.count === 1;
+  }
+
+  /**
+   * ACTIVE to CONSUMED for a bought budget, with what the job keeps stored in the same transaction; true for the one
+   * caller that moved it. A top-up only joins an ACTIVE row it has locked, so the ones read here are final.
+   */
+  async settleBudget(
+    row: DeepResearchAdmissionRow,
+    now: Date,
+    keepOf: (toppedUpMicroUsd: bigint) => bigint,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.deepResearchAdmission.updateMany({
+        where: { id: row.id, state: DeepResearchAdmissionState.ACTIVE },
+        data: { state: DeepResearchAdmissionState.CONSUMED, settledAt: now },
+      });
+      if (moved.count === 0) return false;
+      const { _sum } = await tx.deepResearchBudgetExtension.aggregate({
+        where: {
+          admissionId: row.id,
+          attempt: row.attempt,
+          state: DeepResearchExtensionState.APPLIED,
+        },
+        _sum: { addMicroUsd: true },
+      });
+      await tx.deepResearchAdmission.update({
+        where: { id: row.id },
+        data: { keepMicroUsd: keepOf(_sum.addMicroUsd ?? 0n) },
+      });
+      return true;
+    });
+  }
+
+  /** The top-ups of this attempt that took money or still may; a refused one gave its own charge back. */
+  async findTopUps(row: DeepResearchAdmissionRow): Promise<DeepResearchTopUp[]> {
+    return this.prisma.deepResearchBudgetExtension.findMany({
+      where: {
+        admissionId: row.id,
+        attempt: row.attempt,
+        state: { not: DeepResearchExtensionState.REFUSED },
+      },
+      select: { state: true, addMicroUsd: true, creditRequestId: true },
+      orderBy: { sequence: 'asc' },
+    });
   }
 
   async recordRefund(id: string, refundedMicroUsd: bigint): Promise<void> {

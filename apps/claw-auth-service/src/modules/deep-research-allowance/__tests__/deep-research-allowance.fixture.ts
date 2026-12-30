@@ -32,6 +32,8 @@ type Row = {
   priceMicroUsd: bigint;
   chargedMicroUsd: bigint;
   refundedMicroUsd: bigint | null;
+  budgetMicroUsd?: bigint | null;
+  keepMicroUsd?: bigint | null;
   pricePolicyVersion: number | null;
   maxCostMicroUsd: bigint | null;
   featureUsageId: string | null;
@@ -296,6 +298,23 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       if (row?.state !== DeepResearchAdmissionState.ACTIVE) return false;
       Object.assign(row, { state: to, settledAt: now });
       return true;
+    }),
+    settleBudget: vi.fn(
+      async (claim: Row, now: Date, keepOf: (toppedUpMicroUsd: bigint) => bigint) => {
+        await tick();
+        const row = rows.find((r) => r.id === claim.id);
+        if (row?.state !== DeepResearchAdmissionState.ACTIVE) return false;
+        Object.assign(row, {
+          state: DeepResearchAdmissionState.CONSUMED,
+          settledAt: now,
+          keepMicroUsd: keepOf(0n),
+        });
+        return true;
+      },
+    ),
+    findTopUps: vi.fn(async () => {
+      await tick();
+      return [];
     }),
     recordRefund: vi.fn(async (id: string, amount: bigint) => {
       await tick();

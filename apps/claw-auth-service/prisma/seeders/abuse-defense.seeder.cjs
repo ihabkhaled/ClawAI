@@ -35,7 +35,7 @@ const BACKFILL_SQL = (kind, column) => `
   FROM "user_devices" d
   JOIN "users" u ON u."id" = d."user_id"
   WHERE u."banned_at" IS NOT NULL AND u."banned_until" IS NULL
-  ON CONFLICT ("hash_kind", "hash_value", "source_user_id") DO NOTHING`;
+  ON CONFLICT ("hash_kind", "hash_value", "source_user_id", "reason_code") DO NOTHING`;
 
 async function run(prisma) {
   const created = await prisma.systemSetting.createMany({

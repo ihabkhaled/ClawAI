@@ -47,6 +47,7 @@ import {
   accessRefusalOf,
   budgetFieldOf,
   effectiveCaps,
+  isTransactionUnavailable,
   loadRefusalOf,
   planRowOf,
   reserveFor,
@@ -211,20 +212,30 @@ export class DeepResearchAdmissionService {
     await this.facts.assertTrialLive(request.userId);
     await this.assertReportAffordable(request);
     const input = this.openInput(request, context, limits, now);
-    const opened = await this.jobs.openPending(
-      this.windowOf(request.userId, now),
-      request.requestKey,
-      (usage) => {
+    const opened = await this.jobs
+      .openPending(this.windowOf(request.userId, now), request.requestKey, (usage) => {
         const busy = loadRefusalOf(this.admissionOf(context, usage, input.reserveMicroUsd, limits));
         return busy === null ? { refusal: null, input } : { refusal: busy };
-      },
-    );
+      })
+      .catch((error: unknown) => this.rejectBusyWrite(error));
     if (opened.job === null) {
       throw this.refusal(opened.refusal);
     }
     return opened.existing
       ? this.resolveKnown(opened.job, request, now, limits, retryIfGone)
       : this.admitAndActivate(opened.job, request, context, limits, now);
+  }
+
+  /**
+   * A burst of starts can outwait the transaction limits while they queue for the platform lock. The transaction is
+   * rolled back, so the caller may simply try again: a 503 with the usual words, never a 500.
+   */
+  private rejectBusyWrite(error: unknown): never {
+    if (!isTransactionUnavailable(error)) {
+      throw error;
+    }
+    this.logger.warn(`research.deep start not written: ${describeErrorForLog(error)}`);
+    throw this.unavailable();
   }
 
   /**
@@ -305,17 +316,20 @@ export class DeepResearchAdmissionService {
       admitted.maxCostMicroUsd,
       this.startDefaults(request, limits),
     );
-    const won = await this.jobs.activate({
-      jobId: job.id,
-      billing: admitted.billing,
-      size: admitted.size,
-      priceMicroUsd: admitted.priceMicroUsd,
-      caps,
-      reserveMicroUsd: reserveFor(caps, context.prices),
-      planSlug: context.facts.planSlug,
-      now,
-      expiresAt: this.expiryOf(now),
-    });
+    const won = await this.jobs
+      .activate({
+        jobId: job.id,
+        billing: admitted.billing,
+        size: admitted.size,
+        priceMicroUsd: admitted.priceMicroUsd,
+        caps,
+        reserveMicroUsd: reserveFor(caps, context.prices),
+        planSlug: context.facts.planSlug,
+        now,
+        expiresAt: this.expiryOf(now),
+      })
+      // The hold stays with the pending row; the sweep releases it.
+      .catch((error: unknown) => this.rejectBusyWrite(error));
     const current = await this.jobs.findById(job.id);
     if (current === null || isPendingStage(current.stage)) {
       // The sweep took the row first (the answer came after the stale limit). Its release may have passed

@@ -325,6 +325,29 @@ describe.skipIf(!enabled)('two releases on one admissions table', () => {
       expect(await balanced(userId)).toBe(DOLLAR);
     });
 
+    it.each(Array.from({ length: 10 }, (_, index) => index + 1))(
+      'returns the unused part of a budget once when both releases settle it together (round %d)',
+      async () => {
+        const userId = await person();
+        await previous.build().admit(ask(userId, 'job', { budgetMicroUsd: BUDGET }));
+
+        const answers = await Promise.all(
+          Array.from({ length: 8 }, (_, index) =>
+            (index % 2 === 0 ? now : previous)
+              .build()
+              .settle(end(userId, 'job', Settle.CONSUME, { spentMicroUsd: 500_000 })),
+          ),
+        );
+
+        const refunded = answers[0]?.refundedMicroUsd ?? 0;
+        expect(refunded).toBeGreaterThan(0);
+        expect(new Set(answers.map((answer) => answer.refundedMicroUsd))).toEqual(
+          new Set([refunded]),
+        );
+        expect(await balanced(userId)).toBe(BigInt(BUDGET - refunded));
+      },
+    );
+
     it.each(['ACTIVE', 'QUOTED', 'PENDING'])(
       'cannot read a %s wallet row: it fails, changes nothing, and settles the older row beside it',
       async (state) => {

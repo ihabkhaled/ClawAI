@@ -961,6 +961,9 @@ crash between the hold and the insert:
 1. A repeat of a key returns the job it made (a key of another user is a 409, never their job).
 2. Under the advisory lock a PENDING row is written (`stage ADMITTING`, `nextRunAt` far in the future, unique `requestKey`),
    so the daily start limit and the queue limit see it. Nothing is held yet.
+   A burst can outwait the transaction limits while starts queue for that lock (Prisma `P2028`). The transaction is rolled
+   back and the start answers the same retryable 503 as step 4, never a 500; an activation that waited too long leaves its
+   pending row for the sweep.
 3. `admit` is asked of auth-service outside the lock (idempotent on user and key). YES: the row is activated with a
    conditional update (one winner). Consent needed or refused: the row is deleted, so a refused start never counts.
 4. No answer from auth-service: the start fails 503 and the row stays. **Decision: the hold is released, never re-used.**

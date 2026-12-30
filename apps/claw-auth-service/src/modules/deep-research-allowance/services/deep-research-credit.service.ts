@@ -96,13 +96,14 @@ export class DeepResearchCreditService {
   }
 
   /**
-   * Gives back what a bought budget did not use (ADR-311): the charge minus `keepMicroUsd`, once. The ledger's
-   * unique key per hold makes a repeat, or two settlements at the same moment, move nothing twice: the loser
-   * of the race asks again and is answered with the total already returned.
+   * Gives back what a bought budget did not use (ADR-311): all its charges minus `keepMicroUsd`, once. The budget
+   * and its top-ups are one batch under `batchKey`, so a repeat, or two settlements at the same moment, move
+   * nothing twice: the loser of the race asks again and is answered with the total already returned.
    */
   async refundUnused(input: {
     userId: string;
-    creditRequestId: string;
+    creditRequestIds: readonly string[];
+    batchKey: string;
     since: Date;
     keepMicroUsd: bigint;
   }): Promise<{ pending: boolean; refundedMicroUsd: bigint }> {
@@ -110,15 +111,14 @@ export class DeepResearchCreditService {
       this.refunds.refund({
         userId: input.userId,
         since: input.since,
-        requestIds: [input.creditRequestId],
+        requestIds: input.creditRequestIds,
         keepMicroUsd: input.keepMicroUsd,
+        batchKey: input.batchKey,
         kind: CreditLedgerKind.BUDGET_REFUND,
       });
     const result = await ask().catch(async (error: unknown) => {
       if (!isUniqueViolation(error)) throw error;
-      this.logger.warn(
-        `refundUnused: a parallel settlement landed first request=${input.creditRequestId}`,
-      );
+      this.logger.warn(`refundUnused: a parallel settlement landed first batch=${input.batchKey}`);
       return ask();
     });
     return { pending: result.pending, refundedMicroUsd: BigInt(result.refundedMicroUsd) };

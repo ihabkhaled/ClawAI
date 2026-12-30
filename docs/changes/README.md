@@ -24,6 +24,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | 2026-12-30 | [Five bugs found while filming, and Astra price rows](2026-12-30-filmed-bug-fixes.md)                                                                                       |
 | 2026-12-30 | [Deep research booked each priced search twice](2026-12-30-deep-search-double-booking.md)                                                                                   |
 | 2026-12-30 | [An image leaves alone the Deep research jobs it cannot price](2026-12-30-deep-research-old-image-guards.md)                                                                |
+| 2026-12-30 | [A Deep research job with several charges is refunded once](2026-12-30-deep-research-one-refund-for-several-charges.md)                                                     |
 | 2026-12-30 | [Storage for paused and policy-priced Deep research](2026-12-30-storage-for-paused-deep-research.md)                                                                        |
 | 2026-12-30 | [Deep research: a second price policy, built and not in use](2026-12-30-deep-research-second-price-policy.md)                                                               |
 | 2026-12-30 | [Source number links in Compare and the lab cards](2026-12-30-source-number-links-in-compare-and-labs.md)                                                                   |

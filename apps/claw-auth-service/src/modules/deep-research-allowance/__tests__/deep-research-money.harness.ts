@@ -56,6 +56,8 @@ export type MoneyStack = {
   ) => DeepResearchAllowanceService;
   wallets: CreditWalletService;
   grants: CreditGrantService;
+  /** Takes a charge the way an admission or a top-up does. */
+  credit: DeepResearchCreditService;
   stop: () => Promise<void>;
 };
 
@@ -243,6 +245,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     build,
     wallets,
     grants,
+    credit,
     stop: async () => {
       await prisma.$disconnect();
       redis.disconnect();

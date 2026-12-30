@@ -134,7 +134,6 @@
     "apps/claw-research-service/src/modules/deep-research/constants/deep-admission.constants.ts::DEEP_CONTEXT_SUMMARY_MAX_CHARS": "2000",
     "apps/claw-research-service/src/modules/deep-research/constants/deep-admission.constants.ts::DEEP_FOCUS_MAX_CHARS": "500",
     "apps/claw-research-service/src/modules/deep-research/constants/deep-admission.constants.ts::DEEP_LANGUAGE_TAG_MAX_CHARS": "35",
-    "apps/claw-research-service/src/modules/deep-research/constants/deep-admission.constants.ts::DEEP_MS_PER_SECOND": "1000",
     "apps/claw-research-service/src/modules/deep-research/constants/deep-admission.constants.ts::DEEP_REQUEST_KEY_MAX_CHARS": "120",
     "apps/claw-research-service/src/modules/deep-research/constants/deep-job-list.constants.ts::DEEP_JOB_TRIGRAM_MIN_CHARS": "3",
     "apps/claw-research-service/src/modules/deep-research/constants/deep-job-report.constants.ts::DEEP_JOB_REPORT_STALE_MS": "300000",

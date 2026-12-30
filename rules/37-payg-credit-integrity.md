@@ -273,6 +273,10 @@ paid model, rule 1 applies to it like anything else.
     shown, and a price that rose since the quote asks again. One job is paid by exactly one of the plan's
     monthly count, the credit or nothing (administrator), never two. A RELEASED request id is decided afresh as a new attempt (new usage record, new credit request id), so a replay
     can never hand out a free job; a stale unfinished claim is given back on RELEASE.
+    **A refund that keeps a part of several charges is one batch with one key.** Never spread a kept amount charge by
+    charge under separate keys: two callers that read the charges in another order both land, and the user is paid
+    twice. Store the kept amount when the job ends, pass it with a `batchKey` to `CreditJobRefundService`, and test it with
+    parallel settlements on a real database (`deep-research-topup-refund.postgres.spec.ts`).
 26. **A hold prices a prompt the way settlement will.** A model with a long-prompt tier bills the whole request at the
     tier above a prompt size. Price both sides through `@claw/shared-utilities` (`calculateCostMicroUsd`,
     `clampOutputTokensToBalance`, `estimateInputCostMicroUsd`), which holds at the tier from 80% of the size, and pass

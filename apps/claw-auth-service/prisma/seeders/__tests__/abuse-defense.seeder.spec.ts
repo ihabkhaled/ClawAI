@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { vi } from 'vitest';
 
 import {
@@ -65,11 +68,32 @@ describe('abuse-defense seeder', () => {
     expect(result).toEqual({ settings: 0, fingerprintMarks: 4, deviceIdMarks: 2 });
     for (const [sql] of executeRawUnsafe.mock.calls as Array<[string]>) {
       expect(sql).toContain('"banned_at" IS NOT NULL AND u."banned_until" IS NULL');
-      expect(sql).toContain('ON CONFLICT ("hash_kind", "hash_value", "source_user_id") DO NOTHING');
+      expect(sql).toContain(
+        'ON CONFLICT ("hash_kind", "hash_value", "source_user_id", "reason_code") DO NOTHING',
+      );
       expect(sql).toContain("'BACKFILL_LIFETIME_BAN'");
     }
     expect(executeRawUnsafe.mock.calls[0]?.[0]).toContain("'FINGERPRINT'");
     expect(executeRawUnsafe.mock.calls[1]?.[0]).toContain("'DEVICE_ID'");
+  });
+
+  // Postgres refuses an ON CONFLICT list that no unique index matches, even over zero rows, and that
+  // stopped every later seeder (and the first administrator) on a fresh install.
+  it('names exactly the columns of the unique key the table has', async () => {
+    const schema = readFileSync(join(__dirname, '../../schema.prisma'), 'utf8');
+    const model = schema.slice(schema.indexOf('model BannedDeviceMark {'));
+    const fields = /@@unique\(\[([^\]]+)\]/u.exec(model)?.[1]?.split(',') ?? [];
+    const columns = fields.map((field) =>
+      field.trim().replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`),
+    );
+    const executeRawUnsafe = vi.fn().mockResolvedValue(0);
+    await seeder.run({
+      systemSetting: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      $executeRawUnsafe: executeRawUnsafe,
+    });
+    const target = columns.map((column) => `"${column}"`).join(', ');
+    expect(columns).not.toHaveLength(0);
+    expect(executeRawUnsafe.mock.calls[0]?.[0]).toContain(`ON CONFLICT (${target}) DO NOTHING`);
   });
 
   it('is versioned and carries a payload for the run-once checksum', () => {

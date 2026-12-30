@@ -70,12 +70,13 @@ function withBudget(options: HarnessOptions = {}, planCap: number | null = PLAN_
 
 /** The ledger's rule: one refund per charge, whatever the number of callers. */
 function refundUnused(h: Harness): ReturnType<typeof vi.fn> {
-  return vi.fn(async (input: { creditRequestId: string; keepMicroUsd: bigint }) => {
+  return vi.fn(async (input: { creditRequestIds: readonly string[]; keepMicroUsd: bigint }) => {
     await Promise.resolve();
-    const paid = h.charged.get(input.creditRequestId) ?? 0n;
+    const [charge = ''] = input.creditRequestIds;
+    const paid = h.charged.get(charge) ?? 0n;
     const back = paid - input.keepMicroUsd;
-    if (!h.refunded.has(input.creditRequestId)) {
-      h.refunded.add(input.creditRequestId);
+    if (!h.refunded.has(charge)) {
+      h.refunded.add(charge);
       h.wallet.available += back;
     }
     return { pending: false, refundedMicroUsd: paid - input.keepMicroUsd };

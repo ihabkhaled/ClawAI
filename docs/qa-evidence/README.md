@@ -754,6 +754,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-research-schema-parity](2026-12-30-research-schema-parity.md)                                                               | PARTIAL |
 | [2026-12-30-storage-for-paused-deep-research](2026-12-30-storage-for-paused-deep-research.md)                                           | PARTIAL |
 | [2026-12-30-deep-research-old-image-guards](2026-12-30-deep-research-old-image-guards.md)                                               | PARTIAL |
+| [2026-12-30-deep-research-one-refund-for-several-charges](2026-12-30-deep-research-one-refund-for-several-charges.md)                   | PARTIAL |
 | [2026-12-30-video-bug-fixes](2026-12-30-video-bug-fixes.md)                                                                             | PARTIAL |
 | [2026-12-30-dr-w0-booked-calls-and-paused-status](2026-12-30-dr-w0-booked-calls-and-paused-status.md)                                   | PARTIAL |
 | [2026-12-30-dr-deep-search-booking-per-request](2026-12-30-dr-deep-search-booking-per-request.md)                                       | PARTIAL |
@@ -764,3 +765,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-agent-reading-fixes](2026-12-30-agent-reading-fixes.md)                                                                     | PARTIAL |
 | [2026-12-30-watchdog-own-pass-keys](2026-12-30-watchdog-own-pass-keys.md)                                                               | PARTIAL |
 | [2026-12-30-deep-research-removal-fences](2026-12-30-deep-research-removal-fences.md)                                                   | PARTIAL |
+| [2026-12-30-deep-research-burst-and-seed-fixes](2026-12-30-deep-research-burst-and-seed-fixes.md)                                       | PARTIAL |

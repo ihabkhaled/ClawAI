@@ -782,3 +782,41 @@ describe('how long a job may live, as it is today', () => {
     expect(activated.mock.calls[0]?.[0].expiresAt).toEqual(new Date('2026-12-21T12:00:00.000Z'));
   });
 });
+
+describe('a burst that outwaits the database', () => {
+  const busy = Object.assign(new Error('Unable to start a transaction in the given time.'), {
+    code: 'P2028',
+  });
+
+  it('answers a retryable 503, not a 500, and holds nothing', async () => {
+    const t = makeAdmission();
+    t.store.openPending = async () => {
+      throw busy;
+    };
+    const refused = await failure(t.service.start(startRequest()));
+
+    expect(refused.getStatus()).toBe(503);
+    expect(refused.code).toBe('DEEP_RESEARCH_ADMISSION_UNAVAILABLE');
+    expect(t.allowance.holds).toBe(0);
+  });
+
+  it('keeps the pending row for the sweep when the activation is the one that waited too long', async () => {
+    const t = makeAdmission();
+    t.store.activate = async () => {
+      throw busy;
+    };
+    const refused = await failure(t.service.start(startRequest()));
+
+    expect(refused.getStatus()).toBe(503);
+    expect(t.store.all()[0]?.stage).toBe(DEEP_JOB_ADMITTING_STAGE);
+  });
+
+  it('leaves every other database error as it is', async () => {
+    const t = makeAdmission();
+    t.store.openPending = async () => {
+      throw new Error('disk full');
+    };
+
+    await expect(t.service.start(startRequest())).rejects.toThrow('disk full');
+  });
+});

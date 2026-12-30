@@ -31,13 +31,13 @@ export const DEEP_JOB_ADMITTING_STAGE = 'ADMITTING';
 /** The sweep took a stale, unanswered start to release its hold; a late retry of the same request must wait. */
 export const DEEP_JOB_RELEASING_STAGE = 'RELEASING';
 /** Until admitted, a job is due never. */
-// invariant(protocol): a far-future instant that no clock reaches; the admitted job sets its real start.
+// invariant(unit): a far-future instant that no clock reaches; the admitted job sets its real start.
 export const DEEP_JOB_NOT_YET_DUE = new Date('2999-12-31T00:00:00.000Z');
 
 /** Audit resource name of a job, and the audit event kinds. */
 export const DEEP_JOB_AUDIT_RESOURCE = 'deep_research_job';
 
-// invariant(protocol): a hold id, a user id and a key are short opaque text; anything longer is not ours.
+// invariant(unit): a hold id, a user id and a key are short opaque text; anything longer is not ours.
 export const DEEP_REQUEST_KEY_MAX_CHARS = 120;
 export const DEEP_REQUEST_KEY_PATTERN = /^[A-Za-z0-9_:.-]+$/u;
 
@@ -45,7 +45,7 @@ export const DEEP_REQUEST_KEY_PATTERN = /^[A-Za-z0-9_:.-]+$/u;
 export const DEEP_CONTEXT_SUMMARY_MAX_CHARS = 2000;
 export const DEEP_FOCUS_MAX_CHARS = 500;
 
-/** invariant(protocol): milliseconds in a second, to turn a seconds setting into a timer. */
+/** invariant(unit): milliseconds in a second, to turn a seconds setting into a timer. */
 export const DEEP_MS_PER_SECOND = 1000;
 
 /** invariant(unit): seconds in a minute, to turn a minutes setting into milliseconds. */
@@ -64,7 +64,7 @@ export const DEEP_ADMISSION_REASON_REFUSALS: ReadonlyMap<
   [DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE, DeepJobRefusal.BUDGET_OUT_OF_RANGE],
 ]);
 
-/** invariant(protocol): the longest language tag we accept (a language and up to three subtags). */
+/** invariant(unit): the longest language tag we accept (a language and up to three subtags). */
 export const DEEP_LANGUAGE_TAG_MAX_CHARS = 35;
 
 /** auth-service's own answer for a request id it never admitted: code and the entity its message starts with. */
@@ -88,6 +88,9 @@ export const DEEP_ALLOWANCE_OUTAGE_STATUSES: ReadonlySet<number> = new Set([
 
 /** The gauge the dashboard alert reads: how long the oldest finished job has waited for its settlement. */
 export const DEEP_OLDEST_OWED_METRIC = 'claw_research_deep_oldest_unsettled_age_seconds';
+
+// invariant(wire): Prisma's code for a transaction that could not start, or ran out of time.
+export const DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE = 'P2028';
 
 // invariant(wire): how often a repeated press re-reads the first press's row while it waits (the wait itself is the setting).
 export const DEEP_PENDING_POLL_MS = 250;

@@ -10,6 +10,7 @@ import {
   type DeepResearchAdmission,
   type DeepResearchAdmissionBilling,
   type DeepResearchAdmissionState,
+  type DeepResearchBudgetExtension,
 } from '../../../generated/prisma';
 
 /** What the plan says about Deep research, already validated. `limit: null` = no cap, `0` = off. */
@@ -37,6 +38,19 @@ export type DeepResearchSubject = {
 export type DeepResearchGateRefusal = { reason: DeepResearchAdmissionReason };
 
 export type DeepResearchAdmissionRow = DeepResearchAdmission;
+
+/** One top-up of an admission, as the settlement reads it. */
+export type DeepResearchTopUp = Pick<
+  DeepResearchBudgetExtension,
+  'state' | 'addMicroUsd' | 'creditRequestId'
+>;
+
+/** Every charge a job paid with, and whether a top-up is still being decided. */
+export type DeepResearchCharges = {
+  creditRequestIds: string[];
+  toppedUpMicroUsd: bigint;
+  undecided: boolean;
+};
 
 /** The answer to a settle call. `applied` is false when the job was already settled the other way. */
 export type DeepResearchSettleResult = {

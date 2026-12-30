@@ -461,6 +461,10 @@ choice, never refused). A failed quota record is only logged, as in chat.
   `auth.deepResearchBudgetMinMicroUsd..MaxMicroUsd` (`BUDGET_OUT_OF_RANGE`, 400) before any claim, so nothing is held. The browser's range is a convenience only.
 - **Attack:** replay or double-click a buy to be charged twice, or to get one refund twice. **Control:** the same `(userId, requestId)` row; a replay of an ACTIVE or CONSUMED id answers the stored budget and holds nothing; the refund of the unused part is recorded
   on the row and keyed `job-refund:<reservationId>`, so a second CONSUME returns the first refund. Concurrent settles race on the row, not on the wallet.
+- **Attack:** settle a job that has top-ups twice at once, or again with a smaller spend, so that each settlement returns the unused part from a
+  different charge. **Control:** the kept amount is stored in the transaction that ends the job and never recomputed; all charges are refunded in one
+  batch under one unique key (`job-refund:dr-settle:<admission>:<attempt>`), planned in a sorted order, so a second batch is refused whole. While a
+  top-up is undecided nothing is returned. Proof: 20 parallel settlements on a real Postgres (`deep-research-topup-refund.postgres.spec.ts`).
 - **Attack:** change the margin after the purchase to be refunded more, or charged more. **Control:** the margin in force is frozen on the row at purchase (`budgetMarginBps`); settle and replay read the row, never the live setting.
 - **Attack:** overspend the budget. **Control:** the job's cost cap is `floor(budget * 10000 / (10000 + bps))`, taken from the admission; the user never pays more than the budget (`min(budget, ceil(spent * (10000 + bps) / 10000))`).
 - **Attack:** claim a spend of 0 to get a full refund of a delivered report. **Control:** the spend comes from research-service's own cost ledger on its CONSUME (the server-to-server token only); the browser never sends it.

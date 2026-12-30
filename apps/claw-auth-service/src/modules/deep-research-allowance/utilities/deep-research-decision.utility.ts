@@ -14,6 +14,7 @@ import {
   DEEP_RESEARCH_BPS_PER_WHOLE as BPS_PER_WHOLE,
   DEEP_RESEARCH_CREDIT_REQUEST_PREFIX,
   DEEP_RESEARCH_MS_PER_HOUR,
+  DEEP_RESEARCH_SETTLE_BATCH_PREFIX,
 } from '../constants/deep-research-allowance.constants';
 import {
   type DeepResearchBudgetSettings,
@@ -204,6 +205,22 @@ export function acceptedCapOf(row: {
 /** One credit request id per attempt: a released request that is admitted again can never find the old debit. */
 export function creditRequestIdFor(row: { id: string; attempt: number }): string {
   return `${DEEP_RESEARCH_CREDIT_REQUEST_PREFIX}${row.id}:${String(row.attempt)}`;
+}
+
+/** The one key the settlement of an attempt refunds its charges under, however many top-ups paid for it. */
+export function settleBatchKeyFor(row: { id: string; attempt: number }): string {
+  return `${DEEP_RESEARCH_SETTLE_BATCH_PREFIX}${row.id}:${String(row.attempt)}`;
+}
+
+/** What of a budget and its top-ups stays paid. A CONSUME that names no spend keeps all of it. */
+export function budgetKeepOf(
+  row: { budgetMarginBps: number | null },
+  totalMicroUsd: bigint,
+  spentMicroUsd: number | undefined,
+): bigint {
+  return spentMicroUsd === undefined
+    ? totalMicroUsd
+    : budgetKeep(totalMicroUsd, BigInt(spentMicroUsd), row.budgetMarginBps ?? 0);
 }
 
 /** The usage-record key of an attempt: the request id itself for the first, a new key for each retry. */

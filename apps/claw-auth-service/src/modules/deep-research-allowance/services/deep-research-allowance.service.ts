@@ -17,6 +17,7 @@ import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import {
   DeepResearchAdmissionBilling,
   DeepResearchAdmissionState,
+  DeepResearchExtensionState,
   PlanFeatureKey,
   PlanFeatureWindow,
 } from '../../../generated/prisma';
@@ -33,6 +34,7 @@ import {
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import {
   type DeepResearchAdmissionRow,
+  type DeepResearchCharges,
   type DeepResearchClaim,
   type DeepResearchContext,
   type DeepResearchExtras,
@@ -46,13 +48,14 @@ import {
 import {
   acceptedCapOf,
   budgetInRange,
-  budgetKeep,
+  budgetKeepOf,
   budgetSpendCap,
   chargedBillingOf,
   creditRequestIdFor,
   featureRequestIdFor,
   gateRefusal,
   monthCaps,
+  settleBatchKeyFor,
   sleep,
   toAdmissionResult,
   toAllowanceSnapshot,
@@ -198,8 +201,12 @@ export class DeepResearchAllowanceService {
       : DeepResearchAdmissionState.CONSUMED;
     const moved =
       row.state === DeepResearchAdmissionState.ACTIVE &&
-      (await this.admissions.settle(row.id, target, now));
-    const current = moved ? { ...row, state: target } : await this.reread(row);
+      (await this.endAdmission(row, target, input.spentMicroUsd, now));
+    // A bought budget is read again: what it keeps was stored when it ended, and only that amount counts.
+    const current =
+      moved && typeof row.budgetMicroUsd !== 'bigint'
+        ? { ...row, state: target }
+        : await this.reread(row);
     // The side effect runs for the winner and, to heal a crash between the state change and the
     // effect, again for a repeat of the same settlement. Each effect is idempotent by itself.
     const effect =
@@ -207,6 +214,21 @@ export class DeepResearchAllowanceService {
         ? await this.applySideEffect(current, input.settlement, input.spentMicroUsd)
         : NO_EFFECT;
     return this.settleResult(current, input.settlement, moved, effect);
+  }
+
+  /** ACTIVE to its end. A bought budget that delivered stores what it keeps in the same transaction. */
+  private async endAdmission(
+    row: DeepResearchAdmissionRow,
+    target: typeof DeepResearchAdmissionState.CONSUMED | typeof DeepResearchAdmissionState.RELEASED,
+    spentMicroUsd: number | undefined,
+    now: Date,
+  ): Promise<boolean> {
+    const budget = row.budgetMicroUsd;
+    return target === DeepResearchAdmissionState.CONSUMED && typeof budget === 'bigint'
+      ? this.admissions.settleBudget(row, now, (toppedUp) =>
+          budgetKeepOf(row, budget + toppedUp, spentMicroUsd),
+        )
+      : this.admissions.settle(row.id, target, now);
   }
 
   /** What the research page and the usage page show. Read-only. */
@@ -722,9 +744,10 @@ export class DeepResearchAllowanceService {
 
   /**
    * A bought budget at the end of a job that delivered: keep what the job used plus the margin frozen at purchase
-   * (never above the budget) and return the rest. Once: the refunded amount is saved (0 when nothing is
-   * returned), a repeat or a parallel settlement answers the saved one, and a CONSUME that carries no spend keeps
-   * the whole budget (an older research-service never over-refunds).
+   * (never above the budget and its top-ups) and return the rest of all its charges in one batch. Once: the kept
+   * part was stored when the job ended, so a repeat cannot name another one; the refunded amount is saved (0 when
+   * nothing is returned); and a CONSUME that carries no spend keeps everything (an older research-service never
+   * over-refunds). While a top-up is undecided nothing moves and the job stays owed.
    */
   private async settleBudget(
     row: DeepResearchAdmissionRow,
@@ -734,17 +757,22 @@ export class DeepResearchAllowanceService {
     if (row.refundedMicroUsd !== null) {
       return { refundedMicroUsd: row.refundedMicroUsd, refundPending: false };
     }
-    const keep =
-      spentMicroUsd === undefined
-        ? budget
-        : budgetKeep(budget, BigInt(spentMicroUsd), row.budgetMarginBps ?? 0);
-    if (keep >= budget) {
+    const charges = await this.chargesOf(row);
+    if (charges.undecided) {
+      this.logger.warn(`settle: a top-up is still undecided request=${row.requestId}`);
+      return { refundedMicroUsd: 0n, refundPending: true };
+    }
+    const total = budget + charges.toppedUpMicroUsd;
+    // No stored amount: an earlier image ended this job, so it is worked out from the spend as that image did.
+    const keep = row.keepMicroUsd ?? budgetKeepOf(row, total, spentMicroUsd);
+    if (keep >= total) {
       await this.admissions.recordRefund(row.id, 0n);
       return NO_EFFECT;
     }
     const refund = await this.credit.refundUnused({
       userId: row.userId,
-      creditRequestId: row.creditRequestId ?? creditRequestIdFor(row),
+      creditRequestIds: charges.creditRequestIds,
+      batchKey: settleBatchKeyFor(row),
       since: row.createdAt,
       keepMicroUsd: keep,
     });
@@ -756,29 +784,54 @@ export class DeepResearchAllowanceService {
     return { refundedMicroUsd: refund.refundedMicroUsd, refundPending: false };
   }
 
+  /** What this attempt was paid with: the charge at its start, then every top-up that was applied. */
+  private async chargesOf(row: DeepResearchAdmissionRow): Promise<DeepResearchCharges> {
+    const topUps = await this.admissions.findTopUps(row);
+    const applied = topUps.filter((topUp) => topUp.state === DeepResearchExtensionState.APPLIED);
+    return {
+      creditRequestIds: [
+        row.creditRequestId ?? creditRequestIdFor(row),
+        ...applied.map((topUp) => topUp.creditRequestId),
+      ],
+      toppedUpMicroUsd: applied.reduce((sum, topUp) => sum + topUp.addMicroUsd, 0n),
+      undecided: applied.length < topUps.length,
+    };
+  }
+
   private async settleSlot(row: DeepResearchAdmissionRow, releasing: boolean): Promise<void> {
     const slotId = row.featureUsageId ?? (releasing ? await this.findSlotId(row) : null);
     if (slotId === null) return;
     await (releasing ? this.usage.release(slotId) : this.usage.consume(slotId));
   }
 
+  /**
+   * Gives back all the job paid. Each charge returns whole under its own key, so the settled ones do not wait for a
+   * top-up that is still undecided: that one gives its own charge back when it finds the job over.
+   */
   private async refundCharge(row: DeepResearchAdmissionRow): Promise<DeepResearchSideEffect> {
     if (row.refundedMicroUsd !== null) {
       return { refundedMicroUsd: row.refundedMicroUsd, refundPending: false };
     }
-    const refund = await this.credit.refund({
-      userId: row.userId,
-      creditRequestId: row.creditRequestId ?? creditRequestIdFor(row),
-      since: row.createdAt,
-    });
-    if (refund.pending) {
+    const charges = await this.chargesOf(row);
+    let refunded = 0n;
+    let pending = charges.undecided;
+    for (const creditRequestId of charges.creditRequestIds) {
+      const refund = await this.credit.refund({
+        userId: row.userId,
+        creditRequestId,
+        since: row.createdAt,
+      });
+      refunded += refund.refundedMicroUsd;
+      pending ||= refund.pending;
+    }
+    if (pending) {
       // The charge's hold is still open: the credit sweeper reclaims it (15 minutes), or a repeat of
       // RELEASE refunds it once it is closed.
       this.logger.warn(`settle: refund still pending request=${row.requestId}`);
       return { refundedMicroUsd: 0n, refundPending: true };
     }
-    await this.admissions.recordRefund(row.id, refund.refundedMicroUsd);
-    return { refundedMicroUsd: refund.refundedMicroUsd, refundPending: false };
+    await this.admissions.recordRefund(row.id, refunded);
+    return { refundedMicroUsd: refunded, refundPending: false };
   }
 
   /** The slot a claim held before it could save its id (crash between the hold and the saved answer). */

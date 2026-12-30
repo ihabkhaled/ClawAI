@@ -1269,6 +1269,9 @@ admin ban marks every hash in the account's `user_devices` rows (`BannedDeviceSe
 never throws). `RegistrationScreeningService` refuses a NEW sign-up on a marked device with `403 SIGNUP_UNAVAILABLE`
 (after the bot check, before the email-domain check); `LoginScreeningService` flags an existing account's sign-in on one.
 No foreign key on `source_user_id` on purpose (deleting the account must not free its device).
+The unique key is `(hash_kind, hash_value, source_user_id, reason_code)`. Raw SQL with `ON CONFLICT` (the seeder's
+backfill) must name those four columns: Postgres refuses any other list, which stops the seed on a fresh install
+before the Deep research plan facts, the price-version shares and the first administrator.
 
 ### What the user sees
 
@@ -1684,7 +1687,7 @@ catalogue behave as before.
 
 - `DeepResearchAdmissionBilling` gains `WALLET`, alone in its migration.
 - `deep_research_admissions` gains the terms one admission freezes, all NULL on every existing row (`price_policy_version`
-  NULL = the existing rules), and `keep_micro_usd`, what a settlement keeps.
+  NULL = the existing rules), and `keep_micro_usd`, what a settlement keeps (written since the section on several charges below).
 - New tables `deep_research_admission_lines` (one per admission, attempt and line: the customer price, planned and done
   units, and the internal cost, which never appears in a customer answer) and `deep_research_budget_extensions` (one per
   top-up, unique by approval key, by number and by credit request). Both go with their admission.
@@ -1803,6 +1806,26 @@ Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemS
 ## Deep research bought budget (ADR-311, 2026-12-18)
 
 The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it. `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+
+### One refund for a job with several charges (2026-12-30)
+
+A budget and its top-ups are separate charges in the ledger. No route starts a top-up yet; the settlement is ready for them.
+
+- **The kept amount is stored once.** `settleBudget` moves the row to CONSUMED and writes `keep_micro_usd` in one transaction, over
+  the budget plus the APPLIED top-ups. Every repeat uses the stored amount, whatever spend it names. A row an earlier image
+  ended has none; it is worked out from the spend, as before.
+- **The refund is one batch.** `refundUnused` names every charge and the key `dr-settle:<admission>:<attempt>`. The planner sorts the
+  charges, keeps plan credit of all of them first, then bought credit, and plans nothing when any charge was already returned.
+  The first ledger row of the batch carries `job-refund:<that key>`, so a second batch is refused whole.
+- **One charge keeps its old key** (`job-refund:<reservationId>`). An earlier image that settles the same job during a rollout
+  writes that key too, so only one of them lands. Do not "tidy" this into the job key.
+- **An undecided (PENDING) top-up** makes a CONSUME answer `refundPending` and move nothing. RELEASE returns the settled charges at
+  once, each whole under its own key, and answers pending until the top-up is decided.
+- `keepMicroUsd` and `batchKey` go together in `CreditJobRefundInput`: a refund that keeps a part without a key does not compile.
+- **A top-up must** join only a row it has locked and found ACTIVE, and give its own charge back when it ends REFUSED.
+
+Tests: `credit-job-refund.service.spec.ts`; on a real database `deep-research-topup-refund.postgres.spec.ts` (opt-in, same
+variables as the money matrix) and, beside the previous release, `deep-research-row-compat.postgres.spec.ts`.
 
 ## Deep research second price policy (2026-12-30, not in use)
 

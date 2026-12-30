@@ -5,6 +5,8 @@ export const DEEP_RESEARCH_CREDIT_PROVIDER = 'CLAW_DEEP_RESEARCH';
 export const DEEP_RESEARCH_CREDIT_MODEL = 'deep-research-job';
 /** The credit request id is this prefix plus the admission row id: fixed length, one per admission. */
 export const DEEP_RESEARCH_CREDIT_REQUEST_PREFIX = 'dr:';
+/** Names the one refund batch of a settled attempt in the credit ledger. */
+export const DEEP_RESEARCH_SETTLE_BATCH_PREFIX = 'dr-settle:';
 /** Why the platform gave the dollar back; shown on the ledger row. */
 export const DEEP_RESEARCH_REFUND_REASON = 'Refund: the Deep research job delivered nothing';
 
