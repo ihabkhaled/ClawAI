@@ -40,6 +40,8 @@ describe('chat settings registry', () => {
     ['agentToolResultsWindowPercent', 40],
     ['agentToolResultsMaxTokens', 40_000],
     ['agentHistoryMessages', 60],
+    ['agentPreviewFlushMs', 700],
+    ['agentPreviewMaxEventsPerRun', 150],
     // MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
     ['modelResearchSearchesPerRun', 4],
     // PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6
@@ -154,6 +156,8 @@ describe('chat settings registry', () => {
     ['agentToolResultsWindowPercent', 5, 70, 5, 'percent'],
     ['agentToolResultsMaxTokens', 2_000, 64_000, 1_000, 'tokens'],
     ['agentHistoryMessages', 20, 200, 10, 'messages'],
+    ['agentPreviewFlushMs', 250, 5_000, 50, 'ms'],
+    ['agentPreviewMaxEventsPerRun', 10, 400, 10, 'events'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
     ['pluginCallCorrectionsPerTurn', 0, 5, 1, 'retries'],
@@ -219,7 +223,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(98);
+    expect(chatSettingsRegistry.definitions).toHaveLength(101);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -357,6 +361,9 @@ describe('chat settings registry', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
       'chat.agentHistoryMessages',
       'chat.agentOtherChatsMaxTokens',
+      'chat.agentPreviewEnabled',
+      'chat.agentPreviewFlushMs',
+      'chat.agentPreviewMaxEventsPerRun',
       'chat.agentRequestHelperEnabled',
       'chat.agentRequestHelperMaxInputChars',
       'chat.agentRequestHelperTimeoutMs',

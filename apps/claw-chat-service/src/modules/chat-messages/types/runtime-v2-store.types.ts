@@ -126,6 +126,16 @@ export interface RuntimeV2ModelOutputInput extends RuntimeV2BoundInput {
   readonly text: string;
 }
 
+/** One piece of a run's temporary answer preview; `hidden` withdraws what was shown (ADR-337). */
+export interface RuntimeV2PreviewInput extends RuntimeV2BoundInput {
+  readonly claimId: string;
+  readonly turnId: string;
+  readonly text: string;
+  readonly hidden: boolean;
+  /** Most preview text events one run may add to its bounded journal. */
+  readonly maxEvents: number;
+}
+
 /**
  * One model call's tokens and settled cost, as a `run.usage` journal event (F108).
  *

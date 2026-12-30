@@ -50,5 +50,15 @@ export function readRunCarriers(
     ...(hasNoWebResults(metadata) ? { noWebResults: true as const } : {}),
     ...(isResearchWithheld(metadata) ? { webResearchWithheld: true as const } : {}),
     ...(effort === undefined ? {} : { effortProfile: effort }),
+    ...(stored['outsideReading'] === true ? { outsideReading: true as const } : {}),
+    ...fileNotesPart(stored['runtimeFileNotes']),
   };
+}
+
+function fileNotesPart(value: unknown): { fileNotes?: Record<string, string> } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const notes = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  );
+  return notes.length === 0 ? {} : { fileNotes: Object.fromEntries(notes) };
 }

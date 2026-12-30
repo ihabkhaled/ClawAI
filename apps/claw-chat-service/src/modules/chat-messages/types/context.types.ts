@@ -1,3 +1,4 @@
+import type { AnswerPreviewSink } from './answer-preview.types';
 import type { MemoryTextOrigin } from '../../../common/enums/memory-text-origin.enum';
 import type { AppApprovalListener } from './app-approval.types';
 import type { OversizedFile } from './oversized-file.types';
@@ -335,6 +336,11 @@ export type AssembledContext = {
    * coding agent's call, so a Stop can tell "the provider has the prompt" (billed) from "nothing was sent" (free).
    */
   onProviderDispatch?: () => void;
+  /**
+   * Set for one paid call of a coding agent when the live answer preview is on (ADR-337). The transport then reads
+   * the provider as a stream and shows the text; the reply it returns is the same as a buffered one.
+   */
+  answerPreview?: AnswerPreviewSink;
   /**
    * The web Stop of one buffered Ollama answer, held across its rounds (plugins, the crawled-page loop). The
    * registry forgets a key once it is stopped, so a later round learns of the Stop only from this.

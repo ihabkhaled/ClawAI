@@ -223,6 +223,18 @@ describe('RuntimeV2Store atomic behavior', () => {
     expect(machine.snapshot(stateKey)).toEqual(before);
   });
 
+  // The only way to the journal, a live preview included (ADR-337), is a binding, and only the owner gets one.
+  it('binds a run journal to its owner and to nobody else', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const { store, bound } = await started(machine);
+    const lookup = { threadId, runId: bound.runId, generation: bound.generation, ttlSeconds: 900 };
+
+    await expect(store.resolveBinding({ ...lookup, ownerId })).resolves.toMatchObject({ ownerId });
+    await expect(
+      store.resolveBinding({ ...lookup, ownerId: 'runtime_owner_000002' }),
+    ).rejects.toMatchObject({ code: expect.stringContaining('RUN') });
+  });
+
   // The agent loop asks this before each paid call: a Stop landing on another replica is only visible here.
   it('reads from the journal whether a run has ended', async () => {
     const machine = new RuntimeV2RedisStateMachine();

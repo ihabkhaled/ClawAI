@@ -1394,6 +1394,26 @@ Runs with web research or with no tools at all: [Runtime V2 cases](service-guide
 - The native tool prompt asks for that one sentence. The text-format prompt still asks for JSON only; prose written there
   before the JSON is published the same way.
 
+## Live preview of a coding agent's answer (ADR-337, 2026-12-30)
+
+Off by default: `chat.agentPreviewEnabled`. Do not switch it on before the open findings of its security review are
+closed ([ADR-337](../13-adr/adr-337-a-coding-answer-is-previewed-while-it-is-written.md)).
+
+- `RuntimeV2LoopManager.paidCallWith` puts `answerPreview` on the context of one call. Holds, settlement of a
+  finished call, quota, refunds, retries and the stored answer do not read it. The one billing use is Stop:
+  `settleStoppedAgentCall` charges the words already shown (owner, 2026-12-30).
+- Only the run's owner reads it: the stream checks thread ownership and the journal binding checks the run's owner.
+- A stream that breaks withdraws its preview, so a retry never writes after it.
+- `ProviderTransportManager` then calls `streamedProviderRequest`, which returns the body `httpRequest` would have
+  returned, so the same parser runs. The assemblers are `streamed-reply-openai` (Chat Completions and Responses) and
+  `streamed-reply-anthropic`. A stream cut before the provider's end marker fails the call.
+- Only providers in `ANSWER_PREVIEW_PROVIDERS` stream. Adding one needs a live comparison of its streamed and
+  buffered usage first: a difference there changes the bill.
+- `RuntimeV2PreviewManager` writes `model.preview` `{turnId, text, hidden?}`; a new `turnId` replaces the preview.
+  `AnswerPreviewGate` stops at a tool or reasoning marker. The Redis script `runtime-v2:preview` counts the run's
+  events so they stay a small part of the 1000-event journal.
+- A continuation of a cut answer previews only the new part; the final `model.delta` carries the whole text.
+
 ## One meter for the web app and the coding agent (2026-11-30)
 
 A coding-agent (Runtime V2) run spends the same allowance as a web chat and is refused by the same limits.
@@ -1515,9 +1535,10 @@ web Stop's cross-replica registry (`StreamCancellationService`), under the key `
 | After the answer arrived                      | Billed on its measured usage; the reply is not saved if the run was not yet complete  |
 
 The third row is the web Stop's rule for a cancelled run (the prompt estimate plus what reached us, never zero).
-**Limit:** every agent call is buffered, so none of the answer reaches chat-service before it is complete, and output
-the provider generated before the abort is not billed. A web chat on a streaming provider also bills the characters
-it received. The stopped call publishes the usual content-less `message.completed`; it gets no `run.usage` journal
+**With the live preview on** (ADR-337) the output is the estimate of the words the run journal had accepted as
+`model.preview`, so the owner pays for what was shown and nothing held back. **Limit:** without a preview every agent
+call is buffered and no output is billed; output the provider generated but the preview did not show is never billed.
+A web chat on a streaming provider bills the characters it received. The stopped call publishes the usual content-less `message.completed`; it gets no `run.usage` journal
 event, because `run.cancelled` closed the journal. Not aborted: a paid vision-helper call made while the turn is being
 prepared (no further call follows it). Since 2026-11-30 ollama-service and llamacpp-service cancel their own runtime
 call when chat closes its request.
@@ -1552,6 +1573,25 @@ Specs: `dto/__tests__/runtime-v2-carriers.dto.spec.ts`, `services/__tests__/runt
 `runtime-v2-access.carriers.spec.ts`, `managers/__tests__/runtime-v2-loop.read-only.spec.ts`,
 `chat-context-gateway-workspace-context.spec.ts`, `context-assembly-workspace-context.spec.ts`,
 `services/__tests__/runtime-v2-command.read-only.spec.ts`.
+
+### Pasted links and large files in an agent run (ADR-345, 2026-12-30)
+
+An optional start field `outsideReading: true` is the client's declaration that it has marked the conversation as
+holding text from outside, so every later change asks first. It is stored on the first message.
+
+- **Pasted link:** read only for a read-only run that is not a sub-agent, only from the typed words (`clientIntent`)
+  and only when they hold `http://` or `https://`. It goes through the platform link gate of `ChatContextGatewayManager`.
+  Never on a local-only turn. A run that can write reads no link on the server; it has `workspace.web` under approvals.
+- **Large attachment:** the parts too large for the model are read once, before the first turn, by the one long-input
+  reader (ADR-231), for any run that declared the field. The notes are stored as `metadata.runtimeFileNotes` on the first
+  message and applied again on every later turn. Each part is a normal paid call; the answer-each-part mode is off.
+  A failed reading leaves the file cut, as before.
+- An answer built with link text, linked media or these notes is stored with `metadata.outsideTextUsed: true`.
+- A client that does not send the field gets exactly the previous behaviour.
+
+Specs: `utilities/__tests__/runtime-v2-outside-reading.utility.spec.ts`,
+`managers/__tests__/runtime-v2-outside-reading.manager.spec.ts`,
+`managers/__tests__/runtime-v2-loop.outside-reading.spec.ts`, `managers/__tests__/chat-context-gateway-media-links.spec.ts`.
 
 ### A retried agent start (2026-11-30)
 

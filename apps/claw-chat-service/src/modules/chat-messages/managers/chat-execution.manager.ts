@@ -183,6 +183,7 @@ import {
 } from '../utilities/provider-request-shape.utility';
 import { isGenerationResponse } from '../utilities/candidate-attempt.utility';
 import { cancelledCall, estimatePromptTokens } from '../utilities/prompt-estimate.utility';
+import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { isPaygRefusal } from '../utilities/payg-refusal.utility';
 import { chargeIdOf } from '../utilities/file-try-charge.utility';
 import { ProviderRequestBodyManager } from './provider-request-body.manager';
@@ -1641,8 +1642,9 @@ export class ChatExecutionManager implements OnModuleInit {
 
   /**
    * Stop on a coding agent's call that the provider already had: billed by the web Stop's rule for a cancelled run
-   * (the prompt estimate plus what reached us, never zero). This transport is buffered, so none of the answer reached
-   * us. Settles the hold once, counts the tokens on the quota, then ends the call.
+   * (the prompt estimate, never zero). The output charged is the estimate of the words the live preview had already
+   * shown the owner (ADR-337): none on a buffered call. Settles the hold once, counts the tokens on the quota, then
+   * ends the call.
    */
   private async settleStoppedAgentCall(
     call: ChokepointCall,
@@ -1652,12 +1654,13 @@ export class ChatExecutionManager implements OnModuleInit {
     lab: LabCallAdmission | undefined,
   ): Promise<never> {
     const { provider, model, context, startTime, usedFallback } = call;
+    const shown = (await context.answerPreview?.shown()) ?? '';
     const billed: LlmResponse = {
       content: '',
       provider,
       model,
       inputTokens: estimatePromptTokens(this.contextAssembly, context),
-      outputTokens: 0,
+      outputTokens: shown === '' ? 0 : estimateTokensFromText(shown),
       latencyMs: Date.now() - startTime,
       finishReason: 'cancelled',
       usedFallback,

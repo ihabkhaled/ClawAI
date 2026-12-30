@@ -625,6 +625,15 @@ frontend constant when the card changes. Flow: [end-to-end-data-flow](end-to-end
 
 ---
 
+## 13. A coding agent's answer preview (2026-12-30)
+
+The coding agent's run does not use the SSE envelope above; it reads the run journal. With
+`chat.agentPreviewEnabled` on, the journal also carries `model.preview` `{turnId, text, hidden?}` while the model
+writes. It is display only and is replaced by `model.delta`. Off by default. See
+[ADR-337](../13-adr/adr-337-a-coding-answer-is-previewed-while-it-is-written.md).
+
+---
+
 ## See also
 
 - `STREAMING_AUDIT.md` — Phase 0 audit of the cloud rich-progress system.

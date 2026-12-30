@@ -16,6 +16,8 @@ const RUNTIME_PROTOCOL_START_FIELDS = Object.freeze({
   emptyReadOnlyCatalog: true,
   // A run's `prompt` takes as much text as a chat message does (chat-service `RUNTIME_V2_PROMPT_CHARS`).
   longPrompt: true,
+  // A run may send `outsideReading: true`: the client asks before later changes, so links and large files are read.
+  outsideReading: true,
   // A read-only run sent with `chatTurn: true` gets what chat gives a turn: connected apps, files, media.
   chatTurn: true,
   // A chat question may send `approvalCards: true`: a change in a connected app then asks on a card.

@@ -8,7 +8,8 @@ import { PlatformContentProvenance } from '../../../common/enums/platform-conten
 
 /**
  * Surfaces whose context the gateway reads links for (rule 59). Normal chat reads them before routing; the judge and
- * critic see what their generator saw; the coding agent is not a reader of pasted links.
+ * critic see what their generator saw. The coding agent reads them only when the loop passes `linkText` (a read-only run
+ * whose client asks before changes), so AGENT is not listed.
  */
 export const MEDIA_LINK_SURFACES: ReadonlySet<ChatSurface> = new Set([
   ChatSurface.COMPARE,

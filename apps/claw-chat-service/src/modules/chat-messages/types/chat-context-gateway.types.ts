@@ -63,6 +63,12 @@ export type ChatContextRequest = {
   workspaceContext?: string;
 
   /**
+   * The words whose links are read on a surface that reads none by itself (a read-only agent run whose client asks
+   * before changes). The caller passes only what the user typed.
+   */
+  linkText?: string;
+
+  /**
    * Web-research evidence a caller already gathered (via
    * `ResearchEnricherManager.enrichForOrchestration`) and wants folded into
    * this context — the 7 lab modes (Repair, Decompose, Best-of-N, Verifier,

@@ -143,3 +143,9 @@ are in `setting-unit-plural-translations.ts`. A new counted unit needs a row in 
 model; native review is pending.
 
 The "Coding agent" group also holds the request helper switch, its input limit and its wait time.
+
+## Live answer preview settings (2026-12-30, ADR-337)
+
+`registry-setting-text/chat.ts` carries the title and description of `chat.agentPreviewEnabled`,
+`chat.agentPreviewFlushMs` and `chat.agentPreviewMaxEventsPerRun` in all 13 locales. The preview itself is drawn by the
+coding agent, not by the web app.

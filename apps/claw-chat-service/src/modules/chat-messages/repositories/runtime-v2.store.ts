@@ -9,6 +9,7 @@ import {
   RUNTIME_V2_RECEIPT_MISMATCH_CODE,
   RUNTIME_V2_RECEIPT_MISMATCH_MESSAGE,
 } from '../constants/runtime-v2-result-files.constants';
+import { RUNTIME_V2_MODEL_PREVIEW_EVENT } from '../constants/answer-preview.constants';
 import { RUNTIME_V2_END_OF_JOURNAL_CURSOR } from '../constants/runtime-v2-stop.constants';
 import { z } from 'zod';
 
@@ -39,6 +40,7 @@ import type {
   RuntimeV2ModelOutputInput,
   RuntimeV2MutationAck,
   RuntimeV2MutationDraft,
+  RuntimeV2PreviewInput,
   RuntimeV2ReadAck,
   RuntimeV2ReadInput,
   RuntimeV2ResultInput,
@@ -694,6 +696,29 @@ export class RuntimeV2Store {
       JSON.stringify(events),
       ttlMilliseconds(input.ttlSeconds),
     ]);
+  }
+
+  /**
+   * Adds one `model.preview` event. No replay record: a preview is shown once or not at all. The script counts a
+   * run's preview events, on every replica, so they can never push the run's history out of the bounded journal.
+   * False when that limit dropped the event: the script then returns the draft, which has no sequence.
+   */
+  async appendPreview(input: RuntimeV2PreviewInput): Promise<boolean> {
+    const event = eventJson(input, RUNTIME_V2_MODEL_PREVIEW_EVENT, createRuntimeV2Identity('evt'), {
+      turnId: input.turnId,
+      text: input.text,
+      ...(input.hidden ? { hidden: true } : {}),
+    });
+    const ack = await this.mutationReply(RuntimeV2RedisOperation.APPEND_PREVIEW, input, [
+      binding(input),
+      input.claimId,
+      JSON.stringify(this.mutationDraft(input)),
+      event,
+      String(input.maxEvents),
+      input.hidden ? '1' : '0',
+      ttlMilliseconds(input.ttlSeconds),
+    ]);
+    return ack.sequence > 0;
   }
 
   /**

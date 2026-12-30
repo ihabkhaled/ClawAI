@@ -14,4 +14,8 @@ export type RuntimeV2RunCarriers = {
   readonly noWebResults?: true;
   /** Research was asked for by a run that can write, so it was not run. */
   readonly webResearchWithheld?: true;
+  /** The client asks before changes, so links and large files may be read for this run. */
+  readonly outsideReading?: true;
+  /** Notes read from the run's oversized attachments, by file id. */
+  readonly fileNotes?: Readonly<Record<string, string>>;
 };

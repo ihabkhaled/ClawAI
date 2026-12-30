@@ -522,6 +522,8 @@ export class VisionHelperManager {
         estimatedTokens: 0,
       },
       visionHelperCall: true,
+      // The helper's words are not the answer, so they are never previewed.
+      answerPreview: undefined,
     };
   }
 

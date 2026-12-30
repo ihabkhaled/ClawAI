@@ -3155,3 +3155,12 @@ A field read from the snapshot must be listed in that view (connector `SNAPSHOT_
 request bodies, and the thread repository rewrites what it reads. A new surface that reads a stored model outside a
 request body or `ChatThreadsRepository` must call `currentModelFor`. Runbook:
 [vendor shutdowns](../../docs/11-runbooks/vendor-shutdowns.md).
+
+## Live answer preview of the coding agent (2026-12-30, ADR-337): what not to break
+
+- A streamed reply must reach the SAME parser with the same body a buffered call returns
+  (`streamed-provider-request.utility.spec.ts` is the money gate). Never settle a finished call from preview text.
+  A stopped call charges `sink.shown()`, the text the journal accepted, and nothing the gate held back.
+- `model.delta` stays the only answer; `model.preview` is display only and never stored or logged.
+- `chat.agentPreviewEnabled` stays off until the security review findings in ADR-337 are closed. A provider joins
+  `ANSWER_PREVIEW_PROVIDERS` only after a live check of streamed against buffered usage.

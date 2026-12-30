@@ -29,6 +29,10 @@ export type UserMessageMetadata = {
   approvalCards?: true;
   /** Runtime V2 start only: the model effort the user chose. Absent means none was chosen. */
   effortProfile?: ClawEffortProfile;
+  /** Runtime V2 start only: the client asks before changes, so links and large files may be read for the run. */
+  outsideReading?: true;
+  /** Notes of the parts of the run's oversized attachments, by file id. Written by the server only. */
+  runtimeFileNotes?: Record<string, string>;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;
   fileIds?: string[];

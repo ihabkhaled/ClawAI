@@ -26,6 +26,8 @@ import { RUNTIME_V2_NO_TOOLS_REPAIR_INSTRUCTION } from '../constants/runtime-v2-
 import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
 import { RUN_INTERRUPTED_MESSAGE } from '../constants/background-run.constants';
 import { TURN_INTERRUPTED_CODE } from '../constants/turn-charge.constants';
+import type { RuntimeV2Preview } from '../types/runtime-v2-preview.types';
+import { RuntimeV2PreviewManager } from './runtime-v2-preview.manager';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
 import { redactArchivePasswords } from '../utilities/archive-password.utility';
@@ -96,10 +98,16 @@ import {
   withRunReadOnly,
   workspaceContextPart,
 } from '../utilities/runtime-v2-run-carriers.utility';
+import {
+  runtimeLinkText,
+  runtimeOutsideMetaPart,
+  withRuntimeFileNotes,
+} from '../utilities/runtime-v2-outside-reading.utility';
 import { runWithTurnEffort } from '../utilities/turn-effort.utility';
 import { withResearchNote } from '../utilities/runtime-v2-research.utility';
 import { RuntimeV2ChatTurnManager } from './runtime-v2-chat-turn.manager';
 import type { RuntimeV2FirstTurn } from '../types/runtime-v2-chat-turn.types';
+import { RuntimeV2OutsideReadingManager } from './runtime-v2-outside-reading.manager';
 import { RuntimeV2ResearchManager } from './runtime-v2-research.manager';
 import {
   runtimeV2OutputFromNativeCalls,
@@ -145,6 +153,7 @@ export class RuntimeV2LoopManager {
 
   /** Decides nothing of its own: asks what the request builders will do with this run's tools. */
   private readonly toolCatalogs = new NativeToolCatalogManager();
+  private previews?: RuntimeV2PreviewManager;
 
   constructor(
     private readonly messages: ChatMessagesRepository,
@@ -171,6 +180,8 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly chatTurn?: RuntimeV2ChatTurnManager,
     // Optional for the same reason. Absent: the first turn carries the user's words alone.
     @Optional() private readonly requestHelper?: RuntimeV2RequestHelperManager,
+    // Optional for the same reason. Absent: no link and no large file is read for a run.
+    @Optional() private readonly outsideReading?: RuntimeV2OutsideReadingManager,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
@@ -396,6 +407,7 @@ export class RuntimeV2LoopManager {
       ...runtimeV2ContinuationFileIds(history, command.result.fileIds),
       ...workspaceContextPart(carriers),
     });
+    const noted = withRuntimeFileNotes(context, carriers.fileNotes);
     const resultDocument = JSON.stringify({
       status: command.result.status,
       structured: command.result.structured ?? null,
@@ -403,9 +415,9 @@ export class RuntimeV2LoopManager {
       error: command.result.error ?? null,
     });
     return {
-      ...withRunReadOnly(context, carriers),
+      ...withRunReadOnly(noted, carriers),
       systemPrompt: [
-        withResearchNote(context, carriers).systemPrompt,
+        withResearchNote(noted, carriers).systemPrompt,
         await this.modelInstruction(binding),
       ]
         .filter((value): value is string => value !== null)
@@ -444,6 +456,7 @@ export class RuntimeV2LoopManager {
       ...answer,
       metadata: {
         ...buildTruncationMetaPart(answer.response),
+        ...runtimeOutsideMetaPart(runtimeContext),
         ...(isChat
           ? await this.chatTurn?.metadataOf(binding.threadId, answer.response, runtimeContext)
           : {}),
@@ -1033,18 +1046,24 @@ export class RuntimeV2LoopManager {
   private async buildFirstTurnContext(
     binding: RuntimeV2BoundInput,
     payload: MessageRoutedData,
-    _thread: RuntimeThreadContext,
+    thread: RuntimeThreadContext & { routingMode?: string | null },
     fileIds?: string[],
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
-    const carriers = await this.runCarriers(binding);
+    const message = await this.messages.findById(binding.messageId);
+    const carriers = readRunCarriers(message);
     // Through the shared gateway, like every other surface. The tool catalogue
     // is a PERSONA — appended to the user's system prompt, never substituted
     // for it, so the agent still knows what the user asked it to be.
-    const { context } = await this.chatContextGateway.build({
+    const { context, threadSettings } = await this.chatContextGateway.build({
       userId: binding.ownerId,
       threadId: binding.threadId,
       surface: ChatSurface.AGENT,
       historyLimit: this.agentHistoryMessages(),
+      ...this.outsideReading?.linkRequest(
+        runtimeLinkText(message?.metadata, carriers),
+        payload.routingMode,
+        thread.routingMode,
+      ),
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
@@ -1057,7 +1076,19 @@ export class RuntimeV2LoopManager {
       ...(fileIds === undefined ? {} : { fileIds }),
       ...workspaceContextPart(carriers),
     });
-    return withResearchNote(withRunReadOnly(context, carriers), carriers);
+    const notes =
+      carriers.outsideReading === true && message !== null
+        ? await this.outsideReading?.readFiles(binding, context, {
+            words: this.requestWords(message),
+            routingMode: payload.routingMode,
+            threadRoutingMode: thread.routingMode,
+            threadSettings,
+          })
+        : undefined;
+    return withResearchNote(
+      withRunReadOnly(withRuntimeFileNotes(context, notes), carriers),
+      carriers,
+    );
   }
 
   /** The first message of the run holds what the start promised: read-only and the workspace context. */
@@ -1240,13 +1271,15 @@ export class RuntimeV2LoopManager {
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
     const laned = this.promptForLane(binding, runtimeContext, options);
     const context = (await this.inputLimit?.fit(binding, laned, options)) ?? laned;
+    const preview = this.previewFor(binding, options);
+    const shown = preview === undefined ? context : { ...context, answerPreview: preview.sink };
     const call = (
       signal: AbortSignal | undefined,
     ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> =>
       this.execution.callProvider(
         binding.provider,
         binding.model,
-        withCallDeadline(context, signal),
+        withCallDeadline(shown, signal),
         Date.now(),
         false,
         undefined,
@@ -1256,9 +1289,9 @@ export class RuntimeV2LoopManager {
         paygCall,
       );
     try {
-      const response = await (this.runStop === undefined
-        ? call(undefined)
-        : this.runStop.guard(binding, call));
+      const response = await (
+        this.runStop === undefined ? call(undefined) : this.runStop.guard(binding, call)
+      ).finally(() => preview?.close());
       void this.publishUsage(binding, response, routingMode);
       await this.reportUsage(binding, response);
       await this.recordStep(binding, response);
@@ -1270,6 +1303,24 @@ export class RuntimeV2LoopManager {
       }
       throw error;
     }
+  }
+
+  /**
+   * A live preview of this call, or none. Only when the tools travel natively (or there are none): a tool request
+   * written as text carries its arguments, which can be a file's content.
+   */
+  private previewFor(
+    binding: RuntimeV2BoundInput,
+    options: ExecutionOptions,
+  ): RuntimeV2Preview | undefined {
+    this.previews ??= new RuntimeV2PreviewManager(this.store, this.settings);
+    // The switch is read first: with the preview off nothing else is asked about the call.
+    const preview = this.previews.open(binding);
+    const written =
+      preview !== undefined &&
+      binding.toolDefinitions.length > 0 &&
+      !this.toolCatalogs.carriesToolsNatively(binding.provider, binding.model, options);
+    return written ? undefined : preview;
   }
 
   /**

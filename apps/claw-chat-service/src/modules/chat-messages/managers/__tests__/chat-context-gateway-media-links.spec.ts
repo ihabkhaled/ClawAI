@@ -127,6 +127,14 @@ describe('ChatContextGatewayManager and linked media', () => {
     expect(h.updateMetadata).not.toHaveBeenCalled();
   });
 
+  it('reads the typed link an agent run asks for, not the composed message', async () => {
+    const h = harness(turn('composed prompt'), [link(PAGE, MediaLinkOrigin.PASTED)]);
+
+    await h.gateway.build({ ...build(ChatSurface.AGENT), linkText: PAGE });
+
+    expect(h.prepare).toHaveBeenCalledWith(expect.objectContaining({ text: PAGE }));
+  });
+
   const search = (urls: string[]) => ({
     context: { fileContents: [] } as unknown as AssembledContext,
     userId: 'user-1',

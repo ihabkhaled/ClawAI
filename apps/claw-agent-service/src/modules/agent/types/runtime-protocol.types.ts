@@ -13,6 +13,7 @@ export interface RuntimeProtocolStartFields {
   readonly clientIntent: boolean;
   readonly emptyReadOnlyCatalog: boolean;
   readonly longPrompt: boolean;
+  readonly outsideReading: boolean;
   readonly readOnly: boolean;
   readonly research: boolean;
   readonly routingMode: boolean;
