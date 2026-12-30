@@ -246,7 +246,7 @@ function ImageBlock({ src, alt, ...props }: React.JSX.IntrinsicElements['img']):
       <span className="group relative inline-block">
         <img
           src={resolvedSrc}
-          alt={alt ?? 'Generated image'}
+          alt={alt ?? t('chat.generatedImage')}
           className="border-border max-h-[512px] max-w-full rounded-lg border"
           loading="lazy"
           {...props}

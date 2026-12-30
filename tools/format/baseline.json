@@ -182,7 +182,6 @@
     "apps/claw-frontend/src/components/chat/best-of-n-count-selector.tsx": "167ad3b1754789f4639e98b435700a1e1086c4866add6bfda11f01886f72c188",
     "apps/claw-frontend/src/components/chat/context-pack-selector.tsx": "bcd37cd4b927b4379a2da98394b3e7c146ba474080e0bcf9f24954c14bf37eb1",
     "apps/claw-frontend/src/components/chat/decompose-max-sub-tasks-select.tsx": "3e7ed30fc8fb66db013049686ec55066db719210dcdbe7a06b78335decaef8e4",
-    "apps/claw-frontend/src/components/chat/judge-review-critic-section.tsx": "311838a2f5e0799cb0f6a0c429b61c236bef13daf432e98bcea1d89c91e723fd",
     "apps/claw-frontend/src/components/chat/repair-type-selector.tsx": "7a0119d5ee711011ab3c8fa4aec6fd95eb634bde31c20f627cd7a8b67aa1e115",
     "apps/claw-frontend/src/components/chat/upgrade-cta-banner.tsx": "aba8aa4a646719c9a6498654c59cf4bcb62c6fcd7a1445c3ba6a4d8c43bb491b",
     "apps/claw-frontend/src/components/chat/virtualized-messages-header.tsx": "93ba321ef2a7ed72ec57ce755d11d017a53cf261542ab5485f6ad341297a0d16",

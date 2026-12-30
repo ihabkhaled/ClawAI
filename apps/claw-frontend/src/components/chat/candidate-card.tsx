@@ -1,11 +1,11 @@
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { CandidateCardProps } from '@/types';
 import { formatStageDuration } from '@/utilities/format-duration.utility';
 
-export function CandidateCard({ candidate, t }: CandidateCardProps) {
+export function CandidateCard({ candidate, citations, t }: CandidateCardProps) {
   const locale = useDisplayLocale();
   const scorePercent = Math.round(candidate.qualityScore * 100);
 
@@ -27,7 +27,11 @@ export function CandidateCard({ candidate, t }: CandidateCardProps) {
         </div>
       </CardHeader>
       <CardContent>
-        <BidiPlainText content={candidate.content} className="text-foreground text-sm" />
+        <AnswerText
+          content={candidate.content}
+          citations={citations}
+          markdownClassName="text-foreground text-sm min-w-0"
+        />
       </CardContent>
     </Card>
   );

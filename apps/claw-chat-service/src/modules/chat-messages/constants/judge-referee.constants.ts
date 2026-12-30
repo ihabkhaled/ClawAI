@@ -102,6 +102,14 @@ Output ONLY valid JSON with no explanation:
 A score of 1.0 means perfect. A score below 0.5 means significant issues found.`,
 };
 
+/**
+ * Said to the judge in place of a critic's evaluation when no critic was asked
+ * for. The system prompt below describes a critic, so silence is not enough.
+ */
+export const JUDGE_NO_CRITIC_NOTE =
+  'Critic evaluation: none, no critic was requested. Ignore the critic score rules, ' +
+  'judge the answer on its own merits, and never mention a critic in your reply.';
+
 export const JUDGE_SYSTEM_PROMPT = `You are an impartial judge evaluating an AI response after it has been critiqued.
 
 You will receive:

@@ -5,6 +5,7 @@ import {
   GENERATING_CEILING_PERCENT,
   GENERATING_FLOOR_PERCENT,
   GENERATING_SPAN_PERCENT,
+  MIN_THROUGHPUT_WINDOW_MS,
   STAGE_PROGRESS_FLOOR,
   TOKEN_RAMP_SCALE,
 } from '../constants/stream-progress.constants';
@@ -72,7 +73,9 @@ export class StreamProgressTracker {
       return undefined;
     }
     const generationMs = elapsedMs - this.firstTokenMs;
-    return generationMs <= 0 ? undefined : this.generatedTokens / (generationMs / 1000);
+    return generationMs < MIN_THROUGHPUT_WINDOW_MS
+      ? undefined
+      : this.generatedTokens / (generationMs / 1000);
   }
 
   private computePercent(stage: AiStreamStage): {

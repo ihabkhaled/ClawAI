@@ -2,19 +2,21 @@
 
 import { ExternalLink } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { RolePackMemberCard } from '@/components/chat/role-pack-member-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { RolePackResultCardProps } from '@/types';
+import { readAnswerBodyView } from '@/utilities/answer-body.utility';
 
 export function RolePackResultCard({
   result,
   onViewInThread,
   t,
 }: RolePackResultCardProps): React.ReactElement {
+  const { citations } = readAnswerBodyView(result.metadata);
   return (
     <div className="space-y-4">
       <Card>
@@ -31,7 +33,11 @@ export function RolePackResultCard({
           </div>
         </CardHeader>
         <CardContent>
-          <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <AnswerBody
+            content={result.content}
+            metadata={result.metadata}
+            textClassName="text-foreground min-w-0 text-sm"
+          />
           <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
@@ -42,7 +48,12 @@ export function RolePackResultCard({
             {t('rolePack.teamBreakdown')}
           </h3>
           {result.metadata.members.map((member, i) => (
-            <RolePackMemberCard key={`${member.role}-${String(i)}`} member={member} t={t} />
+            <RolePackMemberCard
+              citations={citations}
+              key={`${member.role}-${String(i)}`}
+              member={member}
+              t={t}
+            />
           ))}
         </div>
       ) : null}

@@ -1,4 +1,4 @@
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
@@ -6,7 +6,7 @@ import type { SubTaskResultCardProps } from '@/types';
 import { formatStageDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
-export function SubTaskResultCard({ subTask, index, t }: SubTaskResultCardProps) {
+export function SubTaskResultCard({ subTask, index, citations, t }: SubTaskResultCardProps) {
   const locale = useDisplayLocale();
   return (
     <Card className="border-muted">
@@ -22,7 +22,11 @@ export function SubTaskResultCard({ subTask, index, t }: SubTaskResultCardProps)
         </div>
       </CardHeader>
       <CardContent className="pb-3">
-        <BidiPlainText content={subTask.result} className="text-foreground mb-2 text-sm" />
+        <AnswerText
+          content={subTask.result}
+          citations={citations}
+          markdownClassName="text-foreground mb-2 text-sm min-w-0"
+        />
         <div className="text-muted-foreground flex gap-4 text-xs">
           <span>
             {t('decompose.model')}: {subTask.model}

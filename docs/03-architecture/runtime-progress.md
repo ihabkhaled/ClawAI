@@ -126,7 +126,7 @@ that percent is.
 | `samplingMs`                                    | Image: time spent in sampler stage (k-diffusion, Euler, etc.).                       |
 | `saveMs`                                        | Image: encode+disk save time.                                                        |
 | `promptTokens` / `outputTokens` / `totalTokens` | When the runtime reports them.                                                       |
-| `tokensPerSecond`                               | Computed by the adapter, NOT the FE.                                                 |
+| `tokensPerSecond`                               | Computed by the adapter, NOT the FE. Chat streams leave it out under 500 ms of text. |
 | `currentStep` / `totalSteps`                    | Image runtimes — sampler step counter.                                               |
 | `stepsPerSecond`                                | Image runtimes — sampler throughput.                                                 |
 | `queuePosition`                                 | When the runtime queues (ComfyUI, llama.cpp single-slot).                            |

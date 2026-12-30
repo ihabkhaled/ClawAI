@@ -72,6 +72,7 @@ import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { imageMaskRefusalMetaPart } from '../utilities/image-mask-refusal.utility';
 import { buildVendorToolsMetaPart } from '../utilities/assistant-metadata.utility';
 import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
@@ -538,6 +539,7 @@ export class ParallelExecutionManager {
     const sources: ResearchTranscriptSource[] = result.sources.map((source) => ({
       title: source.title,
       url: source.url,
+      ...(source.number !== undefined ? { number: source.number } : {}),
       ...(source.snippet !== undefined ? { snippet: source.snippet } : {}),
       ...(source.extracted !== undefined ? { extracted: source.extracted } : {}),
     }));
@@ -594,19 +596,6 @@ export class ParallelExecutionManager {
     return transcript === null
       ? responses
       : responses.map((response) => ({ ...response, researchTranscript: transcript }));
-  }
-
-  // Extracted so buildParallelMessageMetadata stays under the complexity 15 cap.
-  // Shared enricher transcript — identical across all lanes by construction
-  // (dedupe: enricher runs ONCE before fan-out, not per lane). Persisted on
-  // every assistant message so the FE renders the same "Used N web sources"
-  // badge whichever lane the user is viewing.
-  private buildResearchTranscriptMetaPart(
-    response: ParallelModelResponse,
-  ): Record<string, unknown> {
-    return response.researchTranscript === undefined
-      ? {}
-      : { researchTranscript: response.researchTranscript };
   }
 
   private async executeAllModels(
@@ -1091,11 +1080,12 @@ export class ParallelExecutionManager {
     parallelGroupId: string,
     responses: ParallelModelResponse[],
   ): Promise<void> {
-    const storePromises = responses.map((response, laneIndex) =>
-      this.chatMessagesRepository.create({
+    const storePromises = responses.map((response, laneIndex) => {
+      const metadata = this.buildParallelMessageMetadata(response, parallelGroupId);
+      return this.chatMessagesRepository.create({
         threadId,
         role: 'ASSISTANT',
-        content: this.buildParallelMessageContent(response),
+        content: linkableAnswer(this.buildParallelMessageContent(response), metadata),
         provider: response.provider,
         model: response.model,
         inputTokens: response.inputTokens ?? undefined,
@@ -1103,12 +1093,12 @@ export class ParallelExecutionManager {
         latencyMs: response.latencyMs,
         usedFallback: false,
         metadata: {
-          ...this.buildParallelMessageMetadata(response, parallelGroupId),
+          ...metadata,
           // The pick order; the rows are written together, so their timestamps cannot keep it.
           parallelLaneIndex: laneIndex,
         } as Prisma.InputJsonValue,
-      }),
-    );
+      });
+    });
     const storedMessages = await Promise.all(storePromises);
     // Dual-write window (2 releases): legacy metadata.fileDelivery is
     // populated above; here we ALSO persist a normalized row per (message,
@@ -1223,7 +1213,8 @@ export class ParallelExecutionManager {
       ...(response.judgeReview ? { judgeReview: response.judgeReview } : {}),
       ...this.buildCompareJudgeMetaPart(response),
       ...this.buildJudgeTokenMetaPart(response),
-      ...this.buildResearchTranscriptMetaPart(response),
+      // One shared enricher run feeds every lane, so each lane stores the same sources and [n] list.
+      ...surfaceResearchMetaPart(response.researchTranscript),
       ...buildMediaMetaPart(response),
       // A refused media request: the lane shows the translated notice, as normal chat does.
       ...imageMaskRefusalMetaPart(response.imageMaskRefusal),

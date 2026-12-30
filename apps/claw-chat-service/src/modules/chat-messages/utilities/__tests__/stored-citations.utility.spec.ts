@@ -1,4 +1,11 @@
-import { normaliseCitationMarkers, toStoredCitations } from '../stored-citations.utility';
+import {
+  linkableAnswer,
+  normaliseCitationMarkers,
+  surfaceResearchMetaPart,
+  toStoredCitations,
+} from '../stored-citations.utility';
+import { ResearchMode } from '../../../../common/enums/research-mode.enum';
+import { type ResearchTranscript } from '../../types/research-transcript.types';
 import { type ResearchEvidenceCitation } from '../../types/context.types';
 
 const item = (title: string | null, url: string, snippet = 'snippet'): ResearchEvidenceCitation =>
@@ -107,5 +114,54 @@ describe('toStoredCitations cap', () => {
 
   it('still caps the stored list at the largest crawl', () => {
     expect(toStoredCitations(sources(240))).toHaveLength(200);
+  });
+});
+
+const transcriptOf = (sources: ResearchTranscript['sources']): ResearchTranscript => ({
+  mode: ResearchMode.SEARCH,
+  query: 'q',
+  sources,
+  latencyMs: 1,
+  warnings: [],
+  searchRequestCount: 1,
+  fetchRequestCount: 0,
+  pagesRead: 0,
+  linksFound: sources.length,
+});
+
+describe('surfaceResearchMetaPart', () => {
+  it('stores the transcript with the sources numbered by their place in the list', () => {
+    const transcript = transcriptOf([
+      { title: 'A', url: 'https://a.example', snippet: 's' },
+      { title: 'B', url: 'https://b.example', extracted: 'x'.repeat(900) },
+    ]);
+
+    const part = surfaceResearchMetaPart(transcript);
+
+    expect(part['researchTranscript']).toBe(transcript);
+    expect(part['citations']).toEqual([
+      { index: 1, title: 'A', url: 'https://a.example', snippet: 's' },
+      { index: 2, title: 'B', url: 'https://b.example', snippet: 'x'.repeat(280) },
+    ]);
+  });
+
+  it('keeps the number the model was shown when it is not the place in the list', () => {
+    // A Deep research job cites its own numbers; a source left out leaves a gap.
+    const part = surfaceResearchMetaPart(
+      transcriptOf([
+        { title: 'A', url: 'https://a.example', number: 2 },
+        { title: 'B', url: 'https://b.example', number: 7 },
+      ]),
+    );
+
+    expect(part['citations']).toMatchObject([{ index: 2 }, { index: 7 }]);
+    expect(linkableAnswer('See 【7】 and 【9】', part)).toBe('See [7] and 【9】');
+  });
+
+  it('adds nothing without research, and no list when research found nothing', () => {
+    expect(surfaceResearchMetaPart(null)).toEqual({});
+    expect(surfaceResearchMetaPart(undefined)).toEqual({});
+    expect(surfaceResearchMetaPart(transcriptOf([]))).not.toHaveProperty('citations');
+    expect(linkableAnswer('See 【1】', {})).toBe('See 【1】');
   });
 });

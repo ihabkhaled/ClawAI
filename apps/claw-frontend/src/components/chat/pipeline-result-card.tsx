@@ -2,14 +2,16 @@
 
 import { ExternalLink } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { PipelineStageItem } from '@/components/chat/pipeline-stage-item';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { PipelineResultCardProps } from '@/types';
+import { readAnswerBodyView } from '@/utilities/answer-body.utility';
 
 export function PipelineResultCard({ result, onViewInThread, t }: PipelineResultCardProps) {
+  const { citations } = readAnswerBodyView(result.metadata);
   return (
     <div className="space-y-4">
       <Card>
@@ -23,7 +25,11 @@ export function PipelineResultCard({ result, onViewInThread, t }: PipelineResult
           </div>
         </CardHeader>
         <CardContent>
-          <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <AnswerBody
+            content={result.content}
+            metadata={result.metadata}
+            textClassName="text-foreground min-w-0 text-sm"
+          />
           <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
@@ -35,6 +41,7 @@ export function PipelineResultCard({ result, onViewInThread, t }: PipelineResult
           </h3>
           {result.metadata.stages.map((stage, i) => (
             <PipelineStageItem
+              citations={citations}
               key={`${stage.stageName}-${String(i)}`}
               stage={stage}
               stageNumber={i + 1}

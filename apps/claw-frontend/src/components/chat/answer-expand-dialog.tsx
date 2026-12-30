@@ -1,6 +1,6 @@
 import { Maximize2 } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { CopyButton } from '@/components/common/copy-button';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,11 +12,14 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ComponentSize } from '@/enums';
-import { MarkdownRenderer } from '@/lib/markdown';
 import type { AnswerExpandDialogProps } from '@/types/answer-export.types';
 
 /** An AI answer, full size: rendered, or as its raw markdown. */
-export function AnswerExpandDialog({ content, t }: AnswerExpandDialogProps): React.ReactElement {
+export function AnswerExpandDialog({
+  content,
+  citations,
+  t,
+}: AnswerExpandDialogProps): React.ReactElement {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -48,11 +51,11 @@ export function AnswerExpandDialog({ content, t }: AnswerExpandDialogProps): Rea
             className="min-h-0 flex-1 overflow-y-auto"
             data-testid="answer-rendered"
           >
-            <MarkdownRenderer content={content} />
+            <AnswerText content={content} citations={citations} />
           </TabsContent>
           <TabsContent value="raw" className="min-h-0 flex-1 overflow-y-auto">
             <div className="bg-muted rounded-md p-4" data-testid="answer-raw">
-              <BidiPlainText content={content} className="font-mono text-xs" />
+              <AnswerText content={content} isRaw rawClassName="font-mono text-xs" />
             </div>
           </TabsContent>
         </Tabs>

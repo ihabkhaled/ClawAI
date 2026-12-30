@@ -27,6 +27,7 @@ function transcriptSource(source: DeepResearchEvidenceSource): ResearchSource {
   return {
     title: source.title ?? source.host,
     url: source.url,
+    number: source.index,
     ...(read || line.length === 0 ? {} : { snippet: line }),
     // A source counts as READ in the panel only once it has text; the line stands for it.
     ...(read && line.length > 0 ? { extracted: line } : {}),

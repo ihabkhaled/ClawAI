@@ -5,6 +5,7 @@ import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import type { AssembledContext } from '../types/context.types';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { randomUUID } from 'node:crypto';
@@ -264,10 +265,11 @@ export class BestOfNManager {
     memory?: readonly AttachmentMemoryPart[],
     context?: AssembledContext,
   ): Promise<void> {
+    const research = surfaceResearchMetaPart(transcript);
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? best.content,
+      content: linkableAnswer(final?.content ?? best.content, research),
       provider: best.provider,
       model: best.model,
       latencyMs: best.latencyMs,
@@ -278,12 +280,15 @@ export class BestOfNManager {
           : RoutingMode.AUTO,
       metadata: {
         bestOfN: true,
-        candidates: ranked,
+        candidates: ranked.map((part) => ({
+          ...part,
+          content: linkableAnswer(part.content, research),
+        })),
         bestRank: 1,
         ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
         modelSelection: selection,
-        ...(transcript === null ? {} : { researchTranscript: transcript }),
+        ...research,
       },
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);

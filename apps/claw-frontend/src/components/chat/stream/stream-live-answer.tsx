@@ -1,31 +1,39 @@
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
+import {
+  LIVE_ANSWER_CURSOR_CLASSES,
+  LIVE_ANSWER_TAIL_MARKDOWN_MAX_CHARS,
+} from '@/constants/answer-body.constants';
+import { useLiveMarkdownParts } from '@/hooks/chat/use-live-markdown-parts';
 import { cn } from '@/lib/utils';
 import type { StreamLiveAnswerProps } from '@/types';
 
-// Renders the live answer text as it streams. Raw text (whitespace preserved)
-// during active streaming to avoid markdown re-parse flicker; the finalized
-// message bubble renders rich markdown once the stream completes. A blinking
-// ghost cursor signals active generation.
+// The live answer as it streams, as markdown in parts: a finished block is parsed once and kept (the
+// renderer is memoised on its text), only the block still being written is read again. A blinking
+// cursor after the last block signals active generation.
 export function StreamLiveAnswer({
   content,
   isStreaming,
   className,
 }: StreamLiveAnswerProps): React.ReactElement | null {
+  const { settled, tail } = useLiveMarkdownParts(content);
   if (content.length === 0) {
     return null;
   }
   return (
-    <BidiPlainText
-      content={content}
-      className={cn('text-foreground text-sm', className)}
-      trailing={
-        isStreaming ? (
-          <span
-            className="ms-0.5 inline-block h-4 w-[2px] animate-pulse bg-sky-500 align-text-bottom"
-            aria-hidden
-          />
-        ) : null
-      }
-    />
+    <div
+      className={cn(
+        'text-foreground min-w-0 text-sm break-words',
+        isStreaming && LIVE_ANSWER_CURSOR_CLASSES,
+        className,
+      )}
+      data-testid="live-answer"
+    >
+      {settled.map((block) => (
+        <AnswerText key={block.key} content={block.text} />
+      ))}
+      {tail.length > 0 ? (
+        <AnswerText content={tail} isRaw={tail.length > LIVE_ANSWER_TAIL_MARKDOWN_MAX_CHARS} />
+      ) : null}
+    </div>
   );
 }

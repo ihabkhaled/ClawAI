@@ -2,7 +2,7 @@
 
 import { ExternalLink } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import type { RepairResultCardProps } from '@/types';
 
@@ -38,8 +38,8 @@ export function RepairResultCard({
         </p>
       </CardHeader>
       <CardContent>
-        <div className="bg-muted/40 rounded-md p-3">
-          <BidiPlainText content={result.content} className="text-sm" />
+        <div className="bg-muted/40 min-w-0 rounded-md p-3">
+          <AnswerBody content={result.content} metadata={result.metadata} textClassName="text-sm" />
           <EffortNoticeLine metadata={result.metadata} />
         </div>
       </CardContent>

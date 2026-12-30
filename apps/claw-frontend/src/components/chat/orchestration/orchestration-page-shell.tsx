@@ -276,7 +276,7 @@ export function OrchestrationPageShell({
             aria-label={t('orchestrationShell.outputColumnLabel')}
             aria-live="polite"
             aria-atomic="false"
-            className="flex flex-col gap-3"
+            className="flex min-w-0 flex-col gap-3"
           >
             {showSkeleton ? (
               <Card>
@@ -320,7 +320,7 @@ export function OrchestrationPageShell({
               />
             ) : null}
 
-            {hasResult ? <div className="space-y-3">{resultSlot}</div> : null}
+            {hasResult ? <div className="min-w-0 space-y-3">{resultSlot}</div> : null}
 
             {showEmpty ? <div>{emptySlot}</div> : null}
           </section>

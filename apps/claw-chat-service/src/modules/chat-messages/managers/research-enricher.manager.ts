@@ -395,6 +395,7 @@ export class ResearchEnricherManager {
     const sources: ResearchTranscriptSource[] = result.sources.map((source) => ({
       title: source.title,
       url: source.url,
+      ...(source.number === undefined ? {} : { number: source.number }),
       ...(source.snippet === undefined ? {} : { snippet: source.snippet }),
       ...(source.extracted === undefined ? {} : { extracted: source.extracted }),
     }));

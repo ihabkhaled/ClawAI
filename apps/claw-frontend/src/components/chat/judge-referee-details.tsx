@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { JudgeReviewCriticSection } from '@/components/chat/judge-review-critic-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,9 +23,8 @@ import {
 import { JudgeReviewDecision } from '@/enums';
 import { useJudgeReview } from '@/hooks/chat/use-judge-review';
 import { useTranslation } from '@/lib/i18n';
-import { MarkdownRenderer } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
-import type { JudgeRefereeDetailsProps } from '@/types';
+import type { JudgeRefereeDetailsProps, MessageCitation } from '@/types';
 import {
   formatLatency,
   getJudgeDecisionLabel,
@@ -32,6 +32,8 @@ import {
   getJudgeResponseTypeLabel,
   getMessageFilesProvidedCount,
 } from '@/utilities';
+import { readAnswerBodyView } from '@/utilities/answer-body.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 function DecisionIcon({ decision }: { decision: JudgeReviewDecision }): React.ReactElement {
   if (decision === JudgeReviewDecision.ESCALATE) {
@@ -52,9 +54,11 @@ function DecisionIcon({ decision }: { decision: JudgeReviewDecision }): React.Re
 function ReviewSection({
   title,
   content,
+  citations,
 }: {
   title: string;
   content: string | null;
+  citations?: readonly MessageCitation[];
 }): React.ReactElement | null {
   if (!content) {
     return null;
@@ -64,7 +68,7 @@ function ReviewSection({
     <section className="border-border/60 bg-muted/30 space-y-2 rounded-lg border p-4">
       <h3 className="text-foreground text-sm font-medium">{title}</h3>
       <div className="text-foreground max-h-80 overflow-y-auto text-sm">
-        <MarkdownRenderer content={content} />
+        <AnswerText content={content} citations={citations} />
       </div>
     </section>
   );
@@ -85,6 +89,8 @@ export function JudgeRefereeDetails({
   const responseTypeLabel = getJudgeResponseTypeLabel(judgeReview.judgeResponseType, t);
   const decisionTone = getJudgeDecisionTone(judgeReview.judgeDecision);
   const fileCount = getMessageFilesProvidedCount(message);
+  // The reviewed answer keeps its own source links.
+  const { citations } = readAnswerBodyView(message.metadata);
 
   return (
     <>
@@ -187,13 +193,14 @@ export function JudgeRefereeDetails({
                 </Badge>
               </div>
               <div className="text-foreground max-h-80 overflow-y-auto text-sm">
-                <MarkdownRenderer content={judgeReview.judgeResponse} />
+                <AnswerText content={judgeReview.judgeResponse} />
               </div>
             </section>
 
             <ReviewSection
               title={t('chat.judgeOriginalAnswer')}
               content={judgeReview.originalAnswerSnapshot}
+              citations={citations}
             />
             <ReviewSection
               title={t('chat.judgeRevisedAnswer')}
@@ -258,7 +265,9 @@ export function JudgeRefereeDetails({
                   </h3>
                   <ul className="text-muted-foreground space-y-1 text-sm">
                     {judgeReview.judgeMetadata.recommendedChanges.map((item) => (
-                      <li key={item}>• {item}</li>
+                      <li key={item} dir={resolveTextDirection(item)}>
+                        • {item}
+                      </li>
                     ))}
                   </ul>
                 </div>

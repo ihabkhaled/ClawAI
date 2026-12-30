@@ -182,6 +182,18 @@ describe('orchestration parity with normal chat', () => {
     });
   });
 
+  // ADR-348: an inline [n] links only through the stored `citations`, so no surface stores the transcript alone.
+  it.each([...LAB_MANAGERS, ...COMPARE_FAMILY_MANAGERS])(
+    '%s stores its sources with their numbered list',
+    (name) => {
+      const text = source(`managers/${name}.manager.ts`);
+
+      expect(text).toContain('surfaceResearchMetaPart(');
+      expect(text).not.toContain('{ researchTranscript }');
+      expect(text).not.toContain('{ researchTranscript: transcript }');
+    },
+  );
+
   // "Read it all, write it all" on every surface (ADR-231 amendment, 2026-11-28): a surface that stops reading
   // oversized files in parts or continuing a cut answer, or a new lab call nobody classified, fails here.
   describe('read it all, write it all', () => {

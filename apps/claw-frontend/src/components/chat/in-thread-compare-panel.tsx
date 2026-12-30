@@ -73,7 +73,7 @@ export function InThreadComparePanel({
             <DialogTitle className="flex items-center gap-2 text-base">
               {t('compare.title')}
               <Badge variant="secondary" className="text-xs">
-                {selectedModels.length} {t('nav.models')}
+                {t('nav.models')}: {selectedModels.length}
               </Badge>
             </DialogTitle>
           </DialogHeader>

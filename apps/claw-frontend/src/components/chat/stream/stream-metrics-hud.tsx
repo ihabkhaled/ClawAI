@@ -21,7 +21,8 @@ export function StreamMetricsHud({
   }
 
   const tps = formatTokensPerSecond(metrics?.tokensPerSecond);
-  const tokens = formatStreamTokens(usage?.totalTokens ?? metrics?.generatedTokens);
+  // Before anything is written, "0 tokens" and "cost unavailable" are not facts yet.
+  const tokens = formatStreamTokens(usage?.totalTokens ?? (metrics?.generatedTokens || undefined));
   const ttft =
     metrics?.timeToFirstTokenMs !== undefined
       ? formatElapsed(metrics.timeToFirstTokenMs, locale)
@@ -60,9 +61,11 @@ export function StreamMetricsHud({
           <Hash className="h-3 w-3" /> {tokens} {t('chat.stream.tokens')}
         </span>
       ) : null}
-      <span className="inline-flex items-center gap-1" title={t('chat.stream.cost')}>
-        <Coins className="h-3 w-3" /> {cost ?? t('chat.stream.costUnavailable')}
-      </span>
+      {cost !== null || usage !== undefined ? (
+        <span className="inline-flex items-center gap-1" title={t('chat.stream.cost')}>
+          <Coins className="h-3 w-3" /> {cost ?? t('chat.stream.costUnavailable')}
+        </span>
+      ) : null}
     </div>
   );
 }

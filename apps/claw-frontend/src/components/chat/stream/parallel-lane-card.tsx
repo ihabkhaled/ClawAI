@@ -11,6 +11,7 @@ import { StreamThinkingPanel } from '@/components/chat/stream/stream-thinking-pa
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/lib/i18n';
 import type { ParallelLaneCardProps } from '@/types';
+import { displayModelName } from '@/utilities/lane-live-text.utility';
 
 // One compare-grid card showing a single model's INDEPENDENT live stream while
 // the parallel run is in flight (before the terminal result row arrives).
@@ -37,7 +38,9 @@ export function ParallelLaneCard({
     <Card className="flex flex-col gap-2.5 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-foreground truncate text-sm font-medium">{model}</div>
+          <div className="text-foreground truncate text-sm font-medium">
+            {displayModelName(model)}
+          </div>
           <div className="touch:text-xs text-muted-foreground truncate text-[11px]">{provider}</div>
         </div>
         {lane !== undefined ? (

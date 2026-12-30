@@ -627,6 +627,10 @@ describe('PipelineManager', () => {
         assistantCall![0] as { metadata?: { researchTranscript?: { sources?: unknown[] } } }
       ).metadata;
       expect(metadata?.researchTranscript).toEqual(transcript);
+      // The sources an inline [n] links through, numbered as the models saw them (ADR-348).
+      expect(metadata).toMatchObject({
+        citations: [{ index: 1, title: 'src', url: 'https://example.com', snippet: 'snippet' }],
+      });
       // The evidence reaches the model on the ONE shared bundle, not glued in
       // front of every stage's prompt text. Deliberate change (ADR-118,
       // 2026-09-24 update): it must go through `researchEvidenceInstruction`,

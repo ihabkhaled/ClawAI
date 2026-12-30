@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { memo } from 'react';
 
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AnswerExpandDialog } from '@/components/chat/answer-expand-dialog';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { AnswerSegments } from '@/components/chat/answer-segments';
@@ -20,7 +22,6 @@ import { ContextReceiptButton } from '@/components/chat/context-receipt-button';
 import { ContextSaveCard } from '@/components/chat/context-save-card';
 import { CreditClampedNotice } from '@/components/chat/credit-clamped-notice';
 import { CreditFallbackNotice } from '@/components/chat/credit-fallback-notice';
-import { DeliveredFiles } from '@/components/chat/delivered-files';
 import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { FileDeleteCard } from '@/components/chat/file-delete-card';
 import { FileGenerationBubble } from '@/components/chat/file-generation-bubble';
@@ -31,7 +32,6 @@ import { ImageGenerationBubble } from '@/components/chat/image-generation-bubble
 import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { IntentPickOverriddenNotice } from '@/components/chat/intent-pick-overridden-notice';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
-import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
 import { MessageAttachments } from '@/components/chat/message-attachments';
 import { MessageBranchAction } from '@/components/chat/message-branch-action';
 import { MessageEditAction } from '@/components/chat/message-edit-action';
@@ -65,9 +65,8 @@ import { VideoProjectPlannedReply } from '@/components/video-project/video-proje
 import { MESSAGE_ROLE_LABEL_KEYS } from '@/constants';
 import { ComponentSize, MessageFeedback, MessageRole, RoutingMode } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
-import { MarkdownRenderer } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
-import type { MessageBubbleProps, OllamaToolTranscript, ResearchTranscript } from '@/types';
+import type { MessageBubbleProps, OllamaToolTranscript } from '@/types';
 import {
   formatShortDateTime,
   getJudgeReviewFromMessage,
@@ -77,6 +76,7 @@ import {
   quotesOfMessage,
   resolveFileDelivery,
 } from '@/utilities';
+import { readAnswerSources } from '@/utilities/answer-body.utility';
 import { readAnswerSegments } from '@/utilities/answer-segments.utility';
 import { readArchiveResult } from '@/utilities/archive-result.utility';
 import { resolveStoredErrorMessage } from '@/utilities/chat-stream-error.utility';
@@ -84,7 +84,6 @@ import {
   readDeepResearchJobId,
   readDeepResearchSuggestion,
 } from '@/utilities/deep-research-chat.utility';
-import { readDeliveredFileIds } from '@/utilities/delivered-files.utility';
 import { readFileDelete } from '@/utilities/file-delete-request.utility';
 import { readFileLimit } from '@/utilities/file-limit.utility';
 import { readFileReplyText } from '@/utilities/file-reply-text.utility';
@@ -118,7 +117,6 @@ import {
 } from '@/utilities/plugin-call.utility';
 import { describeResearchBadge } from '@/utilities/research-run.utility';
 import { describeRoute } from '@/utilities/route-label.utility';
-import { readVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
 import { readPlannedVideoId } from '@/utilities/video-project-planned.utility';
 
 function MessageBubbleBase({
@@ -183,7 +181,6 @@ function MessageBubbleBase({
   const imageMaskRefusal = readImageMaskRefusal(metadata);
   const mediaContentRefusal = isUser ? null : readMediaContentRefusal(metadata);
   const archiveResult = isUser ? null : readArchiveResult(metadata);
-  const deliveredFileIds = isUser ? [] : readDeliveredFileIds(metadata);
   const fileTransform = isUser ? null : readFileTransform(metadata);
   const fileDelete = isUser ? null : readFileDelete(metadata);
   const fileSend = isUser ? null : readFileSend(metadata);
@@ -217,7 +214,7 @@ function MessageBubbleBase({
   const assistantContent =
     hasVisibleAssistantContent && !isEmptyAnswer ? (
       <VideoProjectPlannedReply projectId={plannedVideoId}>
-        <MarkdownRenderer
+        <AnswerText
           content={storedErrorText ?? message.content}
           citations={storedErrorText === null ? citations : undefined}
         />
@@ -257,13 +254,18 @@ function MessageBubbleBase({
     typeof metadata?.['toolTranscript'] === 'object' && metadata['toolTranscript'] !== null
       ? (metadata['toolTranscript'] as OllamaToolTranscript)
       : null;
-  const ownResearchTranscript =
-    typeof metadata?.['researchTranscript'] === 'object' && metadata['researchTranscript'] !== null
-      ? (metadata['researchTranscript'] as ResearchTranscript)
+  // Our own research or the provider's search (one rule for every surface, answer-body.utility).
+  const researchTranscript = readAnswerSources(metadata);
+  // The text of the answer, or null when a card stands for it.
+  const answerTextSlot =
+    !isImageGeneration &&
+    !isVideoGeneration &&
+    !isFileGeneration &&
+    !isNotice &&
+    fileReplyText === null &&
+    (deepResearchJobId === null || hasVisibleAssistantContent)
+      ? assistantContent
       : null;
-  // The provider's own search and fetch tools cite their pages in the same badge (never both: the vendor
-  // does not search again when our own search already ran).
-  const researchTranscript = ownResearchTranscript ?? readVendorToolTranscript(metadata);
 
   const handleFeedback = (value: MessageFeedback): void => {
     if (!onFeedback) {
@@ -392,11 +394,6 @@ function MessageBubbleBase({
             />
           ) : null}
           {archiveResult === null ? null : <ArchiveResultNotice result={archiveResult} />}
-          {deliveredFileIds.length > 0 ? (
-            <DeliveredFiles
-              files={deliveredFileIds.map((fileId) => ({ fileId, filename: null }))}
-            />
-          ) : null}
           {fileTransform === null ? null : (
             <FileTransformNotice view={fileTransform} messageId={message.id} />
           )}
@@ -428,17 +425,11 @@ function MessageBubbleBase({
               hasReport={hasVisibleAssistantContent}
             />
           )}
-          {!isUser &&
-          !isImageGeneration &&
-          !isVideoGeneration &&
-          !isFileGeneration &&
-          !isNotice &&
-          fileReplyText === null &&
-          (deepResearchJobId === null || hasVisibleAssistantContent)
-            ? assistantContent
-            : null}
-          {/* Media the chat model made with a tool: cards under its reply. */}
-          {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
+          {/* The answer itself, the same body every surface draws (rules/59): delivered files, text,
+              media. Sources are drawn below the bubble. */}
+          {isUser ? null : (
+            <AnswerBody metadata={metadata} textSlot={answerTextSlot} showSources={false} />
+          )}
           {/* A lab answer whose media was refused: the answer stays, the reason goes under it. */}
           {mediaContentRefusal === null ? null : (
             <ImageMaskRefusalNotice
@@ -598,7 +589,7 @@ function MessageBubbleBase({
             !isVideoGeneration &&
             !isNotice ? (
               <>
-                <AnswerExpandDialog content={message.content} t={t} />
+                <AnswerExpandDialog content={message.content} citations={citations} t={t} />
                 <AnswerExportMenu content={message.content} t={t} />
                 <MessageSpeechAction messageId={message.id} />
                 <MessageSaveAction messageId={message.id} threadId={message.threadId} />

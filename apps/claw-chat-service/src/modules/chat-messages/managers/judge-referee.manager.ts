@@ -39,6 +39,7 @@ import {
   JUDGE_FILE_GROUNDING_CLAUSE,
   JUDGE_LOCAL_MODEL,
   JUDGE_MODEL_REFUSED_SUMMARY,
+  JUDGE_NO_CRITIC_NOTE,
   JUDGE_REFEREE_AUTO_CATEGORIES,
   JUDGE_SYSTEM_PROMPT,
   REVIEW_ORIGINAL_INSTRUCTIONS_FRAME,
@@ -587,7 +588,11 @@ export class JudgeRefereeManager {
     }
     sections.push(`User question: ${userPrompt}`);
     sections.push(`\nAI response:\n${response.content}`);
-    if (criticEval.parseFailed === true) {
+    if (!criticEval.requested) {
+      // The placeholder row of a run without a critic (score 1, no feedback) reads
+      // as "a critic found nothing", and the judge then quoted a critic nobody asked for.
+      sections.push(`\n${JUDGE_NO_CRITIC_NOTE}`);
+    } else if (criticEval.parseFailed === true) {
       // Showing the placeholder score here would present an absence of
       // judgement as an opinion. The judge still has the answer and the whole
       // conversation, so it can decide on the merits.

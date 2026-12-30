@@ -334,7 +334,7 @@
       "file": "rules/58-auth-route-rate-limits.md"
     },
     {
-      "bytes": 4785,
+      "bytes": 5386,
       "file": "rules/59-chat-surfaces-are-one-pipeline.md"
     },
     {
@@ -836,7 +836,7 @@
       "file": "skills/probe-a-platform.md"
     },
     {
-      "bytes": 6650,
+      "bytes": 6881,
       "file": "skills/propagate-a-chat-change-to-every-mode.md"
     },
     {

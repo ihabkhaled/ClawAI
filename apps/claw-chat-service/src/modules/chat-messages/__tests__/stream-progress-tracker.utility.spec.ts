@@ -39,6 +39,15 @@ describe('StreamProgressTracker', () => {
     expect(snap.timeToFirstTokenMs).toBe(100);
   });
 
+  it('shows no rate for a burst too short to measure', () => {
+    const tracker = new StreamProgressTracker('openai', 'gpt-4o', 0, 100, 2000);
+    tracker.recordFirstToken(100);
+    tracker.recordContentDelta(4000, 1040);
+
+    expect(tracker.snapshot(AiStreamStage.GENERATING, 120).tokensPerSecond).toBeUndefined();
+    expect(tracker.snapshot(AiStreamStage.GENERATING, 600).tokensPerSecond).toBe(2080);
+  });
+
   it('holds last percent on cancellation (does not jump to 100)', () => {
     const tracker = new StreamProgressTracker('openai', 'gpt-4o', 0, 100, 1000);
     tracker.recordContentDelta(40, 10);

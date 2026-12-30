@@ -424,6 +424,12 @@ reads `CitationsContext` and renders `CitationLink` — a superscript chip named
 "title — host" that opens the source in a new tab, or a non-clickable chip when
 the URL is not http(s). Answers without citations render exactly as before.
 
+## One answer body, and the live answer (ADR-349)
+
+`AnswerBody` draws delivered files, text, media and sources for the message bubble, the Compare card and the lab
+cards; `AnswerText` draws sub-answers, reviews, the expand dialog and interim text. `StreamLiveAnswer` draws the
+streaming answer as markdown in parts (`splitLiveMarkdown`), with a cursor after the last block.
+
 ## Quoting a selection (ADR-131)
 
 Every message bubble carries `data-quote-source-id`. Selecting text inside ONE

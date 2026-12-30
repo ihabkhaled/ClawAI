@@ -233,6 +233,23 @@ describe('InThreadComparePanel — plan-feature gates', () => {
   });
 });
 
+describe('InThreadComparePanel — model count badge', () => {
+  // A label and a number, so no language needs a plural form.
+  it.each([[['a']], [['a', 'b']]])('counts %j without a plural', (selectedModels) => {
+    render(
+      withQueryClient(
+        <InThreadComparePanel
+          {...baseProps}
+          selectedModels={selectedModels.map((model) => ({ provider: 'OPENAI', model }))}
+          allowJudgeMode
+          allowResearchMode
+        />,
+      ),
+    );
+    expect(screen.getByText(`nav.models: ${selectedModels.length}`)).toBeInTheDocument();
+  });
+});
+
 describe('InThreadComparePanel — drop-zone scope', () => {
   // Reversed 2026-09-25 by the owner: "drag and drop files into the WHOLE
   // chat panel, not only the text area". The dialog body — models, controls,

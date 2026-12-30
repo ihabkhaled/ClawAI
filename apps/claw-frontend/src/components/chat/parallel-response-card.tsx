@@ -1,11 +1,11 @@
 import { CheckCircle, XCircle, Zap } from 'lucide-react';
 
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParallelModelStatus } from '@/enums';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
-import { MarkdownRenderer } from '@/lib/markdown';
 import type { ParallelResponseCardProps } from '@/types';
 import { formatLatency } from '@/utilities';
 
@@ -56,9 +56,10 @@ export function ParallelResponseCard({ response, isFastest, t }: ParallelRespons
         {isFailed && response.errorMessage ? (
           <p className="text-destructive text-sm">{response.errorMessage}</p>
         ) : (
-          <div className="prose prose-sm dark:prose-invert max-w-none">
-            <MarkdownRenderer content={response.content} />
-          </div>
+          <AnswerText
+            content={response.content}
+            markdownClassName="prose prose-sm dark:prose-invert max-w-none"
+          />
         )}
       </CardContent>
     </Card>

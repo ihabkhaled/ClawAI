@@ -2,6 +2,7 @@ import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { type ChatContextBundle } from '../types/chat-context-gateway.types';
 import { Injectable, Logger } from '@nestjs/common';
@@ -568,10 +569,11 @@ Return ONLY the improved response. Do not explain changes.`;
       TokenLedgerContext.VERIFY,
       content,
     );
+    const research = surfaceResearchMetaPart(researchTranscript);
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? content,
+      content: linkableAnswer(final?.content ?? content, research),
       provider: selection.actualProvider,
       model: selection.actualModel,
       routingMode:
@@ -588,7 +590,7 @@ Return ONLY the improved response. Do not explain changes.`;
         modelSelection: selection,
         ...labToolMetaPart(final ?? {}, bundle.context),
         ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
-        ...(researchTranscript === null ? {} : { researchTranscript }),
+        ...research,
       },
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);

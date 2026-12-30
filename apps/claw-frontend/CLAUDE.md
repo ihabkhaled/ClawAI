@@ -2568,3 +2568,9 @@ payment-service also refuses a second purchase (`SUBSCRIPTION_ALREADY_ACTIVE`), 
 `SubscriptionSummaryCard` with no subscription and an assigned plan shows why there is nothing to pay
 (`billing.summary.assignedDescription`) and the plan's limits (`PlanLimits`, from entitlements). Never leave it at the
 name: the card is stretched beside the usage card, so a bare header reads as a broken page.
+
+## One answer body for every chat surface (ADR-349)
+
+Draw a chat answer with `AnswerBody`, other model text with `AnswerText` (`components/chat/answer-body/`). Never
+import `@/lib/markdown` in a chat component. Read what an answer shows from metadata only in
+`utilities/answer-body.utility.ts`. A new result card goes into `answer-renderer-parity.test.ts`.

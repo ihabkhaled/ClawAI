@@ -20,11 +20,9 @@ import {
 
 // Mixed-direction text (2026-11-29): the lab result cards used to render model text in a plain
 // paragraph with no direction, so an Arabic answer with English names read left to right on the
-// English UI. Each card now hands its model text to BidiPlainText (one direction per line).
+// English UI. Each card now draws its answer with the shared renderer (rules/59), one direction per
+// block; short helper lists still use BidiPlainText.
 
-vi.mock('@/lib/markdown', () => ({
-  MarkdownRenderer: ({ content }: { content: string }) => <p>{content}</p>,
-}));
 vi.mock('@/components/chat/attachments/attachment-delivery-chip', () => ({
   AttachmentDeliveryChip: () => null,
 }));
@@ -35,24 +33,17 @@ const onViewInThread = (): void => undefined;
 // An Arabic answer that opens with an English product name, then an English-only line.
 const ARABIC_LINE = 'Claude هو مساعد ذكي يساعدك في الكتابة والبرمجة والتحليل';
 const ENGLISH_LINE = 'This second line is written in English only.';
-const ANSWER = `${ARABIC_LINE}\n${ENGLISH_LINE}`;
+const ANSWER = `${ARABIC_LINE}\n\n${ENGLISH_LINE}`;
 
-/** The line span that holds `text`, and the block that owns the lines. */
-function lineOf(text: string): { line: HTMLElement; block: HTMLElement } {
-  const line = screen.getByText(text, { exact: false });
-  const block = line.parentElement;
-  if (block === null) {
-    throw new Error('the line has no block');
-  }
-  return { line, block };
+/** The block that holds `text`. */
+function lineOf(text: string): HTMLElement {
+  return screen.getByText(text, { exact: false });
 }
 
 function expectArabicThenEnglish(): void {
-  const arabic = lineOf(ARABIC_LINE);
-  expect(arabic.line).toHaveAttribute('dir', 'rtl');
-  expect(arabic.block).toHaveAttribute('dir', 'rtl');
-  // The English line has its own direction even though the block reads right to left.
-  expect(lineOf(ENGLISH_LINE).line).toHaveAttribute('dir', 'ltr');
+  expect(lineOf(ARABIC_LINE)).toHaveAttribute('dir', 'rtl');
+  // The English paragraph has its own direction in an answer that starts right to left.
+  expect(lineOf(ENGLISH_LINE)).toHaveAttribute('dir', 'ltr');
 }
 
 describe('lab result cards read each block in its own direction', () => {
@@ -86,7 +77,7 @@ describe('lab result cards read each block in its own direction', () => {
     for (const line of rtlLines) {
       expect(line).toHaveAttribute('dir', 'rtl');
     }
-    expect(lineOf(ENGLISH_LINE).line).toHaveAttribute('dir', 'ltr');
+    expect(lineOf(ENGLISH_LINE)).toHaveAttribute('dir', 'ltr');
   });
 
   it('Consensus: the final answer, the lists and the rationale', () => {
@@ -141,7 +132,7 @@ describe('lab result cards read each block in its own direction', () => {
     for (const line of screen.getAllByText(ARABIC_LINE, { exact: false })) {
       expect(line).toHaveAttribute('dir', 'rtl');
     }
-    expect(lineOf(ENGLISH_LINE).line).toHaveAttribute('dir', 'ltr');
+    expect(lineOf(ENGLISH_LINE)).toHaveAttribute('dir', 'ltr');
   });
 
   it('Decomposition: the answer, the sub-task title and its result', () => {
@@ -172,7 +163,7 @@ describe('lab result cards read each block in its own direction', () => {
     for (const line of screen.getAllByText(ARABIC_LINE, { exact: false })) {
       expect(line).toHaveAttribute('dir', 'rtl');
     }
-    expect(lineOf(ENGLISH_LINE).line).toHaveAttribute('dir', 'ltr');
+    expect(lineOf(ENGLISH_LINE)).toHaveAttribute('dir', 'ltr');
   });
 
   it('Pipeline: the answer and a stage preview', () => {
@@ -194,7 +185,7 @@ describe('lab result cards read each block in its own direction', () => {
     for (const line of screen.getAllByText(ARABIC_LINE, { exact: false })) {
       expect(line).toHaveAttribute('dir', 'rtl');
     }
-    expect(lineOf(ENGLISH_LINE).line).toHaveAttribute('dir', 'ltr');
+    expect(lineOf(ENGLISH_LINE)).toHaveAttribute('dir', 'ltr');
   });
 
   it('Repair: the repaired answer', () => {
@@ -234,7 +225,7 @@ describe('lab result cards read each block in its own direction', () => {
     for (const line of screen.getAllByText(ARABIC_LINE, { exact: false })) {
       expect(line).toHaveAttribute('dir', 'rtl');
     }
-    expect(lineOf(ENGLISH_LINE).line).toHaveAttribute('dir', 'ltr');
+    expect(lineOf(ENGLISH_LINE)).toHaveAttribute('dir', 'ltr');
   });
 
   it('Verify: the answer and each issue', () => {
@@ -258,7 +249,7 @@ describe('lab result cards read each block in its own direction', () => {
     expect(items[1]).toHaveAttribute('dir', 'ltr');
     const answer = screen
       .getAllByText(ARABIC_LINE, { exact: false })
-      .find((node) => node.tagName === 'SPAN');
+      .find((node) => node.tagName === 'P');
     expect(answer).toHaveAttribute('dir', 'rtl');
   });
 });

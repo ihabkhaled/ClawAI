@@ -183,4 +183,29 @@ describe('the critic and the judge can see the conversation', () => {
     expect(judgeQuestion).toContain('Critic evaluation: unavailable');
     expect(judgeQuestion).not.toContain('Score: 1');
   });
+
+  it('tells the judge no critic was requested instead of a perfect empty review', async () => {
+    const { manager, callProvider } = harness();
+    callProvider.mockResolvedValueOnce(JUDGE_OK);
+
+    await manager.evaluate(
+      response,
+      buildContext(''),
+      {
+        enabled: true,
+        category: undefined,
+        routingMode: 'MANUAL_MODEL',
+        isLocalOnly: false,
+        criticEnabled: false,
+      },
+      payload,
+    );
+
+    const judgeContext = callProvider.mock.calls[0]?.[2] as AssembledContext;
+    const judgeQuestion = judgeContext.threadMessages.at(-1)?.content ?? '';
+    expect(callProvider).toHaveBeenCalledTimes(1);
+    expect(judgeQuestion).toContain('no critic was requested');
+    expect(judgeQuestion).not.toContain('No issues found');
+    expect(judgeQuestion).not.toContain('Score: 1');
+  });
 });

@@ -5,6 +5,7 @@ import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import type { AssembledContext } from '../types/context.types';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 
@@ -283,7 +284,7 @@ export class CostEnsembleManager {
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? content,
+      content: linkableAnswer(final?.content ?? content, metadata),
       provider: selection.actualProvider,
       model: selection.actualModel,
       latencyMs,
@@ -330,7 +331,7 @@ export class CostEnsembleManager {
       candidates,
       selectedIndex,
       modelSelection: resolvedSelection,
-      ...(researchTranscript === null ? {} : { researchTranscript }),
+      ...surfaceResearchMetaPart(researchTranscript),
       routeRoadmap: {
         routingMode: resolvedSelection.modelSelectionMode,
         routerModel: null,

@@ -1,13 +1,17 @@
 'use client';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { RolePackMemberCardProps } from '@/types';
 import { formatStageDuration } from '@/utilities/format-duration.utility';
 
-export function RolePackMemberCard({ member, t }: RolePackMemberCardProps): React.ReactElement {
+export function RolePackMemberCard({
+  member,
+  citations,
+  t,
+}: RolePackMemberCardProps): React.ReactElement {
   const locale = useDisplayLocale();
   return (
     <Card className="border-border">
@@ -23,7 +27,11 @@ export function RolePackMemberCard({ member, t }: RolePackMemberCardProps): Reac
         </div>
       </CardHeader>
       <CardContent className="pb-3">
-        <BidiPlainText content={member.output} className="text-foreground text-sm" />
+        <AnswerText
+          content={member.output}
+          citations={citations}
+          markdownClassName="text-foreground text-sm min-w-0"
+        />
       </CardContent>
     </Card>
   );

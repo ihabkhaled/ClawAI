@@ -2,26 +2,25 @@
 
 import { CheckCircle, Clock, Trophy, XCircle, Zap } from 'lucide-react';
 
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AnswerSegments } from '@/components/chat/answer-segments';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
 import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
-import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
-import { ResearchTranscriptPanel } from '@/components/chat/research-transcript-panel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CompareJudgeState, CompareResultViewMode, ParallelModelStatus } from '@/enums';
 import { useCompareResultCard } from '@/hooks/chat/use-compare-result-card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
-import { MarkdownRenderer } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
 import type { CompareResultCardProps } from '@/types';
 import { formatLatency, getLaneRanking } from '@/utilities';
+import { laneAnswerMetadata } from '@/utilities/answer-body.utility';
 import { readLaneAnswerSegments } from '@/utilities/answer-segments.utility';
 import {
   readImageMaskRefusal,
@@ -30,7 +29,7 @@ import {
 } from '@/utilities/image-mask-refusal.utility';
 import { displayModelName } from '@/utilities/lane-live-text.utility';
 import { readLaneMediaGenerations } from '@/utilities/media-generation.utility';
-import { readLaneVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
+import { citationsOfMessage } from '@/utilities/message-citation.utility';
 
 export function CompareResultCard({
   response,
@@ -60,7 +59,8 @@ export function CompareResultCard({
   const hasJudgeDetails =
     response.judgeReview?.judgeDialogAvailable === true && judgeMessage !== undefined;
   const isMarkdown = viewMode === CompareResultViewMode.MARKDOWN;
-  const vendorTranscript = readLaneVendorToolTranscript(response);
+  const answerMetadata = laneAnswerMetadata(response);
+  const citations = citationsOfMessage(answerMetadata);
 
   return (
     <Card
@@ -162,24 +162,17 @@ export function CompareResultCard({
             afterResult={readRefusalAfterResult(laneMetadata)}
           />
         )}
-        {hasContent ? (
-          <div className="max-h-96 overflow-y-auto">
-            {isMarkdown ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                <MarkdownRenderer content={response.content} />
-              </div>
-            ) : (
-              <BidiPlainText content={response.content} className="font-mono text-sm" />
-            )}
-          </div>
-        ) : null}
-        {/* Media this lane's model made with a media tool: image, video cards under its text. */}
-        {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
+        {/* The lane's answer, the same body normal chat draws (rules/59): files, text with citation
+            links, media cards, then the sources it used. */}
+        <AnswerBody
+          content={hasContent ? response.content : ''}
+          metadata={answerMetadata}
+          isRaw={!isMarkdown}
+          textClassName="max-h-96 overflow-y-auto"
+          markdownClassName="prose prose-sm dark:prose-invert max-w-none"
+          rawClassName="font-mono text-sm"
+        />
         <EffortNoticeLine metadata={laneMetadata} />
-        {/* Pages this lane's provider cited with its own search or fetch tool: the same badge as normal chat. */}
-        {vendorTranscript === null ? null : (
-          <ResearchTranscriptPanel transcript={vendorTranscript} />
-        )}
         {hasJudgeDetails && judgeMessage ? (
           <div className="border-border/60 mt-4 border-t pt-3">
             <JudgeRefereeDetails message={judgeMessage} />
@@ -216,14 +209,14 @@ export function CompareResultCard({
               </span>
             </DialogTitle>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {isMarkdown ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                <MarkdownRenderer content={response.content} />
-              </div>
-            ) : (
-              <BidiPlainText content={response.content} className="font-mono text-sm" />
-            )}
+          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            <AnswerText
+              content={response.content}
+              citations={citations}
+              isRaw={!isMarkdown}
+              markdownClassName="prose prose-sm dark:prose-invert max-w-none"
+              rawClassName="font-mono text-sm"
+            />
           </div>
         </DialogContent>
       </Dialog>

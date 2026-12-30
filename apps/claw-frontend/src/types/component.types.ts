@@ -95,20 +95,21 @@ import type {
   AgentRunTotals,
   ChatMessage,
   ChatThread,
+  ComposerQuote,
+  ContextSaveRecord,
   FallbackAttemptInfo,
   JudgeModelOption,
+  MessageCitation,
+  MessageQuote,
   MessageRenderItem,
+  QuotableSelection,
+  RegenerateMessageRequest,
   StreamLiveState,
   StreamMetrics,
   StreamStageTimings,
   StreamUsage,
-  UseEditableTitleReturn,
   ThreadLineageLink,
-  ComposerQuote,
-  ContextSaveRecord,
-  MessageQuote,
-  QuotableSelection,
-  RegenerateMessageRequest,
+  UseEditableTitleReturn,
   VisibleProgressStage,
 } from './chat.types';
 import type { CompareJudgeLaneResult } from './compare-judge.types';
@@ -2203,6 +2204,8 @@ export type ConsensusSynthesisFinalAnswer = {
 };
 
 export type ConsensusSynthesisCardProps = {
+  /** The stored synthesis message metadata: media, files and sources are read from it. */
+  metadata?: unknown;
   synthesis: ConsensusSynthesisFinalAnswer;
   onViewInThread: () => void;
   t: TranslateFunction;
@@ -2450,6 +2453,8 @@ export type DecompositionResultCardProps = {
 };
 
 export type SubTaskResultCardProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   subTask: SubTaskResult;
   index: number;
   t: TranslateFunction;
@@ -2464,6 +2469,8 @@ export type BestOfNResultCardProps = {
 };
 
 export type CandidateCardProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   candidate: CandidateResult;
   t: TranslateFunction;
 };
@@ -2513,6 +2520,8 @@ export type PipelineResultCardProps = {
 };
 
 export type PipelineStageItemProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   stage: PipelineStageResult;
   stageNumber: number;
   t: TranslateFunction;
@@ -2540,6 +2549,8 @@ export type RolePackResultCardProps = {
 };
 
 export type RolePackMemberCardProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   member: RoleMemberResult;
   t: TranslateFunction;
 };

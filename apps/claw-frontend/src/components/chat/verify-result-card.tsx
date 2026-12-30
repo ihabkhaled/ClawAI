@@ -2,7 +2,7 @@
 
 import { CheckCircle2, ExternalLink, ShieldCheck } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,9 +48,10 @@ export function VerifyResultCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <BidiPlainText
+        <AnswerBody
           content={result.content}
-          className="bg-muted text-foreground rounded-md p-3 text-sm"
+          metadata={result.metadata}
+          textClassName="bg-muted text-foreground min-w-0 rounded-md p-3 text-sm"
         />
         <EffortNoticeLine metadata={result.metadata} />
 

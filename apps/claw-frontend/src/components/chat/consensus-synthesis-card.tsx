@@ -2,6 +2,7 @@
 
 import { ArrowRight, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import type { ConsensusSynthesisCardProps } from '@/types/component.types';
 
 export function ConsensusSynthesisCard({
   synthesis,
+  metadata,
   onViewInThread,
   t,
 }: ConsensusSynthesisCardProps) {
@@ -55,7 +57,11 @@ export function ConsensusSynthesisCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <BidiPlainText content={synthesis.finalAnswer} className="text-sm leading-relaxed" />
+        <AnswerBody
+          content={synthesis.finalAnswer}
+          metadata={metadata}
+          textClassName="min-w-0 text-sm leading-relaxed"
+        />
 
         {synthesis.agreements.length > 0 ? (
           <div className="space-y-1.5">

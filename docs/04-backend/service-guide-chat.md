@@ -181,7 +181,9 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 7. **Quality check** -- `QualityCheckManager` scores the response (length, repetition, error patterns, echo)
 8. **Auto re-routing** -- if quality score < 0.4, re-routes to next candidate (max 2 re-route attempts)
 9. **Fallback chain** -- if primary fails or is weak, tries next candidate in chain
-10. **Store ASSISTANT message** -- with token counts, latency, provider metadata, re-routing metadata if applicable, `metadata.citations` (`[{index,title,url,snippet}]`, ≤50, the prompt's own numbering; none when SEARCH_FIRST applied — ADR-133), and on a save turn `metadata.contextSave` (the saved card — ADR-134; the model's note is in the system prompt and repeated after the final user turn via `saveTurnNote`)
+10. **Store ASSISTANT message** -- with token counts, latency, provider metadata, re-routing metadata if applicable, `metadata.citations` (`[{index,title,url,snippet}]`, ≤200, the prompt's own numbering; none when SEARCH_FIRST applied — ADR-133), and on a save turn `metadata.contextSave` (the saved card — ADR-134; the model's note is in the system prompt and repeated after the final user turn via `saveTurnNote`)
+    Compare and the lab surfaces store the same `citations` beside `researchTranscript` through
+    `surfaceResearchMetaPart`, and rewrite `【n】` with `linkableAnswer` ([ADR-348](../13-adr/adr-348-every-surface-stores-its-numbered-sources.md)).
 11. **SSE emission** -- `emitCompletion()` pushes to connected clients
 12. **Publish `message.completed`** -- memory service extracts facts (unless the chat has memory off, or it was a save turn: no `userContent` then); audit logs usage
 
@@ -509,6 +511,12 @@ The DTO refinement (`apps/claw-chat-service/.../parallel-message.dto.ts`)
 enforces `criticEnabled ⇒ criticModel != ''` AND
 `criticEnabled ⇒ judgeEnabled` before the request reaches the manager, so the
 gate above only has to make a positive selection.
+
+### A run without a critic (2026-12-30)
+
+The stored placeholder for a critic nobody asked for has score 1 and no feedback. It is never shown to the judge as a
+review: the judge's question carries `JUDGE_NO_CRITIC_NOTE` instead (no critic was requested, never mention one).
+Before this, a judge wrote "the critic gave a score of 1 with no issues found" beside "Critic was not requested".
 
 ### Plan and price check on picked reviewers (2026-11-29)
 

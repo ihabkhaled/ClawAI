@@ -5,6 +5,7 @@ import {
   readStoredContentRefusal,
   readStoredMediaGenerations,
 } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { raiseTaint, usedOutsideText } from '../utilities/plugin-taint.utility';
 import type { AssembledContext } from '../types/context.types';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
@@ -257,10 +258,11 @@ export class AnswerRepairManager {
     const runContext = source.outsideText && context !== undefined ? raiseTaint(context) : context;
     const provider = selection.actualProvider;
     const model = selection.actualModel;
+    const research = surfaceResearchMetaPart(transcript);
     await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: repairedContent,
+      content: linkableAnswer(repairedContent, research),
       provider,
       model,
       latencyMs,
@@ -273,7 +275,7 @@ export class AnswerRepairManager {
         modelSelection: selection,
         ...labToolMetaPart({ mediaGenerations: source.media, ...source.refusal }, runContext),
         ...attachmentMemoryMetaPart(memory),
-        ...(transcript === null ? {} : { researchTranscript: transcript }),
+        ...research,
       },
     });
   }

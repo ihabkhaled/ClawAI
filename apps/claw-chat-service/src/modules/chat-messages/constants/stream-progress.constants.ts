@@ -27,6 +27,10 @@ export const FINALIZING_CEILING_PERCENT = 99;
 export const COMPLETE_PERCENT = 100;
 export const TOKEN_RAMP_SCALE = 300;
 
+// invariant(math): a shorter window than this measures how the provider batched its
+// chunks, not how fast the model writes (one burst read as 52000 tok/s), so no rate is shown.
+export const MIN_THROUGHPUT_WINDOW_MS = 500;
+
 // Minimum gap between METRICS events pushed to the client, to avoid UI jank.
 export const METRICS_THROTTLE_MS = 80;
 

@@ -47,6 +47,12 @@ context, same uploads, same tools, same buttons, same billing chokepoint. The ow
 8. **Unavailable Judge output is not approval.** Provider failures, malformed
    responses and ambiguous verdicts remain `UNAVAILABLE`; the UI must not show a
    green verified state when no review completed ([ADR-191](../docs/13-adr/adr-191-unavailable-judge-results-are-never-verified.md)).
+9. **One answer body.** The web draws a chat answer through `AnswerBody`, and model text through `AnswerText`
+   (`components/chat/answer-body/`). A surface never imports the markdown renderer or draws answer text in a plain
+   element. A new result card is added to `answer-renderer-parity.test.ts`
+   ([ADR-349](../docs/13-adr/adr-349-one-answer-body-for-every-chat-surface.md)). A surface stores its web sources
+   with `surfaceResearchMetaPart`, never `researchTranscript` alone, or its `[n]` marks link nowhere
+   ([ADR-348](../docs/13-adr/adr-348-every-surface-stores-its-numbered-sources.md)).
 
 ## What it costs when ignored
 

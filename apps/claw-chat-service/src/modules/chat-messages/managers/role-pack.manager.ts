@@ -5,6 +5,7 @@ import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import type { AssembledContext } from '../types/context.types';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { randomUUID } from 'node:crypto';
@@ -247,10 +248,11 @@ export class RolePackManager {
     memory?: readonly AttachmentMemoryPart[],
     context?: AssembledContext,
   ): Promise<void> {
+    const research = surfaceResearchMetaPart(transcript);
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? content,
+      content: linkableAnswer(final?.content ?? content, research),
       provider: selection.actualProvider,
       model: selection.actualModel,
       latencyMs,
@@ -262,11 +264,14 @@ export class RolePackManager {
       metadata: {
         rolePack: true,
         pack,
-        members: results,
+        members: results.map((part) => ({
+          ...part,
+          output: linkableAnswer(part.output, research),
+        })),
         ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
         modelSelection: selection,
-        ...(transcript === null ? {} : { researchTranscript: transcript }),
+        ...research,
       },
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);

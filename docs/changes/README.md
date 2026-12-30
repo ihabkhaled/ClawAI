@@ -7,6 +7,8 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-30 | [A new model's plan access follows its price](2026-12-30-model-access-follows-the-price.md)                                                                                 |
+| 2026-12-30 | [One answer body on every chat surface](2026-12-30-one-answer-body-on-every-chat-surface.md)                                                                                |
+| 2026-12-30 | [Compare and Judge: four more things seen while filming](2026-12-30-compare-film-observations.md)                                                                           |
 | 2026-12-30 | [Confidential settings, price rule keys and contracts (30 December 2026)](2026-12-30-confidential-settings-and-price-keys.md)                                               |
 | undated    | [threads-public-reader-and-community-ui](threads-public-reader-and-community-ui.md)                                                                                         |
 | 2026-12-30 | [Pricing surfaces say the product is still being tuned](2026-12-30-testing-phase-notice.md)                                                                                 |
@@ -23,6 +25,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | 2026-12-30 | [An image leaves alone the Deep research jobs it cannot price](2026-12-30-deep-research-old-image-guards.md)                                                                |
 | 2026-12-30 | [Storage for paused and policy-priced Deep research](2026-12-30-storage-for-paused-deep-research.md)                                                                        |
 | 2026-12-30 | [Deep research: a second price policy, built and not in use](2026-12-30-deep-research-second-price-policy.md)                                                               |
+| 2026-12-30 | [Source number links in Compare and the lab cards](2026-12-30-source-number-links-in-compare-and-labs.md)                                                                   |
 | 2026-12-29 | [A request helper for coding runs, and speed modes that are real](2026-12-29-request-helper-and-speed-modes.md)                                                             |
 | 2026-12-28 | [Change - Watchdog attack badges say whether the attack worked](2026-12-28-watchdog-attack-result.md)                                                                       |
 | 2026-12-24 | [Media margin, late settle, priced sizes (2026-12-24)](2026-12-24-media-margin-and-late-settle.md)                                                                          |

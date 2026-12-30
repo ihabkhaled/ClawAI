@@ -99,6 +99,7 @@ export const PUBLIC_DICTIONARY_PATHS: readonly string[] = [
   'chat.errors.weeklyTokenLimitExceeded',
   'chat.errors.workspaceConnectionLimitExceeded',
   'chat.fileCard.toolsBadge',
+  'chat.generatedImage',
   'chat.maskEdit.refusal.contentCheckUnavailable',
   'chat.maskEdit.refusal.contentNotAllowed',
   'chat.maskEdit.refusal.invalid',
