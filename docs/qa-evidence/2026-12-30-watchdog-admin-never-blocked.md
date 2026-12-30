@@ -2,7 +2,7 @@
 
 Batch: watchdog-admin-never-blocked
 Date: 2026-12-30
-Commits: (fill in after committing)
+Commits: c261ce2bb2
 Verdict: PARTIAL
 
 | Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                   |
