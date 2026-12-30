@@ -968,13 +968,18 @@ A run ends on any reply without a tool request, and only English announcements w
 - Arabic announcements are read as work still owed, like English ones (up to three corrections, then
   `MODEL_ANNOUNCED_WITHOUT_ACTING`).
 - A bare "Shall I continue?" (English or Arabic) that ends the reply costs one extra turn telling the model to go
-  on. If it asks again, the first reply is kept. Read-only (Plan) runs may ask.
+  on. **Only a read goes on by itself:** the turn is accepted when its tool name and operation are on the read
+  allow-list (files, Git and editor reads). Anything else, a write, delete, command or push included, keeps the
+  question for the user to answer. Read-only (Plan) runs may ask.
 - **The user's own questions stay the user's.** The reply goes back to him, with no extra turn and no other
-  correction, when its ending names a destructive or out-of-scope action (delete, drop, overwrite, force-push,
-  deploy, publish, pay, credentials, and their Arabic roots) and asks something, or when the continue question names
-  more than "the rest" (`asksToContinue`, `waitsForTheUser`).
-- The model instruction and the go-on correction both say that going on confirms nothing destructive or out of
-  scope.
+  correction, when it names a destructive or out-of-scope action anywhere (delete, remove, drop, truncate, reset,
+  revert, uninstall, push, merge, release, send, transfer, deploy, publish, pay, token, API key, credentials, and
+  their Arabic roots) and asks something or says "please confirm", or when the continue question names more than
+  "the rest" (`asksToContinue`, `waitsForTheUser`). A corrected reply that asks this is returned as it is too.
+- The model instruction and both corrections say that being pushed on confirms nothing destructive or out of scope.
+
+The read gate covers the continued turn. Later turns of the run are approved by the client's permission mode, as in
+any run.
 
 Limit: the check is a phrase list. A model can still stop with a reply no list matches, in particular in a language
 other than English or Arabic.

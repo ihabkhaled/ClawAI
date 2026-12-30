@@ -1260,9 +1260,14 @@ run that had written its file was failed with "nothing ran". Every new pattern n
 **Arabic, and "shall I continue?" (2026-12-30).** The announcement patterns are English, so an Arabic run that
 said "I will go on" was stored as completed. `RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS` judges the last two sentences
 (diacritics removed, `(?<![\p{L}])` instead of `\b`). A reply ending in a BARE "shall I continue?" (`asksToContinue`)
-gets ONE extra turn (`tellToGoOn`); if the model asks again, or the call fails, the first reply is kept: a question
-never fails a run. `waitsForTheUser` returns the reply untouched, before any other correction, when its ending names a
-destructive or out-of-scope action (`RUNTIME_V2_RISKY_ACTION_PATTERN`) and asks, or asks more than the bare question.
+gets ONE extra turn (`tellToGoOn`). **It fails closed:** that turn is accepted only when its call is on the read
+allow-list (`isAutoContinueRead`, `RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS`: tool name plus operation, never a
+word in the prose); any other call, a repeated question or a failed turn keeps the first reply, with no further
+correction, so the user answers it. The gate covers the continued turn; later turns are governed by the client's
+permission mode like any run. `waitsForTheUser` returns the reply untouched when its ending asks to go on, or when
+the WHOLE reply names a destructive or out-of-scope action (`RUNTIME_V2_RISKY_ACTION_PATTERNS`) and it asks (a
+question or "please confirm"). `nudgeIntoActing` applies the same check to a corrected reply before judging it as
+narration, and both correction instructions say that being pushed confirms nothing destructive.
 The bare questions are whole phrases (`RUNTIME_V2_BARE_CONTINUE_QUESTIONS`), never a
 pattern that takes a free object. A read-only (Plan) run may ask. Spec: `utilities/__tests__/runtime-v2-stop-early.spec.ts`. Other
 languages are not covered by any pattern; the model instruction is their only guard.

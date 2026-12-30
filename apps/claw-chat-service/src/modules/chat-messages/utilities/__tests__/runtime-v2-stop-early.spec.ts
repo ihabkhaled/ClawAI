@@ -97,7 +97,7 @@ describe('a run that stops with the work unfinished', () => {
   it.each([
     'I fixed the Enter key. Shall I continue with the other items?',
     'Done with the first fix. Do you want me to proceed?',
-    'أصلحت زر الإرسال. هل تريد أن أكمل باقي النقاط؟',
+    'أصلحت زر الحفظ. هل تريد أن أكمل باقي النقاط؟',
     'دي خطة التنفيذ. تحب أبدأ؟',
   ])('asks the model to go on instead of asking the user: %s', async (content) => {
     const callProvider = vi.fn().mockResolvedValueOnce({ content: toolJson });
@@ -119,6 +119,11 @@ describe('a run that stops with the work unfinished', () => {
 
   it.each([
     'I will delete the old database next. Shall I continue?',
+    'I will remove the old uploads folder. Shall I continue?',
+    'Next I run rm on the build output. Shall I continue?',
+    'Then I push and merge the branch. Shall I continue?',
+    'I would send the API key to the server. Shall I continue?',
+    'الخطوة التالية إزالة الملفات القديمة. هل أكمل؟',
     'Plan:\n1. Drop the sessions table.\n2. Rebuild it.\n3. Update the docs.\nShall I proceed?',
     'The branch has diverged, so I would force-push it. Should I go ahead?',
     'Next is the production deploy. Shall I continue?',
@@ -149,6 +154,32 @@ describe('a run that stops with the work unfinished', () => {
     const callProvider = vi.fn().mockResolvedValueOnce({ content: toolJson });
 
     await expect(judge(callProvider, content)).resolves.toMatchObject({ output: { kind: 'tool' } });
+  });
+
+  // Fail closed: the words may miss a risk, so only a listed read goes on without the user.
+  it.each([
+    ['workspace.files', 'delete'],
+    ['workspace.files', 'create'],
+    ['workspace.git', 'push'],
+    ['workspace.shell', 'execute'],
+  ])('keeps the question when the next call is %s %s', async (toolName, operation) => {
+    const content = 'One fix is in. Shall I continue?';
+    const call = JSON.stringify({ ...JSON.parse(toolJson), toolName, operation });
+    const callProvider = vi.fn().mockResolvedValue({ content: call });
+
+    await expect(judge(callProvider, content)).resolves.toMatchObject({
+      output: { kind: 'final', content },
+    });
+  });
+
+  it('keeps the question even when the reply also announces more work', async () => {
+    const content = 'Next I will update the parser. Shall I continue?';
+    const callProvider = vi.fn().mockResolvedValue({ content: 'Should I continue?' });
+
+    await expect(judge(callProvider, content)).resolves.toMatchObject({
+      output: { kind: 'final', content },
+    });
+    expect(callProvider).toHaveBeenCalledTimes(1);
   });
 
   it('says that going on confirms nothing destructive, in the instruction and in the correction', async () => {

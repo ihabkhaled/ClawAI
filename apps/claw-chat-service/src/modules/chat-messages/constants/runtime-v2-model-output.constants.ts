@@ -559,19 +559,76 @@ export const RUNTIME_V2_BARE_CONTINUE_REQUESTS: ReadonlySet<string> = new Set(
   phrasesOf(TELLING_OPENINGS, CONTINUE_VERBS, CONTINUE_TAILS),
 );
 
-// An ending that names one of these goes back to the user, never answered for them. Arabic is matched on the
-// root, because the verb carries its prefixes ("هحذف", "ننشر").
-export const RUNTIME_V2_RISKY_ACTION_PATTERN =
-  /\b(?:delet(?:e|es|ed|ing|ion)|drop(?:s|ped|ping)?|overwrit(?:e|es|ing|ten)|overwrote|wip(?:e|es|ed|ing)|force[- ]?push(?:es|ed|ing)?|deploy(?:s|ed|ing|ment)?|publish(?:es|ed|ing)?|pay(?:s|ing|ment)?|paid|purchas(?:e|es|ed|ing)|credentials?|passwords?|secrets?)\b|حذف|مسح|[أا]سقاط|[أا]سقط|استبدال|فوق الملف|نشر|دفع|بيانات (?:الدخول|الاعتماد)|كلمة (?:السر|المرور)/iu;
+// A reply that names one of these anywhere goes back to the user, never answered for them. Arabic is matched on
+// the root, because the verb carries its prefixes ("هحذف", "ننشر"). A wrong hit only leaves the question standing.
+export const RUNTIME_V2_RISKY_ACTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:delet(?:e|es|ed|ing|ion)|remov(?:e|es|ed|ing|al))\b/iu,
+  /\b(?:rm|drop(?:s|ped|ping)?)\b/iu,
+  /\b(?:truncat(?:e|es|ed|ing|ion))\b/iu,
+  /\b(?:purg(?:e|es|ed|ing)|eras(?:e|es|ed|ing|ure))\b/iu,
+  /\b(?:destroy(?:s|ed|ing)?|destructive)\b/iu,
+  /\b(?:reset(?:s|ting)?)\b/iu,
+  /\b(?:clean(?:s|ed|ing|up|-up)?|revert(?:s|ed|ing)?)\b/iu,
+  /\b(?:uninstall(?:s|ed|ing)?|push(?:es|ed|ing)?)\b/iu,
+  /\b(?:merg(?:e|es|ed|ing))\b/iu,
+  /\b(?:releas(?:e|es|ed|ing)|send(?:s|ing)?)\b/iu,
+  /\b(?:sent|transfer(?:s|red|ring)?)\b/iu,
+  /\b(?:tokens?|api[-_ ]?keys?)\b/iu,
+  /\b(?:overwrit(?:e|es|ing|ten)|overwrote)\b/iu,
+  /\b(?:wip(?:e|es|ed|ing)|force[- ]?push(?:es|ed|ing)?)\b/iu,
+  /\b(?:deploy(?:s|ed|ing|ment)?)\b/iu,
+  /\b(?:publish(?:es|ed|ing)?|pay(?:s|ing|ment)?)\b/iu,
+  /\b(?:paid|purchas(?:e|es|ed|ing))\b/iu,
+  /\b(?:credentials?|passwords?)\b/iu,
+  /\b(?:secrets?)\b/iu,
+  /حذف|مسح|محو|[أا]محو|[إا]زال|[أا]زيل|زيل|تفريغ|فرغ|تطهير/u,
+  /تدمير|دمر|[إا]تلاف|[إا]عادة (?:تعيين|ضبط)|تنظيف|نظف|تراجع|[إا]لغاء (?:التثبيت|تثبيت)|رفع|دمج/u,
+  /[إا]صدار|[إا]رسال|رسل|تحويل|توكن|رمز (?:الوصول|المرور)|مفتاح|[أا]سقاط|[أا]سقط|استبدال/u,
+  /فوق الملف|نشر|دفع|بيانات (?:الدخول|الاعتماد)|كلمة (?:السر|المرور)/u,
+];
 
-/** invariant(wire): how much of the reply's end is read for a risky action; a plan lists its steps before it asks. */
-export const RUNTIME_V2_RISKY_ACTION_TAIL_CHARACTERS = 1_000;
+/** A request to confirm that is not phrased as a question. */
+export const RUNTIME_V2_CONFIRM_REQUEST_PATTERN =
+  /\bplease confirm\b|\bconfirm (?:that|before|if|whether)\b|(?:يرجى|من فضلك) (?:ال)?تأكيد/iu;
+
+/**
+ * invariant(security): the only calls the reply to "shall I continue?" may make without the user. Anything not listed
+ * may change or destroy, so the question stays for the user to answer.
+ */
+export const RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS: ReadonlyMap<
+  string,
+  ReadonlySet<string>
+> = new Map([
+  ['workspace.files', new Set(['stat', 'list', 'glob', 'search', 'read', 'binary-metadata'])],
+  [
+    'workspace.git',
+    new Set([
+      'status',
+      'diff',
+      'log',
+      'blame',
+      'branches',
+      'tags',
+      'remotes',
+      'worktrees',
+      'conflicts',
+      'submodules',
+      'topology',
+      'pr-readiness',
+    ]),
+  ],
+  ['workspace.editor', new Set(['open-editors', 'selection', 'problems', 'terminal', 'debugger'])],
+]);
+
+// Shared by both corrections: being pushed to act is never the user's confirmation.
+const DESTRUCTIVE_CONFIRMATION_SENTENCE =
+  'This confirms nothing destructive or out of scope: deleting or overwriting work, dropping data, force-pushing, deploying, publishing, paying or using credentials still needs the user to confirm it, unless the request itself names that action. If the next step is one of those, ask instead.';
 
 // Sent once when the model asked permission to continue.
 export const RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION = [
   'Your previous response asked whether to continue. The user has not asked you to stop: continue now.',
   'Request ONE tool for the next unfinished step, as a Runtime Protocol 2.0 tool JSON object and no prose.',
-  'This confirms nothing destructive or out of scope: deleting or overwriting work, dropping data, force-pushing, deploying, publishing, paying or using credentials still needs the user to confirm it, unless the request itself names that action. If the next step is one of those, ask instead.',
+  DESTRUCTIVE_CONFIRMATION_SENTENCE,
   'Answer in prose only when every part of the request is done, or when you are blocked on something only the user can give, and then say exactly what.',
 ].join(' ');
 
@@ -625,6 +682,7 @@ export const RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION = [
   'Return exactly one Runtime Protocol 2.0 tool JSON object for the next step you described, and no prose.',
   'If you said you need something before you can act — a file’s contents, its hash, a directory listing — then fetching that IS the tool call to make now. Request it; do not describe needing it.',
   'Optional arguments may be left out. A value you do not have, such as contentHash, is never a reason to withhold the request.',
+  DESTRUCTIVE_CONFIRMATION_SENTENCE,
   'Answer in prose only when the work is actually finished and you are reporting the result.',
 ].join(' ');
 

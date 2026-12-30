@@ -2,12 +2,14 @@ import {
   RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS,
   RUNTIME_V2_ARABIC_OFFER_PATTERN,
   RUNTIME_V2_ASK_PATTERN,
+  RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS,
   RUNTIME_V2_BARE_CONTINUE_QUESTIONS,
   RUNTIME_V2_BARE_CONTINUE_REQUESTS,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
   RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN,
   RUNTIME_V2_CODE_SPAN_PATTERN,
+  RUNTIME_V2_CONFIRM_REQUEST_PATTERN,
   RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CONTINUE_QUESTION_PATTERNS,
   RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE,
@@ -22,8 +24,7 @@ import {
   RUNTIME_V2_REPAIR_INSTRUCTION,
   RUNTIME_V2_REPORT_LEAD_IN_PATTERNS,
   RUNTIME_V2_REPORT_OPENING_PATTERN,
-  RUNTIME_V2_RISKY_ACTION_PATTERN,
-  RUNTIME_V2_RISKY_ACTION_TAIL_CHARACTERS,
+  RUNTIME_V2_RISKY_ACTION_PATTERNS,
   RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS,
   RUNTIME_V2_TOOL_CALL_TAG_PATTERN,
   RUNTIME_V2_TOOL_OBJECT_SCAN_LIMIT,
@@ -135,13 +136,26 @@ export function waitsForTheUser(content: string): boolean {
   const ending = withoutDiacritics(sentencesOf(content).slice(-2).join(' '));
   const asksToGoOn = RUNTIME_V2_CONTINUE_QUESTION_PATTERNS.some((pattern) => pattern.test(ending));
   return namesRiskyAction(content)
-    ? asksToGoOn || /[?؟]\s*$/u.test(content)
+    ? asksToGoOn || /[?؟]\s*$/u.test(content) || RUNTIME_V2_CONFIRM_REQUEST_PATTERN.test(content)
     : asksToGoOn && !asksToContinue(content);
 }
 
 function namesRiskyAction(content: string): boolean {
-  const tail = content.slice(-RUNTIME_V2_RISKY_ACTION_TAIL_CHARACTERS);
-  return RUNTIME_V2_RISKY_ACTION_PATTERN.test(withoutDiacritics(tail));
+  const text = withoutDiacritics(content);
+  return RUNTIME_V2_RISKY_ACTION_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+/** The call only reads: the one kind the reply to "shall I continue?" may make without the user. */
+export function isAutoContinueRead(request: {
+  readonly toolName: string;
+  readonly operation: string;
+  readonly arguments: Record<string, unknown>;
+}): boolean {
+  return (
+    !('transaction' in request.arguments) &&
+    (RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS.get(request.toolName)?.has(request.operation) ??
+      false)
+  );
 }
 
 /** Whether the reply opens by reporting work as finished: "I created `src/a.ts`." */

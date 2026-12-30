@@ -70,6 +70,7 @@ import {
 import {
   asksToContinue,
   buildRuntimeV2ModelInstruction,
+  isAutoContinueRead,
   isCapabilityDenial,
   isHollowCompletion,
   isUnfulfilledIntent,
@@ -841,8 +842,9 @@ export class RuntimeV2LoopManager {
     }
     // A read-only (Plan) run is right to ask before it goes further: it cannot do the work itself.
     if (runtimeContext.runReadOnly !== true && asksToContinue(turn.output.content)) {
-      const gone = await this.tellToGoOn(binding, runtimeContext, routingMode);
-      if (gone !== null) return gone;
+      // Fail closed: without a read-only next step the question itself is the answer, and no later correction
+      // may push the model into the change it asked about.
+      return (await this.tellToGoOn(binding, runtimeContext, routingMode)) ?? turn;
     }
     // A question only the user may answer ends the run: no correction below may push the model past it.
     if (waitsForTheUser(turn.output.content)) return turn;
@@ -884,7 +886,7 @@ export class RuntimeV2LoopManager {
         routingMode,
         RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
       );
-      return next.output.kind === 'tool' ? next : null;
+      return next.output.kind === 'tool' && isAutoContinueRead(next.output) ? next : null;
     } catch (error: unknown) {
       if (error instanceof RuntimeRunStoppedException || isRuntimeV2AccessRefusal(error)) {
         throw error;
@@ -941,7 +943,12 @@ export class RuntimeV2LoopManager {
         );
         continue;
       }
-      if (corrected.output.kind !== 'final' || !stillUnfulfilled(corrected.output.content)) {
+      // A corrected reply that asks the user to confirm is returned as it is, before it is judged as narration.
+      if (
+        corrected.output.kind !== 'final' ||
+        waitsForTheUser(corrected.output.content) ||
+        !stillUnfulfilled(corrected.output.content)
+      ) {
         return corrected;
       }
       announcement = corrected.output.content;
