@@ -3243,3 +3243,9 @@ video planner never gets the line. The server does not parse chart blocks: they 
 
 The report writer prompt now asks who said what and when, and how sure it is (ADR-356). It has no switch: it applies to
 every new report.
+
+## Update 2026-12-31 - second review of a Deep research report (dark)
+
+When the job bought it and the report is whole, `DeepResearchSecondReviewManager` asks one model other than the writer
+to check the sections against the sources they cite, granted on the option's price line. The answer is placed before the
+sources. No other writer model, no money or no usable answer: the report goes out without it. A rewrite does not include it.

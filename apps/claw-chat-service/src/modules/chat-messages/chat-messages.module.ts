@@ -170,6 +170,7 @@ import { DeepResearchPreflightManager } from './managers/deep-research-preflight
 import { ModelSpeedManager } from './managers/model-speed.manager';
 import { DeepResearchReportFundingManager } from './managers/deep-research-report-funding.manager';
 import { DeepResearchReportWriterManager } from './managers/deep-research-report-writer.manager';
+import { DeepResearchSecondReviewManager } from './managers/deep-research-second-review.manager';
 import { DeepResearchStartManager } from './managers/deep-research-start.manager';
 import { DeepResearchSurfacePreflightManager } from './managers/deep-research-surface-preflight.manager';
 import { DeepResearchSurfaceRunManager } from './managers/deep-research-surface-run.manager';
@@ -226,6 +227,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     DeepResearchPreflightManager,
     ModelSpeedManager,
     DeepResearchReportWriterManager,
+    DeepResearchSecondReviewManager,
     DeepResearchStartManager,
     DeepResearchSurfaceStartManager,
     DeepResearchSurfacePreflightManager,

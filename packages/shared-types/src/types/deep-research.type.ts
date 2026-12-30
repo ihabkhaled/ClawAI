@@ -204,6 +204,8 @@ export type DeepResearchEvidence = {
   reportMarkdown?: string;
   /** The job's price rule; absent for a job that follows the old rule. */
   pricePolicyVersion?: number;
+  /** The job bought a second review: another model checks the finished report, on the option's own line. */
+  secondReview?: boolean;
 };
 
 /** chat-service to research-service, once per job. */
@@ -253,6 +255,8 @@ export type DeepResearchReportCallRequest = DeepResearchReportModel & {
   maxOutputTokens: number;
   /** The least output worth paying for: with room for less the call is refused, never cut further. */
   minOutputTokens: number;
+  /** Set for the second review, which that option pays for instead of the report's money. */
+  lineKey?: DeepResearchPriceLineKey.SECOND_REVIEW;
 };
 
 /** Pays for one call of one job, once, for a short time. */

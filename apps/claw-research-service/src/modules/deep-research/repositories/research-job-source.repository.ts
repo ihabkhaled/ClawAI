@@ -62,6 +62,25 @@ export class ResearchJobSourceRepository {
     };
   }
 
+  /** Video links the job found and could not read as a page, best first. */
+  async unreadVideos(jobId: string, hosts: readonly string[], limit: number): Promise<string[]> {
+    const rows = await this.prisma.researchJobSource.findMany({
+      where: { jobId, fetched: false, host: { in: [...hosts] } },
+      select: { url: true },
+      orderBy: [{ score: 'desc' }, { canonicalKey: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => row.url);
+  }
+
+  async idOfUrl(jobId: string, url: string): Promise<string | null> {
+    const row = await this.prisma.researchJobSource.findFirst({
+      where: { jobId, url },
+      select: { id: true },
+    });
+    return row?.id ?? null;
+  }
+
   /** The candidates of the result bundle: read pages first, then the best hits. */
   async forBundle(jobId: string): Promise<ResearchJobSource[]> {
     return this.prisma.researchJobSource.findMany({

@@ -37,6 +37,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 
 2026-12-31: `shared-types` Deep research quote and admission result gained the report retention days (ADR-347).
 
+2026-12-31: the Deep research job view and pricing types gained the top-up range and the video and second-review fields.
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

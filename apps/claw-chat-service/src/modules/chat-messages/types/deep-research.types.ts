@@ -17,7 +17,8 @@ import type { DeepResearchStartKind } from '../enums/deep-research-start-kind.en
 import type { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import type { DeepResearchSurfacePlan } from './deep-research-surface.types';
 
-/** What chat asks research-service to start (CONTRACTS.md section 4, internal route). */
+/** What chat asks research-service to start (CONTRACTS.md section 4, internal route). */ import type { DeepResearchSecondReview } from './deep-research-review.types';
+
 export type DeepResearchStartBody = {
   userId: string;
   threadId: string;
@@ -205,6 +206,8 @@ export type ReportAssembly = {
   unverified: string | null;
   evidence: DeepResearchEvidence;
   partialNote: string | null;
+  /** Another model's check of the sections, when the job bought one. */
+  review?: DeepResearchSecondReview;
 };
 
 /** One line of the card's progress, in words the interface translates: `key` is a message key, `params` are numbers. */

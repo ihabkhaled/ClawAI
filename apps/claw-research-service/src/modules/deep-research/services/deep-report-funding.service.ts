@@ -35,6 +35,7 @@ import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { deepReportRatesSchema } from '../schemas/deep-report-rates.schema';
 import type { DeepReportCharge } from '../types/deep-report-funding.types';
 import { hasNewerPricePolicy, implementsPricePolicy } from '../utilities/deep-price-policy.utility';
+import { optionCapsOf } from '../utilities/deep-job-money.utility';
 import { callCostOf, callSizeOf, highestRatesOf } from '../utilities/deep-report-funding.utility';
 import { isPastLastCall } from '../utilities/deep-plan-document.utility';
 import { DeepPlannerLimitsService } from './deep-planner-limits.service';
@@ -139,7 +140,9 @@ export class DeepReportFundingService {
       return this.answerAgain(jobId, body, rates, known);
     }
     const job = await this.jobOf(jobId, body.userId);
-    const size = callSizeOf(rates, body, this.leftOf(job));
+    const left =
+      body.lineKey === undefined ? this.leftOf(job) : await this.optionLeft(job, body.lineKey);
+    const size = callSizeOf(rates, body, left);
     if (size === null) {
       return this.refused(jobId, DeepResearchReportCallRefusal.NO_ROOM);
     }
@@ -149,6 +152,7 @@ export class DeepReportFundingService {
       maxMicroUsd: size.maxMicroUsd,
       modelRates: rates,
       createdAt: now,
+      ...(body.lineKey === undefined ? {} : { lineKey: body.lineKey }),
     });
     return held.result === DeepJobHoldResult.HELD
       ? this.granted(jobId, body, held.grantId, size.maxOutputTokens, now)
@@ -222,6 +226,13 @@ export class DeepReportFundingService {
 
   private leftOf(job: ResearchJob): number | null {
     return job.maxCostMicroUsd === null ? null : Number(job.finalizationReserveMicroUsd);
+  }
+
+  /** What the option may still spend; 0 for an option the job does not have. */
+  private async optionLeft(job: ResearchJob, lineKey: string): Promise<number> {
+    const cap = optionCapsOf(job.optionCaps).get(lineKey) ?? 0n;
+    const used = (await this.charges.optionUsageOf(job.id)).get(lineKey) ?? 0n;
+    return Number(cap > used ? cap - used : 0n);
   }
 
   private refused(

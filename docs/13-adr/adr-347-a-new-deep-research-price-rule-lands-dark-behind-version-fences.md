@@ -85,7 +85,11 @@ Built since, still dark: the quote, the option picker and a cap for each option
 ([record](../changes/2026-12-30-deep-research-quote-and-option-caps.md)); top-ups, funding grants for the report writer and the server side of
 the pause ([record](../changes/2026-12-30-deep-research-pause-topup-report-money.md), [fixes](../changes/2026-12-31-deep-research-money-fixes.md)).
 
-Not built: the web screens of the pause, the expiry of returned plan credit, and the writer of the cutover marker.
+Built on 2026-12-31, still dark: the web screens of the pause and the video and second-review options
+([record](../changes/2026-12-31-deep-research-pause-screens-and-two-options.md)). The video option reads transcripts and
+vendor-returned comments only.
+
+Not built: pausing by the owner, the expiry of returned plan credit, and the writer of the cutover marker.
 
 Not decided by the owner: whether the full price above the 50% line also applies to the job's own part (today options only), and whether the
 30% delivery test should judge the job's searches and its options apart (today together).

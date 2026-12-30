@@ -17,6 +17,10 @@ import type {
   DeepResearchJobListResult,
 } from '@/types/deep-research-jobs.types';
 import type {
+  DeepResearchFinishBody,
+  DeepResearchTopUpBody,
+} from '@/types/deep-research-pause.types';
+import type {
   DeepResearchAdminView,
   DeepResearchEligibility,
   DeepResearchJob,
@@ -131,6 +135,18 @@ export const deepResearchRepository = {
     const response = await apiClient.post<DeepResearchJobDetail>(
       `${jobPath(jobId)}/consent/withdraw`,
     );
+    return response.data;
+  },
+
+  /** Adds money to a job that waits at its limit. */
+  async topUp(jobId: string, body: DeepResearchTopUpBody): Promise<DeepResearchJobDetail> {
+    const response = await apiClient.post<DeepResearchJobDetail>(`${jobPath(jobId)}/top-up`, body);
+    return response.data;
+  },
+
+  /** Stops the searching and writes the report from what was found so far. */
+  async finish(jobId: string, body: DeepResearchFinishBody): Promise<DeepResearchJobDetail> {
+    const response = await apiClient.post<DeepResearchJobDetail>(`${jobPath(jobId)}/finish`, body);
     return response.data;
   },
 

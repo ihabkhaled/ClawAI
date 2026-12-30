@@ -21,7 +21,7 @@ const HOUR = 3_600_000;
 const START = new Date('2026-12-30T10:00:00.000Z');
 
 /** The owner's side: the decision and the cancel services on the same in-memory jobs. */
-function ownerOf(harness: PauseHarness) {
+function ownerOf(harness: PauseHarness, money?: object) {
   const { store, finalizer, pauses } = harness;
   Object.assign(store, {
     findOwned: async (id: string, userId: string) => {
@@ -51,7 +51,7 @@ function ownerOf(harness: PauseHarness) {
     undefined,
     undefined,
     undefined,
-    undefined,
+    money as never,
     pauses,
   );
   const decisions = new DeepJobDecisionsService(store as never, views, pauses, finalizer);
@@ -95,6 +95,24 @@ describe('a job that used the limit its owner accepted', () => {
     expect(await harness.worker.processNext()).toBe(false);
     const view = await ownerOf(harness).views.get('user-1', 'job-1');
     expect(view.pause).toMatchObject({ state: 'PAUSED_BUDGET', pauseId: job.pauseId });
+  });
+
+  it('tells with the pause how much can be added now, and nothing when money cannot say', async () => {
+    harness.store.add(limitJob());
+    await harness.worker.processNext();
+    const topUp = { minMicroUsd: 100, maxMicroUsd: 900 };
+
+    const told = await ownerOf(harness, { viewOf: async () => ({ topUp }) }).views.get(
+      'user-1',
+      'job-1',
+    );
+    const unknown = await ownerOf(harness, { viewOf: async () => undefined }).views.get(
+      'user-1',
+      'job-1',
+    );
+
+    expect(told.pause?.topUp).toEqual(topUp);
+    expect(unknown.pause?.topUp).toBeNull();
   });
 
   it('finishes at once from what it found when that was the choice', async () => {

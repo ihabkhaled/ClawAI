@@ -23,6 +23,7 @@ import { deepResearchMetadata } from '../../utilities/deep-research-metadata.uti
 import { DeepResearchModelRunnerManager } from '../deep-research-model-runner.manager';
 import { DeepResearchReportFundingManager } from '../deep-research-report-funding.manager';
 import { DeepResearchReportWriterManager } from '../deep-research-report-writer.manager';
+import { DeepResearchSecondReviewManager } from '../deep-research-second-review.manager';
 
 vi.mock('../../utilities/deep-research-sleep.utility', () => ({
   sleep: vi.fn(() => Promise.resolve()),
@@ -127,11 +128,12 @@ function build(
     writeBack: vi.fn(async (_job: string, _user: string, _result: Record<string, unknown>) => true),
     reportProgress: vi.fn(async () => {}),
   };
+  const stored = vi.fn(async (_id: string, _update: { content: string }) => true);
   const writer = new DeepResearchReportWriterManager(
     research as never,
     {
       findById: vi.fn(async () => message),
-      updateAssistantContent: vi.fn(async () => true),
+      updateAssistantContent: stored,
     } as never,
     { findById: vi.fn(async () => ({ id: 'thread-1', userId: 'u1' })) } as never,
     redis as never,
@@ -150,9 +152,10 @@ function build(
     undefined,
     undefined,
     funding,
+    new DeepResearchSecondReviewManager(runner),
   );
   const result = () => research.writeBack.mock.calls.at(-1)?.[2] ?? {};
-  return { writer, ledger, store, asked, access, research, message, result };
+  return { writer, ledger, store, asked, access, research, message, result, stored };
 }
 
 const heldOrSpent = (ledger: FakeDeepReportLedger): number =>
@@ -278,5 +281,33 @@ describe('writing a report the job pays for', () => {
     await vi.waitFor(() => expect(t.asked).toHaveLength(6));
     expect(t.ledger.opened).toEqual([]);
     expect(t.access.hasTokenQuotaRoom).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe('the second review of a report', () => {
+  const written = async (reviewed: boolean, others: Array<typeof CHEAP>) => {
+    const t = build(20_000_000, { others });
+    t.research.readEvidence.mockResolvedValue(evidence({ secondReview: reviewed }));
+    await t.writer.handle(payload);
+    return { t, report: t.stored.mock.calls.at(-1)?.[1].content ?? '' };
+  };
+
+  it('is one more call, to a model that did not write it, placed before the sources', async () => {
+    const { t, report } = await written(true, [CHEAP]);
+
+    expect(t.asked.map(({ model }) => model)).toEqual([...Array(6).fill('dear'), 'cheap']);
+    expect(t.asked.at(-1)?.prompt).toContain('You did not write it');
+    expect(report).toContain('Second review');
+    expect(report).toContain('_cheap_');
+  });
+
+  it.each([
+    ['the job did not buy it', false, [CHEAP]],
+    ['no other model can write', true, []],
+  ])('is not made when %s', async (_name, reviewed, others) => {
+    const { t, report } = await written(reviewed, others);
+
+    expect(t.asked).toHaveLength(6);
+    expect(report).not.toContain('Second review');
   });
 });

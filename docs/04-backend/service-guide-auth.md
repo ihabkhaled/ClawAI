@@ -2137,3 +2137,9 @@ The entitlements plan now carries `isDefault`. research-service counts a trial o
 research queue cap ([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).
 
 Bought credit opens no model on a provider that takes no credit hold or is not metered (ADR-350).
+
+## Update 2026-12-31 - the top-up range on the money view (dark)
+
+`GET internal/deep-research/money` answers `topUp {minMicroUsd, maxMicroUsd} | null` for a running wallet job: the least of
+the largest budget, what the day still allows and the usable credit, null under the smallest amount or after the last
+allowed top-up. It is a hint for the screen; the top-up itself checks everything again.

@@ -1,4 +1,5 @@
 import type {
+  DeepResearchPriceLineKey,
   DeepResearchReportCallGrant,
   DeepResearchReportCallResult,
   DeepResearchReportModelRate,
@@ -26,6 +27,8 @@ export type DeepResearchFundedJob = {
   timeoutMs: number;
   /** How long an end that could not be booked is kept. */
   keepMs: number;
+  /** Set for a call an option pays for, not the money kept for the report. */
+  lineKey?: DeepResearchPriceLineKey.SECOND_REVIEW;
 };
 
 export type DeepResearchFundedCallInput = {

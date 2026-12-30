@@ -3,12 +3,14 @@ import {
   type DeepResearchEvidenceSource,
   type DeepResearchJobSize,
   type DeepResearchOwnershipLabel,
+  DeepResearchPriceLineKey,
   type DeepResearchReadRoute,
   type DeepResearchSourceType,
 } from '@claw/shared-types';
 
 import { DEEP_REUSE_PROVIDER_KIND } from '../constants/deep-reuse.constants';
 import { originFinder } from './deep-copy-text.utility';
+import { optionCapsOf } from './deep-job-money.utility';
 import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { pageAddressesAModel, plainWebText } from './deep-notes.utility';
@@ -182,6 +184,9 @@ export function evidenceOf(
     threadId: job.threadId,
     assistantMessageId: job.chatAssistantMessageId,
     ...(job.pricePolicyVersion === null ? {} : { pricePolicyVersion: job.pricePolicyVersion }),
+    ...(optionCapsOf(job.optionCaps).has(DeepResearchPriceLineKey.SECOND_REVIEW)
+      ? { secondReview: true }
+      : {}),
   };
 }
 

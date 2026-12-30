@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchPauseControls } from '@/components/research/deep/deep-research-pause-controls';
 import { DeepResearchReportExpiry } from '@/components/research/deep/deep-research-report-expiry';
 import { DeepResearchReportPanel } from '@/components/research/deep/deep-research-report-panel';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
@@ -72,6 +73,7 @@ export function DeepResearchJobDetail({
           reportNeverExpires={job.reportNeverExpires}
         />
         <DeepResearchMoneyBlock job={job} />
+        <DeepResearchPauseControls job={job} />
         {job.stopReason === null ? null : (
           <p className="text-muted-foreground text-xs">
             {t(DEEP_RESEARCH_STOP_KEYS[job.stopReason])}

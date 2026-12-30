@@ -5,12 +5,14 @@ import {
   type DeepResearchOptionCap,
   DeepResearchPriceLineKey,
   type DeepResearchQuoteAnswer,
+  type DeepResearchTopUpRange,
 } from '@claw/shared-types';
 
 import { BusinessException } from '../../../common/errors';
 import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import { DEEP_RESEARCH_ELIGIBILITY_REASON_BY_REFUSAL } from '../constants/deep-research-eligibility-reason.constants';
 import { DEEP_RESEARCH_IMPLEMENTED_OPTIONS } from '../constants/deep-research-price-policy.constants';
+import { DeepResearchAdmissionState } from '../../../generated/prisma';
 import { DeepResearchStartRefusal } from '../enums/deep-research-start-policy.enum';
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import {
@@ -33,6 +35,7 @@ import {
   affordableLimit,
   matchesOffer,
   offeredOptions,
+  topUpRangeOf,
 } from '../utilities/deep-research-quote.utility';
 import {
   isSecondLimitInRange,
@@ -242,6 +245,33 @@ export class DeepResearchWalletService {
     const { lines, toppedUpMicroUsd } = await this.admissions.findPriceLines(row);
     const view = moneyViewOf({ row, stored: lines, toppedUpMicroUsd, facts });
     if (view === null) this.logger.warn(`no money view request=${row.requestId}`);
-    return view;
+    return view === null || row.state !== DeepResearchAdmissionState.ACTIVE
+      ? view
+      : { ...view, topUp: await this.topUpRange(row, BigInt(view.limitMicroUsd)) };
+  }
+
+  /** What this running job could be topped up by now. Only a hint for the screen: the top-up checks again. */
+  private async topUpRange(
+    row: DeepResearchAdmissionRow,
+    limitMicroUsd: bigint,
+    now: Date = new Date(),
+  ): Promise<DeepResearchTopUpRange | null> {
+    const limits = readDeepResearchLimits(this.tunables);
+    const { dailyChargeCapMicroUsd, maxBudgetMicroUsd } = limits;
+    if (dailyChargeCapMicroUsd === null || maxBudgetMicroUsd === null) return null;
+    const [applied, chargedTodayMicroUsd, creditMicroUsd] = await Promise.all([
+      this.admissions.appliedTopUpCount(row),
+      this.admissions.walletChargedToday(row.userId, utcMonthKey(now), now),
+      this.credit.availableMicroUsd(row.userId),
+    ]);
+    return applied >= limits.maxExtensionsPerJob
+      ? null
+      : topUpRangeOf({
+          limitMicroUsd,
+          minTopUpMicroUsd: limits.minTopUpMicroUsd,
+          maxBudgetMicroUsd,
+          leftTodayMicroUsd: dailyChargeCapMicroUsd - chargedTodayMicroUsd,
+          creditMicroUsd,
+        });
   }
 }

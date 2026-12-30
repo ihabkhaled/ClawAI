@@ -1,4 +1,4 @@
-import { DeepResearchReportCallOutcome } from '@claw/shared-types';
+import { DeepResearchPriceLineKey, DeepResearchReportCallOutcome } from '@claw/shared-types';
 import { z } from 'zod';
 
 const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u);
@@ -24,6 +24,8 @@ export const deepReportCallOpenSchema = z
     promptTokens: tokens,
     maxOutputTokens: tokens.min(1),
     minOutputTokens: tokens.min(1),
+    /** Set for the second review: it is paid from that option's own line, not from the report's money. */
+    lineKey: z.literal(DeepResearchPriceLineKey.SECOND_REVIEW).optional(),
   })
   .strict();
 export type DeepReportCallOpenDto = z.infer<typeof deepReportCallOpenSchema>;

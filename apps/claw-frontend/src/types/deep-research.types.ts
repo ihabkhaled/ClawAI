@@ -39,6 +39,11 @@ export type DeepResearchCaps = {
 export type DeepResearchPause = {
   reason?: string | null;
   deadlineAt?: string | null;
+  /** Which pause an answer belongs to. */
+  pauseId?: string | null;
+  revision?: number | null;
+  /** How much can be added now. */
+  topUp?: { minMicroUsd: number; maxMicroUsd: number } | null;
 };
 
 /** What deciding how often to ask about a job needs; the job page's, the list's and the card's shapes all fit. */

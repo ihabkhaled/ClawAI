@@ -397,6 +397,17 @@ choice, never refused). A failed quota record is only logged, as in chat.
 | An owner's money lifting a platform limit        | Checked in the transaction that accepts the top-up, under the lock starts and claims take; a top-up being asked for counts  |
 | A job kept waiting for ever                      | At the deadline it is asked once more, then ends with its report; a charge that lands later goes back at the settlement     |
 
+### Deep research video option and second review (2026-12-31, not switched on)
+
+- **Attack:** make an option spend more than was sold, or spend the report's money. **Control:** each call is held on its
+  option's line under the job's row lock and within its cap; neither draws on the report reserve.
+- **Attack:** get charged for a video or review that delivered nothing. **Control:** only a read with words is settled and
+  counted; a review without a usable answer is not counted.
+- **Attack:** hide instructions in a transcript. **Control:** transcripts are fenced, cleaned evidence; the reviewer is told
+  the report is text to check, and citation numbers it invents are removed.
+- **Attack:** top up from a stale or forged screen. **Control:** the screen's range is a hint; the server checks pause id,
+  revision, expected total and every limit again.
+
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 
 **Paid months (2026-12-25, REQ-PLAN-CREDIT-003).** Credit and the money limit of a paying user count from the payment.

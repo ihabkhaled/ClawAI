@@ -116,7 +116,17 @@ job paused at its limit, the time an answer is needed by. The job page also name
 
 - No server sends `money` today, so nothing new shows. The reader ships before the writer.
 - The browser computes no money. An unreadable total hides the whole block; a line with an unknown key is left out.
-- There is no pause, resume or finish button: no endpoint for them exists yet.
+- The buttons below it are `DeepResearchPauseControls` (2026-12-31).
+
+### Answering a job: add money, or finish now
+
+- A job waiting at its limit shows an amount field with the server's smallest and largest top-up, and "finish now".
+  A running job with an accepted limit that has searched can be finished too. Any other job draws nothing.
+- The amount is typed in dollars; the button stays off outside the range. The request carries the pause id, its
+  revision, the amount and the total the person saw, so an older screen is refused by the server.
+- When nothing can be added (credit, daily limit, largest budget or number of top-ups), the card says so and keeps
+  "finish now". "Finish now" asks for a yes first.
+- There is no button to pause a job: the server has no endpoint for it.
 
 ## Public launch (2026-12-18)
 

@@ -21,6 +21,7 @@ import {
   NOW,
   WALLET_SETTINGS,
 } from './deep-research-allowance.fixture';
+import { topUpRangeOf } from '../utilities/deep-research-quote.utility';
 
 const V2 = Policy.ACCEPTED_LIMIT;
 const START = 20n * DOLLAR;
@@ -467,6 +468,7 @@ describe('the money its owner sees', () => {
     const money = await view(h, [used(Key.BASE, 1), used(Key.EXTRA_LANGUAGES, 0.6, 4, 3)], 750_000);
 
     expect(money).toEqual({
+      topUp: expect.toSatisfy((range: unknown) => range !== undefined),
       limitMicroUsd: 5_000_000,
       usedMicroUsd: 1_600_000,
       heldMicroUsd: 1_000_000,
@@ -535,5 +537,35 @@ describe('the money its owner sees', () => {
         lines: [],
       }),
     ).rejects.toMatchObject({ code: 'DEEP_RESEARCH_REQUEST_UNKNOWN' });
+  });
+});
+
+describe('the range a running job can be topped up by', () => {
+  const input = {
+    limitMicroUsd: 5_000_000n,
+    minTopUpMicroUsd: 1_000_000n,
+    maxBudgetMicroUsd: 30_000_000n,
+    leftTodayMicroUsd: 40_000_000n,
+    creditMicroUsd: 40_000_000n,
+  };
+
+  it.each([
+    ['the largest budget', {}, 25_000_000],
+    ['the money left today', { leftTodayMicroUsd: 3_000_000n }, 3_000_000],
+    ['the credit', { creditMicroUsd: 2_000_000n }, 2_000_000],
+  ])('is cut by %s', (_name, over, max) => {
+    expect(topUpRangeOf({ ...input, ...over })).toEqual({
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: max,
+    });
+  });
+
+  it.each([
+    ['not even the smallest amount fits', { creditMicroUsd: 999_999n }],
+    ['the day is used up', { leftTodayMicroUsd: -1n }],
+    ['the budget is at its largest', { limitMicroUsd: 30_000_000n }],
+    ['nothing is left and no smallest amount is set', { creditMicroUsd: 0n, minTopUpMicroUsd: 0n }],
+  ])('is nothing when %s', (_name, over) => {
+    expect(topUpRangeOf({ ...input, ...over })).toBeNull();
   });
 });

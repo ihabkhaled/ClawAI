@@ -1,5 +1,9 @@
 import { type CachedSettingsReader } from '@claw/shared-settings';
-import { type DeepResearchLimitRange, type DeepResearchQuoteLine } from '@claw/shared-types';
+import {
+  type DeepResearchLimitRange,
+  type DeepResearchQuoteLine,
+  type DeepResearchTopUpRange,
+} from '@claw/shared-types';
 
 import { deepResearchOptionPriceByLine } from '../settings/deep-research-option.settings';
 import {
@@ -50,4 +54,23 @@ export function affordableLimit(input: DeepResearchLimitInput): DeepResearchLimi
   return max < range.minMicroUsd
     ? null
     : { minMicroUsd: range.minMicroUsd, maxMicroUsd: max, suggestedMicroUsd: range.minMicroUsd };
+}
+
+/** The smallest and largest amount a running job can take now; null when not even the smallest fits. */
+export function topUpRangeOf(input: {
+  limitMicroUsd: bigint;
+  minTopUpMicroUsd: bigint;
+  maxBudgetMicroUsd: bigint;
+  leftTodayMicroUsd: bigint;
+  creditMicroUsd: bigint;
+}): DeepResearchTopUpRange | null {
+  const { minTopUpMicroUsd } = input;
+  const room = [
+    input.maxBudgetMicroUsd - input.limitMicroUsd,
+    input.leftTodayMicroUsd,
+    input.creditMicroUsd,
+  ].reduce((least, value) => (value < least ? value : least));
+  return room < minTopUpMicroUsd || room <= 0n
+    ? null
+    : { minMicroUsd: Number(minTopUpMicroUsd), maxMicroUsd: Number(room) };
 }

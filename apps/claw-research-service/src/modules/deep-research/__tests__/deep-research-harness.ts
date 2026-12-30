@@ -448,6 +448,8 @@ export type HarnessOptions = {
   reuse?: { find: Mock };
   /** When given, paid calls are held on these charge rows and the options of a job run. */
   money?: { charges: object; models: object };
+  /** When given, the video option of the slices. */
+  video?: { turn: Mock };
   /** When given, a job at its accepted limit pauses through it. */
   pauses?: (parts: {
     store: FakeJobStore;
@@ -614,6 +616,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     optionsManager,
     undefined,
     options.reuse as never,
+    options.video as never,
   );
   const worker = new DeepJobWorkerManager(
     store as never,

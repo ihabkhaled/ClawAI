@@ -51,6 +51,7 @@ import { DeepJobAcademicManager } from './deep-job-academic.manager';
 import { DeepJobEnginesManager } from './deep-job-engines.manager';
 import { DeepJobFreeSourcesManager } from './deep-job-free-sources.manager';
 import { DeepJobSocialManager } from './deep-job-social.manager';
+import { DeepJobVideoManager } from './deep-job-video.manager';
 import { DeepJobGapsManager } from './deep-job-gaps.manager';
 import { DeepJobNotesManager } from './deep-job-notes.manager';
 import { DeepJobOptionsManager } from './deep-job-options.manager';
@@ -97,6 +98,7 @@ export class DeepJobSliceManager {
     @Optional() private readonly options?: DeepJobOptionsManager,
     @Optional() private readonly disclosure?: DeepDisclosureService,
     @Optional() private readonly reuse?: DeepReuseService,
+    @Optional() private readonly video?: DeepJobVideoManager,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
@@ -216,12 +218,15 @@ export class DeepJobSliceManager {
     if (read.job === null) {
       return { step: DeepJobStep.LOST };
     }
-    if (read.stop !== null) {
-      return { step: DeepJobStep.STOP, job: read.job, reason: read.stop };
+    const stop = read.stop ?? (read.idle === true ? reason : null);
+    if (stop === null) {
+      return { step: DeepJobStep.CONTINUE, job: read.job };
     }
-    return read.idle === true
-      ? { step: DeepJobStep.STOP, job: read.job, reason }
-      : { step: DeepJobStep.CONTINUE, job: read.job };
+    const video = await this.video?.turn(
+      { ...context, job: read.job, startedAt: Date.now() },
+      stop,
+    );
+    return video ?? { step: DeepJobStep.STOP, job: read.job, reason: stop };
   }
 
   /**

@@ -39,6 +39,17 @@ export type DeepResearchJobsLocaleTranslation = {
     outage: string;
     busy: string;
     deadline: string;
+    extending: string;
+    noTopUp: string;
+    amountLabel: string;
+    add: string;
+    addAmount: string;
+    range: string;
+    finish: string;
+    finishTitle: string;
+    finishBody: string;
+    keep: string;
+    failed: string;
   };
   money: {
     title: string;

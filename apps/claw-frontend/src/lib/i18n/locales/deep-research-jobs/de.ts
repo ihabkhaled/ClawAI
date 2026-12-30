@@ -41,6 +41,19 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     outage: 'Ein benötigter Dienst antwortet nicht.',
     busy: 'Das System ist ausgelastet.',
     deadline: 'Wenn Sie nicht bis {deadline} antworten, schließen wir mit dem Vorhandenen ab.',
+    extending: 'Das Geld wird dem Auftrag hinzugefügt.',
+    noTopUp:
+      'Derzeit kann kein weiteres Geld hinzugefügt werden. Jetzt abschließen oder die Frist abwarten.',
+    amountLabel: 'Hinzuzufügender Betrag (USD)',
+    add: 'Hinzufügen und fortfahren',
+    addAmount: '{amount} hinzufügen und fortfahren',
+    range: 'Von {min} bis {max}.',
+    finish: 'Jetzt abschließen',
+    finishTitle: 'Mit dem Gefundenen abschließen?',
+    finishBody:
+      'Es wird nicht weiter gesucht und der Bericht wird aus dem Gefundenen geschrieben. Bereits geleistete Arbeit wird berechnet; die Beträge stehen im Geldfeld.',
+    keep: 'Weitersuchen',
+    failed: 'Das hat nicht geklappt. Prüfe den Auftrag und versuche es erneut.',
   },
   money: {
     title: 'Kosten dieses Auftrags',
@@ -51,7 +64,7 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     charged: 'Berechnet',
     returned: 'Ihrem Guthaben zurückgegeben',
     lineBase: 'Suche und Bericht',
-    lineVideo: 'Videoanalyse',
+    lineVideo: 'Video-Transkripte',
     lineLanguages: 'Weitere Sprachen',
     lineExhaustive: 'Erschöpfende Suche',
     lineReview: 'Zweite Prüfung',

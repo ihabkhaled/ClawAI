@@ -67,6 +67,7 @@ export const quoteAnswerSchema = z.object({
 export const moneyAnswerSchema = z.object({
   money: z
     .object({
+      topUp: z.object({ minMicroUsd: count, maxMicroUsd: count }).nullable().optional(),
       limitMicroUsd: count,
       usedMicroUsd: count,
       heldMicroUsd: count,

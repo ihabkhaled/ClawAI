@@ -35,6 +35,7 @@ import { DeepJobGapsManager } from './managers/deep-job-gaps.manager';
 import { DeepJobHandoverManager } from './managers/deep-job-handover.manager';
 import { DeepJobNotesManager } from './managers/deep-job-notes.manager';
 import { DeepJobOptionsManager } from './managers/deep-job-options.manager';
+import { DeepJobVideoManager } from './managers/deep-job-video.manager';
 import { DeepJobPauseManager } from './managers/deep-job-pause.manager';
 import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
 import { DeepJobPlannerManager } from './managers/deep-job-planner.manager';
@@ -163,6 +164,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepJobFreeSourcesManager,
     DeepJobPagesManager,
     DeepJobOptionsManager,
+    DeepJobVideoManager,
     DeepJobSliceManager,
     ClaimModelClient,
     ClaimModelLedgerRepository,

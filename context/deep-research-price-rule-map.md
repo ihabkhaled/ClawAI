@@ -24,6 +24,9 @@ Operating it: [runbook](../docs/11-runbooks/runbook-deep-research-price-rule.md)
 | The platform's monthly limit under one lock | `research/utilities/deep-platform-money.utility.ts`                                                             | yes, for starts      |
 | A cap for each option while the job runs    | `research/repositories/research-job-charge.repository.ts` (`lineHasRoom`)                                       | no                   |
 | Searches of an option, base share           | `research/managers/deep-job-options.manager.ts`, `utilities/deep-option-work.utility.ts`                        | no                   |
+| Video option (transcripts, not frames)      | `research/managers/deep-job-video.manager.ts`                                                                   | no                   |
+| Second review of a report                   | chat-service `managers/deep-research-second-review.manager.ts`; research holds it on its own line               | no                   |
+| Pause screens: add money, finish now        | web `deep-research-pause-controls.tsx`, `use-deep-research-pause.ts`; range from auth's money view              | shows nothing        |
 | Picker on the start page                    | web `deep-research-option-list.tsx`, `use-deep-research-options.ts`                                             | shows nothing        |
 | Why a job ended, what each part did         | `research/utilities/deep-job-settlement.utility.ts` (`settleDecisionOf`), `deep-job-money.utility.ts`           | no                   |
 | Money and pause on the job view             | `research/services/deep-job-money.service.ts`, `pauseOf`; amounts come from auth `internal/deep-research/money` | no                   |

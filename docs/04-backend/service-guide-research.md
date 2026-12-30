@@ -2070,8 +2070,8 @@ the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `Research
 - **Refusals.** 409 `DEEP_RESEARCH_PAUSE_DECIDED` (late, or an older pause), 409 `DEEP_RESEARCH_NOTHING_TO_FINISH`, 402
   `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT`, 429 `DEEP_RESEARCH_PLATFORM_BUDGET`, `DEEP_RESEARCH_NOT_ON_PLAN` when auth-service answers that the
   account may not use Deep research any more. The same approval sent twice is one top-up.
-- **Not built:** notifications and emails, the web screens and the texts of the new codes and stop reason, the top-up range on the
-  job view (`pause.topUp` is null), pausing by the owner.
+- **Not built:** notifications and emails, pausing by the owner. The web screens and the top-up range (`pause.topUp`, from
+  auth's money view) came on 2026-12-31.
 - **Tests:** `deep-job-budget-pause.spec.ts`, `deep-job-limit-choice.spec.ts`, `deep-research-routes.spec.ts`, and on a real
   PostgreSQL (`DEEP_PAUSE_PG_URL`, throwaway only) `deep-job-pause-race.postgres.spec.ts`: 50 random orders per race.
 
@@ -2251,3 +2251,13 @@ are raised (`app/constants/body-limit.constants.ts`), both derived from `researc
 Before this, the writeback answered 413 for a long report and chat-service counted it as refused, so a paid report was
 lost. The writeback goes service to service; nginx answers 404 for `/api/v1/internal/*` and allows 75 MB elsewhere.
 Raising the setting above its default does not raise the edit limit.
+
+## Update 2026-12-31 - video option and second-review holds (dark)
+
+- `DeepJobVideoManager` runs when the job's own searching is over: it picks the unread YouTube links it found, reads one
+  transcript per slice through `PlatformReadService` and holds `cap / planned` on the `AUDIOVISUAL_VIDEO` line first. A
+  read with words is settled; a billed or unanswered read without them is an unknown charge; anything else is released.
+  Frames and audio are never read.
+- `deep-report-funding` accepts `lineKey: SECOND_REVIEW`: the call is held on that line within its cap, never from the
+  report's reserve. The evidence says `secondReview: true` when the job bought it.
+- Tests: `deep-job-video.spec.ts`, `deep-report-funding*.spec.ts`.

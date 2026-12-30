@@ -212,6 +212,10 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       .reduce((sum, r) => sum + r.chargedMicroUsd - (r.refundedMicroUsd ?? 0n), 0n);
 
   const admissions = {
+    appliedTopUpCount: vi.fn(async () => {
+      await tick();
+      return 0;
+    }),
     walletChargedToday: vi.fn(async (userId: string) => {
       await tick();
       return chargedToday(userId);

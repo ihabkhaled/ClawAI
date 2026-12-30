@@ -71,6 +71,7 @@ import type {
   DeepResearchFundedJob,
   ReportMoney,
 } from '../types/deep-research-report-funding.types';
+import type { DeepResearchSecondReview } from '../types/deep-research-review.types';
 import { checkpointText, readCheckpoint } from '../utilities/deep-research-checkpoint.utility';
 import { sleep } from '../utilities/deep-research-sleep.utility';
 import { cleanCitations } from '../utilities/deep-research-citations.utility';
@@ -115,6 +116,7 @@ import {
 } from '../utilities/deep-research-report.utility';
 import { DeepResearchModelRunnerManager } from './deep-research-model-runner.manager';
 import { DeepResearchReportFundingManager } from './deep-research-report-funding.manager';
+import { DeepResearchSecondReviewManager } from './deep-research-second-review.manager';
 import { TurnShutdownManager } from './turn-shutdown.manager';
 
 /**
@@ -146,6 +148,8 @@ export class DeepResearchReportWriterManager {
     @Optional() private readonly shutdown?: TurnShutdownManager,
     // Absent: a job that pays for its own report is refused before a model is called.
     @Optional() private readonly funding?: DeepResearchReportFundingManager,
+    // Absent: no second review is written, and its money returns.
+    @Optional() private readonly reviewer?: DeepResearchSecondReviewManager,
   ) {}
 
   /**
@@ -471,8 +475,17 @@ export class DeepResearchReportWriterManager {
       if (lock.lost) {
         return DeepResearchWriterOutcome.BUSY;
       }
+      const review =
+        payingJob === undefined
+          ? null
+          : await this.secondReview(
+              { ...input, evidence, model, signal: controller.signal },
+              payingJob,
+              loop,
+            );
       return await this.finish({
         ...input,
+        ...(review === null ? {} : { review }),
         parts: loop.parts,
         end: loop.end,
         model,
@@ -482,6 +495,46 @@ export class DeepResearchReportWriterManager {
       clearInterval(beat);
       this.cancellation.release(`${DEEP_RESEARCH_STREAM_RUN_PREFIX}${payload.jobId}`);
     }
+  }
+
+  /** Another model checks the sections, when the job bought that and there is a whole report to check. */
+  private async secondReview(
+    run: {
+      evidence: DeepResearchEvidence;
+      numbers: WriterNumbers;
+      model: WriterModel;
+      signal: AbortSignal;
+      payload: DeepResearchSourcesReady;
+    },
+    job: DeepResearchFundedJob,
+    loop: WriterLoop,
+  ): Promise<DeepResearchSecondReview | null> {
+    const { evidence, numbers, signal } = run;
+    const whole =
+      loop.end === DeepResearchLoopEnd.COMPLETE || loop.end === DeepResearchLoopEnd.LIMIT;
+    if (evidence.secondReview !== true || this.reviewer === undefined || !whole) {
+      return null;
+    }
+    const others = await this.fallbackModel.usableWriters(run.payload.ownerId, run.model);
+    const other = others.at(0);
+    if (other === undefined || loop.parts.length === 0 || signal.aborted) {
+      return null;
+    }
+    const window = await this.windowFor(other, numbers);
+    const words = Math.ceil(numbers.reportWords / 5);
+    return this.reviewer.review({
+      job,
+      evidence,
+      report: joinContinuedSections(loop.parts)
+        .map((part) => `## ${part.title}\n${part.markdown}`)
+        .join('\n\n'),
+      model: other,
+      excerptChars: numbers.excerptChars,
+      evidenceTokens: window.budget,
+      outputTokens: Math.min(window.output, tokensFor(words)),
+      words,
+      signal,
+    });
   }
 
   /** The sections, and once more from the failed one with a fallback model when the chosen one could not write. */
@@ -1073,6 +1126,7 @@ export class DeepResearchReportWriterManager {
     end: DeepResearchLoopEnd;
     model: WriterModel | null;
     extras?: WriterExtras;
+    review?: DeepResearchSecondReview;
   }): Promise<DeepResearchWriterOutcome> {
     const { payload, evidence, messageId, numbers, parts, end, model } = input;
     if (end === DeepResearchLoopEnd.LOST_LOCK) {
@@ -1093,6 +1147,7 @@ export class DeepResearchReportWriterManager {
       unverified: extras.get(DeepResearchClosingPart.UNVERIFIED) ?? null,
       evidence,
       partialNote: partial ? reportTextFor(evidence.language).partial : null,
+      ...(input.review === undefined ? {} : { review: input.review }),
     });
     const wordCount = countWords(markdown);
     await this.storeFinal({

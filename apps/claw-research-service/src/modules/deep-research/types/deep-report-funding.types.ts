@@ -1,4 +1,4 @@
-import type { ModelCostRates } from '@claw/shared-types';
+import type { DeepResearchPriceLineKey, ModelCostRates } from '@claw/shared-types';
 
 import type { ResearchChargeStatus } from '../../../generated/prisma';
 import type { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
@@ -11,6 +11,8 @@ export type DeepReportHoldInput = {
   modelRates: ModelCostRates;
   /** The grant's time runs from here, however often it is answered. */
   createdAt?: Date;
+  /** The option that pays; absent = the money kept for the report. */
+  lineKey?: DeepResearchPriceLineKey;
 };
 
 export type DeepReportHold =

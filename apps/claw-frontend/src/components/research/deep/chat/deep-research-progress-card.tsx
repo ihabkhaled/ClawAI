@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchPauseControls } from '@/components/research/deep/deep-research-pause-controls';
 import { DeepResearchWithdrawConsent } from '@/components/research/deep/deep-research-withdraw-consent';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -107,6 +108,7 @@ export function DeepResearchProgressCard({
         ) : null}
       </div>
       <DeepResearchMoneyBlock job={job} />
+      <DeepResearchPauseControls job={job} />
       {running && !paused ? (
         <p className="text-muted-foreground text-xs">{t('deepResearchChat.card.canLeave')}</p>
       ) : null}

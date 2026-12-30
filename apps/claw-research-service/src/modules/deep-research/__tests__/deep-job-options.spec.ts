@@ -273,6 +273,16 @@ describe('extra languages', () => {
   });
 });
 
+it('tells the report writer that a second review was bought', () => {
+  const of = (optionCaps: unknown) =>
+    evidenceOf(makeJob({ optionCaps: optionCaps as never }), [], null, DEFAULT_DEEP_PLANNER_LIMITS)
+      .secondReview;
+
+  expect(of([{ key: Key.SECOND_REVIEW, maxCostMicroUsd: 100, plannedUnits: 1 }])).toBe(true);
+  expect(of([LANGUAGES])).toBeUndefined();
+  expect(of(null)).toBeUndefined();
+});
+
 describe('exhaustive search', () => {
   it('starts when the job finished its own searches and sends only new ones', async () => {
     const t = build({

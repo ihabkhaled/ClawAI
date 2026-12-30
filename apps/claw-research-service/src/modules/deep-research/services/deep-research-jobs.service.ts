@@ -143,8 +143,13 @@ export class DeepResearchJobsService {
         ? queuePositionOf(await this.jobs.queuedOrder(), id)
         : null;
     const money = await this.money?.viewOf(job);
+    const view = toJobView(job, now, position, readDeepDiscoveryTunables(this.reader));
     return {
-      ...toJobView(job, now, position, readDeepDiscoveryTunables(this.reader)),
+      ...view,
+      // The pause asks for money, so it says how much can be added now.
+      ...(view.pause === undefined || view.pause === null
+        ? {}
+        : { pause: { ...view.pause, topUp: money?.topUp ?? null } }),
       ...(money === undefined ? {} : { money }),
       consentActive: await this.consentActiveOf(job),
       bundle: storedBundleOf(run?.bundle),

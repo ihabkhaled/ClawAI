@@ -149,6 +149,18 @@ describe('the money a report is written with', () => {
     });
   });
 
+  it('grants a second review from its own line, never from the report money', async () => {
+    job.finalizationReserveMicroUsd = 0n;
+    job.optionCaps = [{ key: 'SECOND_REVIEW', maxCostMicroUsd: 50, plannedUnits: 1 }];
+    Object.assign(charges, { optionUsageOf: vi.fn(async () => new Map()) });
+
+    const answer = await funding.open(job.id, { ...OPEN, lineKey: 'SECOND_REVIEW' } as never);
+
+    expect(answer).toMatchObject({ granted: true });
+    expect(reportCharges.hold.mock.calls[0]?.[0]).toMatchObject({ lineKey: 'SECOND_REVIEW' });
+    expect(deepReportCallOpenSchema.safeParse({ ...OPEN, lineKey: 'BASE' }).success).toBe(false);
+  });
+
   it('grants a shorter answer when the money left covers less, and never above it', async () => {
     job.finalizationReserveMicroUsd = 20n;
 

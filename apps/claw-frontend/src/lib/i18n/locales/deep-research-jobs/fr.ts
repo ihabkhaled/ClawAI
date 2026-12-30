@@ -41,6 +41,19 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     busy: 'Le système est occupé.',
     deadline:
       'Sans réponse de votre part avant le {deadline}, nous terminons avec ce que nous avons.',
+    extending: 'Ajout de l’argent à la tâche.',
+    noTopUp:
+      'Aucun argent ne peut être ajouté pour le moment. Terminez maintenant ou attendez l’échéance.',
+    amountLabel: 'Montant à ajouter (USD)',
+    add: 'Ajouter et continuer',
+    addAmount: 'Ajouter {amount} et continuer',
+    range: 'De {min} à {max}.',
+    finish: 'Terminer maintenant',
+    finishTitle: 'Terminer avec ce qui a été trouvé ?',
+    finishBody:
+      'Aucune nouvelle recherche n’est lancée et le rapport est rédigé à partir de ce qui a été trouvé. Le travail déjà fait est facturé ; l’encadré indique les montants.',
+    keep: 'Continuer',
+    failed: 'Cela n’a pas fonctionné. Vérifiez la tâche et réessayez.',
   },
   money: {
     title: 'Argent de cette tâche',
@@ -51,7 +64,7 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     charged: 'Facturé',
     returned: 'Rendu à votre crédit',
     lineBase: 'Recherche et rapport',
-    lineVideo: 'Analyse vidéo',
+    lineVideo: 'Transcriptions de vidéos',
     lineLanguages: 'Langues supplémentaires',
     lineExhaustive: 'Recherche exhaustive',
     lineReview: 'Seconde relecture',

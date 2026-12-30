@@ -241,6 +241,17 @@ export class DeepResearchAdmissionRepository {
   }
 
   /** What wallet jobs took from the user on this UTC day and did not give back, top-ups included. */
+  /** Top-ups that already joined this attempt of the job. */
+  async appliedTopUpCount(row: { id: string; attempt: number }): Promise<number> {
+    return this.prisma.deepResearchBudgetExtension.count({
+      where: {
+        admissionId: row.id,
+        attempt: row.attempt,
+        state: DeepResearchExtensionState.APPLIED,
+      },
+    });
+  }
+
   async walletChargedToday(userId: string, periodKey: string, now: Date): Promise<bigint> {
     return this.chargedToday(this.prisma, userId, periodKey, now);
   }

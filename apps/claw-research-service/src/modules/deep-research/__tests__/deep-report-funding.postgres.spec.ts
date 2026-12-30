@@ -242,4 +242,29 @@ describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
       prisma.researchJobCharge.findFirstOrThrow({ where: { jobId: job.id } }),
     ).resolves.toMatchObject({ fromReserve: true, status: ResearchChargeStatus.SETTLED });
   });
+
+  it('holds a second review on its own line, within its cap, and leaves the report money', async () => {
+    const job = await add({
+      optionCaps: [{ key: 'SECOND_REVIEW', maxCostMicroUsd: 50, plannedUnits: 1 }],
+    });
+    const review = (operationId: string, maxMicroUsd: number) =>
+      reportCharges.hold({
+        jobId: job.id,
+        operationId,
+        maxMicroUsd,
+        modelRates: modelRates(),
+        lineKey: 'SECOND_REVIEW' as never,
+      });
+
+    expect((await review('report:review', 51)).result).toBe(DeepJobHoldResult.NO_ROOM);
+    expect((await review('report:review', 40)).result).toBe(DeepJobHoldResult.HELD);
+    expect((await review('report:review:2', 20)).result).toBe(DeepJobHoldResult.NO_ROOM);
+    expect(await money(job.id)).toEqual({ held: 40, cost: 300, reserve: 200 });
+    expect(await reportCharges.countHeld(job.id)).toBe(1);
+    expect(await reportCharges.find(job.id, { operationId: 'report:review' })).not.toBeNull();
+
+    await charges.settle(job.id, 'report:review', 25);
+    expect(await money(job.id)).toEqual({ held: 0, cost: 325, reserve: 200 });
+    expect((await review('report:review:3', 20)).result).toBe(DeepJobHoldResult.HELD);
+  });
 });

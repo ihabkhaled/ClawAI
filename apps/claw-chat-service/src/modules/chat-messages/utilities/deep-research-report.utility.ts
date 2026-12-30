@@ -1,3 +1,4 @@
+import { reviewHeadingFor } from '../constants/deep-research-review-text.constants';
 import type { DeepResearchEvidence, DeepResearchEvidenceSource } from '@claw/shared-types';
 
 import {
@@ -102,6 +103,10 @@ export function assembleReport(input: ReportAssembly): string {
   }
   if (input.unverified !== null) {
     blocks.push(`## ${text.unverified}\n\n${input.unverified.trim()}`);
+  }
+  if (input.review !== undefined) {
+    const { model, text: found } = input.review;
+    blocks.push(`## ${reviewHeadingFor(input.evidence.language)}\n\n_${model}_\n\n${found}`);
   }
   blocks.push(
     `## ${text.sources}\n\n${sourceListMarkdown(input.evidence.sources, input.evidence.language)}`,

@@ -100,6 +100,7 @@ export class DeepResearchReportFundingManager {
         promptTokens: call.promptTokens,
         maxOutputTokens: call.maxOutputTokens,
         minOutputTokens: Math.min(call.maxOutputTokens, DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS),
+        ...(job.lineKey === undefined ? {} : { lineKey: job.lineKey }),
       });
       if (!answer.granted) {
         // A repeated question may be refused although the first one was granted.

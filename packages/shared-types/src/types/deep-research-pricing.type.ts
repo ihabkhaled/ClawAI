@@ -132,6 +132,8 @@ export type DeepResearchMoneyView = {
   lines: DeepResearchMoneyLine[];
   /** Null until the job is settled. */
   final: DeepResearchMoneyOutcome | null;
+  /** What can be added to a running job now; absent or null when nothing can. */
+  topUp?: DeepResearchTopUpRange | null;
 };
 
 export type DeepResearchTopUpRange = {
