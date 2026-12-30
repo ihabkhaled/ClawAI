@@ -998,7 +998,11 @@ EXEMPT or without a key owe nothing.
 
 auth-service is called at `/api/v1/internal/deep-research/{admit,settle,allowance/:userId}` (its global prefix plus its controller; `deep-allowance-paths.spec.ts` compares them with auth's source). An admit answered 409 `DEEP_RESEARCH_REQUEST_RELEASED` means that id was released before: the start ends 503 with nothing held, and the next start has a new key. The 409 consent and 402 refusal carry exactly `priceMicroUsd`, `used`, `limit` (null = no cap) and `creditAvailableMicroUsd` on the body (the filter allow-list).
 
-Queue places: `research.deepAdmission.queuePlacesReservedForPaid` (default 3 of the 10 places, always held below the queue cap) are kept for paid plans: a start on the Free plan (or an unknown plan) is refused `QUEUE_FULL` at cap minus reserved, a paid plan or an admin may fill every place. The plan facts are the ones read at the start.
+Queue places: one queue for every plan, first come, first served by the moment the job was accepted (`createdAt`, then
+id; `DEEP_QUEUE_ORDER`), used by the worker's claim and by the place in line alike
+([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)). A
+plan buys no place; a start is refused `QUEUE_FULL` only at the queue cap (`maxQueuedJobs`). A job backing off is skipped
+and keeps its age.
 
 `stage` is shared with the planner (SEARCHING, GAPS, WRITING, DONE): admission owns only the two pending values
 `ADMITTING` and `RELEASING`, and a job is admitted when its stage is anything else, so a replay of the key after the worker
@@ -1032,6 +1036,19 @@ minutes; pages are the discovery keys above), `startsPerUserPerDay` (20), `reten
 concurrency), then runs slices (`DeepJobSliceManager`): check bounds and plan, charge up to 5 queries, search them
 paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager` writes the bundle onto the job's
 `ResearchRun` and its sources into the evidence store.
+
+**Many jobs at once** (ADR-341): jobs in one worker share the search lane (`searchIntervalMs` between any two searches)
+and the page gate (`research.deepWorker.fetchesTotal`). Waiting for them costs a job time, never results:
+
+- A page still waiting for its turn when the page phase (`research.deepJob.pagesPhaseMs`) ends is not a failed read. It
+  goes back to the unread pages, gives its place in the page cap back and is read by a later slice (log field
+  `deferred=`). Only a page whose fetch had started can end `TIMEOUT`.
+  The phase stops NEW fetches (first tries and retries); a fetch already running is left to finish, for at most one more
+  phase length (`DEEP_PAGES_FINISH_FACTOR`), so a late turn is not a cut-off read. A wave can therefore last up to two
+  phases.
+- Time a search spent waiting behind OTHER jobs' searches is not counted in the job's `activeMs`.
+- The per-process search lane means a second worker container doubles the rate sent to the search vendors. Raise it
+  knowingly.
 
 **Academic round, report and notice** ([ADR-281](../13-adr/adr-281-a-finished-deep-research-job-asks-academic-apis-writes-a-cited-report-and-tells-its-owner.md)):
 
@@ -1099,9 +1116,8 @@ the row stays as the money record ([below](#update-2026-12-30---the-money-of-a-j
 
 **Pinned behaviour (2026-12-30).** Today's queue, lifetime, sweep and settlement rules are fixed by tests:
 
-- Claim order: paid plans, and Free jobs that waited `freeJobPriorityAfterMinutes` (30) or longer, then the rest, oldest
-  first in each group; a job with no plan fact waits like a Free one (`deep-job-order`, `research-job.repository`,
-  `research-job.postgres` specs).
+- Claim order: first come, first served by the time the job was accepted, whatever the plan (ADR-341;
+  `research-job.repository` and `research-job.postgres` specs).
 - Lifetime: `expiresAt` is admission plus `research.deepJob.jobTtlHours` (24), queue time included
   (`deep-admission`, `deep-job-run-limits` specs).
 - Settlement: every status, included and paid alike, queued to finished, with the exact body auth-service receives
@@ -1504,6 +1520,14 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
   platform-wide; the lower of it and `jobsAtOnce` wins).
 - Runbook: [runbook-research-worker](../11-runbooks/runbook-research-worker.md).
 
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
+
 ## Update 2026-12-17 - the source catalogue
 
 A per-country catalogue of public sites (about 3,600 domains seeded, one row per domain, label UNKNOWN, no verdict) lives
@@ -1574,6 +1598,14 @@ Provider rows can now do two job-only things. Chat research can never reach eith
 - **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
 - **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
 - **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
 
 ## Update 2026-12-17 - the source catalogue
 
@@ -1659,6 +1691,14 @@ Provider rows can now do two job-only things. Chat research can never reach eith
 - **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
 - **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
 
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
+
 ## Update 2026-12-17 - the source catalogue
 
 A per-country catalogue of public sites (about 3,600 domains seeded, one row per domain, label UNKNOWN, no verdict) lives
@@ -1716,6 +1756,14 @@ Provider rows can now do two job-only things. Chat research can never reach eith
 - **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
 - **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
 - **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
 
 ## Update 2026-12-17 - the source catalogue
 

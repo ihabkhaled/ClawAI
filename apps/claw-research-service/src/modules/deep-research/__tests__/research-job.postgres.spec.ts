@@ -289,7 +289,6 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
   });
 
   describe('the order jobs are claimed in (made-up rows)', () => {
-    const WAIT_MINUTES = 30;
     const minutesBefore = (minutes: number): Date => new Date(LATER.getTime() - minutes * 60_000);
 
     async function queueJob(planSlug: string | null, createdAt: Date): Promise<string> {
@@ -307,15 +306,15 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
       });
     });
 
-    it('claims paid first, never starves an old Free job, and shows the same order as the place in line', async () => {
+    it('claims first come, first served whatever the plan, and shows the same order as the place in line', async () => {
       const freeFresh = await queueJob('free', minutesBefore(10));
       const paidNew = await queueJob('pro', minutesBefore(1));
-      const freeStarved = await queueJob('free', minutesBefore(45));
+      const freeOldest = await queueJob('free', minutesBefore(45));
       const paidMid = await queueJob('plus', minutesBefore(5));
       const freeOld = await queueJob('free', minutesBefore(20));
-      const expected = [freeStarved, paidMid, paidNew, freeOld, freeFresh];
+      const expected = [freeOldest, freeOld, freeFresh, paidMid, paidNew];
 
-      expect(await repo.queuedOrder(WAIT_MINUTES, LATER)).toEqual(expected);
+      expect(await repo.queuedOrder()).toEqual(expected);
 
       const claimed: string[] = [];
       for (let turn = 0; turn < expected.length; turn += 1) {
@@ -324,7 +323,6 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
           LATER,
           new Date(LATER.getTime() + 60_000),
           100,
-          WAIT_MINUTES,
         );
         claimed.push(job?.id ?? 'none');
       }
@@ -335,7 +333,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
       const first = await queueJob('pro', minutesBefore(3));
       const second = await queueJob('free', minutesBefore(2));
       const claimAt = () =>
-        repo.claimNext(randomUUID(), LATER, new Date(LATER.getTime() + 60_000), 100, WAIT_MINUTES);
+        repo.claimNext(randomUUID(), LATER, new Date(LATER.getTime() + 60_000), 100);
 
       const taken = (await Promise.all([claimAt(), claimAt(), claimAt()])).map(
         (job) => job?.id ?? null,
@@ -345,15 +343,15 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
       expect(taken.filter((id) => id === null)).toHaveLength(1);
     });
 
-    it('lets a job with no plan fact wait like a Free one, in the database too', async () => {
+    it('gives a job with no plan fact its turn by arrival, in the database too', async () => {
       const noPlan = await queueJob(null, minutesBefore(10));
       const paid = await queueJob('pro', minutesBefore(1));
 
-      expect(await repo.queuedOrder(WAIT_MINUTES, LATER)).toEqual([paid, noPlan]);
+      expect(await repo.queuedOrder()).toEqual([noPlan, paid]);
       const claimAt = () =>
-        repo.claimNext(randomUUID(), LATER, new Date(LATER.getTime() + 60_000), 100, WAIT_MINUTES);
-      expect((await claimAt())?.id).toBe(paid);
+        repo.claimNext(randomUUID(), LATER, new Date(LATER.getTime() + 60_000), 100);
       expect((await claimAt())?.id).toBe(noPlan);
+      expect((await claimAt())?.id).toBe(paid);
     });
   });
 });

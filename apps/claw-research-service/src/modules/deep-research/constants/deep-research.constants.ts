@@ -20,6 +20,15 @@ export const DEEP_JOB_MINUTES_MIN = 1;
 export const DEEP_JOB_MINUTES_CEILING = 180;
 // invariant(capacity): what one 2 GB worker container can hold; the admin job limit and `research.deepWorker.jobsAtOnce` stay under it.
 export const DEEP_JOB_CONCURRENCY_CEILING = 5;
+
+// invariant(structural): the page phase stops NEW fetches; one already running has one more phase length to finish.
+export const DEEP_PAGES_FINISH_FACTOR = 2;
+
+/** First come, first served by the moment a job was accepted; the id breaks a tie the same way every time. */
+export const DEEP_QUEUE_ORDER: Array<{ createdAt: 'asc' } | { id: 'asc' }> = [
+  { createdAt: 'asc' },
+  { id: 'asc' },
+];
 // invariant(security): absolute ceilings of the admin job-limits row; a saved value above them is refused.
 export const DEEP_JOB_PER_USER_CEILING = 3;
 // invariant(security): same ceiling family, for the queue length.

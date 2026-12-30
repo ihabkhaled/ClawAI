@@ -83,7 +83,7 @@ describe('research settings registry', () => {
     // hand-over keys + 18 deep-discovery keys + 23 vendor-read keys + 5 source-catalogue keys + 5 fetch retention keys
     // + 14 free-source keys + 7 catalogue probe keys + 13 job-run keys + 4 start-default and notes-grace keys (each
     // group is pinned in its own spec), the SerpAPI daily cap and the 2 Brave passage budgets.
-    expect(researchSettingsRegistry.definitions).toHaveLength(200);
+    expect(researchSettingsRegistry.definitions).toHaveLength(198);
     // The report hand-over is on by default: the chat writer is on main before this ships (ADR-307).
     expect(researchSettingsRegistry.settings.handoverEnabled.default).toBe(true);
     expect(keys.every((key) => key.startsWith('research.'))).toBe(true);

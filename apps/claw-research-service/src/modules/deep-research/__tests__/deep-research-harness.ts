@@ -177,8 +177,9 @@ export class FakeJobStore {
     const rows = this.sources.get(job.id) ?? [];
     this.writeHits(rows, input);
     const tried = new Set(input.triedSourceIds ?? []);
+    const untried = new Set(input.untriedSourceIds ?? []);
     for (const row of rows) {
-      row.fetchTried = row.fetchTried || tried.has(row.id);
+      row.fetchTried = !untried.has(row.id) && (row.fetchTried || tried.has(row.id));
       const failed = input.failedPages?.find((entry) => entry.id === row.id);
       if (failed !== undefined) {
         row.failureCode = failed.failureCode;
@@ -529,7 +530,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     { notifyInBackground: notify } as never,
     ends,
   );
-  const pacer = { wait: vi.fn(async () => {}), penalize: vi.fn() };
+  const pacer = { wait: vi.fn(async () => 0), penalize: vi.fn() };
   const engines = new DeepJobEnginesManager(
     { executeEnginePage: executeExpansion, engineIsOpen: async () => false } as never,
     { findForDeepResearch: async () => state.engines } as never,

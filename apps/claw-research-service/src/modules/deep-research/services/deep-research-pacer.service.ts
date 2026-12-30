@@ -9,7 +9,7 @@ import { Injectable } from '@nestjs/common';
 export class DeepResearchPacerService {
   private nextAt = 0;
 
-  async wait(intervalMs: number): Promise<void> {
+  async wait(intervalMs: number): Promise<number> {
     const now = Date.now();
     const startAt = Math.max(now, this.nextAt);
     this.nextAt = startAt + intervalMs;
@@ -18,6 +18,8 @@ export class DeepResearchPacerService {
         setTimeout(resolve, startAt - now);
       });
     }
+    // Past one interval (the job's own spacing) the wait was behind other jobs' searches.
+    return Math.max(0, startAt - now - intervalMs);
   }
 
   penalize(delayMs: number): void {

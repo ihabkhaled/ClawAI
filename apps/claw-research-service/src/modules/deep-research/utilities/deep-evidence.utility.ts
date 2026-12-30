@@ -18,7 +18,8 @@ const hasNote = (source: Pick<ResearchJobSource, 'note'>): boolean =>
 /**
  * Which sources get a citation number, and which number. Decided here, in code, once: sources with a note first,
  * then the other pages read, then the best search hits; each group in score order. The numbers are 1..n and are
- * what the report may cite; a number that is not here does not exist.
+ * what the report may cite; a number that is not here does not exist. A mirrored or syndicated copy (the same text
+ * at another address) gets no number of its own: one text is one source, never two that agree with each other.
  */
 export function citationNumbersOf(
   sources: readonly ResearchJobSource[],
@@ -34,8 +35,23 @@ export function citationNumbersOf(
     (a, b) => rank(a) - rank(b) || b.score - a.score || a.id.localeCompare(b.id),
   );
   return new Map(
-    ordered.slice(0, Math.max(0, maxSources)).map((source, position) => [source.id, position + 1]),
+    withoutCopies(ordered)
+      .slice(0, Math.max(0, maxSources))
+      .map((source, position) => [source.id, position + 1]),
   );
+}
+
+/** The first of each identical text, in the order given; a source without a text hash is always kept. */
+function withoutCopies(ordered: readonly ResearchJobSource[]): ResearchJobSource[] {
+  const seen = new Set<string>();
+  return ordered.filter((source) => {
+    if (typeof source.contentHash !== 'string') {
+      return true;
+    }
+    const fresh = !seen.has(source.contentHash);
+    seen.add(source.contentHash);
+    return fresh;
+  });
 }
 
 /** One numbered source as the writer receives it. Note and excerpt are untrusted web text: one plain line each. */

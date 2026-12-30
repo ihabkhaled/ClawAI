@@ -261,8 +261,6 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       now,
       leaseUntilFor(settings.searchIntervalMs, now, this.limits()),
       settings.maxConcurrentJobs,
-      (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
-        .freeJobPriorityAfterMinutes,
     );
     if (job === null) {
       return null;

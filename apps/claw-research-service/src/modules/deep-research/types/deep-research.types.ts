@@ -103,7 +103,6 @@ export type DeepJobAdmissionInput = {
   /** Starts one user may make in a UTC day (registry). */
   startsPerUserPerDay: number;
   /** Queue places kept for paid plans (registry). */
-  queuePlacesReservedForPaid: number;
   /** The money this job would hold. */
   reserveMicroUsd: number;
   /** The plan's monthly research money budget per user (research governance); null = none. */
@@ -235,6 +234,8 @@ export type DeepJobCheckpoint = {
   progressed?: boolean;
   hits?: readonly DeepJobHit[];
   triedSourceIds?: readonly string[];
+  /** Pages charged for a wave that never started them: they become unread again. */
+  untriedSourceIds?: readonly string[];
   readPages?: readonly DeepJobReadPage[];
   /** Pages that were tried and not read: why, so the owner sees an honest coverage note. */
   failedPages?: readonly { id: string; failureCode: string }[];
@@ -377,6 +378,8 @@ export type DeepJobSearchPhase = {
   rateLimited: boolean;
   /** The job's money cap left no room for the next query: searching ended, reading goes on. */
   moneyCapped: boolean;
+  /** Time this phase waited behind OTHER jobs' searches; not counted against the job's time limit. */
+  queuedMs: number;
   /** Result-page requests sent to the engines, and how many were answered (the coverage ledger). */
   requestsSent: number;
   requestsAnswered: number;

@@ -4,8 +4,8 @@ import {
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
 import { DEEP_DELETED_REPORT_MARK } from '../constants/deep-price-policy.constants';
+import { DEEP_QUEUE_ORDER } from '../constants/deep-research.constants';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
-import { paidOrWaitedWhere } from '../utilities/deep-job-order.utility';
 import { dueJob } from '../utilities/deep-job-queries.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 
@@ -207,16 +207,15 @@ describe('the claim and the retention sweep, as the database is asked today', ()
   const lease = new Date('2026-12-20T12:01:00.000Z');
   const cutoff = new Date('2026-12-20T11:30:00.000Z');
 
-  it('asks for the oldest paid or long-waiting job first, then for the oldest due job', async () => {
+  it('asks once for the oldest due job, whatever the plan', async () => {
     const { repository, job } = makeRepository();
     job.count.mockResolvedValue(0);
-    job.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'j1', leaseToken: null });
+    job.findFirst.mockResolvedValueOnce({ id: 'j1', leaseToken: null });
 
-    await repository.claimNext('token', now, lease, 3, 30);
+    await repository.claimNext('token', now, lease, 3);
 
     expect(job.findFirst.mock.calls.map((call) => call[0])).toEqual([
-      { where: { AND: [dueJob(now), paidOrWaitedWhere(cutoff)] }, orderBy: { createdAt: 'asc' } },
-      { where: dueJob(now), orderBy: { createdAt: 'asc' } },
+      { where: dueJob(now), orderBy: DEEP_QUEUE_ORDER },
     ]);
     expect(job.update.mock.calls[0]?.[0].where).toEqual({ id: 'j1' });
   });
@@ -225,7 +224,7 @@ describe('the claim and the retention sweep, as the database is asked today', ()
     const { repository, job } = makeRepository();
     job.count.mockResolvedValue(3);
 
-    await expect(repository.claimNext('token', now, lease, 3, 30)).resolves.toBeNull();
+    await expect(repository.claimNext('token', now, lease, 3)).resolves.toBeNull();
     expect(job.findFirst).not.toHaveBeenCalled();
   });
 

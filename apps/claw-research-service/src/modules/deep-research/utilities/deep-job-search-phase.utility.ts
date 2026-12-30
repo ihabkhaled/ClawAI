@@ -27,6 +27,7 @@ export function emptySearchPhase(
     providersUsed: [],
     rateLimited: false,
     moneyCapped: false,
+    queuedMs: 0,
     requestsSent: 0,
     requestsAnswered: 0,
     lost: false,

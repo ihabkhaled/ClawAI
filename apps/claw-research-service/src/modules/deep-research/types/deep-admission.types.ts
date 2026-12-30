@@ -16,10 +16,6 @@ export type DeepAdmissionLimits = {
   /** What a start gets when the caller named no number: the page left as is, and every chat start (registry). */
   defaults: Pick<DeepJobCaps, 'maxQueries' | 'maxPages' | 'maxMinutes'>;
   startsPerUserPerDay: number;
-  /** Queue places kept for paid plans (registry); always held below the queue cap. */
-  queuePlacesReservedForPaid: number;
-  /** A Free job that waited this long counts as paid in the queue order (registry). */
-  freeJobPriorityAfterMinutes: number;
   retentionDays: number;
   allowanceTimeoutMs: number;
   settlementRetrySeconds: number;

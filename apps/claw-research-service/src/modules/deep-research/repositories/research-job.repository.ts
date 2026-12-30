@@ -22,12 +22,11 @@ import {
   DEEP_JOB_NOT_YET_DUE,
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
-import { DEEP_JOB_BIGINT_COUNTERS, DEEP_JOB_LOCK_KEY } from '../constants/deep-research.constants';
 import {
-  freeWaitCutoff,
-  inClaimOrder,
-  paidOrWaitedWhere,
-} from '../utilities/deep-job-order.utility';
+  DEEP_JOB_BIGINT_COUNTERS,
+  DEEP_JOB_LOCK_KEY,
+  DEEP_QUEUE_ORDER,
+} from '../constants/deep-research.constants';
 import {
   ACTIVE_JOB_STATUSES as ACTIVE,
   dueJob,
@@ -211,18 +210,14 @@ export class ResearchJobRepository {
     return done.count === 1;
   }
 
-  /** Waiting jobs in the order the worker will claim them (paid first, a long-waiting Free job counts as paid). */
-  async queuedOrder(
-    freeJobPriorityAfterMinutes: number,
-    now: Date = new Date(),
-  ): Promise<string[]> {
+  /** Waiting jobs in the order the worker claims them: first come, first served, whatever the plan. */
+  async queuedOrder(): Promise<string[]> {
     const rows = await this.prisma.researchJob.findMany({
       where: { status: ResearchJobStatus.QUEUED, ...VISIBLE, AND: [knownPricePolicy()] },
-      select: { id: true, planSlug: true, createdAt: true },
+      orderBy: DEEP_QUEUE_ORDER,
+      select: { id: true },
     });
-    return inClaimOrder(rows, freeWaitCutoff(now, freeJobPriorityAfterMinutes)).map(
-      (row) => row.id,
-    );
+    return rows.map((row) => row.id);
   }
 
   async runningCount(): Promise<number> {
@@ -306,7 +301,7 @@ export class ResearchJobRepository {
   }
 
   /**
-   * The oldest job that is due, when the platform still has a slot. Taking over
+   * The oldest accepted job that is due (`DEEP_QUEUE_ORDER`), when the platform still has a slot. Taking over
    * a job its owner never gave back (a crash) counts a restart.
    */
   async claimNext(
@@ -314,7 +309,6 @@ export class ResearchJobRepository {
     now: Date,
     leaseUntil: Date,
     maxConcurrent: number,
-    freeJobPriorityAfterMinutes: number,
   ): Promise<ResearchJob | null> {
     return this.prisma.$transaction(async (tx) => {
       await this.lock(tx);
@@ -324,14 +318,10 @@ export class ResearchJobRepository {
       if (held >= maxConcurrent) {
         return null;
       }
-      // Paid (or long-waiting Free) first, oldest first; otherwise the oldest Free job. Same order as `queuedOrder`.
-      const cutoff = freeWaitCutoff(now, freeJobPriorityAfterMinutes);
-      const next =
-        (await tx.researchJob.findFirst({
-          where: { AND: [dueJob(now), paidOrWaitedWhere(cutoff)] },
-          orderBy: { createdAt: 'asc' },
-        })) ??
-        (await tx.researchJob.findFirst({ where: dueJob(now), orderBy: { createdAt: 'asc' } }));
+      const next = await tx.researchJob.findFirst({
+        where: dueJob(now),
+        orderBy: DEEP_QUEUE_ORDER,
+      });
       return next === null
         ? null
         : tx.researchJob.update({
@@ -744,6 +734,12 @@ export class ResearchJobRepository {
       await tx.researchJobSource.updateMany({
         where: { jobId, id: { in: [...(input.triedSourceIds ?? [])] } },
         data: { fetchTried: true },
+      });
+    }
+    if ((input.untriedSourceIds?.length ?? 0) > 0) {
+      await tx.researchJobSource.updateMany({
+        where: { jobId, id: { in: [...(input.untriedSourceIds ?? [])] } },
+        data: { fetchTried: false },
       });
     }
     for (const { id, failureCode } of input.failedPages ?? []) {

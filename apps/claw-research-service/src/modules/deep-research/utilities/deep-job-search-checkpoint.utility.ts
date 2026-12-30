@@ -55,7 +55,8 @@ export function checkpointAfterSearch(
       costMicroUsd: totals.costMicroUsd,
       // Already inside costMicroUsd; kept apart so the owner's report can show what vendors charged.
       vendorCostMicroUsd,
-      activeMs: Date.now() - context.startedAt,
+      // The job's own working time: waiting behind other jobs' searches is left out.
+      activeMs: Math.max(0, Date.now() - context.startedAt - phase.queuedMs),
     },
     consecutiveFailures: phase.consecutiveFailures,
     progressed: phase.attempted.length > phase.failed,

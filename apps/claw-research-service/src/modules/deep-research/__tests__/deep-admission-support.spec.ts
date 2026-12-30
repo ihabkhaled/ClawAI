@@ -25,7 +25,6 @@ describe('the admission numbers are registry settings', () => {
     expect(readDeepAdmissionLimits(undefined)).toEqual(DEFAULT_DEEP_ADMISSION_LIMITS);
     expect(settings.retentionDays.default).toBe(90);
     expect(settings.startsPerUserPerDay.default).toBe(20);
-    expect(settings.queuePlacesReservedForPaid.default).toBe(3);
     expect(DEFAULT_DEEP_ADMISSION_LIMITS.large.maxPages).toBeGreaterThan(
       DEFAULT_DEEP_ADMISSION_LIMITS.standard.maxPages,
     );

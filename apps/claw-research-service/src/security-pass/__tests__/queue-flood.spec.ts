@@ -4,7 +4,8 @@ import { loadRefusalOf } from '../../modules/deep-research/utilities/deep-job-ad
 
 /**
  * Security pass (rule 69), threat 5: one kind of account must not be able to fill the shared queue so that
- * another kind cannot start. Places are kept for paid plans (registry setting), so Free jobs cannot take the whole queue.
+ * another kind cannot start. What bounds one user is the per-user active cap and the daily start cap; the queue
+ * is first come, first served for every plan.
  */
 const settings = {
   enabled: true,
@@ -31,7 +32,6 @@ const usage = (queued: number): never =>
   }) as never;
 const inputFor = (planSlug: string, queued: number, isAdmin = false): never =>
   ({
-    queuePlacesReservedForPaid: 3,
     settings,
     facts: { readable: true, isAdmin, planSlug, researchAllowed: true },
     usage: usage(queued),
@@ -41,15 +41,12 @@ const inputFor = (planSlug: string, queued: number, isAdmin = false): never =>
   }) as never;
 
 describe('the shared queue (threat 5)', () => {
-  it('Free starts stop short of the places kept for paid plans', () => {
-    expect(loadRefusalOf(inputFor('free', 6))).toBeNull();
-    expect(loadRefusalOf(inputFor('free', 7))).toBe('QUEUE_FULL');
-  });
-
-  it('a paying plan and an admin use the kept places, and the whole queue still has a cap', () => {
-    expect(loadRefusalOf(inputFor('pro', 9))).toBeNull();
-    expect(loadRefusalOf(inputFor('free', 0, true))).toBeNull();
-    expect(loadRefusalOf(inputFor('pro', 10))).toBe('QUEUE_FULL');
+  it('every plan may use every place, and the queue still has one cap', () => {
+    for (const plan of ['free', 'pro']) {
+      expect(loadRefusalOf(inputFor(plan, 9))).toBeNull();
+      expect(loadRefusalOf(inputFor(plan, 10))).toBe('QUEUE_FULL');
+    }
+    expect(loadRefusalOf(inputFor('free', 10, true))).toBe('QUEUE_FULL');
   });
 
   it('a user with one job waiting cannot add a second (the per-user cap works)', () => {

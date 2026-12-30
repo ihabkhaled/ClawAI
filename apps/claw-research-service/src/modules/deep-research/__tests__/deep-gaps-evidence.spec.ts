@@ -193,6 +193,22 @@ describe('citation numbers, fixed in code', () => {
     expect(numbers.get('hit')).toBe(4);
   });
 
+  it('gives one number to the same text found at several addresses, the best copy first', () => {
+    const numbers = citationNumbersOf(
+      [
+        source('mirror', { contentHash: 'same', score: 9 }),
+        source('original', { contentHash: 'same', note: 'A note', score: 1 }),
+        source('other', { contentHash: 'other', score: 2 }),
+        source('unread-a', { fetched: false }),
+        source('unread-b', { fetched: false }),
+      ],
+      10,
+    );
+
+    expect([...numbers.keys()]).toEqual(['original', 'other', 'unread-a', 'unread-b']);
+    expect(numbers.has('mirror')).toBe(false);
+  });
+
   it('numbers no more than the limit', () => {
     const many = Array.from({ length: 30 }, (_v, index) => source(`s${String(index)}`));
 

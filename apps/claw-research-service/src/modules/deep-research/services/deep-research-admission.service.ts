@@ -161,7 +161,7 @@ export class DeepResearchAdmissionService {
     const [snapshot, usage, queued, running] = await Promise.all([
       this.allowance.allowance(userId).catch(() => null),
       this.jobs.usage(this.windowOf(userId, now)),
-      this.jobs.queuedOrder(limits.freeJobPriorityAfterMinutes),
+      this.jobs.queuedOrder(),
       this.jobs.runningCount(),
     ]);
     const size = this.snapshotBounds(limits, snapshot);
@@ -519,7 +519,6 @@ export class DeepResearchAdmissionService {
       reserveMicroUsd,
       userBudgetMicroUsd,
       startsPerUserPerDay: limits.startsPerUserPerDay,
-      queuePlacesReservedForPaid: limits.queuePlacesReservedForPaid,
     };
   }
 

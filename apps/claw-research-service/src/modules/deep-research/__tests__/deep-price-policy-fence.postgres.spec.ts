@@ -37,7 +37,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
 
   const newer = (over: Parameters<typeof addJob>[1] = {}): Promise<ResearchJob> =>
     addJob(prisma, { pricePolicyVersion: NEWER, ...over });
-  const claim = (): Promise<ResearchJob | null> => repo.claimNext('lease', NOW, minutes(2), 5, 10);
+  const claim = (): Promise<ResearchJob | null> => repo.claimNext('lease', NOW, minutes(2), 5);
   const settlement = () => {
     const allowance = { settle: vi.fn(async () => {}) };
     return { allowance, service: new DeepJobSettlementService(repo, allowance as never) };
@@ -83,7 +83,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
     await expect(claim()).resolves.toBeNull();
 
     await expect(bytesOf(prisma, theirs.id)).resolves.toEqual(before);
-    await expect(repo.queuedOrder(10, NOW)).resolves.not.toContain(theirs.id);
+    await expect(repo.queuedOrder()).resolves.not.toContain(theirs.id);
     await expect(
       new ResearchJobGaugesRepository(prisma as never).oldestDueSince(minutes(5)),
     ).resolves.toEqual(ours.nextRunAt);
@@ -303,7 +303,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
       const owed = await addJob(prisma, done);
       const abandoned = await addJob(prisma, start);
       try {
-        expect((await previous.claimNext('old', NOW, minutes(2), 5, 10))?.id).toBe(ours.id);
+        expect((await previous.claimNext('old', NOW, minutes(2), 5))?.id).toBe(ours.id);
         expect((await previous.unsettled(10)).map((job) => job.id)).toContain(owed.id);
         expect((await previous.claimStalePending(NOW, 10)).map((job) => job.id)).toContain(
           abandoned.id,

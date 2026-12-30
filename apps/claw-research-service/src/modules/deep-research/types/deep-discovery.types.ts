@@ -115,7 +115,9 @@ export type DeepJobSelection = {
 export type DeepJobReadOutcome =
   | { kind: 'READ'; id: string; page: DeepJobReadPageResult }
   | { kind: 'BLOCKED'; id: string; failure: DeepJobReadFailure }
-  | { kind: 'FAILED'; id: string; failure: DeepJobReadFailure; attempts: number };
+  | { kind: 'FAILED'; id: string; failure: DeepJobReadFailure; attempts: number }
+  /** Never fetched: the pages phase ended while it still waited behind other reads. It goes back to the unread pages. */
+  | { kind: 'DEFERRED'; id: string };
 
 export type DeepJobReadPageResult = {
   title: string | null;

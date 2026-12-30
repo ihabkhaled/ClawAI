@@ -57,7 +57,7 @@ export class DeepJobEnginesManager {
     if (engines.length < request.engines.length) {
       this.logger.warn('research.deep engines without a price are not asked');
     }
-    const answers = await Promise.all(engines.map((engine) => this.askRow(request, engine)));
+    const answers = await this.askRows(request, engines);
     const answer: DeepJobQueryAnswer = {
       hits: [],
       sent: 0,
@@ -80,6 +80,34 @@ export class DeepJobEnginesManager {
     }
     answer.engines = [...new Set(answer.engines)];
     return answer;
+  }
+
+  /**
+   * Every row at once. A row that breaks outside its own search (its breaker state or its charge cannot be read or
+   * written) is left out and the others' results are kept; only when every row breaks does the query fail.
+   */
+  private async askRows(
+    request: DeepJobQueryRequest,
+    engines: readonly DeepJobEngine[],
+  ): Promise<DeepJobQueryAnswer[]> {
+    const settled = await Promise.allSettled(engines.map((engine) => this.askRow(request, engine)));
+    const answers: DeepJobQueryAnswer[] = [];
+    const broken: unknown[] = [];
+    for (const [index, result] of settled.entries()) {
+      if (result.status === 'fulfilled') {
+        answers.push(result.value);
+      } else {
+        broken.push(result.reason);
+        const name = engines.at(index)?.row.name ?? '';
+        this.logger.warn(
+          `research.deep engine broke row=${name}: ${describeErrorForLog(result.reason)}`,
+        );
+      }
+    }
+    if (answers.length === 0 && broken.length > 0) {
+      throw broken.at(0);
+    }
+    return answers;
   }
 
   /** One row: its pages in order, stopping at the first failure, an empty page or a page with nothing new. */

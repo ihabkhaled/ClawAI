@@ -106,10 +106,10 @@ export class DeepJobSearchManager {
       return false;
     }
     const timeBound = input.maxMinutes === undefined ? undefined : { maxMinutes: input.maxMinutes };
-    if (sliceTimeIsUp(context.job, context.startedAt, Date.now(), timeBound)) {
+    if (sliceTimeIsUp(context.job, context.startedAt + phase.queuedMs, Date.now(), timeBound)) {
       return false;
     }
-    await this.pacer.wait(context.settings.searchIntervalMs);
+    phase.queuedMs += await this.pacer.wait(context.settings.searchIntervalMs);
     const held = await this.jobs.heartbeat(
       context.job.id,
       context.leaseToken,

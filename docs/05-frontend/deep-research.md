@@ -134,3 +134,8 @@ Report retention has six admin settings, one per system plan (`auth.deepResearch
    (`deepResearch.cost.spendStop`). No amount is shown: customers are sent none.
 3. "Use in a new chat" creates the chat, attaches the sources in research-service and then calls
    `POST /deep-research/threads/:threadId/jobs/:jobId`, so the chat opens with the question and the report.
+
+## Queue setting text (2026-12-30)
+
+The admin settings for Deep research admission describe the first come, first served queue in 13 locales
+([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).

@@ -180,10 +180,10 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
   it('claims through an index', async () => {
     const until = new Date(NOW.getTime() + 60_000);
     const scans = [
-      ...(await plansOf('claim.next', () => jobs.claimNext('t-new', NOW, until, 1000, 30))),
+      ...(await plansOf('claim.next', () => jobs.claimNext('t-new', NOW, until, 1000))),
       ...(await plansOf('claim.byId', () => jobs.claimById('j1001', 't-one', NOW, until))),
       ...(await plansOf('claim.running', () => jobs.runningCount())),
-      ...(await plansOf('claim.queue', () => jobs.queuedOrder(30, NOW))),
+      ...(await plansOf('claim.queue', () => jobs.queuedOrder())),
     ];
 
     expect(sequential(scans)).toEqual([]);
