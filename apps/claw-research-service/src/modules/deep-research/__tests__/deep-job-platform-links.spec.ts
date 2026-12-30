@@ -376,7 +376,7 @@ describe('platformRecordPage', () => {
     const page = platformRecordPage(
       record({ caption: { evil: true } as never, title: 'Only this' }),
     );
-    expect(page?.excerpt).toBe('Only this');
+    expect(page?.excerpt).toBe('Title: Only this');
   });
 
   it('maps the provenance to the read route', () => {

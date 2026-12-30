@@ -15444,6 +15444,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchPublicArtifact"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchRun"
           },
           {
@@ -16079,7 +16084,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 391
+        "testFiles": 393
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17186,7 +17191,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5866,
+    "totalTestFiles": 5868,
     "workspaceCount": 36
   }
 }

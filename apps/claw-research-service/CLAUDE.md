@@ -912,6 +912,10 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - `POST /research/search-providers/:id/try` (admin, body `{ sample? }`, served by `vendor-read/controllers/search-provider-try.controller.ts`): a search row runs the fixed sentence (or the admin's vetted search words) and returns the first 3 results (title, address, snippet) or a fixed failure sentence. A paid vendor row is read with a safe sample for its `PlatformReadKind` (`VENDOR_TRY_SAMPLES`; a typed `sample` passes `trySampleFor`, the same checks a job's input passes, else 400) through the very read path a job uses. Records nothing, never echoes the adapter's raw error. See "Admin Try and Test of a vendor row" below.
 - `POST /research/search-providers/:id/test` (admin, same controller): a mapped vendor row is proved by the same sample read (counted, flat price of a few thousandths of a cent to a cent); an actor row keeps the free key check, because a run is never started to test.
 
+## Deep research reuse (2026-12-31, off)
+
+- `DeepReuseService` and `research_public_artifacts` ([ADR-354](../../docs/13-adr/adr-354-deep-research-reuse-keeps-public-addresses-only.md)). Never add an owner, job, topic or text column, never let a chat-started job take part, and raise `DEEP_REUSE_POLICY_VERSION` when what is stored or matched changes.
+
 ## Deep research discovery (2026-12-17)
 
 - Discovery goes to every `findForDeepResearch()` row; chat research keeps `findEnabled()` (no `deepResearchOnly`, no archived). Never ask a

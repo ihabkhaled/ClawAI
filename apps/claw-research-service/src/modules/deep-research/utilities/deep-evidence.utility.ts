@@ -7,6 +7,7 @@ import {
   type DeepResearchSourceType,
 } from '@claw/shared-types';
 
+import { DEEP_REUSE_PROVIDER_KIND } from '../constants/deep-reuse.constants';
 import { originFinder } from './deep-copy-text.utility';
 import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
@@ -34,8 +35,12 @@ export function citationNumbersOf(
     }
     return source.fetched ? 1 : 2;
   };
-  const flagged = new Set(sources.filter(pageAddressesAModel));
-  const ordered = [...sources].sort(
+  // An address another job found is not a source until this job opened it.
+  const citable = sources.filter(
+    (source) => source.fetched || source.providerKind !== DEEP_REUSE_PROVIDER_KIND,
+  );
+  const flagged = new Set(citable.filter(pageAddressesAModel));
+  const ordered = citable.sort(
     (a, b) =>
       Number(flagged.has(a)) - Number(flagged.has(b)) ||
       rank(a) - rank(b) ||

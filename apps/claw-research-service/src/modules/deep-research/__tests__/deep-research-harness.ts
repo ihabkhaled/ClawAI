@@ -444,6 +444,8 @@ export type DeepHarness = {
 export type HarnessOptions = {
   /** When given, every end path settles through it (the real end manager and settlement service). */
   allowance?: { settle: Mock };
+  /** When given, the job asks it for the addresses an equal job left (public research reuse). */
+  reuse?: { find: Mock };
   /** When given, paid calls are held on these charge rows and the options of a job run. */
   money?: { charges: object; models: object };
   /** When given, a job at its accepted limit pauses through it. */
@@ -610,6 +612,8 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     undefined,
     undefined,
     optionsManager,
+    undefined,
+    options.reuse as never,
   );
   const worker = new DeepJobWorkerManager(
     store as never,

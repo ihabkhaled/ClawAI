@@ -22,6 +22,7 @@ import {
   DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS,
   DEEP_JOB_SNIPPET_MAX_CHARS,
 } from '../constants/deep-research.constants';
+import { PUBLISHED_AHEAD_MAX_MS } from '../constants/deep-evidence.constants';
 import { onePerOrigin } from './deep-job-origin.utility';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
 import type { DeepJobQueryMeta } from '../types/deep-discovery.types';
@@ -62,6 +63,12 @@ function excerptOf(result: PlatformTaggedResult): Pick<DeepJobHit, 'snippet' | '
     : { snippet: snippet.slice(0, DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS), providerText: text };
 }
 
+/** A publication date as a page or engine claims it. One in the future is false, so it is dropped. */
+function publishedDateOf(value: string | null): Date | null {
+  const date = toDateOrNull(value);
+  return date !== null && date.getTime() > Date.now() + PUBLISHED_AHEAD_MAX_MS ? null : date;
+}
+
 /** One query's answer as job hits, scored by reciprocal rank (`weight` for the topic itself). */
 export function hitsOfQuery(
   query: string,
@@ -79,7 +86,7 @@ export function hitsOfQuery(
       query,
       score: weight / (DEEP_JOB_RRF_K + rank + 1),
       providerKind: result.providerKind,
-      publishedAt: toDateOrNull(result.publishedAt),
+      publishedAt: publishedDateOf(result.publishedAt),
     }));
 }
 
@@ -223,7 +230,7 @@ export function hitsOfPage(input: PageOfHits): DeepJobHit[] {
         query: input.query,
         score: input.weight / (DEEP_JOB_RRF_K + offset + rank + 1),
         providerKind: input.engine.slice(0, DEEP_JOB_LABEL_MAX_CHARS),
-        publishedAt: toDateOrNull(result.publishedAt),
+        publishedAt: publishedDateOf(result.publishedAt),
         rankPage: input.page,
         rankPosition: rank + 1,
         language: input.meta?.language ?? null,

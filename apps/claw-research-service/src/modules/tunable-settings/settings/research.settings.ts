@@ -15,6 +15,7 @@ import { deepFreeSettings } from './deep-free.settings';
 import { deepDisclosureSettings } from './deep-disclosure.settings';
 import { deepJobSettings } from './deep-job.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
+import { deepReuseSettings } from './deep-reuse.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
 import { vendorReadSettingDefinitions } from './vendor-read.settings';
 
@@ -625,6 +626,7 @@ export const researchSettingsRegistry = defineRegistry(
     ...deepAdmissionSettings,
     // ---- Deep research planner, notes, gaps and report hand-over (2026-12-17).
     ...deepPlannerSettings,
+    ...deepReuseSettings,
     // ---- Source catalogue (Deep research, ADR-307): how much a protocol reader takes from one site.
     catalogFeedMaxItems: intSetting({
       key: 'research.catalog.feedMaxItems',

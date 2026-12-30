@@ -14,6 +14,7 @@ import { DEEP_EXHAUSTIVE_AFTER } from '../constants/deep-option.constants';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { DeepDisclosureService } from '../services/deep-disclosure.service';
+import { DeepReuseService } from '../services/deep-reuse.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { planDocumentOf } from '../utilities/deep-plan-document.utility';
 import { queriesBeforeFollowUp } from '../utilities/deep-follow-up-share.utility';
@@ -95,6 +96,7 @@ export class DeepJobSliceManager {
     @Optional() private readonly freeSources?: DeepJobFreeSourcesManager,
     @Optional() private readonly options?: DeepJobOptionsManager,
     @Optional() private readonly disclosure?: DeepDisclosureService,
+    @Optional() private readonly reuse?: DeepReuseService,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
@@ -425,30 +427,38 @@ export class DeepJobSliceManager {
         : rules.bounds.maxCostMicroUsd -
           committedMicroUsdOf(context.job) -
           totalsOf(scope.tally, context.prices).costMicroUsd;
-    const [phase, found, social, freeHits] = await this.spend.runInScope(scope, async () => {
-      // Vendor spend counts inside the job's cap, so the social round runs first and the searches see what it cost.
-      const vendor: DeepJobAcademicFound = stage.social
-        ? await this.social.run(context.job, moneyLeft())
-        : { hits: [], providersUsed: [] };
-      const [searched, academic, freeFound] = await Promise.all([
-        this.searches.run(context, {
-          queries: stage.taken,
-          meta: planState.meta ?? {},
-          knownKeys: stage.knownKeys,
-          engines,
-          tunables: rules.tunables,
-          maxMinutes: rules.bounds.maxMinutes,
-          moneyLeft,
-        }),
-        this.academic.run(context.job, stage.academic),
-        this.freeSources?.run({
-          queries: stage.taken,
-          meta: planState.meta ?? {},
-          seedHosts: stage.seedHosts,
-        }) ?? { hits: [], providersUsed: [] },
-      ]);
-      return [searched, academic, vendor, freeFound] as const;
-    });
+    const [phase, found, social, freeHits, reused] = await this.spend.runInScope(
+      scope,
+      async () => {
+        // Vendor spend counts inside the job's cap, so the social round runs first and the searches see what it cost.
+        const vendor: DeepJobAcademicFound = stage.social
+          ? await this.social.run(context.job, moneyLeft())
+          : { hits: [], providersUsed: [] };
+        const [searched, academic, freeFound, reusedFound] = await Promise.all([
+          this.searches.run(context, {
+            queries: stage.taken,
+            meta: planState.meta ?? {},
+            knownKeys: stage.knownKeys,
+            engines,
+            tunables: rules.tunables,
+            maxMinutes: rules.bounds.maxMinutes,
+            moneyLeft,
+          }),
+          this.academic.run(context.job, stage.academic),
+          this.freeSources?.run({
+            queries: stage.taken,
+            meta: planState.meta ?? {},
+            seedHosts: stage.seedHosts,
+          }) ?? { hits: [], providersUsed: [] },
+          // Once per job, at its first search: addresses an equal job opened (`research.deepReuse.enabled`).
+          (stage.social ? this.reuse?.find(context.job) : undefined) ?? {
+            hits: [],
+            providersUsed: [],
+          },
+        ]);
+        return [searched, academic, vendor, freeFound, reusedFound] as const;
+      },
+    );
     scope.closed = true;
     if (phase.lost) {
       return null;
@@ -457,7 +467,10 @@ export class DeepJobSliceManager {
     const job = await this.jobs.checkpoint(
       checkpointAfterSearch(
         context,
-        withAcademicHits(withAcademicHits(withAcademicHits(phase, found), social), freeHits),
+        withAcademicHits(
+          withAcademicHits(withAcademicHits(withAcademicHits(phase, found), social), freeHits),
+          reused,
+        ),
         totals,
         rules.bounds.maxLinks,
         social.vendorCostMicroUsd ?? 0,

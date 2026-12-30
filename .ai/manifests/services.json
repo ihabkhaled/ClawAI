@@ -687,6 +687,7 @@
         "ResearchMediaTranscription",
         "ResearchPlanLimit",
         "ResearchPlatform",
+        "ResearchPublicArtifact",
         "ResearchRun",
         "ResearchSource",
         "RuntimeCrawlConfig",
@@ -698,7 +699,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 391,
+      "testFiles": 393,
       "testRunner": "vitest"
     },
     {

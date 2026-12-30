@@ -172,3 +172,9 @@ hidden models and why, and saves per-plan overrides. A model is picked with the 
 themselves are saved on the settings page. The pricing and FAQ copy in 13 languages says the highest plan has every
 model and other paid plans follow their model credit. The preview is per plan: credit a user bought counts for that
 user only and is explained in the page text. A finished top-up refreshes model access at once.
+
+## Deep research reuse setting text (2026-12-31)
+
+`research.deepReuse.enabled` and `research.deepReuse.maxAgeHours` have text in all 13 locales in
+`registry-setting-text/research-deep-reuse.ts`, group "Deep research reuse"; `deep-reuse.settings.ts` is in the guard's
+research row. The research registry holds 209 definitions.

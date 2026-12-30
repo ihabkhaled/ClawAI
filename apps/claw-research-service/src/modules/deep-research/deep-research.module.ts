@@ -20,6 +20,8 @@ import { DeepAllowanceClient } from './clients/deep-allowance.client';
 import { DeepReportRateClient } from './clients/deep-report-rate.client';
 import { DeepWriterPreflightClient } from './clients/deep-writer-preflight.client';
 import { DeepJobEndManager } from './managers/deep-job-end.manager';
+import { ResearchPublicArtifactRepository } from './repositories/research-public-artifact.repository';
+import { DeepReuseService } from './services/deep-reuse.service';
 import { DeepJobEnder } from './services/deep-job-ender';
 import { DeepAdmissionLimitsService } from './services/deep-admission-limits.service';
 import { DeepJobEventsService } from './services/deep-job-events.service';
@@ -138,6 +140,8 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepJobSettlementService,
     DeepJobSettlementLoopService,
     DeepJobEndManager,
+    DeepReuseService,
+    ResearchPublicArtifactRepository,
     // The hand-over sweep and the report write-back end a job through the one end manager (settlement included).
     { provide: DeepJobEnder, useExisting: DeepJobEndManager },
     ResearchJobDashboardRepository,

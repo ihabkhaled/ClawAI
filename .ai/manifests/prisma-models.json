@@ -318,6 +318,7 @@
       "ResearchMediaTranscription",
       "ResearchPlanLimit",
       "ResearchPlatform",
+      "ResearchPublicArtifact",
       "ResearchRun",
       "ResearchSource",
       "RuntimeCrawlConfig",

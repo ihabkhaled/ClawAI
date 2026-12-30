@@ -164,6 +164,7 @@ const SCOPES: readonly ScopeRow[] = [
       'deep-admission.settings.ts',
       'deep-planner.settings.ts',
       'deep-disclosure.settings.ts',
+      'deep-reuse.settings.ts',
     ],
   },
 ];

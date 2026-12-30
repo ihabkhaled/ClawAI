@@ -6,6 +6,7 @@ import { outcomeOf } from '../utilities/deep-job-outcome.utility';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepJobEventsService } from '../services/deep-job-events.service';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
+import { DeepReuseService } from '../services/deep-reuse.service';
 
 /**
  * What every way a job can end does once its final row is saved: audit its end and count it for K3 (once), then
@@ -22,6 +23,7 @@ export class DeepJobEndManager {
     private readonly settlement: DeepJobSettlementService,
     private readonly events: DeepJobEventsService,
     @Optional() private readonly metrics?: ResearchMetricsService,
+    @Optional() private readonly reuse?: DeepReuseService,
   ) {}
 
   async ended(jobId: string, first = true): Promise<void> {
@@ -36,6 +38,7 @@ export class DeepJobEndManager {
         this.metrics?.recordDeepJob(outcomeOf(job.status));
       }
       await this.settlement.settle(jobId);
+      await this.reuse?.publish(jobId);
     } catch (error) {
       this.logger.warn(
         `research.deep end handling failed job=${jobId}: ${describeErrorForLog(error)}`,

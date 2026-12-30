@@ -29,6 +29,11 @@ function lineOf(value: unknown): string {
     : '';
 }
 
+function labelled(label: string, value: unknown): string {
+  const line = lineOf(value);
+  return line === '' ? '' : `${label}: ${line}`.slice(0, LINE_MAX_CHARS);
+}
+
 /**
  * True when the record holds the page's own words: a caption, a transcript or a comment. A title or an author
  * name alone is not a page that was read.
@@ -46,16 +51,19 @@ export function hasPageText(record: PlatformContentRecord): boolean {
  * ever read as an instruction. Null when the record holds no text at all.
  */
 export function platformRecordPage(record: PlatformContentRecord): DeepJobReadPageResult | null {
+  // Every line says what it is, so a comment is never read as the video's own words. A line has no line break,
+  // so a hostile comment cannot start a second line with another label.
+  const rowsOf = (
+    rows: PlatformContentRecord['transcript' | 'comments'],
+    label: string,
+  ): string[] =>
+    (Array.isArray(rows) ? rows.slice(0, LINES_MAX) : []).map((row) => labelled(label, row?.text));
   const lines = [
-    lineOf(record.title),
-    lineOf(record.author),
-    lineOf(record.caption),
-    ...(Array.isArray(record.transcript) ? record.transcript.slice(0, LINES_MAX) : []).map((row) =>
-      lineOf(row?.text),
-    ),
-    ...(Array.isArray(record.comments) ? record.comments.slice(0, LINES_MAX) : []).map((row) =>
-      lineOf(row?.text),
-    ),
+    labelled('Title', record.title),
+    labelled('Author', record.author),
+    labelled('Caption', record.caption),
+    ...rowsOf(record.transcript, 'Transcript'),
+    ...rowsOf(record.comments, 'Comment (opinion)'),
   ].filter((line) => line.length > 0);
   const text = lines.join('\n');
   if (text.length === 0) {

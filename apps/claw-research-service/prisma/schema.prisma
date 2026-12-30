@@ -1200,3 +1200,16 @@ model ResearchDisclosureConsent {
   @@index([jobId, userId])
   @@map("research_disclosure_consents")
 }
+
+/// Public research kept for a later equal job (`research.deepReuse.enabled`). No owner, job, topic or text:
+/// `matchKey` is a hash and `sources` holds public addresses with their type, date, language and country.
+model ResearchPublicArtifact {
+  id          String   @id @default(cuid())
+  matchKey    String   @unique @map("match_key")
+  sources     Json
+  collectedAt DateTime @map("collected_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([collectedAt])
+  @@map("research_public_artifacts")
+}

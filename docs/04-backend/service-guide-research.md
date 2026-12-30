@@ -2176,3 +2176,20 @@ before turning the switch on.
 - `GET /research/deep/eligibility` adds `disclosureCheck`.
 - Table `research_disclosure_consents` (migration `20261231143000`, additive; rows stay when a job is removed).
 - The slice asks `DeepDisclosureService.mayDispatch` first; a missing record ends the job `CONSENT_MISSING`.
+
+## Update 2026-12-31 - reuse of public research (off), labelled lines, dates
+
+- **Reuse** ([ADR-354](../13-adr/adr-354-deep-research-reuse-keeps-public-addresses-only.md)). `DeepReuseService`:
+  `publish` runs when a job ends (after settlement, completed jobs only); `find` runs at a job's first search and adds the
+  addresses as `REUSE` links. Table `research_public_artifacts` (migration `20261231173000`). Settings
+  `research.deepReuse.enabled` (off) and `research.deepReuse.maxAgeHours` (24). Turning it off stops reading and writing
+  at once. Stored rows are deleted when a later eligible job ends and they are older than the age; while the switch is
+  off nothing is deleted, but nothing is served.
+- **Threats and controls.** Leak of one user's research: no owner, topic or text column; chat-started, focused or
+  question jobs never take part; exact match only. Private address: credentials, access parameters, opaque runs, ports and
+  local hosts are refused on write and again on read. Hostile page: pages that address a model are not kept, and a later
+  job filters what it reads as usual. Stale facts: age limit, and the page is opened again. Residual: the topic check is
+  a pattern check, and timing may hint that a page was cached.
+- **Platform records.** Each line is labelled (`Title`, `Author`, `Caption`, `Transcript`, `Comment (opinion)`) inside the
+  same 600 character line cap. No audio or frames are sampled by a Deep research job.
+- **Dates.** A claimed publication date more than two days ahead is stored as unknown.
