@@ -51,6 +51,8 @@ import { ResearchJobSourceRepository } from './repositories/research-job-source.
 import { ResearchJobListRepository } from './repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from './repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from './repositories/research-job.repository';
+import { ResearchJobChargeRepository } from './repositories/research-job-charge.repository';
+import { DeepJobLedgerService } from './services/deep-job-ledger.service';
 import { DeepJobEvidenceService } from './services/deep-job-evidence.service';
 import { DeepJobReportWritebackService } from './services/deep-job-report-writeback.service';
 import { DeepJobSourcesReadyService } from './services/deep-job-sources-ready.service';
@@ -102,6 +104,8 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     ResearchClaimRepository,
     ResearchEvidenceStoreService,
     ResearchJobRepository,
+    ResearchJobChargeRepository,
+    DeepJobLedgerService,
     ResearchJobListRepository,
     ResearchJobSourceViewRepository,
     ResearchJobSourceRepository,

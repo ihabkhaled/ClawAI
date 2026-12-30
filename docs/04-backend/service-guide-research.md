@@ -1867,7 +1867,38 @@ Booked calls equal calls sent (DR-316, `deep-job-booked-calls.spec.ts`, counted 
 - A search that gave up after sending (its units are released) is booked in full per request sent.
 - A failed call is booked per request that left the service (`searchRequestCount` in the error details). Nothing
   sent (row refused before the send, daily cap spent) means nothing booked; a failure that says nothing counts as
-  one request; a rate limit books nothing.
+  one request. A rate limit does not book the request turned away; the ones the same page sent before it are booked.
+
+## Update 2026-12-30 - the job charge ledger
+
+Only a job whose `pricePolicyVersion` is above 1 uses it, and this image starts none. `DeepJobLedgerService` holds money in
+`research_job_charges` before every paid call: each search request (asked in `onNetworkCall`, before the usage lease),
+planner, notes and gap model calls, the social round, and a vendor's read of one link.
+
+| Row state  | Meaning                                                   | Job money                           |
+| ---------- | --------------------------------------------------------- | ----------------------------------- |
+| `HELD`     | about to be sent, or in flight, or its booking failed     | its most is in `heldMicroUsd`       |
+| `SETTLED`  | it ran                                                    | hold ends, cost added to the job    |
+| `RELEASED` | not sent, or turned away unbilled                         | hold ends                           |
+| `UNKNOWN`  | sent, nobody knows whether it is billed; never sent again | hold stays, not booked to the owner |
+
+- The hold is one `UPDATE`: spent + held + report reserve + this call stays at or under the cap, on a `RUNNING` job held
+  by this lease. A refused search ends the searching; a refused model call or link read skips that step (a link is
+  then read as a plain page).
+- The operation id names the call (engine, query, page and request; prompt; link; the social round), so a restarted
+  worker repeats the id and is refused instead of paying twice.
+- Ledger money is kept out of the slice's spend tally (`ResearchSpendService.runOnLedger`), so it is added once.
+- The job is booked at most what the call held; a higher real cost stays on the row (a job without a cap gets the real cost).
+- A model call that was refused or never sent is released; one sent with no usable answer is unknown.
+- Settlement turns rows still `HELD` into `UNKNOWN` under the job's row lock, then reads the job again and tells that cost.
+  A cost that arrives later stays on its row.
+- Known limits before a newer rule may start: the social round holds all money left, so a round that throws or a worker that
+  stops during it ends the job at its cap; a custom provider that keeps page 1 after page 2 failed is booked for both requests.
+- A search row with no price that is not free is not asked.
+- Not held: plain page fetches, academic and free-source rounds, media. Not built: caps per quoted part, a vendor
+  lookup of an unknown call.
+- Tests: `deep-job-ledger.spec.ts`, `deep-job-ledger-calls.spec.ts`, and `deep-job-ledger.postgres.spec.ts` with
+  `DEEP_LEDGER_PG_URL` (a throwaway database: it deletes every job).
 
 ## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
 

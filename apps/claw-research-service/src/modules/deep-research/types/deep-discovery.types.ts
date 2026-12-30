@@ -1,3 +1,4 @@
+import type { DeepLedgerJob } from './deep-ledger.types';
 import type {
   ResearchJobSource,
   ResearchReadRoute,
@@ -64,6 +65,8 @@ export type DeepJobEngine = {
   callPriceMicroUsd: number;
   /** What the search service itself already books for one answered call of this row. */
   bookedPriceMicroUsd: number;
+  /** False when nobody set a price for this row and its kind is not free: a ledger job does not ask it. */
+  priced: boolean;
   /** 1 when the row cannot be asked for a deeper page; absent when it can. */
   maxPages?: number;
 };
@@ -152,9 +155,13 @@ export type DeepJobQueryAnswer = {
   rateLimited: boolean;
   /** The owner's search allowance refused a call: nothing more may be asked. */
   allowanceRefused: boolean;
+  /** The job's money cap had no room for a call. */
+  moneyRefused: boolean;
 };
 
 export type DeepJobQueryRequest = {
+  /** Set for a job that holds money before every paid call. */
+  ledger?: DeepLedgerJob;
   userId: string;
   query: string;
   meta: DeepJobQueryMeta | undefined;

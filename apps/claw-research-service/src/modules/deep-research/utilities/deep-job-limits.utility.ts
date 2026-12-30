@@ -45,9 +45,19 @@ function interruptionOf(
   return job.resumeCount > limits.maxResumes ? DeepJobStopReason.TOO_MANY_RESTARTS : null;
 }
 
+/**
+ * What the job's cap already carries: what was spent, what calls still hold and what is kept for the report.
+ * The last two stay 0 for a job without a charge ledger.
+ */
+export function committedMicroUsdOf(
+  job: Pick<ResearchJob, 'costMicroUsd' | 'heldMicroUsd' | 'finalizationReserveMicroUsd'>,
+): number {
+  return Number(job.costMicroUsd + job.heldMicroUsd + job.finalizationReserveMicroUsd);
+}
+
 /** Money still unspent under the job's money cap; null = no cap. */
 function moneyLeft(job: ResearchJob, bounds: DeepJobBounds): number | null {
-  return bounds.maxCostMicroUsd === null ? null : bounds.maxCostMicroUsd - Number(job.costMicroUsd);
+  return bounds.maxCostMicroUsd === null ? null : bounds.maxCostMicroUsd - committedMicroUsdOf(job);
 }
 
 /** The job used up one of its own bounds. A money cap of 0 only bites once something costs money. */
@@ -61,7 +71,7 @@ function exhaustionOf(
     return DeepJobStopReason.TIME_CAP;
   }
   const left = moneyLeft(job, bounds);
-  if (left !== null && left <= 0 && job.costMicroUsd > 0n) {
+  if (left !== null && left <= 0 && committedMicroUsdOf(job) > 0) {
     return DeepJobStopReason.COST_CAP;
   }
   if (job.queriesUsed >= bounds.maxQueries) {

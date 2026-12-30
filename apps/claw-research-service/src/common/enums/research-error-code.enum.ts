@@ -78,6 +78,8 @@ export enum ResearchErrorCode {
 
   // Runtime crawl (user-scoped, plan-gated; ADR-143)
   PLAN_FEATURE_DISABLED = 'PLAN_FEATURE_DISABLED',
+  /** A Deep research job's own money cap refused one of its calls; never reaches a client. */
+  JOB_MONEY_REFUSED = 'JOB_MONEY_REFUSED',
   ENTITLEMENTS_UNAVAILABLE = 'ENTITLEMENTS_UNAVAILABLE',
   RUNTIME_CRAWL_DISABLED = 'RUNTIME_CRAWL_DISABLED',
   RUNTIME_CRAWL_CONCURRENCY_EXCEEDED = 'RUNTIME_CRAWL_CONCURRENCY_EXCEEDED',

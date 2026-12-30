@@ -11,19 +11,30 @@ import { ResearchMetricsService } from '../../metrics/services/research-metrics.
 import { runFetchBatch } from '../../research/utilities/fetch-batch.utility';
 import { DEEP_PERCENT } from '../constants/deep-discovery.constants';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
-import { shareOfBudget } from '../utilities/deep-job-budget-share.utility';
-import { readPlatformLink } from '../utilities/deep-job-platform-link.utility';
+import { capOfWave, shareOfBudget } from '../utilities/deep-job-budget-share.utility';
+import {
+  isUnpaidLinkRead,
+  type PlatformLinkRead,
+  readPlatformLink,
+} from '../utilities/deep-job-platform-link.utility';
 import { sleepFor } from '../utilities/deep-job-sleep.utility';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
+import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
+import { DeepJobLedgerService } from '../services/deep-job-ledger.service';
 import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
 import { DeepWorkerHostGate } from '../services/deep-worker-host-gate.service';
 import { hostKeyOf } from '../utilities/deep-job-host.utility';
-import { sliceLeaseUntil, slicePageRoom } from '../utilities/deep-job-limits.utility';
+import {
+  committedMicroUsdOf,
+  sliceLeaseUntil,
+  slicePageRoom,
+} from '../utilities/deep-job-limits.utility';
 import { readCandidate } from '../utilities/deep-job-read-retry.utility';
 import { selectPages, takeReplacement } from '../utilities/deep-job-selector.utility';
 import { bandwidthPauseMs, headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
+import type { DeepLedgerJob } from '../types/deep-ledger.types';
 import type { SpendScope, SpendTotals } from '../../governance/types/research-governance.types';
 import type {
   BudgetShares,
@@ -60,6 +71,7 @@ export class DeepJobPagesManager {
     @Optional() private readonly sleep: (ms: number) => Promise<void> = sleepFor,
     @Optional() private readonly platformLinks?: PlatformContentService,
     @Optional() private readonly hosts: DeepWorkerHostGate = new DeepWorkerHostGate(),
+    @Optional() private readonly ledger?: DeepJobLedgerService,
   ) {}
 
   async run(context: DeepJobSliceContext, input: DeepJobPagesInput): Promise<DeepJobPhaseResult> {
@@ -178,22 +190,23 @@ export class DeepJobPagesManager {
     const { headlessAllowed } = gates;
     let linkCostMicroUsd = 0;
     let bytes = 0;
+    const { moneyLeft, takeFromCap } = capOfWave(gates.moneyLeft);
     const siteRule = {
       concurrency: context.limits.perSiteConcurrency,
       delayMs: context.limits.perSiteDelayMs,
     };
     const budgets = shareOfBudget(
       wave.filter((target) => this.platformLinks?.supports(target.url) === true).length,
-      gates.moneyLeft,
+      moneyLeft,
     );
     // The cap is checked before every page, counting pages still in flight, so a wave stops at the cap
     // (ADR-311: a bought budget is a hard ceiling) instead of finishing all of its pages.
-    const moneyAtStart = gates.moneyLeft();
+    const moneyAtStart = moneyLeft();
     const pagePrice = context.prices.pageFetch + context.prices.pageExtract;
     let inFlight = 0;
     let finished = 0;
     const capReached = (): boolean => {
-      const left = gates.moneyLeft();
+      const left = moneyLeft();
       if (left === null || moneyAtStart === null) {
         return false;
       }
@@ -203,7 +216,7 @@ export class DeepJobPagesManager {
     const batch = await runFetchBatch(wave, {
       urlOf: (target) => target.url,
       worker: async (target): Promise<DeepJobReadOutcome> => {
-        const link = await this.readAsPlatformLink(context, target, budgets);
+        const link = await this.readAsPlatformLink(context, target, budgets, takeFromCap);
         linkCostMicroUsd += link.costMicroUsd;
         if (link.outcome === null && capReached()) {
           return { kind: 'BLOCKED', id: target.id, failure: DeepJobReadFailure.MONEY_CAP };
@@ -269,20 +282,57 @@ export class DeepJobPagesManager {
     context: DeepJobSliceContext,
     target: DeepJobCandidate,
     budgets: BudgetShares,
+    takeFromCap: (microUsd: number) => void,
   ): Promise<{ outcome: DeepJobReadOutcome | null; costMicroUsd: number }> {
     if (this.platformLinks?.supports(target.url) !== true) {
       return { outcome: null, costMicroUsd: 0 };
     }
     const budgetMicroUsd = budgets.take();
+    const job: DeepLedgerJob = { ...context.job, leaseToken: context.leaseToken };
+    const ledger = this.ledger?.appliesTo(job) === true ? this.ledger : undefined;
+    const operationId = `link:${target.id}`;
+    // The share is the most the read may pay. Refused: no vendor is asked, the link is read as a plain page.
+    if (
+      ledger !== undefined &&
+      (await ledger.open(job, operationId, budgetMicroUsd ?? 0)) !== DeepJobHoldResult.HELD
+    ) {
+      budgets.giveBack(budgetMicroUsd);
+      return { outcome: null, costMicroUsd: 0 };
+    }
     const ask = { userId: context.job.userId, jobId: context.job.id, budgetMicroUsd };
     const read = await readPlatformLink(this.platformLinks, target, ask, (line) =>
       this.logger.warn(line),
     );
     // Booked before the share goes back, so the next read of this wave sees the money as spent, never as free.
-    if (read.costMicroUsd > 0) {
-      this.spend.recordCost(ask.userId, ResearchSpendKind.PLATFORM, read.costMicroUsd, 'VENDOR');
+    const record = (): void => {
+      if (read.costMicroUsd > 0) {
+        this.spend.recordCost(ask.userId, ResearchSpendKind.PLATFORM, read.costMicroUsd, 'VENDOR');
+      }
+    };
+    if (ledger === undefined) {
+      record();
+      budgets.giveBack(budgetMicroUsd);
+      return read;
     }
+    this.spend.runOnLedger(record);
+    const unpaid = isUnpaidLinkRead(read);
+    takeFromCap(unpaid ? (budgetMicroUsd ?? 0) : read.costMicroUsd);
     budgets.giveBack(budgetMicroUsd);
+    return this.endLinkCharge(ledger, job, operationId, read, unpaid);
+  }
+
+  private async endLinkCharge(
+    ledger: DeepJobLedgerService,
+    job: DeepLedgerJob,
+    operationId: string,
+    read: PlatformLinkRead,
+    unpaid: boolean,
+  ): Promise<{ outcome: DeepJobReadOutcome | null; costMicroUsd: number }> {
+    if (unpaid) {
+      await ledger.unknown(job, operationId, read.unanswered === true ? null : read.costMicroUsd);
+      return { outcome: read.outcome, costMicroUsd: 0 };
+    }
+    await ledger.settle(job, operationId, read.costMicroUsd);
     return read;
   }
 
@@ -296,7 +346,7 @@ export class DeepJobPagesManager {
     return input.bounds.maxCostMicroUsd === null
       ? null
       : input.bounds.maxCostMicroUsd -
-          Number(job.costMicroUsd) -
+          committedMicroUsdOf(job) -
           totalsOf(scope.tally, context.prices).costMicroUsd;
   }
 
@@ -314,7 +364,7 @@ export class DeepJobPagesManager {
     let moneyLeft =
       input.bounds.maxCostMicroUsd === null
         ? null
-        : input.bounds.maxCostMicroUsd - Number(job.costMicroUsd) - money.spent.costMicroUsd;
+        : input.bounds.maxCostMicroUsd - committedMicroUsdOf(job) - money.spent.costMicroUsd;
     const next: DeepJobCandidate[] = [];
     for (const outcome of outcomes) {
       const failed = byId.get(outcome.id);

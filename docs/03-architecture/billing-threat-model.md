@@ -385,6 +385,10 @@ choice, never refused). A failed quota record is only logged, as in chat.
   is refunded. **Control:** the delete keeps a mark that a report existed and the settlement reads it, so the job is charged
   once; a late report cannot write itself back; a job with charges cannot be deleted
   (`deep-money-outlives-report.postgres.spec.ts`, 2026-12-30).
+- **Attack or failure:** calls in flight together pass a job's money cap, or a restarted worker pays a call twice.
+  **Control (price rules above 1, none started yet):** one statement holds the call's most against spent + held + report
+  reserve before it is sent, one row per operation id; an unknown call stays held and is never booked to the owner
+  (`deep-job-ledger.postgres.spec.ts`, 2026-12-30). Plain page fetches and media are not held yet.
 - **Attack:** a RELEASE for a request is delivered before its admit, then the admit takes a hold no job will settle. **Control:** the
   RELEASE stores a tombstone for `(userId, requestId)`; the late admit is refused (409 `DEEP_RESEARCH_REQUEST_RELEASED`) and holds
   nothing. A real admit that wins the race is released by the repeated RELEASE.

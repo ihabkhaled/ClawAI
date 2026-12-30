@@ -1,4 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+
+import { DeepJobLedgerService } from './deep-job-ledger.service';
 import { DeepResearchSettlement } from '@claw/shared-types';
 
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
@@ -32,6 +34,7 @@ export class DeepJobSettlementService {
     private readonly allowance: DeepAllowanceClient,
     @Optional() private readonly events?: DeepJobEventsService,
     @Optional() private readonly limits?: DeepAdmissionLimitsService,
+    @Optional() private readonly ledger?: DeepJobLedgerService,
   ) {}
 
   /** True when nothing is owed any more (settled now, before, or never owed). False: try again later. */
@@ -77,10 +80,14 @@ export class DeepJobSettlementService {
   }
 
   /** Settles one row. SENT and UNKNOWN mean nothing is owed any more; RETRY and OUTAGE leave it owed. */
-  private async attempt(job: ResearchJob): Promise<DeepSettleTell> {
-    if (job.settledAt !== null) {
+  private async attempt(found: ResearchJob): Promise<DeepSettleTell> {
+    if (found.settledAt !== null) {
       return DeepSettleTell.SENT;
     }
+    if (settlementOf(found) === null) {
+      return DeepSettleTell.RETRY;
+    }
+    const job = await this.closed(found);
     const settlement = settlementOf(job);
     if (settlement === null) {
       return DeepSettleTell.RETRY;
@@ -91,6 +98,15 @@ export class DeepJobSettlementService {
     }
     await this.markDone(job, settlement, told);
     return told;
+  }
+
+  /** A ledger job with its booking ended, read again: a call booked since the job was first read is in its cost. */
+  private async closed(job: ResearchJob): Promise<ResearchJob> {
+    if (this.ledger?.appliesTo(job) !== true) {
+      return job;
+    }
+    await this.ledger.closeOpen(job.id);
+    return (await this.jobs.findById(job.id)) ?? job;
   }
 
   /** Writes `settledAt` once; the one winner logs and audits. */

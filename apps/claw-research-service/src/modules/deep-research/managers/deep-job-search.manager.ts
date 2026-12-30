@@ -8,6 +8,7 @@ import { readResearchSetting } from '../../tunable-settings/utilities/research-t
 import { DEEP_JOB_PRIMARY_WEIGHT } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { DeepJobLedgerService } from '../services/deep-job-ledger.service';
 import { DeepResearchPacerService } from '../services/deep-research-pacer.service';
 import { queryCostOf } from '../utilities/deep-job-engines.utility';
 import { sliceLeaseUntil, sliceTimeIsUp } from '../utilities/deep-job-limits.utility';
@@ -46,6 +47,7 @@ export class DeepJobSearchManager {
     private readonly jobs: ResearchJobRepository,
     private readonly pacer: DeepResearchPacerService,
     @Optional() private readonly settings?: CachedSettingsReader,
+    @Optional() private readonly ledger?: DeepJobLedgerService,
   ) {}
 
   async run(context: DeepJobSliceContext, input: DeepJobSearchInput): Promise<DeepJobSearchPhase> {
@@ -95,7 +97,7 @@ export class DeepJobSearchManager {
     const failing =
       phase.rateLimited || phase.consecutiveFailures >= context.limits.failuresBeforeBackoff;
     const retrying = failing && phase.attempted.length > 0;
-    if (phase.stop !== null || retrying) {
+    if (phase.stop !== null || retrying || phase.moneyCapped) {
       return false;
     }
     const left = input.moneyLeft();
@@ -134,7 +136,12 @@ export class DeepJobSearchManager {
       tunables: input.tunables,
       pausedUntil,
       now: Date.now,
+      ...(this.ledger?.appliesTo(context.job) === true
+        ? { ledger: { ...context.job, leaseToken: context.leaseToken } }
+        : {}),
     });
+    // The cap is full: the query counts as sent and the slice stops asking.
+    phase.moneyCapped = phase.moneyCapped || answer.moneyRefused;
     if (answer.allowanceRefused && answer.answered === 0) {
       phase.stop = DeepJobStopReason.ALLOWANCE_USED;
       phase.requestsSent += answer.sent;

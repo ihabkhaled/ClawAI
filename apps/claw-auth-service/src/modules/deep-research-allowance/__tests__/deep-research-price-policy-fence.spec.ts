@@ -176,6 +176,26 @@ describe('settling a wallet row', () => {
   });
 });
 
+describe('a wallet job settled with no spent figure', () => {
+  it('is refused before any write and stays owed, then settles once the figure is named', async () => {
+    const h = later();
+    await h.service.admit(walletAsk(), NOW);
+    Object.assign(rowOf(h), { budgetMicroUsd: DOLLAR });
+    const before = structuredClone(h.rows);
+
+    await expect(h.service.settle(end(Settle.CONSUME, V2), NOW)).rejects.toMatchObject({
+      status: 409,
+      code: 'DEEP_RESEARCH_SPEND_MISSING',
+    });
+    expect(h.rows).toEqual(before);
+
+    await expect(
+      h.service.settle({ ...end(Settle.CONSUME, V2), spentMicroUsd: Number(DOLLAR) * 2 }, NOW),
+    ).resolves.toMatchObject({ applied: true });
+    expect(rowOf(h).state).toBe('CONSUMED');
+  });
+});
+
 describe('answering a wallet request again', () => {
   it('uses the price and the cap stored on the row, not the settings of today', async () => {
     const h = later();

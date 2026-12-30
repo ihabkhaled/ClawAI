@@ -29,6 +29,7 @@ import {
   describeFetchFailure,
 } from '../../../common/utilities/describe-fetch-failure.utility';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
+import { paidRequestGate } from '../../../common/utilities/paid-request-scope.utility';
 import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import { withSafeErrorMessage } from '../../../common/utilities/stored-failure-text.utility';
 import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
@@ -828,7 +829,14 @@ export class SearchExecutionService {
     return {
       ...baseContext,
       onNetworkCall: async (): Promise<void> => {
-        networkCallIds.push(await lease.take());
+        const ticket = await paidRequestGate()?.open();
+        try {
+          networkCallIds.push(await lease.take());
+        } catch (error) {
+          await ticket?.notSent();
+          throw error;
+        }
+        ticket?.sent();
       },
     };
   }

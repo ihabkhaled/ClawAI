@@ -1,3 +1,4 @@
+import { RESEARCH_FREE_WHEN_UNPRICED_KINDS } from '../../../common/constants/research-usage.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import type { SearchProvider } from '../../../generated/prisma';
 import { parseGenericMapping } from '../../search/utilities/generic-http-config.utility';
@@ -63,6 +64,14 @@ export function unbookedCostOf(
   return (engine.callPriceMicroUsd - booked) * answer.searchRequestCount;
 }
 
+function isPriced(row: SearchProvider, prices: UnitCosts): boolean {
+  return (
+    row.costMicroUsdPerCall !== null ||
+    kindPriceOf(row, prices) > 0 ||
+    RESEARCH_FREE_WHEN_UNPRICED_KINDS.has(row.kind)
+  );
+}
+
 /** The admin's price of the row's kind; 0 when none is set. */
 function kindPriceOf(row: Pick<SearchProvider, 'kind'>, prices: UnitCosts): number {
   return new Map(Object.entries(prices.search)).get(row.kind) ?? 0;
@@ -88,6 +97,7 @@ export function enginesOf(rows: readonly SearchProvider[], prices: UnitCosts): D
       row,
       callPriceMicroUsd: callPriceOf(row, prices),
       bookedPriceMicroUsd: bookedPriceOf(row, prices),
+      priced: isPriced(row, prices),
       ...(cannotPage(row) ? { maxPages: 1 } : {}),
     }));
 }

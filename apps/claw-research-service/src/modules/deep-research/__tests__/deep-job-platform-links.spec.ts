@@ -5,6 +5,7 @@ import { PlatformContentBlockedReason } from '../../platform-content/enums/platf
 import { PlatformContentKind } from '../../platform-content/enums/platform-content-kind.enum';
 import { PlatformContentProvenance } from '../../platform-content/enums/platform-content-provenance.enum';
 import { PlatformContentStatus } from '../../platform-content/enums/platform-content-status.enum';
+import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { DeepJobPagesManager } from '../managers/deep-job-pages.manager';
 import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
 import { deepJobBoundsOf } from '../utilities/deep-job-bounds.utility';
@@ -47,7 +48,13 @@ const record = (overrides: Partial<PlatformContentRecord> = {}): PlatformContent
 
 type Answer = unknown;
 
-function build(urls: string[], answers: Record<string, Answer>, jobOverrides = {}, capped = true) {
+function build(
+  urls: string[],
+  answers: Record<string, Answer>,
+  jobOverrides = {},
+  capped = true,
+  ledger?: unknown,
+) {
   const fetchPage = vi.fn(async (_user: string, request: { url: string }) => ({
     url: request.url,
     title: 'Page',
@@ -85,11 +92,17 @@ function build(urls: string[], answers: Record<string, Answer>, jobOverrides = {
       briefs: async () => sources.map((one) => ({ ...one, fetchTried: tried.has(one.id) })),
       readTotals: async () => ({ hosts: new Map(), types: new Map(), languages: new Map() }),
     } as never,
-    { runInScope: (_scope: unknown, work: () => unknown) => work(), recordCost } as never,
+    {
+      runInScope: (_scope: unknown, work: () => unknown) => work(),
+      runOnLedger: (work: () => unknown) => work(),
+      recordCost,
+    } as never,
     new DeepWorkerFetchGate(),
     undefined,
     async () => {},
     platform as never,
+    undefined,
+    ledger as never,
   );
   const context: DeepJobSliceContext = {
     job,
@@ -189,6 +202,40 @@ describe('platform links inside a job page phase', () => {
     expect(read).toHaveBeenCalledTimes(3);
     expect(mostHeld).toBeLessThanOrEqual(cap);
   });
+
+  it.each([
+    ['paid', ok(100)],
+    ['left unknown', new Error('timed out')],
+  ])(
+    'opens no paid page after a link of a ledger job that %s used the cap',
+    async (_name, answer) => {
+      const charges = {
+        appliesTo: () => true,
+        open: async () => DeepJobHoldResult.HELD,
+        settle: vi.fn(async () => {}),
+        unknown: vi.fn(async () => {}),
+      };
+      const { manager, fetchPage, context, input } = build(
+        [POST, PAGE],
+        { [POST]: answer },
+        { pricePolicyVersion: 2, maxCostMicroUsd: 100n },
+        true,
+        charges,
+      );
+
+      await manager.run(
+        {
+          ...context,
+          prices: { ...NO_UNIT_COSTS, pageFetch: 10 },
+          limits: { ...context.limits, fetchesPerJob: 1 },
+        },
+        input,
+      );
+
+      expect(charges.settle.mock.calls.length + charges.unknown.mock.calls.length).toBe(1);
+      expect(fetchPage).not.toHaveBeenCalled();
+    },
+  );
 
   it('passes no money at all once the cap is used, so no paid read can start', async () => {
     const { manager, read, context, input } = build([POST], { [POST]: ok() }, {});

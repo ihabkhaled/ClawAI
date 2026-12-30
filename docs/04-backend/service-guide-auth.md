@@ -1872,6 +1872,8 @@ ADR-311 above still decides, charges and settles every job. All money is BigInt 
 - 409 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`: this image does not run the rule. 409 `DEEP_RESEARCH_PRICE_POLICY_MISMATCH`: the caller
   settles under another rule than the row. Both come before the state changes, so the row stays owed. A RELEASE is never
   refused for its rule: giving everything back needs no price.
+- 409 `DEEP_RESEARCH_SPEND_MISSING`: a `WALLET` row with a budget is consumed without `spentMicroUsd`. Refused before any
+  write, so it stays owed. Spending above such a budget keeps the budget and logs an alert.
 - **After the switch** (any stored value under `deep_research.price_policy_cutover_at`) a start under the old rules is refused as
   `PLAN_UNREADABLE`, which research-service shows as "try again"; an administrator's own job still starts. Nothing writes the key yet.
 

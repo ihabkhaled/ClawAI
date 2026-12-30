@@ -1,0 +1,205 @@
+import {
+  type PrismaClient,
+  ResearchChargeStatus,
+  type ResearchJob,
+  ResearchJobStatus,
+} from '../../../generated/prisma';
+import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
+import { ResearchJobChargeRepository } from '../repositories/research-job-charge.repository';
+import { addJob, connect, emptyJobs, NEWER, NOW } from './deep-price-policy-pg-harness';
+
+/**
+ * The job's charge ledger on real PostgreSQL: the cap holds with two workers at once, one call is held once, and
+ * every end of a hold happens once. Made-up rows, a THROWAWAY database only (every job in it is deleted).
+ */
+const URL = process.env['DEEP_LEDGER_PG_URL'];
+
+describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
+  const clients: PrismaClient[] = [];
+  let prisma: PrismaClient;
+  let charges: ResearchJobChargeRepository;
+
+  const running = (over: Parameters<typeof addJob>[1] = {}): Promise<ResearchJob> =>
+    addJob(prisma, {
+      status: ResearchJobStatus.RUNNING,
+      leaseToken: 'lease',
+      pricePolicyVersion: NEWER,
+      maxCostMicroUsd: 1000n,
+      ...over,
+    });
+  const hold = (
+    job: ResearchJob,
+    operationId: string,
+    maxMicroUsd: number,
+    using = charges,
+  ): Promise<DeepJobHoldResult> =>
+    using.hold({ jobId: job.id, leaseToken: 'lease', operationId, lineKey: 'BASE', maxMicroUsd });
+  const money = async (id: string): Promise<{ held: number; cost: number }> => {
+    const row = await prisma.researchJob.findUniqueOrThrow({ where: { id } });
+    return { held: Number(row.heldMicroUsd), cost: Number(row.costMicroUsd) };
+  };
+  const rows = (jobId: string, status?: ResearchChargeStatus): Promise<number> =>
+    prisma.researchJobCharge.count({
+      where: { jobId, ...(status === undefined ? {} : { status }) },
+    });
+
+  beforeAll(() => {
+    clients.push(connect(URL as string), connect(URL as string));
+    [prisma] = clients as [PrismaClient, PrismaClient];
+    charges = new ResearchJobChargeRepository(prisma as never);
+  });
+  beforeEach(async () => {
+    await prisma.researchJobCharge.deleteMany({});
+    await emptyJobs(prisma);
+  });
+  afterAll(async () => {
+    await prisma.researchJobCharge.deleteMany({});
+    await Promise.all(clients.map((client) => client.$disconnect()));
+  });
+
+  it('never passes the cap with two workers holding 50 calls each at once', async () => {
+    const job = await running({ costMicroUsd: 100n, finalizationReserveMicroUsd: 200n });
+    const workers = clients.map((client) => new ResearchJobChargeRepository(client as never));
+
+    const results = await Promise.all(
+      workers.flatMap((worker, who) =>
+        Array.from({ length: 50 }, (_unused, index) =>
+          hold(job, `w${String(who)}-${String(index)}`, 30, worker),
+        ),
+      ),
+    );
+
+    const won = results.filter((result) => result === DeepJobHoldResult.HELD).length;
+    expect(won).toBe(23);
+    expect(await money(job.id)).toEqual({ held: 690, cost: 100 });
+    await expect(rows(job.id)).resolves.toBe(23);
+  }, 60_000);
+
+  it.each([
+    [0n, 1, DeepJobHoldResult.NO_ROOM],
+    [1n, 1, DeepJobHoldResult.NO_ROOM],
+    [230n, 30, DeepJobHoldResult.HELD],
+    [230n, 31, DeepJobHoldResult.NO_ROOM],
+  ])('keeps a report reserve of 200 out of reach under a cap of %s', async (cap, max, expected) => {
+    const job = await running({ maxCostMicroUsd: cap, finalizationReserveMicroUsd: 200n });
+
+    await expect(hold(job, 'a', max)).resolves.toBe(expected);
+  });
+
+  it('holds one call once, however often it is asked for', async () => {
+    const job = await running();
+
+    const results = await Promise.all([hold(job, 'a', 10), hold(job, 'a', 10), hold(job, 'a', 10)]);
+
+    expect(results.filter((result) => result === DeepJobHoldResult.HELD)).toHaveLength(1);
+    expect(results.filter((result) => result === DeepJobHoldResult.REPEAT)).toHaveLength(2);
+    expect(await money(job.id)).toEqual({ held: 10, cost: 0 });
+  });
+
+  it('holds a released call again, and only a released one', async () => {
+    const job = await running();
+    await hold(job, 'a', 10);
+    await charges.release(job.id, 'a');
+
+    await expect(hold(job, 'a', 10)).resolves.toBe(DeepJobHoldResult.HELD);
+    await charges.unknown(job.id, 'a', 10);
+    await expect(hold(job, 'a', 10)).resolves.toBe(DeepJobHoldResult.REPEAT);
+  });
+
+  it.each([
+    ['another lease', { leaseToken: 'theirs' }],
+    ['a job that ended', { status: ResearchJobStatus.CANCELLED }],
+  ])('holds nothing for %s', async (_name, over) => {
+    const job = await running(over);
+
+    await expect(hold(job, 'a', 10)).resolves.toBe(DeepJobHoldResult.NO_ROOM);
+    await expect(rows(job.id)).resolves.toBe(0);
+  });
+
+  it('ends a hold once when a release and a settle race', async () => {
+    const job = await running();
+    await hold(job, 'a', 40);
+
+    const ends = await Promise.all([
+      charges.settle(job.id, 'a', 30),
+      charges.release(job.id, 'a'),
+      charges.settle(job.id, 'a', 30),
+    ]);
+
+    expect(ends.filter(Boolean)).toHaveLength(1);
+    const after = await money(job.id);
+    expect(after.held).toBe(0);
+    expect([0, 30]).toContain(after.cost);
+  });
+
+  it('keeps the hold of an unknown call and never books it to the owner', async () => {
+    const job = await running();
+    await hold(job, 'a', 40);
+
+    await expect(charges.unknown(job.id, 'a', 40)).resolves.toBe(true);
+
+    expect(await money(job.id)).toEqual({ held: 40, cost: 0 });
+    await expect(charges.release(job.id, 'a')).resolves.toBe(false);
+    // The vendor said it did run.
+    await expect(charges.settle(job.id, 'a', 35)).resolves.toBe(true);
+    expect(await money(job.id)).toEqual({ held: 0, cost: 35 });
+  });
+
+  it.each([
+    ['a capped job', 1000n, 40],
+    ['a job without a cap', null, 90],
+  ])('books at most the hold to %s and keeps the real cost on the row', async (_n, cap, cost) => {
+    const job = await running({ maxCostMicroUsd: cap });
+    await hold(job, 'a', 40);
+
+    await charges.settle(job.id, 'a', 90);
+
+    expect(await money(job.id)).toEqual({ held: 0, cost });
+    await expect(
+      prisma.researchJobCharge.findFirst({ where: { jobId: job.id } }),
+    ).resolves.toMatchObject({ costMicroUsd: 90n });
+  });
+
+  it('never changes what an ended job owes once its booking was closed', async () => {
+    const [, other] = clients.map((client) => new ResearchJobChargeRepository(client as never));
+    for (let round = 0; round < 40; round += 1) {
+      const job = await running();
+      await hold(job, 'a', 40);
+      await prisma.researchJob.update({
+        where: { id: job.id },
+        data: { status: ResearchJobStatus.CANCELLED },
+      });
+
+      const late = other?.settle(job.id, 'a', 30);
+      await charges.closeOpen(job.id);
+      const told = await money(job.id);
+      await late;
+
+      expect((await money(job.id)).cost).toBe(told.cost);
+    }
+  }, 60_000);
+
+  it('closes what was never booked and leaves the hold', async () => {
+    const job = await running();
+    await hold(job, 'a', 40);
+
+    await expect(charges.closeOpen(job.id)).resolves.toBe(1);
+    await expect(charges.closeOpen(job.id)).resolves.toBe(0);
+
+    expect(await money(job.id)).toEqual({ held: 40, cost: 0 });
+    await expect(rows(job.id, ResearchChargeStatus.UNKNOWN)).resolves.toBe(1);
+  });
+
+  it('keeps a cost that arrives after the job was settled on its row only', async () => {
+    const job = await running();
+    await hold(job, 'a', 40);
+    await prisma.researchJob.update({ where: { id: job.id }, data: { settledAt: NOW } });
+
+    await charges.settle(job.id, 'a', 35);
+
+    expect(await money(job.id)).toEqual({ held: 0, cost: 0 });
+    await expect(
+      prisma.researchJobCharge.findFirst({ where: { jobId: job.id } }),
+    ).resolves.toMatchObject({ status: ResearchChargeStatus.SETTLED, costMicroUsd: 35n });
+  });
+});

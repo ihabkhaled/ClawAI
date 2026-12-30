@@ -3,13 +3,23 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { SearchProviderRepository } from '../../search/repositories/search-provider.repository';
+import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
+import { sha256Hex } from '../../../common/utilities/hash.utility';
+import { runWithPaidRequestGate } from '../../../common/utilities/paid-request-scope.utility';
+import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
+import { DeepJobLedgerService } from '../services/deep-job-ledger.service';
+import type { DeepJobRequestCharges } from '../types/deep-ledger.types';
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { SearchExecutionService } from '../../search/services/search-execution.service';
 import { DEEP_JOB_LABEL_MAX_CHARS } from '../constants/deep-discovery.constants';
 import { enginesOf, unbookedCostOf } from '../utilities/deep-job-engines.utility';
 import { engineFiltersOf } from '../utilities/deep-job-query-spec.utility';
-import { isRateLimitedFailure, requestsSentOf } from '../utilities/deep-job-search-phase.utility';
+import {
+  isRateLimitedFailure,
+  moneyRefusalReasonOf,
+  requestsSentOf,
+} from '../utilities/deep-job-search-phase.utility';
 import { hitsOfPage } from '../utilities/deep-job-sources.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type {
@@ -31,6 +41,7 @@ export class DeepJobEnginesManager {
     private readonly search: SearchExecutionService,
     @Optional() private readonly providers?: SearchProviderRepository,
     @Optional() private readonly spend?: ResearchSpendService,
+    @Optional() private readonly ledger?: DeepJobLedgerService,
   ) {}
 
   /** The rows fit for this job, with call prices; empty when none is enabled, keyed or out of credit. */
@@ -39,9 +50,14 @@ export class DeepJobEnginesManager {
   }
 
   async ask(request: DeepJobQueryRequest): Promise<DeepJobQueryAnswer> {
-    const answers = await Promise.all(
-      request.engines.map((engine) => this.askRow(request, engine)),
+    // A job that holds money first never asks a row whose price nobody set.
+    const engines = request.engines.filter(
+      (engine) => request.ledger === undefined || engine.priced,
     );
+    if (engines.length < request.engines.length) {
+      this.logger.warn('research.deep engines without a price are not asked');
+    }
+    const answers = await Promise.all(engines.map((engine) => this.askRow(request, engine)));
     const answer: DeepJobQueryAnswer = {
       hits: [],
       sent: 0,
@@ -50,6 +66,7 @@ export class DeepJobEnginesManager {
       engines: [],
       rateLimited: false,
       allowanceRefused: false,
+      moneyRefused: false,
     };
     for (const part of answers) {
       answer.hits.push(...part.hits);
@@ -59,6 +76,7 @@ export class DeepJobEnginesManager {
       answer.engines.push(...part.engines);
       answer.rateLimited = answer.rateLimited || part.rateLimited;
       answer.allowanceRefused = answer.allowanceRefused || part.allowanceRefused;
+      answer.moneyRefused = answer.moneyRefused || part.moneyRefused;
     }
     answer.engines = [...new Set(answer.engines)];
     return answer;
@@ -78,6 +96,7 @@ export class DeepJobEnginesManager {
       engines: [],
       rateLimited: false,
       allowanceRefused: false,
+      moneyRefused: false,
     };
     const seen = new Set<string>();
     const { tunables } = request;
@@ -87,20 +106,27 @@ export class DeepJobEnginesManager {
         break;
       }
       answer.sent += 1;
+      const charges = this.chargesFor(request, engine, page);
       try {
-        const result = await this.search.executeEnginePage(
-          request.userId,
-          {
-            query: request.query,
-            maxResults: tunables.resultsPerPage,
-            filters: engineFiltersOf(request.meta),
-            start: (page - 1) * tunables.resultsPerPage,
-          },
-          row,
-          true,
+        const result = await this.charged(charges, () =>
+          this.search.executeEnginePage(
+            request.userId,
+            {
+              query: request.query,
+              maxResults: tunables.resultsPerPage,
+              filters: engineFiltersOf(request.meta),
+              start: (page - 1) * tunables.resultsPerPage,
+            },
+            row,
+            true,
+          ),
         );
+        // An answer with no provider outcome gave up after sending: nobody knows what will be billed.
+        await (result.providers.length === 0 ? charges?.failed(false) : charges?.answered());
         answer.answered += 1;
-        this.bookCost(request.userId, engine, unbookedCostOf(engine, result));
+        if (charges === undefined) {
+          this.bookCost(request.userId, engine, unbookedCostOf(engine, result));
+        }
         answer.cached += result.cached === true ? 1 : 0;
         const hits = hitsOfPage({
           query: request.query,
@@ -125,7 +151,10 @@ export class DeepJobEnginesManager {
         }
       } catch (error) {
         this.noteFailure(request, row.id, row.name, error, answer);
-        this.bookFailedCall(request.userId, engine, error);
+        await charges?.failed(isRateLimitedFailure(error));
+        if (charges === undefined) {
+          this.bookFailedCall(request.userId, engine, error);
+        }
         break;
       }
     }
@@ -134,13 +163,41 @@ export class DeepJobEnginesManager {
 
   /**
    * A call that failed is booked at the full estimate for every request that left the service: the vendor may still
-   * bill it, and a cost never booked is a cost nobody sees. A call refused for a rate limit or the allowance is not.
+   * bill it, and a cost never booked is a cost nobody sees. A call refused for the allowance is not. When the vendor
+   * said "too many requests", the request it turned away is not billed; the ones sent before it are.
    */
   private bookFailedCall(userId: string, engine: DeepJobEngine, error: unknown): void {
-    if (isAllowanceRefusal(error) || isRateLimitedFailure(error)) {
+    if (isAllowanceRefusal(error)) {
       return;
     }
-    this.bookCost(userId, engine, engine.callPriceMicroUsd * requestsSentOf(error));
+    const sent = requestsSentOf(error);
+    const billable = isRateLimitedFailure(error) ? Math.max(0, sent - 1) : sent;
+    this.bookCost(userId, engine, engine.callPriceMicroUsd * billable);
+  }
+
+  /** One hold per request of this row's page; none for a job without a ledger or a row that costs nothing. */
+  private chargesFor(
+    request: DeepJobQueryRequest,
+    engine: DeepJobEngine,
+    page: number,
+  ): DeepJobRequestCharges | undefined {
+    if (request.ledger === undefined || engine.callPriceMicroUsd <= 0) {
+      return undefined;
+    }
+    // The same job, row, query and page give the same id, so a restarted worker never pays twice.
+    const prefix = `s:${engine.row.id}:${sha256Hex(request.query).slice(0, 32)}:${String(page)}`;
+    return this.ledger?.requests(request.ledger, prefix, engine.callPriceMicroUsd);
+  }
+
+  private charged<T>(
+    charges: DeepJobRequestCharges | undefined,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    if (charges === undefined) {
+      return work();
+    }
+    const gated = (): Promise<T> => runWithPaidRequestGate(charges.gate, work);
+    return this.spend === undefined ? gated() : this.spend.runOnLedger(gated);
   }
 
   private bookCost(userId: string, engine: DeepJobEngine, costMicroUsd: number): void {
@@ -162,6 +219,11 @@ export class DeepJobEnginesManager {
     error: unknown,
     answer: DeepJobQueryAnswer,
   ): void {
+    if (isAllowanceRefusal(error) && error.code === ResearchErrorCode.JOB_MONEY_REFUSED) {
+      // A call that already ran is only skipped; a full cap ends the searching.
+      answer.moneyRefused = moneyRefusalReasonOf(error) === DeepJobHoldResult.NO_ROOM;
+      return;
+    }
     if (isAllowanceRefusal(error)) {
       answer.allowanceRefused = true;
       return;

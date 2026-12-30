@@ -75,6 +75,14 @@ export function requestsSentOf(error: unknown): number {
   return parsed.success ? parsed.data.searchRequestCount : 1;
 }
 
+const refusalReasonSchema = z.object({ reason: z.string() });
+
+/** Why a job's ledger refused a call; empty when the error says nothing. */
+export function moneyRefusalReasonOf(error: BusinessException): string {
+  const parsed = refusalReasonSchema.safeParse(error.details);
+  return parsed.success ? parsed.data.reason : '';
+}
+
 /** True when a failed search failed because a provider said "too many requests". */
 export function isRateLimitedFailure(error: unknown): boolean {
   if (!(error instanceof BusinessException)) {

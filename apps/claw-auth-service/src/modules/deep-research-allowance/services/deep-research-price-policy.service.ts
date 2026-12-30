@@ -62,6 +62,22 @@ export class DeepResearchPricePolicyService {
     }
   }
 
+  /**
+   * A wallet job's kept money comes from what it spent. A CONSUME that says nothing would keep the whole budget, so
+   * it is refused before any write and stays owed.
+   */
+  assertSpendNamed(row: DeepResearchAdmissionRow, spentMicroUsd: number | undefined): void {
+    const needed =
+      row.billing === DeepResearchAdmissionBilling.WALLET && typeof row.budgetMicroUsd === 'bigint';
+    if (!needed || spentMicroUsd !== undefined) return;
+    this.logger.error(`no spend named; request=${row.requestId} stays owed`);
+    throw new BusinessException(
+      'This Deep research request cannot be settled without what it spent',
+      'DEEP_RESEARCH_SPEND_MISSING',
+      HttpStatus.CONFLICT,
+    );
+  }
+
   private assertImplemented(row: DeepResearchAdmissionRow): void {
     const version = pricePolicyOf(row.pricePolicyVersion);
     // WALLET belongs to a versioned rule: without a version there are no terms to settle it by.

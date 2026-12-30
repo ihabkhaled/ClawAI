@@ -29,6 +29,7 @@ import { queryCostOf } from '../utilities/deep-job-engines.utility';
 import {
   academicRoundIsAffordable,
   backoffDelayMs,
+  committedMicroUsdOf,
   DRAINABLE_STOP_REASONS,
   sliceLeaseUntil,
   sliceQueryRoom,
@@ -347,7 +348,7 @@ export class DeepJobSliceManager {
       rules.bounds.maxCostMicroUsd === null
         ? null
         : rules.bounds.maxCostMicroUsd -
-          Number(context.job.costMicroUsd) -
+          committedMicroUsdOf(context.job) -
           totalsOf(scope.tally, context.prices).costMicroUsd;
     const [phase, found, social, freeHits] = await this.spend.runInScope(scope, async () => {
       // Vendor spend counts inside the job's cap, so the social round runs first and the searches see what it cost.

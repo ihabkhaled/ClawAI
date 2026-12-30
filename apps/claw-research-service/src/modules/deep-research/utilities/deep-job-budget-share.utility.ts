@@ -23,3 +23,23 @@ export function shareOfBudget(reads: number, moneyLeft: () => number | null): Bu
     },
   };
 }
+
+/**
+ * The money one wave has left, less what its link reads took from a ledger job's cap (paid, or held for good): that
+ * money is booked on the job's charge rows, so the slice's own tally never sees it.
+ */
+export function capOfWave(moneyLeft: () => number | null): {
+  moneyLeft: () => number | null;
+  takeFromCap: (microUsd: number) => void;
+} {
+  let taken = 0;
+  return {
+    moneyLeft: () => {
+      const left = moneyLeft();
+      return left === null ? null : left - taken;
+    },
+    takeFromCap: (microUsd) => {
+      taken += microUsd;
+    },
+  };
+}

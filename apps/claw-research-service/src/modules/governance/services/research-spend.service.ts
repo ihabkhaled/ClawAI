@@ -30,6 +30,7 @@ import type {
 export class ResearchSpendService {
   private readonly logger = new Logger(ResearchSpendService.name);
   private readonly scope = new AsyncLocalStorage<SpendScope>();
+  private readonly ledgerPaid = new AsyncLocalStorage<boolean>();
 
   constructor(
     private readonly settings: ResearchGovernanceSettingsService,
@@ -39,6 +40,14 @@ export class ResearchSpendService {
 
   runInScope<T>(scope: SpendScope, work: () => Promise<T>): Promise<T> {
     return this.scope.run(scope, work);
+  }
+
+  /**
+   * Runs calls whose money a job's own charge ledger books (Deep research): the run still counts them, at no cost
+   * here, so the same money is never added to the job twice. Metrics still see the real price.
+   */
+  runOnLedger<T>(work: () => T): T {
+    return this.ledgerPaid.run(true, work);
   }
 
   /** `units` calls of one kind that DELIVERED (the ones the plan allowance consumed). */
@@ -97,12 +106,13 @@ export class ResearchSpendService {
 
   private add(userId: string, unit: SpendUnit): void {
     const active = this.scope.getStore();
+    const tallied = this.ledgerPaid.getStore() === true ? { ...unit, costMicroUsd: 0 } : unit;
     // A fetch that outlives the page phase still runs in the run's context: once the row is
     // totalled, its unit belongs to the day row.
     if (active?.userId === userId && !active.closed) {
-      active.tally.push(unit);
+      active.tally.push(tallied);
     } else {
-      void this.recordDirect(userId, unit);
+      void this.recordDirect(userId, tallied);
     }
     void this.count(unit);
   }

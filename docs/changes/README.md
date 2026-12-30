@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [Deep research: a hold before every paid call](2026-12-30-deep-research-job-charge-ledger.md)                                                                               |
 | 2026-12-30 | [A new model's plan access follows its price](2026-12-30-model-access-follows-the-price.md)                                                                                 |
 | 2026-12-30 | [One answer body on every chat surface](2026-12-30-one-answer-body-on-every-chat-surface.md)                                                                                |
 | 2026-12-30 | [Compare and Judge: four more things seen while filming](2026-12-30-compare-film-observations.md)                                                                           |

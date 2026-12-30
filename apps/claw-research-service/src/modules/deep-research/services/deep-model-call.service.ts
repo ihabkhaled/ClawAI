@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
+import { sha256Hex } from '../../../common/utilities/hash.utility';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchGovernanceSettingsService } from '../../governance/services/research-governance-settings.service';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
@@ -10,10 +11,14 @@ import {
   modelCostMicroUsd,
   NO_MODEL_SPEND,
 } from '../../validation/utilities/claim-model-cost.utility';
+import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
+import { committedMicroUsdOf } from '../utilities/deep-job-limits.utility';
+import { DeepJobLedgerService } from './deep-job-ledger.service';
 import { DEEP_MODEL_CHARS_PER_TOKEN_UPPER } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import type { ResearchJob } from '../../../generated/prisma';
+import type { ClaimModelReply, ClaimModelSpend } from '../../validation/types/claim-model.types';
 import type {
   DeepModelCallInput,
   DeepModelCallResult,
@@ -40,6 +45,7 @@ export class DeepModelCallService {
     private readonly governance: ResearchGovernanceSettingsService,
     private readonly jobs: ResearchJobRepository,
     private readonly evidence: ResearchJobEvidenceRepository,
+    @Optional() private readonly charges?: DeepJobLedgerService,
   ) {}
 
   /** The role's model, priced and with its key; null = the step of that role is off. */
@@ -76,12 +82,15 @@ export class DeepModelCallService {
       this.logger.log(`research.deep model call skipped job=${job.id} reason=cap`);
       return null;
     }
-    if (!(await this.hold(job, session, worst))) {
+    const charges = this.charges?.appliesTo(job) === true ? this.charges : undefined;
+    // The same job and prompt give the same id, so a restarted worker never pays twice.
+    const operationId = `m:${sha256Hex(`${input.system}\n${input.user}`).slice(0, 32)}`;
+    if (!(await this.holdBoth(job, session, worst, charges, operationId))) {
       return null;
     }
-    let spend = NO_MODEL_SPEND;
+    let [spend, reply]: [ClaimModelSpend, ClaimModelReply | null] = [NO_MODEL_SPEND, null];
     try {
-      const reply = await this.client.complete(
+      reply = await this.client.complete(
         session.choice,
         session.connection,
         { system: input.system, user: input.user },
@@ -97,7 +106,50 @@ export class DeepModelCallService {
       );
       return { content: reply.content, spend };
     } finally {
-      await this.book(job, session, worst, spend);
+      await this.book(job, session, worst, spend, charges === undefined);
+      await this.endCharge(job, operationId, worst, { reply, spend }, charges);
+    }
+  }
+
+  /** The job's own hold first (ledger jobs), then the platform's daily and monthly limits. */
+  private async holdBoth(
+    job: ResearchJob,
+    session: DeepModelSession,
+    worst: number,
+    charges: DeepJobLedgerService | undefined,
+    operationId: string,
+  ): Promise<boolean> {
+    if (
+      charges !== undefined &&
+      (await charges.open(job, operationId, worst)) !== DeepJobHoldResult.HELD
+    ) {
+      this.logger.log(`research.deep model call skipped job=${job.id} reason=cap`);
+      return false;
+    }
+    if (await this.hold(job, session, worst)) {
+      return true;
+    }
+    await charges?.release(job, operationId);
+    return false;
+  }
+
+  /**
+   * The client never throws for a provider's fault, it answers without content. Not sent or refused: nothing is owed.
+   * Sent with no usable answer: it may be billed, so it stays unknown and is not the owner's to pay.
+   */
+  private async endCharge(
+    job: ResearchJob,
+    operationId: string,
+    worst: number,
+    { reply, spend }: { reply: ClaimModelReply | null; spend: DeepModelCallResult['spend'] },
+    charges: DeepJobLedgerService | undefined,
+  ): Promise<void> {
+    if (reply?.sent === false) {
+      await charges?.release(job, operationId);
+    } else if (typeof reply?.content !== 'string') {
+      await charges?.unknown(job, operationId, reply === null ? worst : spend.costMicroUsd);
+    } else {
+      await charges?.settle(job, operationId, spend.costMicroUsd);
     }
   }
 
@@ -106,7 +158,7 @@ export class DeepModelCallService {
     const fresh = (await this.jobs.findById(job.id)) ?? job;
     return (
       fresh.maxCostMicroUsd === null ||
-      fresh.costMicroUsd + BigInt(worstMicroUsd) <= fresh.maxCostMicroUsd
+      BigInt(committedMicroUsdOf(fresh) + worstMicroUsd) <= fresh.maxCostMicroUsd
     );
   }
 
@@ -135,10 +187,12 @@ export class DeepModelCallService {
     session: DeepModelSession,
     held: number,
     spend: DeepModelCallResult['spend'],
+    /** False when the job's charge ledger books the cost, so it is not added twice. */
+    addToJob: boolean,
   ): Promise<void> {
     try {
       await this.ledger.settle(session.ledgerKey, held, spend);
-      if (spend.costMicroUsd > 0) {
+      if (addToJob && spend.costMicroUsd > 0) {
         await this.evidence.addCost(job.id, spend.costMicroUsd);
       }
     } catch (error) {

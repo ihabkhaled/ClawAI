@@ -38,11 +38,12 @@ export function researchAllowanceRefusal(
   );
 }
 
-/** True for a plan refusal: the user's allowance, never a provider's fault. */
+/** True for a plan or money refusal: the user's allowance or the job's cap, never a provider's fault. */
 export function isAllowanceRefusal(error: unknown): error is BusinessException {
   return (
     error instanceof BusinessException &&
     (error.code === ResearchErrorCode.PLAN_FEATURE_DISABLED ||
+      error.code === ResearchErrorCode.JOB_MONEY_REFUSED ||
       TRIAL_REFUSAL_MESSAGES.has(error.code) ||
       MONEY_REFUSAL_CODES.has(error.code))
   );

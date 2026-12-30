@@ -161,6 +161,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **The Deep research pause states and the `WALLET` billing value are in the database before anything writes them
   (2026-12-30).** An image from before that release cannot read a row that holds one, so going back further needs the
   [runbook](../docs/11-runbooks/runbook-deep-research-storage-rollback.md). A NULL price policy version means the existing rules.
+- **A Deep research job's cap carries spent + held + report reserve** (`committedMicroUsdOf`). Holds are written only for a
+  price rule above 1, which no image starts yet; `research_jobs.heldMicroUsd` is not the cost ledger's column of the same name.
 - **Deleting a Deep research report never changes what is owed, and its money rows stay (2026-12-30).** The owner's delete and the
   retention sweep empty a `research_jobs` row and keep it, with its charges and the mark `[deleted]` when a report existed: that
   mark decides charge or refund. Only an account deletion removes the rows

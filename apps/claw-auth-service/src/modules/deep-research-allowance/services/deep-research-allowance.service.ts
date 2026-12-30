@@ -195,7 +195,10 @@ export class DeepResearchAllowanceService {
       return this.settleUndecided(row, input, now);
     }
     // Before the state moves: afterwards the row would read as settled and nobody would come back for its money.
-    if (!releasing) this.policies.assertConsumable(row, input.pricePolicyVersion);
+    if (!releasing) {
+      this.policies.assertConsumable(row, input.pricePolicyVersion);
+      this.policies.assertSpendNamed(row, input.spentMicroUsd);
+    }
     const target = releasing
       ? DeepResearchAdmissionState.RELEASED
       : DeepResearchAdmissionState.CONSUMED;
@@ -766,6 +769,10 @@ export class DeepResearchAllowanceService {
     // No stored amount: an earlier image ended this job, so it is worked out from the spend as that image did.
     const keep = row.keepMicroUsd ?? budgetKeepOf(row, total, spentMicroUsd);
     if (keep >= total) {
+      // A wallet job holds money before every call, so passing its money means that guard failed.
+      if (row.billing === DeepResearchAdmissionBilling.WALLET && (spentMicroUsd ?? 0) > total) {
+        this.logger.error(`settle: ALERT spend above the budget request=${row.requestId}`);
+      }
       await this.admissions.recordRefund(row.id, 0n);
       return NO_EFFECT;
     }

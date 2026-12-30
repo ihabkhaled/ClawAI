@@ -745,6 +745,9 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - Job searches and page reads run inside `runOnJobBudget`; `ResearchUsageService.reserve` is a no-op there. Chat research
   is unchanged.
 - WRITING is an active status; only RUNNABLE statuses (QUEUED, RUNNING) are claimed. Delete finished jobs only.
+- **Ledger jobs hold before every paid call** (price rule above 1; none is started yet). Ask `DeepJobLedgerService` before
+  sending, end every hold once, and book through `runOnLedger` so money is never added twice. A new paid call in a job needs
+  its hold and a stable operation id. [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---the-job-charge-ledger).
 - **Money outlives the report.** Removing a job (owner, retention) empties it through `REMOVED_JOB_TEXTS`, keeps the row, its charges
   and the mark that a report existed. Never delete a `research_jobs` row outside account deletion or an unanswered start, and
   never set `reportMarkdown` to null on a job that had a report: it would be refunded.
