@@ -6,15 +6,18 @@ Operating it: [runbook](../docs/11-runbooks/runbook-deep-research-price-rule.md)
 `auth` = `apps/claw-auth-service/src/modules/deep-research-allowance`, `research` =
 `apps/claw-research-service/src/modules/deep-research`.
 
-| Piece                                       | Where                                                                                                         | Used by a flow today |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- |
-| Price, cap, charge, option lines            | `auth/utilities/deep-research-price-policy.utility.ts`                                                        | no                   |
-| Who may start, how it is paid, money limits | `auth/utilities/deep-research-start-policy.utility.ts`                                                        | no                   |
-| Reading the terms and limits from settings  | `auth/utilities/deep-research-price-rule.utility.ts`, `deep-research-limits.utility.ts`                       | no                   |
-| Version of a new job, refusal to keep money | `auth/services/deep-research-price-policy.service.ts`                                                         | yes                  |
-| Versions an image runs                      | `auth/constants/deep-research-price-policy.constants.ts`, `research/constants/deep-price-policy.constants.ts` | yes, only 1          |
-| Job filters that skip an unknown rule       | `research/utilities/deep-price-policy.utility.ts`                                                             | yes                  |
-| Writer refusal (no funding grant yet)       | chat-service `chat-messages/utilities/deep-research-funding.utility.ts`                                       | yes                  |
-| Shared types                                | `packages/shared-types` `deep-research-pricing.*`                                                             | types only           |
-| Report days per plan                        | `auth/settings/deep-research-retention.settings.ts`                                                           | no                   |
-| Pause states and their words                | web reads them; the server writes none                                                                        | reader only          |
+| Piece                                       | Where                                                                                                           | Used by a flow today |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Price, cap, charge, option lines            | `auth/utilities/deep-research-price-policy.utility.ts`                                                          | no                   |
+| Who may start, how it is paid, money limits | `auth/utilities/deep-research-start-policy.utility.ts`                                                          | no                   |
+| Reading the terms and limits from settings  | `auth/utilities/deep-research-price-rule.utility.ts`, `deep-research-limits.utility.ts`                         | no                   |
+| Version of a new job, refusal to keep money | `auth/services/deep-research-price-policy.service.ts`                                                           | yes                  |
+| Versions an image runs                      | `auth/constants/deep-research-price-policy.constants.ts`, `research/constants/deep-price-policy.constants.ts`   | yes, only 1          |
+| Job filters that skip an unknown rule       | `research/utilities/deep-price-policy.utility.ts`                                                               | yes                  |
+| Writer refusal (no funding grant yet)       | chat-service `chat-messages/utilities/deep-research-funding.utility.ts`                                         | yes                  |
+| Starting, ending and showing a wallet job   | `auth/services/deep-research-wallet.service.ts`, `auth/utilities/deep-research-wallet.utility.ts`               | no                   |
+| Why a job ended, what each part did         | `research/utilities/deep-job-settlement.utility.ts` (`settleDecisionOf`), `deep-job-money.utility.ts`           | no                   |
+| Money and pause on the job view             | `research/services/deep-job-money.service.ts`, `pauseOf`; amounts come from auth `internal/deep-research/money` | no                   |
+| Shared types                                | `packages/shared-types` `deep-research-pricing.*`                                                               | types only           |
+| Report days per plan                        | `auth/settings/deep-research-retention.settings.ts`                                                             | no                   |
+| Pause states and their words                | web reads them; the server writes none                                                                          | reader only          |

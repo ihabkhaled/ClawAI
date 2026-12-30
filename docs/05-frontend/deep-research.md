@@ -156,3 +156,8 @@ Two research settings (copy overlap, searches held back for follow-ups) are desc
 ([record](../changes/2026-12-30-deep-research-evidence-hygiene.md)).
 
 The copy overlap setting now describes marking near copies as one origin (13 locales).
+
+## Cancel rule wording (2026-12-30)
+
+The public Deep research rules now say that a cancellation is not compensated: what is charged for work done is not
+returned. 13 languages, `deep-research-rule-translations.ts`.

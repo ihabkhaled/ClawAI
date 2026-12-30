@@ -1362,6 +1362,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/deep-research/money",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/deep-research/settle",
         "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
       },
@@ -6598,5 +6603,5 @@
     ]
   },
   "generated": true,
-  "total": 1310
+  "total": 1311
 }

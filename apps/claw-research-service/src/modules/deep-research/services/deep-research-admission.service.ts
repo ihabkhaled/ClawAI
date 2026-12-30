@@ -53,6 +53,7 @@ import {
   reserveFor,
   snapshotCapOf,
 } from '../utilities/deep-job-admission.utility';
+import { implementsPricePolicy, newestPricePolicy } from '../utilities/deep-price-policy.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import { availabilityOf } from '../utilities/deep-research-availability.utility';
@@ -327,6 +328,7 @@ export class DeepResearchAdmissionService {
         reserveMicroUsd: reserveFor(caps, context.prices),
         planSlug: context.facts.planSlug,
         openTier: context.facts.openTier === true,
+        pricePolicyVersion: admitted.pricePolicyVersion,
         now,
         expiresAt: this.expiryOf(now),
       })
@@ -363,6 +365,7 @@ export class DeepResearchAdmissionService {
         requestId: request.requestKey,
         confirmedPaid: await this.believedConfirmation(request),
         ...budgetFieldOf(request.budgetMicroUsd),
+        ...newestPricePolicy(),
       });
     } catch (error) {
       if (error instanceof DeepAllowanceRequestReleasedError) {
@@ -376,6 +379,15 @@ export class DeepResearchAdmissionService {
       );
       throw this.unavailable();
     }
+    return this.admittedOf(job, request, result);
+  }
+
+  /** What the answer means for the pending row: the terms on a yes, the coded refusal or question on anything else. */
+  private async admittedOf(
+    job: ResearchJob,
+    request: DeepJobStartRequest,
+    result: DeepResearchAdmissionResult,
+  ): Promise<DeepJobAdmitted> {
     if (result.outcome === DeepResearchAdmissionOutcome.REFUSED) {
       await this.jobs.discardPending(job.id);
       throw this.refusalOfReason(result);
@@ -391,7 +403,17 @@ export class DeepResearchAdmissionService {
       await this.giveBack(job, request);
       throw this.consentRequired(result);
     }
+    const pricePolicyVersion = result.pricePolicyVersion ?? null;
+    if (!implementsPricePolicy(pricePolicyVersion)) {
+      // Never asked for: a job this image could neither run nor settle must not start.
+      this.logger.error(
+        `research.deep admit answered rule ${String(pricePolicyVersion)} job=${job.id}`,
+      );
+      await this.giveBack(job, request);
+      throw this.unavailable();
+    }
     return {
+      pricePolicyVersion,
       billing: this.billingOf(result.outcome),
       size: result.size,
       priceMicroUsd:
@@ -571,6 +593,7 @@ export class DeepResearchAdmissionService {
         priceMicroUsd: result.priceMicroUsd,
         creditAvailableMicroUsd: result.creditAvailableMicroUsd,
         ...(result.budget === undefined ? {} : { budget: result.budget }),
+        ...(result.eligibility === undefined ? {} : { eligibility: result.eligibility }),
       },
     );
   }

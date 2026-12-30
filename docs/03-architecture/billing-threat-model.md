@@ -389,6 +389,16 @@ choice, never refused). A failed quota record is only logged, as in chat.
   **Control (price rules above 1, none started yet):** one statement holds the call's most against spent + held + report
   reserve before it is sent, one row per operation id; an unknown call stays held and is never booked to the owner
   (`deep-job-ledger.postgres.spec.ts`, 2026-12-30). Plain page fetches and media are not held yet.
+- **Attack:** cancel a paid job late to read it for free, or ask for the money back after a cancel. **Control (price rules above 1,
+  none started yet):** a cancel is charged exactly what was used, zero included; the first settlement wins, so a later RELEASE
+  returns nothing (`deep-research-wallet.postgres.spec.ts`, 2026-12-30).
+- **Attack:** many starts at once to pass the daily charge limit, or options that hide the job's own price. **Control:** the limit is
+  counted again under a per-user lock when the job starts, and a start over it is refunded; options must fit inside the
+  accepted budget and leave something for the job itself.
+- **Attack or failure:** a caller settles with missing or made-up facts, or a settings change moves a running job. **Control:** facts that
+  do not add up are a 409 before any write and the job stays owed; the terms are frozen on the row.
+- **Attack:** read another person's money, or learn the margin. **Control:** the job is read by its owner's id first (404 otherwise), the
+  money route needs the service token and matches user and request, and its answer is parsed to the customer fields only.
 - **Attack:** a RELEASE for a request is delivered before its admit, then the admit takes a hold no job will settle. **Control:** the
   RELEASE stores a tombstone for `(userId, requestId)`; the late admit is refused (409 `DEEP_RESEARCH_REQUEST_RELEASED`) and holds
   nothing. A real admit that wins the race is released by the repeated RELEASE.

@@ -1,4 +1,4 @@
-import { DeepResearchPricePolicyVersion } from '@claw/shared-types';
+import { DeepResearchPriceLineKey, DeepResearchPricePolicyVersion } from '@claw/shared-types';
 
 /**
  * The price rules this image can charge and settle. A version is added only by the release that holds the whole
@@ -35,3 +35,9 @@ export const DEEP_RESEARCH_NO_FROZEN_TERMS = {
   settleReason: null,
   cancelledAt: null,
 } as const;
+
+/** The formula a wallet job was priced with, stored on the row beside the version. */
+export const DEEP_RESEARCH_WALLET_PRICE_FORMULA = 'GROSS_MARGIN';
+
+// invariant(protocol): one line for the job itself and at most one for each other price line key.
+export const DEEP_RESEARCH_MAX_OPTION_LINES = Object.keys(DeepResearchPriceLineKey).length - 1;

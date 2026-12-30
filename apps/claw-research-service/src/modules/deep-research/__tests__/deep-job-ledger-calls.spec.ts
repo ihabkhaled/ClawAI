@@ -182,6 +182,7 @@ describe('what the cap already carries, and settlement', () => {
     const ended = (costMicroUsd: bigint) =>
       makeJob({
         status: 'CANCELLED',
+        stopReason: 'CANCELLED_BY_USER',
         requestKey: 'key',
         settledAt: null,
         pricePolicyVersion: 2,

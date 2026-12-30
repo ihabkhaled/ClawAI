@@ -116,6 +116,7 @@ export class ResearchJobRepository {
           reservedMicroUsd: BigInt(input.reserveMicroUsd),
           planSlug: input.planSlug,
           openTier: input.openTier,
+          pricePolicyVersion: input.pricePolicyVersion,
           nextRunAt: input.now,
           expiresAt: input.expiresAt,
         },

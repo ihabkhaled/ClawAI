@@ -159,6 +159,7 @@ export class FakeAdmissionStore {
       maxMinutes: input.caps.maxMinutes,
       maxCostMicroUsd:
         input.caps.maxCostMicroUsd === null ? null : BigInt(input.caps.maxCostMicroUsd),
+      pricePolicyVersion: input.pricePolicyVersion,
       nextRunAt: input.now,
     } as ResearchJob);
     return true;
@@ -253,6 +254,7 @@ type AdmitInput = {
   requestId: string;
   confirmedPaid: boolean;
   budgetMicroUsd?: number;
+  pricePolicyVersion?: number;
 };
 
 export class FakeAllowance {
@@ -267,7 +269,7 @@ export class FakeAllowance {
   };
   readonly decisions = new Map<string, DeepResearchAdmissionResult>();
   readonly settlements = new Map<string, DeepResearchSettlement>();
-  readonly admitCalls: Array<{ userId: string; requestId: string; confirmedPaid: boolean }> = [];
+  readonly admitCalls: AdmitInput[] = [];
   readonly settleCalls: DeepResearchSettleRequest[] = [];
   /** Real holds made. */
   holds = 0;

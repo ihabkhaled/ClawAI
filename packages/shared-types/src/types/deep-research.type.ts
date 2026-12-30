@@ -8,6 +8,12 @@ import type {
   DeepResearchSettlement,
   DeepResearchSourceType,
 } from '../enums/deep-research.enum';
+import type {
+  DeepResearchEligibilityReason,
+  DeepResearchPriceLineKey,
+  DeepResearchSettleCause,
+} from '../enums/deep-research-pricing.enum';
+import type { DeepResearchQuoteLine } from './deep-research-pricing.type';
 
 /** Plan numbers for Deep research. `null` = no cap, `0` = the plan has none. */
 export type DeepResearchPlanLimits = {
@@ -69,6 +75,10 @@ export type DeepResearchAdmissionRequest = {
    * against the monthly count. Out of the range the registry allows: refused BUDGET_OUT_OF_RANGE.
    */
   budgetMicroUsd?: number;
+  /** The newest price rule the caller can run. Absent = only the older ones. */
+  pricePolicyVersion?: number;
+  /** The options the user added, at the price they saw. They are part of the budget, never on top of it. */
+  options?: DeepResearchQuoteLine[];
 };
 
 export type DeepResearchAdmissionResult = {
@@ -89,6 +99,23 @@ export type DeepResearchAdmissionResult = {
   budgetMicroUsd?: number | null;
   /** The range a buyer may pick from; present so the consent answer can open the picker. */
   budget?: DeepResearchBudgetTerms;
+  /** The price rule this job runs by. Absent = the older ones. */
+  pricePolicyVersion?: number;
+  /** Why a job under a newer rule did not start, in that rule's own words. */
+  eligibility?: DeepResearchEligibilityReason;
+};
+
+/** What one priced part of a job did. Facts only: auth-service turns them into an amount. Internal. */
+export type DeepResearchLineFacts = {
+  key: DeepResearchPriceLineKey;
+  /** Billable cost to the platform, micro-USD: no failed, unknown, duplicate or repeated-by-our-fault call. */
+  usedCostMicroUsd: number;
+  /** At least one call of this part really ran, or it was answered from cache. */
+  ran: boolean;
+  /** Units that count: planned, less the ones the user or the user's limit cut. */
+  countedUnits: number;
+  /** Units a provider really answered. "Searched and found nothing" is done. */
+  doneUnits: number;
 };
 
 export type DeepResearchSettleRequest = {
@@ -102,6 +129,11 @@ export type DeepResearchSettleRequest = {
   spentMicroUsd?: number;
   /** The price rule the caller settles under, sent only for a rule newer than the first. */
   pricePolicyVersion?: number;
+  /** Why the job ended and what each part used. A CONSUME under a newer rule is refused without both. */
+  cause?: DeepResearchSettleCause;
+  lines?: DeepResearchLineFacts[];
+  /** ISO 8601: when the owner's cancel took effect. */
+  cancelledAt?: string;
 };
 
 /** The chat model that writes a job's report. */

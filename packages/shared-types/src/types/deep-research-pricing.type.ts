@@ -1,6 +1,6 @@
 /**
  * Shapes of the Deep research price rule where a job is paid from credit up to an accepted limit.
- * Contract only: nothing sends them yet. Amounts are whole micro-USD at the price the customer pays. No
+ * No released image runs that rule yet. Amounts are whole micro-USD at the price the customer pays. No
  * shape here carries the service margin or what a vendor charged; only auth-service holds those and it
  * computes every amount.
  */

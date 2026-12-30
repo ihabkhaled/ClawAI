@@ -190,6 +190,32 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
     await expect(rows(job.id, ResearchChargeStatus.UNKNOWN)).resolves.toBe(1);
   });
 
+  it('adds up each option on its own: real cost up to the hold, only what was booked before the end', async () => {
+    const job = await running({ maxCostMicroUsd: 10_000n });
+    const call = (operationId: string, lineKey: string): Promise<DeepJobHoldResult> =>
+      charges.hold({ jobId: job.id, leaseToken: 'lease', operationId, lineKey, maxMicroUsd: 100 });
+    for (const id of ['v1', 'v2', 'v3', 'v4']) await call(id, 'AUDIOVISUAL_VIDEO');
+    await call('l1', 'EXTRA_LANGUAGES');
+    await call('b1', 'BASE');
+    await call('x1', 'A_LATER_OPTION');
+    await charges.settle(job.id, 'v1', 60);
+    await charges.settle(job.id, 'v2', 170);
+    await charges.unknown(job.id, 'v3', 100);
+    await charges.settle(job.id, 'b1', 50);
+    await charges.settle(job.id, 'x1', 50);
+    await charges.unknown(job.id, 'l1', null);
+
+    const video = { key: 'AUDIOVISUAL_VIDEO', costMicroUsd: 160, tried: 3, done: 2 };
+    const languages = { key: 'EXTRA_LANGUAGES', costMicroUsd: 0, tried: 1, done: 0 };
+    await expect(charges.optionTotals(job.id, null)).resolves.toEqual([video, languages]);
+    const endedBefore = new Date(Date.now() - 60 * 60_000);
+    await expect(charges.optionTotals(job.id, endedBefore)).resolves.toEqual([
+      { ...video, costMicroUsd: 0, done: 0 },
+      languages,
+    ]);
+    await expect(charges.optionTotals('no-such-job', null)).resolves.toEqual([]);
+  });
+
   it('keeps a cost that arrives after the job was settled on its row only', async () => {
     const job = await running();
     await hold(job, 'a', 40);

@@ -773,3 +773,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-deep-research-queue-and-partial-failures](2026-12-30-deep-research-queue-and-partial-failures.md)                           | PARTIAL |
 | [2026-12-30-deep-research-evidence-hygiene](2026-12-30-deep-research-evidence-hygiene.md)                                               | PARTIAL |
 | [2026-12-30-trial-plans-share-the-free-queue-cap-cop](2026-12-30-trial-plans-share-the-free-queue-cap-cop.md)                           | PARTIAL |
+| [2026-12-30-deep-research-job-paid-to-a-limit](2026-12-30-deep-research-job-paid-to-a-limit.md)                                         | PARTIAL |

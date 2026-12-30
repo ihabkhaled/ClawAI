@@ -27,6 +27,7 @@ import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
+import { DeepJobMoneyService } from './deep-job-money.service';
 import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
@@ -59,6 +60,7 @@ export class DeepResearchJobsService {
     @Optional() private readonly reader?: CachedSettingsReader,
     // Absent: an ended job without a report shows none, only its sources.
     @Optional() private readonly fallbackSources?: ResearchJobEvidenceRepository,
+    @Optional() private readonly money?: DeepJobMoneyService,
   ) {}
 
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
@@ -103,8 +105,10 @@ export class DeepResearchJobsService {
       job.status === ResearchJobStatus.QUEUED
         ? queuePositionOf(await this.jobs.queuedOrder(), id)
         : null;
+    const money = await this.money?.viewOf(job);
     return {
       ...toJobView(job, now, position, readDeepDiscoveryTunables(this.reader)),
+      ...(money === undefined ? {} : { money }),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
       ...(await this.reportOf(job)),

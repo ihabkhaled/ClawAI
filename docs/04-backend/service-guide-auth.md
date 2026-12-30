@@ -1872,7 +1872,7 @@ ADR-311 above still decides, charges and settles every job. All money is BigInt 
 - 409 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`: this image does not run the rule. 409 `DEEP_RESEARCH_PRICE_POLICY_MISMATCH`: the caller
   settles under another rule than the row. Both come before the state changes, so the row stays owed. A RELEASE is never
   refused for its rule: giving everything back needs no price.
-- 409 `DEEP_RESEARCH_SPEND_MISSING`: a `WALLET` row with a budget is consumed without `spentMicroUsd`. Refused before any
+- 409 `DEEP_RESEARCH_SETTLE_FACTS_MISSING`: a `WALLET` row is consumed without why it ended and what it used. Refused before any
   write, so it stays owed. Spending above such a budget keeps the budget and logs an alert.
 - **After the switch** (any stored value under `deep_research.price_policy_cutover_at`) a start under the old rules is refused as
   `PLAN_UNREADABLE`, which research-service shows as "try again"; an administrator's own job still starts. Nothing writes the key yet.
@@ -1882,6 +1882,35 @@ release's own code (`DEEP_RESEARCH_COMPAT_PG_URL`, `DEEP_RESEARCH_COMPAT_REDIS_U
 
 Tests: `deep-research-price-policy.spec.ts` (10,000 random amounts for each margin and 10,000 random jobs, checked without the
 formula) and `deep-research-start-policy.spec.ts`.
+
+### Update 2026-12-30 - a wallet job from start to refund (dark)
+
+No released image answers rule 2, so nothing below runs yet. `deep-research-wallet.service.ts` decides,
+`deep-research-wallet.utility.ts` computes and the allowance service moves the money.
+
+- **Start.** `admit` with rule 2, a confirmed budget and optional `options` (`{key, priceMicroUsd, plannedUnits}`, inside the
+  budget, never on top). The whole budget is charged; terms, three percentages and one row per price line are copied to
+  the job, so a later settings change never reaches it. The daily limit is counted again under a per-user lock. A
+  refusal carries `eligibility`, and a missing price rule or daily limit refuses every start. The setting
+  `auth.deepResearchWalletPolicyEnabled` must also be on.
+- **End.** A CONSUME needs `cause` and `lines` (`{key, usedCostMicroUsd, ran, countedUnits, doneUnits}`): facts, never an amount.
+
+| End                                               | Charged                                                                | Returned        |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | --------------- |
+| The owner cancels                                 | exactly the work used, however little; never compensated or given back | what was unused |
+| Report delivered, answered above the success line | the work used; an option past its full-price line: its whole price     | the rest        |
+| Report delivered, answered at or under that line  | nothing (our fault)                                                    | everything      |
+| No report, a failure, a stop by the platform      | nothing (RELEASE)                                                      | everything      |
+
+- In a delivered report an option that never ran, was not reported, or whose every unit failed costs nothing.
+- The three shares are admin settings: `auth.deepResearchSuccessCoverageBps`, `auth.deepResearchOptionFullPriceBps`,
+  `auth.deepResearchOptionRefundThresholdBps` (only decides the words "good result").
+- 409 `DEEP_RESEARCH_SETTLE_FACTS_MISSING` (no cause or lines) and `DEEP_RESEARCH_SETTLE_FACTS_INVALID` (they do not add up)
+  replace `DEEP_RESEARCH_SPEND_MISSING`. Both come before any write: the job stays owed.
+- **`POST internal/deep-research/money`** (service token) `{userId, requestId, pricePolicyVersion, heldCostMicroUsd, lines}` answers
+  `{money: DeepResearchMoneyView | null}`: limit, used, held, left, each line, and what was charged and returned once
+  settled. All at the customer's price; no margin and no vendor cost. It only reads.
+- Tests: `deep-research-wallet.spec.ts`, `deep-research-wallet.postgres.spec.ts`.
 
 ## Late settle, media margin and the media quote (2026-12-24)
 

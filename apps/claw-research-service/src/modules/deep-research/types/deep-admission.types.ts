@@ -4,6 +4,8 @@ import type {
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
+  DeepResearchLineFacts,
+  DeepResearchMoneyView,
   DeepResearchSettleRequest,
 } from '@claw/shared-types';
 
@@ -58,6 +60,18 @@ export type DeepJobAdmitted = {
   priceMicroUsd: number;
   /** The job's money cap from auth-service (the plan's, or a bought budget less the margin); null = it set none. */
   maxCostMicroUsd: number | null;
+  /** The price rule the job runs by; null = the older ones. */
+  pricePolicyVersion: number | null;
+};
+
+/** What auth-service needs to work out the money an owner sees. Facts and ids only. */
+export type DeepAllowanceMoneyRequest = {
+  userId: string;
+  requestId: string;
+  pricePolicyVersion: number;
+  /** Held for calls in flight and set aside for the report, as cost. */
+  heldCostMicroUsd: number;
+  lines: DeepResearchLineFacts[];
 };
 
 export type DeepAllowanceClientApi = {
@@ -66,7 +80,9 @@ export type DeepAllowanceClientApi = {
     requestId: string;
     confirmedPaid: boolean;
     budgetMicroUsd?: number;
+    pricePolicyVersion?: number;
   }): Promise<DeepResearchAdmissionResult>;
   settle(input: DeepResearchSettleRequest): Promise<void>;
+  money(input: DeepAllowanceMoneyRequest): Promise<DeepResearchMoneyView | null>;
   allowance(userId: string): Promise<DeepResearchAllowanceSnapshot>;
 };

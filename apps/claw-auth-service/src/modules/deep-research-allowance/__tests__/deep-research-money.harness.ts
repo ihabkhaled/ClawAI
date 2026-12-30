@@ -16,7 +16,7 @@ import { PaygBillingMode, UserRole } from '@claw/shared-types';
 import { Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 
-import { CreditLedgerKind, PrismaClient } from '../../../generated/prisma';
+import { CreditLedgerKind, PrismaClient, UserStatus } from '../../../generated/prisma';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { CreditReservationManager } from '../../credit/managers/credit-reservation.manager';
@@ -36,6 +36,7 @@ import { DeepResearchAdmissionRepository } from '../repositories/deep-research-a
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchCreditService } from '../services/deep-research-credit.service';
 import { DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES } from '../constants/deep-research-price-policy.constants';
+import { DeepResearchWalletService } from '../services/deep-research-wallet.service';
 import { PolicyServiceWith } from './deep-research-allowance.fixture';
 
 const run = promisify(execFile);
@@ -50,7 +51,7 @@ export type MoneyStack = {
   redis: Redis;
   /** Builds a service whose price setting is `settings` (live: change the object between calls). */
   build: (
-    settings?: Record<string, number>,
+    settings?: Record<string, number | boolean>,
     /** The price rules the image has; default = the real list. */
     implemented?: readonly number[],
   ) => DeepResearchAllowanceService;
@@ -223,22 +224,25 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     settingService,
   );
   const build = (
-    settings: Record<string, number> = {},
+    settings: Record<string, number | boolean> = {},
     implemented: readonly number[] = DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES,
-  ): DeepResearchAllowanceService =>
-    new DeepResearchAllowanceService(
+  ): DeepResearchAllowanceService => {
+    const tunables = {
+      get: (setting: { key: string; default: number }) => settings[setting.key] ?? setting.default,
+    };
+    const admissions = new DeepResearchAdmissionRepository(p);
+    return new DeepResearchAllowanceService(
       users,
       plans,
       new FeatureUsageRepository(p),
-      new DeepResearchAdmissionRepository(p),
+      admissions,
       credit,
       wallets,
-      {
-        get: (setting: { key: string; default: number }) =>
-          settings[setting.key] ?? setting.default,
-      } as never,
-      new PolicyServiceWith(settingService, implemented),
+      tunables as never,
+      new PolicyServiceWith(settingService, tunables, implemented),
+      new DeepResearchWalletService(tunables as never, credit, admissions),
     );
+  };
   return {
     prisma,
     redis,
@@ -275,6 +279,7 @@ export async function createUser(stack: MoneyStack, options: NewUser = {}): Prom
       username: id,
       passwordHash: 'x',
       role: options.admin === true ? UserRole.ADMIN : UserRole.USER,
+      status: UserStatus.ACTIVE,
       emailVerifiedAt: options.verified === false ? null : new Date(),
       createdAt: new Date(Date.now() - (options.ageDays ?? 3) * DAY_MS),
     },

@@ -5,13 +5,21 @@ import {
   DeepResearchAdmissionBilling,
   DeepResearchAdmissionState,
   DeepResearchExtensionState,
+  Prisma,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { utcDayStart } from '../../admin-statistics/utilities/usage-range.utility';
 import { DEEP_RESEARCH_NO_FROZEN_TERMS as NO_FROZEN_TERMS } from '../constants/deep-research-price-policy.constants';
+import { DeepResearchWalletActivation } from '../enums/deep-research-start-policy.enum';
 import {
   type DeepResearchAdmissionRow,
   type DeepResearchTopUp,
 } from '../types/deep-research-allowance.types';
+import {
+  type DeepResearchStoredLine,
+  type DeepResearchWalletEnd,
+  type DeepResearchWalletStart,
+} from '../types/deep-research-wallet.types';
 import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 
 /**
@@ -190,6 +198,148 @@ export class DeepResearchAdmissionRepository {
     return moved.count === 1;
   }
 
+  /**
+   * PENDING to ACTIVE for a wallet job, with its frozen terms and its price lines in one transaction. The daily limit
+   * is counted again under a per-user lock, so two starts at the same moment cannot both fit under it.
+   */
+  async activateWallet(
+    row: DeepResearchAdmissionRow,
+    data: { creditRequestId: string; chargedMicroUsd: bigint; start: DeepResearchWalletStart },
+    now: Date,
+  ): Promise<DeepResearchWalletActivation> {
+    const { start, ...charge } = data;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`deep-research-day:${row.userId}`}, 0))`,
+      );
+      const today = await this.chargedToday(tx, row.userId, row.periodKey, now);
+      if (today + charge.chargedMicroUsd > start.dailyChargeCapMicroUsd) {
+        return DeepResearchWalletActivation.OVER_DAILY_LIMIT;
+      }
+      const moved = await tx.deepResearchAdmission.updateMany({
+        where: this.ownedClaim(row),
+        data: {
+          state: DeepResearchAdmissionState.ACTIVE,
+          billing: DeepResearchAdmissionBilling.WALLET,
+          priceMicroUsd: start.terms.budgetMicroUsd,
+          ...charge,
+          ...start.terms,
+        },
+      });
+      if (moved.count === 0) return DeepResearchWalletActivation.LOST;
+      await tx.deepResearchAdmissionLine.createMany({
+        data: start.lines.map((line) => ({ admissionId: row.id, attempt: row.attempt, ...line })),
+      });
+      return DeepResearchWalletActivation.ACTIVE;
+    });
+  }
+
+  /** What wallet jobs of this UTC day took from the user and did not give back, top-ups included. */
+  async walletChargedToday(userId: string, periodKey: string, now: Date): Promise<bigint> {
+    return this.chargedToday(this.prisma, userId, periodKey, now);
+  }
+
+  private async chargedToday(
+    db: Prisma.TransactionClient,
+    userId: string,
+    periodKey: string,
+    now: Date,
+  ): Promise<bigint> {
+    const jobs = {
+      userId,
+      periodKey,
+      billing: DeepResearchAdmissionBilling.WALLET,
+      state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
+      claimedAt: { gte: utcDayStart(now) },
+    };
+    const charges = await db.deepResearchAdmission.aggregate({
+      where: jobs,
+      _sum: { chargedMicroUsd: true, refundedMicroUsd: true },
+    });
+    const topUps = await db.deepResearchBudgetExtension.aggregate({
+      where: { state: DeepResearchExtensionState.APPLIED, admission: jobs },
+      _sum: { addMicroUsd: true },
+    });
+    return (
+      (charges._sum.chargedMicroUsd ?? 0n) +
+      (topUps._sum.addMicroUsd ?? 0n) -
+      (charges._sum.refundedMicroUsd ?? 0n)
+    );
+  }
+
+  /** The price lines of this attempt and what its applied top-ups added. */
+  async findPriceLines(
+    row: DeepResearchAdmissionRow,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<{ lines: DeepResearchStoredLine[]; toppedUpMicroUsd: bigint }> {
+    const attempt = { admissionId: row.id, attempt: row.attempt };
+    const lines = await db.deepResearchAdmissionLine.findMany({
+      where: attempt,
+      select: {
+        lineKey: true,
+        priceMicroUsd: true,
+        plannedUnits: true,
+        usedMicroUsd: true,
+        doneUnits: true,
+        chargedMicroUsd: true,
+      },
+      orderBy: { lineKey: 'asc' },
+    });
+    return { lines, toppedUpMicroUsd: await this.toppedUp(db, row) };
+  }
+
+  /**
+   * ACTIVE to CONSUMED for a wallet job, with what it keeps, why, and what each line came to in the same transaction;
+   * true for the one caller that moved it. `endOf` throws when the facts do not add up, and nothing is stored.
+   */
+  async settleWallet(
+    row: DeepResearchAdmissionRow,
+    now: Date,
+    endOf: (lines: DeepResearchStoredLine[], toppedUpMicroUsd: bigint) => DeepResearchWalletEnd,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.deepResearchAdmission.updateMany({
+        where: { id: row.id, state: DeepResearchAdmissionState.ACTIVE, attempt: row.attempt },
+        data: { state: DeepResearchAdmissionState.CONSUMED, settledAt: now },
+      });
+      if (moved.count === 0) return false;
+      const stored = await this.findPriceLines(row, tx);
+      const end = endOf(stored.lines, stored.toppedUpMicroUsd);
+      await tx.deepResearchAdmission.update({
+        where: { id: row.id },
+        data: {
+          keepMicroUsd: end.keepMicroUsd,
+          settleReason: end.settleReason,
+          cancelledAt: end.cancelledAt,
+        },
+      });
+      for (const { lineKey, ...result } of end.lines) {
+        await tx.deepResearchAdmissionLine.update({
+          where: {
+            admissionId_attempt_lineKey: { admissionId: row.id, attempt: row.attempt, lineKey },
+          },
+          data: result,
+        });
+      }
+      return true;
+    });
+  }
+
+  private async toppedUp(
+    db: Prisma.TransactionClient,
+    row: DeepResearchAdmissionRow,
+  ): Promise<bigint> {
+    const { _sum } = await db.deepResearchBudgetExtension.aggregate({
+      where: {
+        admissionId: row.id,
+        attempt: row.attempt,
+        state: DeepResearchExtensionState.APPLIED,
+      },
+      _sum: { addMicroUsd: true },
+    });
+    return _sum.addMicroUsd ?? 0n;
+  }
+
   /** Drops a claim that decided to hold nothing (a refusal). Fenced; never touches an ACTIVE row. */
   async dropClaim(row: DeepResearchAdmissionRow): Promise<void> {
     await this.prisma.deepResearchAdmission.deleteMany({ where: this.ownedClaim(row) });
@@ -237,17 +387,10 @@ export class DeepResearchAdmissionRepository {
         data: { state: DeepResearchAdmissionState.CONSUMED, settledAt: now },
       });
       if (moved.count === 0) return false;
-      const { _sum } = await tx.deepResearchBudgetExtension.aggregate({
-        where: {
-          admissionId: row.id,
-          attempt: row.attempt,
-          state: DeepResearchExtensionState.APPLIED,
-        },
-        _sum: { addMicroUsd: true },
-      });
+      const toppedUp = await this.toppedUp(tx, row);
       await tx.deepResearchAdmission.update({
         where: { id: row.id },
-        data: { keepMicroUsd: keepOf(_sum.addMicroUsd ?? 0n) },
+        data: { keepMicroUsd: keepOf(toppedUp) },
       });
       return true;
     });

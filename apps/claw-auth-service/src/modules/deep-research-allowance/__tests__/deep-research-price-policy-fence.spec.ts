@@ -4,6 +4,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  DeepResearchPriceLineKey,
+  DeepResearchSettleCause,
   DeepResearchAdmissionOutcome as Outcome,
   DeepResearchPricePolicyVersion as Policy,
   DeepResearchAdmissionReason as Reason,
@@ -24,6 +26,7 @@ import {
   type Harness,
   type HarnessOptions,
   NOW,
+  WALLET_SETTINGS,
 } from './deep-research-allowance.fixture';
 
 const LATER = new Date(NOW.getTime() + 5 * 60_000);
@@ -35,19 +38,34 @@ const later = (options: HarnessOptions = {}): Harness =>
     plan: { limit: 5 },
     creditMicroUsd: START,
     implemented: [Policy.INCLUDED_OR_BOUGHT, V2],
+    settings: WALLET_SETTINGS,
     ...options,
   });
 const walletAsk = (
   requestId = 'job',
   confirmedPaid = true,
-): ReturnType<typeof ask> & { pricePolicyVersion: number } => ({
+): ReturnType<typeof ask> & { pricePolicyVersion: number; budgetMicroUsd: number } => ({
   ...ask(requestId, confirmedPaid),
   pricePolicyVersion: V2,
+  budgetMicroUsd: Number(DOLLAR),
 });
+const FACTS = {
+  cause: DeepResearchSettleCause.DELIVERED,
+  lines: [
+    {
+      key: DeepResearchPriceLineKey.BASE,
+      usedCostMicroUsd: 300_000,
+      ran: true,
+      countedUnits: 1,
+      doneUnits: 1,
+    },
+  ],
+};
 const end = (settlement: Settle, pricePolicyVersion?: number, requestId = 'job') => ({
   userId: 'u1',
   requestId,
   settlement,
+  ...(settlement === Settle.CONSUME && pricePolicyVersion !== undefined ? FACTS : {}),
   ...(pricePolicyVersion === undefined ? {} : { pricePolicyVersion }),
 });
 const rowOf = (h: Harness): Harness['rows'][number] => h.rows.find((r) => r.requestId === 'job')!;
@@ -55,9 +73,14 @@ const rowOf = (h: Harness): Harness['rows'][number] => h.rows.find((r) => r.requ
 describe('what this image declares', () => {
   it('has only the older rules, so it can never write a wallet row', async () => {
     expect(DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES).toEqual([Policy.INCLUDED_OR_BOUGHT]);
-    const h = buildHarness({ plan: { limit: 1 }, creditMicroUsd: START });
+    // Even with the admin switch on and a margin set.
+    const h = buildHarness({
+      plan: { limit: 1 },
+      creditMicroUsd: START,
+      settings: WALLET_SETTINGS,
+    });
 
-    const included = await h.service.admit(walletAsk('a'), NOW);
+    const included = await h.service.admit({ ...ask('a', true), pricePolicyVersion: V2 }, NOW);
     const paid = await h.service.admit(walletAsk('b'), NOW);
 
     expect([included.outcome, paid.outcome]).toEqual([Outcome.INCLUDED, Outcome.PAID]);
@@ -72,7 +95,7 @@ describe('a wallet row says WALLET from its first insert', () => {
   it.each([
     [
       'the claim',
-      (h: Harness): unknown => h.credit.availableMicroUsd.mockRejectedValueOnce(new Error('died')),
+      (h: Harness): unknown => h.credit.charge.mockRejectedValueOnce(new Error('died')),
     ],
     [
       'the charge',
@@ -96,11 +119,11 @@ describe('a wallet row says WALLET from its first insert', () => {
     expect(h.wallet.available).toBe(START);
   });
 
-  it('through its quote and its charge, without taking an included slot', async () => {
+  it('after its limit was confirmed; asking for it writes nothing, and no included slot is taken', async () => {
     const h = later();
 
     const quote = await h.service.admit(walletAsk('job', false), NOW);
-    expect(rowOf(h)).toMatchObject({ billing: 'WALLET', state: 'QUOTED', pricePolicyVersion: V2 });
+    expect(h.rows).toEqual([]);
     const paid = await h.service.admit(walletAsk(), NOW);
 
     expect([quote.outcome, paid.outcome]).toEqual([Outcome.NEEDS_CONSENT, Outcome.PAID]);
@@ -176,22 +199,22 @@ describe('settling a wallet row', () => {
   });
 });
 
-describe('a wallet job settled with no spent figure', () => {
-  it('is refused before any write and stays owed, then settles once the figure is named', async () => {
+describe('a wallet job settled without its cause or its lines', () => {
+  it('is refused before any write and stays owed, then settles once they are named', async () => {
     const h = later();
     await h.service.admit(walletAsk(), NOW);
-    Object.assign(rowOf(h), { budgetMicroUsd: DOLLAR });
     const before = structuredClone(h.rows);
 
-    await expect(h.service.settle(end(Settle.CONSUME, V2), NOW)).rejects.toMatchObject({
-      status: 409,
-      code: 'DEEP_RESEARCH_SPEND_MISSING',
-    });
+    for (const missing of [{ cause: undefined }, { lines: undefined }]) {
+      await expect(
+        h.service.settle({ ...end(Settle.CONSUME, V2), spentMicroUsd: 1, ...missing }, NOW),
+      ).rejects.toMatchObject({ status: 409, code: 'DEEP_RESEARCH_SETTLE_FACTS_MISSING' });
+    }
     expect(h.rows).toEqual(before);
 
-    await expect(
-      h.service.settle({ ...end(Settle.CONSUME, V2), spentMicroUsd: Number(DOLLAR) * 2 }, NOW),
-    ).resolves.toMatchObject({ applied: true });
+    await expect(h.service.settle(end(Settle.CONSUME, V2), NOW)).resolves.toMatchObject({
+      applied: true,
+    });
     expect(rowOf(h).state).toBe('CONSUMED');
   });
 });
@@ -200,16 +223,16 @@ describe('answering a wallet request again', () => {
   it('uses the price and the cap stored on the row, not the settings of today', async () => {
     const h = later();
     await h.service.admit(walletAsk(), NOW);
-    rowOf(h).maxCostMicroUsd = 700_000n;
     h.setSetting('auth.deepResearchOveragePriceMicroUsd', 9_000_000);
     h.setSetting('auth.deepResearchBudgetMarginBps', 5000);
+    h.setSetting('auth.deepResearchGrossMarginBps', 9000);
 
     const again = await h.service.admit(walletAsk(), NOW);
 
     expect(again).toMatchObject({
       outcome: Outcome.PAID,
       priceMicroUsd: 1_000_000,
-      maxCostMicroUsd: 700_000,
+      maxCostMicroUsd: 750_000,
     });
     expect(h.credit.charge).toHaveBeenCalledTimes(1);
   });
@@ -230,12 +253,16 @@ describe('answering a wallet request again', () => {
   it('starts a released request with none of the old terms', async () => {
     const h = later();
     await h.service.admit(walletAsk(), NOW);
-    rowOf(h).maxCostMicroUsd = 700_000n;
     await h.service.settle(end(Settle.RELEASE), NOW);
+    h.setSetting('auth.deepResearchGrossMarginBps', 5000);
 
     await h.service.admit(walletAsk(), NOW);
 
-    expect(rowOf(h)).toMatchObject({ attempt: 1, maxCostMicroUsd: null, refundedMicroUsd: null });
+    expect(rowOf(h)).toMatchObject({
+      attempt: 1,
+      maxCostMicroUsd: 500_000n,
+      refundedMicroUsd: null,
+    });
   });
 });
 
@@ -295,7 +322,10 @@ describe('after the cutover', () => {
   });
 
   it('opens a caller of the newer rule on an image that has it', async () => {
-    const h = closed({ implemented: [Policy.INCLUDED_OR_BOUGHT, V2] });
+    const h = closed({
+      implemented: [Policy.INCLUDED_OR_BOUGHT, V2],
+      settings: WALLET_SETTINGS,
+    });
     expect((await h.service.admit(walletAsk(), NOW)).outcome).toBe(Outcome.PAID);
     expect((await h.service.admit(ask('other'), NOW)).outcome).toBe(Outcome.REFUSED);
   });

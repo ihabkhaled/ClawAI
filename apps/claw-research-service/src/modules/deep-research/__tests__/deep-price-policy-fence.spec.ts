@@ -11,7 +11,11 @@ import { DeepPlannerLimitsService } from '../services/deep-planner-limits.servic
 import { DEFAULT_DEEP_PLANNER_LIMITS } from '../utilities/deep-planner-limits.utility';
 import { evidenceOf } from '../utilities/deep-evidence.utility';
 import { toJobView } from '../utilities/deep-job-view.utility';
-import { hasNewerPricePolicy, implementsPricePolicy } from '../utilities/deep-price-policy.utility';
+import {
+  hasNewerPricePolicy,
+  implementsPricePolicy,
+  newestPricePolicy,
+} from '../utilities/deep-price-policy.utility';
 import { makeJob } from './deep-research-harness';
 
 const NEWER = 2;
@@ -60,6 +64,10 @@ describe('a job of a rule this image does not run', () => {
     requestKey: 'page:1',
     billing: ResearchJobBilling.PAID,
     pricePolicyVersion: NEWER,
+  });
+
+  it('is never asked for: this image names no rule at a start', () => {
+    expect(newestPricePolicy()).toEqual({});
   });
 
   it('is not settled, not stamped and still owed', async () => {

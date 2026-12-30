@@ -23,3 +23,11 @@ export enum DeepResearchLineOutcome {
   /** Pays nothing because the end was our fault. */
   RETURNED = 'RETURNED',
 }
+
+/** How the money of a job under the wallet rule ended, as stored on its row (`settle_reason`). */
+export enum DeepResearchSettleReason {
+  DELIVERED = 'DELIVERED',
+  CANCELLED_BY_OWNER = 'CANCELLED_BY_OWNER',
+  /** A report was delivered, but too little of the planned work got an answer: everything returns. */
+  LOW_COVERAGE = 'LOW_COVERAGE',
+}

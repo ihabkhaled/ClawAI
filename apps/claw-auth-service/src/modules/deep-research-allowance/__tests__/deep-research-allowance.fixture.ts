@@ -8,11 +8,18 @@ import {
   DeepResearchAdmissionBilling,
   DeepResearchAdmissionState,
   FeatureUsageState,
+  UserStatus,
 } from '../../../generated/prisma';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { DEEP_RESEARCH_NO_FROZEN_TERMS } from '../constants/deep-research-price-policy.constants';
+import { DeepResearchWalletActivation } from '../enums/deep-research-start-policy.enum';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchPricePolicyService } from '../services/deep-research-price-policy.service';
+import { DeepResearchWalletService } from '../services/deep-research-wallet.service';
+import {
+  type DeepResearchWalletEnd,
+  type DeepResearchWalletStart,
+} from '../types/deep-research-wallet.types';
 import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 
 export const HOUR = 60 * 60 * 1000;
@@ -36,11 +43,25 @@ type Row = {
   keepMicroUsd?: bigint | null;
   pricePolicyVersion: number | null;
   maxCostMicroUsd: bigint | null;
+  grossMarginBps?: number | null;
+  settleReason?: string | null;
+  cancelledAt?: Date | null;
   featureUsageId: string | null;
   creditRequestId: string | null;
   createdAt: Date;
   claimedAt: Date;
   settledAt: Date | null;
+};
+type Line = {
+  admissionId: string;
+  attempt: number;
+  lineKey: string;
+  priceMicroUsd: bigint;
+  plannedUnits: number;
+  usedCostMicroUsd: bigint | null;
+  usedMicroUsd: bigint | null;
+  doneUnits: number | null;
+  chargedMicroUsd: bigint | null;
 };
 type Usage = { id: string; userId: string; requestId: string; periodKey: string; state: string };
 
@@ -53,6 +74,8 @@ export type PlanSpec = {
   isDefault?: boolean;
   isTrial?: boolean;
   unreadable?: boolean;
+  /** The switch of the wallet rule; default on. null = nobody decided. */
+  startAllowed?: boolean | null;
 };
 export type HarnessOptions = {
   plan?: PlanSpec;
@@ -61,7 +84,8 @@ export type HarnessOptions = {
   emailVerified?: boolean;
   accountAgeHours?: number;
   creditMicroUsd?: bigint;
-  settings?: Record<string, number>;
+  settings?: Record<string, number | boolean>;
+  suspended?: boolean;
   /** The price rules this image has; default = the real list. */
   implemented?: readonly number[];
 };
@@ -72,9 +96,10 @@ export class PolicyServiceWith extends DeepResearchPricePolicyService {
 
   constructor(
     systemSettings: { find: (key: string) => Promise<unknown> },
+    tunables: unknown,
     implemented: readonly number[],
   ) {
-    super(systemSettings as never);
+    super(systemSettings as never, tunables as never);
     this.implemented = implemented;
   }
 }
@@ -94,6 +119,7 @@ function planRow(spec: PlanSpec): Record<string, unknown> {
           deepResearchJobsPerMonth: spec.limit === undefined ? 5 : spec.limit,
           deepResearchJobSize: spec.size ?? 'STANDARD',
           deepResearchOveragePriceMicroUsd: spec.price ?? null,
+          deepResearchStartAllowed: spec.startAllowed === undefined ? true : spec.startAllowed,
         }),
   };
 }
@@ -107,6 +133,7 @@ type ChargeInput = { creditRequestId: string; priceMicroUsd: bigint; userId: str
 export type Harness = {
   service: DeepResearchAllowanceService;
   rows: Row[];
+  lines: Line[];
   usages: Usage[];
   wallet: { available: bigint };
   charged: Map<string, bigint>;
@@ -128,7 +155,7 @@ export type Harness = {
     refund: Fn<[{ creditRequestId: string }], { pending: boolean; refundedMicroUsd: bigint }>;
   };
   plans: { findEffectiveForUser: Fn<[], unknown> };
-  setSetting: (key: string, value: number) => void;
+  setSetting: (key: string, value: number | boolean) => void;
   setRefundPending: (value: boolean) => void;
   /** The stored system settings, by key; put the cutover marker here. */
   systemSettings: Map<string, string>;
@@ -136,11 +163,13 @@ export type Harness = {
 
 export function buildHarness(options: HarnessOptions = {}): Harness {
   const rows: Row[] = [];
+  const lines: Line[] = [];
   const usages: Usage[] = [];
   const wallet = { available: options.creditMicroUsd ?? 0n };
   const charged = new Map<string, bigint>();
   const refunded = new Set<string>();
-  const settings = new Map<string, number>(Object.entries(options.settings ?? {}));
+  const batches = new Map<string, bigint>();
+  const settings = new Map<string, number | boolean>(Object.entries(options.settings ?? {}));
   let sequence = 0;
   let refundPending = false;
 
@@ -157,7 +186,83 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
         r.claimedAt.getTime() === claim.claimedAt.getTime(),
     );
 
+  const linesOf = (row: Pick<Row, 'id' | 'attempt'>): Line[] =>
+    lines.filter((line) => line.admissionId === row.id && line.attempt === row.attempt);
+  const chargedToday = (userId: string): bigint =>
+    rows
+      .filter(
+        (r) =>
+          r.userId === userId &&
+          r.billing === DeepResearchAdmissionBilling.WALLET &&
+          (r.state === DeepResearchAdmissionState.ACTIVE ||
+            r.state === DeepResearchAdmissionState.CONSUMED),
+      )
+      .reduce((sum, r) => sum + r.chargedMicroUsd - (r.refundedMicroUsd ?? 0n), 0n);
+
   const admissions = {
+    walletChargedToday: vi.fn(async (userId: string) => {
+      await tick();
+      return chargedToday(userId);
+    }),
+    // The real one holds a per-user lock and one transaction: no await after the first, so this is atomic too.
+    activateWallet: vi.fn(
+      async (
+        claim: Row,
+        data: { creditRequestId: string; chargedMicroUsd: bigint; start: DeepResearchWalletStart },
+      ) => {
+        await tick();
+        const { start, ...charge } = data;
+        if (chargedToday(claim.userId) + charge.chargedMicroUsd > start.dailyChargeCapMicroUsd) {
+          return DeepResearchWalletActivation.OVER_DAILY_LIMIT;
+        }
+        const row = ownedBy(claim);
+        if (row === undefined) return DeepResearchWalletActivation.LOST;
+        Object.assign(row, {
+          state: DeepResearchAdmissionState.ACTIVE,
+          ...charge,
+          ...start.terms,
+        });
+        for (const line of start.lines) {
+          lines.push({
+            admissionId: row.id,
+            attempt: row.attempt,
+            ...line,
+            usedCostMicroUsd: null,
+            usedMicroUsd: null,
+            doneUnits: null,
+            chargedMicroUsd: null,
+          });
+        }
+        return DeepResearchWalletActivation.ACTIVE;
+      },
+    ),
+    findPriceLines: vi.fn(async (row: Row) => {
+      await tick();
+      return { lines: linesOf(row), toppedUpMicroUsd: 0n };
+    }),
+    settleWallet: vi.fn(
+      async (
+        claim: Row,
+        now: Date,
+        endOf: (stored: Line[], toppedUp: bigint) => DeepResearchWalletEnd,
+      ) => {
+        await tick();
+        const row = rows.find((r) => r.id === claim.id);
+        if (row?.state !== DeepResearchAdmissionState.ACTIVE) return false;
+        const end = endOf(linesOf(row), 0n);
+        Object.assign(row, {
+          state: DeepResearchAdmissionState.CONSUMED,
+          settledAt: now,
+          keepMicroUsd: end.keepMicroUsd,
+          settleReason: end.settleReason,
+          cancelledAt: end.cancelledAt,
+        });
+        for (const result of end.lines) {
+          Object.assign(linesOf(row).find((line) => line.lineKey === result.lineKey) ?? {}, result);
+        }
+        return true;
+      },
+    ),
     find: vi.fn(async (userId: string, requestId: string) => {
       await tick();
       const row = find(userId, requestId);
@@ -420,6 +525,20 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       }
       return { pending: false, refundedMicroUsd: paid };
     }),
+    // One batch per key, like the ledger's unique key.
+    refundUnused: vi.fn(
+      async (input: { creditRequestIds: string[]; batchKey: string; keepMicroUsd: bigint }) => {
+        await tick();
+        if (refundPending) return { pending: true, refundedMicroUsd: 0n };
+        const paid = input.creditRequestIds.reduce((sum, id) => sum + (charged.get(id) ?? 0n), 0n);
+        const back = batches.get(input.batchKey) ?? paid - input.keepMicroUsd;
+        if (!batches.has(input.batchKey)) {
+          batches.set(input.batchKey, back);
+          wallet.available += back;
+        }
+        return { pending: false, refundedMicroUsd: back };
+      },
+    ),
   };
 
   const wallets = {
@@ -437,6 +556,7 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
         : {
             id,
             role: options.role ?? UserRole.USER,
+            status: options.suspended === true ? UserStatus.SUSPENDED : UserStatus.ACTIVE,
             emailVerifiedAt: options.emailVerified === false ? null : created,
             createdAt: created,
           };
@@ -451,7 +571,8 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
   };
   const tunables = {
     get: vi.fn(
-      (setting: { key: string; default: number }) => settings.get(setting.key) ?? setting.default,
+      (setting: { key: string; default: number | boolean }) =>
+        settings.get(setting.key) ?? setting.default,
     ),
   };
   const systemSettings = new Map<string, string>();
@@ -462,6 +583,10 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       return value === undefined ? null : { key, value };
     }),
   };
+  const policies =
+    options.implemented === undefined
+      ? new DeepResearchPricePolicyService(settingReader as never, tunables as never)
+      : new PolicyServiceWith(settingReader, tunables, options.implemented);
   const service = new DeepResearchAllowanceService(
     users as never,
     plans as never,
@@ -470,14 +595,14 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
     credit as never,
     wallets as never,
     tunables as never,
-    options.implemented === undefined
-      ? new DeepResearchPricePolicyService(settingReader as never)
-      : new PolicyServiceWith(settingReader, options.implemented),
+    policies,
+    new DeepResearchWalletService(tunables as never, credit as never, admissions as never),
   );
   return {
     service,
     systemSettings,
     rows,
+    lines,
     usages,
     wallet,
     charged,
@@ -486,7 +611,7 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
     usage,
     credit,
     plans,
-    setSetting: (key: string, value: number) => {
+    setSetting: (key: string, value: number | boolean) => {
       settings.set(key, value);
     },
     setRefundPending: (value: boolean) => {
@@ -494,6 +619,12 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
     },
   };
 }
+
+/** Turns the wallet rule on with made-up numbers: a quarter of the price is margin, 30% and 50% the two lines. */
+export const WALLET_SETTINGS: Readonly<Record<string, number | boolean>> = {
+  [authSettingsRegistry.settings.deepResearchWalletPolicyEnabled.key]: true,
+  [authSettingsRegistry.settings.deepResearchGrossMarginBps.key]: 2500,
+};
 
 export const PRICE_KEY = authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd.key;
 export const AGE_KEY = authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours.key;

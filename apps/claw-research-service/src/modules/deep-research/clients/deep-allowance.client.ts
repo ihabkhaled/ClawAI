@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchMoneyView,
   DeepResearchSettlement,
   type DeepResearchSettleRequest,
   HttpMethod,
@@ -12,6 +13,7 @@ import type { ZodType } from 'zod';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   DEEP_ALLOWANCE_ADMIT_PATH,
+  DEEP_ALLOWANCE_MONEY_PATH,
   DEEP_ALLOWANCE_OUTAGE_STATUSES,
   DEEP_ALLOWANCE_RELEASED_REQUEST_CODE,
   DEEP_ALLOWANCE_SETTLE_PATH,
@@ -21,9 +23,16 @@ import {
 import { DeepAllowanceRequestReleasedError } from '../errors/deep-allowance-request-released.error';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
 import { DeepAllowanceUnknownRequestError } from '../errors/deep-allowance-unknown-request.error';
-import { admissionResultSchema, allowanceSnapshotSchema } from '../schemas/deep-allowance.schema';
+import {
+  admissionResultSchema,
+  allowanceSnapshotSchema,
+  moneyAnswerSchema,
+} from '../schemas/deep-allowance.schema';
 import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.service';
-import type { DeepAllowanceClientApi } from '../types/deep-admission.types';
+import type {
+  DeepAllowanceClientApi,
+  DeepAllowanceMoneyRequest,
+} from '../types/deep-admission.types';
 
 function answerCode(answer: unknown): unknown {
   return typeof answer === 'object' && answer !== null
@@ -57,6 +66,7 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
     requestId: string;
     confirmedPaid: boolean;
     budgetMicroUsd?: number;
+    pricePolicyVersion?: number;
   }): Promise<DeepResearchAdmissionResult> {
     return this.call(HttpMethod.POST, DEEP_ALLOWANCE_ADMIT_PATH, admissionResultSchema, input);
   }
@@ -80,6 +90,17 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
       }
       throw error;
     }
+  }
+
+  /** The money of one job as its owner sees it; null when auth-service cannot work it out. */
+  async money(input: DeepAllowanceMoneyRequest): Promise<DeepResearchMoneyView | null> {
+    const answer = await this.call(
+      HttpMethod.POST,
+      DEEP_ALLOWANCE_MONEY_PATH,
+      moneyAnswerSchema,
+      input,
+    );
+    return answer.money;
   }
 
   allowance(userId: string): Promise<DeepResearchAllowanceSnapshot> {

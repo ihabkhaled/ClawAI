@@ -13,12 +13,21 @@ vi.mock('../../../app/config/app.config', () => ({
 
 const ADMIT = { userId: 'user-1', requestId: 'chat:msg-1', confirmedPaid: false };
 const SETTLE = { userId: 'user-1', requestId: 'chat:msg-1', settlement: 'RELEASE' };
+const LINE = { key: 'BASE', usedCostMicroUsd: 1, ran: true, countedUnits: 2, doneUnits: 1 };
+const MONEY = {
+  userId: 'user-1',
+  requestId: 'chat:msg-1',
+  pricePolicyVersion: 2,
+  heldCostMicroUsd: 0,
+  lines: [LINE],
+};
 
 describe('internal/deep-research', () => {
   const allowance = {
     admit: vi.fn().mockResolvedValue({ outcome: 'INCLUDED' }),
     settle: vi.fn().mockResolvedValue({ applied: true }),
     snapshot: vi.fn().mockResolvedValue({ exempt: false }),
+    moneyView: vi.fn().mockResolvedValue({ limitMicroUsd: 5 }),
   };
   let app: INestApplication;
   let base: string;
@@ -54,6 +63,7 @@ describe('internal/deep-research', () => {
   it.each([
     ['admit', '/admit', 'POST', ADMIT],
     ['settle', '/settle', 'POST', SETTLE],
+    ['money', '/money', 'POST', MONEY],
     ['allowance', '/allowance/user-1', 'GET', undefined],
   ])(
     'refuses %s without the service token, with a user token or with a wrong one',
@@ -65,6 +75,7 @@ describe('internal/deep-research', () => {
       expect(allowance.admit).not.toHaveBeenCalled();
       expect(allowance.settle).not.toHaveBeenCalled();
       expect(allowance.snapshot).not.toHaveBeenCalled();
+      expect(allowance.moneyView).not.toHaveBeenCalled();
     },
   );
 
@@ -137,6 +148,42 @@ describe('internal/deep-research', () => {
 
     expect((await call('/settle', 'POST', body, 'Service test-token')).status).toBe(200);
     expect(allowance.settle).toHaveBeenCalledWith(body);
+  });
+
+  it('passes why a job ended and what each part used', async () => {
+    const body = {
+      ...SETTLE,
+      settlement: 'CONSUME',
+      pricePolicyVersion: 2,
+      cause: 'CANCELLED_BY_OWNER',
+      cancelledAt: '2026-12-20T12:00:00.000Z',
+      lines: [LINE],
+    };
+    expect((await call('/settle', 'POST', body, 'Service test-token')).status).toBe(200);
+    expect(allowance.settle).toHaveBeenCalledWith(body);
+  });
+
+  it('answers the money of a job, and nothing when there is none to show', async () => {
+    const answer = async (): Promise<unknown> =>
+      (await call('/money', 'POST', MONEY, 'Service test-token')).json();
+    expect(await answer()).toEqual({ money: { limitMicroUsd: 5 } });
+    allowance.moneyView.mockResolvedValueOnce(null);
+    expect(await answer()).toEqual({ money: null });
+  });
+
+  it.each([
+    ['a cause of its own', { cause: 'OUR_FAULT' }],
+    ['no lines', { lines: [] }],
+    ['a line it does not know', { lines: [{ ...LINE, key: 'OTHER' }] }],
+    ['a line that names its own charge', { lines: [{ ...LINE, chargedMicroUsd: 1 }] }],
+    ['a negative cost', { lines: [{ ...LINE, usedCostMicroUsd: -1 }] }],
+    ['a fraction of a unit', { lines: [{ ...LINE, doneUnits: 0.5 }] }],
+    ['more lines than there are parts', { lines: Array.from({ length: 6 }, () => LINE) }],
+    ['a cancel time that is no time', { cancelledAt: 'yesterday' }],
+  ])('refuses a settle with %s', async (_label, over) => {
+    const body = { ...SETTLE, settlement: 'CONSUME', cause: 'DELIVERED', lines: [LINE], ...over };
+    expect((await call('/settle', 'POST', body, 'Service test-token')).status).toBe(400);
+    expect(allowance.settle).not.toHaveBeenCalled();
   });
 
   it.each([

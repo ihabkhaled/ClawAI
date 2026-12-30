@@ -3,6 +3,8 @@ import type {
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
+  DeepResearchMoneyView,
+  DeepResearchPause,
 } from '@claw/shared-types';
 import type {
   ResearchJob,
@@ -142,6 +144,16 @@ export type DeepJobPlanState = {
   meta?: Record<string, DeepJobQueryMeta>;
   /** Searches per planned language (plan 6.4). Absent on a job started before it was recorded. */
   languages?: Record<string, DeepJobLanguageTally>;
+  /** Searches by whether any engine answered. Kept only for a job of a newer price rule, which is priced on them. */
+  searchUnits?: DeepJobSearchUnits;
+};
+
+/** One unit = one search, however many engines and result pages it was sent to. */
+export type DeepJobSearchUnits = {
+  /** At least one engine answered; "found nothing" is an answer. */
+  answered: number;
+  /** No engine answered and neither the owner's allowance nor the job's limit was the reason. */
+  failed: number;
 };
 
 /** Result-page requests sent and answered for one language, and pages found that the job did not have. */
@@ -298,6 +310,8 @@ export type DeepJobActivation = {
   reserveMicroUsd: number;
   planSlug: string | null;
   openTier: boolean;
+  /** The price rule auth-service admitted the job under; null = the older ones. */
+  pricePolicyVersion: number | null;
   now: Date;
   expiresAt: Date;
 };
@@ -399,6 +413,7 @@ export type DeepJobSearchPhase = {
   requestsAnswered: number;
   /** What this phase's searches did, per language of the query. */
   languages: Record<string, DeepJobLanguageTally>;
+  units: DeepJobSearchUnits;
   lost: boolean;
   stop: DeepJobStopReason | null;
 };
@@ -473,6 +488,8 @@ export type DeepJobView = {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Present only while the job is paused. */
+  pause?: DeepResearchPause;
 };
 
 /** One source of a finished or running job, as its owner reads it. */
@@ -505,6 +522,8 @@ export type DeepJobDetail = DeepJobView & {
   reportMarkdown: string | null;
   reportWordCount: number | null;
   sources: DeepJobSourceView[];
+  /** The owner's money, for a job of the price rule with an accepted limit. Null = it could not be read now. */
+  money?: DeepResearchMoneyView | null;
 };
 
 export type DeepJobReportParagraph = {

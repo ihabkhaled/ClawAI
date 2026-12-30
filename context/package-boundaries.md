@@ -156,3 +156,6 @@ language ([record](../docs/changes/2026-12-30-deep-research-evidence-hygiene.md)
 
 `shared-types` deep research (2026-12-30): an evidence source gained the optional `sameOriginAs`, computed by
 research-service and written into the writer's prompt by chat-service, never taken from web text.
+
+`shared-types` deep research pricing (2026-12-30): the settle cause, line facts, price lines and money view types used
+between auth-service and research-service, for a price rule no release runs yet.

@@ -2,6 +2,7 @@ import {
   type DeepResearchAdmissionOutcome,
   type DeepResearchAdmissionReason,
   type DeepResearchBudgetTerms,
+  type DeepResearchEligibilityReason,
   type DeepResearchJobSize,
   type DeepResearchSettlement,
 } from '@claw/shared-types';
@@ -12,6 +13,7 @@ import {
   type DeepResearchAdmissionState,
   type DeepResearchBudgetExtension,
 } from '../../../generated/prisma';
+import { type DeepResearchStartPlan } from './deep-research-start-policy.types';
 
 /** What the plan says about Deep research, already validated. `limit: null` = no cap, `0` = off. */
 export type DeepResearchPlanFacts = {
@@ -30,6 +32,7 @@ export type DeepResearchPlanFacts = {
 export type DeepResearchSubject = {
   userId: string;
   isAdmin: boolean;
+  accountActive: boolean;
   emailVerified: boolean;
   accountCreatedAt: Date;
 };
@@ -83,6 +86,7 @@ export type DeepResearchPlanRow = {
   deepResearchJobSize?: string;
   deepResearchOveragePriceMicroUsd?: number | null;
   deepResearchMaxCostMicroUsdPerJob?: number | null;
+  deepResearchStartAllowed?: boolean | null;
 };
 
 /** The registry numbers of a bought budget, read once per call (auth.deepResearchBudget*). */
@@ -93,10 +97,15 @@ export type DeepResearchBudgetSettings = {
 };
 
 /** Everything one admit call reads before it decides. */
-export type DeepResearchContext = {
-  subject: DeepResearchSubject;
+export type DeepResearchPlanInForce = {
   /** Null for an administrator, and when the plan cannot be read. */
   facts: DeepResearchPlanFacts | null;
+  /** The plan in force as the wallet rule reads it; null for an administrator and when there is none. */
+  startPlan: DeepResearchStartPlan | null;
+};
+
+export type DeepResearchContext = DeepResearchPlanInForce & {
+  subject: DeepResearchSubject;
   priceMicroUsd: bigint;
   budget: DeepResearchBudgetSettings;
   monthKey: string;
@@ -135,4 +144,6 @@ export type DeepResearchResultInput = {
   maxCostMicroUsd?: number | null;
   budgetMicroUsd?: bigint | null;
   terms?: DeepResearchBudgetTerms;
+  pricePolicyVersion?: number | null;
+  eligibility?: DeepResearchEligibilityReason;
 };

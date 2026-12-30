@@ -1,6 +1,6 @@
 /**
  * Words of the Deep research price rule where a job is paid from credit up to a limit the person accepts.
- * Contract only: no service reads or writes them until the flows that use them are released.
+ * No released image runs that rule yet.
  * Every string is a wire and database word, so a rename is a breaking change.
  */
 
@@ -46,6 +46,14 @@ export enum DeepResearchPriceLineKey {
   EXTRA_LANGUAGES = 'EXTRA_LANGUAGES',
   EXHAUSTIVE_SEARCH = 'EXHAUSTIVE_SEARCH',
   SECOND_REVIEW = 'SECOND_REVIEW',
+}
+
+/** Why the money of a finished job is settled, as research-service reports it. Every other end returns everything. */
+export enum DeepResearchSettleCause {
+  /** A report was delivered, also after "finish now" or at the limit. */
+  DELIVERED = 'DELIVERED',
+  /** The owner stopped the job: the work used until then is charged. */
+  CANCELLED_BY_OWNER = 'CANCELLED_BY_OWNER',
 }
 
 /** Whether prices are still announced as not final. */

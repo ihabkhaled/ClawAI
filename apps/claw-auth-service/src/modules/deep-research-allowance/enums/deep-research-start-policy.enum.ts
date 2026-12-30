@@ -19,3 +19,12 @@ export enum DeepResearchStartRefusal {
   DAILY_CHARGE_LIMIT = 'DAILY_CHARGE_LIMIT',
   NOT_ENOUGH_CREDIT = 'NOT_ENOUGH_CREDIT',
 }
+
+/** What became of an owned claim once its charge was taken. */
+export enum DeepResearchWalletActivation {
+  ACTIVE = 'ACTIVE',
+  /** Another caller took the claim over. */
+  LOST = 'LOST',
+  /** The user's daily limit was filled by a start that ran at the same moment. */
+  OVER_DAILY_LIMIT = 'OVER_DAILY_LIMIT',
+}

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type Prisma, ResearchChargeStatus, ResearchJobStatus } from '../../../generated/prisma';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { ACTIVE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
+import type { DeepJobOptionTotals } from '../types/deep-job-money.types';
 import type { DeepChargeHoldInput } from '../types/deep-ledger.types';
 
 /**
@@ -135,6 +137,36 @@ export class ResearchJobChargeRepository {
       });
       return moved.count;
     });
+  }
+
+  /**
+   * The calls of each option, added up. A call booked after `endedAt` is tried but not done: what the job cost was
+   * already decided. The base part is not here: it is whatever of the job's cost no option used.
+   */
+  async optionTotals(jobId: string, endedAt: Date | null): Promise<DeepJobOptionTotals[]> {
+    const options = Object.values(DeepResearchPriceLineKey).filter(
+      (key) => key !== DeepResearchPriceLineKey.BASE,
+    );
+    const until = endedAt ?? new Date();
+    const rows = await this.prisma.$queryRaw<
+      Array<{ key: DeepResearchPriceLineKey; cost: bigint; tried: bigint; done: bigint }>
+    >`
+      SELECT "lineKey" AS "key",
+        COUNT(*) FILTER (WHERE "status" <> ${ResearchChargeStatus.HELD}::"ResearchChargeStatus") AS "tried",
+        COUNT(*) FILTER (WHERE "status" = ${ResearchChargeStatus.SETTLED}::"ResearchChargeStatus"
+          AND "settledAt" <= ${until}) AS "done",
+        COALESCE(SUM(LEAST("costMicroUsd", "maxMicroUsd")) FILTER (
+          WHERE "status" = ${ResearchChargeStatus.SETTLED}::"ResearchChargeStatus"
+          AND "settledAt" <= ${until}), 0)::bigint AS "cost"
+      FROM "research_job_charges"
+      WHERE "jobId" = ${jobId} AND "lineKey" = ANY(${options})
+      GROUP BY "lineKey" ORDER BY "lineKey"`;
+    return rows.map((row) => ({
+      key: row.key,
+      costMicroUsd: Number(row.cost),
+      tried: Number(row.tried),
+      done: Number(row.done),
+    }));
   }
 
   /** The row while its money is still undecided, read after the job row is locked. */

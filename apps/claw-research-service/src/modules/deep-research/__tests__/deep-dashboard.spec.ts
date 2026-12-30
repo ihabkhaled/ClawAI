@@ -129,7 +129,13 @@ describe('admin job filters', () => {
     const where = refundedJobWhere(NOW);
     expect(where.requestKey).toEqual({ not: null });
     expect(where.billing).toEqual({ not: 'EXEMPT' });
-    expect(where.OR).toHaveLength(3);
+    expect(where.OR).toHaveLength(4);
+    // Under the rule with an accepted limit only a stop that was not the owner's goes back.
+    expect(where.OR?.[3]).toEqual({
+      status: 'CANCELLED',
+      pricePolicyVersion: { gt: 1 },
+      OR: [{ stopReason: null }, { stopReason: { not: 'CANCELLED_BY_USER' } }],
+    });
   });
 });
 

@@ -779,8 +779,8 @@ model ResearchJob {
   startedAt              DateTime?
   finishedAt             DateTime?
   updatedAt              DateTime                 @updatedAt
-  // The money ledger, pause and report-retention columns of a versioned price policy. Nothing reads or writes them
-  // yet: a NULL `pricePolicyVersion` means the existing rules.
+  // The money ledger, pause and report-retention columns of a versioned price policy. Used only by a
+  // job of a rule above 1, which no released image starts: a NULL `pricePolicyVersion` means the existing rules.
   heldMicroUsd                BigInt    @default(0)
   finalizationReserveMicroUsd BigInt    @default(0)
   pricePolicyVersion          Int?

@@ -1,7 +1,8 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { DeepJobLedgerService } from './deep-job-ledger.service';
-import { DeepResearchSettlement } from '@claw/shared-types';
+import { DeepJobMoneyService } from './deep-job-money.service';
+import { DeepResearchSettleCause, DeepResearchSettlement } from '@claw/shared-types';
 
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { DeepAllowanceClient } from '../clients/deep-allowance.client';
@@ -10,18 +11,19 @@ import { DeepAllowanceUnknownRequestError } from '../errors/deep-allowance-unkno
 import { DeepSettleTell } from '../enums/deep-settle-tell.enum';
 import { DeepJobAuditEvent } from '../enums/deep-job-audit-event.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
-import { owesNothing, settlementOf } from '../utilities/deep-job-settlement.utility';
+import { owesNothing, settleDecisionOf } from '../utilities/deep-job-settlement.utility';
 import { hasNewerPricePolicy, implementsPricePolicy } from '../utilities/deep-price-policy.utility';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
 import { DeepJobEventsService } from './deep-job-events.service';
 import type { ResearchJob } from '../../../generated/prisma';
+import type { DeepJobSettleDecision, DeepJobSettleFacts } from '../types/deep-job-money.types';
 
 /**
  * The ONE place an ended job's count and price are settled with auth-service. Every end path calls
  * `settle` (finalize, a cancel of a job nobody holds, the report write-back) and the retry loop calls it
  * for whatever is still owed, so there is no second code path that could settle differently.
  *
- * Never lost, never doubled: the decision is a pure function of the saved row (`settlementOf`), auth-service
+ * Never lost, never doubled: the decision is a pure function of the saved row (`settleDecisionOf`), auth-service
  * is idempotent on the job's request key, and `settledAt` is written only after auth-service answered. A
  * crash or an outage after the answer and before the write repeats the same call, which changes nothing.
  */
@@ -35,6 +37,7 @@ export class DeepJobSettlementService {
     @Optional() private readonly events?: DeepJobEventsService,
     @Optional() private readonly limits?: DeepAdmissionLimitsService,
     @Optional() private readonly ledger?: DeepJobLedgerService,
+    @Optional() private readonly money?: DeepJobMoneyService,
   ) {}
 
   /** True when nothing is owed any more (settled now, before, or never owed). False: try again later. */
@@ -84,15 +87,16 @@ export class DeepJobSettlementService {
     if (found.settledAt !== null) {
       return DeepSettleTell.SENT;
     }
-    if (settlementOf(found) === null) {
+    if (settleDecisionOf(found) === null) {
       return DeepSettleTell.RETRY;
     }
     const job = await this.closed(found);
-    const settlement = settlementOf(job);
-    if (settlement === null) {
+    const decision = settleDecisionOf(job);
+    if (decision === null) {
       return DeepSettleTell.RETRY;
     }
-    const told = owesNothing(job) ? DeepSettleTell.SENT : await this.tell(job, settlement);
+    const { settlement } = decision;
+    const told = owesNothing(job) ? DeepSettleTell.SENT : await this.tell(job, decision);
     if (told === DeepSettleTell.RETRY || told === DeepSettleTell.OUTAGE) {
       return told;
     }
@@ -129,11 +133,34 @@ export class DeepJobSettlementService {
     }
   }
 
-  /** Tells auth-service what the job came to. */
-  private async tell(
+  /**
+   * What a newer price rule is settled on: the rule, why the job ended and what each part used. An older auth-service
+   * refuses the fields, so a job of the older rules sends none.
+   */
+  private async factsFor(
     job: ResearchJob,
-    settlement: DeepResearchSettlement,
-  ): Promise<DeepSettleTell> {
+    { cause }: DeepJobSettleDecision,
+  ): Promise<DeepJobSettleFacts> {
+    if (!hasNewerPricePolicy(job.pricePolicyVersion)) {
+      return {};
+    }
+    const { pricePolicyVersion } = job;
+    if (cause === null || this.money === undefined) {
+      return { pricePolicyVersion };
+    }
+    return {
+      pricePolicyVersion,
+      cause,
+      lines: await this.money.linesOf(job),
+      ...(cause === DeepResearchSettleCause.CANCELLED_BY_OWNER && job.finishedAt !== null
+        ? { cancelledAt: job.finishedAt.toISOString() }
+        : {}),
+    };
+  }
+
+  /** Tells auth-service what the job came to. */
+  private async tell(job: ResearchJob, decision: DeepJobSettleDecision): Promise<DeepSettleTell> {
+    const { settlement } = decision;
     if (job.requestKey === null) {
       return DeepSettleTell.SENT;
     }
@@ -146,10 +173,8 @@ export class DeepJobSettlementService {
         ...(settlement === DeepResearchSettlement.CONSUME
           ? { spentMicroUsd: Number(job.costMicroUsd) }
           : {}),
-        // auth-service checks it before it keeps money, and an older one refuses the field: sent for a newer rule only.
-        ...(settlement === DeepResearchSettlement.CONSUME &&
-        hasNewerPricePolicy(job.pricePolicyVersion)
-          ? { pricePolicyVersion: job.pricePolicyVersion }
+        ...(settlement === DeepResearchSettlement.CONSUME
+          ? await this.factsFor(job, decision)
           : {}),
       });
       return DeepSettleTell.SENT;

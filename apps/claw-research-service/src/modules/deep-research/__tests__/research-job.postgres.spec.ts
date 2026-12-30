@@ -77,6 +77,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     reserveMicroUsd: 0,
     planSlug: 'pro',
     openTier: false,
+    pricePolicyVersion: null,
     now: NOW,
     expiresAt: new Date('2027-01-20T12:00:00.000Z'),
   });

@@ -170,6 +170,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **An image runs only the Deep research price rules it lists** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES` in auth,
   `DEEP_IMPLEMENTED_PRICE_POLICIES` in research, 2026-12-30). A job of any other rule is left untouched and never blocks the ones
   behind it. Add a number to both lists only in the release whose code can price it.
+- **Under the Deep research rule with an accepted limit, the owner's cancel is charged exactly what was used and is never compensated
+  or given back; our own failure gives everything back** (2026-12-30, dark). research-service sends why the job ended and what each part
+  did, auth-service computes every amount from terms frozen at the start
+  ([guide](../docs/04-backend/service-guide-auth.md#update-2026-12-30---a-wallet-job-from-start-to-refund-dark)).
 - **Deep research is admitted by auth-service, and its dollar is charged at start, never held.** One place decides
   (`internal/deep-research/admit`, `settle`, `allowance/:userId`): administrator, plan, Free guards, the plan's monthly
   count, consent, credit. A job runs up to 24 hours but the credit sweeper reclaims any open hold after 15 minutes, so

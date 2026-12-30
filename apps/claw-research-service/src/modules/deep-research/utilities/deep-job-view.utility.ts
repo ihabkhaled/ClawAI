@@ -14,6 +14,7 @@ import {
 import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import { deepJobBoundsOf } from './deep-job-bounds.utility';
+import { pauseOf } from './deep-job-money.utility';
 import { implementsPricePolicy } from './deep-price-policy.utility';
 import type { DeepDiscoveryTunables } from '../types/deep-discovery.types';
 import type {
@@ -95,6 +96,7 @@ export function toJobView(
   tunables?: DeepDiscoveryTunables,
 ): DeepJobView {
   const waiting = isActiveStatus(job.status) && job.leaseToken === null && job.nextRunAt > now;
+  const pause = pauseOf(job);
   return {
     id: job.id,
     status: job.status,
@@ -134,6 +136,7 @@ export function toJobView(
     createdAt: job.createdAt.toISOString(),
     startedAt: isoOrNull(job.startedAt),
     finishedAt: isoOrNull(job.finishedAt),
+    ...(pause === null ? {} : { pause }),
   };
 }
 

@@ -890,8 +890,8 @@ Spend and price figures are left out of this register on purpose.
 ### REQ-PRICE-003
 
 - **Statement:** Before paying for Deep research a person can read, in all 13 languages, that cancelling charges what was
-  already used with no compensation, and that a finished or partial result above the full-price share is charged that
-  option in full. The shares shown are the admin settings, so changing them changes every page with no code change.
+  already used, that cancelling is not compensated and what was charged is never returned, and that a finished or partial
+  result above the full-price share is charged that option in full. The shares shown are the admin settings, so changing them changes every page with no code change.
 - **Status:** current · **Priority:** high
 - **Source:** owner order, 2026-12-30.
 - **Current state:** built and silent until the price switch

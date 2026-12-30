@@ -6,14 +6,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { type PrismaClient, ResearchJobStatus } from '../../../generated/prisma';
 import { DeepJobHandoverManager } from '../managers/deep-job-handover.manager';
+import { ResearchJobChargeRepository } from '../repositories/research-job-charge.repository';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { DeepJobMoneyService } from '../services/deep-job-money.service';
 import { DeepJobReportWritebackService } from '../services/deep-job-report-writeback.service';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
 import { DeepJobSourcesReadyService } from '../services/deep-job-sources-ready.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { documentFromDraft } from '../utilities/deep-plan-document.utility';
 import { DEFAULT_DEEP_PLANNER_LIMITS as LIMITS } from '../utilities/deep-planner-limits.utility';
+import { emptyPlanState } from '../utilities/deep-job-plan-state.utility';
 import { codePlanOf } from '../utilities/deep-plan-vetting.utility';
 import { addJob, connect, emptyJobs, NEWER } from './deep-price-policy-pg-harness';
 import { makeJob } from './deep-research-harness';
@@ -44,6 +47,7 @@ describe.skipIf(URL === undefined)('a newer price rule on the image that runs it
       searchesAnswered: 3,
       searchCalls: 3,
       costMicroUsd: 1_000n,
+      planState: { ...emptyPlanState(), searchUnits: { answered: 3, failed: 1 } },
       researchPlan: {
         ...plan,
         handover: {
@@ -58,7 +62,14 @@ describe.skipIf(URL === undefined)('a newer price rule on the image that runs it
     const evidence = new ResearchJobEvidenceRepository(prisma as never);
     const publishConfirmed = vi.fn(async (_pattern: string, _payload: unknown) => {});
     const allowance = { settle: vi.fn(async () => {}) };
-    const settlement = new DeepJobSettlementService(repo, allowance as never);
+    const settlement = new DeepJobSettlementService(
+      repo,
+      allowance as never,
+      undefined,
+      undefined,
+      undefined,
+      new DeepJobMoneyService(new ResearchJobChargeRepository(prisma as never), allowance as never),
+    );
     const ender = { ended: async (id: string) => void (await settlement.settle(id)) };
     const limits = new DeepPlannerLimitsService();
     const handover = new DeepJobHandoverManager(
@@ -104,6 +115,8 @@ describe.skipIf(URL === undefined)('a newer price rule on the image that runs it
       settlement: 'CONSUME',
       spentMicroUsd: 1_000,
       pricePolicyVersion: NEWER,
+      cause: 'DELIVERED',
+      lines: [{ key: 'BASE', usedCostMicroUsd: 1_000, ran: true, countedUnits: 4, doneUnits: 3 }],
     });
   });
 

@@ -32,6 +32,7 @@ export function emptySearchPhase(
     requestsSent: 0,
     requestsAnswered: 0,
     languages: {},
+    units: { answered: 0, failed: 0 },
     lost: false,
     stop: null,
   };
@@ -59,10 +60,13 @@ export function noteQuery(
   phase.requestsAnswered += answer.answered;
   if (answer.answered === 0) {
     phase.failed += 1;
+    // A search the job's own limit stopped is not our failure.
+    phase.units.failed += answer.moneyRefused ? 0 : 1;
     phase.consecutiveFailures += 1;
     phase.rateLimited = phase.rateLimited || answer.rateLimited;
     return;
   }
+  phase.units.answered += 1;
   const fresh = answer.hits.filter((hit) => !knownKeys.has(hit.canonicalKey));
   for (const hit of fresh) {
     knownKeys.add(hit.canonicalKey);

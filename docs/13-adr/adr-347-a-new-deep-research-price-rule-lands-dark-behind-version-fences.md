@@ -1,6 +1,7 @@
 # ADR-347: A new Deep research price rule lands dark, behind a version on every job
 
-- Status: Accepted. Records what waves 0 and 1 landed (2026-12-30). No route or flow uses the new price rule yet.
+- Status: Accepted. Records what waves 0 and 1 landed, and the start, end and view of a job under the rule (2026-12-30).
+  No released image runs the new price rule yet.
 - Extends: [ADR-307](adr-307-deep-research-is-a-research-mode-and-a-paid-job.md),
   [ADR-311](adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md),
   [ADR-343](adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md).
@@ -26,11 +27,23 @@ stay correct while services are rolled out one by one, and after a rollback to a
 6. **A new event name** carries the hand-over of a newer job, so an older chat-service has no queue for it.
 7. **Readers first.** The web reads the pause states, and reads budget terms without the fee, before any server changes.
 
+8. **research-service sends facts, auth-service computes every amount** (2026-12-30). A job's whole budget is charged at its
+   start and what is not owed goes back once at its end, from terms frozen on the row.
+9. **Who caused the end decides first** (owner, 2026-12-30). A cancel by the owner is charged exactly what was used and is never
+   compensated. A delivered report is charged when more than an admin-set share of its searches were answered; at or under
+   it, and for every failure of ours, everything returns. An option past its full-price share costs its whole price, only in a
+   delivered report; an option that failed entirely costs nothing.
+10. **A search is one unit, whatever the number of engines asked.** Counting requests would refund a good report because one vendor
+    of several was down.
+
 ## Contracts
 
 | Where                                         | What                                      | Meaning                                                                               |
 | --------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
 | auth `internal/deep-research/admit`, `settle` | optional `pricePolicyVersion`             | the newest rule the caller can run (admit), the rule it used (settle)                 |
+| auth `settle`                                 | optional `cause`, `lines`, `cancelledAt`  | needed to keep money of a rule 2 job; without them 409 and the job stays owed         |
+| auth `internal/deep-research/money`           | `{ money }`                               | what the owner sees, at the customer's price; reads only                              |
+| research job view                             | optional `money`, `pause`                 | absent for a job of the older rules                                                   |
 | auth answer                                   | 409 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`  | this image does not have the row's rule; nothing changed                              |
 | auth answer                                   | 409 `DEEP_RESEARCH_PRICE_POLICY_MISMATCH` | caller and row name different rules; nothing changed                                  |
 | research report write-back                    | 503 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`  | the writer keeps the report and sends it again                                        |
@@ -57,8 +70,8 @@ sequenceDiagram
 
 ## Not built
 
-Flows that freeze terms on a job, per-line charge rows being written, top-ups, funding grants for the report writer, the
-server side of the pause states, a deploy floor that refuses images older than the fences, and the writer of the cutover
+The quote and the option picker (no caller sends options yet), a spending cap for each option while a job runs, top-ups,
+funding grants for the report writer, the server side of the pause states, the expiry of returned plan credit, a deploy floor that refuses images older than the fences, and the writer of the cutover
 marker. research-service and auth-service still send the fee fields to customers; removing them is a later release.
 
 ## Consequences

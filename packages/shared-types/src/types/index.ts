@@ -15,6 +15,7 @@ export type {
   DeepResearchReportModel,
   DeepResearchReportWriteback,
   DeepResearchSettleRequest,
+  DeepResearchLineFacts,
 } from './deep-research.type';
 export type {
   DeepResearchEligibility,

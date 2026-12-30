@@ -1975,6 +1975,24 @@ planner, notes and gap model calls, the social round, and a vendor's read of one
 - Tests: `deep-job-ledger.spec.ts`, `deep-job-ledger-calls.spec.ts`, and `deep-job-ledger.postgres.spec.ts` with
   `DEEP_LEDGER_PG_URL` (a throwaway database: it deletes every job).
 
+## Update 2026-12-30 - ending and showing a job with an accepted limit
+
+For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of today's rules send and show what they did before.
+
+- **Start.** `admit` names the newest rule the image runs, only when that is above 1. The rule auth-service answers is stored
+  on the job. A rule the image does not run is given back at once and the start answers 503.
+- **End** (`settleDecisionOf`). The owner's cancel always CONSUMES with `CANCELLED_BY_OWNER`, before the first search too: it is
+  charged what was used, zero included. A delivered report CONSUMES with `DELIVERED`. A stop by the platform, a failure, and a
+  job without a report are RELEASED.
+- **Facts** (`lineFactsOf`). Each option's cost and calls come from `research_job_charges`; the rest of the job's cost is the base
+  line, so nothing is told twice. The base line counts searches, not requests: one engine of several is an answer, and
+  "found nothing" is an answer. A search stopped by the job's own limit is not counted; searches still planned when the
+  providers died are counted as not done. The counts are in `planState.searchUnits`.
+- **Job view.** `GET research/deep/jobs/:id` adds `money` (`DeepResearchMoneyView`, worked out by auth-service). It is absent for a job
+  of today's rules or an administrator, and null when auth-service cannot answer: the page still opens. The view and the list
+  add `pause` (`reason`, `deadlineAt`, ...) while a job is paused; nothing pauses a job yet.
+- Tests: `deep-job-money.spec.ts`, `deep-job-ledger.postgres.spec.ts`, `deep-price-policy-newer.postgres.spec.ts`.
+
 ## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
 
 Why: a large Deep research job found 426 sources, tried 100 (its page cap) and read 90, and the report

@@ -14,6 +14,12 @@ export function hasNewerPricePolicy(version: number | null): version is number {
   return version !== null && version > DEEP_BASE_PRICE_POLICY;
 }
 
+/** Told to auth-service at a start: the newest rule this image runs, or nothing while it runs only the first. */
+export function newestPricePolicy(): { pricePolicyVersion?: number } {
+  const newest = Math.max(...DEEP_IMPLEMENTED_PRICE_POLICIES);
+  return newest > DEEP_BASE_PRICE_POLICY ? { pricePolicyVersion: newest } : {};
+}
+
 /**
  * The same test in SQL. Put it inside an `AND` list: several job filters carry an `OR` of their own, and a second
  * `OR` key would replace the first. Never write it as a `NOT`: SQL drops the rows with an empty version.

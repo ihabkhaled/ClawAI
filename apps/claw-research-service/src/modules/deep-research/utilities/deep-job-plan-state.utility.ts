@@ -36,6 +36,9 @@ const planStateSchema = z.object({
       }),
     )
     .default({}),
+  searchUnits: z
+    .object({ answered: z.number().int().min(0), failed: z.number().int().min(0) })
+    .optional(),
 });
 
 export const emptyPlanState = (): DeepJobPlanState => ({

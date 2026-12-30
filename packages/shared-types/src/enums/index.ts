@@ -101,6 +101,7 @@ export {
   DeepResearchPriceLineKey,
   DeepResearchPricePhase,
   DeepResearchPricePolicyVersion,
+  DeepResearchSettleCause,
 } from './deep-research-pricing.enum';
 // === Highlight Studio ===
 export { HighlightActivityKind } from './highlight-activity-kind.enum';

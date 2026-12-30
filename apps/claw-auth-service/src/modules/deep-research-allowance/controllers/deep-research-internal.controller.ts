@@ -11,6 +11,7 @@ import {
 import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchMoneyView,
 } from '@claw/shared-types';
 
 import { Public } from '../../../app/decorators/public.decorator';
@@ -21,6 +22,8 @@ import {
   deepResearchAdmitSchema,
   type DeepResearchAllowanceParamDto,
   deepResearchAllowanceParamSchema,
+  type DeepResearchMoneyDto,
+  deepResearchMoneySchema,
   type DeepResearchSettleDto,
   deepResearchSettleSchema,
 } from '../dto/deep-research-allowance.dto';
@@ -52,6 +55,15 @@ export class DeepResearchInternalController {
     @Body(new ZodValidationPipe(deepResearchSettleSchema)) dto: DeepResearchSettleDto,
   ): Promise<DeepResearchSettleResult> {
     return this.allowance.settle(dto);
+  }
+
+  /** The money of one job as its owner sees it. Reads only; research-service has checked who owns the job. */
+  @Post('money')
+  @HttpCode(HttpStatus.OK)
+  async money(
+    @Body(new ZodValidationPipe(deepResearchMoneySchema)) dto: DeepResearchMoneyDto,
+  ): Promise<{ money: DeepResearchMoneyView | null }> {
+    return { money: await this.allowance.moneyView(dto) };
   }
 
   @Get('allowance/:userId')

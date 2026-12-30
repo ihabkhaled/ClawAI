@@ -94,6 +94,11 @@ export function toAdmissionResult(input: DeepResearchResultInput): DeepResearchA
         ? null
         : toSafeBalanceNumber(input.budgetMicroUsd),
     ...(input.terms === undefined ? {} : { budget: input.terms }),
+    // Only a caller that named the newer rule is sent these: an older one never sees a field it does not know.
+    ...(typeof input.pricePolicyVersion === 'number'
+      ? { pricePolicyVersion: input.pricePolicyVersion }
+      : {}),
+    ...(input.eligibility === undefined ? {} : { eligibility: input.eligibility }),
   };
 }
 

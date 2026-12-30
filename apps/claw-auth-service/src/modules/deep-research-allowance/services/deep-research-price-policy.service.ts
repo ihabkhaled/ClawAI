@@ -1,14 +1,21 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { DeepResearchPricePolicyVersion } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import {
+  type DeepResearchLineFacts,
+  DeepResearchPricePolicyVersion,
+  type DeepResearchSettleCause,
+} from '@claw/shared-types';
 
 import { BusinessException } from '../../../common/errors';
 import { DeepResearchAdmissionBilling } from '../../../generated/prisma';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import {
   DEEP_RESEARCH_CUTOVER_SETTING_KEY,
   DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES,
 } from '../constants/deep-research-price-policy.constants';
 import { type DeepResearchAdmissionRow } from '../types/deep-research-allowance.types';
+import { type DeepResearchWalletFacts } from '../types/deep-research-wallet.types';
 import { pricePolicyOf } from '../utilities/deep-research-decision.utility';
 
 /**
@@ -20,19 +27,33 @@ export class DeepResearchPricePolicyService {
   private readonly logger = new Logger(DeepResearchPricePolicyService.name);
   protected readonly implemented: readonly number[] = DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES;
 
-  constructor(private readonly systemSettings: SystemSettingService) {}
+  constructor(
+    private readonly systemSettings: SystemSettingService,
+    private readonly tunables: CachedSettingsReader,
+  ) {}
 
   /**
    * The rule a new job of this caller is charged by; null = the older rules, stored as no version. The caller names
-   * the newest rule it can run, and one that names none never gets a job it would run by the wrong rule.
+   * the newest rule it can run, and one that names none never gets a job it would run by the wrong rule. The admin
+   * switch must be on as well; it can never reach a rule this image does not have.
    */
   versionForNewJob(callerVersion: number | undefined): number | null {
     const newest = Math.max(...this.implemented);
     return newest > DeepResearchPricePolicyVersion.INCLUDED_OR_BOUGHT &&
       callerVersion !== undefined &&
-      callerVersion >= newest
+      callerVersion >= newest &&
+      this.isWalletRuleOn()
       ? newest
       : null;
+  }
+
+  /** Fails closed: a switch that cannot be read is off. */
+  private isWalletRuleOn(): boolean {
+    try {
+      return this.tunables.get(authSettingsRegistry.settings.deepResearchWalletPolicyEnabled);
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -63,17 +84,28 @@ export class DeepResearchPricePolicyService {
   }
 
   /**
-   * A wallet job's kept money comes from what it spent. A CONSUME that says nothing would keep the whole budget, so
-   * it is refused before any write and stays owed.
+   * A wallet job's kept money comes from why it ended and what each part used. A CONSUME without both is refused
+   * before any write and stays owed. null = not a wallet job.
    */
-  assertSpendNamed(row: DeepResearchAdmissionRow, spentMicroUsd: number | undefined): void {
-    const needed =
-      row.billing === DeepResearchAdmissionBilling.WALLET && typeof row.budgetMicroUsd === 'bigint';
-    if (!needed || spentMicroUsd !== undefined) return;
-    this.logger.error(`no spend named; request=${row.requestId} stays owed`);
+  factsOf(
+    row: DeepResearchAdmissionRow,
+    input: {
+      cause?: DeepResearchSettleCause;
+      lines?: readonly DeepResearchLineFacts[];
+      cancelledAt?: string;
+    },
+    now: Date,
+  ): DeepResearchWalletFacts | null {
+    if (row.billing !== DeepResearchAdmissionBilling.WALLET) return null;
+    const { cause, lines } = input;
+    if (cause !== undefined && lines !== undefined) {
+      const cancelledAt = input.cancelledAt === undefined ? now : new Date(input.cancelledAt);
+      return { cause, lines, cancelledAt };
+    }
+    this.logger.error(`no cause or no lines named; request=${row.requestId} stays owed`);
     throw new BusinessException(
-      'This Deep research request cannot be settled without what it spent',
-      'DEEP_RESEARCH_SPEND_MISSING',
+      'This Deep research request cannot be settled without why it ended and what it used',
+      'DEEP_RESEARCH_SETTLE_FACTS_MISSING',
       HttpStatus.CONFLICT,
     );
   }

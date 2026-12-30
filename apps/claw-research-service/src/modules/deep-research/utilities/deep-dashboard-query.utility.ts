@@ -3,6 +3,8 @@ import {
   DEEP_ADMIN_LIST_DEFAULT_WINDOW_DAYS,
   DEEP_DASHBOARD_MS_PER_DAY,
 } from '../constants/deep-dashboard.constants';
+import { DEEP_BASE_PRICE_POLICY } from '../constants/deep-price-policy.constants';
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepAdminJobsQueryDto } from '../dto/deep-dashboard.dto';
 
 /**
@@ -61,8 +63,8 @@ export function adminJobWhere(
 }
 
 /**
- * Jobs whose count (and price) went back to their owner: the rule of `settlementOf` (no report delivered, a failed
- * job, a cancel before an answered search), for jobs that ever held something (not EXEMPT, with a key). The
+ * Jobs whose count (and price) went back to their owner: the rule of `settleDecisionOf` (no report delivered, a failed
+ * job, a cancel before an answered search; under a newer price rule, a stop that was not the owner's), for jobs that ever held something (not EXEMPT, with a key). The
  * report text is only filtered on, never selected.
  */
 export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
@@ -83,7 +85,15 @@ export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
       },
       {
         status: ResearchJobStatus.CANCELLED,
-        OR: [{ queriesUsed: 0 }, { AND: [{ searchCalls: 0 }, { sourcesFound: 0 }] }],
+        AND: [
+          { OR: [{ pricePolicyVersion: null }, { pricePolicyVersion: DEEP_BASE_PRICE_POLICY }] },
+          { OR: [{ queriesUsed: 0 }, { AND: [{ searchCalls: 0 }, { sourcesFound: 0 }] }] },
+        ],
+      },
+      {
+        status: ResearchJobStatus.CANCELLED,
+        pricePolicyVersion: { gt: DEEP_BASE_PRICE_POLICY },
+        OR: [{ stopReason: null }, { stopReason: { not: DeepJobStopReason.CANCELLED_BY_USER } }],
       },
     ],
   };

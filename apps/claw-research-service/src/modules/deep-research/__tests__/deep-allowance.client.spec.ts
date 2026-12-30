@@ -269,4 +269,54 @@ describe('the typed client of auth-service allowance (against a local fake)', ()
       config.AUTH_SERVICE_URL = saved;
     }
   });
+
+  describe('the money of a job', () => {
+    const line = {
+      key: 'BASE',
+      priceMicroUsd: 5_000_000,
+      usedMicroUsd: 1_000_000,
+      plannedUnits: 0,
+      doneUnits: 3,
+      chargedInFull: false,
+    };
+    const money = {
+      limitMicroUsd: 5_000_000,
+      usedMicroUsd: 1_000_000,
+      heldMicroUsd: 0,
+      leftMicroUsd: 4_000_000,
+      lines: [line],
+      final: null,
+    };
+    const ask = {
+      userId: 'user-1',
+      requestId: 'page:1',
+      pricePolicyVersion: 2,
+      heldCostMicroUsd: 0,
+      lines: [],
+    };
+
+    it('is asked for with the facts and read without anything internal', async () => {
+      reply = {
+        status: 200,
+        body: {
+          money: { ...money, grossMarginBps: 1, lines: [{ ...line, usedCostMicroUsd: 1 }] },
+        },
+      };
+
+      await expect(client.money(ask)).resolves.toEqual(money);
+
+      expect(seen.at(-1)).toMatchObject({
+        method: 'POST',
+        url: '/api/v1/internal/deep-research/money',
+        body: ask,
+      });
+    });
+
+    it('may be unknown, and is refused when unreadable', async () => {
+      reply = { status: 200, body: { money: null } };
+      await expect(client.money(ask)).resolves.toBeNull();
+      reply = { status: 200, body: { money: { ...money, leftMicroUsd: -1 } } };
+      await expect(client.money(ask)).rejects.toBeInstanceOf(DeepAllowanceUnavailableError);
+    });
+  });
 });

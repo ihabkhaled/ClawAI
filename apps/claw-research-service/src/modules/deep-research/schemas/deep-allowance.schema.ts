@@ -1,7 +1,9 @@
 import {
   DeepResearchAdmissionOutcome,
   DeepResearchAdmissionReason,
+  DeepResearchEligibilityReason,
   DeepResearchJobSize,
+  DeepResearchPriceLineKey,
 } from '@claw/shared-types';
 import { z } from 'zod';
 
@@ -30,6 +32,32 @@ export const admissionResultSchema = z.object({
   maxCostMicroUsd: nullableCount.optional(),
   budgetMicroUsd: nullableCount.optional(),
   budget: budgetTermsSchema.optional(),
+  // Only a newer auth-service that was told which rule this image runs answers these.
+  pricePolicyVersion: count.optional(),
+  eligibility: z.nativeEnum(DeepResearchEligibilityReason).optional(),
+});
+
+/** auth-service `POST /internal/deep-research/money`. Unknown keys are removed: nothing internal travels on. */
+export const moneyAnswerSchema = z.object({
+  money: z
+    .object({
+      limitMicroUsd: count,
+      usedMicroUsd: count,
+      heldMicroUsd: count,
+      leftMicroUsd: count,
+      lines: z.array(
+        z.object({
+          key: z.nativeEnum(DeepResearchPriceLineKey),
+          priceMicroUsd: count,
+          usedMicroUsd: count,
+          plannedUnits: count,
+          doneUnits: count,
+          chargedInFull: z.boolean(),
+        }),
+      ),
+      final: z.object({ chargedMicroUsd: count, returnedMicroUsd: count }).nullable(),
+    })
+    .nullable(),
 });
 
 /** auth-service `GET /internal/deep-research/allowance/:userId`. */

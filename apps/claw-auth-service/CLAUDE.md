@@ -1165,8 +1165,8 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 ## Deep research price-policy storage (2026-12-30)
 
 [Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---storage-for-a-versioned-deep-research-price-policy).
-Admit and settle read and write `WALLET` and `price_policy_version` for a caller that names a newer rule (none does yet). Nothing reads
-the other new columns, the line and extension tables or the two plan columns.
+Admit, settle and money read and write `WALLET`, its frozen terms and its line rows for a caller that names a newer rule (none does yet). Top-ups
+(the extension table), pauses and the expiry month of plan credit have no writer yet.
 
 - **This image runs price rule 1 only** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Ask `DeepResearchPricePolicyService` before any new code
   keeps money for a row, and before the row's state changes. Never check the rule on a RELEASE. A `WALLET` row never takes a slot.
@@ -1175,6 +1175,9 @@ the other new columns, the line and extension tables or the two plan columns.
 - `plan-deep-research-access` fills the start switch only, and only where NULL. Never make it overwrite.
 - Report days per plan are settings (`deep-research-retention.settings.ts`), never seeder constants. A number on the plan
   wins; 0 means never deleted.
+- **A wallet job is priced only from facts** (`cause`, `lines`) by `DeepResearchWalletService`. The owner's cancel keeps exactly what was
+  used and is never given back later; facts that do not add up settle nothing and leave the job owed. Never read a setting at the
+  end of a job: the terms are frozen on its row. [Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---a-wallet-job-from-start-to-refund-dark).
 - An image from before `WALLET` cannot read such a row: [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
 
 ## Admin audience for a notification (search providers, 2026-12-17)

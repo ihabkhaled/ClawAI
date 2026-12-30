@@ -2,10 +2,12 @@ import { sliceLeaseUntil } from './deep-job-limits.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { addedTallies } from './deep-language-outcomes.utility';
 import { mergeHits } from './deep-job-sources.utility';
+import { hasNewerPricePolicy } from './deep-price-policy.utility';
 import type { SpendTotals } from '../../governance/types/research-governance.types';
 import type {
   DeepJobCheckpoint,
   DeepJobHit,
+  DeepJobPlanState,
   DeepJobSearchPhase,
   DeepJobSliceContext,
 } from '../types/deep-research.types';
@@ -18,6 +20,22 @@ function storableHits(
 ): DeepJobHit[] {
   const room = Math.max(0, maxLinks - storedBefore);
   return mergeHits(phase.hits).slice(0, room);
+}
+
+/** The searches of the job so far, for a job that is priced on them. */
+function unitsAfter(
+  context: DeepJobSliceContext,
+  state: DeepJobPlanState,
+  phase: DeepJobSearchPhase,
+): Pick<DeepJobPlanState, 'searchUnits'> {
+  return hasNewerPricePolicy(context.job.pricePolicyVersion)
+    ? {
+        searchUnits: {
+          answered: (state.searchUnits?.answered ?? 0) + phase.units.answered,
+          failed: (state.searchUnits?.failed ?? 0) + phase.units.failed,
+        },
+      }
+    : {};
 }
 
 /**
@@ -39,6 +57,7 @@ export function checkpointAfterSearch(
     leaseUntil: sliceLeaseUntil(context),
     planState: {
       ...state,
+      ...unitsAfter(context, state, phase),
       inflight: [],
       pending: [...unsent, ...state.pending],
       dryQueries: phase.dryQueries,

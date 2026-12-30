@@ -11,6 +11,7 @@ import { DeepResearchAdmissionRepository } from './repositories/deep-research-ad
 import { DeepResearchAllowanceService } from './services/deep-research-allowance.service';
 import { DeepResearchCreditService } from './services/deep-research-credit.service';
 import { DeepResearchPricePolicyService } from './services/deep-research-price-policy.service';
+import { DeepResearchWalletService } from './services/deep-research-wallet.service';
 
 /**
  * Who may start a Deep research job and what pays for it (ADR-307). `AuthRepository` is provided
@@ -23,6 +24,7 @@ import { DeepResearchPricePolicyService } from './services/deep-research-price-p
     DeepResearchAdmissionRepository,
     DeepResearchCreditService,
     DeepResearchPricePolicyService,
+    DeepResearchWalletService,
     DeepResearchAllowanceService,
     AuthRepository,
   ],

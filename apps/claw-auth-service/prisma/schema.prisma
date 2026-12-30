@@ -1764,7 +1764,7 @@ model DeepResearchAdmission {
   claimedAt           DateTime                     @default(now()) @map("claimed_at")
   settledAt           DateTime?                    @map("settled_at")
   // The terms frozen for one admission under a versioned price policy. All NULL on every row written today:
-  // a NULL policy version means the existing rules. Nothing reads or writes these yet.
+  // a NULL policy version means the existing rules. Only a wallet job uses them, and no released image starts one.
   pricePolicyVersion          Int?                 @map("price_policy_version")
   priceFormula                String?              @map("price_formula") @db.VarChar(32)
   grossMarginBps              Int?                 @map("gross_margin_bps")
