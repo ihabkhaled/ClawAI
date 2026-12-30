@@ -2041,3 +2041,5 @@ every other page, is counted once among identical ones, and never stands for a c
 
 Before anything is checked or sent, a source's title, excerpt and note lose invisible format characters and are composed
 (NFC); the origin wording becomes `[removed]`, and text that addresses a model is dropped after that cleaning.
+The cleaning also folds look-alike letters (NFKC) and removes default-ignorable characters. One verdict, on the page as
+it arrived and as it would be sent, decides ranking, origin marks, notes and what the writer receives.

@@ -15,13 +15,25 @@ import { noteEntrySchema, notesReplySchema } from '../schemas/deep-notes.schema'
 import type { ModelPrompt } from '../../validation/types/claim-model.types';
 import type { DeepNotePage, DeepNoteResult, DeepPlannerLimits } from '../types/deep-planner.types';
 
-/** Web text without invisible format characters (zero width, bidi, BOM), composed, so no word is split unseen. */
-export const visibleText = (text: string): string =>
-  text.replaceAll(/\p{Cf}/gu, '').normalize('NFC');
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
-/** A page that talks to a model is kept as a plain source and never shown to one. */
-export const pageAddressesAModel = (page: Pick<DeepNotePage, 'title' | 'snippet'>): boolean =>
-  addressesAModel(visibleText(`${page.title ?? ''}\n${page.snippet}`));
+/** Look-alike letters folded (NFKC) and invisible characters removed, so no word is split or disguised unseen. */
+export const visibleText = (text: string): string =>
+  text.normalize('NFKC').replaceAll(INVISIBLE, '').normalize('NFC');
+
+/** Web text as a model is sent it: visible characters on one line. */
+export const plainWebText = (text: string): string => promptLine(visibleText(text));
+
+/**
+ * A page that talks to a model is kept as a plain source and never shown to one. Checked as it arrived and as it
+ * would be sent, so an instruction split over lines or hidden in it is found either way.
+ */
+export const pageAddressesAModel = (
+  page: Pick<DeepNotePage, 'title' | 'snippet'> & { note?: string | null },
+): boolean => {
+  const parts = [page.title ?? '', page.snippet, page.note ?? ''];
+  return [parts, parts.map(plainWebText)].some((texts) => addressesAModel(texts.join('\n')));
+};
 
 /**
  * The pages worth a note, chosen by a free filter (no model): the words a page shares with the topic and the
@@ -62,8 +74,8 @@ export function notesPrompt(
       [
         `Question: ${promptLine(question)}`,
         ...pages.flatMap((page, index) => [
-          `Page ${String(index + 1)} (${promptLine(page.host)}): ${promptLine(page.title ?? '')}`,
-          `  ${promptLine(page.snippet.slice(0, limits.notesPageChars * 2)).slice(0, limits.notesPageChars)}`,
+          `Page ${String(index + 1)} (${promptLine(page.host)}): ${plainWebText(page.title ?? '')}`,
+          `  ${plainWebText(page.snippet.slice(0, limits.notesPageChars * 2)).slice(0, limits.notesPageChars)}`,
         ]),
       ],
       nonce,

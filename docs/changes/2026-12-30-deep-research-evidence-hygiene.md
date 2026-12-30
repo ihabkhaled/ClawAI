@@ -22,3 +22,8 @@ other page, so they cannot fill the source slots. A chat-service older than this
 Zero-width, bidi and BOM characters could hide the origin wording or an instruction, and removing the wording could
 rebuild it from a nested copy. Web text is now cleaned first, the wording becomes `[removed]`, and detection runs on the
 strings that leave.
+
+## Follow-up 4 (2026-12-30): one verdict
+
+Text is folded with NFKC and loses default-ignorable characters; the page-notes prompt sends the same cleaned title and
+text that were checked; ranking, origin marks and the writer's evidence use one predicate on raw and cleaned text.

@@ -7,11 +7,10 @@ import {
   type DeepResearchSourceType,
 } from '@claw/shared-types';
 
-import { promptLine } from '../../validation/utilities/claim-model-prompt.utility';
 import { originFinder } from './deep-copy-text.utility';
 import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
-import { pageAddressesAModel, visibleText } from './deep-notes.utility';
+import { pageAddressesAModel, plainWebText } from './deep-notes.utility';
 import type { ResearchJob, ResearchJobSource } from '../../../generated/prisma';
 import type { DeepPlannerLimits, DeepResearchPlanDocument } from '../types/deep-planner.types';
 
@@ -94,10 +93,7 @@ const ORIGIN_LOOKALIKE = /same\s{1,8}origin\s{1,8}as/giu;
 
 /** Cleaned first and replaced by a token, not by nothing, so what is left cannot join into the phrase again. */
 const webText = (text: string): string =>
-  promptLine(visibleText(text))
-    .replaceAll(ORIGIN_LOOKALIKE, ' [removed] ')
-    .replaceAll(/ {2,}/gu, ' ')
-    .trim();
+  plainWebText(text).replaceAll(ORIGIN_LOOKALIKE, ' [removed] ').replaceAll(/ {2,}/gu, ' ').trim();
 
 /** One numbered source as the writer receives it. Note and excerpt are untrusted web text: one plain line each. */
 export function evidenceSourceOf(
@@ -111,9 +107,8 @@ export function evidenceSourceOf(
     limits.evidenceExcerptChars,
   );
   const note = hasNote(source) ? webText(source.note ?? '') : '';
-  // A source that talks to a model keeps its link but sends no text. Checked on the exact strings that would leave.
-  const talksToAModel =
-    pageAddressesAModel(source) || pageAddressesAModel({ title: note, snippet: excerpt });
+  // A source that talks to a model keeps its link but sends no text.
+  const talksToAModel = pageAddressesAModel(source);
   return {
     index,
     url: source.url,

@@ -42,3 +42,4 @@ Run: research `vitest run src/modules/deep-research` 840 passed, 94 skipped; cha
 clients 283 passed; `tsc --noEmit` clean for both. Not run: a live report with the new field.
 Third review: invisible characters and nested wording; research `vitest run src/modules/deep-research` 877 passed,
 95 skipped; `tsc --noEmit` and oxlint clean.
+Fourth review: ignorable and fullwidth characters, line-split instruction; same test run 882 passed, 95 skipped.
