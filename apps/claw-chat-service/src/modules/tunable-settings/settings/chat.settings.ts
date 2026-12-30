@@ -186,7 +186,7 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     type: SettingType.Int,
     default: 2,
     min: 0,
-    max: 4,
+    max: 2,
     step: 1,
     unit: 'retries',
     description:

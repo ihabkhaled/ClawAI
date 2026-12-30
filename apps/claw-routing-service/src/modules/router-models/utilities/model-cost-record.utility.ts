@@ -1,8 +1,27 @@
 import { type ModelCostRates } from '@claw/shared-types';
 import { hasUsablePricing } from '@claw/shared-utilities';
-import { type ModelCostVersion } from '../../../generated/prisma';
+import { CostClass, type ModelCostVersion } from '../../../generated/prisma';
 import { PRISMA_TO_SHARED_COST_CLASS } from '../constants/model-cost.constants';
 import { type ModelCostRateInput, type ModelCostSnapshot } from '../types/model-cost.types';
+import { costClassForRates } from './aggregator-cost-seed.utility';
+
+/**
+ * The plan-access class of a model's FIRST price, taken from the price itself.
+ * A per-unit price (image, audio, video, speech) or a missing token rate says
+ * nothing about a class, so those stay STANDARD until an administrator picks.
+ */
+export function firstCostClass(rates: ModelCostRateInput): CostClass {
+  const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: output } = rates;
+  const perUnit = [
+    rates.imagePerUnitMicroUsd,
+    rates.audioPerUnitMicroUsd,
+    rates.videoPerUnitMicroUsd,
+    rates.ttsPerCharacterMicroUsd,
+  ].some((rate) => (rate ?? 0n) > 0n);
+  return perUnit || input === null || output === null
+    ? CostClass.STANDARD
+    : costClassForRates(Number(input), Number(output));
+}
 
 // Widens a validated per-million rate to the BigInt the column stores. Null
 // stays null: "unknown" must never collapse into "zero", which would price the

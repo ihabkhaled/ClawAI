@@ -44,6 +44,14 @@ function isAboutTheQuery(query: string, result: PlatformTaggedResult): boolean {
   return sharedTokenCount(wanted, found) >= Math.min(DEEP_JOB_SITE_MIN_SHARED_TOKENS, wanted.size);
 }
 
+/** The hit's excerpt: the page text its provider returned when there is one, else its snippet. */
+function excerptOf(result: PlatformTaggedResult): Pick<DeepJobHit, 'snippet' | 'providerText'> {
+  const text = decodeEntities(result.pageText ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS);
+  return text === ''
+    ? { snippet: decodeEntities(result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS) }
+    : { snippet: text, providerText: text };
+}
+
 /** One query's answer as job hits, scored by reciprocal rank (`weight` for the topic itself). */
 export function hitsOfQuery(
   query: string,
@@ -57,7 +65,7 @@ export function hitsOfQuery(
       canonicalKey: canonicalUrlKey(result.url),
       host: hostLaneKey(result.url),
       title: decodeEntities(result.title),
-      snippet: decodeEntities(result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
+      ...excerptOf(result),
       query,
       score: weight / (DEEP_JOB_RRF_K + rank + 1),
       providerKind: result.providerKind,
@@ -70,12 +78,28 @@ export function mergeHits(hits: readonly DeepJobHit[]): DeepJobHit[] {
   const byKey = new Map<string, DeepJobHit>();
   for (const hit of hits) {
     const kept = byKey.get(hit.canonicalKey);
-    byKey.set(
-      hit.canonicalKey,
-      kept === undefined ? hit : { ...kept, score: kept.score + hit.score },
-    );
+    byKey.set(hit.canonicalKey, kept === undefined ? hit : mergedHit(kept, hit));
   }
   return settleHostTypes([...byKey.values()]);
+}
+
+/** The hit as its stored columns: the provider text and its mark are not columns. */
+export function sourceColumnsOf(
+  hit: DeepJobHit,
+): Omit<DeepJobHit, 'providerText' | 'providerRead'> {
+  const columns: DeepJobHit = { ...hit };
+  delete columns.providerText;
+  delete columns.providerRead;
+  return columns;
+}
+
+/** The first hit of a page, with the scores added and the fuller of the two provider texts. */
+function mergedHit(kept: DeepJobHit, next: DeepJobHit): DeepJobHit {
+  const score = kept.score + next.score;
+  const fuller = (next.providerText?.length ?? 0) > (kept.providerText?.length ?? 0);
+  return fuller && next.providerText !== undefined
+    ? { ...kept, score, snippet: next.providerText, providerText: next.providerText }
+    : { ...kept, score };
 }
 
 export type PageOfHits = {
@@ -179,7 +203,7 @@ export function hitsOfPage(input: PageOfHits): DeepJobHit[] {
         canonicalKey: canonicalUrlKey(result.url),
         host,
         title: decodeEntities(result.title),
-        snippet: decodeEntities(result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
+        ...excerptOf(result),
         query: input.query,
         score: input.weight / (DEEP_JOB_RRF_K + offset + rank + 1),
         providerKind: input.engine.slice(0, DEEP_JOB_LABEL_MAX_CHARS),

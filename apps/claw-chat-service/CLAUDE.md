@@ -1257,6 +1257,13 @@ After a tool has run, use `isUnfulfilledIntentAfterTools`: a reply that opens by
 on its last sentence, and an offer ("If you use Express, I will switch it") is never an announcement. Without this a
 run that had written its file was failed with "nothing ran". Every new pattern needs a false-positive case beside it.
 
+**Arabic, and "shall I continue?" (2026-12-30).** The announcement patterns are English, so an Arabic run that
+said "I will go on" was stored as completed. `RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS` judges the last two sentences
+(diacritics removed, `(?<![\p{L}])` instead of `\b`). A reply that asks permission to go on (`asksToContinue`) gets
+ONE extra turn (`tellToGoOn`); if the model asks again, or the call fails, the first reply is kept: a question never
+fails a run. A read-only (Plan) run may ask. Spec: `utilities/__tests__/runtime-v2-stop-early.spec.ts`. Other
+languages are not covered by any pattern; the model instruction is their only guard.
+
 ## An agent run can carry attachments
 
 `runtimeStartSchema` accepts an optional `fileIds`, and the run stores them on

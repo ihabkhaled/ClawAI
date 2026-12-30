@@ -12040,7 +12040,7 @@
           "file": "skills/add-a-search-provider-from-a-template.md"
         },
         {
-          "bytes": 9178,
+          "bytes": 9667,
           "file": "skills/add-a-search-provider.md"
         },
         {
@@ -15877,7 +15877,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 756
+        "testFiles": 757
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15901,7 +15901,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1609
+        "testFiles": 1610
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15941,7 +15941,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 357
+        "testFiles": 358
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17048,7 +17048,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5740,
+    "totalTestFiles": 5743,
     "workspaceCount": 36
   }
 }

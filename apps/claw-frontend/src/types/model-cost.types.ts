@@ -114,7 +114,8 @@ export type PublishModelCostRequest = {
   ttsPerCharacterMicroUsd?: number | null;
   searchCallPerUnitMicroUsd?: number | null;
   toolCallPerUnitMicroUsd?: number | null;
-  costClass: CostClass;
+  /** Left out for a first price the operator did not class: the server derives it. */
+  costClass?: CostClass;
 };
 
 export type PublishModelCostResponse = {
@@ -137,7 +138,8 @@ export type ModelCostFormState = {
   cachedAudioInputDollarsPerMillion: string;
   longContext: ModelCostLongContextState;
   perUnit: ModelCostPerUnitState;
-  costClass: CostClass;
+  /** null = not picked, for a model that has no price yet. */
+  costClass: CostClass | null;
 };
 
 /** The per-unit prices as typed: dollars for one unit, as raw strings. */

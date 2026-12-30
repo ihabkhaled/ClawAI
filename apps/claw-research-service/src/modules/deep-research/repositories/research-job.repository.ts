@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { contentHashOf } from '../../../common/utilities/content-hash.utility';
 import { withoutNul, withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { ResearchRunStatus } from '../../../common/enums/research-run-status.enum';
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
@@ -10,9 +11,11 @@ import {
   ResearchCostStatus,
   type ResearchJob,
   ResearchJobStatus,
+  ResearchReadRoute,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
+import { sourceColumnsOf } from '../utilities/deep-job-sources.utility';
 import {
   DEEP_JOB_ADMITTING_STAGE,
   DEEP_JOB_NOT_YET_DUE,
@@ -381,11 +384,20 @@ export class ResearchJobRepository {
       if (fenced.count !== 1) {
         return null;
       }
-      await this.writeSources(tx, input);
+      const providerRead = await this.writeSources(tx, input);
       const sourcesFound = await tx.researchJobSource.count({ where: { jobId: input.jobId } });
       const job = await tx.researchJob.update({
         where: { id: input.jobId },
-        data: { sourcesFound },
+        data: {
+          sourcesFound,
+          // Read from the provider's own text: a page read, with no fetch and no page budget spent.
+          ...(providerRead === 0
+            ? {}
+            : {
+                pagesRead: { increment: providerRead },
+                pagesAttempted: { increment: providerRead },
+              }),
+        },
       });
       await this.writeLedger(tx, job);
       return job;
@@ -630,17 +642,33 @@ export class ResearchJobRepository {
     };
   }
 
+  /** Writes the round's sources and page results; returns how many pages the provider's text newly read. */
   private async writeSources(
     tx: Prisma.TransactionClient,
     input: DeepJobCheckpoint,
-  ): Promise<void> {
+  ): Promise<number> {
     const { jobId } = input;
+    let providerRead = 0;
     for (const hit of input.hits ?? []) {
       await tx.researchJobSource.upsert({
         where: { jobId_canonicalKey: { jobId, canonicalKey: hit.canonicalKey } },
-        create: withoutNulDeep({ ...hit, jobId }),
+        create: withoutNulDeep({ ...sourceColumnsOf(hit), jobId }),
         update: { score: { increment: hit.score } },
       });
+      if (hit.providerRead === true && hit.providerText !== undefined) {
+        // Only a page nobody tried yet, so a later query finding it again never counts it twice.
+        const read = await tx.researchJobSource.updateMany({
+          where: { jobId, canonicalKey: hit.canonicalKey, fetched: false, fetchTried: false },
+          data: withoutNulDeep({
+            fetched: true,
+            fetchTried: true,
+            readRoute: ResearchReadRoute.VENDOR,
+            contentHash: contentHashOf(hit.providerText),
+            snippet: hit.providerText,
+          }),
+        });
+        providerRead += read.count;
+      }
     }
     if ((input.triedSourceIds?.length ?? 0) > 0) {
       await tx.researchJobSource.updateMany({
@@ -658,6 +686,7 @@ export class ResearchJobRepository {
         data: withoutNulDeep({ ...page, ...(title === null ? {} : { title }), fetched: true }),
       });
     }
+    return providerRead;
   }
 
   /** The cost row follows the job, so the admin report and money budgets see it while it runs. */

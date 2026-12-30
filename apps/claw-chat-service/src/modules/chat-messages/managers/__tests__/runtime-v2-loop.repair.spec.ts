@@ -268,8 +268,34 @@ describe('RuntimeV2LoopManager repair on every turn', () => {
     ['no text', { content: '', provider: 'OPENAI' }],
     ['whitespace only', { content: ' \n ', provider: 'OPENAI' }],
     ['thinking and no answer', { content: '', provider: 'ANTHROPIC', reasoning: 'Let me see.' }],
-  ])('fails a returned turn with %s, without paying for another call', async (_name, reply) => {
+  ])('asks again on a returned turn with %s, then fails', async (_name, reply) => {
     const callProvider = vi.fn().mockResolvedValue(reply);
+
+    await expect(repair(callProvider)).rejects.toMatchObject({
+      code: RUNTIME_V2_EMPTY_RESPONSE_CODE,
+    });
+    // The first call plus the default of chat.runtimeV2EmptyResponseRetries.
+    expect(callProvider).toHaveBeenCalledTimes(3);
+  });
+
+  // Production, 2026-12-30: an OpenRouter turn spent 9,149 tokens thinking, returned no text and no tool
+  // request, and the run ended there with a 400 although the work was half done.
+  it('goes on when the reply after a silent one asks for a tool', async () => {
+    const callProvider = vi
+      .fn()
+      .mockResolvedValueOnce({ content: '', provider: 'OPENROUTER', finishReason: 'stop' })
+      .mockResolvedValueOnce({ content: toolJson('workspace.files') });
+
+    const result = await repair(callProvider);
+
+    expect(callProvider).toHaveBeenCalledTimes(2);
+    expect(result.output).toMatchObject({ kind: 'tool' });
+  });
+
+  it('does not ask again when the provider refused', async () => {
+    const callProvider = vi
+      .fn()
+      .mockResolvedValue({ content: '', provider: 'OPENAI', finishReason: 'content_filter' });
 
     await expect(repair(callProvider)).rejects.toMatchObject({
       code: RUNTIME_V2_EMPTY_RESPONSE_CODE,

@@ -532,6 +532,17 @@ job and source, media transcript. A new repository write of outside text does th
 Brave's API page names no list; Greece and Egypt are not in it); any other code, or none, keeps `us`, so a
 country Brave does not serve never turns a Brave search into an error. Brave's `search_lang` stays `en`.
 
+## Brave is asked for page passages (2026-12-30)
+
+`BraveAdapter` calls `GET /res/v1/llm/context` (same plan and price as web search, $5 per 1,000) unless the row's
+`publicConfig.llmContext` is `false`, which keeps `/res/v1/web/search`. Each hit's passages become `pageText`
+(cut to `PROVIDER_PAGE_TEXT_MAX_CHARS`) and their first 1,200 characters the snippet; the date comes from
+`sources[url].age`. Token budgets: `research.search.braveContextMaxTokens` (16384) and
+`braveContextMaxTokensPerUrl` (4096). Brave's passages reach sites our fetcher may not open (Reddit, X, LinkedIn,
+Quora refuse the bot in robots.txt): there the text is a search excerpt, never counted as a page read.
+A Brave row needs a stored price (row `costMicroUsdPerCall` 5000, or `unitCosts.search.BRAVE`), or the job and
+plan money caps count it as nothing.
+
 ## Fetch job list has no page text (2026-11-29, rules/07 item 9)
 
 `FetchJobRepository.listByUser` omits `content`; `GET /research/fetch/jobs/:id` still returns it.
@@ -839,9 +850,15 @@ seeded defaults when no reader or the reader throws). Paid-call growth up to abo
   (45000 to 53500: chat waits 60 s minus 5 s margin minus 1.5 s settlement). `ensureDeadlineOrder` keeps run deadline >= phase deadline + 6000 ms.
 - **Paid expansion** `research.search.paidExpansionMaxPerRun` (2, 0 to 4, dangerous): Exa and Firecrawl may answer that many expansion/later-round queries
   per run (`PaidExpansionBudget`). `publicConfig.expansion` on a provider still overrides.
-- **Provider page text** `research.useProviderContent` (true), `providerContentMinChars` (1500), `exaMaxCharacters` (4000). Exa `text` and Firecrawl `markdown` can
-  satisfy a page read with no fetch, only if long enough, not thin (`isThinProviderText`) and `FetchService.mayUseProviderText(url)` is true (domain policy and
-  robots outcome ALLOWED). The text lives in `ResearchRunState`, never on evidence items; the page carries no `fetch` provenance. Everything still passes the existing guards.
+- **Provider page text** `research.useProviderContent` (true), `providerContentMinChars` (1500), `exaMaxCharacters` (4000). Exa `text`, Firecrawl `markdown`,
+  Brave's passages and Ollama's `content` can satisfy a page read with no fetch, only if long enough, not thin (`isThinProviderText`) and
+  `FetchService.mayUseProviderText(url)` is true (domain policy and robots outcome ALLOWED). In a chat run the text lives in `ResearchRunState`, never on
+  evidence items; the page carries no `fetch` provenance. Everything still passes the existing guards.
+- **Deep research uses the same text** (2026-12-30). A hit keeps it as its excerpt (up to `DEEP_JOB_SNIPPET_MAX_CHARS`); `markProviderReads` marks the
+  usable, allowed ones and the checkpoint stores them as read (`readRoute` VENDOR), adding to `pagesRead` and `pagesAttempted` but never `pagesUsed`,
+  so they cost no page of the job's budget. Notes stay capped by their own setting.
+- **"Could not be opened" means tried and failed** (2026-12-30): `pagesAttempted - pagesRead`. A link the job never tried is listed with how it is
+  known (search snippet), in the report evidence and on screen.
 - **SerpAPI extras** `research.search.serpApiExtraRows` (5, 0 to 10): `answer_box` and `related_questions` become bounded evidence rows (schema-validated).
   Not yet used as follow-up query ideas.
 - **Depth tables** `research.depth.queries0..5`, `research.depth.pages0..5`, `research.google.queries0..5`, `research.google.pages0..5` (Google depth 1 is now 2 pages;

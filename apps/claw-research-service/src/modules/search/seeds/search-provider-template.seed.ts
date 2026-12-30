@@ -161,11 +161,13 @@ export const SEARCH_PROVIDER_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed
     slug: 'brave-search-api',
     vendor: 'brave',
     label: 'Brave Search API',
-    description: "Brave's own search index through its official API.",
+    description:
+      "Brave's own search index through its official API. Each hit carries passages of the page itself (LLM Context).",
     kind: 'BRAVE',
     baseUrl: 'https://api.search.brave.com',
     config: { publicConfig: {} },
-    costMicroUsdPerCall: null,
+    // The prepaid Search plan, $5 per 1,000 requests (web search and LLM Context alike).
+    costMicroUsdPerCall: 5_000,
     sortOrder: 30,
   },
   {

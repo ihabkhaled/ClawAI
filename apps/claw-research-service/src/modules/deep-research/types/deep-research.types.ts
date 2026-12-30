@@ -172,6 +172,10 @@ export type DeepJobHit = {
   host: string;
   title: string | null;
   snippet: string;
+  /** The page text the search provider returned with this hit, cut to the excerpt length. Never a column. */
+  providerText?: string;
+  /** That text stands in for opening the page: long enough and the fetch would be allowed. Never a column. */
+  providerRead?: boolean;
   query: string;
   score: number;
   providerKind: string | null;

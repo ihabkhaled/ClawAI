@@ -6,6 +6,7 @@ import {
   HEALTH_CHECK_TIMEOUT_MS,
   OLLAMA_WEB_SEARCH_DEFAULT_BASE,
   OLLAMA_WEB_SEARCH_PATH,
+  PROVIDER_PAGE_TEXT_MAX_CHARS,
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
@@ -148,6 +149,10 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
             title: item.title ?? item.url,
             url: item.url,
             snippet: item.content ?? null,
+            // Ollama's `content` is the page's own text, so it can stand in for opening the page.
+            ...(item.content === undefined || item.content === ''
+              ? {}
+              : { pageText: item.content.slice(0, PROVIDER_PAGE_TEXT_MAX_CHARS) }),
             raw: { ...item },
           })),
           request.maxResults,
@@ -310,6 +315,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       title: string;
       url: string;
       snippet: string | null;
+      pageText?: string;
       raw: Record<string, unknown>;
     }>,
     maxResults: number,
@@ -320,6 +326,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       title: item.title,
       url: item.url,
       snippet: item.snippet,
+      ...(item.pageText === undefined ? {} : { pageText: item.pageText }),
       publishedAt: null,
       freshness: null,
       score: rank(index),

@@ -68,6 +68,7 @@ import {
   runtimeV2TerminalStatus,
 } from '../utilities/runtime-v2-failure.utility';
 import {
+  asksToContinue,
   buildRuntimeV2ModelInstruction,
   isCapabilityDenial,
   isHollowCompletion,
@@ -76,6 +77,7 @@ import {
   parseRuntimeV2ModelOutput,
   reportsFinishedWork,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
+  RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
 } from '../utilities/runtime-v2-model-output.utility';
@@ -743,12 +745,21 @@ export class RuntimeV2LoopManager {
         // every turn, so the later ones are the expensive ones; a single
         // up-front hold would have to cover a length nobody can predict. The
         // chokepoint gates each of these calls on the token quota too.
-        return await this.paidCall(binding, runtimeContext, routingMode, {
+        const response = await this.paidCall(binding, runtimeContext, routingMode, {
           surface: PaygSurface.CODING_AGENT,
           workflow: PAYG_WORKFLOW_CODING_AGENT,
           requestId: `${binding.runId}:turn:${binding.generation}:${createRuntimeV2PaidCallId()}`,
           threadId: binding.threadId,
         });
+        // Not every provider reader throws on an empty reply: the OpenAI-compatible one returns it. A run died
+        // mid-task on exactly that (2026-12-30: thinking only, no text, no tool request), so it is asked again
+        // on the same setting as a thrown empty reply.
+        const { kind } = classifyModelTurn(response);
+        const silent = kind === ModelTurnKind.EMPTY || kind === ModelTurnKind.REASONING_ONLY;
+        if (!silent || attempt >= emptyRetries) return response;
+        this.logger.warn(
+          `Runtime V2 empty turn, retry ${String(attempt + 1)}/${String(emptyRetries)}`,
+        );
       } catch (error: unknown) {
         const empty =
           error instanceof BusinessException && error.code === RUNTIME_V2_EMPTY_RESPONSE_CODE;
@@ -827,6 +838,11 @@ export class RuntimeV2LoopManager {
     if (!reported && isCapabilityDenial(turn.output.content)) {
       return this.correctCapabilityDrift(binding, runtimeContext, routingMode);
     }
+    // A read-only (Plan) run is right to ask before it goes further: it cannot do the work itself.
+    if (runtimeContext.runReadOnly !== true && asksToContinue(turn.output.content)) {
+      const gone = await this.tellToGoOn(binding, runtimeContext, routingMode);
+      if (gone !== null) return gone;
+    }
     const announces = firstTurn ? isUnfulfilledIntent : isUnfulfilledIntentAfterTools;
     if (announces(turn.output.content)) {
       return this.nudgeIntoActing(
@@ -846,6 +862,35 @@ export class RuntimeV2LoopManager {
     return firstTurn && isHollowCompletion(turn.output.content)
       ? this.nudgeIntoActing(binding, runtimeContext, routingMode, turn, isHollowCompletion)
       : turn;
+  }
+
+  /**
+   * One extra turn for a reply that asked "shall I continue?". Best effort: the
+   * question is still a readable answer, so a failed or repeated one is kept
+   * and never fails the run. Null means "keep the first reply".
+   */
+  private async tellToGoOn(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+    routingMode: string,
+  ): Promise<RuntimeV2ModelTurn | null> {
+    try {
+      const next = await this.correctDrift(
+        binding,
+        runtimeContext,
+        routingMode,
+        RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
+      );
+      return next.output.kind === 'tool' ? next : null;
+    } catch (error: unknown) {
+      if (error instanceof RuntimeRunStoppedException || isRuntimeV2AccessRefusal(error)) {
+        throw error;
+      }
+      this.logger.warn(
+        `Runtime V2 run ${binding.runId}: could not ask the model to go on: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+      return null;
+    }
   }
 
   /**

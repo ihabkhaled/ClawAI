@@ -6,7 +6,11 @@ import {
   DEEP_RESEARCH_SOURCE_TYPE_LABEL_KEYS,
 } from '@/constants/deep-research-jobs.constants';
 import type { DeepResearchSourceGroupsProps } from '@/types/deep-research-jobs.types';
-import { deepSourcesNotOpened, groupDeepSources } from '@/utilities/deep-research-jobs.utility';
+import {
+  deepSourcesListed,
+  deepSourcesNotOpened,
+  groupDeepSources,
+} from '@/utilities/deep-research-jobs.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
@@ -18,7 +22,7 @@ export function DeepResearchSourceGroups({
   t,
   sources,
 }: DeepResearchSourceGroupsProps): React.ReactElement {
-  const groups = groupDeepSources(sources.filter((source) => source.read));
+  const groups = groupDeepSources(deepSourcesListed(sources));
   const notOpened = deepSourcesNotOpened(sources);
   return (
     <section

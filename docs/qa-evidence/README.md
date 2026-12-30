@@ -736,10 +736,13 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-29-watchdog-evidence-snapshot](2026-12-29-watchdog-evidence-snapshot.md)                                                       | PARTIAL |
 | [2026-12-29-watchdog-own-work-label](2026-12-29-watchdog-own-work-label.md)                                                             | PARTIAL |
 | [2026-12-29-watchdog-reopen-snapshot](2026-12-29-watchdog-reopen-snapshot.md)                                                           | PARTIAL |
+| [2026-12-30-agent-run-until-done](2026-12-30-agent-run-until-done.md)                                                                   | PARTIAL |
 | [2026-12-30-compare-live-lanes](2026-12-30-compare-live-lanes.md)                                                                       | PARTIAL |
 | [2026-12-30-compare-stuck-processing](2026-12-30-compare-stuck-processing.md)                                                           | PARTIAL |
+| [2026-12-30-deep-research-source-access](2026-12-30-deep-research-source-access.md)                                                     | PARTIAL |
 | [2026-12-30-deep-search-double-booking](2026-12-30-deep-search-double-booking.md)                                                       | PARTIAL |
 | [2026-12-30-docs-audit-27-to-30-december](2026-12-30-docs-audit-27-to-30-december.md)                                                   | PARTIAL |
+| [2026-12-30-first-price-access-class](2026-12-30-first-price-access-class.md)                                                           | PARTIAL |
 | [2026-12-30-ollama-january-retirements](2026-12-30-ollama-january-retirements.md)                                                       | PARTIAL |
 | [2026-12-30-video-bug-fixes](2026-12-30-video-bug-fixes.md)                                                                             | PARTIAL |
 | [2026-12-30-watchdog-own-pass-tools](2026-12-30-watchdog-own-pass-tools.md)                                                             | PARTIAL |

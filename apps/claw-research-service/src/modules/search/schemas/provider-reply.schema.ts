@@ -58,6 +58,33 @@ export const braveRowSchema = z.looseObject({
   profile: z.looseObject({ long_name: text }).optional().catch(undefined),
 });
 
+/**
+ * Brave LLM Context: the passages sit in `grounding.generic[]`; each page's age sits in `sources`, keyed
+ * by address, so it is joined onto its row here. No `grounding` block is a search with no results.
+ */
+export const braveContextReplySchema = z
+  .looseObject({
+    grounding: z.looseObject({ generic: z.array(z.unknown()).nullish() }).nullish(),
+    sources: z.record(z.string(), z.unknown()).optional().catch(undefined),
+  })
+  .transform((body) => {
+    const sources = new Map(Object.entries(body.sources ?? {}));
+    return (body.grounding?.generic ?? []).map((row) => {
+      const keyed = z.looseObject({ url: z.string() }).safeParse(row);
+      return keyed.success ? { ...keyed.data, source: sources.get(keyed.data.url) } : row;
+    });
+  });
+
+export const braveContextRowSchema = z.looseObject({
+  url: address,
+  title: text,
+  snippets: z.array(z.unknown()).optional().catch(undefined),
+  source: z
+    .looseObject({ age: z.array(z.unknown()).optional().catch(undefined) })
+    .optional()
+    .catch(undefined),
+});
+
 /** No result list (`organic_results` for Google, `video_results` for YouTube, ...) is a search with no results. */
 export const serpApiReplySchemaFor = (resultsKey: string): z.ZodType<unknown[]> =>
   z

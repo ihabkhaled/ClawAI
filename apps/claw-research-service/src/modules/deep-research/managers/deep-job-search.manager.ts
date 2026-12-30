@@ -1,7 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { FetchService } from '../../fetch/services/fetch.service';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
+import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { DEEP_JOB_PRIMARY_WEIGHT } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -13,6 +16,7 @@ import {
   isRedirectLink,
   resolvedArticleUrl,
 } from '../utilities/deep-job-news-link.utility';
+import { markProviderReads } from '../utilities/deep-job-provider-read.utility';
 import { sourceTypeOf } from '../utilities/deep-job-sources.utility';
 import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
@@ -41,6 +45,7 @@ export class DeepJobSearchManager {
     private readonly fetch: FetchService,
     private readonly jobs: ResearchJobRepository,
     private readonly pacer: DeepResearchPacerService,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async run(context: DeepJobSliceContext, input: DeepJobSearchInput): Promise<DeepJobSearchPhase> {
@@ -59,8 +64,26 @@ export class DeepJobSearchManager {
       }
       await this.searchOne(context, query, input, phase, pausedUntil);
     }
-    phase.hits = await this.withArticleAddresses(context, input.tunables, phase.hits);
+    const addressed = await this.withArticleAddresses(context, input.tunables, phase.hits);
+    phase.hits = await this.withProviderReads(context, addressed);
     return phase;
+  }
+
+  /** Marks the pages a search provider already returned the text of (`research.useProviderContent`). */
+  private async withProviderReads(
+    context: DeepJobSliceContext,
+    hits: DeepJobHit[],
+  ): Promise<DeepJobHit[]> {
+    const { useProviderContent, providerContentMinChars } = researchSettingsRegistry.settings;
+    if (!readResearchSetting(this.settings, useProviderContent)) {
+      return hits;
+    }
+    return markProviderReads(hits, {
+      minChars: readResearchSetting(this.settings, providerContentMinChars),
+      concurrency: context.limits.fetchesPerJob,
+      deadlineMs: context.limits.pagesPhaseMs,
+      mayUse: (url) => this.fetch.mayUseProviderText(url),
+    });
   }
 
   /** Stops on a spent bound, a failing engine set, the money cap, the job's own clock, a lost lease or a cancel. */

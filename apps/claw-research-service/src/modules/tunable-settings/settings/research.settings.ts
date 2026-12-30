@@ -228,6 +228,28 @@ export const researchSettingsRegistry = defineRegistry(
       description:
         'How much page text Exa returns per result. It is stored with the search answer and, with "use provider content" on, can stand in for opening the page. More text is a longer answer from Exa and a bigger cache entry.',
     }),
+    braveContextMaxTokens: intSetting({
+      key: 'research.search.braveContextMaxTokens',
+      default: 16_384,
+      min: 1_024,
+      max: 32_768,
+      unit: 'tokens',
+      group: 'Search',
+      description:
+        'How much page text one Brave search may return, all its results together. The price of the search is the same; more text is a longer answer and a bigger cache entry.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    braveContextMaxTokensPerUrl: intSetting({
+      key: 'research.search.braveContextMaxTokensPerUrl',
+      default: 4_096,
+      min: 512,
+      max: 8_192,
+      unit: 'tokens',
+      group: 'Search',
+      description:
+        'The most page text Brave may return for one result. A higher number gives fewer results more room inside the whole-search limit.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
     serpApiExtraRows: intSetting({
       key: 'research.search.serpApiExtraRows',
       default: 5,

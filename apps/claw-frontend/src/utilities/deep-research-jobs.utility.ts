@@ -131,6 +131,14 @@ export function groupDeepSources(
   return [...byType.values()];
 }
 
+/** Pages that were tried and gave no text. A link nobody tried was not refused to anyone. */
 export const deepSourcesNotOpened = (
   sources: readonly DeepResearchJobSourceView[],
-): DeepResearchJobSourceView[] => sources.filter((source) => !source.read);
+): DeepResearchJobSourceView[] =>
+  sources.filter((source) => !source.read && source.failureCode !== null);
+
+/** Every other source: read, or found and never tried (shown with how it is known, the search snippet). */
+export const deepSourcesListed = (
+  sources: readonly DeepResearchJobSourceView[],
+): DeepResearchJobSourceView[] =>
+  sources.filter((source) => source.read || source.failureCode === null);

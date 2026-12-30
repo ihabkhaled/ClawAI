@@ -7747,6 +7747,7 @@ export type AdminModelCostsLocaleTranslation = AdminModelCostsSharedTranslation 
     noOwnPrice: string;
     standInRates: string;
     costClass: string;
+    costClassFromPrice: string;
     ratePlaceholder: string;
     publishHelp: string;
     publish: string;

@@ -228,6 +228,8 @@ describe('the evidence the writer receives', () => {
       queriesUsed: 12,
       failedQueries: 2,
       pagesRead: 5,
+      pagesAttempted: 7,
+      // Links nobody tried are not pages that could not be opened.
       sourcesFound: 9,
       reportProvider: 'GEMINI',
       reportModel: 'm1',
@@ -256,7 +258,7 @@ describe('the evidence the writer receives', () => {
       model: { provider: 'GEMINI', model: 'm1' },
       threadId: 't1',
       assistantMessageId: 'a1',
-      coverage: { searches: 10, pagesRead: 5, pagesNotOpened: 4 },
+      coverage: { searches: 10, pagesRead: 5, pagesNotOpened: 2 },
     });
   });
 });

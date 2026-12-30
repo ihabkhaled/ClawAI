@@ -172,11 +172,11 @@ export function ModelCostEditForm({
           {t('adminModelCosts.form.costClass')}
         </label>
         <Select
-          value={form.state.costClass}
+          value={form.state.costClass ?? ''}
           onValueChange={(value) => form.setCostClass(toCostClass(value))}
         >
           <SelectTrigger id="model-cost-class">
-            <SelectValue />
+            <SelectValue placeholder={t('adminModelCosts.form.costClassFromPrice')} />
           </SelectTrigger>
           <SelectContent>
             {MODEL_COST_CLASS_OPTIONS.map((option) => (

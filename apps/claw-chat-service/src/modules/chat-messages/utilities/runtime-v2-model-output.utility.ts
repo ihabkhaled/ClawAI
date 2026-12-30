@@ -1,9 +1,13 @@
 import {
+  RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS,
+  RUNTIME_V2_ARABIC_OFFER_PATTERN,
   RUNTIME_V2_ASK_PATTERN,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
   RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN,
   RUNTIME_V2_CODE_SPAN_PATTERN,
+  RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
+  RUNTIME_V2_CONTINUE_QUESTION_PATTERNS,
   RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE,
   RUNTIME_V2_HOLLOW_COMPLETION_PATTERN,
   RUNTIME_V2_HOLLOW_COMPLETION_REMAINDER_CHARACTERS,
@@ -41,6 +45,7 @@ import {
 
 export {
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
+  RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
   RUNTIME_V2_MODEL_INSTRUCTION,
@@ -97,6 +102,12 @@ export function isUnfulfilledIntent(content: string): boolean {
   return announcesWork(sentencesOwedByTheModel(content).join(' '));
 }
 
+/** The reply ends by asking permission to go on: "Shall I continue?". */
+export function asksToContinue(content: string): boolean {
+  const ending = withoutDiacritics(sentencesOf(content).slice(-2).join(' '));
+  return RUNTIME_V2_CONTINUE_QUESTION_PATTERNS.some((pattern) => pattern.test(ending));
+}
+
 /** Whether the reply opens by reporting work as finished: "I created `src/a.ts`." */
 export function reportsFinishedWork(content: string): boolean {
   const opening = RUNTIME_V2_REPORT_LEAD_IN_PATTERNS.reduce(
@@ -119,15 +130,30 @@ export function isUnfulfilledIntentAfterTools(content: string): boolean {
 
 /** The reply's sentences without the offers that wait for the user's answer. */
 function sentencesOwedByTheModel(content: string): string[] {
-  const sentences = content
-    .replaceAll(/\s+/gu, ' ')
-    .trim()
-    .split(/(?<=[.!?]) /u);
+  const sentences = sentencesOf(content);
   return sentences.filter(
     (sentence, index) =>
       !RUNTIME_V2_OFFER_PATTERN.test(sentence) &&
+      !RUNTIME_V2_ARABIC_OFFER_PATTERN.test(withoutDiacritics(sentence)) &&
       !RUNTIME_V2_ASK_PATTERN.test(sentences[index - 1] ?? ''),
   );
+}
+
+function sentencesOf(content: string): string[] {
+  return content
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .split(/(?<=[.!?؟]) /u);
+}
+
+/** Arabic vowel marks are optional in writing, so patterns are matched without them. */
+function withoutDiacritics(text: string): string {
+  return text.replaceAll(/[\u064B-\u0652]/gu, '');
+}
+
+function announcesInArabic(normalized: string): boolean {
+  const ending = withoutDiacritics(sentencesOf(normalized).slice(-2).join(' '));
+  return RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS.some((pattern) => pattern.test(ending));
 }
 
 function announcesWork(normalized: string): boolean {
@@ -142,7 +168,10 @@ function announcesWork(normalized: string): boolean {
     normalized.length <= RUNTIME_V2_UNFULFILLED_INTENT_MAX_CHARACTERS
       ? normalized
       : normalized.slice(-RUNTIME_V2_UNFULFILLED_INTENT_TAIL_CHARACTERS);
-  return RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS.some((pattern) => pattern.test(inspected));
+  return (
+    RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS.some((pattern) => pattern.test(inspected)) ||
+    announcesInArabic(inspected)
+  );
 }
 
 /**

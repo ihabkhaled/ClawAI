@@ -94,6 +94,8 @@ export const RUNTIME_V2_MODEL_INSTRUCTION = [
   'Report only what a tool result actually contained. Quote command output verbatim from the result you received; never reconstruct, summarise from memory, or predict what a command would have printed.',
   'If a command failed, was truncated, or you did not run it, say exactly that. A command that exits non-zero has failed even when its output looks reasonable, and reporting it as succeeded is the worst error you can make.',
   'Once the results answer the question and every requested change is applied, respond normally with the final user-facing answer and no JSON.',
+  // Owner report, 2026-12-30: runs stopped after a plan or one small fix and the user had to type "don't stop".
+  'Do not stop while the request is unfinished, and never ask whether to continue: the user has already asked for all of it. A reply without a tool request ends the run, so never end one by naming your next step. Stop only when every part is done, or when you are blocked on something only the user can give, and then say exactly what.',
   // The workspace.files tool's JSON schema declares `transaction` as an opaque
   // empty object — the model gets no structural cue for it at all. The only
   // place the real shape is taught is a free-text tool description, and a
@@ -434,6 +436,37 @@ export const RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS: readonly RegExp[] = [
   // of the correction path, while "Let me re-read both files" does not.
   /\b(?:i['’]ll|i will|let me|i['’]m going to|i am going to|i need to|i should)(?: (?:now|also|just|then|next|quickly|simply|instead|first))? (?!know\b|not\b|never\b|be\b|have\b|assume\b|note\b|mention\b|clarify\b|explain\b|warn\b|recommend\b|suggest\b|avoid\b|leave\b|defer\b|skip\b|stop\b|refuse\b|decline\b|point\b|emphasi|highlight\b|reiterate\b|say\b|admit\b|caution\b)[a-z][a-z-]{1,}\s+\S/iu,
 ];
+
+// The same announcement in Arabic, which every pattern above misses: `\b` and the verb lists are English. An
+// Arabic run ended on "I will go on" and was stored as completed (2026-12-30). Matched on text without
+// diacritics, and only on the reply's last sentences. `(?<![\p{L}])` stands in for `\b`, which is ASCII only.
+export const RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS: readonly RegExp[] = [
+  // Spoken and formal future: "h-akmel", "sa-aqra", "sawfa abda".
+  /(?<![\p{L}])(?:ه|ها|هأ|ح|سأ|سا|سوف [أا])(?:كمل|كمّل|تابع|بدأ|بدا|قرأ|قرا|فحص|راجع|شغل|شغّل|جرب|فتح|نفذ|عدل|صلح|ضيف|ختبر|تحقق|دور|بحث|كتب|عمل|قوم|نشئ|حدث|حدّث|عيد|ستمر|واصل|تتبع|حدد|غطي|ربط|رفع|بني)(?![\p{L}])/u,
+  // Present tense said about oneself: "ana mustamirr", "ana utabiu", "akmel al-an".
+  /(?<![\p{L}])(?:أنا|انا) (?:مستمر|[أا]تابع|[أا]واصل|[أا]كمل|[أا]عمل)(?![\p{L}])/u,
+  /(?<![\p{L}])(?:[أا]كمل|[أا]تابع|[أا]بدأ|[أا]واصل) (?:الآن|الان|دلوقتي|مباشرة|ب)/u,
+];
+
+// "If you like, I will add tests" waits for the user in Arabic too.
+export const RUNTIME_V2_ARABIC_OFFER_PATTERN =
+  /(?<![\p{L}])(?:لو|إذا|اذا|إن|ان) (?:تحب|حابب|عايز|عاوز|[أا]ردت|تريد|رغبت|حبيت)/u;
+
+// Asking permission to go on. Unlike any other offer, it leaves the request itself unfinished.
+export const RUNTIME_V2_CONTINUE_QUESTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:shall|should|may|can) i (?:now )?(?:continue|proceed|go on|go ahead|keep going|carry on)\b/iu,
+  /\b(?:do you want|would you like|want) me to (?:continue|proceed|go on|go ahead|keep going|carry on)\b/iu,
+  /\b(?:let me know|tell me|say) (?:if|whether|when) (?:you(?:['’]d)? (?:want|like) me to|i should) (?:continue|proceed|go on|go ahead|keep going|carry on)\b/iu,
+  /(?<![\p{L}])(?:هل|تحب|تريد|تريدني|عايزني|عاوزني|حابب)[^.!؟?]{0,30}?(?:[أا]كمل|[أا]تابع|[أا]ستمر|[أا]واصل|[أا]بدأ|المتابعة|الاستمرار)/u,
+  /(?<![\p{L}])(?:[أا]كمل|[أا]تابع|[أا]ستمر) ?[؟?]/u,
+];
+
+// Sent once when the model asked permission to continue.
+export const RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION = [
+  'Your previous response asked whether to continue. The user has not asked you to stop: continue now.',
+  'Request ONE tool for the next unfinished step, as a Runtime Protocol 2.0 tool JSON object and no prose.',
+  'Answer in prose only when every part of the request is done, or when you are blocked on something only the user can give, and then say exactly what.',
+].join(' ');
 
 // An offer is not an announcement: "If you use Express, I'll switch it" waits for the user, and no tool
 // call is owed. A bare "if you" counts only as the opening: "Let me check if you have tests" is still an

@@ -175,6 +175,15 @@ export type DeepJobPagesInput = {
 };
 
 /** What one slice's searches run with. */
+export type DeepJobProviderReadOptions = {
+  /** The shortest provider text that counts as the page. */
+  minChars: number;
+  concurrency: number;
+  deadlineMs: number;
+  /** Would a fetch of this address be allowed (domain policy and robots.txt)? */
+  mayUse: (url: string) => Promise<boolean>;
+};
+
 export type DeepJobSearchInput = {
   /** The queries charged to this slice, in order. */
   queries: readonly string[];

@@ -95,7 +95,8 @@ export function evidenceOf(
           : Math.max(0, job.queriesUsed - job.failedQueries),
       linksSeen: job.linksSeen > 0 ? job.linksSeen : job.sourcesFound,
       pagesRead: job.pagesRead,
-      pagesNotOpened: Math.max(0, job.sourcesFound - job.pagesRead),
+      // Pages that were tried and gave no text. A found link nobody tried was not refused to us.
+      pagesNotOpened: Math.max(0, job.pagesAttempted - job.pagesRead),
       languages: plan?.languages ?? job.languages,
     },
     model:

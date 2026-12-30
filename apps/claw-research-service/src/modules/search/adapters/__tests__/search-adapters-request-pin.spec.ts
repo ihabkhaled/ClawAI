@@ -129,13 +129,13 @@ const CASES: PinCase[] = [
     baseUrl: 'https://brave.example',
     search: {
       method: 'GET',
-      url: 'https://brave.example/res/v1/web/search?q=eu+ai+act&count=7&search_lang=en&country=de',
+      url: 'https://brave.example/res/v1/llm/context?q=eu+ai+act&count=7&maximum_number_of_urls=7&maximum_number_of_tokens=16384&maximum_number_of_tokens_per_url=4096&search_lang=en&country=de',
       headers: { Accept: 'application/json', 'X-Subscription-Token': '<KEY>' },
       body: null,
     },
     health: {
       method: 'GET',
-      url: 'https://brave.example/res/v1/web/search?q=ping&count=1&search_lang=en&country=us',
+      url: 'https://brave.example/res/v1/llm/context?q=ping&count=1&maximum_number_of_urls=1&maximum_number_of_tokens=1024&maximum_number_of_tokens_per_url=512&search_lang=en&country=us',
       headers: { Accept: 'application/json', 'X-Subscription-Token': '<KEY>' },
       body: null,
     },

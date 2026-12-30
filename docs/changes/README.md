@@ -7,6 +7,8 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | undated    | [threads-public-reader-and-community-ui](threads-public-reader-and-community-ui.md)                                                                                         |
+| 2026-12-30 | [Deep research: more source text, and unread links listed honestly](2026-12-30-deep-research-source-access.md)                                                              |
+| 2026-12-30 | [A first price sets the plan-access class](2026-12-30-first-price-access-class.md)                                                                                          |
 | 2026-12-30 | [Ollama Cloud retirements of 2027-01-07](2026-12-30-ollama-january-retirements.md)                                                                                          |
 | 2026-12-30 | [2026-12-30: GPT-6 Astra price rows completed (model cost seed v25)](2026-12-30-gpt6-astra-row-completion.md)                                                               |
 | 2026-12-30 | [Five bugs found while filming, and Astra price rows](2026-12-30-filmed-bug-fixes.md)                                                                                       |

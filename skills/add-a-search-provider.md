@@ -94,3 +94,12 @@ refuses unknown keys and the names that reach the prototype chain.
 - A mapped row: the `errors` block lists the statuses; a vendor that answers 200 and says it inside the reply uses `errors.bodyCode` (path, `outOfCredit`, `rateLimited`). A POST that wants its parameters inside a JSON array uses `request.bodyShape: 'ARRAY'`.
 - Every template ships a recorded-shape fixture and a mapping test (`seeds/__tests__/vendor-reply.fixtures.ts`, `search-template-fixtures.spec.ts`); a guard fails when a seeded template has none. Take the shape from a real reply, and check the list path (Serpent News is under `results.articles`).
 - A row marked out of credit is rechecked by itself every `research.search.creditRecheckMinutes`; do not add a second timer.
+
+## Before you call a paid row done
+
+1. One small live call with the vendor key. A success status with no rows or no text is a failure; so is a
+   success status whose body holds an error.
+2. Store a price: `costMicroUsdPerCall` on the row, or the kind in the governance `unitCosts.search`. With
+   neither, the job and plan money caps count the call as nothing.
+3. Say whether its hits carry page text (`pageText`): Deep research counts that as a read
+   (`research.useProviderContent`).

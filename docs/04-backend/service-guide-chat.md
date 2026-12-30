@@ -458,8 +458,11 @@ truncation banner and the fallback chain's error-envelope check. A thrown provid
 a turn. Rules that follow from it:
 
 - A stopped turn runs no tool and starts no further model call.
-- Runtime V2 fails a returned empty turn with `CLOUD_PROVIDER_EMPTY_RESPONSE`, without asking
-  again (that reply was already paid for). A **thrown** empty response is still retried twice.
+- Runtime V2 asks again on an empty or thinking-only turn, thrown or returned, up to the setting
+  `chat.runtimeV2EmptyResponseRetries` (2), then fails with `CLOUD_PROVIDER_EMPTY_RESPONSE`. A returned
+  reply was already paid for and each retry is another paid call; 0 turns the retry off. A refusal is
+  not asked again. An empty **repair** turn is not asked again. Changed 2026-12-30: an OpenAI-compatible
+  reply that spent 9,149 tokens thinking and returned nothing ended a coding run half way.
 - The fallback chain still fails a candidate whose reply has no text, a `SEARCH_REQUEST` included.
 - The Ollama Cloud web tool loop reads its raw provider reply itself and does not use this.
 
@@ -954,6 +957,21 @@ then failed with "nothing ran". Three rules now decide it:
   also say what it cannot do ("I can't run it without a database") without being read as a capability denial.
 - **"Nothing ran" is said only when nothing ran.** After tools, the failure says the finished work is kept and to send
   "continue". The code stays `MODEL_ANNOUNCED_WITHOUT_ACTING`.
+
+### A run goes on until the request is done (2026-12-30)
+
+The owner's runs stopped after a plan or after one small fix, mostly in Arabic, and he had to type "don't stop".
+A run ends on any reply without a tool request, and only English announcements were caught. Three changes:
+
+- The model instruction says it: never ask whether to continue, never end on the next step, stop only when every
+  part is done or when blocked on something only the user can give.
+- Arabic announcements are read as work still owed, like English ones (up to three corrections, then
+  `MODEL_ANNOUNCED_WITHOUT_ACTING`).
+- "Shall I continue?" (English or Arabic) costs one extra turn telling the model to go on. If it asks again, the
+  first reply is kept. Read-only (Plan) runs may ask.
+
+Limit: the check is a phrase list. A model can still stop with a reply no list matches, in particular in a language
+other than English or Arabic.
 
 ## Is a run still going on this thread? (F095)
 
@@ -2354,7 +2372,7 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.mediaToolTurnBudget`               | 3       | 1 to 10 (1)                  | caution   | next run | `MEDIA_TOOL_TURN_BUDGET`                               |
 | `chat.maxPromptTemplatesPerUser`         | 200     | 10 to 2,000 (10)             | none      | live     | `MAX_TEMPLATES_PER_USER`                               |
 | `chat.runtimeV2TransientProviderRetries` | 3       | 0 to 6 (1)                   | caution   | next run | `RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES`                |
-| `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 4 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
+| `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 2 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
 | `chat.runtimeV2WorkspaceContextMaxBytes` | 262,144 | 1,024 to 1,048,576 (1,024)   | caution   | next run | new, ADR-328 (workspace context of an agent run start) |
 | `chat.agentOtherChatsMaxTokens`          | 1,500   | 0 to 20,000 (100)            | caution   | next run | new, ADR-325                                           |
 | `chat.agentToolResultMaxChars`           | 16,384  | 4,096 to 65,536 (1,024)      | caution   | next run | `RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS`, ADR-325     |

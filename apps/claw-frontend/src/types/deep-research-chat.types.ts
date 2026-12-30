@@ -102,6 +102,8 @@ export type DeepResearchChatSource = {
   readRoute: DeepResearchReadRoute;
   /** False: only a snippet or nothing of the page was read. Absent counts as read. */
   read?: boolean;
+  /** The page was tried and gave no text. Absent or false: read, or never tried. */
+  openFailed?: boolean;
 };
 
 export type DeepResearchChatCoverage = {

@@ -54,6 +54,22 @@ describe('OllamaWebSearchAdapter', () => {
     expect(scores[1]).toBeGreaterThan(scores[2] ?? 0);
   });
 
+  it('hands on the page text of a hit, so the page need not be opened', async () => {
+    (global.fetch as Mock).mockResolvedValue(
+      jsonReply({
+        results: [
+          { title: 'q', url: 'https://x.com/a', content: `q ${'long '.repeat(5_000)}` },
+          { title: 'q empty', url: 'https://x.com/b' },
+        ],
+      }),
+    );
+
+    const response = await adapter.search({ query: 'q', maxResults: 2 }, context);
+
+    expect(response.results[0]?.pageText).toHaveLength(12_000);
+    expect(response.results[1]).not.toHaveProperty('pageText');
+  });
+
   it('search falls back to DuckDuckGo HTML when Ollama Web is unauthorized', async () => {
     (global.fetch as Mock).mockResolvedValueOnce({ ok: false, status: 401 }).mockResolvedValueOnce(
       textReply(`

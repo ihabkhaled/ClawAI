@@ -1749,3 +1749,36 @@ The search service books each answered call at the row's own price, else the adm
 deep job adds only what the dearer of the two exceeds that, so a priced row is booked once (before, every
 priced call was booked twice). A generic row whose paging style is `NONE` or `PAGES_IN_ONE_CALL` sends no
 request for page 2, so it is asked for one page only and nothing is stored or booked for a second.
+
+## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
+
+Why: a large Deep research job found 426 sources, tried 100 (its page cap) and read 90, and the report
+said hundreds "could not be opened". 326 links had never been tried.
+
+- **Not opened = tried and failed.** The report evidence and both screens use `pagesAttempted - pagesRead`.
+- **Brave LLM Context.** `BraveAdapter` asks `/res/v1/llm/context`, so each hit carries passages of the page.
+  Row flag `llmContext: false` keeps the old web search. Settings `research.search.braveContextMaxTokens` and
+  `braveContextMaxTokensPerUrl`. Price $5 per 1,000 requests: store it on the row or in `unitCosts.search.BRAVE`.
+- **Ollama web search** hands its `content` on as `pageText`.
+- **Deep research reads the provider's text.** `hitsOfPage` keeps it as the excerpt; `DeepJobSearchManager`
+  marks the ones that are long enough (`providerContentMinChars`) and that our own fetch would be allowed to
+  open (`mayUseProviderText`), within the slice's `fetchesPerJob` and `pagesPhaseMs`; the checkpoint stores
+  them `fetched`, `fetchTried`, `readRoute = VENDOR`. `research.useProviderContent = false` turns it off.
+
+What each platform gives, measured 2026-12-30:
+
+| Platform  | Our fetcher                  | Through search providers              | Through the paid platform reads (switches, off by default) |
+| --------- | ---------------------------- | ------------------------------------- | ---------------------------------------------------------- |
+| News      | works; some sites 403/robots | long passages (Brave, Firecrawl, Exa) | page reader for a page we could not read                   |
+| YouTube   | title and description only   | little text                           | Serpent search, transcript, comments                       |
+| TikTok    | page is a script shell       | captions and page text (Brave)        | Serpent search                                             |
+| Reddit    | robots refuses               | excerpts (Brave)                      | Serpent search (titles) and post comments                  |
+| X         | robots refuses               | excerpts (Brave)                      | Serpent profile; Apify keyword search                      |
+| LinkedIn  | robots refuses               | excerpts (Brave)                      | Apify post search                                          |
+| Facebook  | robots refuses               | very little                           | Apify post search (dearest)                                |
+| Instagram | robots refuses               | very little                           | Serpent profile; Apify hashtag                             |
+| Quora     | robots refuses               | excerpts (Brave)                      | none                                                       |
+| Telegram  | public channel pages work    | posts (Brave)                         | Serpent channel                                            |
+
+The paid platform reads run in Deep research jobs only, each behind its `research.vendor<Platform>Enabled`
+setting. All of them answered one small live call on 2026-12-30.

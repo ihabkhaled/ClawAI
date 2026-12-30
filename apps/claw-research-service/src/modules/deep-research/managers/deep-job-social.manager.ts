@@ -61,6 +61,7 @@ export class DeepJobSocialManager {
       url: string;
       title: string;
       snippet?: string | null;
+      pageText?: string;
       publishedAt?: string | null;
       platform: string;
     }>,
@@ -70,6 +71,7 @@ export class DeepJobSocialManager {
       url: result.url,
       title: result.title,
       snippet: result.snippet ?? null,
+      ...(result.pageText === undefined ? {} : { pageText: result.pageText }),
       score: 1,
       freshness: null,
       publishedAt: result.publishedAt ?? null,

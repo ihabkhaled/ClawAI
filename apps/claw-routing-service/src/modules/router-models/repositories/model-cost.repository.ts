@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { isMediaOutputModel, NON_CHAT_TOOL_MODEL_PATTERN } from '@claw/shared-utilities';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { CostClass, type ModelCostVersion } from '../../../generated/prisma';
+import { type ModelCostVersion } from '../../../generated/prisma';
 import { type ModelCostPublishRequest } from '../types/model-cost.types';
-import { carryOverRates } from '../utilities/model-cost-record.utility';
+import { carryOverRates, firstCostClass } from '../utilities/model-cost-record.utility';
 
 @Injectable()
 export class ModelCostRepository {
@@ -108,14 +108,15 @@ export class ModelCostRepository {
         });
       }
       const replaced = previous ?? billedFrom;
+      const rates = carryOverRates(input, replaced);
       return tx.modelCostVersion.create({
         data: {
           provider: input.provider,
           modelKey: input.modelKey,
           version: (previous?.version ?? 0) + 1,
           currency: input.currency,
-          ...carryOverRates(input, replaced),
-          costClass: input.costClass ?? replaced?.costClass ?? CostClass.STANDARD,
+          ...rates,
+          costClass: input.costClass ?? replaced?.costClass ?? firstCostClass(rates),
           confidence: input.confidence,
           source: input.source,
           isAdminOverride: input.isAdminOverride,

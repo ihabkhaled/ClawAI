@@ -8,6 +8,7 @@ import {
   clampDeepSearch,
   deepListQueryFrom,
   deepListRequestParams,
+  deepSourcesListed,
   deepSourcesNotOpened,
   groupDeepSources,
   hasDeepListFilters,
@@ -23,6 +24,7 @@ const source = (over: Partial<DeepResearchJobSourceView>) =>
     sourceType: DeepResearchJobSourceType.NEWS,
     language: 'en',
     read: true,
+    failureCode: null,
     ...over,
   }) as DeepResearchJobSourceView;
 
@@ -66,12 +68,20 @@ describe('deep research list utilities', () => {
     ).toBe(false);
   });
 
-  it('groups sources by type then language and lists the unread ones', () => {
-    const list = [source({}), source({ language: 'ar' }), source({ read: false })];
-    const groups = groupDeepSources(list);
+  it('groups sources by type then language', () => {
+    const groups = groupDeepSources([source({}), source({ language: 'ar' })]);
     expect(groups).toHaveLength(1);
     expect(groups[0]?.languages.map((entry) => entry.language)).toEqual(['en', 'ar']);
-    expect(deepSourcesNotOpened(list)).toHaveLength(1);
+  });
+
+  // Owner 2026-12-30: 326 links nobody tried were shown as pages that "could not be opened".
+  it('lists as not opened only the pages that were tried and failed', () => {
+    const untried = source({ read: false });
+    const failed = source({ read: false, failureCode: 'TIMEOUT' });
+    const list = [source({}), untried, failed];
+
+    expect(deepSourcesNotOpened(list)).toEqual([failed]);
+    expect(deepSourcesListed(list)).toEqual([list[0], untried]);
   });
 });
 

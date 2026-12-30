@@ -188,7 +188,7 @@ describe('publishing a model price keeps the rates the request does not mention'
     expect(result.success).toBe(false);
   });
 
-  it('starts a model with no earlier price with unsent rates empty and STANDARD', async () => {
+  it('starts a model with no earlier price with unsent rates empty and the class of its price', async () => {
     const { publish, createdData } = buildStack([]);
 
     await publish({
@@ -203,8 +203,43 @@ describe('publishing a model price keeps the rates the request does not mention'
       cacheWritePerMillionMicroUsd: null,
       reasoningPerMillionMicroUsd: null,
       imagePerUnitMicroUsd: null,
-      costClass: 'STANDARD',
+      costClass: 'CHEAP',
     });
+  });
+
+  it.each([
+    [
+      'a dear price',
+      { inputPerMillionMicroUsd: 8_000_000, outputPerMillionMicroUsd: 40_000_000 },
+      'ULTRA',
+    ],
+    [
+      'a middle price',
+      { inputPerMillionMicroUsd: 3_000_000, outputPerMillionMicroUsd: 15_000_000 },
+      'PREMIUM',
+    ],
+    ['a free price', { inputPerMillionMicroUsd: 0, outputPerMillionMicroUsd: 0 }, 'FREE'],
+    ['a per-picture price', { imagePerUnitMicroUsd: 40_000 }, 'STANDARD'],
+  ])('derives the class of a first publish from %s', async (_label, rates, expected) => {
+    const { publish, createdData } = buildStack([]);
+
+    await publish({ provider: 'OPENAI', modelKey: 'brand-new', ...rates });
+
+    expect(createdData()).toMatchObject({ costClass: expected });
+  });
+
+  it('keeps the class an administrator picked for a first price', async () => {
+    const { publish, createdData } = buildStack([]);
+
+    await publish({
+      provider: 'OPENAI',
+      modelKey: 'brand-new',
+      inputPerMillionMicroUsd: 1,
+      outputPerMillionMicroUsd: 2,
+      costClass: 'PREMIUM',
+    });
+
+    expect(createdData()).toMatchObject({ costClass: 'PREMIUM' });
   });
 
   // `claude-haiku-4-5-20251001` is billed from the family row. The first row

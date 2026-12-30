@@ -281,6 +281,7 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
       ownershipSource: source.ownershipSource,
       readRoute: source.readRoute,
       read: source.read,
+      openFailed: !source.read && source.failureCode !== null,
     }))
     .sort((a, b) => a.index - b.index);
   return {
@@ -306,8 +307,7 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
         (wire.sources ?? []).filter(
           (source) => source.read && DEEP_RESEARCH_REPLACED_ROUTES.has(source.readRoute),
         ).length,
-      pagesNotOpened:
-        wire.pagesFailed ?? (wire.sources ?? []).filter((source) => !source.read).length,
+      pagesNotOpened: wire.pagesFailed ?? sources.filter((source) => source.openFailed).length,
       languages: wire.languages ?? [],
     },
   };

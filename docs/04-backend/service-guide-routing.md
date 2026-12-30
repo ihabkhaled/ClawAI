@@ -183,6 +183,8 @@ provider price sync follows the same rule for a first dated or prefixed row, and
 when that row is priced per unit. `currency`, `localComputeOwnership` and `notes` still describe the new version only.
 Never add `.default(...)` to a rate in `publishModelCostSchema`: it turns "not mentioned" into "clear it". Rows
 published before this fix are not repaired by it.
+A model's **first** price with no class takes the class of the price ([ADR-339](../13-adr/adr-339-a-first-price-sets-the-access-class.md),
+2026-12-30; before, it was STANDARD). Per-unit prices stay STANDARD. An existing class is never moved by a price.
 
 `ModelCostSeedService` seeds public LIST prices on first boot from
 `router-models/constants/model-cost-seed.constants.ts` — the original 16
