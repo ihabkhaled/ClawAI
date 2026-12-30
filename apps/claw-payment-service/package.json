@@ -1,6 +1,6 @@
 {
   "name": "claw-payment-service",
-  "version": "1.357.0",
+  "version": "1.358.0",
   "private": true,
   "description": "Claw Payment Service - subscriptions, checkout, gateways, invoices and entitlement synchronization",
   "license": "UNLICENSED",
