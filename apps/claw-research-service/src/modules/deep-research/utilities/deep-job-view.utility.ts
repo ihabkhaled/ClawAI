@@ -1,4 +1,5 @@
 import type {
+  DeepResearchAllowanceSnapshot,
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
@@ -15,7 +16,14 @@ import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants'
 import { deepJobBoundsOf } from './deep-job-bounds.utility';
 import { implementsPricePolicy } from './deep-price-policy.utility';
 import type { DeepDiscoveryTunables } from '../types/deep-discovery.types';
-import type { DeepJobPlan, DeepJobSettings, DeepJobView } from '../types/deep-research.types';
+import type {
+  DeepJobCaps,
+  DeepJobPlan,
+  DeepJobSettings,
+  DeepJobShownAllowance,
+  DeepJobShownCaps,
+  DeepJobView,
+} from '../types/deep-research.types';
 
 const MS_PER_SECOND = 1000;
 
@@ -44,6 +52,17 @@ export function queuePositionOf(queuedInOrder: readonly string[], jobId: string)
   return index < 0 ? null : index + 1;
 }
 
+/** The limits as a customer is shown them: what the job may spend stays inside the services. */
+export function shownCapsOf(caps: DeepJobCaps): DeepJobShownCaps {
+  return { maxQueries: caps.maxQueries, maxPages: caps.maxPages, maxMinutes: caps.maxMinutes };
+}
+
+/** auth-service's snapshot as a customer is shown it: without the per-job spending cap, which stays internal. */
+export function shownAllowanceOf(snapshot: DeepResearchAllowanceSnapshot): DeepJobShownAllowance {
+  const { maxCostMicroUsdPerJob: _internalCap, ...shown } = snapshot;
+  return shown;
+}
+
 /**
  * The caps the job REALLY runs under: with the registry numbers at hand, the lower of what was saved on the job and
  * what its size allows now (the very bound the worker enforces); without them, what was saved on the job.
@@ -58,7 +77,6 @@ function capsOf(
       maxQueries: job.maxQueries,
       maxPages: job.maxPages,
       maxMinutes: job.maxMinutes,
-      maxCostMicroUsd: numberOrNull(job.maxCostMicroUsd),
     };
   }
   const bounds = deepJobBoundsOf(job, tunables);
@@ -66,11 +84,10 @@ function capsOf(
     maxQueries: bounds.maxQueries,
     maxPages: bounds.maxPages,
     maxMinutes: bounds.maxMinutes,
-    maxCostMicroUsd: bounds.maxCostMicroUsd,
   };
 }
 
-/** What the owner sees: no lease and no query queue. `queuePosition` is 1 for the next job to run. */
+/** What the owner sees: no lease, no query queue and no spending cap. `queuePosition` is 1 for the next job to run. */
 export function toJobView(
   job: ResearchJob,
   now: Date,

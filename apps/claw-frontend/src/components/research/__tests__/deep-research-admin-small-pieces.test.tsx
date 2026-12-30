@@ -49,7 +49,6 @@ const eligible: DeepResearchEligibility = {
   caps: null,
   monthlyJobs: 3,
   jobsUsedThisMonth: 1,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: false,
   allowance: {
     size: 'STANDARD',

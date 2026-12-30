@@ -136,7 +136,6 @@ export function buildDeepResearchEntry(
     {
       ...allowance,
       budget: budgetTermsOf(allowance.budget),
-      maxCostMicroUsdPerJob: allowance.maxCostMicroUsdPerJob ?? null,
     },
     locale,
   );

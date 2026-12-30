@@ -18,7 +18,6 @@ const spent: DeepResearchJobsAllowance = {
   priceMicroUsd: 1_000_000,
   creditAvailableMicroUsd: 8_000_000,
   exempt: false,
-  maxCostMicroUsdPerJob: 1_000_000,
   budget: {
     minMicroUsd: 1_000_000,
     maxMicroUsd: 20_000_000,

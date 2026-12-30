@@ -1805,7 +1805,7 @@ Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemS
 
 ## Deep research bought budget (ADR-311, 2026-12-18)
 
-The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it. `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it to research-service only. It is in neither the plan catalogue nor the entitlements answer, and the budget terms carry no margin and open on the lowest budget (2026-12-30). `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
 
 ### One refund for a job with several charges (2026-12-30)
 

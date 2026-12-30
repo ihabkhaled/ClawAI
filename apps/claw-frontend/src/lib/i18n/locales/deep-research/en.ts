@@ -19,8 +19,6 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
     who: 'ClawAI pays the search providers and you are not charged money. The searches and page reads of a job count against your plan’s web search and page read allowance, like research in chat. One search can count more than once.',
     limits:
       'This job may run up to {queries} searches, open up to {pages} pages and run up to {minutes} minutes.',
-    estimate: 'Estimated platform cost: at most {amount}.',
-    noPrices: 'No unit prices are set, so no cost estimate is shown.',
     usedThisMonth: 'Jobs this month: {used} of {monthly}.',
   },
   jobs: {

@@ -4,7 +4,6 @@ export const deepResearchPlanZh: DeepResearchPlanTranslation = {
   line: {
     limited: '每月深度研究任务数：{count}',
     limitedWithPrice: '每月深度研究任务数：{count}，超出后每个 {price}',
-    perJobCap: '每个任务的研究费用最高 {amount}',
     unlimited: '不限次数的深度研究',
   },
   admin: {

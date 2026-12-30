@@ -73,7 +73,7 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'Cancelar',
     title: '¿Cancelar este trabajo?',
-    body: 'El trabajo se detiene ahora. Si aún no ha buscado, no se usa nada.',
+    body: 'El trabajo se detiene ahora. Si ya ha hecho búsquedas, cancelar no anula el cobro: un trabajo de pago se cobra y uno incluido se descuenta de tu cupo. No compensamos un trabajo que decidas detener. Si aún no ha buscado, no se consume nada.',
     confirm: 'Cancelar trabajo',
     keep: 'Seguir ejecutando',
     failed: 'No se pudo cancelar el trabajo.',

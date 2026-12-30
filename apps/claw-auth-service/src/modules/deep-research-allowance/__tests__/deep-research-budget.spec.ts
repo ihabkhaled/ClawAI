@@ -200,17 +200,18 @@ describe('the per-job money cap on the allowance answer', () => {
     expect(snapshot.budget).toEqual({
       minMicroUsd: settings.deepResearchBudgetMinMicroUsd.default,
       maxMicroUsd: settings.deepResearchBudgetMaxMicroUsd.default,
-      defaultMicroUsd: PLAN_CAP,
-      marginBps: settings.deepResearchBudgetMarginBps.default,
+      defaultMicroUsd: settings.deepResearchBudgetMinMicroUsd.default,
     });
   });
 
-  it('keeps the default inside the range when the plan cap is outside it', () => {
+  it('gives a customer the range only: no margin, and a default that never follows a plan cap', () => {
     const range = { minMicroUsd: 1_000_000, maxMicroUsd: 20_000_000, marginBps: 1060 };
 
-    expect(toBudgetTerms(range, 50_000).defaultMicroUsd).toBe(1_000_000);
-    expect(toBudgetTerms(range, 90_000_000).defaultMicroUsd).toBe(20_000_000);
-    expect(toBudgetTerms(range, null).defaultMicroUsd).toBe(1_000_000);
+    expect(toBudgetTerms(range)).toEqual({
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 20_000_000,
+      defaultMicroUsd: 1_000_000,
+    });
   });
 });
 
@@ -228,6 +229,9 @@ describe('buying one extra job with a budget: the hold', () => {
     });
     expect(h.wallet.available).toBe(5n * DOLLAR);
     expect([...h.charged.values()]).toEqual([5n * DOLLAR]);
+    // The internal answer keeps the job's spending cap (research-service needs it) and never carries the margin.
+    expect(result.maxCostMicroUsd).toBeGreaterThan(0);
+    expect(JSON.stringify(result)).not.toMatch(/marginBps/iu);
   });
 
   it('freezes the margin on the row, so a setting changed mid-job cannot move what was bought', async () => {

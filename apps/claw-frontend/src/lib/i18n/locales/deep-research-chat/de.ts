@@ -73,7 +73,7 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'Abbrechen',
     title: 'Diesen Auftrag abbrechen?',
-    body: 'Der Auftrag stoppt jetzt. Hat er noch nicht gesucht, wird nichts verbraucht.',
+    body: 'Der Auftrag wird jetzt angehalten. Wurde bereits gesucht, macht der Abbruch die Berechnung nicht rückgängig: Ein bezahlter Auftrag wird berechnet, ein enthaltener wird gezählt. Für einen Auftrag, den Sie selbst abbrechen, gibt es keine Entschädigung. Wurde noch nicht gesucht, wird nichts verbraucht.',
     confirm: 'Auftrag abbrechen',
     keep: 'Weiterlaufen lassen',
     failed: 'Der Auftrag konnte nicht abgebrochen werden.',

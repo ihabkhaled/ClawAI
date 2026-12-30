@@ -22,7 +22,7 @@ part refunded. A job must also **stop at its cap and still write its report**, n
    research-service uses it as the job's `maxCostMicroUsd`. The research bounds row (`research.deepAdmission.*`) is kept as
    the **fallback only**, when auth sends none (an older auth-service, or a plan with no cap).
 3. **Buying a budget.** The user picks $1 to $20 (`auth.deepResearchBudgetMinMicroUsd`, `...MaxMicroUsd`; both admin
-   settings), the picker starts at their plan's cap, and credit limits the top of the range. Admit takes `budgetMicroUsd`:
+   settings), the picker starts at their plan's cap (since 2026-12-30: at the lowest budget, see below), and credit limits the top of the range. Admit takes `budgetMicroUsd`:
    out of range is refused server-side before any claim (`DEEP_RESEARCH_BUDGET_OUT_OF_RANGE`, 400); a budget never takes an
    included slot even when slots remain; the budget is charged from credit at start (reserve and finalize in one call, as
    ADR-307 says: the 15-minute sweeper makes a long hold impossible) and the row stores `budgetMicroUsd` and the margin in
@@ -62,6 +62,20 @@ two settlements that read the charges in another order returned the unused part 
 - A job with one charge keeps the old ledger key, so an older and a newer image cannot both refund it.
 - Rejected: only sorting the ledger read. It hides the race but not a repeat with a smaller spend, and nothing enforces it.
 - Rejected: one ledger row for the whole job. A row belongs to one hold, and the spend lookup reads refunds per hold.
+
+## Amendment (2026-12-30, second release): customers get neither field
+
+- No customer answer carries the margin or anything the job may spend: eligibility (`caps`, `startCaps`, the allowance
+  snapshot, the former `estimatedMaxCostMicroUsd`), a job's `caps`, a refusal or consent question, the plan catalogue and
+  the entitlements answer. No screen shows a per-job cap or a platform cost estimate.
+- The budget terms are the range only: `marginBps` left the shared type, and `defaultMicroUsd` is the lowest budget,
+  because a default that followed the plan's cap would publish the cap.
+- Between services nothing changes: admit still returns `maxCostMicroUsd`, and the internal allowance snapshot still
+  returns `maxCostMicroUsdPerJob`; research-service bounds the job with them and removes them from what it answers.
+- The cancel box says, in 13 languages, that a job that has already searched is still charged or counted and that a
+  cancel is not compensated. The settlement rule is unchanged.
+- **Rollout.** Deploy only where the readers of the first release already run. A browser tab opened before the deploy
+  may show a broken cost estimate on the start form until it is reloaded.
 
 ## Consequences
 

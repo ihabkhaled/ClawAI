@@ -106,13 +106,6 @@ export function DeepResearchStartCard({
                   minutes: (startCaps ?? caps).maxMinutes,
                 })}
               </p>
-              <p className="text-muted-foreground text-xs">
-                {eligibility.pricesSet
-                  ? t('deepResearch.cost.estimate', {
-                      amount: formatEstimatedUsd(eligibility.estimatedMaxCostMicroUsd, locale),
-                    })
-                  : t('deepResearch.cost.noPrices')}
-              </p>
               {allowance === null ? null : (
                 <DeepResearchAllowanceLine t={t} allowance={allowance} locale={locale} />
               )}

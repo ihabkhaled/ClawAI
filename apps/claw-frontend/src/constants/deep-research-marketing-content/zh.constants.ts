@@ -87,7 +87,6 @@ export const ZH_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: '你的套餐与深度研究',
   plansIntro: '每个套餐每月包含多少个任务，实时读取自我们的套餐。',
   plansJobs: '每月 {count} 次',
-  plansPerJobCap: '每个任务的研究费用最高 {amount}',
   plansUnlimited: '每月不限次数',
   plansNone: '不包含',
   plansOverage:

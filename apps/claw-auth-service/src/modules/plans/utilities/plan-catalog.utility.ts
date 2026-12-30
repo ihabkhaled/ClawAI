@@ -44,6 +44,7 @@ export function toFeatureRuleView(rule: PlanFeatureRule): PlanFeatureRuleView {
  *
  * The Deep research fields and the overage price (the plan's own, else the global one) are published only when `deepResearchPublic` is true (the
  * `deep_research.public` setting): until the feature launches no plan card may mention it.
+ * The plan's per-job spending cap is never published: it is our own cost limit, not a customer promise.
  */
 export function toCatalogEntry(
   plan: Plan,
@@ -56,7 +57,7 @@ export function toCatalogEntry(
     deepResearchJobsPerMonth,
     deepResearchJobSize,
     deepResearchOveragePriceMicroUsd: planPriceMicroUsd,
-    deepResearchMaxCostMicroUsdPerJob,
+    deepResearchMaxCostMicroUsdPerJob: _internalCap,
     ...featureFields
   } = toPlanFeatureFields(plan);
   return {
@@ -91,7 +92,6 @@ export function toCatalogEntry(
       ? {
           deepResearchJobsPerMonth,
           deepResearchJobSize,
-          deepResearchMaxCostMicroUsdPerJob,
           // The price this plan pays: its own when set, else the one global price.
           deepResearchOveragePriceMicroUsd: planPriceMicroUsd ?? deepResearchOveragePriceMicroUsd,
         }

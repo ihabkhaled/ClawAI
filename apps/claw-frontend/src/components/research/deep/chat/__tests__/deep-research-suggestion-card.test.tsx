@@ -33,7 +33,6 @@ const eligibility = (over: Partial<NonNullable<DeepResearchEligibility['allowanc
     caps: null,
     monthlyJobs: 5,
     jobsUsedThisMonth: 0,
-    estimatedMaxCostMicroUsd: 0,
     pricesSet: true,
     allowance: {
       size: 'STANDARD',

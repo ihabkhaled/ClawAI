@@ -107,9 +107,9 @@ describe('DeepResearchOverviewPage, launched', () => {
   it('draws the live allowance and the price above it from the catalogue, never from the copy', async () => {
     state.facts = {
       plans: [
-        { slug: 'free', name: 'Free', jobsPerMonth: 7, maxCostMicroUsdPerJob: 1_500_000 },
-        { slug: 'pro', name: 'Pro', jobsPerMonth: null, maxCostMicroUsdPerJob: null },
-        { slug: 'off', name: 'Off', jobsPerMonth: 0, maxCostMicroUsdPerJob: null },
+        { slug: 'free', name: 'Free', jobsPerMonth: 7 },
+        { slug: 'pro', name: 'Pro', jobsPerMonth: null },
+        { slug: 'off', name: 'Off', jobsPerMonth: 0 },
       ],
       overagePriceMicroUsd: 2_000_000,
     };
@@ -117,8 +117,8 @@ describe('DeepResearchOverviewPage, launched', () => {
 
     const cards = screen.getByTestId('deep-research-plan-limits');
     expect(cards).toHaveTextContent('7 a month');
-    expect(screen.getAllByTestId('deep-research-plan-cap')).toHaveLength(1);
-    expect(cards).toHaveTextContent('Up to $1.50 of research per job');
+    expect(screen.queryByTestId('deep-research-plan-cap')).toBeNull();
+    expect(cards).not.toHaveTextContent('of research per job');
     expect(cards).toHaveTextContent(english.plansUnlimited);
     expect(cards).toHaveTextContent(english.plansNone);
     expect(

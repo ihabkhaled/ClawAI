@@ -1820,7 +1820,7 @@ The catalogue admin screen imports pasted text or a file (dry-run preview, per-l
 
 ## Update 2026-12-18 - money cap from the plan and the bought budget (ADR-311)
 
-A job's cost cap is the one auth returns with the admission (the plan's per-job cap, or the budget minus the platform fee); the bounds row is the fallback. CONSUME reports the job's spend to auth. A job stopped by its cost cap still writes its report and ends COMPLETED. research-service reads auth's `budget` terms with or without `marginBps` (nothing here uses it); the job's cap is the separate `maxCostMicroUsd` of the admission. New refusal `BUDGET_OUT_OF_RANGE` (400). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+A job's cost cap is the one auth returns with the admission (the plan's per-job cap, or the budget minus the platform fee); the bounds row is the fallback. CONSUME reports the job's spend to auth. A job stopped by its cost cap still writes its report and ends COMPLETED. research-service drops any `marginBps` an older auth-service sends in the `budget` terms; the job's cap is the separate `maxCostMicroUsd` of the admission. Since 2026-12-30 no answer to a user carries the cap: `shownCapsOf` and `shownAllowanceOf` (`deep-job-view.utility.ts`) remove it from job and eligibility answers, and eligibility no longer sends a cost estimate (`deep-customer-answers.spec.ts`). New refusal `BUDGET_OUT_OF_RANGE` (400). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
 
 ## Update 2026-12-18 - a start with no numbers is never the plan maximum, and the time limit covers the whole job (slice `dr-chat-start-bounds`)
 

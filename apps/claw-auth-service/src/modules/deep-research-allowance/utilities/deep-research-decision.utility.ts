@@ -158,17 +158,15 @@ export function budgetKeep(budget: bigint, spent: bigint, marginBps: number): bi
   return grown < budget ? grown : budget;
 }
 
-/** The picker's range: the registry's, opening on the plan's own per-job cap kept inside it. */
-export function toBudgetTerms(
-  settings: DeepResearchBudgetSettings,
-  planCapMicroUsd: number | null,
-): DeepResearchBudgetTerms {
-  const wanted = planCapMicroUsd ?? settings.minMicroUsd;
+/**
+ * The picker's range: the registry's, opening on its low end. These terms reach customers, so they carry neither
+ * the margin nor anything derived from a plan's per-job cap.
+ */
+export function toBudgetTerms(settings: DeepResearchBudgetSettings): DeepResearchBudgetTerms {
   return {
     minMicroUsd: settings.minMicroUsd,
     maxMicroUsd: settings.maxMicroUsd,
-    defaultMicroUsd: Math.min(Math.max(wanted, settings.minMicroUsd), settings.maxMicroUsd),
-    marginBps: settings.marginBps,
+    defaultMicroUsd: settings.minMicroUsd,
   };
 }
 

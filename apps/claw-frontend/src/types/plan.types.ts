@@ -314,8 +314,6 @@ export type EntitlementPlanLimits = {
   maxThreadGenerationsLifetime?: number | null;
   /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
   deepResearchJobsPerMonth?: number | null;
-  /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
-  deepResearchMaxCostMicroUsdPerJob?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
   deepResearchOveragePriceMicroUsd?: number | null;

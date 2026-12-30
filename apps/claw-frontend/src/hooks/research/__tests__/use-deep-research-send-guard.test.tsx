@@ -39,7 +39,6 @@ const eligibility = (remaining: number): DeepResearchEligibility => ({
   caps: null,
   monthlyJobs: 5,
   jobsUsedThisMonth: 5 - remaining,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: true,
   allowance: {
     size: 'STANDARD',

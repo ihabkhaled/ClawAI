@@ -108,7 +108,6 @@ export const RU_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansIntro:
     'Сколько запусков в месяц включает каждый тариф; данные берутся из наших тарифов в реальном времени.',
   plansJobs: '{count} в месяц',
-  plansPerJobCap: 'До {amount} исследования на задачу',
   plansUnlimited: 'Без месячного лимита',
   plansNone: 'Не включено',
   plansOverage:

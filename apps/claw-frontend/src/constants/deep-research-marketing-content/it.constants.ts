@@ -107,7 +107,6 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansIntro:
     'Quanti lavori di ricerca include ogni piano al mese, letti in diretta dai nostri piani.',
   plansJobs: '{count} al mese',
-  plansPerJobCap: 'Fino a {amount} di ricerca per lavoro',
   plansUnlimited: 'Nessun limite mensile',
   plansNone: 'Non inclusa',
   plansOverage:

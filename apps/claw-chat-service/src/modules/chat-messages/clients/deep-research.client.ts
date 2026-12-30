@@ -87,15 +87,15 @@ const startedSchema = z
   })
   .passthrough();
 
-/** The range of a bought budget as research-service passes it on (ADR-311); anything else is dropped. */
-const budgetTermsSchema = z
-  .object({
-    minMicroUsd: z.number().int().min(0),
-    maxMicroUsd: z.number().int().min(0),
-    defaultMicroUsd: z.number().int().min(0),
-    marginBps: z.number().int().min(0).optional(),
-  })
-  .strict();
+/**
+ * The range of a bought budget as research-service passes it on (ADR-311). Only these three reach the browser:
+ * anything else, such as the margin an older release still sends, is removed.
+ */
+const budgetTermsSchema = z.object({
+  minMicroUsd: z.number().int().min(0),
+  maxMicroUsd: z.number().int().min(0),
+  defaultMicroUsd: z.number().int().min(0),
+});
 
 const errorSchema = z
   .object({

@@ -4,7 +4,6 @@ export const deepResearchPlanHi: DeepResearchPlanTranslation = {
   line: {
     limited: 'हर महीने गहन शोध कार्य: {count}',
     limitedWithPrice: 'हर महीने गहन शोध कार्य: {count}, फिर हर एक का {price}',
-    perJobCap: 'प्रति कार्य {amount} तक का शोध',
     unlimited: 'असीमित गहन शोध',
   },
   admin: {

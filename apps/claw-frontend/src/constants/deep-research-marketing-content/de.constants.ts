@@ -108,7 +108,6 @@ export const DE_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansIntro:
     'Wie viele Aufträge jeder Tarif pro Monat enthält, live aus unseren Tarifen abgerufen.',
   plansJobs: '{count} pro Monat',
-  plansPerJobCap: 'Recherche für bis zu {amount} pro Auftrag',
   plansUnlimited: 'Kein Monatslimit',
   plansNone: 'Nicht enthalten',
   plansOverage:

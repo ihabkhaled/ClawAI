@@ -31,7 +31,6 @@ export function allowanceOf(
     creditAvailableMicroUsd: numberOr(raw['creditAvailableMicroUsd'], 0),
     exempt: raw['exempt'] === true,
     budget: budgetTermsOf(raw['budget']),
-    maxCostMicroUsdPerJob: numberOrNull(raw['maxCostMicroUsdPerJob']),
   };
 }
 

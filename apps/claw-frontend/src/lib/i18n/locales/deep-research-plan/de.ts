@@ -4,7 +4,6 @@ export const deepResearchPlanDe: DeepResearchPlanTranslation = {
   line: {
     limited: 'Tiefenrecherche-Aufträge pro Monat: {count}',
     limitedWithPrice: 'Tiefenrecherche-Aufträge pro Monat: {count}, danach je {price}',
-    perJobCap: 'Recherche für bis zu {amount} pro Auftrag',
     unlimited: 'Unbegrenzte Tiefenrecherche',
   },
   admin: {

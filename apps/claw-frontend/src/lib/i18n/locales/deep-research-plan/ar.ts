@@ -4,7 +4,6 @@ export const deepResearchPlanAr: DeepResearchPlanTranslation = {
   line: {
     limited: 'مهام البحث المعمّق في الشهر: {count}',
     limitedWithPrice: 'مهام البحث المعمّق في الشهر: {count}، ثم {price} لكل مهمة',
-    perJobCap: 'حتى {amount} من البحث لكل مهمة',
     unlimited: 'بحث معمّق غير محدود',
   },
   admin: {

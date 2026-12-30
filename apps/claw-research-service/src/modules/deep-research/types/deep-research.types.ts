@@ -46,6 +46,12 @@ export type DeepJobCaps = {
   maxCostMicroUsd: number | null;
 };
 
+/** The limits a customer is shown: never what the job may spend, which is internal. */
+export type DeepJobShownCaps = Omit<DeepJobCaps, 'maxCostMicroUsd'>;
+
+/** The allowance a customer is shown: auth-service's per-job cap is removed. */
+export type DeepJobShownAllowance = Omit<DeepResearchAllowanceSnapshot, 'maxCostMicroUsdPerJob'>;
+
 /**
  * `monthlyJobs` is retired: auth-service counts the month now (ADR-307). The column stays so no row is
  * rewritten, and the admin screen keeps showing it, but nothing reads it for a decision.
@@ -416,7 +422,7 @@ export type DeepJobView = {
   threadId: string | null;
   runId: string;
   cancelRequested: boolean;
-  caps: DeepJobCaps;
+  caps: DeepJobShownCaps;
   queriesUsed: number;
   pagesUsed: number;
   /** Pages tried (robots and policy refusals were never tried, so they are not counted here). */
@@ -517,17 +523,16 @@ export type DeepJobReport =
 export type DeepJobEligibility = {
   available: boolean;
   reason: DeepJobRefusal | null;
-  caps: DeepJobCaps | null;
+  caps: DeepJobShownCaps | null;
   /** What a start with no choices runs under (the page left as is, and chat): the registry defaults, lowered by the same bounds. */
-  startCaps: DeepJobCaps | null;
+  startCaps: DeepJobShownCaps | null;
   /** Null for an administrator: no monthly count. */
   monthlyJobs: number | null;
   jobsUsedThisMonth: number;
-  estimatedMaxCostMicroUsd: number;
-  /** False when no unit price is set, so every estimate is 0. */
+  /** False when no unit price is set, so every internal estimate is 0. */
   pricesSet: boolean;
   /** What auth-service says the user has left; null when it could not be asked. */
-  allowance: DeepResearchAllowanceSnapshot | null;
+  allowance: DeepJobShownAllowance | null;
   /** Jobs waiting for a slot, platform-wide. */
   queueLength: number;
   /** Jobs running now, platform-wide. */

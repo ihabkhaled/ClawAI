@@ -347,4 +347,4 @@ service on `@claw/shared-settings`: `modules/tunable-settings/` owns the `paymen
 
 ## Plan catalogue: Deep research money cap (ADR-311, 2026-12-18)
 
-The catalogue proxy passes `deepResearchMaxCostMicroUsdPerJob` (optional integer or null) through its schema unchanged; auth-service publishes it only with the other Deep research fields.
+The catalogue proxy has no per-job spending cap field (2026-12-30): its schema strips one an older auth-service still sends, so it never reaches a browser.

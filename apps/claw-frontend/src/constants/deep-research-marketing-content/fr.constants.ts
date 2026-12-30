@@ -107,7 +107,6 @@ export const FR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansIntro:
     'Combien de tâches chaque forfait inclut par mois, affiché en direct à partir de nos forfaits.',
   plansJobs: '{count} par mois',
-  plansPerJobCap: "Jusqu'à {amount} de recherche par tâche",
   plansUnlimited: 'Pas de limite mensuelle',
   plansNone: 'Non incluse',
   plansOverage:

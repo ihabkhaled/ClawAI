@@ -2988,7 +2988,7 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
 
 ## Deep research budget on the send routes (ADR-311, 2026-12-18)
 
-`budgetMicroUsd` is a send-only field on every surface that takes Deep research (`DEEP_RESEARCH_SURFACE_SPEC`, rule 59); it is forwarded to research-service untouched and the server checks it. A CONSENT answer carries the budget terms (`budget`) so the browser can draw the picker; bad terms parse to absent (`.catch(undefined)`), never to a failed send. `marginBps` inside the terms is optional (2026-12-30): a range without it is kept and forwarded as it came.
+`budgetMicroUsd` is a send-only field on every surface that takes Deep research (`DEEP_RESEARCH_SURFACE_SPEC`, rule 59); it is forwarded to research-service untouched and the server checks it. A CONSENT answer carries the budget terms (`budget`) so the browser can draw the picker; bad terms parse to absent (`.catch(undefined)`), never to a failed send. The terms are the range only (2026-12-30): a `marginBps` an older release sends is removed before anything reaches the browser.
 
 ## The archive step (ADR-312, 2026-12-22)
 

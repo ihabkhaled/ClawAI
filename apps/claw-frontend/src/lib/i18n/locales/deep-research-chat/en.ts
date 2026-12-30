@@ -70,7 +70,7 @@ export const deepResearchChatEn: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'Cancel',
     title: 'Cancel this job?',
-    body: 'The job stops now. If it has not searched yet, nothing is used.',
+    body: 'The job stops now. If it has already searched, cancelling does not undo the charge: a paid job is charged and an included job is counted. We do not compensate for a job you choose to stop. If it has not searched yet, nothing is used.',
     confirm: 'Cancel job',
     keep: 'Keep running',
     failed: 'Could not cancel the job.',

@@ -13,8 +13,7 @@ const budgetTermsSchema = z.object({
   minMicroUsd: count,
   maxMicroUsd: count,
   defaultMicroUsd: count,
-  // Read when sent, never required: nothing here uses it, and a missing value must not fail the answer.
-  marginBps: count.optional(),
+  // Unknown keys are removed: an older auth-service still sends its margin, which must never travel on.
 });
 
 /** auth-service `POST /internal/deep-research/admit`. Anything else is an unreadable answer. */

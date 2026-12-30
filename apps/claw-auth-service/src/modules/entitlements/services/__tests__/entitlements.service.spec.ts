@@ -252,7 +252,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       expect(result.plan?.limits.deepResearchJobSize).toBe(size);
     });
 
-    it.each([2_000_000, null])('publishes the per-job money cap %s (ADR-311)', async (cap) => {
+    it.each([2_000_000, null])('never publishes the per-job spending cap %s', async (cap) => {
       plansRepoMock.findEffectiveForUser.mockResolvedValue({
         ...freePlanWithNoModelAccess,
         deepResearchJobsPerMonth: 5,
@@ -262,7 +262,8 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
 
       const result = await service.getForUser('u1');
 
-      expect(result.plan?.limits.deepResearchMaxCostMicroUsdPerJob).toBe(cap);
+      expect(result.plan?.limits.deepResearchJobsPerMonth).toBe(5);
+      expect(JSON.stringify(result)).not.toMatch(/maxCostMicroUsdPerJob/iu);
     });
   });
 
@@ -685,7 +686,6 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         maxThreadGenerationsLifetime: null,
         deepResearchJobsPerMonth: null,
         deepResearchJobSize: 'LARGE',
-        deepResearchMaxCostMicroUsdPerJob: null,
       },
       featureGates: {
         allowCompareMode: true,

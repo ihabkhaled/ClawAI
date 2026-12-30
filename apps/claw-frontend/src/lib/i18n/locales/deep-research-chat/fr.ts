@@ -71,7 +71,7 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'Annuler',
     title: 'Annuler cette tâche ?',
-    body: 'La tâche s’arrête maintenant. Si elle n’a pas encore cherché, rien n’est consommé.',
+    body: 'La tâche s’arrête maintenant. Si des recherches ont déjà été lancées, l’annulation n’efface pas le débit : une tâche payante est facturée et une tâche incluse est décomptée. Nous ne compensons pas une tâche que vous choisissez d’arrêter. Si aucune recherche n’a encore été lancée, rien n’est consommé.',
     confirm: 'Annuler la tâche',
     keep: 'Continuer',
     failed: 'Impossible d’annuler la tâche.',

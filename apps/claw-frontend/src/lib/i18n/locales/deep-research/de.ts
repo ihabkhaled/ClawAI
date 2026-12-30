@@ -19,8 +19,6 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     who: 'ClawAI bezahlt die Suchanbieter, dir wird kein Geld berechnet. Suchen und Seitenabrufe eines Auftrags zählen wie bei der Recherche im Chat auf das Kontingent deines Tarifs für Websuchen und Seitenabrufe. Eine Suche kann mehrfach zählen.',
     limits:
       'Dieser Auftrag darf bis zu {queries} Suchen ausführen, bis zu {pages} Seiten öffnen und bis zu {minutes} Minuten laufen.',
-    estimate: 'Geschätzte Plattformkosten: höchstens {amount}.',
-    noPrices: 'Es sind keine Stückpreise hinterlegt, daher gibt es keine Kostenschätzung.',
     usedThisMonth: 'Aufträge diesen Monat: {used} von {monthly}.',
   },
   jobs: {

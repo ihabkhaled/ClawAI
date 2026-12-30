@@ -26,7 +26,6 @@ const eligible = (over: Partial<DeepResearchEligibility> = {}): DeepResearchElig
   caps: null,
   monthlyJobs: 5,
   jobsUsedThisMonth: 2,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: true,
   allowance: {
     size: 'STANDARD',

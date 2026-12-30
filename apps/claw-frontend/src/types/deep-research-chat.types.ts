@@ -54,8 +54,6 @@ export type DeepResearchAllowance = {
   /** Administrators are never counted or charged. */
   exempt: boolean;
   blockedBy: DeepResearchBlockReason | null;
-  /** What one included job may spend (micro-USD), from the plan. */
-  maxCostMicroUsdPerJob?: number | null;
   /** The budget picker's terms; absent from an older server, which keeps the flat price. */
   budget?: DeepResearchBudgetTerms | null;
 };

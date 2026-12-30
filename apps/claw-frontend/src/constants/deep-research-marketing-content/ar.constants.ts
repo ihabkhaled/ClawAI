@@ -97,7 +97,6 @@ export const AR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'خطتك والبحث المعمّق',
   plansIntro: 'كم مهمة تتضمنها كل خطة شهريًا، تُقرأ مباشرة من خططنا.',
   plansJobs: '{count} شهريًا',
-  plansPerJobCap: 'حتى {amount} من البحث لكل مهمة',
   plansUnlimited: 'بلا حد شهري',
   plansNone: 'غير متضمّن',
   plansOverage:

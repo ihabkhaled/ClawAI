@@ -23,8 +23,6 @@ export type DeepResearchCaps = {
   maxQueries: number;
   maxPages: number;
   maxMinutes: number;
-  /** Not shown to a user anywhere; a job or eligibility answer may leave it out. */
-  maxCostMicroUsd?: number | null;
 };
 
 /**
@@ -105,7 +103,6 @@ export type DeepResearchEligibility = {
   startCaps?: DeepResearchCaps | null;
   monthlyJobs: number | null;
   jobsUsedThisMonth: number;
-  estimatedMaxCostMicroUsd: number;
   pricesSet: boolean;
   /** Added with Deep research in chat (ADR-307). Absent from an older server. */
   /** Null when auth-service could not be asked. */

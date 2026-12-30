@@ -168,16 +168,15 @@ describe('DeepResearchClient against a small research-service', () => {
       minMicroUsd: 1_000_000,
       maxMicroUsd: 20_000_000,
       defaultMicroUsd: 2_000_000,
-      marginBps: 1060,
     };
     respond = () => ({
       status: 409,
       body: {
         code: 'DEEP_RESEARCH_CONSENT_REQUIRED',
-        details: { priceMicroUsd: 1_000_000, budget },
+        details: { priceMicroUsd: 1_000_000, budget: { ...budget, marginBps: 1060 } },
       },
     });
-    await expect(client.startJob(startBody, 3000)).resolves.toEqual({
+    await expect(client.startJob(startBody, 3000)).resolves.toStrictEqual({
       kind: DeepResearchStartKind.CONSENT,
       priceMicroUsd: 1_000_000,
       budget,

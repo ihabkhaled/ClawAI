@@ -4,7 +4,6 @@ export const deepResearchPlanJa: DeepResearchPlanTranslation = {
   line: {
     limited: '月間のディープリサーチジョブ数: {count}',
     limitedWithPrice: '月間のディープリサーチジョブ数: {count}、超過分は1ジョブあたり{price}',
-    perJobCap: 'ジョブごとの調査費用は最大 {amount}',
     unlimited: 'ディープリサーチ無制限',
   },
   admin: {

@@ -121,7 +121,7 @@ describe('a job of a rule this image does not run', () => {
       null,
       readDeepDiscoveryTunables(),
     );
-    expect(view.caps).toEqual({ ...caps, maxCostMicroUsd: 1_234_567 });
+    expect(view.caps).toStrictEqual({ maxQueries: 7, maxPages: 3, maxMinutes: 2 });
   });
 });
 

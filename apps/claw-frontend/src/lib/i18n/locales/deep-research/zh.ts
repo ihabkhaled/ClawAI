@@ -17,8 +17,6 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
   cost: {
     who: '搜索服务费用由 ClawAI 支付，不会向你收费。任务中的搜索和网页读取与聊天中的研究一样，计入你套餐的网页搜索和网页读取额度。一次搜索可能计数不止一次。',
     limits: '此任务最多搜索 {queries} 次、打开 {pages} 个网页，最长运行 {minutes} 分钟。',
-    estimate: '平台预估成本：最多 {amount}。',
-    noPrices: '尚未设置单价，因此不显示成本预估。',
     usedThisMonth: '本月任务：{used}/{monthly}。',
   },
   jobs: {

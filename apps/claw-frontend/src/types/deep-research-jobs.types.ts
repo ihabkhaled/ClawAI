@@ -213,8 +213,6 @@ export type DeepResearchJobsAllowance = {
   exempt: boolean;
   /** The budget picker's terms; null from an older server, which keeps the flat price. */
   budget: DeepResearchBudgetTerms | null;
-  /** What one included job may spend (micro-USD), from the plan. */
-  maxCostMicroUsdPerJob: number | null;
 };
 
 export type UseDeepResearchModelChoiceReturn = {

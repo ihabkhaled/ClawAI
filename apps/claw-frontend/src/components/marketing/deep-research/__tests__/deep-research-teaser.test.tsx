@@ -47,8 +47,8 @@ beforeEach(() => {
   state.launched = true;
   state.facts = {
     plans: [
-      { slug: 'free', name: 'Free', jobsPerMonth: 5, maxCostMicroUsdPerJob: null },
-      { slug: 'pro', name: 'Pro', jobsPerMonth: null, maxCostMicroUsdPerJob: null },
+      { slug: 'free', name: 'Free', jobsPerMonth: 5 },
+      { slug: 'pro', name: 'Pro', jobsPerMonth: null },
     ],
     overagePriceMicroUsd: 1_000_000,
   };

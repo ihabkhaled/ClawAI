@@ -158,10 +158,11 @@ if (wanted('a3')) {
   const probe = await rig.api('GET', '/research/deep/eligibility', {
     token: rig.userToken('free-spend-probe'),
   });
-  const reserve = probe.json?.estimatedMaxCostMicroUsd ?? 0;
-  // What one of these small jobs holds: its page cap at the page price set above (the eligibility figure is for the default caps).
+  // The answer carries no cost figure; it says only whether a unit price is set.
+  const pricesSet = probe.json?.pricesSet === true;
+  // What one of these small jobs holds: its page cap at the page price set above (worked out here: no answer carries it).
   const jobReserve = SMALL_JOB.maxPages * 20_000;
-  if (reserve > 0) {
+  if (pricesSet) {
     await rig.setSettings({
       platformJobsPerDay: 500,
       platformMonthlyBudgetMicroUsd: jobReserve * 3 + 1,
@@ -186,8 +187,8 @@ if (wanted('a3')) {
     });
   } else
     record(LANE, 'a3 the platform spend cap holds', false, {
-      note: 'estimated job cost stays 0 after pricing',
-      reserve,
+      note: 'no unit price is seen after pricing',
+      pricesSet,
       pricedStatus: priced.status,
     });
   await writer.close();

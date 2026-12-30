@@ -114,10 +114,10 @@ The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PA
 
 ## Buying one Deep research with a budget (ADR-311, 2026-12-18)
 
-1. **The picker.** When the monthly count is used, the chat box and the page dialog show a budget picker instead of the flat price: range and start value from the server's budget terms (the plan's per-job cap is the start), the top cut at the person's credit. The text says a service fee applies to what is spent and shows no percentage. "Hold $X and start" sends the amount as the budget and as the price agreed to.
+1. **The picker.** When the monthly count is used, the chat box and the page dialog show a budget picker instead of the flat price: range and start value from the server's budget terms (it opens on the lowest budget; the plan's per-job spending cap is never sent to a browser), the top cut at the person's credit. The text says a service fee applies to what is spent and shows no percentage. "Hold $X and start" sends the amount as the budget and as the price agreed to.
 2. **Buy Deep research card** on /billing and /plan, next to the credit card: pick a budget, then "Choose a topic and start" opens `/deep-research?budget=<micro-USD>`; the dialog there starts at that value, and a start from that page opens the box (and sends the budget) even when included jobs are left, because a budget never takes an included slot (found by the live budget QA 2026-12-18: before, the pick was dropped and an included job ran). Hidden for administrators, an older server and when Deep research is off.
 3. **No credit** (below the smallest budget): the existing "no credit or monthly limit" refusal with the top-up link, in chat and on the page.
-4. **Plan cards and the marketing page** say "up to $X of research per job" from the catalogue; the admin plan form has the field beside jobs per month.
+4. **No spending cap on any customer screen** (2026-12-30): plan cards, the marketing page and the start form show no per-job money cap and no platform cost estimate. Only the admin plan form keeps the field.
 5. A job that reaches its cap still delivers its report from what it found; the unused budget returns to credit when the job ends.
 
 ## Text review in 12 languages (2026-12-18)

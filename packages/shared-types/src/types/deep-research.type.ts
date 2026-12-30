@@ -28,13 +28,11 @@ export type DeepResearchPlanLimits = {
 export type DeepResearchBudgetTerms = {
   minMicroUsd: number;
   maxMicroUsd: number;
-  /** The plan's own per-job cap, kept inside the range: the amount the picker opens on. */
-  defaultMicroUsd: number;
   /**
-   * The platform margin on a bought budget, in basis points. Readers must accept an answer without it: no
-   * screen shows it, and the job's spending cap arrives separately as `maxCostMicroUsd`.
+   * The amount the picker opens on: the low end of the range. It reaches customers, so it never follows a
+   * plan's internal per-job cap, and no fee or margin travels beside it.
    */
-  marginBps?: number;
+  defaultMicroUsd: number;
 };
 
 /** What a user has left this month. `limit` and `remaining` are null when there is no cap. */
@@ -50,9 +48,12 @@ export type DeepResearchAllowanceSnapshot = {
   exempt: boolean;
   /** Why a job could not start now, when it could not. */
   blockedBy: DeepResearchAdmissionReason | null;
-  /** What one included job may spend, micro-USD; null = no cap set. Shown on the plan cards. */
+  /**
+   * What one included job may spend, micro-USD; null = no cap set. Internal: research-service bounds the job
+   * with it and removes it from every answer to a customer.
+   */
   maxCostMicroUsdPerJob?: number | null;
-  /** The range and margin of a bought budget. Absent from an older auth-service. */
+  /** The range of a bought budget. Absent from an older auth-service. */
   budget?: DeepResearchBudgetTerms;
 };
 

@@ -90,7 +90,6 @@ export const TH_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'แพ็กเกจของคุณกับการค้นคว้าเชิงลึก',
   plansIntro: 'แต่ละแพ็กเกจรวมกี่งานต่อเดือน อ่านสดจากแพ็กเกจของเรา',
   plansJobs: '{count} งานต่อเดือน',
-  plansPerJobCap: 'ค้นคว้าได้สูงสุด {amount} ต่องาน',
   plansUnlimited: 'ไม่จำกัดต่อเดือน',
   plansNone: 'ไม่รวม',
   plansOverage: 'หลังจากงานที่รวมไว้ คุณซื้องานเพิ่มได้ด้วยงบที่คุณเลือก ราคาที่แสดงคือ {price} และส่วนที่ไม่ได้ใช้จะคืนให้',

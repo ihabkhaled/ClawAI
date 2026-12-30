@@ -58,7 +58,7 @@ import { DeepResearchAvailability } from '../enums/deep-research-availability.en
 import { availabilityOf } from '../utilities/deep-research-availability.utility';
 import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
 import { isPendingStage } from '../utilities/deep-job-queries.utility';
-import { toJobView } from '../utilities/deep-job-view.utility';
+import { shownAllowanceOf, shownCapsOf, toJobView } from '../utilities/deep-job-view.utility';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
 import { DeepResearchFactsService } from './deep-research-facts.service';
 import { DeepResearchSettingsService } from './deep-research-settings.service';
@@ -173,12 +173,13 @@ export class DeepResearchAdmissionService {
     return {
       available: reason === null,
       reason,
-      ...(access === null ? { caps, startCaps } : { caps: null, startCaps: null }),
+      ...(access === null
+        ? { caps: shownCapsOf(caps), startCaps: shownCapsOf(startCaps) }
+        : { caps: null, startCaps: null }),
       monthlyJobs: snapshot?.limit ?? null,
       jobsUsedThisMonth: snapshot?.used ?? 0,
-      estimatedMaxCostMicroUsd: access === null ? reserve : 0,
       pricesSet: hasAnyPrice(context.prices),
-      allowance: snapshot,
+      allowance: snapshot === null ? null : shownAllowanceOf(snapshot),
       queueLength: queued.length,
       running,
       availability: this.availabilityShown(context),

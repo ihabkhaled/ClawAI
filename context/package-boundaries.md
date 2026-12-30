@@ -135,3 +135,8 @@ granted (the enforced entitlements read chat uses); a service decides what an un
 `findTrialRefusal(entitlements, userId, { creditPays: true })` passes an ended trial with bought credit; only for calls held at the reserve.
 `@claw/shared-constants` `RESEARCH_UNPRICED_MODEL` is the ledger model name of a search vendor with no stored
 price; research-service sends it and auth-service refuses it past the monthly money limit.
+
+## Deep research answers carry no fee field (2026-12-30)
+
+`@claw/shared-types` budget terms are the range only: no `marginBps`, and no type for a customer answer carries the
+per-job cost cap (ADR-311).

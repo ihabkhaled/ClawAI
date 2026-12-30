@@ -88,10 +88,9 @@ vi.mock('@/lib/i18n', () => ({
 const eligible: DeepResearchEligibility = {
   available: true,
   reason: null,
-  caps: { maxQueries: 120, maxPages: 40, maxMinutes: 30, maxCostMicroUsd: null },
+  caps: { maxQueries: 120, maxPages: 40, maxMinutes: 30 },
   monthlyJobs: 3,
   jobsUsedThisMonth: 1,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: false,
 };
 
@@ -104,7 +103,7 @@ const job: DeepResearchJob = {
   threadId: null,
   runId: 'run-1',
   cancelRequested: false,
-  caps: eligible.caps ?? { maxQueries: 1, maxPages: 1, maxMinutes: 1, maxCostMicroUsd: null },
+  caps: eligible.caps ?? { maxQueries: 1, maxPages: 1, maxMinutes: 1 },
   queriesUsed: 12,
   pagesUsed: 6,
   pagesRead: 4,
@@ -151,7 +150,7 @@ describe('deep research page', () => {
     repository.start.mockResolvedValue(job);
     render(wrap(<DeepResearchPage />));
     expect(await screen.findByText(deepResearchEn.cost.who)).toBeTruthy();
-    expect(screen.getByText(deepResearchEn.cost.noPrices)).toBeTruthy();
+    expect(screen.queryByText(/platform cost/iu)).toBeNull();
     const submit = screen.getByTestId('deep-start-submit') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
@@ -166,7 +165,7 @@ describe('deep research page', () => {
     );
   });
 
-  it('draws the form and the list from an answer whose caps carry no cost cap', async () => {
+  it('draws the form and the list from the caps a customer is sent', async () => {
     const caps = { maxQueries: 120, maxPages: 40, maxMinutes: 30 };
     repository.eligibility.mockResolvedValue({ ...eligible, caps, startCaps: caps });
     repository.listPage.mockResolvedValue(page([{ ...listed, caps }]));
@@ -178,7 +177,7 @@ describe('deep research page', () => {
   it('starts the form on the default numbers, and lets a person raise it up to the plan maximum', async () => {
     repository.eligibility.mockResolvedValue({
       ...eligible,
-      startCaps: { maxQueries: 60, maxPages: 20, maxMinutes: 15, maxCostMicroUsd: null },
+      startCaps: { maxQueries: 60, maxPages: 20, maxMinutes: 15 },
     });
     render(wrap(<DeepResearchPage />));
     await screen.findByTestId('deep-start-submit');

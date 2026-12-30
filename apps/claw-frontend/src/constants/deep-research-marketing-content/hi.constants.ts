@@ -97,7 +97,6 @@ export const HI_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'आपका प्लान और गहन शोध',
   plansIntro: 'हर प्लान महीने में कितने कार्य शामिल करता है, हमारे प्लान से लाइव पढ़ा गया।',
   plansJobs: 'महीने में {count}',
-  plansPerJobCap: 'प्रति कार्य {amount} तक का शोध',
   plansUnlimited: 'कोई मासिक सीमा नहीं',
   plansNone: 'शामिल नहीं',
   plansOverage:

@@ -19,8 +19,6 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     who: '検索サービスの料金は ClawAI が支払い、あなたに金銭は請求されません。ジョブの検索とページ読み取りは、チャットでの調査と同じくプランのウェブ検索とページ読み取りの利用枠から差し引かれます。1回の検索が複数回として数えられることがあります。',
     limits:
       'このジョブは最大{queries}回の検索と最大{pages}ページの読み込みを行い、最長{minutes}分動きます。',
-    estimate: 'プラットフォームの推定費用：最大{amount}。',
-    noPrices: '単価が設定されていないため、費用の見積もりは表示されません。',
     usedThisMonth: '今月のジョブ：{used}/{monthly}件。',
   },
   jobs: {

@@ -68,7 +68,7 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: '取消',
     title: '取消此任务？',
-    body: '任务会立即停止。如果尚未搜索，不会消耗任何额度。',
+    body: '任务现在停止。如果已经开始搜索，取消不会撤销扣费：付费任务照常收费，套餐内任务计入次数。您自行停止的任务，我们不予补偿。如果尚未搜索，则不消耗任何额度。',
     confirm: '取消任务',
     keep: '继续运行',
     failed: '无法取消任务。',

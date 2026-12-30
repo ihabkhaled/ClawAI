@@ -34,7 +34,6 @@ const base: DeepResearchEligibility = {
   caps: null,
   monthlyJobs: null,
   jobsUsedThisMonth: 0,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: false,
 };
 

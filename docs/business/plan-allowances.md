@@ -568,8 +568,8 @@ Worst case for a Free account is about USD 4.05 a month (see the billing threat 
 
 ### Money cap per included job and the bought budget (2026-12-18, ADR-311)
 
-Each plan also carries the most one included Deep research job may spend (`deepResearchMaxCostMicroUsdPerJob`, shown on plan cards as
-"up to $X of research per job", always from the catalogue). Owner decision 2026-12-18; every number is editable per plan in the admin plan form.
+Each plan also carries the most one included Deep research job may spend (`deepResearchMaxCostMicroUsdPerJob`). It is our own cost limit:
+since 2026-12-30 no customer screen or answer shows it. Owner decision 2026-12-18; every number is editable per plan in the admin plan form.
 
 | Plan      | Jobs per month | Money cap per job |
 | --------- | -------------- | ----------------- |

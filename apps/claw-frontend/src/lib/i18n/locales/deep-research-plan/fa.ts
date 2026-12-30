@@ -4,7 +4,6 @@ export const deepResearchPlanFa: DeepResearchPlanTranslation = {
   line: {
     limited: 'کارهای پژوهش عمیق در ماه: {count}',
     limitedWithPrice: 'کارهای پژوهش عمیق در ماه: {count}، سپس هر کدام {price}',
-    perJobCap: 'تا {amount} پژوهش برای هر کار',
     unlimited: 'پژوهش عمیق نامحدود',
   },
   admin: {

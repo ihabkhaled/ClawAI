@@ -238,7 +238,7 @@ export class DeepResearchAllowanceService {
   async snapshot(userId: string, now: Date = new Date()): Promise<DeepResearchAllowanceSnapshot> {
     const context = await this.resolveContext(userId, now);
     const money = await this.peekMoney(userId, context.priceMicroUsd);
-    const terms = toBudgetTerms(context.budget, context.facts?.maxCostMicroUsd ?? null);
+    const terms = toBudgetTerms(context.budget);
     if (context.subject.isAdmin) return this.adminSnapshot(userId, context, money, terms);
     const { facts } = context;
     if (facts === null) {
@@ -579,7 +579,7 @@ export class DeepResearchAllowanceService {
           ? (facts?.maxCostMicroUsd ?? null)
           : budgetSpendCap(bought.amount, bought.marginBps),
       budgetMicroUsd: bought?.amount ?? null,
-      terms: toBudgetTerms(context.budget, facts?.maxCostMicroUsd ?? null),
+      terms: toBudgetTerms(context.budget),
     };
   }
 
