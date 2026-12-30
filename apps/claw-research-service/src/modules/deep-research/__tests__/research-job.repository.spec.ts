@@ -4,6 +4,8 @@ import {
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { paidOrWaitedWhere } from '../utilities/deep-job-order.utility';
+import { dueJob } from '../utilities/deep-job-queries.utility';
 
 const row = (id: string, stage: string | null) => ({ id, stage, runId: `run-${id}` });
 
@@ -14,9 +16,12 @@ function makeRepository() {
     findUniqueOrThrow: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
     update: vi.fn(),
+    count: vi.fn(),
   };
   const tx = {
+    $executeRaw: vi.fn(),
     researchJob: job,
     researchCostEntry: { updateMany: vi.fn(), deleteMany: vi.fn() },
     researchRun: { deleteMany: vi.fn(), updateMany: vi.fn() },
@@ -159,5 +164,43 @@ describe('the job table guards that keep the money safe', () => {
     expect(data).toMatchObject({ topic: '', reportMarkdown: null });
     expect(data).not.toHaveProperty('queriesUsed');
     expect(tx.researchJobSource.deleteMany).toHaveBeenCalledWith({ where: { jobId: 'j1' } });
+  });
+});
+
+describe('the claim and the retention sweep, as the database is asked today', () => {
+  const now = new Date('2026-12-20T12:00:00.000Z');
+  const lease = new Date('2026-12-20T12:01:00.000Z');
+  const cutoff = new Date('2026-12-20T11:30:00.000Z');
+
+  it('asks for the oldest paid or long-waiting job first, then for the oldest due job', async () => {
+    const { repository, job } = makeRepository();
+    job.count.mockResolvedValue(0);
+    job.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'j1', leaseToken: null });
+
+    await repository.claimNext('token', now, lease, 3, 30);
+
+    expect(job.findFirst.mock.calls.map((call) => call[0])).toEqual([
+      { where: { AND: [dueJob(now), paidOrWaitedWhere(cutoff)] }, orderBy: { createdAt: 'asc' } },
+      { where: dueJob(now), orderBy: { createdAt: 'asc' } },
+    ]);
+    expect(job.update.mock.calls[0]?.[0].where).toEqual({ id: 'j1' });
+  });
+
+  it('claims nothing when every slot is held', async () => {
+    const { repository, job } = makeRepository();
+    job.count.mockResolvedValue(3);
+
+    await expect(repository.claimNext('token', now, lease, 3, 30)).resolves.toBeNull();
+    expect(job.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('sweeps only jobs that finished before the cutoff and are already settled', async () => {
+    const { repository, job } = makeRepository();
+    job.deleteMany.mockResolvedValue({ count: 2 });
+
+    await expect(repository.deleteFinishedBefore(cutoff)).resolves.toBe(2);
+    expect(job.deleteMany).toHaveBeenCalledWith({
+      where: { finishedAt: { lt: cutoff }, settledAt: { not: null } },
+    });
   });
 });

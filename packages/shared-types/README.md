@@ -172,6 +172,8 @@ All additive.
 
 `DeepResearchPlanLimits` carries `deepResearchMaxCostMicroUsdPerJob`; the admission request takes `budgetMicroUsd`, the result and snapshot carry `maxCostMicroUsd` and the picker's `DeepResearchBudgetTerms`, the settle request takes `spentMicroUsd`, and `DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE` names the refusal. All new fields are optional so an older service keeps working.
 
+`DeepResearchBudgetTerms.marginBps` is optional too (2026-12-30): screens no longer read the fee percentage, so a later release can stop sending it.
+
 ## Archive operations (ADR-312, 2026-12-22)
 
 `ArchiveOperation*` enums describe what chat asks file-service to do with an archive and why it refused.

@@ -40,6 +40,17 @@ part refunded. A job must also **stop at its cap and still write its report**, n
    and the same picker (`DeepResearchBudgetPicker`) in the chat gate and the page dialog when the monthly count is used.
    Credit below the smallest budget shows the existing "no credit or monthly limit" refusal with the top-up link.
 
+## Amendment (2026-12-30): the fee is not a number on screen
+
+- No Deep research screen or user text shows the service fee as a percentage (the admin setting description still
+  carries its worked example). The budget texts still say that a service fee applies to what is spent. The amounts,
+  the hold, the spending cap and the refund are unchanged.
+- Readers no longer require `marginBps` in the budget terms (shared type, research-service, chat-service, web), and the web
+  no longer requires `caps.maxCostMicroUsd` on a job or eligibility answer. auth-service still sends `marginBps` and
+  research-service still sends the cap in this release, so the answer itself still carries both.
+- **Order rule.** A sender may stop sending either field only after these readers are deployed everywhere, including the
+  image a rollback would return to. The internal admission answer must keep `maxCostMicroUsd`: it is the job's cap.
+
 ## Consequences
 
 - Money paths added: hold, spend to cap, refund the remainder, full refund without a report, replay and double click,

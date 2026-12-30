@@ -30,8 +30,11 @@ export type DeepResearchBudgetTerms = {
   maxMicroUsd: number;
   /** The plan's own per-job cap, kept inside the range: the amount the picker opens on. */
   defaultMicroUsd: number;
-  /** The platform margin on a bought budget, in basis points (1060 = 10.6%). The job spends the budget less this. */
-  marginBps: number;
+  /**
+   * The platform margin on a bought budget, in basis points. Readers must accept an answer without it: no
+   * screen shows it, and the job's spending cap arrives separately as `maxCostMicroUsd`.
+   */
+  marginBps?: number;
 };
 
 /** What a user has left this month. `limit` and `remaining` are null when there is no cap. */

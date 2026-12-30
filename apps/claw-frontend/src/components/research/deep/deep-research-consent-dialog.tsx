@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { DeepResearchConsentDialogProps } from '@/types/deep-research-jobs.types';
-import { feePercentText, pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
+import { pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 /**
@@ -45,9 +45,7 @@ export function DeepResearchConsentDialog({
       : t('deepResearchJobs.consent.confirm', { price });
   if (budget !== null) {
     title = t('deepResearchJobs.budget.title');
-    body = t(extraJob ? 'deepResearchJobs.budget.bodyExtra' : 'deepResearchJobs.budget.body', {
-      fee: feePercentText(budget.marginBps, locale),
-    });
+    body = t(extraJob ? 'deepResearchJobs.budget.bodyExtra' : 'deepResearchJobs.budget.body');
     confirmLabel = t('deepResearchJobs.budget.confirm', {
       price: formatEstimatedUsd(value, locale),
     });

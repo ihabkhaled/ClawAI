@@ -32,8 +32,6 @@ export type DeepResearchBudgetTerms = {
   minMicroUsd: number;
   maxMicroUsd: number;
   defaultMicroUsd: number;
-  /** The platform fee on what is spent, in basis points (1060 is 10.6%). */
-  marginBps: number;
 };
 
 /** The picker's range after the credit the person has is taken into account. */
@@ -41,7 +39,6 @@ export type DeepResearchBudgetChoice = {
   minMicroUsd: number;
   maxMicroUsd: number;
   initialMicroUsd: number;
-  marginBps: number;
 };
 
 /** What a user has left this month (auth-service `DeepResearchAllowanceSnapshot`). */

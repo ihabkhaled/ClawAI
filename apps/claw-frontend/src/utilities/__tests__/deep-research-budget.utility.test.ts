@@ -5,20 +5,24 @@ import {
   budgetFromQuery,
   budgetTermsOf,
   clampBudget,
-  feePercentText,
 } from '@/utilities/deep-research-budget.utility';
 
 const terms = {
   minMicroUsd: 1_000_000,
   maxMicroUsd: 20_000_000,
   defaultMicroUsd: 2_000_000,
-  marginBps: 1060,
 };
 
 describe('budgetTermsOf', () => {
   it('reads a whole set of terms', () => {
     expect(budgetTermsOf({ ...terms })).toEqual(terms);
   });
+  it.each([2500, 0, undefined, 'x'])(
+    'reads the same terms from a server that sends marginBps %j, and keeps none of it',
+    (marginBps) => {
+      expect(budgetTermsOf({ ...terms, marginBps })).toStrictEqual(terms);
+    },
+  );
   it.each([
     null,
     undefined,
@@ -27,7 +31,6 @@ describe('budgetTermsOf', () => {
     { ...terms, minMicroUsd: 0 },
     { ...terms, maxMicroUsd: 1.5 },
     { ...terms, defaultMicroUsd: '2' },
-    { ...terms, marginBps: undefined },
     { ...terms, minMicroUsd: 30_000_000 },
   ])('treats %j as no budget terms (an older server keeps the flat price)', (raw) => {
     expect(budgetTermsOf(raw)).toBeNull();
@@ -40,7 +43,6 @@ describe('budgetChoiceOf', () => {
       minMicroUsd: 1_000_000,
       maxMicroUsd: 20_000_000,
       initialMicroUsd: 2_000_000,
-      marginBps: 1060,
     });
   });
   it('cuts the top of the range at the credit the person has', () => {
@@ -87,11 +89,5 @@ describe('budgetFromQuery', () => {
     expect(budgetFromQuery('abc')).toBeNull();
     expect(budgetFromQuery('99999999999')).toBeNull();
     expect(budgetFromQuery('0')).toBeNull();
-  });
-});
-
-describe('feePercentText', () => {
-  it('shows basis points as a percent', () => {
-    expect(feePercentText(1060, 'en')).toBe('10.6%');
   });
 });

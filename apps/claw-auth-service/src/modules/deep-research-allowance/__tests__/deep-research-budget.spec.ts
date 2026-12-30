@@ -579,3 +579,44 @@ describe('the budget arithmetic', () => {
     expect(budgetKeep(5_000_000n, 3_000_000n, 0)).toBe(3_000_000n);
   });
 });
+
+// The budget rules as they are today, number by number, so that changing any of them is a deliberate act.
+describe('the budget rules as they are today (DR-101)', () => {
+  it.each([
+    [0, 3_000_000],
+    [1_000, 2_727_272],
+    [2_500, 2_400_000],
+    [5_000, 2_000_000],
+  ])('at %s basis points a 3,000,000 budget lets the job spend %s', (margin, cap) => {
+    expect(budgetSpendCap(3_000_000n, margin)).toBe(cap);
+  });
+
+  it.each([
+    [1_000_000n, 2_500, 1_250_000n],
+    [1_000_001n, 2_500, 1_250_002n],
+    [2_399_999n, 2_500, 2_999_999n],
+    [2_400_000n, 2_500, 3_000_000n],
+    [2_400_001n, 2_500, 3_000_000n],
+    [1_000_000n, 5_000, 1_500_000n],
+  ])(
+    'a job that spent %s at %s basis points keeps %s of a 3,000,000 budget',
+    (spent, margin, keep) => {
+      expect(budgetKeep(3_000_000n, spent, margin)).toBe(keep);
+    },
+  );
+
+  it('accepts a margin setting from 0 to 5000 basis points and no more', () => {
+    expect(settings.deepResearchBudgetMarginBps).toMatchObject({ min: 0, max: 5_000 });
+  });
+
+  it('keeps only the spend for a bought budget whose row has no stored margin', async () => {
+    const h = withBudget({ creditMicroUsd: 10n * DOLLAR });
+    await h.service.admit(buy('b1', 5_000_000), NOW);
+    (h.rows[0] as BudgetRow).budgetMarginBps = null;
+
+    const result = await settle(h, 'b1', DeepResearchSettlement.CONSUME, 2_000_000);
+
+    expect(result.refundedMicroUsd).toBe(3_000_000);
+    expect(h.wallet.available).toBe(8n * DOLLAR);
+  });
+});

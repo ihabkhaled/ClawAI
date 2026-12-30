@@ -257,7 +257,6 @@ describe('confirming a bought budget', () => {
       minMicroUsd: 1_000_000,
       maxMicroUsd: 10_000_000,
       defaultMicroUsd: 2_000_000,
-      marginBps: 1060,
     };
     const data = eligibility(0);
     client.setQueryData(queryKeys.deepResearch.eligibility(), {

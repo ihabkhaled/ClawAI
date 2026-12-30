@@ -13,7 +13,8 @@ const budgetTermsSchema = z.object({
   minMicroUsd: count,
   maxMicroUsd: count,
   defaultMicroUsd: count,
-  marginBps: count,
+  // Read when sent, never required: nothing here uses it, and a missing value must not fail the answer.
+  marginBps: count.optional(),
 });
 
 /** auth-service `POST /internal/deep-research/admit`. Anything else is an unreadable answer. */

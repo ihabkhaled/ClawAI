@@ -1,6 +1,5 @@
 import { DEEP_RESEARCH_BUDGET_STEP_MICRO_USD } from '@/constants/deep-research.constants';
 import type { DeepResearchBudgetPickerProps } from '@/types/deep-research-jobs.types';
-import { feePercentText } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 /**
@@ -45,9 +44,7 @@ export function DeepResearchBudgetPicker({
           max: formatEstimatedUsd(choice.maxMicroUsd, locale),
         })}
       </p>
-      <p className="text-muted-foreground text-xs">
-        {t('deepResearchJobs.budget.fee', { fee: feePercentText(choice.marginBps, locale) })}
-      </p>
+      <p className="text-muted-foreground text-xs">{t('deepResearchJobs.budget.fee')}</p>
     </div>
   );
 }

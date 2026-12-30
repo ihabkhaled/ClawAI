@@ -21,7 +21,7 @@ import { ROUTES } from '@/constants/routes.constants';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import { useTranslation } from '@/lib/i18n';
 import type { DeepResearchGateDialogProps } from '@/types/deep-research-chat.types';
-import { feePercentText, pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
+import { pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 /**
@@ -64,9 +64,7 @@ export function DeepResearchGateDialog({
             <DialogDescription>
               {budget === undefined
                 ? t(DEEP_RESEARCH_GATE_BODY_KEYS[gate.kind], { price })
-                : t('deepResearchJobs.budget.body', {
-                    fee: feePercentText(budget.marginBps, locale),
-                  })}
+                : t('deepResearchJobs.budget.body')}
             </DialogDescription>
           )}
         </DialogHeader>

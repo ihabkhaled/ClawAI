@@ -614,27 +614,27 @@ enum ResearchProbeVerdict {
 
 /// Singleton (id = 'default') DB-level switch and platform-wide bounds of background research. OFF by default.
 model ResearchJobConfig {
-  id                            String   @id
-  enabled                       Boolean  @default(false)
-  maxConcurrentJobs             Int      @default(1)
-  maxQueuedJobs                 Int      @default(10)
-  maxActiveJobsPerUser          Int      @default(1)
-  platformJobsPerDay            Int      @default(10)
+  id                            String    @id
+  enabled                       Boolean   @default(false)
+  maxConcurrentJobs             Int       @default(3)
+  maxQueuedJobs                 Int       @default(10)
+  maxActiveJobsPerUser          Int       @default(1)
+  platformJobsPerDay            Int       @default(10)
   /// Estimated spend all jobs together may reach in a UTC month. Null = no money cap.
-  platformMonthlyBudgetMicroUsd BigInt?
+  platformMonthlyBudgetMicroUsd BigInt?   @default(325000000)
   /// Platform-wide per-job caps. The defaults are the code ceilings, so an untouched row never clamps a job size.
-  maxQueriesPerJob              Int      @default(1000)
-  maxPagesPerJob                Int      @default(5000)
-  maxMinutesPerJob              Int      @default(180)
+  maxQueriesPerJob              Int       @default(1000)
+  maxPagesPerJob                Int       @default(5000)
+  maxMinutesPerJob              Int       @default(180)
   /// Least time between two job searches started by one process (provider rate limits).
-  searchIntervalMs              Int      @default(2000)
+  searchIntervalMs              Int       @default(2000)
   /// Admins only: with `enabled` false, administrators may still use Deep research (everyone else sees it off).
   /// `enabled` true means everyone, so a reader that knows only `enabled` fails closed.
-  adminPreview                  Boolean  @default(false)
+  adminPreview                  Boolean   @default(false)
   /// The last time the job worker reported itself alive (the admin readiness list). Null = never.
   workerSeenAt                  DateTime?
   updatedBy                     String?
-  updatedAt                     DateTime @updatedAt
+  updatedAt                     DateTime  @updatedAt
 
   @@map("research_job_configs")
 }
@@ -727,7 +727,9 @@ model ResearchJob {
   /// The owner removed the job: its texts are wiped, its counters stay for the daily start limit.
   deletedAt              DateTime?
   /// Full-text over title, topic and focus. Written by the database, never by the application.
-  searchDocument         Unsupported("tsvector")?
+  /// A GENERATED column (see its migration). The default below is only how Prisma reads that expression: without it a
+  /// generated migration tries to DROP DEFAULT, which PostgreSQL refuses for a generated column.
+  searchDocument         Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(title, ''::text) || ' '::text) || topic) || ' '::text) || COALESCE(focus, ''::text)))"))
   cancelRequested        Boolean                  @default(false)
   /// The owner was an administrator when it started: it may keep running while the feature is "Admins only".
   startedByAdmin         Boolean                  @default(false)
@@ -750,6 +752,10 @@ model ResearchJob {
   @@index([createdAt])
   @@index([userId, deletedAt, createdAt])
   @@index([status, reportRequestedAt])
+  // Search indexes made by SQL; declared here so a later generated migration does not drop them.
+  @@index([searchDocument], map: "research_jobs_search_document_idx", type: Gin)
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "research_jobs_title_trgm_idx", type: Gin)
+  @@index([topic(ops: raw("gin_trgm_ops"))], map: "research_jobs_topic_trgm_idx", type: Gin)
   @@map("research_jobs")
 }
 

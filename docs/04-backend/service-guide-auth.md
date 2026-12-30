@@ -1739,6 +1739,16 @@ Tests use an in-memory stand-in for the database that keeps the unique key and t
 (`__tests__/deep-research-allowance.fixture.ts`); `deep-research-allowance.postgres.spec.ts` runs the races against a real
 Postgres when `DEEP_RESEARCH_PG_URL` names a throwaway database (skipped otherwise).
 
+**Pinned behaviour (2026-12-30).** These specs fix today's rules number by number, so a change to any of them shows up as a
+failing test (tag `DR-101`):
+
+- `deep-research-budget.spec.ts`: the spend cap (rounded down) and the kept amount (rounded up, never above the budget) at
+  several margins, the margin setting's bounds, and a budget row with no stored margin (only the spend is kept).
+- `deep-research-allowance.decision.spec.ts`: a plan count of 0 is `PLAN_OFF` before the Free guards and before any credit,
+  a trial follows the Free count, and a job admitted before the switch-off still replays and settles.
+- `deep-research-money-matrix.spec.ts` (opt-in: `DEEP_RESEARCH_MATRIX=1`, throwaway containers): now also buys a budget on
+  every plan and checks the ledger.
+
 Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemSettingAuditService` (action `system-setting.changed`; `security.*` values never logged). `deep_research.public` is switched from the Deep research hub.
 
 ## Deep research bought budget (ADR-311, 2026-12-18)

@@ -144,17 +144,17 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Comprar uma pesquisa aprofundada',
-    body: 'Os trabalhos incluídos deste mês acabaram. Escolha um orçamento: ele é retido do seu crédito, o trabalho para nele e ainda escreve o relatório com o que encontrou, e a parte não usada é reembolsada. Uma taxa de serviço de {fee} se aplica ao que for gasto.',
+    body: 'Os trabalhos incluídos deste mês acabaram. Escolha um orçamento: ele é retido do seu crédito, o trabalho para nele e ainda escreve o relatório com o que encontrou, e a parte não usada é reembolsada. Uma taxa de serviço se aplica ao que for gasto.',
     bodyExtra:
-      'Compre uma pesquisa profunda extra com orçamento próprio; ela não usa uma das suas tarefas incluídas. Escolha um orçamento: ele é retido do seu crédito, a tarefa para nele e ainda escreve o relatório com o que encontrou, e a parte não usada é reembolsada. Uma taxa de serviço de {fee} se aplica ao que for gasto.',
+      'Compre uma pesquisa profunda extra com orçamento próprio; ela não usa uma das suas tarefas incluídas. Escolha um orçamento: ele é retido do seu crédito, a tarefa para nele e ainda escreve o relatório com o que encontrou, e a parte não usada é reembolsada. Uma taxa de serviço se aplica ao que for gasto.',
     who: 'Você paga esta tarefa com um orçamento à sua escolha: ele é retido do seu crédito quando você aperta Iniciar, a tarefa para nele e a parte não usada é devolvida. As buscas e leituras de páginas continuam contando na cota de busca na web e leitura de páginas do seu plano, como a pesquisa no chat.',
     label: 'Orçamento',
     range: 'De {min} a {max}',
-    fee: 'Inclui uma taxa de serviço de {fee} sobre o que for gasto.',
+    fee: 'Inclui uma taxa de serviço sobre o que for gasto.',
     confirm: 'Reter {price} e começar',
     buyTitle: 'Comprar pesquisa aprofundada',
     buyBody:
-      'Execute uma pesquisa aprofundada extra com o orçamento que escolher. O orçamento é retido do seu crédito quando o trabalho começa e a parte não usada é reembolsada. Uma taxa de serviço de {fee} se aplica ao que for gasto.',
+      'Execute uma pesquisa aprofundada extra com o orçamento que escolher. O orçamento é retido do seu crédito quando o trabalho começa e a parte não usada é reembolsada. Uma taxa de serviço se aplica ao que for gasto.',
     buyCta: 'Escolher um tema e começar',
     buyNoCredit: 'Adicione crédito para comprar uma pesquisa aprofundada.',
   },

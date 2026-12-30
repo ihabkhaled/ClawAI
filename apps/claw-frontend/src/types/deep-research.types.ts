@@ -23,7 +23,8 @@ export type DeepResearchCaps = {
   maxQueries: number;
   maxPages: number;
   maxMinutes: number;
-  maxCostMicroUsd: number | null;
+  /** Not shown to a user anywhere; a job or eligibility answer may leave it out. */
+  maxCostMicroUsd?: number | null;
 };
 
 export type DeepResearchJob = {
@@ -131,7 +132,11 @@ export type DeepResearchSettings = {
 };
 
 /** The retired monthly count is no longer shown or sent; the server keeps what it stored. */
-export type DeepResearchPlanLimit = DeepResearchCaps & { monthlyJobs?: number };
+export type DeepResearchPlanLimit = DeepResearchCaps & {
+  /** The administrator's own view always carries the cap, `null` when none is set. */
+  maxCostMicroUsd: number | null;
+  monthlyJobs?: number;
+};
 
 export type DeepResearchPlan = DeepResearchPlanLimit & { planSlug: string };
 

@@ -1,4 +1,10 @@
-import { freeWaitCutoff, inClaimOrder, isPaidPlanSlug } from '../utilities/deep-job-order.utility';
+import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
+import {
+  freeWaitCutoff,
+  inClaimOrder,
+  isPaidPlanSlug,
+  paidOrWaitedWhere,
+} from '../utilities/deep-job-order.utility';
 
 const at = (minutesAgo: number, now: Date): Date => new Date(now.getTime() - minutesAgo * 60_000);
 const now = new Date('2026-12-17T12:00:00Z');
@@ -35,5 +41,30 @@ describe('the order jobs run in', () => {
       cutoff,
     );
     expect(order.map((entry) => entry.id)).toEqual(['p1', 'p2', 'f1', 'f2']);
+  });
+});
+
+describe('the edges of the order, as they are today', () => {
+  it('lets a Free job count as paid after 30 minutes by default', () => {
+    expect(DEFAULT_DEEP_ADMISSION_LIMITS.freeJobPriorityAfterMinutes).toBe(30);
+  });
+
+  it('counts a Free job as paid from exactly the wait limit, not one millisecond before', () => {
+    const freeAt = (id: string, createdAt: Date) => ({ id, planSlug: 'free', createdAt });
+    const order = inClaimOrder(
+      [
+        job('paid', 'pro', 1),
+        freeAt('just-under', new Date(cutoff.getTime() + 1)),
+        freeAt('exact', cutoff),
+      ],
+      cutoff,
+    );
+    expect(order.map((entry) => entry.id)).toEqual(['exact', 'paid', 'just-under']);
+  });
+
+  it('asks the database for the same group', () => {
+    expect(paidOrWaitedWhere(cutoff)).toEqual({
+      OR: [{ planSlug: { not: 'free' } }, { createdAt: { lte: cutoff } }],
+    });
   });
 });

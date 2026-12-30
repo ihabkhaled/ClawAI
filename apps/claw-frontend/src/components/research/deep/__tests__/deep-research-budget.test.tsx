@@ -6,6 +6,7 @@ import { DeepResearchGateDialog } from '@/components/research/deep/chat/deep-res
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import type { DeepResearchBudgetChoice } from '@/types/deep-research-chat.types';
+import { budgetChoiceOf, budgetTermsOf } from '@/utilities/deep-research-budget.utility';
 
 vi.mock('@/lib/i18n', async () =>
   (
@@ -22,7 +23,6 @@ const choice: DeepResearchBudgetChoice = {
   minMicroUsd: 1_000_000,
   maxMicroUsd: 10_000_000,
   initialMicroUsd: 2_000_000,
-  marginBps: 1060,
 };
 
 const drag = (value: number): void => {
@@ -48,11 +48,38 @@ describe('consent dialog with a budget', () => {
     return onConfirm;
   };
 
-  it('starts at the server default and shows the range and the fee', () => {
+  it('starts at the server default and shows the range and that a fee applies, with no percent', () => {
     show();
     expect(screen.getByTestId('deep-research-budget-value').textContent).toBe('$2.00');
     expect(screen.getByText('From $1.00 to $10.00')).toBeTruthy();
-    expect(screen.getAllByText(/10\.6%/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Includes a service fee on what is spent.')).toBeTruthy();
+    expect(screen.getByTestId('deep-research-consent').textContent).not.toMatch(/%|\{fee\}/);
+  });
+
+  it.each([
+    ['an older server that still sends marginBps', { marginBps: 2500 }],
+    ['a server that leaves it out', {}],
+  ])('draws the picker from the answer of %s', (_name, extra) => {
+    const terms = budgetTermsOf({
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 10_000_000,
+      defaultMicroUsd: 2_000_000,
+      ...extra,
+    });
+    render(
+      <DeepResearchConsentDialog
+        t={translateDeepChat}
+        locale="en"
+        open
+        budget={budgetChoiceOf(terms, 50_000_000)}
+        price="$1.00"
+        isStarting={false}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('deep-research-budget-value').textContent).toBe('$2.00');
+    expect(screen.getByTestId('deep-research-consent').textContent).not.toContain('%');
   });
 
   it('confirms with the amount the person picked, not the flat price', () => {
@@ -117,6 +144,7 @@ describe('chat gate with a budget', () => {
   it('sends the picked budget as the choice', () => {
     const onConfirm = vi.fn();
     render(<DeepResearchGateDialog gate={paid} open onConfirm={onConfirm} onClose={vi.fn()} />);
+    expect(screen.getByTestId('deep-research-gate').textContent).not.toMatch(/%|\{fee\}/);
     drag(7_000_000);
     fireEvent.click(screen.getByTestId('deep-research-gate-confirm'));
     expect(onConfirm).toHaveBeenCalledWith({ budgetMicroUsd: 7_000_000 });

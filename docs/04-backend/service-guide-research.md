@@ -1079,7 +1079,21 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
 
 **Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
 Migrations `20261201150000_research_background_jobs` and
-`20261211090000_deep_research_report` are additive. Finished, settled jobs are wiped (texts removed, counters kept) after `research.deepAdmission.retentionDays` (default 90).
+`20261211090000_deep_research_report` are additive. The retention sweep **deletes** the row of a finished, settled job (its
+`research_job_sources` go with it) after `research.deepAdmission.retentionDays` (default 90, 7 to 365); the linked
+`research_runs` row is not part of the sweep. Texts wiped with counters kept is what the owner's own delete does.
+The platform's monthly committed spend is summed from `research_jobs`, so a retention shorter than a month also removes
+swept jobs from that sum.
+
+**Pinned behaviour (2026-12-30).** Today's queue, lifetime, sweep and settlement rules are fixed by tests:
+
+- Claim order: paid plans, and Free jobs that waited `freeJobPriorityAfterMinutes` (30) or longer, then the rest, oldest
+  first in each group; a job with no plan fact waits like a Free one (`deep-job-order`, `research-job.repository`,
+  `research-job.postgres` specs).
+- Lifetime: `expiresAt` is admission plus `research.deepJob.jobTtlHours` (24), queue time included
+  (`deep-admission`, `deep-job-run-limits` specs).
+- Settlement: every status, included and paid alike, queued to finished, with the exact body auth-service receives
+  (`deep-job-settlement.spec.ts`, tag `DR-102`).
 
 **Database shape prepared for Deep research as a paid job (2026-12-17).** Migrations `20261217100000_research_enums` and
 `20261217100100_deep_research_and_providers` are additive and change no behaviour: nothing reads or writes the new columns
@@ -1698,6 +1712,13 @@ Update 2026-12-18 (slice `fin-prod-try-fixes`): a failed Try now shows the statu
 
 Update 2026-12-18 (slice `dr-launch-free-two`, public launch): the config defaults match what production runs. `DEEP_JOB_DEFAULT_SETTINGS` (used until an admin saves a row) and the column defaults of `research_job_configs` (migration `20261218120000_deep_research_launch_defaults`, defaults only, no row rewritten) are now `maxConcurrentJobs` 3 (following the load test) and `platformMonthlyBudgetMicroUsd` 325000000 (325 USD a month; the owner calls it temporary and may change it, it stays admin editable). Both remain per-row admin settings, not constants. Free plan allowance is 2 jobs a month (auth-service seed).
 
+Update 2026-12-30 (slice `dr-schema-parity`): `schema.prisma` now says what these migrations built. It still declared
+`maxConcurrentJobs` 1, so an administrator's first save on a fresh database wrote 1; and it did not declare the three
+search indexes or the generated `searchDocument` expression, so the next generated migration would have dropped the
+indexes and failed on `DROP DEFAULT` of a generated column. No migration and no stored row changes. Guard:
+`__tests__/deep-job-schema-parity.spec.ts`; `prisma migrate diff` against a migrated database is empty
+([change record](../changes/2026-12-30-research-schema-parity.md)).
+
 ## Update 2026-12-18 - catalogue probe job, block list and the worker beat
 
 The catalogue admin screen imports pasted text or a file (dry-run preview, per-line errors, scanned like every upload), starts a polite catalogue-wide probe job that the research worker runs (one at a time, bounded, cancellable; nightly probe off by default), and blocks a domain from all reading (removal requests). Tables `research_catalog_probe_runs` and `research_blocked_domains`. The worker writes a short Redis beat each tick and `/health` reports `services.deepWorker` so the status page shows `research-worker`. Details: `apps/claw-research-service/CLAUDE.md`, ADR-307 (privacy and terms).
@@ -1711,7 +1732,7 @@ The catalogue admin screen imports pasted text or a file (dry-run preview, per-l
 
 ## Update 2026-12-18 - money cap from the plan and the bought budget (ADR-311)
 
-A job's cost cap is the one auth returns with the admission (the plan's per-job cap, or the budget minus the platform fee); the bounds row is the fallback. CONSUME reports the job's spend to auth. A job stopped by its cost cap still writes its report and ends COMPLETED. New refusal `BUDGET_OUT_OF_RANGE` (400). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+A job's cost cap is the one auth returns with the admission (the plan's per-job cap, or the budget minus the platform fee); the bounds row is the fallback. CONSUME reports the job's spend to auth. A job stopped by its cost cap still writes its report and ends COMPLETED. research-service reads auth's `budget` terms with or without `marginBps` (nothing here uses it); the job's cap is the separate `maxCostMicroUsd` of the admission. New refusal `BUDGET_OUT_OF_RANGE` (400). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
 
 ## Update 2026-12-18 - a start with no numbers is never the plan maximum, and the time limit covers the whole job (slice `dr-chat-start-bounds`)
 

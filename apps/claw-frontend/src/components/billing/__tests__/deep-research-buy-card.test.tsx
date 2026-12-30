@@ -22,7 +22,6 @@ const state = (over: Partial<DeepResearchBuyState> = {}): DeepResearchBuyState =
     minMicroUsd: 1_000_000,
     maxMicroUsd: 20_000_000,
     initialMicroUsd: 2_000_000,
-    marginBps: 1060,
   },
   value: 2_000_000,
   onChange: vi.fn(),
@@ -35,6 +34,14 @@ describe('the Buy Deep research card', () => {
     buyMock.mockReturnValue(state({ offered: false, choice: null }));
     const { container } = render(<DeepResearchBuyCard />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('says a service fee applies without naming a percent', () => {
+    buyMock.mockReturnValue(state());
+    render(<DeepResearchBuyCard />);
+    const card = screen.getByTestId('deep-research-buy').textContent;
+    expect(card).toContain('A service fee applies to what is spent.');
+    expect(card).not.toMatch(/%|\{fee\}/);
   });
 
   it('hands the picked budget to the Deep research page', () => {

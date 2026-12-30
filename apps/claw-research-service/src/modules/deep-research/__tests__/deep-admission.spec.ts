@@ -3,7 +3,7 @@ import {
   DeepResearchJobOrigin,
   DeepResearchJobSize,
 } from '@claw/shared-types';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BusinessException } from '../../../common/errors/business.exception';
 import { ResearchJobStatus } from '../../../generated/prisma';
@@ -767,5 +767,18 @@ describe('what the page learns before it starts', () => {
       available: false,
       reason: DeepJobRefusal.NO_CREDIT_OR_LIMIT,
     });
+  });
+});
+
+describe('how long a job may live, as it is today', () => {
+  it('gives a job 24 hours from the moment it is admitted', async () => {
+    const t = makeAdmission();
+    const opened = vi.spyOn(t.store, 'openPending');
+    const activated = vi.spyOn(t.store, 'activate');
+
+    await t.service.start(startRequest(), new Date('2026-12-20T12:00:00.000Z'));
+
+    expect(opened).toHaveBeenCalledOnce();
+    expect(activated.mock.calls[0]?.[0].expiresAt).toEqual(new Date('2026-12-21T12:00:00.000Z'));
   });
 });

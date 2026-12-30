@@ -262,11 +262,37 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     expect(after.leaseUntil?.getTime()).toBe(LATER.getTime());
   });
 
+  it('sweeps a settled job finished before the cutoff, and nothing else (made-up rows)', async () => {
+    const cutoff = new Date('2026-09-01T00:00:00.000Z');
+    const before = new Date(cutoff.getTime() - 1);
+    async function finished(finishedAt: Date, settledAt: Date | null) {
+      const id = ((await open(newUser(), newKey())).job as { id: string }).id;
+      await repo.activate(activation(id));
+      return prisma.researchJob.update({
+        where: { id },
+        data: { status: ResearchJobStatus.COMPLETED, finishedAt, settledAt },
+      });
+    }
+    const old = await finished(before, NOW);
+    const owed = await finished(before, null);
+    const edge = await finished(cutoff, NOW);
+
+    await repo.deleteFinishedBefore(cutoff);
+
+    const left = await prisma.researchJob.findMany({
+      where: { id: { in: [old.id, owed.id, edge.id] } },
+      select: { id: true },
+    });
+    expect(left.map((job) => job.id).sort()).toEqual([owed.id, edge.id].sort());
+    // The sweep removes the job row only: the run that holds the evidence is not part of it.
+    await expect(prisma.researchRun.count({ where: { id: old.runId } })).resolves.toBe(1);
+  });
+
   describe('the order jobs are claimed in (made-up rows)', () => {
     const WAIT_MINUTES = 30;
     const minutesBefore = (minutes: number): Date => new Date(LATER.getTime() - minutes * 60_000);
 
-    async function queueJob(planSlug: string, createdAt: Date): Promise<string> {
+    async function queueJob(planSlug: string | null, createdAt: Date): Promise<string> {
       const id = ((await open(newUser(), newKey())).job as { id: string }).id;
       await repo.activate({ ...activation(id), planSlug });
       await prisma.researchJob.update({ where: { id }, data: { createdAt } });
@@ -317,6 +343,17 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
 
       expect(taken.filter((id) => id !== null).sort()).toEqual([first, second].sort());
       expect(taken.filter((id) => id === null)).toHaveLength(1);
+    });
+
+    it('lets a job with no plan fact wait like a Free one, in the database too', async () => {
+      const noPlan = await queueJob(null, minutesBefore(10));
+      const paid = await queueJob('pro', minutesBefore(1));
+
+      expect(await repo.queuedOrder(WAIT_MINUTES, LATER)).toEqual([paid, noPlan]);
+      const claimAt = () =>
+        repo.claimNext(randomUUID(), LATER, new Date(LATER.getTime() + 60_000), 100, WAIT_MINUTES);
+      expect((await claimAt())?.id).toBe(paid);
+      expect((await claimAt())?.id).toBe(noPlan);
     });
   });
 });

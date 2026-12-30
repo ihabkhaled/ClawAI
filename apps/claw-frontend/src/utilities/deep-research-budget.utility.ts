@@ -17,17 +17,15 @@ export function budgetTermsOf(raw: unknown): DeepResearchBudgetTerms | null {
   const minMicroUsd = wholeNumber(raw['minMicroUsd']);
   const maxMicroUsd = wholeNumber(raw['maxMicroUsd']);
   const defaultMicroUsd = wholeNumber(raw['defaultMicroUsd']);
-  const marginBps = typeof raw['marginBps'] === 'number' ? raw['marginBps'] : null;
   if (
     minMicroUsd === null ||
     maxMicroUsd === null ||
     defaultMicroUsd === null ||
-    marginBps === null ||
     minMicroUsd > maxMicroUsd
   ) {
     return null;
   }
-  return { minMicroUsd, maxMicroUsd, defaultMicroUsd, marginBps };
+  return { minMicroUsd, maxMicroUsd, defaultMicroUsd };
 }
 
 /** Keeps a budget inside the picker's range. */
@@ -51,12 +49,7 @@ export function budgetChoiceOf(
   if (maxMicroUsd < terms.minMicroUsd) {
     return null;
   }
-  const choice = {
-    minMicroUsd: terms.minMicroUsd,
-    maxMicroUsd,
-    initialMicroUsd: 0,
-    marginBps: terms.marginBps,
-  };
+  const choice = { minMicroUsd: terms.minMicroUsd, maxMicroUsd, initialMicroUsd: 0 };
   return { ...choice, initialMicroUsd: clampBudget(choice, wanted ?? terms.defaultMicroUsd) };
 }
 
@@ -72,12 +65,6 @@ export function pickedBudgetOf(
     ? picked.value
     : choice.initialMicroUsd;
 }
-
-/** The service fee as a percent, for example 1060 becomes "10.6%". */
-export const feePercentText = (marginBps: number, locale: string): string =>
-  new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
-    marginBps / 10_000,
-  );
 
 /** A `?budget=` value from the billing card: a whole number of micro-USD, or null. */
 export function budgetFromQuery(value: string | null): number | null {

@@ -2522,7 +2522,7 @@ Research-service checks the report allowance for page and API starts through the
 
 ## Update 2026-12-18 - budget on the Deep research send (ADR-311)
 
-`budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker. See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+`budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker (`marginBps` in them is optional). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
 
 ## Update 2026-12-18 - The writer's credit allowance is checked before any search
 

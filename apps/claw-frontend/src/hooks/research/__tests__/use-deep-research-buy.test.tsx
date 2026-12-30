@@ -14,7 +14,6 @@ const terms = {
   minMicroUsd: 1_000_000,
   maxMicroUsd: 20_000_000,
   defaultMicroUsd: 2_000_000,
-  marginBps: 1060,
 };
 const answer = (over: Record<string, unknown> = {}, available = true) => ({
   available,

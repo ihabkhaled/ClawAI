@@ -166,6 +166,15 @@ describe('deep research page', () => {
     );
   });
 
+  it('draws the form and the list from an answer whose caps carry no cost cap', async () => {
+    const caps = { maxQueries: 120, maxPages: 40, maxMinutes: 30 };
+    repository.eligibility.mockResolvedValue({ ...eligible, caps, startCaps: caps });
+    repository.listPage.mockResolvedValue(page([{ ...listed, caps }]));
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-start-submit')).toBeTruthy();
+    expect((await screen.findAllByText('Solar panel recycling')).length).toBeGreaterThan(0);
+  });
+
   it('starts the form on the default numbers, and lets a person raise it up to the plan maximum', async () => {
     repository.eligibility.mockResolvedValue({
       ...eligible,
@@ -546,7 +555,6 @@ describe('deep research page for an administrator while it is not on for everyon
         minMicroUsd: 1_000_000,
         maxMicroUsd: 10_000_000,
         defaultMicroUsd: 2_000_000,
-        marginBps: 1060,
       },
     };
 

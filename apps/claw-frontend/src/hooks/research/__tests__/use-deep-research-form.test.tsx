@@ -23,7 +23,6 @@ const spent: DeepResearchJobsAllowance = {
     minMicroUsd: 1_000_000,
     maxMicroUsd: 20_000_000,
     defaultMicroUsd: 2_000_000,
-    marginBps: 1060,
   },
 };
 

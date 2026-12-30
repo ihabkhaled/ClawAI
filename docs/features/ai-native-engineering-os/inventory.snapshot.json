@@ -12104,7 +12104,7 @@
           "file": "skills/add-library-adapter.md"
         },
         {
-          "bytes": 4383,
+          "bytes": 4953,
           "file": "skills/add-migration.md"
         },
         {
@@ -15941,7 +15941,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 358
+        "testFiles": 359
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17048,7 +17048,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5743,
+    "totalTestFiles": 5744,
     "workspaceCount": 36
   }
 }

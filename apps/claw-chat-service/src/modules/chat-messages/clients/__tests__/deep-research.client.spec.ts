@@ -184,6 +184,23 @@ describe('DeepResearchClient against a small research-service', () => {
     });
   });
 
+  it('keeps the budget range of a refusal that carries no marginBps', async () => {
+    const budget = { minMicroUsd: 1_000_000, maxMicroUsd: 20_000_000, defaultMicroUsd: 2_000_000 };
+    respond = () => ({
+      status: 409,
+      body: {
+        code: 'DEEP_RESEARCH_CONSENT_REQUIRED',
+        details: { priceMicroUsd: 1_000_000, budget },
+      },
+    });
+
+    await expect(client.startJob(startBody, 3000)).resolves.toStrictEqual({
+      kind: DeepResearchStartKind.CONSENT,
+      priceMicroUsd: 1_000_000,
+      budget,
+    });
+  });
+
   it('drops a budget range with an unknown shape instead of passing it to the page', async () => {
     respond = () => ({
       status: 409,

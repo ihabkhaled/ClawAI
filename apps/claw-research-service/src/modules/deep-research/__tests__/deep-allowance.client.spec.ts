@@ -79,6 +79,35 @@ describe('the typed client of auth-service allowance (against a local fake)', ()
     });
   });
 
+  it.each([
+    ['with marginBps', { marginBps: 2500 }],
+    ['without marginBps', {}],
+  ])(
+    'reads admit, its refusal and the snapshot %s, keeping the budget range',
+    async (_name, extra) => {
+      const budget = {
+        minMicroUsd: 1_000_000,
+        maxMicroUsd: 20_000_000,
+        defaultMicroUsd: 2_000_000,
+        ...extra,
+      };
+      const request = { userId: 'u1', requestId: 'chat:m1', confirmedPaid: true };
+      reply = { status: 200, body: { ...admitted, maxCostMicroUsd: 700_000, budget } };
+      await expect(client.admit(request)).resolves.toMatchObject({
+        outcome: 'INCLUDED',
+        maxCostMicroUsd: 700_000,
+        budget,
+      });
+      reply = {
+        status: 200,
+        body: { ...admitted, outcome: 'REFUSED', reason: 'NO_CREDIT_OR_LIMIT', budget },
+      };
+      await expect(client.admit(request)).resolves.toMatchObject({ outcome: 'REFUSED', budget });
+      reply = { status: 200, body: { ...admitted, exempt: false, blockedBy: null, budget } };
+      await expect(client.allowance('u1')).resolves.toMatchObject({ budget });
+    },
+  );
+
   it('posts a settlement and reads the snapshot by user', async () => {
     await client.settle({
       userId: 'u1',

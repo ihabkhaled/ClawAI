@@ -91,7 +91,7 @@ const budgetTermsSchema = z
     minMicroUsd: z.number().int().min(0),
     maxMicroUsd: z.number().int().min(0),
     defaultMicroUsd: z.number().int().min(0),
-    marginBps: z.number().int().min(0),
+    marginBps: z.number().int().min(0).optional(),
   })
   .strict();
 

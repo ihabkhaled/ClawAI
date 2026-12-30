@@ -351,7 +351,6 @@ describe('buildDeepResearchGate with budget terms', () => {
     minMicroUsd: 1_000_000,
     maxMicroUsd: 20_000_000,
     defaultMicroUsd: 2_000_000,
-    marginBps: 1060,
   };
   const used = (over: Partial<DeepResearchAllowance> = {}): DeepResearchAllowance =>
     allowance({ remaining: 0, used: 5, budget: terms, ...over });
@@ -365,7 +364,6 @@ describe('buildDeepResearchGate with budget terms', () => {
       minMicroUsd: 1_000_000,
       maxMicroUsd: 4_000_000,
       initialMicroUsd: 2_000_000,
-      marginBps: 1060,
     });
     expect(view.priceMicroUsd).toBe(2_000_000);
   });

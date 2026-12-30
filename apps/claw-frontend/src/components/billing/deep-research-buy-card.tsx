@@ -11,7 +11,6 @@ import { DEEP_RESEARCH_BUDGET_QUERY_KEY } from '@/constants/deep-research.consta
 import { ROUTES } from '@/constants/routes.constants';
 import { useDeepResearchBuy } from '@/hooks/research/use-deep-research-buy';
 import { useTranslation } from '@/lib/i18n';
-import { feePercentText } from '@/utilities/deep-research-budget.utility';
 
 /**
  * "Buy Deep research": one extra job with a budget the person picks (the range and the start value
@@ -28,11 +27,7 @@ export function DeepResearchBuyCard(): ReactElement | null {
     <Card className="max-w-full min-w-0" data-testid="deep-research-buy">
       <CardHeader>
         <CardTitle className="text-lg">{t('deepResearchJobs.budget.buyTitle')}</CardTitle>
-        <CardDescription>
-          {t('deepResearchJobs.budget.buyBody', {
-            fee: buy.choice === null ? '' : feePercentText(buy.choice.marginBps, locale),
-          })}
-        </CardDescription>
+        <CardDescription>{t('deepResearchJobs.budget.buyBody')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {buy.choice === null ? (

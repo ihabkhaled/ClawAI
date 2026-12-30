@@ -44,3 +44,13 @@ describe('Deep research in chat: 13 languages', () => {
     );
   });
 });
+
+describe('Deep research budget texts: the service fee is never a number', () => {
+  it.each(Object.values(Locale))('%s says a fee applies, with no percent', (locale) => {
+    const { budget } = getDictionary(locale).deepResearchJobs;
+    for (const key of ['body', 'bodyExtra', 'fee', 'buyBody'] as const) {
+      expect(budget[key].trim(), key).not.toBe('');
+      expect(budget[key], key).not.toMatch(/[%\u066a\uff05]|\{fee\}/u);
+    }
+  });
+});
