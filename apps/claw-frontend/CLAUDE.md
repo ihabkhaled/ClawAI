@@ -426,6 +426,12 @@ After completing any frontend implementation:
 5. **Evidence**: typecheck output, lint output, test output
 6. **Known gaps or follow-up items**
 
+## A send receipt is not run state (2026-12-30)
+
+`sendParallel` answers "accepted" at once. Never render "processing" from that answer (`mutation.data` is never cleared,
+so it never ends): the thread owns the run. In-thread Compare closes on success; its prompt is full width with the send
+button below it. See `docs/05-frontend/chat-surface-layout.md`.
+
 ## Floating UI must register itself (2026-08-27)
 
 Toasts stack from the bottom edge, and so does everything else that floats there.

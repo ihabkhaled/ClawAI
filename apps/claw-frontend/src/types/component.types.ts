@@ -166,11 +166,7 @@ import type {
 } from './memory.types';
 import type { ModelScaleText } from './model-scale.types';
 import type { NarrationEntry } from './narration.types';
-import type {
-  ParallelModelResponse,
-  ParallelModelTarget,
-  ParallelResponse,
-} from './parallel.types';
+import type { ParallelModelResponse, ParallelModelTarget } from './parallel.types';
 import type { PasswordStrengthResult } from './password-strength.types';
 import type { PipelineResult, PipelineStageResult } from './pipeline.types';
 import type { PlanView } from './plan.types';
@@ -2237,7 +2233,6 @@ export type InThreadComparePanelProps = {
   prompt: string;
   onPromptChange: (value: string) => void;
   onSend: () => void;
-  result: ParallelResponse | undefined;
   isPending: boolean;
   canSend: boolean;
   judgeEnabled: boolean;

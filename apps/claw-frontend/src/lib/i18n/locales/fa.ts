@@ -3048,7 +3048,6 @@ export const fa: TranslationDictionary = {
 
     judgeRanked: 'رتبه {rank} · {score}/{max}',
     modelsProcessing: 'پردازش مدل ...',
-    processingMessage: 'در حال پردازش پیام شما...',
     viewRaw: 'خام',
     viewMarkdown: 'مارک داون',
     copy: 'کپی کنید',

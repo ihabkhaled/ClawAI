@@ -3041,7 +3041,6 @@ export const en: TranslationDictionary = {
 
     judgeRanked: 'Rank {rank} · {score}/{max}',
     modelsProcessing: 'Models processing...',
-    processingMessage: 'Processing your message...',
     viewRaw: 'Raw',
     viewMarkdown: 'Markdown',
     copy: 'Copy',

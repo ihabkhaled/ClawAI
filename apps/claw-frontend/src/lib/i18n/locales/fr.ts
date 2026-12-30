@@ -3133,7 +3133,6 @@ export const fr: TranslationDictionary = {
 
     judgeRanked: 'Rang {rank} · {score}/{max}',
     modelsProcessing: 'Traitement des modèles...',
-    processingMessage: 'Traitement de votre message...',
     viewRaw: 'Texte brut',
     viewMarkdown: 'Markdown',
     copy: 'Copier',

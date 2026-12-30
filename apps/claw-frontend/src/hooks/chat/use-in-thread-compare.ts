@@ -17,7 +17,6 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type {
   ParallelModelTarget,
   ParallelRequest,
-  ParallelResponse,
   ResearchOptions,
   UseInThreadCompareParams,
   UseInThreadCompareReturn,
@@ -209,7 +208,6 @@ export function useInThreadCompare({
     setPrompt,
     handleSend,
     handleCompare,
-    result: mutation.data as ParallelResponse | undefined,
     isPending: mutation.isPending,
     isError: mutation.isError,
     canSend,

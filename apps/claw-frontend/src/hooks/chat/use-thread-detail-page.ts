@@ -213,7 +213,6 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
       onPromptChange: compare.setPrompt,
       onSend: compare.handleSend,
       deepResearchGate: compare.deepResearchGate,
-      result: compare.result,
       isPending: compare.isPending,
       canSend: compare.canSend,
       judgeEnabled: compare.judgeEnabled,

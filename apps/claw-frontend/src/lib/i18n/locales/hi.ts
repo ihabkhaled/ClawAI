@@ -2978,7 +2978,6 @@ export const hi: TranslationDictionary = {
 
     judgeRanked: 'रैंक {rank} · {score}/{max}',
     modelsProcessing: 'मॉडल प्रसंस्करण कर रहे हैं...',
-    processingMessage: 'आपके संदेश को संसाधित किया जा रहा है...',
     viewRaw: 'कच्चा पाठ',
     viewMarkdown: 'मार्कडाउन',
     copy: 'कॉपी करें',

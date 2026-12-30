@@ -3095,7 +3095,6 @@ export const ru: TranslationDictionary = {
 
     judgeRanked: 'Место {rank} · {score}/{max}',
     modelsProcessing: 'Модели обрабатывают...',
-    processingMessage: 'Обработка вашего сообщения...',
     viewRaw: 'Исходный текст',
     viewMarkdown: 'Markdown',
     copy: 'Копировать',

@@ -2928,7 +2928,6 @@ export const th: TranslationDictionary = {
 
     judgeRanked: 'อันดับ {rank} · {score}/{max}',
     modelsProcessing: 'กำลังประมวลผลโมเดล...',
-    processingMessage: 'กำลังประมวลผลข้อความของคุณ...',
     viewRaw: 'ดิบ',
     viewMarkdown: 'มาร์กดาวน์',
     copy: 'สำเนา',

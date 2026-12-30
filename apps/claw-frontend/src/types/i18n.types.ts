@@ -2878,7 +2878,6 @@ export type TranslationDictionary = {
     judgeEscalated: string;
     judgeRanked: string;
     modelsProcessing: string;
-    processingMessage: string;
     viewRaw: string;
     viewMarkdown: string;
     copy: string;

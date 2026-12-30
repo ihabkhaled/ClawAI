@@ -2915,7 +2915,6 @@ export const zh: TranslationDictionary = {
 
     judgeRanked: '排名 {rank} · {score}/{max}',
     modelsProcessing: '模型加工...',
-    processingMessage: '正在处理您的消息...',
     viewRaw: '生的',
     viewMarkdown: '降价',
     copy: '复制',

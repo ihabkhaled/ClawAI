@@ -3146,7 +3146,6 @@ export const de: TranslationDictionary = {
 
     judgeRanked: 'Rang {rank} · {score}/{max}',
     modelsProcessing: 'Modelle verarbeiten...',
-    processingMessage: 'Ihre Nachricht wird verarbeitet...',
     viewRaw: 'Rohtext',
     viewMarkdown: 'Markdown',
     copy: 'Kopieren',

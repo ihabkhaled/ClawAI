@@ -3118,7 +3118,6 @@ export const es: TranslationDictionary = {
 
     judgeRanked: 'Puesto {rank} · {score}/{max}',
     modelsProcessing: 'Los modelos están procesando...',
-    processingMessage: 'Procesando tu mensaje...',
     viewRaw: 'Texto plano',
     viewMarkdown: 'Markdown',
     copy: 'Copiar',

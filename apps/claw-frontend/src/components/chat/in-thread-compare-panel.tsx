@@ -1,4 +1,4 @@
-import { CheckCircle, Loader2, Play } from 'lucide-react';
+import { Loader2, Play } from 'lucide-react';
 
 import { CompareCriticControls } from '@/components/chat/compare-critic-controls';
 import { CompareJudgeControls } from '@/components/chat/compare-judge-controls';
@@ -31,7 +31,6 @@ export function InThreadComparePanel({
   prompt,
   onPromptChange,
   onSend,
-  result,
   isPending,
   canSend,
   judgeEnabled,
@@ -166,7 +165,7 @@ export function InThreadComparePanel({
               <ComposerAttachmentTray {...attachmentTray} />
               <ComposerAttachmentChips {...attachmentChips} />
               <form
-                className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end"
+                className="flex min-w-0 flex-col gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
                   onSend();
@@ -181,13 +180,13 @@ export function InThreadComparePanel({
                   placeholder={t('compare.sendPrompt')}
                   ariaLabel={t('compare.sendPrompt')}
                   disabled={isPending}
-                  className="w-full min-w-0 flex-1"
+                  className="w-full min-w-0"
                 />
                 <Button
                   type="submit"
                   disabled={!canSend || isPending}
                   size="sm"
-                  className="w-full sm:w-auto"
+                  className="w-full sm:w-auto sm:self-end"
                 >
                   {isPending ? (
                     <Loader2 className="me-2 h-4 w-4 animate-spin" />
@@ -198,17 +197,9 @@ export function InThreadComparePanel({
                 </Button>
               </form>
 
-              {/* A platform tool can ask while the lanes run: connect it, or allow this action. */}
-              {isPending || result ? <PluginPromptsHost conversationId={threadId} /> : null}
-
-              {result ? (
-                <div className="bg-muted flex items-center gap-2 rounded-md p-3 text-sm">
-                  <CheckCircle className="h-4 w-4 text-green-500" />
-                  <span className="text-muted-foreground">
-                    {t('compare.processingMessage', { count: selectedModels.length })}
-                  </span>
-                </div>
-              ) : null}
+              {/* A platform tool can ask while the send is out: connect it, or allow this action. Once the
+                run is accepted this panel closes and the thread owns its progress and its cards. */}
+              {isPending ? <PluginPromptsHost conversationId={threadId} /> : null}
             </div>
           </ComposerDropzone>
         </DialogContent>

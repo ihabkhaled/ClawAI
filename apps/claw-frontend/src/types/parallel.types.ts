@@ -203,7 +203,6 @@ export type UseInThreadCompareReturn = {
   // Lower-level imperative entry point. Callers may bypass the controlled
   // textarea and fire a compare with an explicit prompt (e.g. unit tests).
   handleCompare: (prompt: string) => void;
-  result: ParallelResponse | undefined;
   isPending: boolean;
   isError: boolean;
   canSend: boolean;

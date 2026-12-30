@@ -102,7 +102,6 @@ const baseProps = {
   prompt: '',
   onPromptChange: vi.fn(),
   onSend: vi.fn(),
-  result: undefined,
   isPending: false,
   canSend: false,
   judgeEnabled: false,
@@ -249,14 +248,16 @@ describe('InThreadComparePanel — drop-zone scope', () => {
 });
 
 describe('InThreadComparePanel — prompt textarea parity', () => {
-  it('stacks the prompt and submit action on narrow screens', () => {
+  it('puts the submit button below a full-width prompt at every width', () => {
     render(
       withQueryClient(<InThreadComparePanel {...baseProps} allowJudgeMode allowResearchMode />),
     );
 
     const submit = screen.getByRole('button', { name: 'compare.sendPrompt' });
-    expect(submit).toHaveClass('w-full', 'sm:w-auto');
-    expect(submit.closest('form')).toHaveClass('flex-col', 'sm:flex-row', 'min-w-0');
+    const form = submit.closest('form');
+    expect(form).toHaveClass('flex-col', 'min-w-0');
+    expect(form).not.toHaveClass('sm:flex-row');
+    expect(submit).toHaveClass('w-full', 'sm:w-auto', 'sm:self-end');
   });
 
   it('typing into the prompt textarea calls onPromptChange with the new value', () => {
@@ -441,6 +442,17 @@ describe('InThreadComparePanel — voice/video recorder', () => {
       ),
     );
     expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-uploading', 'true');
+  });
+});
+
+describe('InThreadComparePanel — after a run', () => {
+  // The send only answers "accepted". The panel used to keep that receipt and draw
+  // "Processing your message" from it for ever: the thread owns the run, not the panel.
+  it('shows no processing note when reopened after an accepted run', () => {
+    const receipt = { messageId: 'm1', threadId: 'thread-1', responses: [] };
+    const props = { ...baseProps, result: receipt };
+    render(withQueryClient(<InThreadComparePanel {...props} allowJudgeMode allowResearchMode />));
+    expect(screen.queryByText('compare.processingMessage')).not.toBeInTheDocument();
   });
 });
 

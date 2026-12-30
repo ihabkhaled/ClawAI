@@ -2983,7 +2983,6 @@ export const ar: TranslationDictionary = {
 
     judgeRanked: 'المرتبة {rank} · {score}/{max}',
     modelsProcessing: 'جاري معالجة النماذج...',
-    processingMessage: 'جاري معالجة رسالتك...',
     viewRaw: 'نص خام',
     viewMarkdown: 'ماركداون',
     copy: 'نسخ',

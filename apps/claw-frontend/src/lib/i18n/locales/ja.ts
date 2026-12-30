@@ -3052,7 +3052,6 @@ export const ja: TranslationDictionary = {
 
     judgeRanked: '順位 {rank} · {score}/{max}',
     modelsProcessing: 'モデルを処理しています...',
-    processingMessage: 'メッセージを処理しています...',
     viewRaw: '生',
     viewMarkdown: 'マークダウン',
     copy: 'コピー',
