@@ -10,6 +10,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 
 | Record                                                                                                                                  | Verdict |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| [2026-12-30-watchdog-admin-never-blocked](2026-12-30-watchdog-admin-never-blocked.md)                                                   | PARTIAL |
 | [2026-12-30-deep-research-job-charge-ledger](2026-12-30-deep-research-job-charge-ledger.md)                                             | PARTIAL |
 | [2026-12-30-testing-phase-notice](2026-12-30-testing-phase-notice.md)                                                                   | PARTIAL |
 | [2026-12-30-one-answer-body](2026-12-30-one-answer-body.md)                                                                             | PARTIAL |

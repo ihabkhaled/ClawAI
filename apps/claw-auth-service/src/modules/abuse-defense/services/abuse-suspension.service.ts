@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 
-import { UserRole } from '../../../common/enums';
 import { SessionRevocationCacheService } from '../../auth/services/session-revocation-cache.service';
 import { SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
 import { UsersRepository } from '../../users/repositories/users.repository';
@@ -17,6 +16,7 @@ import type {
 } from '../types/abuse-defense.types';
 import { suspensionDurationMs, suspensionLevelFor } from '../utilities/abuse-escalation.utility';
 import { autoSuspensionReason } from '../utilities/auto-suspension.utility';
+import { isAdministrator } from '../utilities/is-administrator.utility';
 import { AbuseAuditService } from './abuse-audit.service';
 
 /**
@@ -52,7 +52,7 @@ export class AbuseSuspensionService {
     if (user === null) {
       return { outcome: AbuseSignalOutcome.IGNORED };
     }
-    if (user.role === UserRole.ADMIN || user.isSuperAdmin) {
+    if (isAdministrator(user)) {
       return { outcome: AbuseSignalOutcome.PROTECTED_ACCOUNT };
     }
     if (

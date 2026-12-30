@@ -22,7 +22,14 @@ Then open **Admin > Security watchdog > Blocks**. It must say "The server is app
 
 ## Undo one block
 
-Admin page: **Blocks > Unblock**. The address is also protected from automatic blocking for 7 days.
+Admin page: **Blocks > Unblock**. It lifts the address, the accounts blocked with it and their devices, and protects the
+address from automatic blocking for 7 days. After a day the address block ends by itself but the accounts stay blocked
+up to 7 days: the button is then in the history, on the same block.
+
+- "Could not unblock": auth-service did not answer, nothing changed; try again.
+- One account still blocked: another address may have blocked it too (undo that one), or an administrator banned it. The
+  unban in the user's admin page frees one account whatever blocked it.
+- Administrators are never blocked by account or device, only possibly by address.
 
 If you are the one blocked, use another network (or the provider's console) and run:
 

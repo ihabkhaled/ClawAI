@@ -24,6 +24,10 @@ export type WatchdogBlock = {
   endedByUserId: string | null;
   skipReason: WatchdogSkipReason | null;
   enforcement: WatchdogEnforcement | null;
+  /** Active, or ended while its accounts are still blocked. */
+  canUnblock: boolean;
+  /** Accounts and devices stay blocked longer than the address. Null when none are. */
+  accountsBlockedUntil: string | null;
 };
 
 /** `GET /admin/watchdog/response`. */

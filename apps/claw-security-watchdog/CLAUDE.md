@@ -51,6 +51,9 @@ is that wrapper for `pino`; add one the same way for any new library).
   [ADR-336](../../docs/13-adr/adr-336-unattended-work-signs-on-the-server-and-admins-can-block-by-hand.md)): a pass
   labels, it never hides. Never add an evidence kind that means harm or access to the allow-list, never give the
   host-submit door another actor or an address scope, never trust a key without an end date.
+- Whatever a block does elsewhere, Unblock must undo: `BlockService.unblock` frees accounts and devices first and fails
+  loudly. A new side effect of a block ships with its undo.
+- No script of ours may start an unknown container on the server; it raises a high alert here.
 - A hand-made block goes through `BlockService.blockByAdmin`, never around it. No override for the never-block rules.
 - `WATCHDOG_AUTO_ACTION_ENABLED` (`src/shared/feature-flags.ts`) is hard-defaulted to `false`.
   Every watcher that can take a remediation action (stop a container, ban an IP, rotate a

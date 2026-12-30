@@ -1202,8 +1202,14 @@ out to be a replay), `LoginScreeningService.recordSuccess` (a banned device), an
 device rows within `lookbackDays` is banned for `blockDays` (`AUTO_ABUSE:ATTACK_BLOCK`), signed
 out, and its devices get `ATTACK_BLOCK` marks expiring with the ban. Administrators are skipped;
 an already banned account still gets marks; the ordinary unban lifts both. Answer:
-`{ blockedUserIds, markedDevices }`. Accounts sharing an address (office, mobile carrier) are all
+`{ blockedUserIds, accountIds, markedDevices }` (`accountIds`: every account acted on, for the undo). Accounts sharing an address (office, mobile carrier) are all
 blocked: the owner chose this on 2026-12-28.
+
+`POST /api/v1/internal/abuse/attack-unblock` (service token, never proxied), body
+`{ ip, blockedAt, actorUserId, accountIds? }` (at most 200 ids; without them the accounts are found by address), undoes
+one block: the bans that started within a minute of `blockedAt` and those accounts' `ATTACK_BLOCK` marks. Bans from
+another block, another rule or an administrator stay. Safe to repeat. Answer: `{ unblockedUserIds, liftedDevices }`; a
+failure is an error, never a silent partial success.
 
 `POST /api/v1/internal/abuse/signals` (service token, never proxied by nginx):
 
@@ -2038,8 +2044,10 @@ auth-service must be live before research-service sends this surface: an older o
 ## Expiring attack marks (`ATTACK_BLOCK`, 2026-12-28)
 
 `banned_device_marks` now carries a nullable `expires_at` and a new reason, `ATTACK_BLOCK`. A device with an
-unexpired `ATTACK_BLOCK` mark is refused sign-in **before the password check** and refused sign-up; the refusal is
-the same generic one as before, so it names no device and gives no reason. Lifetime-ban marks behave as they did:
+unexpired `ATTACK_BLOCK` mark is refused sign-in **after the password check and before a session exists**, except for an
+administrator, who is never blocked, and refused sign-up. The refusal is the same generic one as before, so it names no
+device and gives no reason. A request with no `device` is refused when a blocked device was used by that account or was
+last seen on that address. Lifetime-ban marks behave as they did:
 they refuse sign-up and only flag existing accounts. Unbanning the source account lifts the marks.
 
 Migration: `20261228150000_banned_device_mark_expiry` (adds `expires_at`; one mark per device hash, source account and

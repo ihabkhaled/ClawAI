@@ -175,15 +175,15 @@ cannot be returned.
 
 All under `/api/v1/admin/watchdog`, admin only.
 
-| Method and path                    | Does                                                                             |
-| ---------------------------------- | -------------------------------------------------------------------------------- |
-| `GET response`                     | switch, limits, active count, helper state                                       |
-| `GET response/blocks`              | `active` and `history`; each block has `enforcement` applied, waiting or refused |
-| `POST response/settings`           | `{ "enabled": boolean }`                                                         |
-| `POST response/blocks/:id/unblock` | lifts an active block                                                            |
-| `GET ai`                           | settings, providers, throttle limits, recent analyses                            |
-| `POST ai/settings`                 | `{ enabled, provider, model }`; answers like `GET ai`                            |
-| `GET ai/analyses/:alertId`         | `{ enabled, analysis }`; `analysis` is null when there is none                   |
+| Method and path                    | Does                                                                                                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET response`                     | switch, limits, active count, helper state                                                                                                                |
+| `GET response/blocks`              | `active` and `history`; each block has `enforcement` applied, waiting or refused, `canUnblock`, and `accountsBlockedUntil` (null when no account is held) |
+| `POST response/settings`           | `{ "enabled": boolean }`                                                                                                                                  |
+| `POST response/blocks/:id/unblock` | lifts the address and frees its accounts and devices; 503 `UNBLOCK_FAILED` with nothing changed when auth-service fails; 404 when nothing is left to undo |
+| `GET ai`                           | settings, providers, throttle limits, recent analyses                                                                                                     |
+| `POST ai/settings`                 | `{ enabled, provider, model }`; answers like `GET ai`                                                                                                     |
+| `GET ai/analyses/:alertId`         | `{ enabled, analysis }`; `analysis` is null when there is none                                                                                            |
 
 No route runs an analysis: `POST ai/analyses/:alertId` was removed and answers 404.
 

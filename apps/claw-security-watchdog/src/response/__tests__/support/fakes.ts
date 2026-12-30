@@ -60,6 +60,14 @@ export class FakeBlockStore implements BlockStore {
     return [...this.records].reverse().slice(0, limit);
   }
 
+  async find(id: string): Promise<BlockRecord | null> {
+    return this.records.find((record) => record.id === id) ?? null;
+  }
+
+  async listByAddressSince(address: string, since: Date): Promise<BlockRecord[]> {
+    return this.records.filter((r) => r.address === address && r.createdAt >= since);
+  }
+
   async countActive(): Promise<number> {
     return this.active().length;
   }
@@ -88,7 +96,9 @@ export class FakeBlockStore implements BlockStore {
   }
 
   async lift(id: string, userId: string, now: Date): Promise<BlockRecord | null> {
-    const record = this.active().find((r) => r.id === id);
+    const record = this.records.find(
+      (r) => r.id === id && (r.status === 'active' || r.status === 'expired'),
+    );
     if (record === undefined) return null;
     Object.assign(record, { status: 'lifted', endedAt: now, endedByUserId: userId });
     return record;

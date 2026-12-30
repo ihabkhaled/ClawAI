@@ -49,6 +49,20 @@ export class MongoBlockStore implements BlockStore {
     return document === null ? null : toRecord(document);
   }
 
+  async find(id: string): Promise<BlockRecord | null> {
+    const document = await (await blocks()).findOne({ _id: id });
+    return document === null ? null : toRecord(document);
+  }
+
+  async listByAddressSince(address: string, since: Date): Promise<BlockRecord[]> {
+    const documents = await (
+      await blocks()
+    )
+      .find({ address, status: { $in: ['active', 'expired'] }, createdAt: { $gte: since } })
+      .toArray();
+    return documents.map(toRecord);
+  }
+
   async listActive(): Promise<BlockRecord[]> {
     const documents = await (
       await blocks()
@@ -112,7 +126,7 @@ export class MongoBlockStore implements BlockStore {
     const document = await (
       await blocks()
     ).findOneAndUpdate(
-      { _id: id, status: 'active' },
+      { _id: id, status: { $in: ['active', 'expired'] } },
       { $set: { status: 'lifted', endedAt: now, endedByUserId: userId } },
       { returnDocument: 'after' },
     );

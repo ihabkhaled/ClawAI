@@ -6,6 +6,8 @@ import { HttpError } from '../alerting/http/http-error';
 import { readCappedJsonBody } from '../alerting/http/read-capped-json-body';
 import { lookupSessionState, type SessionStateLookup } from '../alerting/http/session-state-lookup';
 import { clientAddress } from '../self-protection/client-address';
+import { logger } from '../shared/logger';
+import { accountsHeldUntil, canUnblock } from './account-hold';
 import { getResponseRuntime, type ResponseRuntime } from './index';
 import {
   ADMIN_PROTECTION_MS,
@@ -36,6 +38,7 @@ function enforcementOf(block: BlockRecord, blocker: BlockerStatus): string | nul
 }
 
 function toView(block: BlockRecord, blocker: BlockerStatus): Record<string, unknown> {
+  const now = Date.now();
   return {
     id: block.id,
     address: block.address,
@@ -49,6 +52,8 @@ function toView(block: BlockRecord, blocker: BlockerStatus): Record<string, unkn
     endedByUserId: block.endedByUserId,
     skipReason: block.skipReason,
     enforcement: enforcementOf(block, blocker),
+    canUnblock: canUnblock(block, now),
+    accountsBlockedUntil: accountsHeldUntil(block, now)?.toISOString() ?? null,
   };
 }
 
@@ -134,6 +139,22 @@ async function blockByHand(
   return { statusCode: 200, body: toView(result.record, await runtime.blockerStatus()) };
 }
 
+async function unblock(
+  runtime: ResponseRuntime,
+  blockId: string,
+  userId: string,
+): Promise<RouteResult> {
+  let lifted: BlockRecord | null;
+  try {
+    lifted = await runtime.service.unblock(blockId, userId);
+  } catch (error) {
+    logger.error({ error: String(error), blockId }, 'auto-block: the unblock did not finish');
+    throw new HttpError(503, 'UNBLOCK_FAILED', 'Not everything could be unblocked. Try again');
+  }
+  if (lifted === null) throw new HttpError(404, 'NOT_FOUND', 'Nothing to unblock with that id');
+  return { statusCode: 200, body: toView(lifted, await runtime.blockerStatus()) };
+}
+
 /** The auto-block API. null when the path and method are not one of ours. */
 export async function routeResponse(
   request: IncomingMessage,
@@ -160,10 +181,6 @@ export async function routeResponse(
     await runtime.settings.setEnabled(enabled, admin.id, new Date());
     return { statusCode: 200, body: await overview(runtime) };
   }
-  if (blockId !== undefined) {
-    const lifted = await runtime.service.unblock(blockId, admin.id);
-    if (lifted === null) throw new HttpError(404, 'NOT_FOUND', 'No active block with that id');
-    return { statusCode: 200, body: toView(lifted, await runtime.blockerStatus()) };
-  }
+  if (blockId !== undefined) return unblock(runtime, blockId, admin.id);
   return { statusCode: 200, body: isList ? await list(runtime) : await overview(runtime) };
 }

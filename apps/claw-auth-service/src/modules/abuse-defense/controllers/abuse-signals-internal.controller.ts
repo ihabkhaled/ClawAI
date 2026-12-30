@@ -4,10 +4,15 @@ import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type AbuseSignalBodyDto, abuseSignalBodySchema } from '../dto/abuse-signal.dto';
-import { type AttackBlockBodyDto, attackBlockBodySchema } from '../dto/attack-block.dto';
+import {
+  type AttackBlockBodyDto,
+  attackBlockBodySchema,
+  type AttackUnblockBodyDto,
+  attackUnblockBodySchema,
+} from '../dto/attack-block.dto';
 import { AbuseSignalService } from '../services/abuse-signal.service';
 import { AttackBlockService } from '../services/attack-block.service';
-import type { AttackBlockResult } from '../types/abuse-defense.types';
+import type { AttackBlockResult, AttackUnblockResult } from '../types/abuse-defense.types';
 
 /**
  * Other services report that an account's OWN valid token did something abusive (an SSRF refusal,
@@ -31,6 +36,15 @@ export class AbuseSignalsInternalController {
     @Body(new ZodValidationPipe(attackBlockBodySchema)) body: AttackBlockBodyDto,
   ): Promise<AttackBlockResult> {
     return this.attackBlocks.blockByIp(body);
+  }
+
+  /** The security watchdog: an administrator undid a block, so its accounts and devices are freed too. */
+  @Post('attack-unblock')
+  @HttpCode(200)
+  async attackUnblock(
+    @Body(new ZodValidationPipe(attackUnblockBodySchema)) body: AttackUnblockBodyDto,
+  ): Promise<AttackUnblockResult> {
+    return this.attackBlocks.unblock(body);
   }
 
   @Post('signals')

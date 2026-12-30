@@ -271,6 +271,10 @@ Before writing an address block, `response/account-block.client.ts` asks auth-se
 admins excluded). The counts are appended to the block reason; a failed call never stops the address
 block. Details: ADR-282 update of 2026-12-28.
 
+Unblock calls `internal/abuse/attack-unblock` first, for every block of that address in the last 7 days, and lifts the
+address only if that worked (503 `UNBLOCK_FAILED` otherwise). Hand-made blocks touch no accounts. Details: ADR-282 update
+of 2026-12-30.
+
 ## The query behind a database alert
 
 The alert detail returns `query` (database, statement with literals removed, matched patterns) for alerts whose evidence holds `normalizedQuery`; the admin screen shows it as plain text. It does not prove the statement succeeded.

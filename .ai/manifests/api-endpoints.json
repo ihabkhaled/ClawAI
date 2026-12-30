@@ -1287,6 +1287,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/abuse/attack-unblock",
+        "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/abuse/signals",
         "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
       },
@@ -6603,5 +6608,5 @@
     ]
   },
   "generated": true,
-  "total": 1311
+  "total": 1312
 }

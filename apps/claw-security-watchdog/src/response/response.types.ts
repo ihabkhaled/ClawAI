@@ -31,12 +31,19 @@ export interface BlockRecord {
   endedAt: Date | null;
   endedByUserId: string | null;
   skipReason: SkipReason | null;
+  /**
+   * The accounts blocked with the address, for the undo. Empty: none. Null or absent (a row from
+   * before 2026-12-30): not known.
+   */
+  accountIds?: string[] | null;
 }
 
 export interface BlockStore {
   ensureIndexes(): Promise<void>;
   insert(record: BlockRecord): Promise<void>;
   findActiveByAddress(address: string): Promise<BlockRecord | null>;
+  find(id: string): Promise<BlockRecord | null>;
+  listByAddressSince(address: string, since: Date): Promise<BlockRecord[]>;
   listActive(): Promise<BlockRecord[]>;
   list(limit: number): Promise<BlockRecord[]>;
   countActive(): Promise<number>;
@@ -45,7 +52,7 @@ export interface BlockStore {
   wasLiftedSince(address: string, since: Date): Promise<boolean>;
   hasSkipSince(address: string, reason: SkipReason, since: Date): Promise<boolean>;
   expireDue(now: Date): Promise<number>;
-  /** Null when there is no active block with that id. */
+  /** Null when there is no active or expired block with that id. */
   lift(id: string, userId: string, now: Date): Promise<BlockRecord | null>;
 }
 

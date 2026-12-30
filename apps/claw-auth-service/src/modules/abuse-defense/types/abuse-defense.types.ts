@@ -128,11 +128,36 @@ export type DeviceMarkInput = {
 
 /** What one attack block did. */
 export type AttackBlockResult = {
+  /** Banned by this block. */
   blockedUserIds: string[];
+  /** Every account it acted on, also one that was already banned: what an unblock must undo. */
+  accountIds: string[];
   markedDevices: number;
 };
 
+/** What undoing one attack block did. */
+export type AttackUnblockResult = {
+  unblockedUserIds: string[];
+  liftedDevices: number;
+};
+
+/** The ban one attack block started: its account and the time window it must have started in. */
+export type AttackBanWindow = {
+  userId: string;
+  startedFrom: Date;
+  startedTo: Date;
+};
+
+/** What a request without a `device` object can still be matched by. */
+export type DevicelessOrigin = {
+  /** Null on a sign-up: there is no account yet. */
+  userId: string | null;
+  ip: string | null;
+};
+
 export type AttackedAccountOutcome = {
+  /** False for an administrator or a deleted account: nothing was done. */
+  touched: boolean;
   banned: boolean;
   markedDevices: number;
 };

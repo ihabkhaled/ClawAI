@@ -266,3 +266,22 @@ Nothing calls the endpoint until the watchdog change that follows.
 The two sentences above that say nothing creates `ATTACK_BLOCK` marks, or calls the endpoint, are history: the security
 watchdog's block step calls `internal/abuse/attack-block` for an address it blocks (7 days, accounts seen in the last 30).
 A failed call is logged and the address is still blocked.
+
+## Update 2026-12-30: administrators are never blocked, undo is complete, no device is not a way in
+
+Replaces "refused sign-in before the password is checked" above.
+
+- **Administrators are never blocked.** The block skipped administrator accounts, but the device check at sign-in ran
+  before the account was known, so an administrator sharing a browser with a banned account was locked out for 7 days.
+  The check now runs after the password is verified and before a session exists, and lets administrators and the super
+  administrator through. `isAdministrator` is the one definition. Owner rule: ban every match, administrators exempt.
+- **A request without `device` is not waved through.** It is refused when an attack-blocked device was used by that
+  account, or was last seen on that address (sign-up: the address only). Cost: a client that sends no device from such
+  an address is refused while the mark lasts, unless it is an administrator.
+- **`internal/abuse/attack-unblock`** undoes one attack block: its bans, by start time within a minute, and its device
+  marks. A ban from another attack block, another rule or an administrator stays, and so do lifetime marks.
+- Rejected: checking the device before the password and exempting administrators by typed address. It would tell a
+  stranger which addresses are administrators.
+
+Limits: a made-up `device` object still passes the device check (the account ban does not depend on it). With the right
+password, a blocked device gets the generic 403; with a wrong one, the normal invalid-credentials answer.

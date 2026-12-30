@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { OwnPassActor } from '../../own-pass/own-pass.types';
 import { BlockService } from '../block-service';
 import { parseCrawlerRanges, type AddressRange } from '../protected-addresses';
+import type { AccountUnblockRequest } from '../account-block.client';
 import type { BlockRecord } from '../response.types';
 import {
   ACCESS_LOG,
@@ -24,6 +25,8 @@ describe('BlockService', () => {
   let adminsKnown: boolean;
   let crawlers: AddressRange[] | null;
   let service: BlockService;
+  let accountUnblocks: AccountUnblockRequest[];
+  let authDown: boolean;
   let ownWork: ((event: { rawEvidence: Record<string, unknown> }) => boolean) | 'broken';
 
   const build = (): BlockService =>
@@ -37,6 +40,15 @@ describe('BlockService', () => {
       ownAddresses: async () => new Set(['11.0.0.1']),
       publish: async (active: readonly BlockRecord[]) => {
         published.push(active.map((record) => record.address));
+      },
+      blockAccounts: async () => ({
+        blockedUserIds: ['mallory'],
+        accountIds: ['mallory', 'shared'],
+        markedDevices: 3,
+      }),
+      unblockAccounts: async (request) => {
+        if (authDown) throw new Error('auth-service down');
+        accountUnblocks.push(request);
       },
       labelOwnWork: async (event) => {
         if (ownWork === 'broken') throw new Error('store down');
@@ -61,6 +73,8 @@ describe('BlockService', () => {
     adminsKnown = true;
     crawlers = parseCrawlerRanges('66.249.64.0/19 google;\n');
     ownWork = () => false;
+    accountUnblocks = [];
+    authDown = false;
     service = build();
   });
 
@@ -262,6 +276,72 @@ describe('BlockService', () => {
     await attack();
     expect(store.active()).toHaveLength(0);
     expect(store.records.at(-1)?.skipReason).toBe('unblocked-by-admin');
+  });
+
+  it('one unblock also frees the accounts and devices blocked with the address', async () => {
+    await attack();
+    const block = store.active()[0];
+    await service.unblock(block?.id ?? '', 'admin-7');
+    expect(accountUnblocks).toEqual([
+      {
+        ip: ATTACKER,
+        blockedAt: block?.createdAt,
+        actorUserId: 'admin-7',
+        accountIds: ['mallory', 'shared'],
+      },
+    ]);
+  });
+
+  it('changes nothing when the accounts cannot be freed, so the admin can try again', async () => {
+    await attack();
+    const id = store.active()[0]?.id ?? '';
+    authDown = true;
+    await expect(service.unblock(id, 'admin-7')).rejects.toThrow('auth-service down');
+    expect(store.active()).toHaveLength(1);
+    authDown = false;
+    expect((await service.unblock(id, 'admin-7'))?.status).toBe('lifted');
+  });
+
+  it('still frees the accounts after the address block ended, until their 7 days are over', async () => {
+    await attack();
+    const id = store.active()[0]?.id ?? '';
+    clock += 25 * HOUR;
+    await service.tick();
+    expect(store.records[0]?.status).toBe('expired');
+    expect((await service.unblock(id, 'admin-7'))?.status).toBe('lifted');
+    expect(accountUnblocks).toHaveLength(1);
+  });
+
+  it('has nothing to undo once the account bans ended too', async () => {
+    await attack();
+    const id = store.active()[0]?.id ?? '';
+    clock += 8 * 24 * HOUR;
+    await service.tick();
+    expect(await service.unblock(id, 'admin-7')).toBeNull();
+    expect(accountUnblocks).toHaveLength(0);
+  });
+
+  it('undoes every block of that address, because an earlier one may hold the ban', async () => {
+    await attack();
+    clock += 25 * HOUR;
+    await attack();
+    expect(store.records.map((record) => record.status)).toEqual(['expired', 'active']);
+    await service.unblock(store.active()[0]?.id ?? '', 'admin-7');
+    expect(accountUnblocks).toHaveLength(2);
+    expect(store.records.map((record) => record.status)).toEqual(['lifted', 'lifted']);
+  });
+
+  it('asks auth-service to find the accounts of a block recorded before they were listed', async () => {
+    await attack();
+    delete store.records[0]?.accountIds;
+    await service.unblock(store.active()[0]?.id ?? '', 'admin-7');
+    expect(accountUnblocks[0]?.accountIds).toBeNull();
+  });
+
+  it('touches no account when a hand-made block is undone', async () => {
+    const made = await byHand(ATTACKER);
+    if (made.ok) await service.unblock(made.record.id, 'admin-7');
+    expect(accountUnblocks).toHaveLength(0);
   });
 
   it('says so when the list cannot be written, and recovers', async () => {

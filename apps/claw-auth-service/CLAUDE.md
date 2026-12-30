@@ -979,6 +979,9 @@ admin route, and the token and session audit table).
 - **Banned devices.** A LIFETIME admin ban marks the account's peppered device hashes (`banned_device_marks`, no foreign
   key on purpose). A new sign-up on a marked device is `403 SIGNUP_UNAVAILABLE` (after the bot check); other existing
   accounts are flagged, never banned. Unban lifts the marks.
+- **Attack blocks never stop an administrator** (owner rule). The device check of `LoginScreeningService` runs after the
+  password, where the account is known; never move it before. Use `isAdministrator`, never a role test of your own. A
+  missing `device` is checked by account and address, not skipped. `attack-unblock` must undo all `attack-block` does.
 - **DI trap:** a constructor parameter typed `Pick<...>` or an interface is emitted as `Object` and Nest cannot resolve
   it (the dev container crash-looped on `GlobalExceptionFilter`, 2026-11-28). Name the token with `@Inject(Class)`.
   `app/__tests__/app-module-wiring.spec.ts` compiles the real module graph; keep it green.

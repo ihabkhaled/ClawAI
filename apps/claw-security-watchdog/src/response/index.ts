@@ -4,7 +4,7 @@ import { onWatchdogEvent } from '../shared/event-bus';
 import { logger } from '../shared/logger';
 import { loadHostCollectorDir } from '../watchers/host/config';
 import { loadLogWatcherConfig } from '../watchers/log/config';
-import { blockAccountsAt } from './account-block.client';
+import { blockAccountsAt, unblockAccountsAt } from './account-block.client';
 import { AdminAddressTracker } from './admin-address-tracker';
 import { BlockService } from './block-service';
 import { readBlockerStatus, writeBlockRequests } from './blocker-files';
@@ -67,6 +67,7 @@ export function createResponseRuntime(config: ResponseConfig): ResponseRuntime {
       new Set([...(await ownFromContainer()), ...(await blockerStatus()).ownAddresses]),
     publish: (active, now) => writeBlockRequests(config.outboxDir, active, now),
     blockAccounts: blockAccountsAt,
+    unblockAccounts: unblockAccountsAt,
     labelOwnWork: createOwnWorkLabeller(),
   });
   return {

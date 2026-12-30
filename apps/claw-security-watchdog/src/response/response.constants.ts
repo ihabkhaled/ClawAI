@@ -3,6 +3,8 @@
  * same duration and caps on its side; a test compares the two, so change them together.
  */
 export const BLOCK_DURATION_MS = 24 * 60 * 60_000;
+// invariant(security): the owner-set length of the account and device block behind an address (ADR-282).
+export const ACCOUNT_BLOCK_DAYS = 7;
 export const MAX_ACTIVE_BLOCKS = 100;
 export const MAX_BLOCKS_PER_HOUR = 20;
 export const HOUR_MS = 60 * 60_000;
