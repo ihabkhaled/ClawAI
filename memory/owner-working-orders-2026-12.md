@@ -29,8 +29,8 @@ Web repository (watchdog included) and the coding agent repository.
 
 **The durable lesson.** The board is this project's way of communication.
 
-**How to apply.** Draw it first, with `npm run progress:board`, unasked.
-[Rule 79](../rules/79-every-progress-answer-shows-the-board.md) covers progress answers.
+**How to apply.** Draw it first, with `npm run progress:board`, unasked, and send an updated one every 2 minutes (1 to 2)
+while work runs. [Rule 79](../rules/79-every-progress-answer-shows-the-board.md) items 9 and 10.
 
 ### The ClawAI agent writes the code, Claude drives and reviews (2026-12-29)
 

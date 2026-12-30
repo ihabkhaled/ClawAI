@@ -1,9 +1,13 @@
 # Skill — show the progress board
 
-Use it when work has two or more parts, and every time the owner asks "progress?".
+Use it first thing in every new chat, every 2 minutes while work runs, at every status update about work with two or more
+parts, and every time the owner asks "progress?".
 Rule: [`rules/79-every-progress-answer-shows-the-board.md`](../rules/79-every-progress-answer-shows-the-board.md).
 
 ## 1. Write the board file when the work starts
+
+In a new chat this comes before anything else, so that the first reply opens with the board. One task is a one-row board.
+If a board file of the work already exists, draw that one.
 
 One JSON file next to the work, outside git (for example the fleet or scratch folder). Paths may be relative to the file.
 
@@ -58,6 +62,12 @@ Paste the output in a `text` block, then at most 5 short lines in English: finis
     ALL 36                       ████████░░  80%  14 of 36 finished
       Fixes and safety           ████████░░  85%  3 of 6 finished
       Real-use proof             ███████░░░  70%  2 of 5 finished
+
+## 4. Keep sending it while work runs
+
+Send an updated board every 2 minutes (1 to 2) until nothing runs. If the tool has a session timer, set one when the work
+starts and stop it when the work ends. `--watch` prints only on a change, so it does not replace the timer
+([rules/79](../rules/79-every-progress-answer-shows-the-board.md) item 10).
 
 ## Mistakes to avoid
 

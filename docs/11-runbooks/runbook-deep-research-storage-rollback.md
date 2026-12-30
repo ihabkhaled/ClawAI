@@ -65,6 +65,15 @@ not claim, settle, hand over, sweep or end it, and the jobs behind it go on. So 
 An image from before the guards does not look at the number and would run the job. The deploy floor that refuses such an image
 is built with the release that turns the rule on; until then do not start jobs of a newer rule.
 
+## Going back past the release that keeps money after a report is deleted
+
+An image from before it needs no file, but until the newer release is back:
+
+1. A finished job whose owner deletes it before it is settled is given back instead of charged.
+2. Its retention sweep deletes emptied rows again. A job that has rows in `research_job_charges` is refused by the database, so
+   the whole sweep logs `research.deep sweep failed` every round and removes nothing. No money is lost: go forward, do not
+   drop the constraint.
+
 ## Everything else in the same change
 
 The new tables, columns and indexes are additive. An older image ignores them: leave them in place. Do not drop an enum

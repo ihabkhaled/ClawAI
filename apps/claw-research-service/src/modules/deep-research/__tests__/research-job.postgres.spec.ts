@@ -262,7 +262,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     expect(after.leaseUntil?.getTime()).toBe(LATER.getTime());
   });
 
-  it('sweeps a settled job finished before the cutoff, and nothing else (made-up rows)', async () => {
+  it('empties a settled job finished before the cutoff, and nothing else (made-up rows)', async () => {
     const cutoff = new Date('2026-09-01T00:00:00.000Z');
     const before = new Date(cutoff.getTime() - 1);
     async function finished(finishedAt: Date, settledAt: Date | null) {
@@ -277,14 +277,14 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     const owed = await finished(before, null);
     const edge = await finished(cutoff, NOW);
 
-    await repo.deleteFinishedBefore(cutoff);
+    while ((await repo.emptyExpired(cutoff, NOW, 200)) > 0);
 
-    const left = await prisma.researchJob.findMany({
+    const rows = await prisma.researchJob.findMany({
       where: { id: { in: [old.id, owed.id, edge.id] } },
-      select: { id: true },
     });
-    expect(left.map((job) => job.id).sort()).toEqual([owed.id, edge.id].sort());
-    // The sweep removes the job row only: the run that holds the evidence is not part of it.
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((job) => job.deletedAt !== null).map((job) => job.id)).toEqual([old.id]);
+    // The sweep empties the job only: the run that holds the evidence is not part of it.
     await expect(prisma.researchRun.count({ where: { id: old.runId } })).resolves.toBe(1);
   });
 

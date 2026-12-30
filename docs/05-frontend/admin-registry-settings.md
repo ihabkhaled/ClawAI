@@ -149,3 +149,8 @@ The "Coding agent" group also holds the request helper switch, its input limit a
 `registry-setting-text/chat.ts` carries the title and description of `chat.agentPreviewEnabled`,
 `chat.agentPreviewFlushMs` and `chat.agentPreviewMaxEventsPerRun` in all 13 locales. The preview itself is drawn by the
 coding agent, not by the web app.
+
+## Deep research admission setting text (2026-12-30)
+
+`registry-setting-text/research-admission.ts` carries the research admission settings in all 13 locales. The retention
+description says what the retention sweep now does with a finished job and its charge rows.

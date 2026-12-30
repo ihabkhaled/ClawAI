@@ -41,4 +41,4 @@ rule may be started until the deploy floor exists: [runbook](../11-runbooks/runb
   a give-back by this image returns the first charge only.
 - A start that read "not switched yet" just before the time is stored can still finish under the old rules.
 - Seen, not changed: deleting a finished job of today's rules before it is settled wipes its report, and it is then given back
-  instead of charged.
+  instead of charged. Fixed the same day: [the money of a job outlives its report](2026-12-30-deep-research-money-outlives-reports.md).

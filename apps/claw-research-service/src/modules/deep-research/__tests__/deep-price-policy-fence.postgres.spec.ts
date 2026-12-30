@@ -215,12 +215,13 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
     await expect(repo.listOwned(theirs.userId, 10)).resolves.toEqual([]);
   });
 
-  it('is shown in the list, and retention removes it only once it is settled', async () => {
+  it('is shown in the list, and retention empties it only once it is settled', async () => {
     const theirs = await newer({ status: COMPLETED, finishedAt: minutes(-90) });
     expect((await repo.listOwned(theirs.userId, 10)).map((job) => job.id)).toEqual([theirs.id]);
-    await expect(repo.deleteFinishedBefore(NOW)).resolves.toBe(0);
+    await expect(repo.emptyExpired(NOW, NOW, 10)).resolves.toBe(0);
     await repo.markSettled(theirs.id, NOW);
-    await expect(repo.deleteFinishedBefore(NOW)).resolves.toBe(1);
+    await expect(repo.emptyExpired(NOW, NOW, 10)).resolves.toBe(1);
+    await expect(repo.listOwned(theirs.userId, 10)).resolves.toEqual([]);
   });
 
   it('survives the deletion of its account without a word of the person, and goes once settled', async () => {

@@ -10,6 +10,7 @@ import {
   ResearchCostOrigin,
   ResearchCostStatus,
   type ResearchJob,
+  ResearchJobRemoval,
   ResearchJobStatus,
   ResearchReadRoute,
 } from '../../../generated/prisma';
@@ -22,7 +23,6 @@ import {
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
 import { DEEP_JOB_BIGINT_COUNTERS, DEEP_JOB_LOCK_KEY } from '../constants/deep-research.constants';
-import { DEEP_DELETED_REPORT_MARK } from '../constants/deep-price-policy.constants';
 import {
   freeWaitCutoff,
   inClaimOrder,
@@ -39,7 +39,12 @@ import {
   unownedJob as unowned,
   VISIBLE_JOB as VISIBLE,
 } from '../utilities/deep-job-queries.utility';
-import { implementsPricePolicy, knownPricePolicy } from '../utilities/deep-price-policy.utility';
+import {
+  REMOVED_JOB_TEXTS,
+  REMOVED_REPORT,
+  writtenReport,
+} from '../utilities/deep-job-removal.utility';
+import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type {
   DeepJobActivation,
   DeepJobAdminUsage,
@@ -226,39 +231,24 @@ export class ResearchJobRepository {
 
   /**
    * An owner's delete of a FINISHED job: its texts are wiped, its counters stay (they feed the daily start
-   * limit), `deletedAt` hides it. False when it is not finished, is not theirs or is already deleted. A job only a
-   * newer image can settle keeps the bare fact that a report existed, because its price depends on it.
+   * limit), `deletedAt` hides it. False when it is not finished, is not theirs or is already deleted. The fact that a
+   * report existed always stays, settled or not: a job still owed is charged for it, and the refund figures count it right.
    */
   async softDelete(id: string, userId: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const job = await tx.researchJob.findFirst({
-        where: { id, userId, status: { in: FINISHED }, ...VISIBLE },
-      });
-      if (job === null) {
+      const owned = { id, userId, status: { in: FINISHED }, ...VISIBLE };
+      const job = await tx.researchJob.findFirst({ where: owned, select: { runId: true } });
+      // Hiding comes first: it locks the row, so a late report cannot slip in between the two writes.
+      const hidden =
+        job === null
+          ? 0
+          : await this.hide(tx, owned, { deletedAt: now, removal: ResearchJobRemoval.OWNER }, [id]);
+      if (job === null || hidden === 0) {
         return false;
       }
-      const keepsReportFact =
-        job.settledAt === null &&
-        !implementsPricePolicy(job.pricePolicyVersion) &&
-        (job.reportMarkdown ?? '') !== '';
-      await tx.researchJobSource.deleteMany({ where: { jobId: id } });
       await tx.researchRun.updateMany({
         where: { id: job.runId },
         data: { intent: '', bundle: {}, errorMessage: null },
-      });
-      await tx.researchJob.update({
-        where: { id },
-        data: {
-          deletedAt: now,
-          topic: '',
-          questions: [],
-          title: null,
-          focus: null,
-          report: Prisma.DbNull,
-          reportMarkdown: keepsReportFact ? DEEP_DELETED_REPORT_MARK : null,
-          researchPlan: Prisma.DbNull,
-          planState: {},
-        },
       });
       return true;
     }, TX_OPTIONS);
@@ -476,12 +466,50 @@ export class ResearchJobRepository {
     });
   }
 
-  async deleteFinishedBefore(before: Date): Promise<number> {
-    // A job still owed a settlement is never deleted: the count and the price would be lost with it.
-    const removed = await this.prisma.researchJob.deleteMany({
-      where: { finishedAt: { lt: before }, settledAt: { not: null } },
-    });
-    return removed.count;
+  /**
+   * One bounded step of retention: settled jobs that ended before the cutoff lose their texts and sources and are
+   * hidden, oldest first. The row and its charges STAY: the money record outlives the report. A job still owed a
+   * settlement is not touched. One transaction, so a crash leaves a job whole or emptied. Returns how many it emptied.
+   */
+  async emptyExpired(before: Date, now: Date, take: number): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const expired = { finishedAt: { lt: before }, settledAt: { not: null }, deletedAt: null };
+      const rows = await tx.researchJob.findMany({
+        where: expired,
+        select: { id: true },
+        orderBy: { finishedAt: 'asc' },
+        take,
+      });
+      const ids = rows.map((row) => row.id);
+      return ids.length === 0
+        ? 0
+        : this.hide(
+            tx,
+            { id: { in: ids }, ...expired },
+            { deletedAt: now, removal: ResearchJobRemoval.RETENTION },
+            ids,
+          );
+    }, TX_OPTIONS);
+  }
+
+  /**
+   * One bounded step: jobs of a deleted account that were kept only until they were settled. They name a person who
+   * is gone, so once settled the row goes too, with its charges; the platform's own cost row stays without a name.
+   */
+  async deleteSettledOfGoneAccounts(take: number): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.researchJob.findMany({
+        where: { removal: ResearchJobRemoval.ACCOUNT, settledAt: { not: null } },
+        select: { id: true },
+        take,
+      });
+      const ids = rows.map((row) => row.id);
+      if (ids.length === 0) {
+        return 0;
+      }
+      await tx.researchJobCharge.deleteMany({ where: { jobId: { in: ids } } });
+      return (await tx.researchJob.deleteMany({ where: { id: { in: ids } } })).count;
+    }, TX_OPTIONS);
   }
 
   /** How many `research_sources` rows this run already has in this chat. */
@@ -511,6 +539,29 @@ export class ResearchJobRepository {
       jobsToday,
       monthCostMicroUsd: Number(spent._sum.costMicroUsd ?? 0),
     };
+  }
+
+  /** Empties and hides the jobs `where` still matches, keeps the fact of a report, and drops the sources of `ids`. */
+  private async hide(
+    tx: Prisma.TransactionClient,
+    where: Prisma.ResearchJobWhereInput,
+    stamp: { deletedAt: Date; removal: ResearchJobRemoval },
+    ids: string[],
+  ): Promise<number> {
+    const hidden = await tx.researchJob.updateMany({
+      where,
+      data: { ...REMOVED_JOB_TEXTS, ...stamp },
+    });
+    if (hidden.count > 0) {
+      // Only rows hidden here or earlier: a job another request just changed keeps its report and sources.
+      const gone = { id: { in: ids }, deletedAt: { not: null } };
+      await tx.researchJob.updateMany({
+        where: { ...gone, ...writtenReport() },
+        data: REMOVED_REPORT,
+      });
+      await tx.researchJobSource.deleteMany({ where: { job: gone } });
+    }
+    return hidden.count;
   }
 
   private async lock(tx: Prisma.TransactionClient): Promise<void> {

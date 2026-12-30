@@ -381,6 +381,10 @@ choice, never refused). A failed quota record is only logged, as in chat.
   its slot and dollar are given back by their derived keys whatever its billing says, so a crash after the charge loses nothing;
   a younger claim answers 409. A slow owner whose claim was taken over fails the `(attempt, claimedAt)` fence, refunds its own
   charge and answers 409, so it cannot overwrite the new owner or leave a charge behind.
+- **Attack:** read or export the report, then delete the job before its settlement is sent, so it looks like a job with no report and
+  is refunded. **Control:** the delete keeps a mark that a report existed and the settlement reads it, so the job is charged
+  once; a late report cannot write itself back; a job with charges cannot be deleted
+  (`deep-money-outlives-report.postgres.spec.ts`, 2026-12-30).
 - **Attack:** a RELEASE for a request is delivered before its admit, then the admit takes a hold no job will settle. **Control:** the
   RELEASE stores a tombstone for `(userId, requestId)`; the late admit is refused (409 `DEEP_RESEARCH_REQUEST_RELEASED`) and holds
   nothing. A real admit that wins the race is released by the repeated RELEASE.

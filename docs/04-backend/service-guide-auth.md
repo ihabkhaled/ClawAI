@@ -1988,7 +1988,9 @@ unexpired `ATTACK_BLOCK` mark is refused sign-in **before the password check** a
 the same generic one as before, so it names no device and gives no reason. Lifetime-ban marks behave as they did:
 they refuse sign-up and only flag existing accounts. Unbanning the source account lifts the marks.
 
-Nothing creates `ATTACK_BLOCK` marks yet — the watchdog caller is the next change. Known limits: a script or a
+Migration: `20261228150000_banned_device_mark_expiry` (adds `expires_at`; one mark per device hash, source account and
+reason, so an attack block and a lifetime ban never overwrite each other). The marks are created by
+`internal/abuse/attack-block` (above), which the security watchdog calls when it blocks an attacking address automatically. Known limits: a script or a
 faked browser sends no matching signature, so it can go unmarked; identical devices can share a fingerprint, so a
 mark can catch an innocent device alongside the abuser.
 

@@ -104,4 +104,5 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 Headache mode, always on: numbered points, each task and its status;
 never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).
-Progress is always the board with bars: `npm run progress:board` ([rules/79](rules/79-every-progress-answer-shows-the-board.md)).
+Open each chat with the board, resend every 2 min of work: `npm run progress:board`
+([rules/79](rules/79-every-progress-answer-shows-the-board.md)).

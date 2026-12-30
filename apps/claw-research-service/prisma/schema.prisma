@@ -679,6 +679,13 @@ model ResearchJobPlanLimit {
   @@map("research_job_plan_limits")
 }
 
+/// Who emptied a job: its owner, the retention sweep, or the deletion of the owner's account.
+enum ResearchJobRemoval {
+  OWNER
+  RETENTION
+  ACCOUNT
+}
+
 /// One background research job. Its result is the `ResearchRun` named by `runId`.
 /// A worker owns it through `leaseToken` until `leaseUntil`; every write is fenced by the token.
 model ResearchJob {
@@ -748,8 +755,10 @@ model ResearchJob {
   pagesBlocked           Int                      @default(0)
   notesWritten           Int                      @default(0)
   vendorCostMicroUsd     BigInt                   @default(0)
-  /// The owner removed the job: its texts are wiped, its counters stay for the daily start limit.
+  /// The job is hidden and its texts are wiped. The row stays: it is the money record of the job.
   deletedAt              DateTime?
+  /// Why the texts went. NULL beside a `deletedAt` = the owner, from before this column.
+  removal                ResearchJobRemoval?
   /// Full-text over title, topic and focus. Written by the database, never by the application.
   /// A GENERATED column (see its migration). The default below is only how Prisma reads that expression: without it a
   /// generated migration tries to DROP DEFAULT, which PostgreSQL refuses for a generated column.
@@ -799,6 +808,7 @@ model ResearchJob {
   @@index([stage, createdAt])
   @@index([settledAt, finishedAt])
   @@index([finishedAt])
+  @@index([removal, settledAt])
   // Search indexes made by SQL; declared here so a later generated migration does not drop them.
   @@index([searchDocument], map: "research_jobs_search_document_idx", type: Gin)
   @@index([title(ops: raw("gin_trgm_ops"))], map: "research_jobs_title_trgm_idx", type: Gin)
@@ -849,7 +859,8 @@ model ResearchJobSource {
 model ResearchJobCharge {
   id              String               @id @default(cuid())
   jobId           String
-  job             ResearchJob          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  /// Restrict: a job is never deleted from under its charges. Only an account deletion removes them, itself, first.
+  job             ResearchJob          @relation(fields: [jobId], references: [id], onDelete: Restrict)
   operationId     String
   /// The priced part of the job the call belongs to. NULL = not split into parts.
   lineKey         String?

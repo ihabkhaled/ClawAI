@@ -9,6 +9,10 @@ An agent (Claude, ClawAI agent, Codex) never reads a key file and never asks for
 Run every command on your PC, in PowerShell, from the repository folder. The examples use the actor `owner`; the
 others are `claude`, `clawai-agent`, `codex` and `deploy`.
 
+**Listed now** (`public-keys.ts`): `owner`, `claude`, `clawai-agent` and `codex`, made on the owner's PC, valid to
+2027-06-26; rotate by 2027-06-12. `deploy` is not listed until the server key below exists. Step 1 is only for a
+new actor, a new PC or a rotation.
+
 ## 1. Make the key (once)
 
 ```powershell
@@ -47,15 +51,16 @@ Deploys and backups run with nobody signed in, so the server signs for itself as
 server over ssh. Nothing secret is printed.
 
 ```bash
-sudo mkdir -p /etc/claw
+sudo install -d -m 0755 /etc/claw   # the deploy user must be able to enter it
 sudo sh -c 'umask 077; test -e /etc/claw/own-pass-deploy.key || openssl genpkey -algorithm ed25519 -out /etc/claw/own-pass-deploy.key'
 sudo chown root:deploy /etc/claw/own-pass-deploy.key
 sudo chmod 0640 /etc/claw/own-pass-deploy.key
 sudo openssl pkey -in /etc/claw/own-pass-deploy.key -pubout
 ```
 
-The last command prints the **public** key. Add it under `deploy` as in step 2. From the next deploy on, the deploy
-and the backup print `own-work pass: accepted ...`. Each asks for 30 minutes; longer work is alerted as usual. Without a key they print that there is none and carry on.
+The last command prints the **public** key. Add it under `deploy` as in step 2. A pass is checked by the watchdog
+that is already running, so the release that ships the key still reports `not accepted`; after it, the deploy and the
+backup print `own-work pass: accepted ...`. Each asks for 30 minutes; longer work is alerted as usual. Without a key they print that there is none and carry on.
 
 A server pass may name only `database`, `container` and `server`. It covers no event seen from a public address.
 

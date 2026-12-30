@@ -1,5 +1,6 @@
 import { type Prisma, ResearchJobStatus } from '../../../generated/prisma';
 import { DEEP_DASHBOARD_MS_PER_SECOND } from '../constants/deep-dashboard.constants';
+import { removedByOwner } from './deep-job-removal.utility';
 import { availabilityOf } from './deep-research-availability.utility';
 import type {
   DeepAdminJobRow,
@@ -99,7 +100,7 @@ export function toAdminJobRow(job: SelectedJob): DeepAdminJobRow {
     costMicroUsd: Number(job.costMicroUsd),
     vendorCostMicroUsd: Number(job.vendorCostMicroUsd),
     priceMicroUsd: Number(job.priceMicroUsd),
-    removedByOwner: job.deletedAt !== null,
+    removedByOwner: removedByOwner(job),
     createdAt: job.createdAt.toISOString(),
     finishedAt: job.finishedAt === null ? null : job.finishedAt.toISOString(),
   };

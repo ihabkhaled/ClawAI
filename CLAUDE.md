@@ -49,8 +49,8 @@ working in Claude Code, plus a compact index
 > `npm run slice:status` exits 1. **Nobody waits idle for a deployment** (item 19).
 > **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
 
-> **Progress is always the board with bars ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).** Every task, sub-task and agent,
-> drawn by `npm run progress:board`, never by hand; checked every 30 seconds while the owner follows it. Runbook:
+> **Every new chat opens with the progress board, re-sent every 2 minutes while work runs ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).**
+> Every task, sub-task and agent, drawn by `npm run progress:board`, never by hand. Runbook:
 > [`skills/show-the-progress-board.md`](skills/show-the-progress-board.md).
 
 > **At least 4 to 5 sub-agents running, never idle ([rule 48](rules/48-lint-and-test-only-what-changed.md) item 10).**

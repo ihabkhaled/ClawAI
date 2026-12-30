@@ -12,6 +12,8 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | [2026-12-30-testing-phase-notice](2026-12-30-testing-phase-notice.md)                                                                   | PARTIAL |
 | [2026-12-30-one-answer-body](2026-12-30-one-answer-body.md)                                                                             | PARTIAL |
+| [2026-12-30-deep-research-money-outlives-reports](2026-12-30-deep-research-money-outlives-reports.md)                                   | PARTIAL |
+| [2026-12-30-deep-research-docs-wave-and-board-order](2026-12-30-deep-research-docs-wave-and-board-order.md)                             | PARTIAL |
 | [2026-12-30-confidential-settings-and-price-keys](2026-12-30-confidential-settings-and-price-keys.md)                                   | PARTIAL |
 | [2026-10-03-chat-surface-parity](2026-10-03-chat-surface-parity.md)                                                                     | PARTIAL |
 | [2026-10-04-provider-management-fixes](2026-10-04-provider-management-fixes.md)                                                         | PARTIAL |

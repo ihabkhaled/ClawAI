@@ -220,17 +220,35 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
 
   async sweep(): Promise<void> {
     try {
-      const retentionDays = (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
-        .retentionDays;
-      const removed = await this.jobs.deleteFinishedBefore(
-        new Date(Date.now() - retentionDays * MS_PER_DAY),
+      const { retentionDays, settlementBatch } =
+        this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS;
+      const now = new Date();
+      const before = new Date(now.getTime() - retentionDays * MS_PER_DAY);
+      const emptied = await this.inBatches(settlementBatch, () =>
+        this.jobs.emptyExpired(before, now, settlementBatch),
       );
-      if (removed > 0) {
-        this.logger.log(`research.deep swept jobs=${String(removed)}`);
+      const deleted = await this.inBatches(settlementBatch, () =>
+        this.jobs.deleteSettledOfGoneAccounts(settlementBatch),
+      );
+      if (emptied + deleted > 0) {
+        this.logger.log(
+          `research.deep swept emptied=${String(emptied)} deleted=${String(deleted)}`,
+        );
       }
     } catch (error) {
       this.logger.warn(`research.deep sweep failed: ${describeErrorForLog(error)}`);
     }
+  }
+
+  /** Repeats a step until it handles less than a full batch. Every handled row stops matching, so it always ends. */
+  private async inBatches(size: number, step: () => Promise<number>): Promise<number> {
+    let total = 0;
+    let handled = size;
+    while (handled >= size && !this.stopping) {
+      handled = await step();
+      total += handled;
+    }
+    return total;
   }
 
   private async claim(): Promise<{ job: ResearchJob; leaseToken: string } | null> {

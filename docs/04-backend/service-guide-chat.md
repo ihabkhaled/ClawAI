@@ -985,6 +985,9 @@ A run ends on any reply without a tool request, and only English announcements w
   revert, uninstall, push, merge, release, send, transfer, deploy, publish, pay, token, API key, credentials, and
   their Arabic roots) and asks something or says "please confirm", or when the continue question names more than
   "the rest" (`asksToContinue`, `waitsForTheUser`). A corrected reply that asks this is returned as it is too.
+- **One Arabic exemption (2026-12-30):** the word for "send" does not count when it is the "send button" the reply says it
+  fixed or changed (`أصلحت` or `عدلت زر الإرسال`). A reply that plans to press that button still goes back to the user.
+  The list is `RUNTIME_V2_RISKY_ACTION_PATTERNS`; the English words have no such exemption.
 - The model instruction and both corrections say that being pushed on confirms nothing destructive or out of scope.
 
 The read gate covers the continued turn. Later turns of the run are approved by the client's permission mode, as in

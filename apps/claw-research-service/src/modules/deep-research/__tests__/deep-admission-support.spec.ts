@@ -94,10 +94,10 @@ describe('the admission numbers are registry settings', () => {
 describe('the retention sweep', () => {
   const day = 24 * 60 * 60 * 1000;
 
-  it('deletes finished jobs older than the retention setting, 90 days by default', async () => {
+  it('empties finished jobs older than the retention setting, 90 days by default', async () => {
     const harness = makeHarness();
-    const deleteFinishedBefore = vi.fn(async () => 0);
-    Object.assign(harness.store, { deleteFinishedBefore });
+    const emptyExpired = vi.fn(async () => 0);
+    Object.assign(harness.store, { emptyExpired, deleteSettledOfGoneAccounts: async () => 0 });
     const worker = new DeepJobWorkerManager(
       harness.store as never,
       { current: async () => ({ settings: harness.state.settings, plans: [] }) } as never,
@@ -114,7 +114,7 @@ describe('the retention sweep', () => {
     const before = Date.now();
     await worker.sweep();
 
-    const cutoff = (deleteFinishedBefore.mock.calls[0] as unknown as [Date])[0].getTime();
+    const cutoff = (emptyExpired.mock.calls[0] as unknown as [Date])[0].getTime();
     expect(before - cutoff).toBeGreaterThanOrEqual(90 * day - 1000);
     expect(before - cutoff).toBeLessThan(90 * day + 5000);
   });
@@ -124,8 +124,8 @@ describe('the retention sweep', () => {
       storedRow('research.deepAdmission.retentionDays', '14'),
     ]);
     const harness = makeHarness();
-    const deleteFinishedBefore = vi.fn(async () => 0);
-    Object.assign(harness.store, { deleteFinishedBefore });
+    const emptyExpired = vi.fn(async () => 0);
+    Object.assign(harness.store, { emptyExpired, deleteSettledOfGoneAccounts: async () => 0 });
     const worker = new DeepJobWorkerManager(
       harness.store as never,
       { current: async () => ({ settings: harness.state.settings, plans: [] }) } as never,
@@ -142,7 +142,7 @@ describe('the retention sweep', () => {
     const before = Date.now();
     await worker.sweep();
 
-    const cutoff = (deleteFinishedBefore.mock.calls[0] as unknown as [Date])[0].getTime();
+    const cutoff = (emptyExpired.mock.calls[0] as unknown as [Date])[0].getTime();
     expect(Math.round((before - cutoff) / day)).toBe(14);
   });
 });

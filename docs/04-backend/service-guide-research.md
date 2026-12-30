@@ -1023,7 +1023,7 @@ pages, searches, money) still goes to NOTES and is handed over to the report wri
 
 **Settings** (registry, `research.deepAdmission.*`, rule 76): STANDARD and LARGE job-size bounds (queries,
 minutes; pages are the discovery keys above), `startsPerUserPerDay` (20), `retentionDays` (90; only finished, settled jobs), `allowanceTimeoutMs`,
-`settlementRetrySeconds`, `settlementBatch`, `admissionStaleSeconds`. A job is active while QUEUED, RUNNING or WRITING.
+`settlementRetrySeconds`, `settlementBatch` (also the step size of the retention sweep), `admissionStaleSeconds`. A job is active while QUEUED, RUNNING or WRITING.
 
 **How a job runs:** `DeepJobWorkerManager` ticks every 5 s, claims a due job under one advisory lock (platform
 concurrency), then runs slices (`DeepJobSliceManager`): check bounds and plan, charge up to 5 queries, search them
@@ -1079,11 +1079,10 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
 
 **Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
 Migrations `20261201150000_research_background_jobs` and
-`20261211090000_deep_research_report` are additive. The retention sweep **deletes** the row of a finished, settled job (its
-`research_job_sources` go with it) after `research.deepAdmission.retentionDays` (default 90, 7 to 365); the linked
-`research_runs` row is not part of the sweep. Texts wiped with counters kept is what the owner's own delete does.
-The platform's monthly committed spend is summed from `research_jobs`, so a retention shorter than a month also removes
-swept jobs from that sum.
+`20261211090000_deep_research_report` are additive. The retention sweep **empties** a finished, settled job after
+`research.deepAdmission.retentionDays` (default 90, 7 to 365): its texts and `research_job_sources` go, the job is hidden, and
+the row stays as the money record ([below](#update-2026-12-30---the-money-of-a-job-outlives-its-report)). The linked
+`research_runs` row is not part of the sweep; the owner's own delete empties that one too.
 
 **Pinned behaviour (2026-12-30).** Today's queue, lifetime, sweep and settlement rules are fixed by tests:
 
@@ -1136,8 +1135,8 @@ They ship one release before the code that uses them, so an image that goes back
   `budgetChoice` (`ASK`, `FINISH`, `CONTINUE_TO_SECOND_LIMIT`), `secondMaxCostMicroUsd`, `pauseId`, `pauseRevision`,
   `pauseReason`, `pausedAt`, `decisionDeadlineAt`, `reportRetentionDays`, `reportExpiresAt` and `reportRevision`.
 - New table `research_job_charges`: one row per `(jobId, operationId)` with the most that call may cost, its real cost,
-  a status (`HELD`, `SPENT`, `GIVEN_BACK`, `ASSUMED`, `REFUSED`) and an optional `lineKey`. It goes with its job, and
-  account deletion removes these rows itself before the jobs.
+  a status (`HELD`, `SETTLED`, `RELEASED`, `UNKNOWN`) and an optional `lineKey`. A job that has such rows cannot be deleted;
+  account deletion removes them itself before the jobs.
 
 **Query plans on 10,000 made-up jobs** (`research-job-query-plans.postgres.spec.ts`, run it on an empty throwaway database
 with `DEEP_QUERY_PLAN_PG_URL`; `DEEP_QUERY_PLAN_PRINT=1` prints each plan):
@@ -1147,7 +1146,7 @@ with `DEEP_QUERY_PLAN_PG_URL`; `DEEP_QUERY_PLAN_PRINT=1` prints each plan):
 | Sweep of unfinished starts            | read the whole table     | `research_jobs_stage_createdAt`      |
 | Ended jobs still owed a settlement    | read the whole table     | `research_jobs_settledAt_finishedAt` |
 | Age of the oldest owed settlement     | read the whole table     | `research_jobs_finishedAt`           |
-| Retention delete                      | read the whole table     | `research_jobs_finishedAt`           |
+| Retention sweep                       | read the whole table     | `research_jobs_finishedAt`           |
 | List, filters, search, paging, counts | already through an index | unchanged                            |
 
 One walk remains: the claim's "paid, or Free that waited long enough" query reads the `createdAt` index from the oldest
@@ -1156,6 +1155,30 @@ change. A partial index on the runnable states did not help: Prisma sends the st
 cannot match the index's condition. Fixing it means changing the query.
 
 Going back past these states: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+
+## Update 2026-12-30 - the money of a job outlives its report
+
+Deleting a report, by its owner or by retention, never changes what the job owes and never removes a money row.
+
+| Who removes it      | `removal`   | What goes                                                                  | What stays                                                                       |
+| ------------------- | ----------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| The owner           | `OWNER`     | Texts, languages, countries, chat links, sources, and the run's own bundle | Status, counters, cost, price, plan, request key, charges, that a report existed |
+| The retention sweep | `RETENTION` | The same, without the run                                                  | The same                                                                         |
+| Account deletion    | `ACCOUNT`   | The row, its sources and its charges                                       | Only an anonymous `research_cost_entries` row                                    |
+
+- **The fact of a report is a price fact.** `settlementOf` charges a finished job only when it has a report, and deleting wiped it, so a
+  job deleted before its settlement was given back. `reportMarkdown` now becomes the mark `[deleted]` whenever a report existed.
+  A job without one keeps its empty value and is still given back.
+- The admin refund figures read the same column, so a charged job no longer turns into a refund when its report is deleted.
+- An `ACCOUNT` row exists only for a job that still owes a settlement under a price rule this image does not run. The sweep
+  deletes it once it is settled.
+- `research_job_charges` points at its job with `ON DELETE RESTRICT`: no code, this release or an older one, can delete a job
+  from under its charges.
+- A late report cannot write its text back onto a deleted job.
+- One rule, one place: `deep-job-removal.utility.ts`. A new text column on `research_jobs` is added to `REMOVED_JOB_TEXTS`.
+- The kept rows have no end date yet, and each still holds the user id until the account is deleted.
+
+Test: `deep-money-outlives-report.postgres.spec.ts` with `DEEP_PRICE_POLICY_PG_URL` (a throwaway database).
 
 ## Update 2026-12-30 - a job of a price rule this image does not run
 
@@ -1315,7 +1338,7 @@ research-service has one durable queue and one subscriber (`AccountDeletionConsu
 | Treatment                 | Tables                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_job_charges`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                             |
-| Emptied, then deleted     | `research_jobs` that still owe a settlement under a price rule this image does not run, and their charge rows: no text is left; a later round or retention removes them once settled                                                                                     |
+| Emptied, then deleted     | `research_jobs` that still owe a settlement under a price rule this image does not run, and their charge rows: no text is left; a later round or the retention sweep deletes them once settled                                                                           |
 | Kept, identifiers removed | `research_cost_entries`, `research_media_transcriptions`: userId becomes a random `deleted:<uuid>`; thread and job references null; a per-day `direct:` ledger key rewritten. They feed the platform's monthly money budget, plan allowances and the daily speech budget |
 | Stamp cleared             | `updatedBy` on the five admin settings tables when it named the user                                                                                                                                                                                                     |
 | Not the user's            | `page_cache`, providers, platforms, strategy memory, the shared search-result cache                                                                                                                                                                                      |

@@ -97,3 +97,12 @@ presets remain in their existing code registry until explicitly migrated.
 
 Each model call spends the user's allowance, so a summary needs a billing decision first. Titles are derived, not generated, for the same
 reason. See ADR-086.
+
+### A new money rule lands dark, behind a version on the row (2026-12-30)
+
+**What happened.** The second Deep research price rule needs new states and an enum value that older images cannot read.
+
+**The durable lesson.** An old image does not look at what it does not know. Ship storage and readers first, then the guard
+that skips an unknown version, and only then the writer; keep the list of runnable versions in code.
+
+**How to apply.** [ADR-347](../docs/13-adr/adr-347-a-new-deep-research-price-rule-lands-dark-behind-version-fences.md).

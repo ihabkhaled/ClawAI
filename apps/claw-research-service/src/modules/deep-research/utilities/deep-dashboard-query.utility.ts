@@ -30,6 +30,7 @@ export const adminJobSelect = {
   vendorCostMicroUsd: true,
   priceMicroUsd: true,
   deletedAt: true,
+  removal: true,
   createdAt: true,
   finishedAt: true,
 } satisfies Prisma.ResearchJobSelect;

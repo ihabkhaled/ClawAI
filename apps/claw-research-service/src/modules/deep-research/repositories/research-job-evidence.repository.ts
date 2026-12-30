@@ -266,6 +266,8 @@ export class ResearchJobEvidenceRepository {
         id: input.id,
         status: ResearchJobStatus.COMPLETED_PARTIAL,
         reportMarkdown: null,
+        // Removed since the caller looked: its text must not come back.
+        deletedAt: null,
         AND: [knownPricePolicy()],
       },
       data,

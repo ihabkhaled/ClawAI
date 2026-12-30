@@ -12,5 +12,5 @@ export const DEEP_BASE_PRICE_POLICY = 1;
 /** Answered as a 503, not a refusal, so the sender keeps the message and tries again when a newer image is back. */
 export const DEEP_PRICE_POLICY_UNKNOWN_CODE = 'DEEP_RESEARCH_PRICE_POLICY_UNKNOWN';
 
-/** Stands in for the text of a deleted report whose price is still owed: that a report existed decides the price. */
+/** Stands in for the text of a removed report: that a report existed decides the price and the refund figures. */
 export const DEEP_DELETED_REPORT_MARK = '[deleted]';

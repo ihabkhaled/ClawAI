@@ -169,6 +169,8 @@ starts a job, a consumer that writes a finished job into a chat, a Free-plan pat
 1. A job stores the user's question and user id, the plan, short **excerpts and notes** with the link of each source, and
    the report. Never raw pages, never a whole profile. The retention is a setting (raise-only, at most 90 days) and the
    job, its excerpts and its notes go with the job, with the account (the `user.deleted` consumer) and at retention.
+   **Amended 2026-12-30:** the owner's delete and retention remove every text, source and note, but the row stays as the money
+   record (user id, plan, status, counters, cost, price, whether a report existed). Only an account deletion removes the row.
 2. Posts and pages by real people are personal data of people who are not our users. They enter a job only as short
    excerpts with their link, because the source is the reader's way to check a claim and to see who wrote it.
 3. A vendor (ADR-308, ADR-309) receives only the search words or one public link. Never a user id, an email address or a

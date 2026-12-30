@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ResearchJobBilling,
   ResearchJobOrigin,
+  ResearchJobRemoval,
   ResearchJobSize,
   ResearchJobStatus,
 } from '../../../generated/prisma';
@@ -13,6 +14,7 @@ import {
   adminJobWhere,
   refundedJobWhere,
 } from '../utilities/deep-dashboard-query.utility';
+import { removedByOwner } from '../utilities/deep-job-removal.utility';
 import {
   endedShares,
   foldStatusCounts,
@@ -69,6 +71,7 @@ describe('admin job privacy', () => {
       vendorCostMicroUsd: 3n,
       priceMicroUsd: 1_000_000n,
       deletedAt: null,
+      removal: null,
       createdAt: NOW,
       finishedAt: NOW,
       topic: 'a secret question',
@@ -81,6 +84,19 @@ describe('admin job privacy', () => {
       removedByOwner: false,
     });
   });
+
+  it.each([
+    [null, true],
+    [ResearchJobRemoval.OWNER, true],
+    [ResearchJobRemoval.RETENTION, false],
+    [ResearchJobRemoval.ACCOUNT, false],
+  ])(
+    'says the owner removed a hidden job only when that is why it is hidden (%s)',
+    (removal, said) => {
+      expect(removedByOwner({ deletedAt: NOW, removal })).toBe(said);
+      expect(removedByOwner({ deletedAt: null, removal })).toBe(false);
+    },
+  );
 });
 
 describe('admin job filters', () => {

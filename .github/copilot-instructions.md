@@ -2,5 +2,7 @@
 
 > **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
 
+Every chat opens with the progress board, re-sent every 2 minutes while work runs ([rule 79](../rules/79-every-progress-answer-shows-the-board.md)).
+
 Read [`AGENTS.md`](../AGENTS.md) first. It is the canonical router: authority order, how a change lands, the
 prohibitions and where everything lives.

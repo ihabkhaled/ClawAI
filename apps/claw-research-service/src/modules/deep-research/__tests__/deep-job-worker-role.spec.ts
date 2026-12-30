@@ -20,7 +20,8 @@ function build(
     claimNext: vi.fn(async () => makeJob({ id: `job-${String(++next)}` })),
     release: vi.fn(async (..._args: [string, string, Date, boolean]) => true),
     releaseTokens: vi.fn(async (_tokens: string[]) => {}),
-    deleteFinishedBefore: vi.fn(async () => 0),
+    emptyExpired: vi.fn(async () => 0),
+    deleteSettledOfGoneAccounts: vi.fn(async () => 0),
     findById: vi.fn(async () => null),
   };
   const run = vi.fn(() => new Promise<never>(() => {}));
@@ -219,11 +220,22 @@ describe('the deep job worker timers and limits', () => {
     }
   });
 
+  it('repeats a sweep step while it handles a full batch, and stops at the first short one', async () => {
+    const fixture = build();
+    fixture.jobs.emptyExpired.mockResolvedValueOnce(25).mockResolvedValueOnce(3);
+    fixture.jobs.deleteSettledOfGoneAccounts.mockResolvedValueOnce(25);
+
+    await fixture.worker.sweep();
+
+    expect(fixture.jobs.emptyExpired).toHaveBeenCalledTimes(2);
+    expect(fixture.jobs.deleteSettledOfGoneAccounts).toHaveBeenCalledTimes(2);
+  });
+
   it('sweeps finished jobs every sweep interval, and reads the interval again each round', async () => {
     const fixture = build({ tickMs: 1_000_000, sweepIntervalMs: 5000 });
     fixture.worker.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(10_100);
-    expect(fixture.jobs.deleteFinishedBefore).toHaveBeenCalledTimes(2);
+    expect(fixture.jobs.emptyExpired).toHaveBeenCalledTimes(2);
     await fixture.worker.onModuleDestroy();
   });
 
@@ -240,7 +252,8 @@ describe('the deep job worker timers and limits', () => {
   it('falls back to the seeded limits when no limits service is wired (a hand-built worker)', async () => {
     const jobs = {
       claimNext: vi.fn(async () => null),
-      deleteFinishedBefore: vi.fn(async () => 0),
+      emptyExpired: vi.fn(async () => 0),
+      deleteSettledOfGoneAccounts: vi.fn(async () => 0),
       releaseTokens: vi.fn(async () => {}),
     };
     const worker = new DeepJobWorkerManager(

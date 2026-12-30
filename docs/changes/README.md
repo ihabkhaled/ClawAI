@@ -9,6 +9,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | 2026-12-30 | [A new model's plan access follows its price](2026-12-30-model-access-follows-the-price.md)                                                                                 |
 | 2026-12-30 | [One answer body on every chat surface](2026-12-30-one-answer-body-on-every-chat-surface.md)                                                                                |
 | 2026-12-30 | [Compare and Judge: four more things seen while filming](2026-12-30-compare-film-observations.md)                                                                           |
+| 2026-12-30 | [The money of a Deep research job outlives its report](2026-12-30-deep-research-money-outlives-reports.md)                                                                  |
 | 2026-12-30 | [Confidential settings, price rule keys and contracts (30 December 2026)](2026-12-30-confidential-settings-and-price-keys.md)                                               |
 | undated    | [threads-public-reader-and-community-ui](threads-public-reader-and-community-ui.md)                                                                                         |
 | 2026-12-30 | [Pricing surfaces say the product is still being tuned](2026-12-30-testing-phase-notice.md)                                                                                 |

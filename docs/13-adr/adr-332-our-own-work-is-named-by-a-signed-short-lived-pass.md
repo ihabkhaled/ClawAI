@@ -14,8 +14,8 @@ would also hide an intruder who uses our machine, account or network, and nobody
 1. **A pass is signed with Ed25519** and names one actor (`owner`, `claude`, `clawai-agent`, `codex`, `deploy`), the
    scopes of work, a start, an end and a random nonce. Each actor has its own key, so one key never speaks for another.
 2. **The private key stays on the signer's machine** (`~/.clawai/own-pass-<actor>.key`, written by
-   `scripts/watchdog/own-pass.mjs`). The watchdog holds public keys only, in `src/own-pass/public-keys.ts`. That file
-   is empty until a key is added, so every pass is refused by default.
+   `scripts/watchdog/own-pass.mjs`). The watchdog holds public keys only, in `src/own-pass/public-keys.ts`. An actor
+   with no key there is refused, so every pass is refused by default.
 3. **A pass lives at most 2 hours** (60 seconds of clock difference allowed) and cannot be renewed.
 4. **It is submitted through an admin route**, `POST /api/v1/admin/watchdog/own-pass`, by a live admin session. The
    signature is checked before the payload is read, and a unique index on the nonce accepts each pass once. The

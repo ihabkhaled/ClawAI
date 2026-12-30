@@ -14,6 +14,8 @@ where everything lives). This file adds only what is specific to Cursor
 > **A model is picked from the chat dropdown, never typed ([rule 71](rules/71-admins-choose-models-from-the-shared-picker.md));
 > use [`skills/pick-a-model-with-the-chat-dropdown.md`](skills/pick-a-model-with-the-chat-dropdown.md).**
 
+Every chat opens with the progress board, re-sent every 2 minutes while work runs ([rules/79](rules/79-every-progress-answer-shows-the-board.md)).
+
 ## Cursor workflow
 
 1. Pin `AGENTS.md` and the touched workspace's `CLAUDE.md` in the tab bar; read

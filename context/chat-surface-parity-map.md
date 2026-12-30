@@ -288,3 +288,9 @@ Answers that used a tool carry `metadata.vendorTools` and `outsideTextUsed: true
   message is attached to the lane result.
 
 Review when: a chat surface is added or its send pipeline changes (rule 59).
+
+## A send receipt is not run state (2026-12-30)
+
+`POST /chat-messages/parallel` only answers "accepted". The in-thread Compare dialog keeps nothing from it: it closes and
+the thread shows the run. Never draw "processing" from that answer on any surface
+([layout](../docs/05-frontend/chat-surface-layout.md)).

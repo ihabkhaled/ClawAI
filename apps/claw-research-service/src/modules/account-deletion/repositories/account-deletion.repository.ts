@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma, ResearchCostOrigin } from '../../../generated/prisma';
+import { ResearchCostOrigin, ResearchJobRemoval } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { DEEP_DELETED_REPORT_MARK } from '../../deep-research/constants/deep-price-policy.constants';
 import { FINISHED_JOB_STATUSES } from '../../deep-research/utilities/deep-job-queries.utility';
+import {
+  REMOVED_JOB_TEXTS,
+  REMOVED_REPORT,
+  writtenReport,
+} from '../../deep-research/utilities/deep-job-removal.utility';
 import {
   knownPricePolicy,
   unsettledUnknownPolicy,
@@ -25,7 +29,7 @@ export class AccountDeletionRepository {
    * user and stays. The spend ledger and the speech-to-text ledger feed the platform's budget
    * sums, so those rows stay with every personal identifier replaced. A second run finds nothing.
    * One exception: a job that still owes its settlement under a price rule this image does not run is
-   * emptied and kept (see `emptyJobsKeptForSettlement`); a later round removes it once it is settled.
+   * emptied and kept (see `emptyJobsKeptForSettlement`); a later round or the retention sweep removes it once settled.
    */
   async deleteAllForUser(userId: string): Promise<AccountDeletionCounts> {
     const claimEvidence = { count: 0 };
@@ -118,23 +122,13 @@ export class AccountDeletionRepository {
    */
   private async emptyJobsKeptForSettlement(userId: string): Promise<number> {
     const kept = { userId, ...unsettledUnknownPolicy() };
-    const noText = {
-      topic: '',
-      questions: [],
-      title: null,
-      focus: null,
-      report: Prisma.DbNull,
-      researchPlan: Prisma.DbNull,
-      planState: {},
-      threadId: null,
-      chatUserMessageId: null,
-      chatAssistantMessageId: null,
-    };
+    // The reason lets the retention sweep delete the row once it is settled, whenever that is.
+    const noText = { ...REMOVED_JOB_TEXTS, removal: ResearchJobRemoval.ACCOUNT };
     const [, , , active, ended] = await this.prisma.$transaction([
       this.prisma.researchJobSource.deleteMany({ where: { job: kept } }),
       this.prisma.researchJob.updateMany({
-        where: { ...kept, reportMarkdown: { not: null } },
-        data: { reportMarkdown: DEEP_DELETED_REPORT_MARK },
+        where: { AND: [kept, writtenReport()] },
+        data: REMOVED_REPORT,
       }),
       this.prisma.researchJob.updateMany({
         where: { ...kept, deletedAt: null, status: { in: FINISHED_JOB_STATUSES } },

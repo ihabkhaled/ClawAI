@@ -1,23 +1,23 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 15241,
+      "bytes": 15235,
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7035,
+      "bytes": 7054,
       "file": "CODEX.md"
     },
     {
-      "bytes": 2585,
+      "bytes": 2733,
       "file": "cursor.md"
     },
     {
-      "bytes": 6083,
+      "bytes": 6102,
       "file": "AGENTS.md"
     },
     {
-      "bytes": 1722,
+      "bytes": 1882,
       "file": ".cursorrules"
     }
   ],
@@ -210,11 +210,11 @@
       "file": "rules/27-engineering-mindsets.md"
     },
     {
-      "bytes": 9014,
+      "bytes": 9921,
       "file": "rules/28-billing-integrity-and-api-contracts.md"
     },
     {
-      "bytes": 9698,
+      "bytes": 9798,
       "file": "rules/29-communication-style.md"
     },
     {
@@ -414,7 +414,7 @@
       "file": "rules/78-a-generated-video-is-a-checked-storyboard.md"
     },
     {
-      "bytes": 3008,
+      "bytes": 3757,
       "file": "rules/79-every-progress-answer-shows-the-board.md"
     },
     {
@@ -422,7 +422,7 @@
       "file": "rules/80-the-node-version-lives-in-one-place.md"
     },
     {
-      "bytes": 27811,
+      "bytes": 27907,
       "file": "rules/README.md"
     }
   ],
@@ -664,7 +664,7 @@
       "file": "skills/commit-and-push-each-change.md"
     },
     {
-      "bytes": 6671,
+      "bytes": 7291,
       "file": "skills/communicate-briefly.md"
     },
     {
@@ -916,7 +916,7 @@
       "file": "skills/ship-a-feature-marketing-page.md"
     },
     {
-      "bytes": 3294,
+      "bytes": 3910,
       "file": "skills/show-the-progress-board.md"
     },
     {

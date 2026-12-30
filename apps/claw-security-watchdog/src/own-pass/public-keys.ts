@@ -11,5 +11,45 @@
  */
 import type { OwnPassPublicKeys } from './own-pass.types';
 
-/** No actor is trusted with a pass yet. */
-export const OWN_PASS_PUBLIC_KEYS: OwnPassPublicKeys = {};
+/**
+ * The signers on the owner's PC. `deploy` (the server's own key) is added once it exists on the
+ * server: until then deploys and backups are alerted as usual.
+ */
+export const OWN_PASS_PUBLIC_KEYS: OwnPassPublicKeys = {
+  owner: [
+    {
+      validUntil: '2027-06-26',
+      publicKey: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAJpWM9q6Ef6mPBTICGHky4rJIgteJ1BJTjwkIRNzCN9M=
+-----END PUBLIC KEY-----
+`,
+    },
+  ],
+  claude: [
+    {
+      validUntil: '2027-06-26',
+      publicKey: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEARZXYrj6CH8wJ0p0xYB2Nd5ImaKh87PE1QvHjCqcK9jE=
+-----END PUBLIC KEY-----
+`,
+    },
+  ],
+  'clawai-agent': [
+    {
+      validUntil: '2027-06-26',
+      publicKey: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA3g6EBh2w4C/yP8dRPGl6J7dvFT/jQMmOnkI0+us4udo=
+-----END PUBLIC KEY-----
+`,
+    },
+  ],
+  codex: [
+    {
+      validUntil: '2027-06-26',
+      publicKey: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAvQlXczcwDXqCW1tsX05kK2C5vKjMd3G/m47L3aYEiqk=
+-----END PUBLIC KEY-----
+`,
+    },
+  ],
+};

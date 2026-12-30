@@ -55,6 +55,7 @@ const SERVICES = {
       'decisionDeadlineAt',
       'reportRetentionDays',
       'ResearchChargeStatus',
+      'ResearchJobRemoval',
       'ResearchBudgetChoice',
       'secondMaxCostMicroUsd',
       'research_jobs_stage_createdAt_idx',
@@ -532,9 +533,13 @@ async function constraintsResearch(client) {
   );
   assert.deepEqual(rows, [{ status: 'HELD', lineKey: null, cancelEpoch: 0 }]);
   ok('one charge per job and operation; it starts HELD and may have no line');
+  await refuses(
+    client,
+    `DELETE FROM research_jobs WHERE id = 'j-QUEUED'`,
+    'a job is never deleted from under its charges',
+  );
+  await client.query(`DELETE FROM research_job_charges WHERE "jobId" = 'j-QUEUED'`);
   await client.query(`DELETE FROM research_jobs WHERE id = 'j-QUEUED'`);
-  assert.equal(await count(client, 'SELECT count(*) FROM research_job_charges'), 0);
-  ok('charges go with their job');
 }
 
 async function rollbackResearch(client, database) {

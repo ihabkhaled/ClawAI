@@ -105,6 +105,14 @@ class of split-contract failure.
     never counted against the user
     ([ADR-250](../docs/13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).
 
+13. **Deleting a result never changes what is owed, and the money record outlives it.** A user's delete or a retention sweep
+    removes texts, never the row that says what was used, charged or given back, and never a fact the price depends on (for
+    example that a report existed). A ledger table never cascades from the content it paid for. Only an account deletion
+    removes such rows, or strips the person from them.
+
+    Found on 2026-12-30: deleting a finished Deep research job before its settlement wiped its report, and a job with no
+    report is given back ([record](../docs/changes/2026-12-30-deep-research-money-outlives-reports.md)).
+
 ## Prohibited patterns
 
 - Editing an active/historical price or issued invoice row in place.
@@ -120,6 +128,7 @@ class of split-contract failure.
 - Reading `PlanTrialRedemption.expiresAt` on its own to decide whether a user is
   on a trial. It answers "when was the trial scheduled to end", never "is the
   trial still in force".
+- `onDelete: Cascade` from a content row to a charge or ledger row, or a retention sweep that deletes a row holding a price.
 - Captioning an account as free because it has no subscription, without first
   looking at the grant that gave it its plan.
 
@@ -147,6 +156,7 @@ The authoritative decisions are
 - **Review checklist** — provider ambiguity and compensating-record behavior.
 
 - Mechanism: `tools/__tests__/payment-internal-routing.test.mjs` - internal payment routes are not public.
+- Mechanism: `deep-money-outlives-report.postgres.spec.ts` (research-service, throwaway PostgreSQL) - item 13 for Deep research.
 
 ## Related skills
 

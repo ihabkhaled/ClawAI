@@ -40,6 +40,7 @@ export const JOB_COLUMN_DEFAULTS = {
   notesWritten: 0,
   vendorCostMicroUsd: 0n,
   deletedAt: null,
+  removal: null,
   heldMicroUsd: 0n,
   finalizationReserveMicroUsd: 0n,
   pricePolicyVersion: null,

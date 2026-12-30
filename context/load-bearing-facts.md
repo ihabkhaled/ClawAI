@@ -146,6 +146,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   `/admin/settings/<scope>` with a reason, bounds and an audit row, live within the 60 s cache. The seeder is `ON CONFLICT DO NOTHING`:
   never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
   [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).
+- **Every new chat opens with the progress board, and a new one follows every 2 minutes while work runs** (owner,
+  2026-12-30). Nothing checks this automatically: no hook draws it ([rules/79](../rules/79-every-progress-answer-shows-the-board.md) items 9 and 10).
 - **A progress bar is a step reached, not time left.** `npm run progress:board` reads it from an agent's report or activity log; a report older than
   the board's `since` does not count, and an open part keeps its parent below 100% ([rules/79](../rules/79-every-progress-answer-shows-the-board.md)).
 - **In Deep research, "could not be opened" is `pagesAttempted - pagesRead`, never `sourcesFound - pagesRead`** (on 2026-12-30 one job
@@ -159,6 +161,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **The Deep research pause states and the `WALLET` billing value are in the database before anything writes them
   (2026-12-30).** An image from before that release cannot read a row that holds one, so going back further needs the
   [runbook](../docs/11-runbooks/runbook-deep-research-storage-rollback.md). A NULL price policy version means the existing rules.
+- **Deleting a Deep research report never changes what is owed, and its money rows stay (2026-12-30).** The owner's delete and the
+  retention sweep empty a `research_jobs` row and keep it, with its charges and the mark `[deleted]` when a report existed: that
+  mark decides charge or refund. Only an account deletion removes the rows
+  ([guide](../docs/04-backend/service-guide-research.md#update-2026-12-30---the-money-of-a-job-outlives-its-report)).
 - **An image runs only the Deep research price rules it lists** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES` in auth,
   `DEEP_IMPLEMENTED_PRICE_POLICIES` in research, 2026-12-30). A job of any other rule is left untouched and never blocks the ones
   behind it. Add a number to both lists only in the release whose code can price it.

@@ -260,3 +260,9 @@ account seen on the address and marks its devices until the ban ends. Owner deci
 match, accepting that a shared address can ban an innocent account; the unban reverses it.
 `ATTACK_BLOCK` is a suspension reason code, never reportable through `signals` and never counted.
 Nothing calls the endpoint until the watchdog change that follows.
+
+## Update 2026-12-30: the watchdog calls the attack block
+
+The two sentences above that say nothing creates `ATTACK_BLOCK` marks, or calls the endpoint, are history: the security
+watchdog's block step calls `internal/abuse/attack-block` for an address it blocks (7 days, accounts seen in the last 30).
+A failed call is logged and the address is still blocked.
