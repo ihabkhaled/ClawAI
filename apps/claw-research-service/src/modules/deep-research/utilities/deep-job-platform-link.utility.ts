@@ -1,7 +1,8 @@
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { PlatformContentStatus } from '../../platform-content/enums/platform-content-status.enum';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
-import { platformRecordPage } from './platform-record-page.utility';
+import { PlatformContentProvenance } from '../../platform-content/enums/platform-content-provenance.enum';
+import { hasPageText, platformRecordPage } from './platform-record-page.utility';
 import type { PlatformContentService } from '../../platform-content/services/platform-content.service';
 import type { DeepJobReadOutcome } from '../types/deep-discovery.types';
 
@@ -52,7 +53,11 @@ export async function readPlatformLink(
     });
     if (answer.status === PlatformContentStatus.OK) {
       const costMicroUsd = Math.max(0, answer.costMicroUsd ?? 0);
-      const page = platformRecordPage(answer.record);
+      // A search snippet or a bare title is not the page: nothing was read, and the source keeps its snippet.
+      const read =
+        answer.record.provenance !== PlatformContentProvenance.SNIPPET &&
+        hasPageText(answer.record);
+      const page = read ? platformRecordPage(answer.record) : null;
       return page === null
         ? failed(costMicroUsd)
         : { outcome: { kind: 'READ', id: target.id, page }, costMicroUsd };

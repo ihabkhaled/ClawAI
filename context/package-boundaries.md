@@ -163,3 +163,6 @@ between auth-service and research-service, for a price rule no release runs yet.
 Hidden and opened models (2026-12-30): a cost class is asked with `isCostClassOpen`, never `allowedCostClasses.includes`:
 it also reads `creditUnlockedModels`, the models bought credit opens. `ALL_MODELS_HIDDEN_KEY` (`*`,
 `@claw/shared-constants`) hides every model when prices are unknown.
+
+`@claw/shared-utilities` (2026-12-30): owns the prompt-injection detector (`detectPromptInjection`), used by
+research-service and chat-service. It folds runs of space, so padding cannot separate the words of an instruction.

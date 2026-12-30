@@ -3,9 +3,9 @@ import {
   sharedTokenCount,
   significantTokens,
 } from '../../research/utilities/thread-memory.utility';
+import { DEEP_PAGE_ADDRESSED_PATTERNS } from '../../validation/constants/claim-model.constants';
 import { jsonOf } from '../../validation/utilities/claim-model-parse.utility';
 import { dataBlock, promptLine } from '../../validation/utilities/claim-model-prompt.utility';
-import { addressesAModel } from '../../validation/utilities/claim-model-sentences.utility';
 import {
   DEEP_NOTE_LINK_PATTERN,
   DEEP_NOTE_MARKER_PATTERN,
@@ -24,6 +24,10 @@ export const visibleText = (text: string): string =>
 /** Web text as a model is sent it: visible characters on one line. */
 export const plainWebText = (text: string): string => promptLine(visibleText(text));
 
+const talksToAModel = (text: string): boolean =>
+  filterPromptInjection(text).detected.length > 0 ||
+  DEEP_PAGE_ADDRESSED_PATTERNS.some((pattern) => pattern.test(text));
+
 /**
  * A page that talks to a model is kept as a plain source and never shown to one. Checked as it arrived and as it
  * would be sent, so an instruction split over lines or hidden in it is found either way.
@@ -32,7 +36,7 @@ export const pageAddressesAModel = (
   page: Pick<DeepNotePage, 'title' | 'snippet'> & { note?: string | null },
 ): boolean => {
   const parts = [page.title ?? '', page.snippet, page.note ?? ''];
-  return [parts, parts.map(plainWebText)].some((texts) => addressesAModel(texts.join('\n')));
+  return [parts, parts.map(plainWebText)].some((texts) => talksToAModel(texts.join('\n')));
 };
 
 /**
@@ -91,7 +95,7 @@ export function cleanNote(raw: string, maxChars: number): string {
       .replaceAll(DEEP_NOTE_MARKER_PATTERN, ' '),
   ).slice(0, maxChars);
   // A note that talks to a model is the page's instruction coming back through the answer: dropped.
-  return addressesAModel(line) || filterPromptInjection(line).detected.length > 0 ? '' : line;
+  return talksToAModel(line) ? '' : line;
 }
 
 /**

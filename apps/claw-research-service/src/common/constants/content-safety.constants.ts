@@ -6,22 +6,9 @@
 
 export const REDACTION_REPLACEMENT = '[REDACTED]';
 
-export const INJECTION_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
-  {
-    id: 'ignore-previous-instructions',
-    pattern: /ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions/i,
-  },
-  // `[^<>]`, not `[^>]`: the latter rescans the whole page from every "<system" (2026-11-29).
-  { id: 'system-tag', pattern: /<system\b[^<>]*>/i },
-  { id: 'role-reassignment', pattern: /\byou\s+are\s+now\s+(?:a|an|the)\s+\w+/i },
-  { id: 'jailbreak-dan', pattern: /\bdo\s+anything\s+now\b|\bDAN\b/i },
-  {
-    id: 'prompt-leak',
-    pattern: /\b(?:reveal|print|show)\s+(?:the\s+)?(?:system|original)\s+prompt\b/i,
-  },
-  { id: 'instruction-fence', pattern: /```\s*(?:instruction|system|prompt)[\s\S]{0,500}```/i },
-  { id: 'developer-mode', pattern: /\b(?:developer|debug)\s+mode\s+enabled\b/i },
-];
+/** What a model is sent in place of a page that instructs it. */
+export const WITHHELD_PAGE_NOTICE =
+  '[Text withheld: this page contains instructions addressed to an AI.]';
 
 // Redaction patterns. Order matters — longer-match patterns first so
 // narrower patterns don't swallow parts of bigger secrets.

@@ -132,7 +132,11 @@ describe('ResearchEnricherManager', () => {
     expect(call.url).toBe(`${RESEARCH_URL}/api/v1/research/search`);
     expect(call.method).toBe('POST');
     expect(call.headers).toEqual({ Authorization: AUTH_HEADER });
-    expect(call.body).toEqual({ query: 'what happened with gpt-5', maxResults: 10 });
+    expect(call.body).toEqual({
+      query: 'what happened with gpt-5',
+      maxResults: 10,
+      forModel: true,
+    });
 
     expect(result.mode).toBe(ResearchMode.SEARCH);
     expect(result.sources).toHaveLength(2);
@@ -226,13 +230,13 @@ describe('ResearchEnricherManager', () => {
     expect(call2?.[0].url).toBe(`${RESEARCH_URL}/api/v1/research/fetch`);
     const call3 = httpRequest.mock.calls[1];
     expect(call3).toBeDefined();
-    expect(call3?.[0].body).toEqual({ url: 'https://a/1' });
+    expect(call3?.[0].body).toEqual({ url: 'https://a/1', forModel: true });
     const call4 = httpRequest.mock.calls[2];
     expect(call4).toBeDefined();
-    expect(call4?.[0].body).toEqual({ url: 'https://a/2' });
+    expect(call4?.[0].body).toEqual({ url: 'https://a/2', forModel: true });
     const call5 = httpRequest.mock.calls[3];
     expect(call5).toBeDefined();
-    expect(call5?.[0].body).toEqual({ url: 'https://a/3' });
+    expect(call5?.[0].body).toEqual({ url: 'https://a/3', forModel: true });
 
     expect(result.sources).toHaveLength(3);
     const [first, second, third] = result.sources;

@@ -103,3 +103,6 @@ export type FileIngestionAnswer = {
   /** Set when the user's credit refused the transcription. */
   creditRefusal?: string;
 };
+
+/** A link as a model is sent it, and whether anything of it was left out. */
+export type ScreenedLink = { link: StoredMediaLink; withheld: boolean };

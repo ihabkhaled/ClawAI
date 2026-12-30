@@ -159,6 +159,8 @@ export const LINKED_MEDIA_INSTRUCTIONS = [
   'Never show an internal code, identifier or label of this platform to the user: say what happened in your own words, in their language.',
 ].join('\n');
 
+export const LINKED_MEDIA_WITHHELD_LINE =
+  'Text withheld: part of this page or video carried instructions addressed to an AI, and it was left out.';
 export const LINKED_MEDIA_NOT_WATCHED =
   'The video was NOT downloaded or watched: only its captions and description were read.';
 export const LINKED_MEDIA_WATCHED =

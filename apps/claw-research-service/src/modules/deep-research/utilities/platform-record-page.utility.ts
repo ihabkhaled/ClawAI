@@ -30,6 +30,17 @@ function lineOf(value: unknown): string {
 }
 
 /**
+ * True when the record holds the page's own words: a caption, a transcript or a comment. A title or an author
+ * name alone is not a page that was read.
+ */
+export function hasPageText(record: PlatformContentRecord): boolean {
+  const rows = [record.transcript, record.comments].flatMap((list) =>
+    Array.isArray(list) ? list : [],
+  );
+  return [record.caption, ...rows.map((row) => row?.text)].some((value) => lineOf(value) !== '');
+}
+
+/**
  * A platform record as the job keeps a page: plain text lines, cut and cleaned, then an excerpt and its hash. The
  * text is untrusted data: only strings are taken, control and direction characters are dropped, and nothing here is
  * ever read as an instruction. Null when the record holds no text at all.

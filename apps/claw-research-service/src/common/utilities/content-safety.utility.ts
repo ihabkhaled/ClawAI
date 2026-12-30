@@ -13,11 +13,9 @@
  * multi-pass sanitization, per-tenant override list).
  */
 
-import {
-  INJECTION_PATTERNS,
-  REDACTION_REPLACEMENT,
-  SECRET_PATTERNS,
-} from '../constants/content-safety.constants';
+import { detectPromptInjection } from '@claw/shared-utilities';
+
+import { REDACTION_REPLACEMENT, SECRET_PATTERNS } from '../constants/content-safety.constants';
 import type {
   ContentSafetyResult,
   InjectionFilterResult,
@@ -25,13 +23,7 @@ import type {
 } from '../types/content-safety.types';
 
 export function filterPromptInjection(text: string): InjectionFilterResult {
-  const detected: string[] = [];
-  for (const { id, pattern } of INJECTION_PATTERNS) {
-    if (pattern.test(text)) {
-      detected.push(id);
-    }
-  }
-  return { text, detected };
+  return { text, detected: detectPromptInjection(text) };
 }
 
 export function redactSecrets(text: string): SecretRedactionResult {

@@ -2291,6 +2291,10 @@ page is not crawled (`wantsFileOfPlatformLink`; the crawl held the answer back f
   read again when linked again. The block says the captions could not be read and why, never "no captions". A pasted one
   is narrated with `captionsUnread` ("could not read the captions, used the title and description"); a search find is
   not narrated. An earlier good read or a paid file wins over it.
+- **Injected text (2026-12-30).** Before fencing, `screenLinkedText` leaves out any part that instructs a model
+  (title, description, uploader, transcript, a single comment, image note, warning) and the block says so. The same
+  detector covers a downloaded video's transcript and the titles sent to the watch planner. The media file is not
+  screened.
 - After slow work, re-read the message; edited or removed means no write and no publish.
 - Narration kinds `MEDIA_LINK_*`: failure `MediaLinkFailureCode`, refusal `MediaWatchRefusal`, credit
   `MediaTranscriptRefusal` (from file-service's `creditRefusal`).

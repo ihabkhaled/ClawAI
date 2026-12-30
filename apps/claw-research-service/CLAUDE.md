@@ -652,7 +652,14 @@ This replaces "no model, no network" above for one step only: `ClaimModelAssessm
 - **A model-matched claim is never `VERIFIED` or `CONTRADICTED`** (`modelCappedStatus`); two sources are partially
   supported. Only direct pairs are evidence.
 - **Web text stays between the nonce markers of `claim-model-prompt.utility.ts`;** the system text is fixed. A source
-  that talks to a model is never sent. A new injection wording goes into `CLAIM_MODEL_ADDRESSED_PATTERNS` with a case.
+  that talks to a model is never sent. A new injection wording goes into `INJECTION_PATTERNS`
+  (`packages/shared-utilities/src/prompt-injection/`, shared with chat-service) with a hostile case AND an ordinary-text case in `injection-languages.spec.ts`;
+  `CLAIM_MODEL_ADDRESSED_PATTERNS` is only for claim comparison. Every site language has an override entry.
+- **Flagged web text never reaches a chat model** (2026-12-30): `buildEvidenceBundle` sends an empty snippet
+  (`instructionsWithheld`), and the `web_fetch` route sends a fixed notice. The link stays. `/research/search` and
+  `/research/fetch` do the same when asked with `forModel` (chat's gateway always asks); the runtime crawl stores the
+  notice. A new route that hands web text to a model filters it too.
+- **Deep research has its own list** (`DEEP_PAGE_ADDRESSED_PATTERNS`); the claim list is stricter on purpose.
 - **Cost:** worst case held on the run's ledger row (`ClaimModelLedgerRepository.hold`) BEFORE a call, booked after;
   no row, no call. `closeRun` ADDS to `costMicroUsd`: never set it again, or the model cost is lost.
 - **Time:** the step ends 1 s before the run's work deadline (`research-claim-model-wiring.spec.ts`).

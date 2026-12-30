@@ -18,6 +18,7 @@ import { DirectResearchMoneyService } from '../../governance/services/direct-res
 import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { type FetchRequestDto, fetchRequestSchema } from '../dto/fetch-request.dto';
 import { FetchService } from '../services/fetch.service';
+import { withoutInstructionsForReader } from '../utilities/tool-fetch-safety.utility';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
 import type { FetchJob } from '../../../generated/prisma';
 import type { FetchResult } from '../types/fetch.types';
@@ -43,11 +44,12 @@ export class FetchController {
   @Post()
   @UseGuards(ResearchAccessGuard)
   @HttpCode(HttpStatus.OK)
-  fetch(
+  async fetch(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(fetchRequestSchema)) dto: FetchRequestDto,
   ): Promise<FetchResult> {
-    return this.money.run(user.id, () => this.service.fetchPage(user.id, dto));
+    const page = await this.money.run(user.id, () => this.service.fetchPage(user.id, dto));
+    return dto.forModel === true ? withoutInstructionsForReader(page) : page;
   }
 
   @Get('jobs')

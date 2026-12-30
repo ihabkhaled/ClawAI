@@ -11,6 +11,7 @@ What a Deep research job counts, where, and how the end status follows from it. 
 | `pagesAttempted`                               | pages tried; robots and domain refusals are taken back out (never attempted) |
 | `pagesRead` / `pagesReplaced` / `pagesBlocked` | read with text / replaced by another candidate / refused by robots or policy |
 
+- A platform link answered only by a search snippet or a bare title is NOT read: it counts as tried and failed (`NOT_READABLE`), the source keeps its snippet, and a paid read that ended there is not charged to the owner.
 - **K1** pages read / attempted. **K2** answered / sent. **K3** job outcome. Service metrics `claw_research_deep_pages_total`,
   `_searches_total`, `_jobs_total`, admin-only, never in a user reply.
 - **End status** (`endStatusOf`): cancelled stays cancelled; nothing collected is FAILED; collected is COMPLETED, or COMPLETED_PARTIAL

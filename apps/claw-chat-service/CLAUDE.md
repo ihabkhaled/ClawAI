@@ -2856,6 +2856,11 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
   never let it replace a copy that was read or paid for (`oneLinkPerVideo`, `withPaidFile`).
 - Links are read from the user's typed text and chat's own search results only, never from assistant text.
 - Everything a link returns is a stranger's: fence it (`media-link-block.utility.ts`), the downloaded file's text too.
+- **A part that instructs a model never reaches one** (2026-12-30): `screenLinkedText` drops the title, description,
+  uploader, transcript (judged whole), single comment, image note or warning that does; the link stays and the block
+  says text was withheld. The downloaded file's text and the watch-planner titles go through the same detector
+  (`instructsAModel`, `@claw/shared-utilities`). A new text field of a link is screened there. The video or picture
+  file itself is not screened.
 - A new publisher of a user turn keeps `metadata.mediaLinks` and the downloaded `fileIds`.
 - Write that metadata with `keepingMediaLinks`: an entry without a file never replaces one with it (paid twice else).
 - A new search path calls `ChatContextGatewayManager.withSearchLinks`.

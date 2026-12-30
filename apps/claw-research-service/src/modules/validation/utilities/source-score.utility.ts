@@ -73,7 +73,7 @@ function reasonsOf(item: ValidationItem, isCopy: boolean): CredibilityReason[] {
     [item.publishedAt !== null, CredibilityReason.DATED],
     [isCopy, CredibilityReason.COPY_OF_ANOTHER_SOURCE],
     [
-      filterPromptInjection(item.snippet).detected.length > 0,
+      item.instructionsWithheld === true || filterPromptInjection(item.snippet).detected.length > 0,
       CredibilityReason.INSTRUCTIONS_IN_PAGE,
     ],
   ];

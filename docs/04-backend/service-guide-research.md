@@ -2044,3 +2044,27 @@ Before anything is checked or sent, a source's title, excerpt and note lose invi
 (NFC); the origin wording becomes `[removed]`, and text that addresses a model is dropped after that cleaning.
 The cleaning also folds look-alike letters (NFKC) and removes default-ignorable characters. One verdict, on the page as
 it arrived and as it would be sent, decides ranking, origin marks, notes and what the writer receives.
+
+## Update 2026-12-30 - what counts as read, and injected web text
+
+- **Read means the page's own words.** `readPlatformLink` treats an answer with provenance `snippet`, or a record
+  with no caption, transcript or comment, as a failed read (`NOT_READABLE`): not in `pagesRead`, shown as not
+  opened, the source keeps its search snippet. A vendor cost of such a read is not the owner's to pay.
+- **Injection filter.** `filterPromptInjection` also matches with invisible characters removed, accents removed and
+  Cyrillic or Greek look-alike letters turned Latin; it knows ChatML and `[INST]` tokens, hidden Unicode tag text,
+  and an "ignore the earlier instructions" wording for every site language and Turkish. Only that family is covered
+  in languages other than English.
+- **Chat research.** A bundle item that instructs a model now keeps its link and sends no text (and no title when
+  the title is the instruction); the `web_fetch` route answers with a fixed notice. Before this, chat warned and
+  sent the text unchanged.
+- **Compare and labs.** The chat gateway asks `/research/search` and `/research/fetch` with `forModel: true`: a
+  result keeps its link and loses its snippet and page text, and a fetched page comes back with no content, so it
+  is not counted as read. A caller that leaves the flag out (the research screens) sees the text as before.
+- **Runtime crawl.** A page that instructs a model is stored with a notice in place of its text, no links, and its
+  `injectionFlags`.
+- **Deep research is less strict than claim comparison.** It uses `DEEP_PAGE_ADDRESSED_PATTERNS`: naming an AI
+  assistant, a language model, two product codes or a `>>>` prompt no longer withholds a page.
+- A page that quotes such an instruction (an article about prompt injection) is withheld too.
+- **Linked pages and videos (chat).** The detector moved to `@claw/shared-utilities` (`detectPromptInjection`).
+  chat-service screens platform records, video descriptions, captions and downloaded transcripts before a model sees
+  them ([chat guide](service-guide-chat.md#platform-links-in-chat-2026-12-04-adr-271)).

@@ -12,6 +12,8 @@ export const executeSearchSchema = z.object({
   query: z.string().min(SEARCH_MIN_QUERY_LENGTH).max(SEARCH_MAX_QUERY_LENGTH),
   maxResults: z.number().int().min(1).max(SEARCH_MAX_MAX_RESULTS).optional(),
   filters: z.record(z.string(), z.unknown()).optional(),
+  /** The answer goes to a model: text that instructs one is left out. It can only remove, never add. */
+  forModel: z.boolean().optional(),
 });
 
 export type ExecuteSearchDto = z.infer<typeof executeSearchSchema>;

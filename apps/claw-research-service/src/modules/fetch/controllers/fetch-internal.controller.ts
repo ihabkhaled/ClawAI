@@ -5,6 +5,7 @@ import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type InternalFetchDto, internalFetchSchema } from '../dto/internal-fetch.dto';
 import { FetchService } from '../services/fetch.service';
+import { withoutInstructions } from '../utilities/tool-fetch-safety.utility';
 import type { ToolFetchView } from '../types/fetch.types';
 
 /**
@@ -22,10 +23,10 @@ export class FetchInternalController {
 
   @Post()
   @HttpCode(HttpStatus.OK)
-  fetch(
+  async fetch(
     @Body(new ZodValidationPipe(internalFetchSchema)) dto: InternalFetchDto,
   ): Promise<ToolFetchView> {
     const { userId, ...request } = dto;
-    return this.service.fetchPageForTool(userId, request);
+    return withoutInstructions(await this.service.fetchPageForTool(userId, request));
   }
 }

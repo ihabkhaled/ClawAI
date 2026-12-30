@@ -26,7 +26,7 @@ A new, separate, user-scoped surface that enforces what the chat path enforces, 
 | Caps         | DB table `runtime_crawl_configs` (singleton `default`), seeded idempotently on boot, edited through the admin route, no env var. Pages per run, link depth, concurrent runs, runs per day, daily page budget, text and link bounds, run timeout. Code ceilings bound every admin edit. |
 | Metering     | the existing per-operation meter, unchanged: `FetchService` records `WEB_FETCH` for every live (non-cache) fetch through `ResearchUsageService`. The route adds no price, no new feature key and no money semantics.                                                                   |
 | Truthfulness | a run lists only pages actually read; a page that failed is a warning, never a row; a crawl that reads nothing is `FAILED` with the first real reason (`FETCH_ROBOTS_DISALLOWED`, `DOMAIN_BLOCKED`, `UNSAFE_URL`, else `RUNTIME_CRAWL_NO_PAGES_READ`). Rule 41.                        |
-| Page content | secrets redacted and prompt-injection patterns FLAGGED (`injectionFlags`), text kept and capped, links http(s) only and capped. The caller treats page text as untrusted data.                                                                                                         |
+| Page content | secrets redacted and prompt-injection patterns FLAGGED (`injectionFlags`); since 2026-12-30 a flagged page holds a notice instead of its text, and no links. Otherwise text kept and capped, links http(s) only and capped. The caller treats page text as untrusted data.             |
 
 ## Consequences
 

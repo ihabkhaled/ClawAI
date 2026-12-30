@@ -183,6 +183,8 @@ export async function gatewaySearch(
         query: input.query,
         maxResults: input.maxResults,
         ...(input.providerId === undefined ? {} : { providerId: input.providerId }),
+        // Read by a model: research-service leaves out text that instructs one.
+        forModel: true,
       },
       timeoutMs: RESEARCH_GATEWAY_SEARCH_TIMEOUT_MS,
     });
@@ -302,7 +304,7 @@ export async function gatewayFetchPage(
       url: `${AppConfig.get().RESEARCH_SERVICE_URL}/api/v1/research/fetch`,
       method: 'POST',
       headers: { Authorization: authorization },
-      body: { url },
+      body: { url, forModel: true },
       timeoutMs,
     });
     if (!response.ok) {
