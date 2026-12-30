@@ -9,13 +9,14 @@ const listed = Object.entries(OWN_PASS_PUBLIC_KEYS).flatMap(([actor, keys]) =>
 );
 
 describe('the listed public keys', () => {
-  it('trusts the signers on the owner machine, or every pass is refused', () => {
+  it('trusts the signers on the owner machine and the server, or every pass is refused', () => {
     expect(Object.keys(OWN_PASS_PUBLIC_KEYS)).toEqual(
       expect.arrayContaining([
         OwnPassActor.Owner,
         OwnPassActor.Claude,
         OwnPassActor.ClawaiAgent,
         OwnPassActor.Codex,
+        OwnPassActor.Deploy,
       ]),
     );
   });

@@ -12,8 +12,7 @@
 import type { OwnPassPublicKeys } from './own-pass.types';
 
 /**
- * The signers on the owner's PC. `deploy` (the server's own key) is added once it exists on the
- * server: until then deploys and backups are alerted as usual.
+ * The signers on the owner's PC, and `deploy`: the server's own key, for deploys and backups.
  */
 export const OWN_PASS_PUBLIC_KEYS: OwnPassPublicKeys = {
   owner: [
@@ -39,6 +38,15 @@ MCowBQYDK2VwAyEARZXYrj6CH8wJ0p0xYB2Nd5ImaKh87PE1QvHjCqcK9jE=
       validUntil: '2027-06-26',
       publicKey: `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA3g6EBh2w4C/yP8dRPGl6J7dvFT/jQMmOnkI0+us4udo=
+-----END PUBLIC KEY-----
+`,
+    },
+  ],
+  deploy: [
+    {
+      validUntil: '2027-06-26',
+      publicKey: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEArfn+lbDAgnCRxWPfwjEPdG1SYsRPj1A65vqf7hi++/E=
 -----END PUBLIC KEY-----
 `,
     },

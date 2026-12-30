@@ -72,7 +72,8 @@ export class ResearchJobEvidenceRepository {
   /** Bookkeeping of a job that is no longer run by a worker (publish attempts). */
   async savePlanDocument(id: string, document: DeepResearchPlanDocument): Promise<void> {
     await this.prisma.researchJob.updateMany({
-      where: { id },
+      // Personal text: never written back onto a job that was removed, or that no longer waits for its report.
+      where: { id, deletedAt: null, status: ResearchJobStatus.WRITING },
       data: { researchPlan: toInputJson(withoutNulDeep(document)) },
     });
   }
@@ -254,6 +255,7 @@ export class ResearchJobEvidenceRepository {
         id: input.id,
         status: ResearchJobStatus.WRITING,
         reportMarkdown: null,
+        deletedAt: null,
         AND: [knownPricePolicy()],
       },
       data: { ...data, finishedAt: input.now, leaseToken: null, leaseUntil: null },

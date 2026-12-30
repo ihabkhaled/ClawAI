@@ -1160,6 +1160,11 @@ Going back past these states: [runbook](../11-runbooks/runbook-deep-research-sto
 
 Deleting a report, by its owner or by retention, never changes what the job owes and never removes a money row.
 
+Both removals also wipe the linked `research_runs` row (question, evidence bundle, error). Retention skips a row another
+removal already marked (the account erasure's mark decides deletion), and the sweep deletes gone accounts first. Plan,
+thread and report writes are fenced to `deletedAt: null` (the plan also to `WRITING`), so no text returns to a
+removed job.
+
 | Who removes it      | `removal`   | What goes                                                                  | What stays                                                                       |
 | ------------------- | ----------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | The owner           | `OWNER`     | Texts, languages, countries, chat links, sources, and the run's own bundle | Status, counters, cost, price, plan, request key, charges, that a report existed |

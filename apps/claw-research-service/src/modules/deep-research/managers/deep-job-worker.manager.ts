@@ -224,11 +224,12 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS;
       const now = new Date();
       const before = new Date(now.getTime() - retentionDays * MS_PER_DAY);
-      const emptied = await this.inBatches(settlementBatch, () =>
-        this.jobs.emptyExpired(before, now, settlementBatch),
-      );
+      // A gone account's rows are deleted first, so retention never gets to them.
       const deleted = await this.inBatches(settlementBatch, () =>
         this.jobs.deleteSettledOfGoneAccounts(settlementBatch),
+      );
+      const emptied = await this.inBatches(settlementBatch, () =>
+        this.jobs.emptyExpired(before, now, settlementBatch),
       );
       if (emptied + deleted > 0) {
         this.logger.log(

@@ -243,14 +243,7 @@ export class ResearchJobRepository {
         job === null
           ? 0
           : await this.hide(tx, owned, { deletedAt: now, removal: ResearchJobRemoval.OWNER }, [id]);
-      if (job === null || hidden === 0) {
-        return false;
-      }
-      await tx.researchRun.updateMany({
-        where: { id: job.runId },
-        data: { intent: '', bundle: {}, errorMessage: null },
-      });
-      return true;
+      return job !== null && hidden > 0;
     }, TX_OPTIONS);
   }
 
@@ -458,7 +451,7 @@ export class ResearchJobRepository {
   /** The report of a finished job and what writing it cost. The job's result is not touched. */
   async saveReport(id: string, report: DeepJobReport, costMicroUsd: number): Promise<void> {
     await this.prisma.researchJob.updateMany({
-      where: { id },
+      where: { id, deletedAt: null },
       data: {
         report: toInputJson(withoutNulDeep(report)),
         costMicroUsd: { increment: costMicroUsd },
@@ -473,7 +466,13 @@ export class ResearchJobRepository {
    */
   async emptyExpired(before: Date, now: Date, take: number): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
-      const expired = { finishedAt: { lt: before }, settledAt: { not: null }, deletedAt: null };
+      // A row another removal already marked keeps its mark: the account erasure's decides when the row is deleted.
+      const expired = {
+        finishedAt: { lt: before },
+        settledAt: { not: null },
+        deletedAt: null,
+        removal: null,
+      };
       const rows = await tx.researchJob.findMany({
         where: expired,
         select: { id: true },
@@ -518,7 +517,10 @@ export class ResearchJobRepository {
   }
 
   async setThread(id: string, userId: string, threadId: string): Promise<void> {
-    await this.prisma.researchJob.updateMany({ where: { id, userId }, data: { threadId } });
+    await this.prisma.researchJob.updateMany({
+      where: { id, userId, deletedAt: null },
+      data: { threadId },
+    });
   }
 
   async adminUsage(dayStart: Date, monthStart: Date): Promise<DeepJobAdminUsage> {
@@ -541,7 +543,10 @@ export class ResearchJobRepository {
     };
   }
 
-  /** Empties and hides the jobs `where` still matches, keeps the fact of a report, and drops the sources of `ids`. */
+  /**
+   * Empties and hides the jobs `where` still matches, keeps the fact of a report, drops the sources of `ids` and
+   * wipes the texts of their research runs.
+   */
   private async hide(
     tx: Prisma.TransactionClient,
     where: Prisma.ResearchJobWhereInput,
@@ -560,6 +565,11 @@ export class ResearchJobRepository {
         data: REMOVED_REPORT,
       });
       await tx.researchJobSource.deleteMany({ where: { job: gone } });
+      const runs = await tx.researchJob.findMany({ where: gone, select: { runId: true } });
+      await tx.researchRun.updateMany({
+        where: { id: { in: runs.map((run) => run.runId) } },
+        data: { intent: '', bundle: {}, errorMessage: null },
+      });
     }
     return hidden.count;
   }

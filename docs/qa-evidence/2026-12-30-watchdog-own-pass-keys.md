@@ -19,7 +19,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 | L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | own-pass.routes.spec.ts in the run above; no route or role changed                                                                                                                                                                                                  |
 | L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | no screen changed                                                                                                                                                                                                                                                   |
 | L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | needs a deploy and the owner admin session                                                                                                                                                                                                                          |
-| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | four PC actors listed; deploy left out because its key can only be made on the server                                                                                                                                                                               |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | four PC actors and the server `deploy` key listed; the server key was made on 2026-12-30                                                                                                                                                                            |
 | L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | no money, plan or public copy changed                                                                                                                                                                                                                               |
 | L11  | Regression (neighbouring features still work)                           | PASS           | related watchdog tests above; verifier code unchanged                                                                                                                                                                                                               |
 | L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | security:check 7 PASS, 0 FAIL; a new test refuses a private key in the list or one key under two actors; forged key refused at the built entry point                                                                                                                |
@@ -30,11 +30,12 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 ## Findings
 
 - The key list was empty, so every pass was refused. That is the production cause for the PC actors.
-- The deploy log line "no readable key on this machine" is a second cause: `/etc/claw/own-pass-deploy.key` has to be made on the server.
+- The deploy log line "no readable key on this machine" was a second cause. The server key now exists (owner approved) and
+  its public half is listed.
 - The runbook's `mkdir -p` could leave `/etc/claw` closed to the deploy user under a strict umask; it now sets 0755.
 - Production watchdog logs of the last 720 h hold no own-pass line.
 
 ## Open gaps
 
-- `deploy` public key not listed; deploys and backups are still alerted.
+- The release that ships the deploy key still reports `not accepted`; the deploy after it is the proof, not yet seen.
 - No pass submitted through the admin route on production.

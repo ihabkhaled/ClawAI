@@ -9,9 +9,9 @@ An agent (Claude, ClawAI agent, Codex) never reads a key file and never asks for
 Run every command on your PC, in PowerShell, from the repository folder. The examples use the actor `owner`; the
 others are `claude`, `clawai-agent`, `codex` and `deploy`.
 
-**Listed now** (`public-keys.ts`): `owner`, `claude`, `clawai-agent` and `codex`, made on the owner's PC, valid to
-2027-06-26; rotate by 2027-06-12. `deploy` is not listed until the server key below exists. Step 1 is only for a
-new actor, a new PC or a rotation.
+**Listed now** (`public-keys.ts`): `owner`, `claude`, `clawai-agent` and `codex`, made on the owner's PC, and `deploy`,
+the server's own key, all valid to 2027-06-26; rotate by 2027-06-12. The server key was made on 2026-12-30, so the
+server step below is done. Step 1 is only for a new actor, a new PC or a rotation.
 
 ## 1. Make the key (once)
 

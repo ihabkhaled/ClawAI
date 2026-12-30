@@ -760,3 +760,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-watchdog-own-pass-tools](2026-12-30-watchdog-own-pass-tools.md)                                                             | PARTIAL |
 | [2026-12-30-price-based-model-access](2026-12-30-price-based-model-access.md)                                                           | PARTIAL |
 | [2026-12-30-surface-source-links](2026-12-30-surface-source-links.md)                                                                   | PARTIAL |
+| [2026-12-30-agent-outside-reading](2026-12-30-agent-outside-reading.md)                                                                 | PARTIAL |
+| [2026-12-30-agent-reading-fixes](2026-12-30-agent-reading-fixes.md)                                                                     | PARTIAL |
+| [2026-12-30-watchdog-own-pass-keys](2026-12-30-watchdog-own-pass-keys.md)                                                               | PARTIAL |
+| [2026-12-30-deep-research-removal-fences](2026-12-30-deep-research-removal-fences.md)                                                   | PARTIAL |

@@ -164,6 +164,7 @@ describe('the job table guards that keep the money safe', () => {
 
     job.findFirst.mockResolvedValueOnce(row('j1', null));
     job.updateMany.mockResolvedValue({ count: 1 });
+    job.findMany.mockResolvedValue([{ runId: 'run-1' }]);
     await expect(repository.softDelete('j1', 'u1', new Date())).resolves.toBe(true);
     const [hidden, marked] = job.updateMany.mock.calls.map((call) => call[0]);
     expect(hidden.data).toMatchObject({ topic: '', removal: ResearchJobRemoval.OWNER });
@@ -171,6 +172,22 @@ describe('the job table guards that keep the money safe', () => {
     expect(hidden.data).not.toHaveProperty('reportMarkdown');
     expect(marked.data).toEqual({ reportMarkdown: DEEP_DELETED_REPORT_MARK });
     expect(tx.researchJobSource.deleteMany).toHaveBeenCalledTimes(1);
+    expect(tx.researchRun.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['run-1'] } },
+      data: { intent: '', bundle: {}, errorMessage: null },
+    });
+  });
+
+  it('writes no text back onto a removed job', async () => {
+    const { repository, job } = makeRepository();
+
+    await repository.setThread('j1', 'u1', 't1');
+    await repository.saveReport('j1', {} as never, 1);
+
+    for (const [call] of job.updateMany.mock.calls) {
+      expect(call.where).toMatchObject({ id: 'j1', deletedAt: null });
+    }
+    expect(job.updateMany).toHaveBeenCalledTimes(2);
   });
 
   it('changes nothing more when another request removed the job first', async () => {
@@ -214,7 +231,13 @@ describe('the claim and the retention sweep, as the database is asked today', ()
 
   it('empties only settled jobs that finished before the cutoff, and never deletes a row', async () => {
     const { repository, job } = makeRepository();
-    const expired = { finishedAt: { lt: cutoff }, settledAt: { not: null }, deletedAt: null };
+    // A row the account erasure marked is left alone.
+    const expired = {
+      finishedAt: { lt: cutoff },
+      settledAt: { not: null },
+      deletedAt: null,
+      removal: null,
+    };
     job.findMany.mockResolvedValue([{ id: 'j1' }, { id: 'j2' }]);
     job.updateMany.mockResolvedValue({ count: 2 });
 
