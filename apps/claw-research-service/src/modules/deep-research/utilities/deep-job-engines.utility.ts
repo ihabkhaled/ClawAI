@@ -2,6 +2,7 @@ import { SearchProviderKind } from '../../../common/enums/search-provider-kind.e
 import type { SearchProvider } from '../../../generated/prisma';
 import { parseGenericMapping } from '../../search/utilities/generic-http-config.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
+import type { SearchExecutionResult } from '../../search/types/search-execution-result.types';
 import type { DeepJobEngine } from '../types/deep-discovery.types';
 
 /** Kinds that answer without a key of their own (a self-hosted engine, or one that borrows the connector's key). */
@@ -47,6 +48,19 @@ export function callPriceOf(row: SearchProvider, prices: UnitCosts): number {
 /** What the search service books for one answered call: the row's own price, else the admin's price of its kind. */
 export function bookedPriceOf(row: SearchProvider, prices: UnitCosts): number {
   return row.costMicroUsdPerCall ?? kindPriceOf(row, prices);
+}
+
+/**
+ * What the job still has to book for an answered call, on top of what the search service booked. It counts the
+ * requests that were really sent, so a cached answer adds nothing. An answer with no provider outcome is a search
+ * that gave up after sending and gave its units back: nothing is booked yet, so the whole price is.
+ */
+export function unbookedCostOf(
+  engine: DeepJobEngine,
+  answer: Pick<SearchExecutionResult, 'providers' | 'searchRequestCount'>,
+): number {
+  const booked = answer.providers.length === 0 ? 0 : engine.bookedPriceMicroUsd;
+  return (engine.callPriceMicroUsd - booked) * answer.searchRequestCount;
 }
 
 /** The admin's price of the row's kind; 0 when none is set. */

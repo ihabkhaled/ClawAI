@@ -359,6 +359,8 @@ const FACTS: DeepJobUserFacts = {
 type SearchAnswer = {
   providers: Array<{ name: string; resultCount: number; errorCode: null }>;
   results: Array<Record<string, unknown>>;
+  /** How many requests the answer took; a cached answer takes none. */
+  searchRequestCount: number;
 };
 
 /**
@@ -367,6 +369,7 @@ type SearchAnswer = {
  */
 export const searchAnswer = (query: string, index: number): SearchAnswer => ({
   providers: [{ name: 'Free Search', resultCount: 3, errorCode: null }],
+  searchRequestCount: 1,
   results: [
     {
       url: `https://alpha-${String(index)}.example/page`,

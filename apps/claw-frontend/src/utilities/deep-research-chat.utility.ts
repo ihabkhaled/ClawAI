@@ -1,5 +1,4 @@
 import {
-  DEEP_RESEARCH_ACTIVE_CHAT_STATUSES,
   DEEP_RESEARCH_BLOCK_KEYS,
   DEEP_RESEARCH_REPLACED_ROUTES,
   DEEP_RESEARCH_MESSAGE_TYPE,
@@ -7,14 +6,8 @@ import {
   DEEP_RESEARCH_SOURCES_ONLY_REASON,
   DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS,
 } from '@/constants/deep-research-chat.constants';
-import {
-  DEEP_RESEARCH_POLL_MAX_AGE_MS,
-  DEEP_RESEARCH_SOURCE_TYPE_LABEL_KEYS,
-} from '@/constants/deep-research-jobs.constants';
-import {
-  DEEP_RESEARCH_FOCUS_MAX,
-  DEEP_RESEARCH_POLL_MS,
-} from '@/constants/deep-research.constants';
+import { DEEP_RESEARCH_SOURCE_TYPE_LABEL_KEYS } from '@/constants/deep-research-jobs.constants';
+import { DEEP_RESEARCH_FOCUS_MAX } from '@/constants/deep-research.constants';
 import {
   DeepResearchApiCode,
   DeepResearchBlockReason,
@@ -44,6 +37,7 @@ import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import { allowanceLineOf } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetTermsOf } from '@/utilities/deep-research-budget.utility';
+import { deepJobPollDelayMs, isDeepJobOver } from '@/utilities/deep-research-status.utility';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -241,24 +235,17 @@ export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearc
   };
 }
 
+/** Not over yet: working, waiting in line or paused. */
 export const isDeepJobRunning = (job: DeepResearchJobProgress | null): boolean =>
-  job !== null && DEEP_RESEARCH_ACTIVE_CHAT_STATUSES.has(job.status);
+  job !== null && !isDeepJobOver(job);
 
-/**
- * How long until a card asks again: never while the tab is hidden, the job ended, or the job is older
- * than the bound (false = stop).
- */
+/** How long until a card asks again: never while the tab is hidden, else as `deepJobPollDelayMs` says. */
 export function deepCardPollDelay(
   job: DeepResearchJobProgress | null,
   isVisible: boolean,
   now: number,
 ): number | false {
-  if (!isVisible || job === null || !isDeepJobRunning(job)) {
-    return false;
-  }
-  return now - Date.parse(job.createdAt) > DEEP_RESEARCH_POLL_MAX_AGE_MS
-    ? false
-    : DEEP_RESEARCH_POLL_MS;
+  return !isVisible || job === null ? false : deepJobPollDelayMs(job, now);
 }
 
 /** The API's error code, when the send route refused for a Deep research reason. */
@@ -297,6 +284,7 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
     createdAt: wire.createdAt,
     finishedAt: wire.finishedAt,
     threadId: wire.threadId,
+    ...(wire.pause === undefined || wire.pause === null ? {} : { pause: wire.pause }),
     sources,
     coverage: {
       searches: wire.queriesUsed,

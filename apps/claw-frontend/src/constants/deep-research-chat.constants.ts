@@ -7,7 +7,6 @@ import {
   DeepResearchBlockReason,
   DeepResearchGateKind,
   DeepResearchPreflightWarning,
-  DeepResearchChatStatus,
   DeepResearchReadRoute,
   DeepResearchSourceOwnership,
   DeepResearchStage,
@@ -19,12 +18,6 @@ export const DEEP_RESEARCH_MESSAGE_TYPE = 'deep_research';
 
 // Sources shown before "show all", so a long report is not pushed off screen.
 export const DEEP_RESEARCH_SOURCES_PREVIEW = 8;
-
-export const DEEP_RESEARCH_ACTIVE_CHAT_STATUSES: ReadonlySet<DeepResearchChatStatus> = new Set([
-  DeepResearchChatStatus.QUEUED,
-  DeepResearchChatStatus.RUNNING,
-  DeepResearchChatStatus.WRITING,
-]);
 
 export const DEEP_RESEARCH_STAGE_KEYS: Readonly<Record<DeepResearchStage, string>> = {
   [DeepResearchStage.PLANNING]: 'deepResearchChat.stage.planning',

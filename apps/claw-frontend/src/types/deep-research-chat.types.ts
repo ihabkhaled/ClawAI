@@ -9,6 +9,7 @@ import type {
 } from '@/enums/deep-research-chat.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { ChatMessage, ModelSelection, ResearchOptions } from '@/types';
+import type { DeepResearchPause } from '@/types/deep-research.types';
 
 /** One model of a surface run (Compare, a chain, a pipeline, a lab) and what it needs. */
 export type DeepResearchSurfaceModelCheck = {
@@ -118,6 +119,7 @@ export interface DeepResearchJobProgress {
   status: DeepResearchChatStatus;
   createdAt: string;
   finishedAt: string | null;
+  pause?: DeepResearchPause | null;
 }
 
 /** One source as research-service `DeepJobSourceView` sends it. */
@@ -164,6 +166,7 @@ export type DeepResearchWireJob = {
   finishedAt: string | null;
   threadId: string | null;
   sources?: DeepResearchWireSource[];
+  pause?: DeepResearchPause | null;
 };
 
 /** `GET /research/deep/jobs/:id`, the fields the chat card reads. */
@@ -180,6 +183,7 @@ export type DeepResearchChatJob = {
   threadId: string | null;
   sources?: DeepResearchChatSource[];
   coverage?: DeepResearchChatCoverage;
+  pause?: DeepResearchPause | null;
 };
 
 /** How the "Deep research" entry reads in the dropdown. */

@@ -16,7 +16,9 @@ export function formatDashboardShare(value: number | null, locale: string): stri
 }
 
 export function dashboardStatusLabel(status: DeepDashboardJobStatus, t: TranslateFunction): string {
-  return t(DEEP_DASHBOARD_STATUS_KEYS[status]);
+  // A status this build does not know (a newer server) is shown as it is, never as an empty cell.
+  const known = Object.entries(DEEP_DASHBOARD_STATUS_KEYS).find(([name]) => name === status);
+  return known === undefined ? status : t(known[1]);
 }
 
 const labelOf = (

@@ -27,9 +27,28 @@ export type DeepResearchCaps = {
   maxCostMicroUsd?: number | null;
 };
 
+/**
+ * Why a job waits and until when. Every field is optional, so an older or a newer server still reads; the server
+ * keeps sending the last `deadlineAt` after the job goes on, which keeps it polled.
+ */
+export type DeepResearchPause = {
+  reason?: string | null;
+  deadlineAt?: string | null;
+};
+
+/** What deciding how often to ask about a job needs; the job page's, the list's and the card's shapes all fit. */
+export type DeepResearchProgressState = {
+  status: string;
+  createdAt: string;
+  finishedAt?: string | null;
+  pause?: DeepResearchPause | null;
+};
+
 export type DeepResearchJob = {
   id: string;
   status: DeepResearchJobStatus;
+  /** Absent from a server that cannot pause. */
+  pause?: DeepResearchPause | null;
   stopReason: DeepResearchStopReason | null;
   topic: string;
   questions: string[];

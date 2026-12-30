@@ -45,8 +45,23 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 - The thread message carries `metadata.type = 'deep_research'` and `metadata.deepResearch.jobId` (also `state`, `sectionsDone`,
   `sectionsTotal`, `partialReason`); `MessageBubble` hands it to `DeepResearchBubbleLazy`. The job is read from
   `GET /research/deep/jobs/:id`, so a reload or another device shows the same card.
-- `useDeepResearchJob` asks again only while the tab is visible, the job is queued, running or writing, and it is younger than the
-  age bound (`deepCardPollDelay`). When the job ends it reads the thread's messages and the allowance again.
+- `useDeepResearchJob` asks again only while the tab is visible and the job is not over (`deepCardPollDelay`). When the job
+  ends it reads the thread's messages and the allowance again.
+- One rule for the card, the job page and the jobs list (`utilities/deep-research-status.utility.ts`, `deepJobPollDelayMs`):
+  - Over = `COMPLETED`, `COMPLETED_PARTIAL`, `CANCELLED`, `FAILED`, or an unknown status that carries `finishedAt`.
+  - Working (including `EXTENDING` and unknown statuses) is asked every 4 s, for 25 hours from `createdAt`.
+  - Waiting (`PAUSED_BUDGET`, `PAUSED_OWNER`, `WAITING_REMOTE`) is asked every 30 s, until `pause.deadlineAt` plus one hour.
+  - A deadline only moves the bound later. After the job goes on, it is asked for 25 hours from that deadline.
+  - Ceiling: nothing is asked about past 7 days after `createdAt`, whatever deadline is sent, so polling always ends.
+  - Cost: a visible tab asks about a waiting job at most every 30 s until the bound. The list runs at its busiest row's
+    pace: 4 s while any row works, 30 s when the only live rows are waiting.
+  - In numbers, per open tab: a day-long pause is about 3,000 requests; the worst case, a far deadline held to the
+    7-day ceiling, is about 20,000. A hidden tab does not ask.
+- The web reads statuses the server does not write yet, so it ships first. A waiting job shows its status, the line for
+  `pause.reason` and its counters; it gets no new button. An unknown status reads "Working"; an unknown reason reads "Working", and no reason shows no line.
+- The status filter offers only the statuses the list route accepts (`DEEP_RESEARCH_FILTER_STATUSES`).
+- What the server owes these readers: `pause { reason, deadlineAt }` on the job view (reason `BUDGET_REACHED`, `OWNER`, `CONSENT`,
+  `PROVIDER_OUTAGE` or `BUSY`), and the last `deadlineAt` kept after the job goes on, so a job older than a day is still asked about.
 - Send: `POST /chat-messages` with `researchMode: 'DEEP_RESEARCH'` and a `clientRequestId` (a UUID made once per press of Send,
   kept for the consent retry). After the paid confirmation it also sends `confirmedPaid: true` and `confirmedPriceMicroUsd`, the
   price the user saw. Every `DEEP_RESEARCH_*` refusal code has words in 13 languages (`DEEP_RESEARCH_ERROR_KEYS`, one list for
@@ -73,7 +88,8 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 
 ## Tests
 
-- Vitest: `deep-research-chat.utility.test.ts`, `deep-research-card.test.tsx`, `deep-research-gate.test.tsx`,
+- Vitest: `deep-research-status.utility.test.ts` (poll bounds, unknown status), `use-deep-research-job-polling.test.tsx`,
+  `deep-research-chat.utility.test.ts`, `deep-research-card.test.tsx`, `deep-research-gate.test.tsx`,
   `composer-research-panel-deep.test.tsx`, `use-deep-research-send-guard.test.tsx` (preflight, double press), `deep-research-chat-translations.test.ts`.
 - Playwright with the network mocked: `apps/claw-frontend/tests/e2e/deep-research-chat.spec.ts` (send, consent, refusal, progress,
   finish, partial, cancel, phone layout). Needs a local stack (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).

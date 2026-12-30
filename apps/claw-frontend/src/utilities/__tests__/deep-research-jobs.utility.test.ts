@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  DEEP_RESEARCH_PAUSED_POLL_MS,
+  DEEP_RESEARCH_POLL_MS,
+} from '@/constants/deep-research.constants';
 import { DeepResearchJobSourceType } from '@/enums/deep-research-jobs.enum';
 import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
 import type { DeepResearchJobSourceView } from '@/types/deep-research-jobs.types';
@@ -12,7 +16,7 @@ import {
   deepSourcesNotOpened,
   groupDeepSources,
   hasDeepListFilters,
-  shouldPollDeepJobs,
+  deepJobsPollDelayMs,
   deepJobEmptyReportKey,
 } from '@/utilities/deep-research-jobs.utility';
 
@@ -55,16 +59,17 @@ describe('deep research list utilities', () => {
     expect(hasDeepListFilters(deepListQueryFrom(reader({ q: 'solar' })))).toBe(false);
   });
 
-  it('polls only while a recent job is live', () => {
+  it('polls only while a recent job is live, as often as the busiest row needs', () => {
     const now = Date.parse('2026-12-17T12:00:00Z');
+    const running = job(DeepResearchJobStatus.RUNNING, '2026-12-17T11:00:00Z');
+    const paused = job(DeepResearchJobStatus.PAUSED_BUDGET, '2026-12-17T11:00:00Z');
+    expect(deepJobsPollDelayMs([running, paused], now)).toBe(DEEP_RESEARCH_POLL_MS);
+    expect(deepJobsPollDelayMs([paused], now)).toBe(DEEP_RESEARCH_PAUSED_POLL_MS);
     expect(
-      shouldPollDeepJobs([job(DeepResearchJobStatus.RUNNING, '2026-12-17T11:00:00Z')], now),
-    ).toBe(true);
-    expect(
-      shouldPollDeepJobs([job(DeepResearchJobStatus.RUNNING, '2026-12-10T11:00:00Z')], now),
+      deepJobsPollDelayMs([job(DeepResearchJobStatus.RUNNING, '2026-12-10T11:00:00Z')], now),
     ).toBe(false);
     expect(
-      shouldPollDeepJobs([job(DeepResearchJobStatus.COMPLETED, '2026-12-17T11:00:00Z')], now),
+      deepJobsPollDelayMs([job(DeepResearchJobStatus.COMPLETED, '2026-12-17T11:00:00Z')], now),
     ).toBe(false);
   });
 

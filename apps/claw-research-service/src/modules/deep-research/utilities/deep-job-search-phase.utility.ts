@@ -9,6 +9,8 @@ const failedProvidersSchema = z.object({
   providers: z.array(z.object({ errorCode: z.string().nullable() })),
 });
 
+const sentRequestsSchema = z.object({ searchRequestCount: z.number().int().nonnegative() });
+
 export function emptySearchPhase(
   consecutiveFailures: number,
   state: DeepJobPlanState,
@@ -59,6 +61,18 @@ export function noteQuery(
   phase.consecutiveFailures = 0;
   phase.cachedSearches += answer.cached;
   phase.providersUsed = [...new Set([...phase.providersUsed, ...answer.engines])];
+}
+
+/**
+ * How many requests a failed search sent: 0 when it was refused before the wire (a spent daily cap, a row that
+ * cannot be called). A failure that does not say is counted as one, so a billed call is never missed.
+ */
+export function requestsSentOf(error: unknown): number {
+  if (!(error instanceof BusinessException)) {
+    return 1;
+  }
+  const parsed = sentRequestsSchema.safeParse(error.details);
+  return parsed.success ? parsed.data.searchRequestCount : 1;
 }
 
 /** True when a failed search failed because a provider said "too many requests". */

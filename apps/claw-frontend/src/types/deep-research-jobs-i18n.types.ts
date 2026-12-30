@@ -22,10 +22,22 @@ export type DeepResearchJobsLocaleTranslation = {
     queued: string;
     running: string;
     writing: string;
+    extending: string;
+    pausedBudget: string;
+    pausedOwner: string;
+    waitingRemote: string;
+    working: string;
     completed: string;
     completedPartial: string;
     cancelled: string;
     failed: string;
+  };
+  pause: {
+    budget: string;
+    owner: string;
+    consent: string;
+    outage: string;
+    busy: string;
   };
   origin: {
     page: string;

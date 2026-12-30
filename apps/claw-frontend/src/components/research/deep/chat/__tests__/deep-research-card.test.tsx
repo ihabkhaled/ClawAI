@@ -62,6 +62,31 @@ describe('Deep research progress card', () => {
     expect(screen.getByText('Waiting in line: place 3')).toBeTruthy();
   });
 
+  it('says why a paused job waits, with no new control', () => {
+    render(
+      progress({
+        status: DeepResearchChatStatus.PAUSED_BUDGET,
+        pause: { reason: 'BUDGET_REACHED', deadlineAt: '2026-12-18T10:00:00.000Z' },
+      }),
+    );
+    expect(screen.getByTestId('deep-research-state').textContent).toBe('Needs your decision');
+    expect(screen.getByTestId('deep-research-pause').textContent).toBe(
+      'The spending limit was reached.',
+    );
+    expect(screen.queryByTestId('deep-research-narration')).toBeNull();
+    expect(screen.queryByText(/You can leave this page/)).toBeNull();
+    expect(screen.getByText(/pages read/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop writing' })).toBeNull();
+  });
+
+  it('shows "Working" for a status it does not know, with no reason line', () => {
+    render(progress({ status: 'REVIEWING' as DeepResearchChatStatus }));
+    expect(screen.getByTestId('deep-research-state').textContent).toBe('Working');
+    expect(screen.queryByTestId('deep-research-pause')).toBeNull();
+    expect(screen.getByText(/You can leave this page/)).toBeTruthy();
+  });
+
   it('asks before cancelling, and offers cancel only before the report is written', () => {
     const onOpen = vi.fn();
     const { rerender } = render(progress({}, { onCancelOpenChange: onOpen }));

@@ -1,6 +1,7 @@
 import {
   DeepResearchAvailability,
   DeepResearchJobStatus,
+  DeepResearchPauseReason,
   DeepResearchPlanField,
   DeepResearchRefusal,
   DeepResearchReportStatus,
@@ -10,6 +11,12 @@ import {
 import type { DeepResearchFormDraft } from '@/types/deep-research.types';
 
 export const DEEP_RESEARCH_POLL_MS = 4000;
+/** invariant(math): a waiting job changes rarely, so it is asked about slowly. */
+export const DEEP_RESEARCH_PAUSED_POLL_MS = 30_000;
+/** invariant(math): how long past its decision deadline a waiting job is still asked about. */
+export const DEEP_RESEARCH_PAUSE_SLACK_MS = 60 * 60 * 1000;
+/** invariant(math): no job is asked about this long after it was created, whatever deadline is sent: polling must end. Seven days holds several day-long pauses. */
+export const DEEP_RESEARCH_POLL_CEILING_MS = 7 * 24 * 60 * 60 * 1000;
 /** The report is started just after a job ends, so keep asking this long for it to appear. */
 export const DEEP_RESEARCH_REPORT_START_WINDOW_MS = 60_000;
 export const DEEP_RESEARCH_ELIGIBILITY_STALE_MS = 5 * 60 * 1000;
@@ -45,12 +52,44 @@ export const DEEP_RESEARCH_EMPTY_FORM: DeepResearchFormDraft = {
 export const DEEP_RESEARCH_ACTIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
   DeepResearchJobStatus.QUEUED,
   DeepResearchJobStatus.RUNNING,
+  DeepResearchJobStatus.WRITING,
+  DeepResearchJobStatus.EXTENDING,
+  DeepResearchJobStatus.PAUSED_BUDGET,
+  DeepResearchJobStatus.PAUSED_OWNER,
+  DeepResearchJobStatus.WAITING_REMOTE,
 ]);
+
+/** A job in one of these is over: nothing about it changes any more. */
+export const DEEP_RESEARCH_SETTLED_STATUSES: ReadonlySet<string> = new Set<string>([
+  DeepResearchJobStatus.COMPLETED,
+  DeepResearchJobStatus.COMPLETED_PARTIAL,
+  DeepResearchJobStatus.CANCELLED,
+  DeepResearchJobStatus.FAILED,
+]);
+
+/** A job in one of these is doing nothing until someone or something lets it go on. */
+export const DEEP_RESEARCH_PAUSED_STATUSES: ReadonlySet<string> = new Set<string>([
+  DeepResearchJobStatus.PAUSED_BUDGET,
+  DeepResearchJobStatus.PAUSED_OWNER,
+  DeepResearchJobStatus.WAITING_REMOTE,
+]);
+
+export const DEEP_RESEARCH_PAUSE_REASON_KEYS: Readonly<Record<DeepResearchPauseReason, string>> = {
+  [DeepResearchPauseReason.BUDGET_REACHED]: 'deepResearchJobs.pause.budget',
+  [DeepResearchPauseReason.OWNER]: 'deepResearchJobs.pause.owner',
+  [DeepResearchPauseReason.CONSENT]: 'deepResearchJobs.pause.consent',
+  [DeepResearchPauseReason.PROVIDER_OUTAGE]: 'deepResearchJobs.pause.outage',
+  [DeepResearchPauseReason.BUSY]: 'deepResearchJobs.pause.busy',
+};
 
 export const DEEP_RESEARCH_STATUS_KEYS: Readonly<Record<DeepResearchJobStatus, string>> = {
   [DeepResearchJobStatus.QUEUED]: 'deepResearch.status.queued',
   [DeepResearchJobStatus.RUNNING]: 'deepResearch.status.running',
   [DeepResearchJobStatus.WRITING]: 'deepResearchJobs.status.writing',
+  [DeepResearchJobStatus.EXTENDING]: 'deepResearchJobs.status.extending',
+  [DeepResearchJobStatus.PAUSED_BUDGET]: 'deepResearchJobs.status.pausedBudget',
+  [DeepResearchJobStatus.PAUSED_OWNER]: 'deepResearchJobs.status.pausedOwner',
+  [DeepResearchJobStatus.WAITING_REMOTE]: 'deepResearchJobs.status.waitingRemote',
   [DeepResearchJobStatus.COMPLETED_PARTIAL]: 'deepResearchJobs.status.completedPartial',
   [DeepResearchJobStatus.COMPLETED]: 'deepResearch.status.completed',
   [DeepResearchJobStatus.CANCELLED]: 'deepResearch.status.cancelled',

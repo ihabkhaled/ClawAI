@@ -1772,6 +1772,15 @@ deep job adds only what the dearer of the two exceeds that, so a priced row is b
 priced call was booked twice). A generic row whose paging style is `NONE` or `PAGES_IN_ONE_CALL` sends no
 request for page 2, so it is asked for one page only and nothing is stored or booked for a second.
 
+Booked calls equal calls sent (DR-316, `deep-job-booked-calls.spec.ts`, counted at a fake vendor):
+
+- The dearer-price difference is per request really sent (`searchRequestCount`): a cached answer adds nothing,
+  a page that took two requests adds it twice.
+- A search that gave up after sending (its units are released) is booked in full per request sent.
+- A failed call is booked per request that left the service (`searchRequestCount` in the error details). Nothing
+  sent (row refused before the send, daily cap spent) means nothing booked; a failure that says nothing counts as
+  one request; a rate limit books nothing.
+
 ## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
 
 Why: a large Deep research job found 426 sources, tried 100 (its page cap) and read 90, and the report

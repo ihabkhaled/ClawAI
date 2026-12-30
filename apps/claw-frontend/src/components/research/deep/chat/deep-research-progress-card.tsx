@@ -14,6 +14,11 @@ import {
   canStopDeepJob,
   isDeepJobRunning,
 } from '@/utilities/deep-research-chat.utility';
+import {
+  deepPauseReasonKey,
+  deepStatusLabelKey,
+  isPausedDeepStatus,
+} from '@/utilities/deep-research-status.utility';
 
 /**
  * A running job in the chat: stage, counters, the place in line while waiting, Cancel with a
@@ -46,6 +51,11 @@ export function DeepResearchProgressCard({
     );
   }
   const running = isDeepJobRunning(job);
+  const paused = isPausedDeepStatus(job.status);
+  // Only a job that is researching or writing has a stage to tell; any other live state is told by its name.
+  const working =
+    job.status === DeepResearchChatStatus.RUNNING || job.status === DeepResearchChatStatus.WRITING;
+  const pauseKey = deepPauseReasonKey(job);
   const stageKey = DEEP_RESEARCH_STAGE_KEYS[job.stage ?? DeepResearchStage.PLANNING];
   return (
     <section
@@ -65,7 +75,11 @@ export function DeepResearchProgressCard({
               : t('deepResearchJobs.status.queued')}
           </p>
         ) : null}
-        {running && job.status !== DeepResearchChatStatus.QUEUED ? (
+        {running && !working && job.status !== DeepResearchChatStatus.QUEUED ? (
+          <p data-testid="deep-research-state">{t(deepStatusLabelKey(job.status))}</p>
+        ) : null}
+        {pauseKey === null ? null : <p data-testid="deep-research-pause">{t(pauseKey)}</p>}
+        {working ? (
           <p data-testid="deep-research-narration">
             {t(meta?.narration?.key ?? stageKey)}
             {meta?.narration?.params === undefined
@@ -89,7 +103,7 @@ export function DeepResearchProgressCard({
           </p>
         ) : null}
       </div>
-      {running ? (
+      {running && !paused ? (
         <p className="text-muted-foreground text-xs">{t('deepResearchChat.card.canLeave')}</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">

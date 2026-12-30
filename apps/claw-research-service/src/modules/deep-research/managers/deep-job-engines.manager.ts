@@ -7,9 +7,9 @@ import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.en
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { SearchExecutionService } from '../../search/services/search-execution.service';
 import { DEEP_JOB_LABEL_MAX_CHARS } from '../constants/deep-discovery.constants';
-import { enginesOf } from '../utilities/deep-job-engines.utility';
+import { enginesOf, unbookedCostOf } from '../utilities/deep-job-engines.utility';
 import { engineFiltersOf } from '../utilities/deep-job-query-spec.utility';
-import { isRateLimitedFailure } from '../utilities/deep-job-search-phase.utility';
+import { isRateLimitedFailure, requestsSentOf } from '../utilities/deep-job-search-phase.utility';
 import { hitsOfPage } from '../utilities/deep-job-sources.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type {
@@ -100,7 +100,7 @@ export class DeepJobEnginesManager {
           true,
         );
         answer.answered += 1;
-        this.bookRowPrice(request.userId, engine, false);
+        this.bookCost(request.userId, engine, unbookedCostOf(engine, result));
         answer.cached += result.cached === true ? 1 : 0;
         const hits = hitsOfPage({
           query: request.query,
@@ -125,7 +125,7 @@ export class DeepJobEnginesManager {
         }
       } catch (error) {
         this.noteFailure(request, row.id, row.name, error, answer);
-        this.bookRowPrice(request.userId, engine, true, error);
+        this.bookFailedCall(request.userId, engine, error);
         break;
       }
     }
@@ -133,24 +133,19 @@ export class DeepJobEnginesManager {
   }
 
   /**
-   * The search service already books an answered call at the row's own price, else the admin's price of its kind.
-   * Only what the dearer of the two adds to that is booked on top (nothing when the row price is the dearer). A call that failed (but was not refused for a rate limit or the allowance) is booked at the full
-   * estimate: the vendor may still bill it, and a cost never booked is a cost nobody sees.
+   * A call that failed is booked at the full estimate for every request that left the service: the vendor may still
+   * bill it, and a cost never booked is a cost nobody sees. A call refused for a rate limit or the allowance is not.
    */
-  private bookRowPrice(
-    userId: string,
-    engine: DeepJobEngine,
-    failed: boolean,
-    error?: unknown,
-  ): void {
-    if (failed && (isAllowanceRefusal(error) || isRateLimitedFailure(error))) {
+  private bookFailedCall(userId: string, engine: DeepJobEngine, error: unknown): void {
+    if (isAllowanceRefusal(error) || isRateLimitedFailure(error)) {
       return;
     }
-    const extra = failed
-      ? engine.callPriceMicroUsd
-      : engine.callPriceMicroUsd - engine.bookedPriceMicroUsd;
-    if (extra > 0) {
-      this.spend?.recordCost(userId, ResearchSpendKind.SEARCH, extra, engine.row.kind);
+    this.bookCost(userId, engine, engine.callPriceMicroUsd * requestsSentOf(error));
+  }
+
+  private bookCost(userId: string, engine: DeepJobEngine, costMicroUsd: number): void {
+    if (costMicroUsd > 0) {
+      this.spend?.recordCost(userId, ResearchSpendKind.SEARCH, costMicroUsd, engine.row.kind);
     }
   }
 

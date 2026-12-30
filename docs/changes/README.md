@@ -7,7 +7,9 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | undated    | [threads-public-reader-and-community-ui](threads-public-reader-and-community-ui.md)                                                                                         |
+| 2026-12-30 | [Deep research books search cost per request sent](2026-12-30-deep-search-booking-per-request.md)                                                                           |
 | 2026-12-30 | [Research schema matches its migrations again](2026-12-30-research-schema-parity.md)                                                                                        |
+| 2026-12-30 | [Deep research: the web reads paused statuses; booked search calls are checked](2026-12-30-deep-research-booked-calls-and-paused-status.md)                                 |
 | 2026-12-30 | [Deep research: more source text, and unread links listed honestly](2026-12-30-deep-research-source-access.md)                                                              |
 | 2026-12-30 | [A first price sets the plan-access class](2026-12-30-first-price-access-class.md)                                                                                          |
 | 2026-12-30 | [Ollama Cloud retirements of 2027-01-07](2026-12-30-ollama-january-retirements.md)                                                                                          |

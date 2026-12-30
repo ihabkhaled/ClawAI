@@ -15,6 +15,8 @@ const engine = (id: string): DeepJobEngine =>
 
 const answerOf = (id: string) => ({
   cached: false,
+  providers: [{}],
+  searchRequestCount: 1,
   results: [
     {
       url: `https://${id}.example/a`,

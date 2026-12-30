@@ -315,7 +315,7 @@ export class SearchExecutionService {
       );
       if (this.noneAnswered(entries)) {
         terminal = true;
-        await this.failAllProviders(run, selection, entries, warnings);
+        await this.failAllProviders(run, selection, entries, warnings, networkCallIds.length);
       }
       const result = this.assembleResult(
         selection,
@@ -420,6 +420,7 @@ export class SearchExecutionService {
     selection: ProviderSelection,
     entries: ProviderCallEntry[],
     warnings: string[],
+    searchRequestCount: number,
   ): Promise<never> {
     await this.rethrowPlanRefusal(run, entries);
     const message = warnings.at(-1) ?? 'Unknown error';
@@ -433,6 +434,8 @@ export class SearchExecutionService {
         providerId: selection.primary.id,
         message,
         providers: entries.map((entry) => entry.outcome),
+        // How many requests left the service: 0 means nothing was sent, so nothing can be billed.
+        searchRequestCount,
       },
     );
   }

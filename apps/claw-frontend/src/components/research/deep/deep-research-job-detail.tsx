@@ -107,7 +107,7 @@ export function DeepResearchJobDetail({
               className="text-muted-foreground text-sm"
               data-testid="deep-detail-no-report"
             >
-              {t(deepJobEmptyReportKey(job.status))}
+              {t(deepJobEmptyReportKey(job.status, job.finishedAt))}
             </p>
           ) : null}
         </CardContent>
