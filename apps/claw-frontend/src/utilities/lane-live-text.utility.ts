@@ -11,8 +11,21 @@ export function composeLaneText(
 ): string {
   return [...lanes.values()]
     .filter((lane) => lane[field].length > 0)
-    .map((lane) => `**${lane.label}**\n\n${lane[field]}`)
+    .map((lane) => `**${lane.label}**\n\n${closeOpenFence(lane[field])}`)
     .join('\n\n---\n\n');
+}
+
+/** A code block still being written would swallow every lane below it. */
+function closeOpenFence(text: string): string {
+  let open = '';
+  for (const [, fence = '', rest = ''] of text.matchAll(/^ {0,3}(`{3,}|~{3,})(.*)$/gm)) {
+    if (open === '') {
+      open = fence;
+    } else if (fence.startsWith(open) && rest.trim() === '') {
+      open = '';
+    }
+  }
+  return open === '' ? text : `${text}\n${open}`;
 }
 
 export function appendLaneDelta(

@@ -41,4 +41,30 @@ describe('ParallelLaneCard', () => {
 
     expect(screen.getByTitle('chat.stream.tokens')).toHaveTextContent('12');
   });
+
+  it('shows no cost line when usage arrived without a price', () => {
+    const usageOnly = { ...lane(12), usage: { totalTokens: 40, costAvailable: false } };
+    render(<ParallelLaneCard provider="GEMINI" model="gemini-x" lane={usageOnly} />);
+
+    expect(screen.getByTitle('chat.stream.tokens')).toHaveTextContent('40');
+    expect(screen.queryByTitle('chat.stream.cost')).not.toBeInTheDocument();
+  });
+
+  it('keeps the estimate when usage has no price of its own', () => {
+    const base = lane(12);
+    const estimated = {
+      ...base,
+      metrics: { ...base.metrics, estimatedCostUsd: 0.002 },
+      usage: { totalTokens: 40, costAvailable: false },
+    } as NonNullable<ParallelLaneCardProps['lane']>;
+    render(<ParallelLaneCard provider="GEMINI" model="gemini-x" lane={estimated} />);
+
+    expect(screen.getByTitle('chat.stream.cost')).toHaveTextContent('$0.0020');
+  });
+
+  it('wraps a long model id instead of cutting it off', () => {
+    render(<ParallelLaneCard provider="HF" model="deepseek-v4.1-flash-1214" lane={undefined} />);
+
+    expect(screen.getByText('deepseek-v4.1-flash-1214')).not.toHaveClass('truncate');
+  });
 });

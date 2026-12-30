@@ -1,5 +1,5 @@
 import { type Mock, vi } from 'vitest';
-import { ClawEffortProfile, TokenLedgerContext } from '@claw/shared-types';
+import { ClawEffortProfile, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 // The picked effort at the chokepoint: from the turn scope to the provider body (rich answers stage 4).
 
@@ -172,6 +172,28 @@ describe('ChatExecutionManager picked effort', () => {
     const [body] = await send(ClawEffortProfile.MAX, 'OPENAI', TokenLedgerContext.JUDGE);
     expect(body).not.toHaveProperty('reasoning_effort');
   });
+
+  it.each(['vision-helper', 'cost-ensemble-classify'])(
+    'leaves the %s helper call at the default level',
+    async (workflow) => {
+      replies('OPENAI', ok);
+      await runWithTurnEffort(ClawEffortProfile.HIGH, () =>
+        manager.callProvider(
+          'OPENAI',
+          'model-1',
+          context,
+          Date.now(),
+          false,
+          undefined,
+          undefined,
+          undefined,
+          TokenLedgerContext.CHAT,
+          { surface: PaygSurface.CHAT, workflow },
+        ),
+      );
+      expect(httpRequest.mock.calls.at(-1)?.[0].body).not.toHaveProperty('reasoning_effort');
+    },
+  );
 
   it('ignores a pick while the switch is off', async () => {
     effortSwitch.on = false;

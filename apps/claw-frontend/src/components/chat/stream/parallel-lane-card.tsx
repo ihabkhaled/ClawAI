@@ -38,7 +38,7 @@ export function ParallelLaneCard({
     <Card className="flex flex-col gap-2.5 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-foreground truncate text-sm font-medium">
+          <div className="text-foreground text-sm font-medium break-all">
             {displayModelName(model)}
           </div>
           <div className="touch:text-xs text-muted-foreground truncate text-[11px]">{provider}</div>

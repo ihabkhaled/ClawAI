@@ -29,10 +29,10 @@ export function StreamMetricsHud({
       : null;
   const elapsed =
     metrics?.elapsedMs !== undefined ? formatElapsed(metrics.elapsedMs, locale) : null;
-  const cost = formatCostUsd(
-    usage?.finalCostUsd ?? metrics?.estimatedCostUsd,
-    usage?.costAvailable ?? metrics?.estimatedCostUsd !== undefined,
-  );
+  // A usage frame without a price must not hide the estimate; with neither there is no cost line.
+  const cost =
+    formatCostUsd(usage?.finalCostUsd, usage?.costAvailable === true) ??
+    formatCostUsd(metrics?.estimatedCostUsd, true);
 
   return (
     <div
@@ -61,9 +61,9 @@ export function StreamMetricsHud({
           <Hash className="h-3 w-3" /> {tokens} {t('chat.stream.tokens')}
         </span>
       ) : null}
-      {cost !== null || usage !== undefined ? (
+      {cost !== null ? (
         <span className="inline-flex items-center gap-1" title={t('chat.stream.cost')}>
-          <Coins className="h-3 w-3" /> {cost ?? t('chat.stream.costUnavailable')}
+          <Coins className="h-3 w-3" /> {cost}
         </span>
       ) : null}
     </div>

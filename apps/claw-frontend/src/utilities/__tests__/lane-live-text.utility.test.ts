@@ -30,6 +30,24 @@ describe('live text of a multi-model run', () => {
     expect(appendLaneDelta(lanes, event('talker'), 'content', 'hi')).toBe('**P / talker**\n\nhi');
   });
 
+  it('closes an open code block so the next model is not drawn inside it', () => {
+    const lanes = new Map<string, LaneLiveText>();
+
+    appendLaneDelta(lanes, event('one'), 'content', '```js\nconst a = 1;');
+    const text = appendLaneDelta(lanes, event('two'), 'content', 'hi');
+
+    expect(text).toBe('**P / one**\n\n```js\nconst a = 1;\n```\n\n---\n\n**P / two**\n\nhi');
+  });
+
+  it('leaves a closed code block, and a shorter fence inside a longer one, alone', () => {
+    const lanes = new Map<string, LaneLiveText>();
+    const closed = '````md\n```\n````';
+
+    expect(appendLaneDelta(lanes, event('one'), 'content', closed)).toBe(
+      `**P / one**\n\n${closed}`,
+    );
+  });
+
   it('shows a provider model path by its id', () => {
     expect(displayModelName('models/gemini-3.5-flash')).toBe('gemini-3.5-flash');
     expect(displayModelName('deepseek-v4.1-flash')).toBe('deepseek-v4.1-flash');

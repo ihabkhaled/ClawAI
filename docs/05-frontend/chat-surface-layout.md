@@ -623,3 +623,8 @@ The transcript leaves out rows that chat-service marks `metadata.transcriptHidde
 `useVirtualizedMessages` filters them once, so the thread page, in-thread Compare and the Markdown export agree. It
 fetches the next page by itself when the oldest loaded one holds only hidden rows, and reports
 `isNewestMessageHidden` so a reload does not bring back the waiting state for a finished run.
+
+## Compare lane cards (2026-12-30)
+
+A lane card shows the price, else the estimate, else no cost line; long model names wrap on the lane card and the judge
+ranking; an unfinished code block in one lane is closed before the next lane.

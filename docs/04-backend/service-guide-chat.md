@@ -3093,7 +3093,9 @@ are never turned into one model: the second keeps its old name and its lane repo
 ## Live text and card order of a multi-model run
 
 Every lane streams on the thread's one channel with a `laneId`. The single chat bubble keeps each lane's words under its
-own model name (`lane-live-text.utility.ts`); it never appends one lane to another. Stored lane rows carry
+own model name (`lane-live-text.utility.ts`); it never appends one lane to another, and closes a code block a lane has not finished so the next lane is not drawn
+inside it. A Compare lane card shows a cost only when a price or an estimate is known, never "Cost unavailable", and
+model names on lane cards and the judge ranking wrap instead of being cut. Stored lane rows carry
 `metadata.parallelLaneIndex`, the pick order, because the rows are written together and their timestamps cannot keep it.
 
 ## Effort reaches the model (2026-12-30, ADR-340)
@@ -3117,8 +3119,9 @@ Nothing about effort is sent to a provider until the user picks. Six levels can 
 **Instant** asks for thinking off where the catalog lists `none` or `minimal`. Elsewhere it takes the lowest listed
 level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice.
 
-**Always at the provider default:** the judge, the verify lab's grader, the long-input reader and the vision prompt
-helper. A pick is for the answer, not for the platform's own helpers.
+**Always at the provider default:** the judge, the verify lab's grader, the long-input reader, the vision prompt
+helper, the vision helper that describes a picture and the cost-ensemble classifier. A pick is for the answer, not
+for the platform's own helpers.
 
 Paths that cannot carry a level, so the user is told: the Gemini native body (files, video, audio, server tools) and
 Anthropic outside the native Messages transport (which needs prompt caching on).

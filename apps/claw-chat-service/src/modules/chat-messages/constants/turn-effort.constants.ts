@@ -3,7 +3,11 @@ import { EFFORT_NATIVE_VALUE } from '@claw/shared-utilities';
 
 import { OLLAMA_PROVIDER } from '../../../common/constants/execution.constants';
 import { LONG_INPUT_READ_WORKFLOW } from './long-input.constants';
-import { PAYG_WORKFLOW_VISION_PROMPT } from './payg.constants';
+import {
+  PAYG_WORKFLOW_COST_ENSEMBLE_CLASSIFY,
+  PAYG_WORKFLOW_VISION_HELPER,
+  PAYG_WORKFLOW_VISION_PROMPT,
+} from './payg.constants';
 
 /** The page or the coding agent names the level the user picked on this header; absent means none was picked. */
 export const CLAW_EFFORT_HEADER = 'x-claw-effort';
@@ -33,10 +37,12 @@ export const EFFORT_OFF_VALUE = 'none';
 /** The lanes whose `think` is already off unless a level is sent, so Instant needs no value there. */
 export const OLLAMA_EFFORT_PROVIDERS: readonly string[] = ['OLLAMA', OLLAMA_PROVIDER];
 
-/** Helper calls made on the user's behalf that read or describe input; they never take the picked level. */
+/** Helper calls that read, describe or sort input; they never take the picked level. */
 export const FIXED_LOW_EFFORT_WORKFLOWS: readonly string[] = [
   LONG_INPUT_READ_WORKFLOW,
   PAYG_WORKFLOW_VISION_PROMPT,
+  PAYG_WORKFLOW_VISION_HELPER,
+  PAYG_WORKFLOW_COST_ENSEMBLE_CLASSIFY,
 ];
 
 export const EFFORT_REJECTION_STATUSES: readonly number[] = [400, 422];
