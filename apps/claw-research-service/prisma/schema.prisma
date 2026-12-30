@@ -810,6 +810,9 @@ model ResearchJob {
   sources ResearchJobSource[]
   charges ResearchJobCharge[]
 
+  reportRevisions    ResearchReportRevision[]
+  reportTranslations ResearchReportTranslation[]
+
   @@index([status, nextRunAt])
   @@index([userId, createdAt])
   @@index([createdAt])
@@ -866,6 +869,61 @@ model ResearchJobSource {
   @@unique([jobId, canonicalKey])
   @@index([jobId, fetched])
   @@map("research_job_sources")
+}
+
+/// A version of a report its owner saved. The written report stays on the job (revision 0).
+model ResearchReportRevision {
+  id        String      @id @default(cuid())
+  jobId     String
+  job       ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  revision  Int
+  markdown  String
+  createdAt DateTime    @default(now())
+
+  @@unique([jobId, revision])
+  @@map("research_report_revisions")
+}
+
+/// The saved translation of one version of a report into one site language.
+model ResearchReportTranslation {
+  id        String                    @id @default(cuid())
+  jobId     String
+  job       ResearchJob               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  revision  Int
+  locale    String
+  status    ResearchTranslationStatus @default(PENDING)
+  markdown  String?
+  /// The spend row of the attempt that owns this cache row; a stale attempt writes nothing.
+  spendId   String
+  createdAt DateTime                  @default(now())
+  updatedAt DateTime                  @updatedAt
+
+  @@unique([jobId, revision, locale])
+  @@map("research_report_translations")
+}
+
+/// The platform's money for translations: held before the calls, then what they cost. No report text, and no
+/// relation to the job, so deleting a report never gives the day's limit back.
+model ResearchTranslationSpend {
+  id           String    @id @default(cuid())
+  userId       String
+  jobId        String
+  locale       String
+  heldMicroUsd BigInt
+  costMicroUsd BigInt    @default(0)
+  model        String
+  createdAt    DateTime  @default(now())
+  settledAt    DateTime?
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("research_translation_spend")
+}
+
+enum ResearchTranslationStatus {
+  PENDING
+  READY
+  FAILED
 }
 
 /// The job's money ledger, one row per paid call. `operationId` repeats after a restart, so the payment does not.

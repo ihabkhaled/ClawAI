@@ -14,6 +14,8 @@ export function reportSystemPrompt(language: string): string {
     'Use only what the sources say. Cite a claim with the number of its source in square brackets, like [3] or [3][7].',
     'Cite only numbers that appear on the sources shown to you. Never invent a number, a source, a quote or a figure.',
     'When sources disagree, say so and name both. When the sources do not answer something, say that plainly.',
+    'Say who said what, and when, if the source block shows it. When a claim rests on one source or an old one, say',
+    'how sure you are and why. Never make up a date or a name.',
     "Say where an outlet is state-run or independent only when its block says so. Never guess an outlet's ownership.",
     'Write the text of the part only: no title line, no preamble, no sign-off.',
   ].join('\n');

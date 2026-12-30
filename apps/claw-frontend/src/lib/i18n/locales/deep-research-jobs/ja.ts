@@ -199,6 +199,21 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     accountTooNew:
       'アカウントがディープリサーチを使うには新しすぎます。後でもう一度お試しください。',
   },
+  report: {
+    versionLabel: 'レポートの版',
+    written: '作成時のまま',
+    version: '版 {number}',
+    languageLabel: 'レポートの言語',
+    original: '原文',
+    translating: '翻訳中…',
+    edit: '編集',
+    editLabel: 'レポート本文',
+    save: '保存',
+    cancel: 'キャンセル',
+    translateFailed: '翻訳できませんでした。原文を表示しています。',
+    saveFailed:
+      '変更を保存できませんでした。別の場所で変更された可能性があります。再読み込みしてもう一度お試しください。',
+  },
   detail: {
     back: 'すべてのジョブ',
     openChat: 'チャットを開く',

@@ -201,6 +201,21 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
       'Dieses Budget liegt außerhalb des erlaubten Bereichs. Wähle einen anderen Betrag.',
     accountTooNew: 'Dein Konto ist für Tiefenrecherche noch zu neu. Versuche es später erneut.',
   },
+  report: {
+    versionLabel: 'Berichtsversion',
+    written: 'Wie geschrieben',
+    version: 'Version {number}',
+    languageLabel: 'Sprache des Berichts',
+    original: 'Original',
+    translating: 'Wird übersetzt…',
+    edit: 'Bearbeiten',
+    editLabel: 'Berichtstext',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
+    translateFailed: 'Die Übersetzung konnte nicht erstellt werden. Das Original wird angezeigt.',
+    saveFailed:
+      'Ihre Änderung konnte nicht gespeichert werden. Vielleicht wurde der Bericht anderswo geändert; laden Sie neu und versuchen Sie es erneut.',
+  },
   detail: {
     back: 'Alle Aufträge',
     openChat: 'Chat öffnen',

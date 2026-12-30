@@ -3238,3 +3238,8 @@ Registry setting `chat.richAnswersChartsEnabled` (default off, next run). On: `b
 `PLATFORM_CHART_LINE` for every surface, the coding agent included, and `ContextAssemblyManager` counts it in the
 overhead and plan-input estimates (`AssembledContext.chartsOffered`). Off: the block is byte-for-byte as before. The
 video planner never gets the line. The server does not parse chart blocks: they are stored and exported as written.
+
+## Deep research report prompt (2026-12-31)
+
+The report writer prompt now asks who said what and when, and how sure it is (ADR-356). It has no switch: it applies to
+every new report.

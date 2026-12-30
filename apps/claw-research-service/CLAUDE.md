@@ -1083,3 +1083,15 @@ share (`ownWorkBounds`), never the whole maximum: a new paid step of the job mus
   that sends a job's own words outside calls it first.
 - A credential never gets a consent. A consent record never holds the text.
 - [ADR-352](../../docs/13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md) lists the gaps.
+
+## Deep research report versions and translation (2026-12-31, ADR-356)
+
+- Never write an edit into `research_jobs.reportMarkdown`: it decides the price. Versions live in `deep-report`.
+- A new path that removes a report must also delete `researchReportRevision` and `researchReportTranslation`.
+- A translation call only after `DeepReportRepository.claimTranslation` held the whole worst case; keep
+  `translationEnabled` default false.
+
+## Report body limits are bytes (2026-12-31)
+
+A new route that carries a whole report needs its own entry in `body-limit.constants.ts`, sized as characters times 3
+bytes, and a non-Latin case in `body-parser.utility.spec.ts`. The default is 100 kB and a refusal loses the report.

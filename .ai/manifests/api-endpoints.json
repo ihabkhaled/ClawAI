@@ -5066,6 +5066,31 @@
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/report",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/research/deep/jobs/:id/report",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/report/revisions/:revision",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/report/translations",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/report/translations/:locale",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/research/deep/jobs/:id/top-up",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
@@ -6658,5 +6683,5 @@
     ]
   },
   "generated": true,
-  "total": 1322
+  "total": 1327
 }

@@ -200,6 +200,21 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     accountTooNew:
       'Il tuo account è troppo recente per la ricerca approfondita. Riprova più tardi.',
   },
+  report: {
+    versionLabel: 'Versione del rapporto',
+    written: 'Come scritto',
+    version: 'Versione {number}',
+    languageLabel: 'Lingua del rapporto',
+    original: 'Originale',
+    translating: 'Traduzione in corso…',
+    edit: 'Modifica',
+    editLabel: 'Testo del rapporto',
+    save: 'Salva',
+    cancel: 'Annulla',
+    translateFailed: 'Traduzione non riuscita. È mostrato l’originale.',
+    saveFailed:
+      'Impossibile salvare la modifica. Forse il rapporto è cambiato altrove; ricarica e riprova.',
+  },
   detail: {
     back: 'Tutti i lavori',
     openChat: 'Apri la chat',

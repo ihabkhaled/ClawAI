@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 788,
+      "testFiles": 789,
       "testRunner": "vitest"
     },
     {
@@ -650,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 96,
+      "endpointCount": 101,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -688,8 +688,11 @@
         "ResearchPlanLimit",
         "ResearchPlatform",
         "ResearchPublicArtifact",
+        "ResearchReportRevision",
+        "ResearchReportTranslation",
         "ResearchRun",
         "ResearchSource",
+        "ResearchTranslationSpend",
         "RuntimeCrawlConfig",
         "RuntimeCrawlPage",
         "RuntimeCrawlRun",
@@ -699,7 +702,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 394,
+      "testFiles": 397,
       "testRunner": "vitest"
     },
     {

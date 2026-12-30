@@ -93,6 +93,10 @@ export class AccountDeletionRepository {
       () => this.ids(this.prisma.fetchJob.findMany({ where: { userId }, ...this.page() })),
       (ids) => this.prisma.fetchJob.deleteMany({ where: { id: { in: ids }, userId } }),
     );
+    await this.prisma.researchTranslationSpend.updateMany({
+      where: { userId },
+      data: { userId: anonymousPlaceholder(), jobId: '' },
+    });
     const costEntriesAnonymised = await this.anonymiseCostEntries(userId);
     const mediaTranscriptionsAnonymised = await this.anonymiseMediaTranscriptions(userId);
     const settingStamps = await this.clearSettingStamps(userId);
@@ -124,8 +128,10 @@ export class AccountDeletionRepository {
     const kept = { userId, ...unsettledUnknownPolicy() };
     // The reason lets the retention sweep delete the row once it is settled, whenever that is.
     const noText = { ...REMOVED_JOB_TEXTS, removal: ResearchJobRemoval.ACCOUNT };
-    const [, , , active, ended] = await this.prisma.$transaction([
+    const [, , , , , active, ended] = await this.prisma.$transaction([
       this.prisma.researchJobSource.deleteMany({ where: { job: kept } }),
+      this.prisma.researchReportRevision.deleteMany({ where: { job: kept } }),
+      this.prisma.researchReportTranslation.deleteMany({ where: { job: kept } }),
       this.prisma.researchJob.updateMany({
         where: { AND: [kept, writtenReport()] },
         data: REMOVED_REPORT,

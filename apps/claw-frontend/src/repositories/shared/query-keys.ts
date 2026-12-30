@@ -678,6 +678,11 @@ export const queryKeys = {
     job: (id: string) => ['deepResearch', 'job', id] as const,
     admin: () => ['deepResearch', 'admin'] as const,
     quote: () => ['deepResearch', 'quote'] as const,
+    report: (id: string) => ['deepResearch', 'report', id] as const,
+    reportVersion: (id: string, revision: number) =>
+      ['deepResearch', 'report', id, 'version', revision] as const,
+    reportTranslation: (id: string, revision: number, locale: string) =>
+      ['deepResearch', 'report', id, 'translation', revision, locale] as const,
   },
   deepResearchDashboard: {
     all: ['deepResearchDashboard'] as const,

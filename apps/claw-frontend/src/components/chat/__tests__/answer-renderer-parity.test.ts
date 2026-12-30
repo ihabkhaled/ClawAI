@@ -44,7 +44,7 @@ const MARKDOWN_OUTSIDE_CHAT = [
   'components/chat/thread-context-inspector-body.tsx',
   'components/feedback/feedback-markdown-editor.tsx',
   'components/memory/memory-card.tsx',
-  'components/research/deep/deep-research-job-detail.tsx',
+  'components/research/deep/deep-research-report-panel.tsx',
   'components/routing/decision-detail-sections.tsx',
   'components/routing/decision-semantic-section.tsx',
   'components/routing/routing-playground-semantic-result.tsx',

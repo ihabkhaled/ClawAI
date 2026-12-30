@@ -198,6 +198,21 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange: 'Esse orçamento está fora do intervalo permitido. Escolha outro valor.',
     accountTooNew: 'Sua conta é muito recente para a pesquisa aprofundada. Tente mais tarde.',
   },
+  report: {
+    versionLabel: 'Versão do relatório',
+    written: 'Como foi escrito',
+    version: 'Versão {number}',
+    languageLabel: 'Idioma do relatório',
+    original: 'Original',
+    translating: 'A traduzir…',
+    edit: 'Editar',
+    editLabel: 'Texto do relatório',
+    save: 'Guardar',
+    cancel: 'Cancelar',
+    translateFailed: 'Não foi possível traduzir. É mostrado o original.',
+    saveFailed:
+      'Não foi possível guardar a alteração. O relatório pode ter mudado noutro local; recarregue e tente novamente.',
+  },
   detail: {
     back: 'Todos os trabalhos',
     openChat: 'Abrir o chat',

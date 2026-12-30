@@ -181,3 +181,14 @@ returned. 13 languages, `deep-research-rule-translations.ts`.
   words to the question. It never starts a research.
 - Only the Deep research page has both. Chat, Compare and the labs do not yet
   ([ADR-352](../13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md)).
+
+## Report versions, translation and export (2026-12-31, ADR-356)
+
+On `/deep-research/[jobId]` a written report is drawn by `DeepResearchReportPanel` (`useDeepReport`):
+
+- **Edit** opens the Markdown; Save makes a new version. A refused save keeps the draft. A version picker appears once
+  there is more than the written one.
+- **Language** (13 site languages) appears only while the server says translation is enabled; it is off by default.
+  The page asks every few seconds, a bounded number of times. A failure shows the original and says so.
+- **Download as** exports the text on screen. A report with no written text keeps the old view.
+- The chat card is unchanged: it shows the report as written.

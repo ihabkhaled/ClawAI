@@ -195,6 +195,21 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange: 'That budget is outside the allowed range. Pick another amount.',
     accountTooNew: 'Your account is too new for Deep research. Try again later.',
   },
+  report: {
+    versionLabel: 'Report version',
+    written: 'As written',
+    version: 'Version {number}',
+    languageLabel: 'Report language',
+    original: 'Original',
+    translating: 'Translating…',
+    edit: 'Edit',
+    editLabel: 'Report text',
+    save: 'Save',
+    cancel: 'Cancel',
+    translateFailed: 'The translation could not be made. The original is shown.',
+    saveFailed:
+      'Your edit could not be saved. It may have been changed elsewhere; reload and try again.',
+  },
   detail: {
     back: 'All jobs',
     openChat: 'Open the chat',

@@ -28,6 +28,8 @@ function makeRepository() {
     researchCostEntry: { updateMany: vi.fn(), deleteMany: vi.fn() },
     researchRun: { deleteMany: vi.fn(), updateMany: vi.fn() },
     researchJobSource: { deleteMany: vi.fn() },
+    researchReportRevision: { deleteMany: vi.fn() },
+    researchReportTranslation: { deleteMany: vi.fn() },
     researchJobCharge: { deleteMany: vi.fn() },
   };
   const prisma = {

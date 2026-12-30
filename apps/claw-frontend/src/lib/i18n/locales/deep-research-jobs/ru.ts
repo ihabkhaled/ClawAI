@@ -197,6 +197,21 @@ export const deepResearchJobsRu: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange: 'Этот бюджет вне допустимого диапазона. Выберите другую сумму.',
     accountTooNew: 'Ваш аккаунт слишком новый для глубокого исследования. Попробуйте позже.',
   },
+  report: {
+    versionLabel: 'Версия отчёта',
+    written: 'Как написано',
+    version: 'Версия {number}',
+    languageLabel: 'Язык отчёта',
+    original: 'Оригинал',
+    translating: 'Перевод…',
+    edit: 'Изменить',
+    editLabel: 'Текст отчёта',
+    save: 'Сохранить',
+    cancel: 'Отмена',
+    translateFailed: 'Не удалось перевести. Показан оригинал.',
+    saveFailed:
+      'Не удалось сохранить изменение. Возможно, отчёт изменён в другом месте; обновите страницу и повторите.',
+  },
   detail: {
     back: 'Все задачи',
     openChat: 'Открыть чат',

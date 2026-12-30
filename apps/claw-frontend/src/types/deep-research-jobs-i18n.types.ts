@@ -193,6 +193,20 @@ export type DeepResearchJobsLocaleTranslation = {
     accountTooNew: string;
     budgetOutOfRange: string;
   };
+  report: {
+    versionLabel: string;
+    written: string;
+    version: string;
+    languageLabel: string;
+    original: string;
+    translating: string;
+    edit: string;
+    editLabel: string;
+    save: string;
+    cancel: string;
+    translateFailed: string;
+    saveFailed: string;
+  };
   detail: {
     back: string;
     openChat: string;

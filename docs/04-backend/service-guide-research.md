@@ -2214,3 +2214,34 @@ before turning the switch on.
 - **Platform records.** Each line is labelled (`Title`, `Author`, `Caption`, `Transcript`, `Comment (opinion)`) inside the
   same 600 character line cap. No audio or frames are sampled by a Deep research job.
 - **Dates.** A claimed publication date more than two days ahead is stored as unknown.
+
+## Deep research report: versions and translation (2026-12-31, ADR-356)
+
+Module `modules/deep-report` (owner only, `RESEARCH_USE`; another user's job is 404, a job without a written report 409):
+
+| Route                                                           | Does                                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /research/deep/jobs/:id/report`                            | current version, version list, whether translation is on                                  |
+| `PUT /research/deep/jobs/:id/report` `{markdown, baseRevision}` | saves a new version; 409 when `baseRevision` is stale or the version limit is reached     |
+| `GET .../report/revisions/:revision`                            | one version; 0 = as written                                                               |
+| `POST .../report/translations` `{locale}`                       | 202; starts or answers the saved translation; 409 off, 429 day limit, 503 no priced model |
+| `GET .../report/translations/:locale`                           | `NONE`, `PENDING`, `READY` or `FAILED`                                                    |
+
+Settings `research.deepReport.*` (group "Deep research report"): `translationEnabled` (off),
+`translationDailyCapMicroUsd`, `translationsPerUserPerDay`, `translationChunkChars`, `translationCallSeconds`,
+`translationStaleMinutes`, `maxRevisions`. Tables: `research_report_revisions`, `research_report_translations`,
+`research_translation_spend` (platform money, no text). The `PUT` alone may carry 1 MB.
+
+## Deep research report body limits (2026-12-31)
+
+The default JSON limit is 100 kB, in **bytes**; a report is limited in **characters**, up to 3 bytes each. Two routes
+are raised (`app/constants/body-limit.constants.ts`), both derived from `research.deepHandover.reportMaxChars`:
+
+| Route                                          | Who gets the raised limit                               | Sized for                            |
+| ---------------------------------------------- | ------------------------------------------------------- | ------------------------------------ |
+| `POST /internal/research/deep/jobs/:id/report` | the service token only                                  | the setting's maximum (about 6 MB)   |
+| `PUT /research/deep/jobs/:id/report`           | a request carrying a Bearer token (guards still decide) | the setting's default (about 1.2 MB) |
+
+Before this, the writeback answered 413 for a long report and chat-service counted it as refused, so a paid report was
+lost. The writeback goes service to service; nginx answers 404 for `/api/v1/internal/*` and allows 75 MB elsewhere.
+Raising the setting above its default does not raise the edit limit.

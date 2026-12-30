@@ -2,9 +2,9 @@ import { ArrowLeft, MessageSquare, Square } from 'lucide-react';
 import Link from 'next/link';
 
 import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
-import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
 import { DeepResearchReportExpiry } from '@/components/research/deep/deep-research-report-expiry';
+import { DeepResearchReportPanel } from '@/components/research/deep/deep-research-report-panel';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
 import { DeepResearchResultCard } from '@/components/research/deep/deep-research-result-card';
 import { DeepResearchSourceGroups } from '@/components/research/deep/deep-research-source-groups';
@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DEEP_RESEARCH_STOP_KEYS } from '@/constants/deep-research.constants';
 import { ROUTES } from '@/constants/routes.constants';
-import { MarkdownRenderer } from '@/lib/markdown';
 import type { DeepResearchJobDetailProps } from '@/types/deep-research-jobs.types';
 import {
   deepJobDurationMs,
@@ -106,32 +105,29 @@ export function DeepResearchJobDetail({
           <PortalDeepResearchPriceRules />
         ) : null}
       </header>
-      <Card data-testid="deep-detail-report">
-        <CardHeader className="flex-row items-start justify-between gap-2">
-          <div>
+      {hasMarkdown ? (
+        <DeepResearchReportPanel t={t} jobId={job.id} written={markdown} />
+      ) : (
+        <Card data-testid="deep-detail-report">
+          <CardHeader>
             <CardTitle>{t('deepResearchJobs.detail.report')}</CardTitle>
             <CardDescription>{t('deepResearchJobs.detail.reportNote')}</CardDescription>
-          </div>
-          {hasMarkdown ? <AnswerExportMenu content={markdown} t={t} /> : null}
-        </CardHeader>
-        <CardContent>
-          {hasMarkdown ? (
-            <div className="min-w-0 break-words" data-testid="deep-detail-markdown">
-              <MarkdownRenderer content={markdown} />
-            </div>
-          ) : null}
-          {!hasMarkdown && job.report ? <DeepResearchReportView t={t} report={job.report} /> : null}
-          {!hasMarkdown && !job.report ? (
-            <p
-              role="status"
-              className="text-muted-foreground text-sm"
-              data-testid="deep-detail-no-report"
-            >
-              {t(deepJobEmptyReportKey(job.status, job.finishedAt))}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            {job.report ? (
+              <DeepResearchReportView t={t} report={job.report} />
+            ) : (
+              <p
+                role="status"
+                className="text-muted-foreground text-sm"
+                data-testid="deep-detail-no-report"
+              >
+                {t(deepJobEmptyReportKey(job.status, job.finishedAt))}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
       <DeepResearchSourceGroups t={t} sources={job.sources ?? []} />
       <DeepResearchResultCard
         t={t}

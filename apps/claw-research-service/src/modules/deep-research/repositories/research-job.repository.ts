@@ -627,6 +627,8 @@ export class ResearchJobRepository {
         data: REMOVED_REPORT,
       });
       await tx.researchJobSource.deleteMany({ where: { job: gone } });
+      await tx.researchReportRevision.deleteMany({ where: { job: gone } });
+      await tx.researchReportTranslation.deleteMany({ where: { job: gone } });
       const runs = await tx.researchJob.findMany({ where: gone, select: { runId: true } });
       await tx.researchRun.updateMany({
         where: { id: { in: runs.map((run) => run.runId) } },

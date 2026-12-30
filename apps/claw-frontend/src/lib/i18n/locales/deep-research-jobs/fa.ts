@@ -197,6 +197,21 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange: 'این بودجه خارج از محدودهٔ مجاز است. مبلغ دیگری انتخاب کنید.',
     accountTooNew: 'حساب شما برای پژوهش عمیق هنوز بسیار تازه است. بعداً دوباره تلاش کنید.',
   },
+  report: {
+    versionLabel: 'نسخهٔ گزارش',
+    written: 'همان‌طور که نوشته شد',
+    version: 'نسخهٔ {number}',
+    languageLabel: 'زبان گزارش',
+    original: 'متن اصلی',
+    translating: 'در حال ترجمه…',
+    edit: 'ویرایش',
+    editLabel: 'متن گزارش',
+    save: 'ذخیره',
+    cancel: 'لغو',
+    translateFailed: 'ترجمه انجام نشد. متن اصلی نمایش داده می‌شود.',
+    saveFailed:
+      'ویرایش شما ذخیره نشد. شاید گزارش جای دیگری تغییر کرده باشد؛ دوباره بارگذاری و تلاش کنید.',
+  },
   detail: {
     back: 'همه کارها',
     openChat: 'باز کردن گفت‌وگو',

@@ -196,6 +196,21 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange: 'यह बजट अनुमत सीमा से बाहर है। कोई दूसरी राशि चुनें।',
     accountTooNew: 'गहन शोध के लिए आपका खाता अभी बहुत नया है। बाद में कोशिश करें।',
   },
+  report: {
+    versionLabel: 'रिपोर्ट का संस्करण',
+    written: 'जैसा लिखा गया था',
+    version: 'संस्करण {number}',
+    languageLabel: 'रिपोर्ट की भाषा',
+    original: 'मूल',
+    translating: 'अनुवाद हो रहा है…',
+    edit: 'संपादित करें',
+    editLabel: 'रिपोर्ट का पाठ',
+    save: 'सहेजें',
+    cancel: 'रद्द करें',
+    translateFailed: 'अनुवाद नहीं हो सका। मूल पाठ दिखाया गया है।',
+    saveFailed:
+      'आपका बदलाव सहेजा नहीं जा सका। हो सकता है रिपोर्ट कहीं और बदली गई हो; दोबारा लोड करके फिर कोशिश करें।',
+  },
   detail: {
     back: 'सभी कार्य',
     openChat: 'चैट खोलें',
