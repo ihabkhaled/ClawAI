@@ -9,6 +9,8 @@ export enum DeepResearchWriterOutcome {
   BUSY = 'busy',
   JOB_GONE = 'job-gone',
   REFUSED_FOREIGN = 'refused-foreign',
+  /** The job follows a price rule that needs a funding grant and there is none: no model is called. */
+  REFUSED_NO_GRANT = 'refused-no-grant',
 }
 
 /** How the section loop ended. `FAILED` = a model that could not write; `LIMIT` = the user's allowance ran out. */

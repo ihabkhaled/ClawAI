@@ -6,7 +6,9 @@ import {
   DeepResearchAdmissionState,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { DEEP_RESEARCH_NO_FROZEN_TERMS as NO_FROZEN_TERMS } from '../constants/deep-research-price-policy.constants';
 import { type DeepResearchAdmissionRow } from '../types/deep-research-allowance.types';
+import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 
 /**
  * The memory behind idempotent admit and settle. Every transition is a conditional `updateMany` on the
@@ -30,6 +32,7 @@ export class DeepResearchAdmissionRepository {
     periodKey: string;
     size: DeepResearchJobSize;
     priceMicroUsd: bigint;
+    pricePolicyVersion: number | null;
     now: Date;
   }): Promise<boolean> {
     const created = await this.prisma.deepResearchAdmission.createMany({
@@ -42,6 +45,7 @@ export class DeepResearchAdmissionRepository {
           periodKey: input.periodKey,
           size: input.size,
           priceMicroUsd: input.priceMicroUsd,
+          pricePolicyVersion: input.pricePolicyVersion,
           claimedAt: input.now,
         },
       ],
@@ -90,10 +94,13 @@ export class DeepResearchAdmissionRepository {
       periodKey: string;
       size: DeepResearchJobSize;
       priceMicroUsd: bigint;
+      pricePolicyVersion: number | null;
       now: Date;
     },
   ): Promise<boolean> {
     const restart = row.state === DeepResearchAdmissionState.RELEASED;
+    // The terms belong to one attempt under one rule. Only a quote confirmed under its own rule keeps them.
+    const newTerms = restart || row.pricePolicyVersion !== input.pricePolicyVersion;
     const moved = await this.prisma.deepResearchAdmission.updateMany({
       where: { id: row.id, state: row.state, claimedAt: row.claimedAt, attempt: row.attempt },
       data: {
@@ -102,7 +109,9 @@ export class DeepResearchAdmissionRepository {
         periodKey: input.periodKey,
         size: input.size,
         priceMicroUsd: input.priceMicroUsd,
+        pricePolicyVersion: input.pricePolicyVersion,
         claimedAt: input.now,
+        ...(newTerms ? NO_FROZEN_TERMS : {}),
         ...(restart
           ? {
               attempt: { increment: 1 },
@@ -143,7 +152,7 @@ export class DeepResearchAdmissionRepository {
       where: this.ownedClaim(row),
       data: {
         state: DeepResearchAdmissionState.QUOTED,
-        billing: DeepResearchAdmissionBilling.PAID,
+        billing: chargedBillingOf(row),
         priceMicroUsd,
       },
     });

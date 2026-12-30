@@ -1001,6 +1001,14 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 
 - **Deep research start: model optional, no NUL.** `startDeepJobSchema` and the internal start take no model; chat-service picks the writer when it writes. Topic, questions and focus with a NUL byte are refused.
 
+## A job of a price rule this image does not run (2026-12-30)
+
+- Every query or write that takes, ends or settles a job carries `knownPricePolicy()` in an `AND` list; every by-id path asks
+  `implementsPricePolicy`. A new path needs the same, and a case in `deep-price-policy-fence.postgres.spec.ts`.
+- Leave such a row byte-equal. Only the owner's cancel and delete and an account deletion are written on it.
+- A refused write-back is a 503, never a 4xx: chat-service marks the job done after a 4xx and the report is lost.
+- [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---a-job-of-a-price-rule-this-image-does-not-run).
+
 ## Deep research money cap and bought budget (ADR-311, 2026-12-18)
 
 - The job's cost cap comes from auth's admission (`maxCostMicroUsd`), then the bounds row; `effectiveCaps` in `deep-job-admission.utility.ts` is the one place. A budget purchase is the page or internal start body field `budgetMicroUsd` (a positive integer), consent is `confirmedPriceMicroUsd === budgetMicroUsd`, and `BUDGET_OUT_OF_RANGE` maps to 400.

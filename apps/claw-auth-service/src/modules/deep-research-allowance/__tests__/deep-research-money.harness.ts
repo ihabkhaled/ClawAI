@@ -35,6 +35,8 @@ import { SystemSettingService } from '../../system-settings/services/system-sett
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchCreditService } from '../services/deep-research-credit.service';
+import { DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES } from '../constants/deep-research-price-policy.constants';
+import { PolicyServiceWith } from './deep-research-allowance.fixture';
 
 const run = promisify(execFile);
 const AUTH_ROOT = join(__dirname, '..', '..', '..', '..');
@@ -47,7 +49,11 @@ export type MoneyStack = {
   prisma: PrismaClient;
   redis: Redis;
   /** Builds a service whose price setting is `settings` (live: change the object between calls). */
-  build: (settings?: Record<string, number>) => DeepResearchAllowanceService;
+  build: (
+    settings?: Record<string, number>,
+    /** The price rules the image has; default = the real list. */
+    implemented?: readonly number[],
+  ) => DeepResearchAllowanceService;
   wallets: CreditWalletService;
   grants: CreditGrantService;
   stop: () => Promise<void>;
@@ -214,7 +220,10 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     new CreditDebitLookupService(ledger),
     settingService,
   );
-  const build = (settings: Record<string, number> = {}): DeepResearchAllowanceService =>
+  const build = (
+    settings: Record<string, number> = {},
+    implemented: readonly number[] = DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES,
+  ): DeepResearchAllowanceService =>
     new DeepResearchAllowanceService(
       users,
       plans,
@@ -226,6 +235,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
         get: (setting: { key: string; default: number }) =>
           settings[setting.key] ?? setting.default,
       } as never,
+      new PolicyServiceWith(settingService, implemented),
     );
   return {
     prisma,

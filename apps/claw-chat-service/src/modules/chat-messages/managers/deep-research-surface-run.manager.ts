@@ -48,6 +48,7 @@ import {
   readSurfaceMarker,
   readSurfacePlan,
 } from '../utilities/deep-research-surface-metadata.utility';
+import { needsFundingGrant } from '../utilities/deep-research-funding.utility';
 import { runWithDeepResearchSources } from '../utilities/deep-research-surface-scope.utility';
 import { requestPicks, surfaceSpec } from '../utilities/deep-research-surface-spec.utility';
 import type { ChatMessage } from '../../../generated/prisma';
@@ -199,6 +200,10 @@ export class DeepResearchSurfaceRunManager {
     const evidence = await this.client.readEvidence(found.jobId, userId, timeoutMs);
     const user = await this.messages.findById(found.plan.userMessageId);
     if (evidence === null || user === null) {
+      return null;
+    }
+    if (needsFundingGrant(evidence)) {
+      this.logger.error(`prepare: job ${found.jobId} has no funding grant; no model is called`);
       return null;
     }
     const parsed = surfaceSpec(found.plan.kind).schema.safeParse({

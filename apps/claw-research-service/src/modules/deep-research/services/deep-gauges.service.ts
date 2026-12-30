@@ -60,15 +60,17 @@ export class DeepGaugesService implements OnModuleInit {
 
   private async read(now: Date): Promise<DeepGaugeSnapshot> {
     const from = new Date(now.getTime() - DEEP_GAUGES_RATIO_DAYS * DEEP_DASHBOARD_MS_PER_DAY);
-    const [queue, due, unsettled, providers, size, coverage, grouped] = await Promise.all([
-      this.dashboard.queue(),
-      this.gauges.oldestDueSince(now),
-      this.gauges.oldestUnsettledSince(),
-      this.gauges.providersOutOfCredit(),
-      this.gauges.databaseSizeBytes(),
-      this.dashboard.coverage(from),
-      this.dashboard.statusByPlan(from),
-    ]);
+    const [queue, due, unsettled, unknownRule, providers, size, coverage, grouped] =
+      await Promise.all([
+        this.dashboard.queue(),
+        this.gauges.oldestDueSince(now),
+        this.gauges.oldestUnsettledSince(),
+        this.gauges.unknownPriceRule(),
+        this.gauges.providersOutOfCredit(),
+        this.gauges.databaseSizeBytes(),
+        this.dashboard.coverage(from),
+        this.dashboard.statusByPlan(from),
+      ]);
     const folded = foldStatusCounts(grouped);
     const delivered = folded.byStatus.COMPLETED + folded.byStatus.COMPLETED_PARTIAL;
     return {
@@ -78,6 +80,7 @@ export class DeepGaugesService implements OnModuleInit {
       oldestQueuedSeconds: secondsSince(queue.oldestQueuedAt, now),
       oldestDueSeconds: secondsSince(due, now),
       oldestUnsettledSeconds: secondsSince(unsettled, now),
+      unknownPriceRule: unknownRule,
       providersOutOfCredit: providers,
       databaseSizeBytes: size,
       pagesAttempted7d: coverage.pagesAttempted,

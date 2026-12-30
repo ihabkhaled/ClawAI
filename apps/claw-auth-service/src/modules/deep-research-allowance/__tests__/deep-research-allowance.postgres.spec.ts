@@ -15,6 +15,9 @@ import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { FeatureUsageRepository } from '../../quota/repositories/feature-usage.repository';
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+import { DeepResearchPricePolicyService } from '../services/deep-research-price-policy.service';
+import { SystemSettingRepository } from '../../system-settings/repositories/system-setting.repository';
+import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 
 const URL = process.env['DEEP_RESEARCH_PG_URL'];
 const NOW = new Date('2026-12-20T12:00:00.000Z');
@@ -72,6 +75,9 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
       credit as never,
       { getBalances: async () => Promise.resolve({ availableMicroUsd: wallet }) } as never,
       { get: (setting: { default: number }) => setting.default } as never,
+      new DeepResearchPricePolicyService(
+        new SystemSettingService(new SystemSettingRepository(prisma as never)),
+      ),
     );
   };
 

@@ -22,6 +22,7 @@ import {
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
 import { DEEP_JOB_BIGINT_COUNTERS, DEEP_JOB_LOCK_KEY } from '../constants/deep-research.constants';
+import { DEEP_DELETED_REPORT_MARK } from '../constants/deep-price-policy.constants';
 import {
   freeWaitCutoff,
   inClaimOrder,
@@ -38,6 +39,7 @@ import {
   unownedJob as unowned,
   VISIBLE_JOB as VISIBLE,
 } from '../utilities/deep-job-queries.utility';
+import { implementsPricePolicy, knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type {
   DeepJobActivation,
   DeepJobAdminUsage,
@@ -144,7 +146,7 @@ export class ResearchJobRepository {
    */
   async claimStalePending(before: Date, take: number): Promise<ResearchJob[]> {
     const rows = await this.prisma.researchJob.findMany({
-      where: { stage: { in: PENDING }, createdAt: { lt: before } },
+      where: { stage: { in: PENDING }, createdAt: { lt: before }, AND: [knownPricePolicy()] },
       orderBy: { createdAt: 'asc' },
       take,
     });
@@ -166,10 +168,10 @@ export class ResearchJobRepository {
     return claimed;
   }
 
-  /** Ended jobs that still owe auth-service a settlement, oldest first. */
+  /** Ended jobs that still owe auth-service a settlement and that this image can settle, oldest first. */
   async unsettled(take: number): Promise<ResearchJob[]> {
     return this.prisma.researchJob.findMany({
-      where: { status: { in: FINISHED }, settledAt: null },
+      where: { status: { in: FINISHED }, settledAt: null, AND: [knownPricePolicy()] },
       // `leaseUntil` of an ended job is free: it holds the time of the last failed settlement try, so jobs
       // never tried come first and a job auth-service keeps refusing cannot fill every round.
       orderBy: [{ leaseUntil: { sort: 'asc', nulls: 'first' } }, { finishedAt: 'asc' }],
@@ -185,10 +187,10 @@ export class ResearchJobRepository {
     });
   }
 
-  /** When the oldest job still owed a settlement ended; null when nothing is owed. */
+  /** When the oldest job this image still owes a settlement ended; null when nothing is owed. */
   async oldestUnsettledSince(): Promise<Date | null> {
     const row = await this.prisma.researchJob.findFirst({
-      where: { status: { in: FINISHED }, settledAt: null },
+      where: { status: { in: FINISHED }, settledAt: null, AND: [knownPricePolicy()] },
       orderBy: { finishedAt: 'asc' },
       select: { finishedAt: true },
     });
@@ -210,7 +212,7 @@ export class ResearchJobRepository {
     now: Date = new Date(),
   ): Promise<string[]> {
     const rows = await this.prisma.researchJob.findMany({
-      where: { status: ResearchJobStatus.QUEUED, ...VISIBLE },
+      where: { status: ResearchJobStatus.QUEUED, ...VISIBLE, AND: [knownPricePolicy()] },
       select: { id: true, planSlug: true, createdAt: true },
     });
     return inClaimOrder(rows, freeWaitCutoff(now, freeJobPriorityAfterMinutes)).map(
@@ -224,7 +226,8 @@ export class ResearchJobRepository {
 
   /**
    * An owner's delete of a FINISHED job: its texts are wiped, its counters stay (they feed the daily start
-   * limit), `deletedAt` hides it. False when it is not finished, is not theirs or is already deleted.
+   * limit), `deletedAt` hides it. False when it is not finished, is not theirs or is already deleted. A job only a
+   * newer image can settle keeps the bare fact that a report existed, because its price depends on it.
    */
   async softDelete(id: string, userId: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
@@ -234,6 +237,10 @@ export class ResearchJobRepository {
       if (job === null) {
         return false;
       }
+      const keepsReportFact =
+        job.settledAt === null &&
+        !implementsPricePolicy(job.pricePolicyVersion) &&
+        (job.reportMarkdown ?? '') !== '';
       await tx.researchJobSource.deleteMany({ where: { jobId: id } });
       await tx.researchRun.updateMany({
         where: { id: job.runId },
@@ -248,7 +255,7 @@ export class ResearchJobRepository {
           title: null,
           focus: null,
           report: Prisma.DbNull,
-          reportMarkdown: null,
+          reportMarkdown: keepsReportFact ? DEEP_DELETED_REPORT_MARK : null,
           researchPlan: Prisma.DbNull,
           planState: {},
         },
@@ -257,10 +264,11 @@ export class ResearchJobRepository {
     }, TX_OPTIONS);
   }
 
-  /** A WRITING job cancelled by its owner: no worker holds it, so it ends here. False when it was not WRITING. */
+  /** A WRITING job cancelled by its owner: no worker holds it, so it ends here. False when it was not WRITING
+   *  or follows a price rule this image does not run. */
   async cancelWriting(id: string, userId: string, stopReason: string, now: Date): Promise<boolean> {
     const done = await this.prisma.researchJob.updateMany({
-      where: { id, userId, status: ResearchJobStatus.WRITING },
+      where: { id, userId, status: ResearchJobStatus.WRITING, AND: [knownPricePolicy()] },
       data: {
         status: ResearchJobStatus.CANCELLED,
         stopReason,
@@ -292,9 +300,10 @@ export class ResearchJobRepository {
     });
   }
 
+  /** Writes the owner's wish down on any job that has not ended, also one that only a newer image can end. */
   async requestCancel(id: string, userId: string): Promise<void> {
     await this.prisma.researchJob.updateMany({
-      where: { id, userId, status: { in: ACTIVE } },
+      where: { id, userId, status: { notIn: FINISHED } },
       data: { cancelRequested: true },
     });
   }
@@ -307,7 +316,7 @@ export class ResearchJobRepository {
     leaseUntil: Date,
   ): Promise<ResearchJob | null> {
     const taken = await this.prisma.researchJob.updateMany({
-      where: { id, status: { in: RUNNABLE }, ...unowned(now) },
+      where: { id, status: { in: RUNNABLE }, AND: [unowned(now), knownPricePolicy()] },
       data: { leaseToken, leaseUntil, status: ResearchJobStatus.RUNNING },
     });
     return taken.count === 1 ? this.findById(id) : null;

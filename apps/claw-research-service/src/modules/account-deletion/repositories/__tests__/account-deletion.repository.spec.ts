@@ -80,7 +80,7 @@ describe('Research AccountDeletionRepository', () => {
       'researchMediaTranscription',
     ] as const) {
       expect(tables[name].findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: 'user-1' } }),
+        expect.objectContaining({ where: expect.objectContaining({ userId: 'user-1' }) }),
       );
     }
   });

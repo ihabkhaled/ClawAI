@@ -4,9 +4,10 @@ import {
   type DeepResearchAllowanceSnapshot,
   type DeepResearchBudgetTerms,
   DeepResearchJobSize,
+  DeepResearchPricePolicyVersion,
 } from '@claw/shared-types';
 
-import { PlanFeatureWindow } from '../../../generated/prisma';
+import { DeepResearchAdmissionBilling, PlanFeatureWindow } from '../../../generated/prisma';
 
 import { toSafeBalanceNumber } from '../../credit/utilities/credit-bucket.utility';
 import {
@@ -175,6 +176,29 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+/** The price rule of a row or a caller: none stored or named means the older rules, which are version 1. */
+export function pricePolicyOf(version: number | null | undefined): number {
+  return version ?? DeepResearchPricePolicyVersion.INCLUDED_OR_BOUGHT;
+}
+
+/** How a claim that takes money is stored: a wallet claim stays WALLET through its quote and its charge. */
+export function chargedBillingOf(row: {
+  billing: DeepResearchAdmissionBilling;
+}): DeepResearchAdmissionBilling {
+  return row.billing === DeepResearchAdmissionBilling.WALLET
+    ? DeepResearchAdmissionBilling.WALLET
+    : DeepResearchAdmissionBilling.PAID;
+}
+
+/** The cap a wallet job was accepted with; nothing for the other kinds, whose cap follows today's settings. */
+export function acceptedCapOf(row: {
+  billing: DeepResearchAdmissionBilling;
+  maxCostMicroUsd: bigint | null;
+}): { maxCostMicroUsd?: number | null } {
+  if (row.billing !== DeepResearchAdmissionBilling.WALLET) return {};
+  return { maxCostMicroUsd: row.maxCostMicroUsd === null ? null : Number(row.maxCostMicroUsd) };
 }
 
 /** One credit request id per attempt: a released request that is admitted again can never find the old debit. */

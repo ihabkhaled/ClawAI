@@ -87,6 +87,10 @@ export type DeepResearchContext = {
   budget: DeepResearchBudgetSettings;
   monthKey: string;
   now: Date;
+  /** The newest price rule the caller named; undefined = it named none. */
+  callerPolicyVersion: number | undefined;
+  /** The price rule a new job of this request gets; null = the older ones. */
+  pricePolicyVersion: number | null;
 };
 
 export type DeepResearchOwnedClaim = {

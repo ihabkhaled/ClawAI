@@ -18,6 +18,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | 2026-12-30 | [2026-12-30: GPT-6 Astra price rows completed (model cost seed v25)](2026-12-30-gpt6-astra-row-completion.md)                                                               |
 | 2026-12-30 | [Five bugs found while filming, and Astra price rows](2026-12-30-filmed-bug-fixes.md)                                                                                       |
 | 2026-12-30 | [Deep research booked each priced search twice](2026-12-30-deep-search-double-booking.md)                                                                                   |
+| 2026-12-30 | [An image leaves alone the Deep research jobs it cannot price](2026-12-30-deep-research-old-image-guards.md)                                                                |
 | 2026-12-30 | [Storage for paused and policy-priced Deep research](2026-12-30-storage-for-paused-deep-research.md)                                                                        |
 | 2026-12-30 | [Deep research: a second price policy, built and not in use](2026-12-30-deep-research-second-price-policy.md)                                                               |
 | 2026-12-29 | [A request helper for coding runs, and speed modes that are real](2026-12-29-request-helper-and-speed-modes.md)                                                             |

@@ -15,6 +15,7 @@ export const DEEP_GAUGE_NAMES = {
   oldestQueuedSeconds: 'claw_research_deep_oldest_queued_seconds',
   oldestDueSeconds: 'claw_research_deep_oldest_due_seconds',
   oldestUnsettledSeconds: 'claw_research_deep_oldest_unsettled_seconds',
+  unknownPriceRule: 'claw_research_deep_jobs_unknown_price_rule',
   providersOutOfCredit: 'claw_research_search_providers_out_of_credit',
   databaseSizeBytes: 'claw_research_database_size_bytes',
   pagesAttempted7d: 'claw_research_deep_pages_attempted_7d',
@@ -35,6 +36,8 @@ export const DEEP_GAUGE_HELP: Readonly<Record<keyof typeof DEEP_GAUGE_NAMES, str
     'Seconds the oldest running job has been due again with no live worker lease (a worker that died or stopped ticking); absent while none.',
   oldestUnsettledSeconds:
     'Seconds since the oldest ended job that still owes its count and price to auth-service ended; absent while none.',
+  unknownPriceRule:
+    'Unsettled jobs of a price rule this image does not run; they wait for a newer image.',
   providersOutOfCredit: 'Search provider rows a vendor reported out of credit.',
   databaseSizeBytes: 'Size of the research database.',
   pagesAttempted7d: 'Deep research pages attempted by jobs created in the last 7 days.',

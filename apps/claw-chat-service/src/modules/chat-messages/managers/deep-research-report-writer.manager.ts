@@ -66,6 +66,7 @@ import {
   firstModelOf,
   remainingSectionPlans,
 } from '../utilities/deep-research-continuation.utility';
+import { needsFundingGrant } from '../utilities/deep-research-funding.utility';
 import { isLimitRefusal } from '../utilities/deep-research-limit.utility';
 import {
   evidenceBudgetTokens,
@@ -181,6 +182,10 @@ export class DeepResearchReportWriterManager {
       this.logger.warn(`run: no evidence for job ${payload.jobId}; nothing is written`);
       return DeepResearchWriterOutcome.JOB_GONE;
     }
+    if (needsFundingGrant(evidence)) {
+      this.logger.error(`run: job ${payload.jobId} has no funding grant; no model is called`);
+      return DeepResearchWriterOutcome.REFUSED_NO_GRANT;
+    }
     let messageId = evidence.assistantMessageId ?? payload.assistantMessageId;
     let stored: DeepResearchMessageTarget | null = null;
     if (messageId !== null) {
@@ -255,7 +260,7 @@ export class DeepResearchReportWriterManager {
     }
     const numbers = this.numbers();
     const evidence = await this.client.readEvidence(meta.jobId, input.userId, numbers.timeoutMs);
-    if (!evidence?.model) {
+    if (!evidence?.model || needsFundingGrant(evidence)) {
       return DeepResearchRewriteResult.SOURCES_GONE;
     }
     const token = randomUUID();

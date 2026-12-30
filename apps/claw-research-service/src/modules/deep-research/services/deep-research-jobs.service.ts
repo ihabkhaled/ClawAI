@@ -32,6 +32,7 @@ import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
+import { FINISHED_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
 import { isActiveStatus, queuePositionOf, toJobView } from '../utilities/deep-job-view.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import type { DeepJobDetail, DeepJobListResult, DeepJobView } from '../types/deep-research.types';
@@ -122,6 +123,9 @@ export class DeepResearchJobsService {
         await this.jobs.cancelWriting(id, userId, DeepJobStopReason.CANCELLED_BY_USER, new Date())
       ) {
         await this.ends.ended(id);
+      } else {
+        // The report arrived first (nothing is changed) or only a newer image may end this job: the wish is kept for it.
+        await this.jobs.requestCancel(id, userId);
       }
       return this.get(userId, id);
     }
@@ -148,7 +152,7 @@ export class DeepResearchJobsService {
    */
   async remove(userId: string, id: string): Promise<void> {
     const job = await this.owned(userId, id);
-    if (isActiveStatus(job.status)) {
+    if (!FINISHED_JOB_STATUSES.includes(job.status)) {
       throw new BusinessException(
         DEEP_NOT_DELETABLE_MESSAGE_KEY,
         DEEP_NOT_DELETABLE_CODE,

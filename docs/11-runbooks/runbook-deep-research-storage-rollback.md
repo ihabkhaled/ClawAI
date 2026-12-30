@@ -50,6 +50,21 @@ docker exec claw-pg-auth psql -U claw -d claw_auth -c '\dt rolled_back_*'
 docker exec claw-pg-research psql -U claw -d claw_research -c '\dt rolled_back_*'
 ```
 
+## Jobs of a newer price rule
+
+A job or an admission carries the number of its price rule (`pricePolicyVersion`, empty = the existing rules). An image that
+has the old-image guards (from the release after the storage release) **leaves a job of a rule it does not know alone**: it does
+not claim, settle, hand over, sweep or end it, and the jobs behind it go on. So going back to such an image needs no file.
+
+1. `claw_research_deep_jobs_unknown_price_rule` counts them, and `ClawDeepResearchJobsWaitForNewerImage` fires after 15 minutes.
+2. The owner still sees the job. A cancel or a delete is written down and carried out by the newer image.
+3. auth-service refuses to keep money for such an admission (409 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`). Giving everything back
+   always works.
+4. **Fix:** deploy the newer release again. Never edit the version by hand: the job would be priced under the wrong rule.
+
+An image from before the guards does not look at the number and would run the job. The deploy floor that refuses such an image
+is built with the release that turns the rule on; until then do not start jobs of a newer rule.
+
 ## Everything else in the same change
 
 The new tables, columns and indexes are additive. An older image ignores them: leave them in place. Do not drop an enum

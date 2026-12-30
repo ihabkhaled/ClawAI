@@ -1840,6 +1840,21 @@ ADR-311 above still decides, charges and settles every job. All money is BigInt 
 3. `safetyLimitRefusal`: the user's daily limit, then credit that covers the whole budget. It only reads; the charge itself
    decides a race between two starts. Active-job, platform and vendor limits stay in research-service.
 
+**Which rule a row follows** (`deep-research-price-policy.service.ts`, 2026-12-30)
+
+- A row says its rule in `price_policy_version`; empty means the rules of ADR-311. This image runs rule 1 only
+  (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Nothing starts a job of a newer rule yet.
+- `admit` and `settle` take an optional `pricePolicyVersion`. A newer rule is written as `WALLET` with its number at the first
+  insert, before any money moves, so a process that dies later leaves a row an older image cannot take for a normal one.
+- 409 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`: this image does not run the rule. 409 `DEEP_RESEARCH_PRICE_POLICY_MISMATCH`: the caller
+  settles under another rule than the row. Both come before the state changes, so the row stays owed. A RELEASE is never
+  refused for its rule: giving everything back needs no price.
+- **After the switch** (any stored value under `deep_research.price_policy_cutover_at`) a start under the old rules is refused as
+  `PLAN_UNREADABLE`, which research-service shows as "try again"; an administrator's own job still starts. Nothing writes the key yet.
+
+Tests: `deep-research-price-policy-fence.spec.ts`, and `deep-research-row-compat.postgres.spec.ts` on a real database with the previous
+release's own code (`DEEP_RESEARCH_COMPAT_PG_URL`, `DEEP_RESEARCH_COMPAT_REDIS_URL`, `DEEP_RESEARCH_PREVIOUS_AUTH_SRC`; throwaway only).
+
 Tests: `deep-research-price-policy.spec.ts` (10,000 random amounts for each margin and 10,000 random jobs, checked without the
 formula) and `deep-research-start-policy.spec.ts`.
 
@@ -1966,4 +1981,5 @@ Nothing creates `ATTACK_BLOCK` marks yet — the watchdog caller is the next cha
 faked browser sends no matching signature, so it can go unmarked; identical devices can share a fingerprint, so a
 mark can catch an innocent device alongside the abuser.
 
-A release of an ACTIVE `WALLET` admission gives the money back like a `PAID` one (2026-12-30). Nothing writes `WALLET` yet.
+A release of an ACTIVE `WALLET` admission gives the money back like a `PAID` one (2026-12-30). Admit writes `WALLET`
+only for a job of a price rule above 1, and no image runs such a rule yet.

@@ -386,6 +386,27 @@ describe('DeepResearchReportWriterManager', () => {
     expect(t.client.writeBack).not.toHaveBeenCalled();
   });
 
+  it('refuses a job of a newer price rule, which has no funding grant: no model, no message, no write-back', async () => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue({ ...evidenceWith(), pricePolicyVersion: 2 });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(
+      DeepResearchWriterOutcome.REFUSED_NO_GRANT,
+    );
+
+    expect(t.callModel).not.toHaveBeenCalled();
+    expect(t.messages.updateAssistantContent).not.toHaveBeenCalled();
+    expect(t.client.writeBack).not.toHaveBeenCalled();
+    expect(t.locks.size).toBe(0);
+  });
+
+  it('writes a job of version 1 like a job without a version', async () => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue({ ...evidenceWith(), pricePolicyVersion: 1 });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+  });
+
   it('never writes into a message of another user, even when the event names it', async () => {
     const t = build();
     t.threads.findById.mockResolvedValue({ id: 'thread-1', userId: 'a-different-user' });
@@ -709,6 +730,16 @@ describe('DeepResearchReportWriterManager', () => {
     it('says the sources are gone when research-service no longer has them, and spends nothing', async () => {
       const t = build();
       t.client.readEvidence.mockResolvedValue(null);
+
+      await expect(t.writer.rewrite({ userId: 'user-1', message: finished })).resolves.toBe(
+        DeepResearchRewriteResult.SOURCES_GONE,
+      );
+      expect(t.callModel).not.toHaveBeenCalled();
+    });
+
+    it('spends nothing on a job of a newer price rule, which has no funding grant', async () => {
+      const t = build();
+      t.client.readEvidence.mockResolvedValue({ ...evidenceWith(), pricePolicyVersion: 2 });
 
       await expect(t.writer.rewrite({ userId: 'user-1', message: finished })).resolves.toBe(
         DeepResearchRewriteResult.SOURCES_GONE,

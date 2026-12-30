@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
-import { ResearchCostOrigin } from '../../../generated/prisma';
+import { Prisma, ResearchCostOrigin } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { DEEP_DELETED_REPORT_MARK } from '../../deep-research/constants/deep-price-policy.constants';
+import { FINISHED_JOB_STATUSES } from '../../deep-research/utilities/deep-job-queries.utility';
+import {
+  knownPricePolicy,
+  unsettledUnknownPolicy,
+} from '../../deep-research/utilities/deep-price-policy.utility';
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../constants/account-deletion.constants';
 import { type AccountDeletionCounts } from '../types/account-deletion.types';
 import { anonymousPlaceholder } from '../utilities/anonymous-placeholder.utility';
@@ -18,6 +24,8 @@ export class AccountDeletionRepository {
    * and nothing else, in bounded batches, children before parents. The shared page cache has no
    * user and stays. The spend ledger and the speech-to-text ledger feed the platform's budget
    * sums, so those rows stay with every personal identifier replaced. A second run finds nothing.
+   * One exception: a job that still owes its settlement under a price rule this image does not run is
+   * emptied and kept (see `emptyJobsKeptForSettlement`); a later round removes it once it is settled.
    */
   async deleteAllForUser(userId: string): Promise<AccountDeletionCounts> {
     const claimEvidence = { count: 0 };
@@ -42,7 +50,13 @@ export class AccountDeletionRepository {
     const jobSources = { count: 0 };
     const jobCharges = { count: 0 };
     const jobs = await drainInBatches(
-      () => this.ids(this.prisma.researchJob.findMany({ where: { userId }, ...this.page() })),
+      () =>
+        this.ids(
+          this.prisma.researchJob.findMany({
+            where: { userId, OR: [knownPricePolicy(), { settledAt: { not: null } }] },
+            ...this.page(),
+          }),
+        ),
       async (ids) => {
         const removed = await this.prisma.researchJobSource.deleteMany({
           where: { jobId: { in: ids } },
@@ -55,6 +69,7 @@ export class AccountDeletionRepository {
         return this.prisma.researchJob.deleteMany({ where: { id: { in: ids }, userId } });
       },
     );
+    const jobsKeptForSettlement = await this.emptyJobsKeptForSettlement(userId);
     const crawlPages = { count: 0 };
     const crawlRuns = await drainInBatches(
       () => this.ids(this.prisma.runtimeCrawlRun.findMany({ where: { userId }, ...this.page() })),
@@ -85,6 +100,7 @@ export class AccountDeletionRepository {
       jobSources: jobSources.count,
       jobCharges: jobCharges.count,
       jobs,
+      jobsKeptForSettlement,
       crawlPages: crawlPages.count,
       crawlRuns,
       searchRuns,
@@ -93,6 +109,47 @@ export class AccountDeletionRepository {
       mediaTranscriptionsAnonymised,
       settingStamps,
     };
+  }
+
+  /**
+   * Jobs whose price only a newer image can settle. Deleting one would lose what the owner is owed, so its sources
+   * and texts go and the bare row stays: a job still running is asked to stop, an ended one is hidden, and the mark
+   * keeps the fact that a report existed. No text of the person is left on it.
+   */
+  private async emptyJobsKeptForSettlement(userId: string): Promise<number> {
+    const kept = { userId, ...unsettledUnknownPolicy() };
+    const noText = {
+      topic: '',
+      questions: [],
+      title: null,
+      focus: null,
+      report: Prisma.DbNull,
+      researchPlan: Prisma.DbNull,
+      planState: {},
+      threadId: null,
+      chatUserMessageId: null,
+      chatAssistantMessageId: null,
+    };
+    const [, , , active, ended] = await this.prisma.$transaction([
+      this.prisma.researchJobSource.deleteMany({ where: { job: kept } }),
+      this.prisma.researchJob.updateMany({
+        where: { ...kept, reportMarkdown: { not: null } },
+        data: { reportMarkdown: DEEP_DELETED_REPORT_MARK },
+      }),
+      this.prisma.researchJob.updateMany({
+        where: { ...kept, deletedAt: null, status: { in: FINISHED_JOB_STATUSES } },
+        data: { deletedAt: new Date() },
+      }),
+      this.prisma.researchJob.updateMany({
+        where: { ...kept, status: { notIn: FINISHED_JOB_STATUSES } },
+        data: { ...noText, cancelRequested: true },
+      }),
+      this.prisma.researchJob.updateMany({
+        where: { ...kept, status: { in: FINISHED_JOB_STATUSES } },
+        data: noText,
+      }),
+    ]);
+    return active.count + ended.count;
   }
 
   /**

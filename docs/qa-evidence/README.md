@@ -749,6 +749,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-ollama-january-retirements](2026-12-30-ollama-january-retirements.md)                                                       | PARTIAL |
 | [2026-12-30-research-schema-parity](2026-12-30-research-schema-parity.md)                                                               | PARTIAL |
 | [2026-12-30-storage-for-paused-deep-research](2026-12-30-storage-for-paused-deep-research.md)                                           | PARTIAL |
+| [2026-12-30-deep-research-old-image-guards](2026-12-30-deep-research-old-image-guards.md)                                               | PARTIAL |
 | [2026-12-30-video-bug-fixes](2026-12-30-video-bug-fixes.md)                                                                             | PARTIAL |
 | [2026-12-30-dr-w0-booked-calls-and-paused-status](2026-12-30-dr-w0-booked-calls-and-paused-status.md)                                   | PARTIAL |
 | [2026-12-30-dr-deep-search-booking-per-request](2026-12-30-dr-deep-search-booking-per-request.md)                                       | PARTIAL |

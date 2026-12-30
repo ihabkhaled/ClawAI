@@ -242,3 +242,8 @@ it may have happened. `REFUND_IN_PROGRESS`: another refund of the payment has a 
 `REFUND_NOT_UNKNOWN` and `REFUND_REFERENCE_IN_USE`: refusals of the admin action that records what became of an
 unanswered refund.
 `UserNotificationKind.HIGHLIGHT_SOURCE_FETCH_LIMITED`: to every admin, when the paid fetch service refuses the plan.
+
+## Deep research price rule fence (2026-12-30)
+
+`research.deep_job.priced_sources_ready` is the sources-ready event of a job under a price rule above 1. A service that
+does not run that rule has no queue for it. The deep research job types carry the price rule number as an optional field.

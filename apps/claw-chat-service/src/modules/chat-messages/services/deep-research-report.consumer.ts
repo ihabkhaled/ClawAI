@@ -44,6 +44,25 @@ export class DeepResearchReportConsumer implements OnModuleInit {
     await this.rabbitMQ.subscribe(EventPattern.RESEARCH_DEEP_JOB_SOURCES_READY, (data: unknown) =>
       this.onSourcesReady(data),
     );
+    // Subscribing creates the durable queue, so the queue is there before the first job of a newer rule is sent.
+    await this.rabbitMQ.subscribe(
+      EventPattern.RESEARCH_DEEP_JOB_PRICED_SOURCES_READY,
+      (data: unknown) => this.onPricedSourcesReady(data),
+    );
+  }
+
+  /**
+   * A job of a newer price rule. Its report may be written only with a valid funding grant, and no image can give or
+   * check one yet, so every such message is refused before anything is read or spent. It is acked, not thrown:
+   * research-service sends it again while the job waits and ends the job without a report (all returned) if none comes.
+   */
+  onPricedSourcesReady(data: unknown): Promise<void> {
+    const parsed = sourcesReadySchema.safeParse(data);
+    const job = parsed.success ? parsed.data.jobId : 'unreadable';
+    this.logger.error(
+      `onPricedSourcesReady: job ${job} ${DeepResearchWriterOutcome.REFUSED_NO_GRANT}: no model is called`,
+    );
+    return Promise.resolve();
   }
 
   async onSourcesReady(data: unknown): Promise<void> {

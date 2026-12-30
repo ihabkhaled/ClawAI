@@ -175,6 +175,7 @@ export type DeepGaugeSnapshot = {
   oldestQueuedSeconds: number | null;
   oldestDueSeconds: number | null;
   oldestUnsettledSeconds: number | null;
+  unknownPriceRule: number;
   providersOutOfCredit: number;
   databaseSizeBytes: number;
   pagesAttempted7d: number;

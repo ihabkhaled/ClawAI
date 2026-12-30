@@ -99,6 +99,8 @@ export type DeepResearchSettleRequest = {
    * not use (budget less this plus the margin). Ignored for an included job. Absent = nothing is returned.
    */
   spentMicroUsd?: number;
+  /** The price rule the caller settles under, sent only for a rule newer than the first. */
+  pricePolicyVersion?: number;
 };
 
 /** The chat model that writes a job's report. */
@@ -148,6 +150,8 @@ export type DeepResearchEvidence = {
   model: DeepResearchReportModel | null;
   threadId: string | null;
   assistantMessageId: string | null;
+  /** The job's price rule; absent for a job that follows the old rule. */
+  pricePolicyVersion?: number;
 };
 
 /** chat-service to research-service, once per job. */

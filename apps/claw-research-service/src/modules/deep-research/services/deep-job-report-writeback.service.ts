@@ -8,8 +8,10 @@ import { ResearchJobEvidenceRepository } from '../repositories/research-job-evid
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { withoutUnknownCitations, wordCountOf } from '../utilities/deep-evidence.utility';
 import { DEEP_WRITEBACK_REFUSED_CODE as WRITEBACK_REFUSED_CODE } from '../constants/deep-planner.constants';
+import { DEEP_PRICE_POLICY_UNKNOWN_CODE } from '../constants/deep-price-policy.constants';
 import { DeepReportSaveResult } from '../enums/deep-report-save-result.enum';
 import { stopReasonOf } from '../utilities/deep-stop-reason.utility';
+import { implementsPricePolicy } from '../utilities/deep-price-policy.utility';
 import { DeepJobEnder } from './deep-job-ender';
 import { DeepJobNoticeService } from './deep-job-notice.service';
 import { DeepPlannerLimitsService } from './deep-planner-limits.service';
@@ -19,7 +21,8 @@ import type { DeepReportWritebackAnswer, DeepReportWritebackDto } from '../dto/d
  * The report writer's answer. The first WRITTEN answer wins; a repeat changes nothing and says so. A report that
  * arrives after the window replaces the source-list-only result once. Every citation of a source that was never
  * numbered is removed before the text is stored. FAILED ends a waiting job with its source list and notes at once.
- * Another user's job is a 404, whatever the state.
+ * Another user's job is a 404, whatever the state. A job of a price rule this image does not run is a 503: the writer
+ * keeps its report and sends it again, while a 4xx would make it mark the job done and lose the text.
  */
 @Injectable()
 export class DeepJobReportWritebackService {
@@ -38,6 +41,13 @@ export class DeepJobReportWritebackService {
     const job = await this.jobs.findOwned(jobId, body.userId);
     if (job?.deletedAt !== null) {
       throw new EntityNotFoundException('ResearchJob', jobId);
+    }
+    if (!implementsPricePolicy(job.pricePolicyVersion)) {
+      throw new BusinessException(
+        'research.deep.report_refused',
+        DEEP_PRICE_POLICY_UNKNOWN_CODE,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
     if (body.outcome === DeepResearchReportOutcome.FAILED) {
       const ended = await this.handover.endWithoutReport(job.id);

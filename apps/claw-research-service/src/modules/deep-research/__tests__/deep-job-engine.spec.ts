@@ -25,6 +25,12 @@ const minute = 60_000;
 type Where = Record<string, unknown>;
 const matches = (row: Record<string, unknown>, where: Where): boolean =>
   Object.entries(where).every(([key, want]) => {
+    if (key === 'AND' || key === 'OR') {
+      const parts = want as Where[];
+      return key === 'AND'
+        ? parts.every((part) => matches(row, part))
+        : parts.some((part) => matches(row, part));
+    }
     const have = row[key];
     if (want !== null && typeof want === 'object') {
       const spec = want as { in?: unknown[]; not?: unknown };

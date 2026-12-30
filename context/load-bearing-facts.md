@@ -159,6 +159,9 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **The Deep research pause states and the `WALLET` billing value are in the database before anything writes them
   (2026-12-30).** An image from before that release cannot read a row that holds one, so going back further needs the
   [runbook](../docs/11-runbooks/runbook-deep-research-storage-rollback.md). A NULL price policy version means the existing rules.
+- **An image runs only the Deep research price rules it lists** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES` in auth,
+  `DEEP_IMPLEMENTED_PRICE_POLICIES` in research, 2026-12-30). A job of any other rule is left untouched and never blocks the ones
+  behind it. Add a number to both lists only in the release whose code can price it.
 - **Deep research is admitted by auth-service, and its dollar is charged at start, never held.** One place decides
   (`internal/deep-research/admit`, `settle`, `allowance/:userId`): administrator, plan, Free guards, the plan's monthly
   count, consent, credit. A job runs up to 24 hours but the credit sweeper reclaims any open hold after 15 minutes, so

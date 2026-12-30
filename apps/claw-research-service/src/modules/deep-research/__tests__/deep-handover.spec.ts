@@ -36,6 +36,12 @@ class FakeDb {
 
   private matches(job: ResearchJob, where: Record<string, unknown>): boolean {
     return Object.entries(where).every(([key, want]) => {
+      if (key === 'AND' || key === 'OR') {
+        const parts = want as Record<string, unknown>[];
+        return key === 'AND'
+          ? parts.every((part) => this.matches(job, part))
+          : parts.some((part) => this.matches(job, part));
+      }
       const have = (job as Record<string, unknown>)[key];
       return want !== null && typeof want === 'object' && 'in' in (want as object)
         ? (want as { in: unknown[] }).in.includes(have)

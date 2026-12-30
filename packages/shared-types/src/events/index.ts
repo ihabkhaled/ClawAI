@@ -8,7 +8,10 @@ export type {
   ThreadGenerationFailedRole,
 } from './thread-generation-events.types';
 export type { LiveRunEndedPayload } from './live-events.types';
-export type { DeepResearchSourcesReadyPayload } from './deep-research-events.types';
+export type {
+  DeepResearchPricedSourcesReadyPayload,
+  DeepResearchSourcesReadyPayload,
+} from './deep-research-events.types';
 export type {
   PluginEventBase,
   PluginInstalledPayload,

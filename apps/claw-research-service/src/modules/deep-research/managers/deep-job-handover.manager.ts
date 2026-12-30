@@ -11,6 +11,7 @@ import { DeepJobSourcesReadyService } from '../services/deep-job-sources-ready.s
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { citationNumbersOf } from '../utilities/deep-evidence.utility';
 import { documentFromDraft, planDocumentOf } from '../utilities/deep-plan-document.utility';
+import { implementsPricePolicy } from '../utilities/deep-price-policy.utility';
 import { codePlanOf } from '../utilities/deep-plan-vetting.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
@@ -91,7 +92,11 @@ export class DeepJobHandoverManager {
     try {
       const job = await this.jobs.findById(jobId);
       const plan = job === null ? null : planDocumentOf(job.researchPlan);
-      if (job === null || job.status !== ResearchJobStatus.WRITING) {
+      if (
+        job === null ||
+        job.status !== ResearchJobStatus.WRITING ||
+        !implementsPricePolicy(job.pricePolicyVersion)
+      ) {
         return false;
       }
       const sent = await this.ready.publish(job);

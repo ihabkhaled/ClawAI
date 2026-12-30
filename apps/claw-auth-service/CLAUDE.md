@@ -1165,8 +1165,11 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 ## Deep research price-policy storage (2026-12-30)
 
 [Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---storage-for-a-versioned-deep-research-price-policy).
-Nothing reads the new `WALLET` value, admission columns, line and extension tables or the two plan columns yet.
+Admit and settle read and write `WALLET` and `price_policy_version` for a caller that names a newer rule (none does yet). Nothing reads
+the other new columns, the line and extension tables or the two plan columns.
 
+- **This image runs price rule 1 only** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Ask `DeepResearchPricePolicyService` before any new code
+  keeps money for a row, and before the row's state changes. Never check the rule on a RELEASE. A `WALLET` row never takes a slot.
 - A NULL `pricePolicyVersion` means the existing rules. Never treat it as a version.
 - `deep_research_admission_lines.used_cost_micro_usd` is internal: it never goes into a customer answer.
 - `plan-deep-research-access` fills the start switch only, and only where NULL. Never make it overwrite.

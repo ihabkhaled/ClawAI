@@ -204,3 +204,6 @@ export const CHARS_PER_TOKEN_ESTIMATE = 3;
 
 // invariant(wire): the writer adds it to a section's further passes; the joiner takes it off.
 export const DEEP_RESEARCH_CONTINUED_SUFFIX = ' (continued)';
+
+// invariant(protocol): the price rule whose report is ordinary token spend of the owner; a newer one needs a funding grant
+export const DEEP_RESEARCH_BASE_PRICE_POLICY = 1;

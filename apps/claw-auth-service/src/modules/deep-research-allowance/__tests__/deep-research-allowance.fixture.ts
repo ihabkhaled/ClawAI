@@ -10,7 +10,10 @@ import {
   FeatureUsageState,
 } from '../../../generated/prisma';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
+import { DEEP_RESEARCH_NO_FROZEN_TERMS } from '../constants/deep-research-price-policy.constants';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+import { DeepResearchPricePolicyService } from '../services/deep-research-price-policy.service';
+import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 
 export const HOUR = 60 * 60 * 1000;
 export const NOW = new Date('2026-12-20T12:00:00.000Z');
@@ -29,6 +32,8 @@ type Row = {
   priceMicroUsd: bigint;
   chargedMicroUsd: bigint;
   refundedMicroUsd: bigint | null;
+  pricePolicyVersion: number | null;
+  maxCostMicroUsd: bigint | null;
   featureUsageId: string | null;
   creditRequestId: string | null;
   createdAt: Date;
@@ -55,7 +60,22 @@ export type HarnessOptions = {
   accountAgeHours?: number;
   creditMicroUsd?: bigint;
   settings?: Record<string, number>;
+  /** The price rules this image has; default = the real list. */
+  implemented?: readonly number[];
 };
+
+/** The real service with another list: what a later release does by adding a version to the constant. */
+export class PolicyServiceWith extends DeepResearchPricePolicyService {
+  protected override readonly implemented: readonly number[];
+
+  constructor(
+    systemSettings: { find: (key: string) => Promise<unknown> },
+    implemented: readonly number[],
+  ) {
+    super(systemSettings as never);
+    this.implemented = implemented;
+  }
+}
 
 async function tick(): Promise<void> {
   await Promise.resolve();
@@ -108,6 +128,8 @@ export type Harness = {
   plans: { findEffectiveForUser: Fn<[], unknown> };
   setSetting: (key: string, value: number) => void;
   setRefundPending: (value: boolean) => void;
+  /** The stored system settings, by key; put the cutover marker here. */
+  systemSettings: Map<string, string>;
 };
 
 export function buildHarness(options: HarnessOptions = {}): Harness {
@@ -147,6 +169,8 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
         id: `adm-${String(sequence)}`,
         userId: input['userId'] as string,
         requestId: input['requestId'] as string,
+        pricePolicyVersion: input['pricePolicyVersion'] as number | null,
+        maxCostMicroUsd: null,
         billing: input['billing'] as DeepResearchAdmissionBilling,
         state: DeepResearchAdmissionState.PENDING,
         periodKey: input['periodKey'] as string,
@@ -175,7 +199,10 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
         return false;
       }
       const restart = live.state === DeepResearchAdmissionState.RELEASED;
+      const newTerms = restart || live.pricePolicyVersion !== input['pricePolicyVersion'];
       Object.assign(live, {
+        ...(newTerms ? DEEP_RESEARCH_NO_FROZEN_TERMS : {}),
+        pricePolicyVersion: input['pricePolicyVersion'],
         state: DeepResearchAdmissionState.PENDING,
         billing: input['billing'],
         periodKey: input['periodKey'],
@@ -215,6 +242,8 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
         id: `adm-${String(sequence)}`,
         userId: input.userId,
         requestId: input.requestId,
+        pricePolicyVersion: null,
+        maxCostMicroUsd: null,
         billing: DeepResearchAdmissionBilling.INCLUDED,
         state: DeepResearchAdmissionState.RELEASED,
         periodKey: '',
@@ -238,7 +267,7 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       if (row === undefined) return false;
       Object.assign(row, {
         state: DeepResearchAdmissionState.QUOTED,
-        billing: DeepResearchAdmissionBilling.PAID,
+        billing: chargedBillingOf(claim),
         priceMicroUsd: price,
       });
       return true;
@@ -406,6 +435,14 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
       (setting: { key: string; default: number }) => settings.get(setting.key) ?? setting.default,
     ),
   };
+  const systemSettings = new Map<string, string>();
+  const settingReader = {
+    find: vi.fn(async (key: string) => {
+      await tick();
+      const value = systemSettings.get(key);
+      return value === undefined ? null : { key, value };
+    }),
+  };
   const service = new DeepResearchAllowanceService(
     users as never,
     plans as never,
@@ -414,9 +451,13 @@ export function buildHarness(options: HarnessOptions = {}): Harness {
     credit as never,
     wallets as never,
     tunables as never,
+    options.implemented === undefined
+      ? new DeepResearchPricePolicyService(settingReader as never)
+      : new PolicyServiceWith(settingReader, options.implemented),
   );
   return {
     service,
+    systemSettings,
     rows,
     usages,
     wallet,

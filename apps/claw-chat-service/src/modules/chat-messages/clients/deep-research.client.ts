@@ -76,6 +76,8 @@ const evidenceSchema = z.object({
     .default(null),
   threadId: z.string().max(255).nullable().default(null),
   assistantMessageId: z.string().max(255).nullable().default(null),
+  // Not caught: an unreadable price rule fails the read, so it can never pass as the old rule.
+  pricePolicyVersion: z.number().int().min(1).optional(),
 });
 
 const startedSchema = z

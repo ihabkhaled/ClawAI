@@ -15,6 +15,7 @@ const snapshot = (patch: Partial<DeepGaugeSnapshot> = {}): DeepGaugeSnapshot => 
   oldestQueuedSeconds: 120,
   oldestDueSeconds: null,
   oldestUnsettledSeconds: 900,
+  unknownPriceRule: 0,
   providersOutOfCredit: 1,
   databaseSizeBytes: 5_000_000,
   pagesAttempted7d: 100,
@@ -80,6 +81,7 @@ describe('DeepGaugesService', () => {
     const gauges = {
       oldestDueSince: vi.fn().mockResolvedValue(new Date('2026-12-17T11:50:00Z')),
       oldestUnsettledSince: vi.fn().mockResolvedValue(null),
+      unknownPriceRule: vi.fn().mockResolvedValue(4),
       providersOutOfCredit: vi.fn().mockResolvedValue(2),
       databaseSizeBytes: vi.fn().mockResolvedValue(123),
     };
@@ -95,6 +97,7 @@ describe('DeepGaugesService', () => {
     expect(text).toContain(`${DEEP_GAUGE_NAMES.waiting} 2\n`);
     expect(text).toContain(`${DEEP_GAUGE_NAMES.oldestQueuedSeconds} 120\n`);
     expect(text).toContain(`${DEEP_GAUGE_NAMES.oldestDueSeconds} 600\n`);
+    expect(text).toContain(`${DEEP_GAUGE_NAMES.unknownPriceRule} 4\n`);
     expect(text).toContain(`${DEEP_GAUGE_NAMES.providersOutOfCredit} 2\n`);
     expect(text).toContain(`${DEEP_GAUGE_NAMES.databaseSizeBytes} 123\n`);
     expect(text).toContain(`${DEEP_GAUGE_NAMES.k1PageSuccess7d} 0.9\n`);

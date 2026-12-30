@@ -9,6 +9,7 @@ import { DeepSettleTell } from '../enums/deep-settle-tell.enum';
 import { DeepJobAuditEvent } from '../enums/deep-job-audit-event.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { owesNothing, settlementOf } from '../utilities/deep-job-settlement.utility';
+import { hasNewerPricePolicy, implementsPricePolicy } from '../utilities/deep-price-policy.utility';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
 import { DeepJobEventsService } from './deep-job-events.service';
 import type { ResearchJob } from '../../../generated/prisma';
@@ -38,6 +39,13 @@ export class DeepJobSettlementService {
     const job = await this.jobs.findById(jobId);
     if (job === null) {
       return true;
+    }
+    if (job.settledAt === null && !implementsPricePolicy(job.pricePolicyVersion)) {
+      // Not a failed try: the row is not stamped, so the image that can settle it finds it as it was.
+      this.logger.warn(
+        `research.deep settle left job=${job.id}: price rule ${String(job.pricePolicyVersion)} is not run by this image`,
+      );
+      return false;
     }
     const told = await this.attempt(job);
     if (told === DeepSettleTell.RETRY) {
@@ -121,6 +129,11 @@ export class DeepJobSettlementService {
         // What the job cost the platform: a bought budget gets back what it did not use (ADR-311). Ignored otherwise.
         ...(settlement === DeepResearchSettlement.CONSUME
           ? { spentMicroUsd: Number(job.costMicroUsd) }
+          : {}),
+        // auth-service checks it before it keeps money, and an older one refuses the field: sent for a newer rule only.
+        ...(settlement === DeepResearchSettlement.CONSUME &&
+        hasNewerPricePolicy(job.pricePolicyVersion)
+          ? { pricePolicyVersion: job.pricePolicyVersion }
           : {}),
       });
       return DeepSettleTell.SENT;

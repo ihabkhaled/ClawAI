@@ -17,6 +17,7 @@ import {
   DEEP_PLAN_CATALOG_CANDIDATES,
 } from '../constants/deep-planner.constants';
 import { DeepReportSaveResult } from '../enums/deep-report-save-result.enum';
+import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type { DeepCatalogRow } from '../utilities/deep-plan-schedule.utility';
 import { DEEP_JOB_TX_OPTIONS as TX_OPTIONS } from '../utilities/deep-job-queries.utility';
 import type {
@@ -197,9 +198,10 @@ export class ResearchJobEvidenceRepository {
     }, TX_OPTIONS);
   }
 
+  /** Jobs that wait for a report and whose price rule this image runs, the longest-waiting first. */
   async listWriting(take: number): Promise<ResearchJob[]> {
     return this.prisma.researchJob.findMany({
-      where: { status: ResearchJobStatus.WRITING, deletedAt: null },
+      where: { status: ResearchJobStatus.WRITING, deletedAt: null, AND: [knownPricePolicy()] },
       orderBy: { reportRequestedAt: 'asc' },
       take,
     });
@@ -248,14 +250,24 @@ export class ResearchJobEvidenceRepository {
       reportWordCount: input.wordCount,
     };
     const writing = await this.prisma.researchJob.updateMany({
-      where: { id: input.id, status: ResearchJobStatus.WRITING, reportMarkdown: null },
+      where: {
+        id: input.id,
+        status: ResearchJobStatus.WRITING,
+        reportMarkdown: null,
+        AND: [knownPricePolicy()],
+      },
       data: { ...data, finishedAt: input.now, leaseToken: null, leaseUntil: null },
     });
     if (writing.count === 1) {
       return DeepReportSaveResult.APPLIED;
     }
     const late = await this.prisma.researchJob.updateMany({
-      where: { id: input.id, status: ResearchJobStatus.COMPLETED_PARTIAL, reportMarkdown: null },
+      where: {
+        id: input.id,
+        status: ResearchJobStatus.COMPLETED_PARTIAL,
+        reportMarkdown: null,
+        AND: [knownPricePolicy()],
+      },
       data,
     });
     if (late.count === 1) {
@@ -273,7 +285,12 @@ export class ResearchJobEvidenceRepository {
   /** The report did not come: the job ends partial, keeping its organised source list and notes. */
   async endWithoutReport(id: string, stopReason: string, now: Date): Promise<boolean> {
     const ended = await this.prisma.researchJob.updateMany({
-      where: { id, status: ResearchJobStatus.WRITING, reportMarkdown: null },
+      where: {
+        id,
+        status: ResearchJobStatus.WRITING,
+        reportMarkdown: null,
+        AND: [knownPricePolicy()],
+      },
       data: {
         status: ResearchJobStatus.COMPLETED_PARTIAL,
         stage: 'DONE',

@@ -1128,7 +1128,7 @@ and bundle rules; the routes through a real HTTP app). The Prisma queries were c
 
 ## Update 2026-12-30 - storage for paused jobs, a charge ledger and query indexes
 
-Storage only. **No backend code reads or writes the new columns, table or states in this release** (the web already knows how to show the states), so no job behaves differently.
+Storage only. **In this release only `pricePolicyVersion` is read, by the guards in the next section; nothing writes the new columns, table or states** (the web already knows how to show the states), so no job behaves differently.
 They ship one release before the code that uses them, so an image that goes back one release still knows every value.
 
 - `ResearchJobStatus` gains `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER` and `WAITING_REMOTE`.
@@ -1156,6 +1156,31 @@ change. A partial index on the runnable states did not help: Prisma sends the st
 cannot match the index's condition. Fixing it means changing the query.
 
 Going back past these states: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+
+## Update 2026-12-30 - a job of a price rule this image does not run
+
+`pricePolicyVersion` says which price rule a job follows; empty is the existing rules. This image runs version 1 only
+(`DEEP_IMPLEMENTED_PRICE_POLICIES`), and nothing writes a higher number yet. A job with a higher number was started by a newer
+image, and this one leaves it for that image.
+
+| What this image does with it                                                        | Result                                                                                       |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Claim, expired lease, abandoned start, settlement sweep, report hand-over and sweep | Row unchanged: no state, lease or try count. The next job this image runs is taken           |
+| Settle by id                                                                        | Not told to auth-service, still owed                                                         |
+| Report written back                                                                 | 503 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`: the writer keeps the report and retries            |
+| Owner cancels, in any unfinished state                                              | `cancelRequested` is saved; a newer image ends the job                                       |
+| Owner deletes a finished one                                                        | Hidden and emptied; the fact that a report existed stays, because the price needs it         |
+| Account deleted                                                                     | Sources and texts go, a running job is asked to stop, the bare row stays until it is settled |
+| List and job page                                                                   | Shown, with the limits stored on the job                                                     |
+
+- The test is one utility, `deep-price-policy.utility.ts`. Put `knownPricePolicy()` inside an `AND` list: job filters have their
+  own `OR`, and SQL drops empty versions from a `NOT`.
+- A hand-over of a job above version 1 goes out as `research.deep_job.priced_sources_ready`
+  ([event map](../../context/event-flow-map.md)); auth-service gets the version with CONSUME only for such a job.
+- Gauge `claw_research_deep_jobs_unknown_price_rule`, alert `ClawDeepResearchJobsWaitForNewerImage` (over 0 for 15 minutes).
+- Tests on a real database: `deep-price-policy-fence.postgres.spec.ts` (with the previous release's own repository) and
+  `deep-price-policy-newer.postgres.spec.ts`. Run them one file at a time with `DEEP_PRICE_POLICY_PG_URL` and
+  `DEEP_PRICE_POLICY_PREVIOUS_SRC`; they empty the job tables, so throwaway databases only.
 
 ## Speech to text for linked media (ADR-251)
 
@@ -1290,6 +1315,7 @@ research-service has one durable queue and one subscriber (`AccountDeletionConsu
 | Treatment                 | Tables                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_job_charges`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                             |
+| Emptied, then deleted     | `research_jobs` that still owe a settlement under a price rule this image does not run, and their charge rows: no text is left; a later round or retention removes them once settled                                                                                     |
 | Kept, identifiers removed | `research_cost_entries`, `research_media_transcriptions`: userId becomes a random `deleted:<uuid>`; thread and job references null; a per-day `direct:` ledger key rewritten. They feed the platform's monthly money budget, plan allowances and the daily speech budget |
 | Stamp cleared             | `updatedBy` on the five admin settings tables when it named the user                                                                                                                                                                                                     |
 | Not the user's            | `page_cache`, providers, platforms, strategy memory, the shared search-result cache                                                                                                                                                                                      |

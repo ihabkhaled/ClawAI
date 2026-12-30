@@ -307,6 +307,15 @@
           },
           "expr": "claw_research_deep_jobs_writing",
           "legendFormat": "writing"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "claw-prometheus"
+          },
+          "expr": "claw_research_deep_jobs_unknown_price_rule",
+          "legendFormat": "wait for a newer image"
         }
       ],
       "options": {

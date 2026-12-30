@@ -28,6 +28,24 @@ describe('DeepResearchReportConsumer', () => {
     );
   });
 
+  it('also subscribes to the event of a newer price rule, so its queue exists before the first one is sent', async () => {
+    const t = build();
+    await t.consumer.onModuleInit();
+    expect(t.rabbit.subscribe).toHaveBeenCalledWith(
+      EventPattern.RESEARCH_DEEP_JOB_PRICED_SOURCES_READY,
+      expect.any(Function),
+    );
+  });
+
+  it.each([{ jobId: 'j1', ownerId: 'u1', pricePolicyVersion: 2 }, null, { jobId: 7 }])(
+    'refuses that event without a funding grant and acks it: nothing is written (%j)',
+    async (event) => {
+      const t = build();
+      await expect(t.consumer.onPricedSourcesReady(event)).resolves.toBeUndefined();
+      expect(t.writer.handle).not.toHaveBeenCalled();
+    },
+  );
+
   it('hands a valid event to the writer', async () => {
     const t = build();
     await t.consumer.onSourcesReady({

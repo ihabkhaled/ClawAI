@@ -44,9 +44,11 @@ import {
   type DeepResearchSubject,
 } from '../types/deep-research-allowance.types';
 import {
+  acceptedCapOf,
   budgetInRange,
   budgetKeep,
   budgetSpendCap,
+  chargedBillingOf,
   creditRequestIdFor,
   featureRequestIdFor,
   gateRefusal,
@@ -58,6 +60,7 @@ import {
   toDeepResearchPlanFacts,
 } from '../utilities/deep-research-decision.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
+import { DeepResearchPricePolicyService } from './deep-research-price-policy.service';
 
 /** A released request is NOT here: it is decided afresh, as a new attempt (CONTRACTS section 3). */
 const REPLAYABLE: ReadonlySet<DeepResearchAdmissionState> = new Set([
@@ -89,17 +92,28 @@ export class DeepResearchAllowanceService {
     private readonly credit: DeepResearchCreditService,
     private readonly wallets: CreditWalletService,
     private readonly tunables: CachedSettingsReader,
+    private readonly policies: DeepResearchPricePolicyService,
   ) {}
 
   async admit(
-    input: { userId: string; requestId: string; confirmedPaid: boolean; budgetMicroUsd?: number },
+    input: {
+      userId: string;
+      requestId: string;
+      confirmedPaid: boolean;
+      budgetMicroUsd?: number;
+      /** The newest price rule the caller can run; absent = only the older ones. */
+      pricePolicyVersion?: number;
+    },
     now: Date = new Date(),
   ): Promise<DeepResearchAdmissionResult> {
-    const context = await this.resolveContext(input.userId, now);
+    const context = await this.resolveContext(input.userId, now, input.pricePolicyVersion);
     const prior = await this.priorAnswer(input, context);
     if (prior !== null) return prior;
     if (context.subject.isAdmin) {
       return this.admitExempt(input, context);
+    }
+    if (await this.startsClosed(context)) {
+      return this.refuse(context, DeepResearchAdmissionReason.PLAN_UNREADABLE);
     }
     const { facts } = context;
     const refusal = this.refusalBeforeClaim(input.budgetMicroUsd, context, now);
@@ -110,6 +124,21 @@ export class DeepResearchAllowanceService {
     return claim.kind === 'replay'
       ? this.replay(claim.row, context)
       : this.decideOwned(input, context, facts, claim);
+  }
+
+  /**
+   * After the cutover the older rule admits nobody: not the monthly count, the flat price, a bought budget, Free or
+   * a trial. A start that can only use it is refused before anything is claimed, with the word every caller already
+   * reads as "not now, nothing was taken". An administrator is never counted or charged and is decided before this.
+   */
+  private async startsClosed(context: DeepResearchContext): Promise<boolean> {
+    if (context.pricePolicyVersion !== null || !(await this.policies.isOlderRuleOver())) {
+      return false;
+    }
+    this.logger.warn(
+      'start refused: the older price rule is over and this caller can use no other',
+    );
+    return true;
   }
 
   /** The stored answer of a request that already has one (a replay), or null for a new request. */
@@ -152,6 +181,8 @@ export class DeepResearchAllowanceService {
       requestId: string;
       settlement: DeepResearchSettlement;
       spentMicroUsd?: number;
+      /** The price rule the caller ran the job by; absent = the older ones. */
+      pricePolicyVersion?: number;
     },
     now: Date = new Date(),
   ): Promise<DeepResearchSettleResult> {
@@ -160,6 +191,8 @@ export class DeepResearchAllowanceService {
     if (row === null || DeepResearchAllowanceService.isUndecided(row)) {
       return this.settleUndecided(row, input, now);
     }
+    // Before the state moves: afterwards the row would read as settled and nobody would come back for its money.
+    if (!releasing) this.policies.assertConsumable(row, input.pricePolicyVersion);
     const target = releasing
       ? DeepResearchAdmissionState.RELEASED
       : DeepResearchAdmissionState.CONSUMED;
@@ -195,12 +228,7 @@ export class DeepResearchAllowanceService {
       });
     }
     const used = await this.includedUsed(userId, context.monthKey);
-    const gate = gateRefusal(
-      context.subject,
-      facts,
-      now,
-      this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
-    );
+    const gate = await this.blockedForNow(context, facts, now);
     const full = facts.limit !== null && used >= facts.limit;
     // The cheapest way to buy one more: the flat price, or the smallest budget the registry allows.
     const cheapest = BigInt(Math.min(Number(money.priceMicroUsd), context.budget.minMicroUsd));
@@ -215,6 +243,22 @@ export class DeepResearchAllowanceService {
       maxCostMicroUsd: facts.maxCostMicroUsd,
       terms,
     });
+  }
+
+  /** Why this person cannot start at all now, whatever count or credit is left; null when nothing stands in the way. */
+  private async blockedForNow(
+    context: DeepResearchContext,
+    facts: DeepResearchPlanFacts,
+    now: Date,
+  ): Promise<DeepResearchAdmissionReason | null> {
+    return (await this.startsClosed(context))
+      ? DeepResearchAdmissionReason.PLAN_UNREADABLE
+      : gateRefusal(
+          context.subject,
+          facts,
+          now,
+          this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
+        );
   }
 
   /** Administrators are never counted against a limit or charged: they only see how many they ran. */
@@ -292,7 +336,11 @@ export class DeepResearchAllowanceService {
     claim: DeepResearchOwnedClaim,
   ): Promise<DeepResearchAdmissionResult> {
     // Buying a job with a budget never takes an included slot, even when slots are left: it is an extra job.
-    if (input.budgetMicroUsd !== undefined) {
+    // A job paid from the wallet has no included slots at all.
+    if (
+      input.budgetMicroUsd !== undefined ||
+      claim.row.billing === DeepResearchAdmissionBilling.WALLET
+    ) {
       const used = await this.includedUsed(input.userId, context.monthKey);
       return this.decidePaid(input, context, facts, claim, used);
     }
@@ -387,7 +435,7 @@ export class DeepResearchAllowanceService {
       );
     }
     const active = await this.admissions.markActive(claim.row, {
-      billing: DeepResearchAdmissionBilling.PAID,
+      billing: chargedBillingOf(claim.row),
       creditRequestId,
       chargedMicroUsd: charged,
       ...(budget === null ? {} : { budgetMicroUsd: budget, budgetMarginBps: marginBps }),
@@ -435,11 +483,11 @@ export class DeepResearchAllowanceService {
     row: DeepResearchAdmissionRow,
     context: DeepResearchContext,
   ): Promise<DeepResearchAdmissionResult> {
+    this.policies.assertCallerCanRun(row, context.callerPolicyVersion);
     const outcome = {
       [DeepResearchAdmissionBilling.INCLUDED]: DeepResearchAdmissionOutcome.INCLUDED,
       [DeepResearchAdmissionBilling.PAID]: DeepResearchAdmissionOutcome.PAID,
       [DeepResearchAdmissionBilling.EXEMPT]: DeepResearchAdmissionOutcome.EXEMPT,
-      // Nothing writes WALLET yet. It is money taken from the user, so it can only ever read as paid.
       [DeepResearchAdmissionBilling.WALLET]: DeepResearchAdmissionOutcome.PAID,
     }[row.billing];
     const exempt = row.billing === DeepResearchAdmissionBilling.EXEMPT;
@@ -471,6 +519,7 @@ export class DeepResearchAllowanceService {
             }
           : null,
       ),
+      ...acceptedCapOf(row),
     });
   }
 
@@ -546,6 +595,8 @@ export class DeepResearchAllowanceService {
     fresh: ReturnType<typeof DeepResearchAllowanceService.freshClaim>,
     context: DeepResearchContext,
   ): Promise<DeepResearchClaim | DeepResearchReuseBlock> {
+    // A row of a rule this image or this caller does not have is never restarted under another one.
+    this.policies.assertCallerCanRun(row, context.callerPolicyVersion);
     const quoted = row.state === DeepResearchAdmissionState.QUOTED;
     let reusing = row;
     if (row.state === DeepResearchAdmissionState.PENDING) {
@@ -590,12 +641,17 @@ export class DeepResearchAllowanceService {
     periodKey: string;
     size: DeepResearchJobSize;
     priceMicroUsd: bigint;
+    pricePolicyVersion: number | null;
     now: Date;
   } {
+    // Said from the first insert: a crash or a quote must not leave a row an older image would read as its own.
+    const billing =
+      context.pricePolicyVersion === null
+        ? DeepResearchAdmissionBilling.INCLUDED
+        : DeepResearchAdmissionBilling.WALLET;
     return {
-      billing: context.subject.isAdmin
-        ? DeepResearchAdmissionBilling.EXEMPT
-        : DeepResearchAdmissionBilling.INCLUDED,
+      billing: context.subject.isAdmin ? DeepResearchAdmissionBilling.EXEMPT : billing,
+      pricePolicyVersion: context.pricePolicyVersion,
       periodKey: context.monthKey,
       size: facts?.size ?? DeepResearchJobSize.LARGE,
       priceMicroUsd: context.priceMicroUsd,
@@ -845,7 +901,11 @@ export class DeepResearchAllowanceService {
 
   // ── facts ─────────────────────────────────────────────────────────────────
 
-  private async resolveContext(userId: string, now: Date): Promise<DeepResearchContext> {
+  private async resolveContext(
+    userId: string,
+    now: Date,
+    callerPolicyVersion?: number,
+  ): Promise<DeepResearchContext> {
     const user = await this.users.findUserById(userId);
     if (user === null) throw new EntityNotFoundException('User', userId);
     const isAdmin = user.role === UserRole.ADMIN;
@@ -866,6 +926,8 @@ export class DeepResearchAllowanceService {
       budget: this.budgetSettings(),
       monthKey: utcMonthKey(now),
       now,
+      callerPolicyVersion,
+      pricePolicyVersion: this.policies.versionForNewJob(callerPolicyVersion),
     };
   }
 

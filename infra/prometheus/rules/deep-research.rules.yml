@@ -78,6 +78,17 @@ groups:
           summary: 'A finished Deep research job has not been settled with auth-service for over 15 minutes'
           description: 'The owner still holds a slot and possibly a dollar for a job that ended. Check auth-service health and the research-service log for the settlement loop.'
 
+      # A job started by a newer image: this one leaves it alone, so its owner waits until a newer image is back.
+      - alert: ClawDeepResearchJobsWaitForNewerImage
+        expr: claw_research_deep_jobs_unknown_price_rule > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'Deep research jobs wait for a newer research-service image'
+          description: 'The running image does not know their price rule, so it does not run, settle or end them. Usual cause is a rollback. Deploy the newer release again; see runbook-deep-research-storage-rollback.md.'
+
       # A vendor said it is out of credit; the row is skipped until an admin clears it.
       - alert: ClawResearchVendorOutOfCredit
         expr: claw_research_search_providers_out_of_credit > 0

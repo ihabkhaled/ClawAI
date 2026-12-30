@@ -13,6 +13,7 @@ import {
 import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import { deepJobBoundsOf } from './deep-job-bounds.utility';
+import { implementsPricePolicy } from './deep-price-policy.utility';
 import type { DeepDiscoveryTunables } from '../types/deep-discovery.types';
 import type { DeepJobPlan, DeepJobSettings, DeepJobView } from '../types/deep-research.types';
 
@@ -47,11 +48,12 @@ export function queuePositionOf(queuedInOrder: readonly string[], jobId: string)
  * The caps the job REALLY runs under: with the registry numbers at hand, the lower of what was saved on the job and
  * what its size allows now (the very bound the worker enforces); without them, what was saved on the job.
  */
+/** A job of a price rule this image does not run shows the limits it was started with, never recomputed ones. */
 function capsOf(
   job: ResearchJob,
   tunables: DeepDiscoveryTunables | undefined,
 ): DeepJobView['caps'] {
-  if (tunables === undefined) {
+  if (tunables === undefined || !implementsPricePolicy(job.pricePolicyVersion)) {
     return {
       maxQueries: job.maxQueries,
       maxPages: job.maxPages,

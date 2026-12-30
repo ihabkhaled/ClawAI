@@ -6,6 +6,7 @@ import {
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { paidOrWaitedWhere } from '../utilities/deep-job-order.utility';
 import { dueJob } from '../utilities/deep-job-queries.utility';
+import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 
 const row = (id: string, stage: string | null) => ({ id, stage, runId: `run-${id}` });
 
@@ -149,6 +150,7 @@ describe('the job table guards that keep the money safe', () => {
       id: 'j1',
       userId: 'u2',
       status: ResearchJobStatus.WRITING,
+      AND: [knownPricePolicy()],
     });
     expect(job.updateMany.mock.calls[0]?.[0].data.reservedMicroUsd).toBe(0n);
   });

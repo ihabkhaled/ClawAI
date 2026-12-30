@@ -105,6 +105,7 @@ export function evidenceOf(
         : null,
     threadId: job.threadId,
     assistantMessageId: job.chatAssistantMessageId,
+    ...(job.pricePolicyVersion === null ? {} : { pricePolicyVersion: job.pricePolicyVersion }),
   };
 }
 
