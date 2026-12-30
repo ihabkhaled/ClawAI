@@ -1742,3 +1742,10 @@ refusal. If auth-service does not answer, a priced call is not sent.
 SearXNG (the operator's own machine) and Ollama web search count as price 0 while none is stored. Every other
 vendor with no stored price is refused past the limit: after a release, store prices for SerpAPI, Brave, Serper and
 the other paid rows (seeded with none) in the admin settings.
+
+## What one deep-research search call costs a job (2026-12-30)
+
+The search service books each answered call at the row's own price, else the admin's price of its kind. The
+deep job adds only what the dearer of the two exceeds that, so a priced row is booked once (before, every
+priced call was booked twice). A generic row whose paging style is `NONE` or `PAGES_IN_ONE_CALL` sends no
+request for page 2, so it is asked for one page only and nothing is stored or booked for a second.

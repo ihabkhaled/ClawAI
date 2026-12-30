@@ -81,7 +81,8 @@ export class DeepJobEnginesManager {
     };
     const seen = new Set<string>();
     const { tunables } = request;
-    for (let page = 1; page <= tunables.pagesPerQuery; page += 1) {
+    const pages = Math.min(tunables.pagesPerQuery, engine.maxPages ?? tunables.pagesPerQuery);
+    for (let page = 1; page <= pages; page += 1) {
       if (await this.isSetAside(request, row.id)) {
         break;
       }
@@ -132,9 +133,8 @@ export class DeepJobEnginesManager {
   }
 
   /**
-   * The search service books an answered call at the admin's price of the row's kind, which is 0 for an unpriced kind.
-   * The row's own price is booked on top (the larger of the two counts), so a priced row always moves the job's cost
-   * and the money cap. A call that failed (but was not refused for a rate limit or the allowance) is booked at the full
+   * The search service already books an answered call at the row's own price, else the admin's price of its kind.
+   * Only what the dearer of the two adds to that is booked on top (nothing when the row price is the dearer). A call that failed (but was not refused for a rate limit or the allowance) is booked at the full
    * estimate: the vendor may still bill it, and a cost never booked is a cost nobody sees.
    */
   private bookRowPrice(
@@ -148,7 +148,7 @@ export class DeepJobEnginesManager {
     }
     const extra = failed
       ? engine.callPriceMicroUsd
-      : engine.callPriceMicroUsd - engine.kindPriceMicroUsd;
+      : engine.callPriceMicroUsd - engine.bookedPriceMicroUsd;
     if (extra > 0) {
       this.spend?.recordCost(userId, ResearchSpendKind.SEARCH, extra, engine.row.kind);
     }

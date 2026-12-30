@@ -462,11 +462,24 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     { addDirect: vi.fn(async () => {}) } as never,
   );
   let searches = 0;
-  const executeExpansion = vi.fn(async (userId: string, dto: { query: string }) => {
-    searches += 1;
-    spend.record(userId, ResearchSpendKind.SEARCH, 1, 'OLLAMA_WEB');
-    return searchAnswer(dto.query, searches);
-  });
+  const executeExpansion = vi.fn(
+    async (
+      userId: string,
+      dto: { query: string },
+      row?: { costMicroUsdPerCall: number | null },
+    ) => {
+      searches += 1;
+      // As the real search service does: the row's own price wins over the kind's.
+      spend.record(
+        userId,
+        ResearchSpendKind.SEARCH,
+        1,
+        'OLLAMA_WEB',
+        row?.costMicroUsdPerCall ?? null,
+      );
+      return searchAnswer(dto.query, searches);
+    },
+  );
   const fetchPage = vi.fn(async (userId: string, { url }: { url: string }) => {
     spend.record(userId, ResearchSpendKind.FETCH, 1);
     return { content: `Full text of ${url}. Recycling reached 85 percent.`, title: null };

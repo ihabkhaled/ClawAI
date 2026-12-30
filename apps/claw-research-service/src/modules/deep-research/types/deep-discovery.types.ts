@@ -62,8 +62,10 @@ export type DeepJobEngine = {
   row: SearchProvider;
   /** Micro-USD per call: the row's own price, else the admin's price of its kind, else 0. */
   callPriceMicroUsd: number;
-  /** The part of that price the search service already books by the admin's price of the row's kind. */
-  kindPriceMicroUsd: number;
+  /** What the search service itself already books for one answered call of this row. */
+  bookedPriceMicroUsd: number;
+  /** 1 when the row cannot be asked for a deeper page; absent when it can. */
+  maxPages?: number;
 };
 
 /** A source as the selector sees it: where it ranked, what it is, how it was reached. */
