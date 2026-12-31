@@ -4,6 +4,7 @@ import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { ResearchProviderSelectionMode } from '@/enums/research-provider-selection-mode.enum';
 import type { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
 import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
+import type { DeepResearchScopeDraft, DeepResearchScopeWire } from '@/types/deep-research.types';
 import type { ResearchProviderKind } from '@/types/research-provider-kind.types';
 
 export type ResearchOptions = {
@@ -25,6 +26,8 @@ export type ResearchOptions = {
   smallerReport?: boolean;
   /** The answer to the Deep research privacy warning. */
   disclosureConsent?: DeepResearchDisclosureDecision;
+  /** Deep research only: the languages and source dates picked; absent = automatic. */
+  scope?: DeepResearchScopeDraft;
 };
 
 /** What a Deep research send adds to a surface request body (next to `researchMode`). */
@@ -45,7 +48,7 @@ export type DeepResearchSurfaceFields = {
   smallerReport?: boolean;
   /** The answer to the Deep research privacy warning. */
   disclosureConsent?: DeepResearchDisclosureDecision;
-};
+} & DeepResearchScopeWire;
 
 /**
  * The wire fields every chat and orchestration request carries when the

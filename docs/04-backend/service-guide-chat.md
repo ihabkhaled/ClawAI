@@ -3271,3 +3271,8 @@ sources. No other writer model, no money or no usable answer: the report goes ou
 
 chat-service keeps `coverage.languageOutcomes` from research-service, and the report's last line names the languages
 with no result, a failed search or no search, in the 13 report languages.
+
+## Deep research language and source date choices (2026-12-31)
+
+Every send surface may carry a language and source date choice; chat validates it and passes it to research.
+The evidence client accepts up to 200 searched languages and a bad language list never rejects the evidence.

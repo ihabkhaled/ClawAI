@@ -69,6 +69,8 @@ import type {
   SurfaceEntryPoint,
 } from '../types/deep-research-surface.types';
 import { currentDeepResearchScope } from '../utilities/deep-research-surface-scope.utility';
+import { deepResearchScopeOf } from '../utilities/deep-research-scope-choice.utility';
+import type { DeepResearchScopeChoice } from '../types/deep-research.types';
 import {
   DEEP_RESEARCH_SURFACE_EVIDENCE_BEARER,
   DEEP_RESEARCH_SURFACE_NOT_FINISHED_MESSAGE,
@@ -707,15 +709,17 @@ export class ChatMessagesService implements OnModuleInit {
     );
   }
 
-  /** The report choices of the send: the smaller report and the user's focus. */
+  /** The report choices of the send: the smaller report, the user's focus, languages and dates. */
   private reportChoicesOf(dto: CreateMessageDto): {
     reportLength?: DeepResearchReportLength;
     focus?: string;
     disclosureConsent?: CreateMessageDto['disclosureConsent'];
     budgetMicroUsd?: number;
     options?: CreateMessageDto['deepResearchOptions'];
+    scope: DeepResearchScopeChoice;
   } {
     return {
+      scope: deepResearchScopeOf(dto),
       ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
       ...(dto.deepResearchOptions === undefined ? {} : { options: dto.deepResearchOptions }),
       ...(dto.smallerReport === true ? { reportLength: DeepResearchReportLength.SMALL } : {}),

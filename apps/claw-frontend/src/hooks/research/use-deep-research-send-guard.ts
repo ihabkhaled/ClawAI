@@ -23,6 +23,7 @@ import type { UseDeepResearchDisclosureReturn } from '@/types/deep-research-disc
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import type { ResearchOptions } from '@/types/research.types';
 import { buildDeepResearchGate } from '@/utilities/deep-research-chat.utility';
+import { scopeFieldsOf } from '@/utilities/deep-research.utility';
 import { showToast } from '@/utilities/toast.utility';
 
 const distinctModels = (
@@ -152,6 +153,14 @@ export function useDeepResearchSendGuard({
       if (checking.current || pending.current !== null || flagged.current !== null) {
         return true;
       }
+      // Chosen languages with none ticked, or custom dates with no date: say so, send nothing.
+      if (research.scope !== undefined && scopeFieldsOf(research.scope) === null) {
+        showToast.error({
+          title: t('common.error'),
+          description: t('deepResearch.scope.incomplete'),
+        });
+        return true;
+      }
       const eligibility = queryClient.getQueryData<DeepResearchEligibility>(
         queryKeys.deepResearch.eligibility(),
       );
@@ -168,7 +177,7 @@ export function useDeepResearchSendGuard({
       });
       return true;
     },
-    [queryClient, openBox, askPrivacy],
+    [queryClient, openBox, askPrivacy, t],
   );
 
   const disclosure = useMemo<UseDeepResearchDisclosureReturn>(

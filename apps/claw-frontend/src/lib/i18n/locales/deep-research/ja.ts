@@ -34,6 +34,7 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     dateCustom: '期間を指定',
     from: '開始日',
     to: '終了日',
+    incomplete: '言語を1つ以上選ぶか、開始日または終了日を正しい順序で指定してください。',
   },
   disclosure: {
     withdraw: '同意を取り消す',

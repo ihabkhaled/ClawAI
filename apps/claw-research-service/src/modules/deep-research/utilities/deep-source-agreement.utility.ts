@@ -28,6 +28,9 @@ const numbersOf = (text: string): Set<string> =>
     [...text.matchAll(NUMBER)].map(([value]) => value.replaceAll(',', '').replace(/\.$/u, '')),
   );
 
+const isSubset = (part: ReadonlySet<string>, whole: ReadonlySet<string>): boolean =>
+  [...part].every((value) => whole.has(value));
+
 const add = (map: Map<number, number[]>, key: number, value: number): void => {
   map.set(key, [...(map.get(key) ?? []), value]);
 };
@@ -59,6 +62,15 @@ export function agreementsOf(sources: readonly DeepAgreementSource[]): DeepAgree
         left.numbers.size > 0 &&
         right.numbers.size > 0 &&
         ![...left.numbers].some((value) => right.numbers.has(value));
+      // A shared year does not make "5 billion in 2026" agree with "9 billion in 2026": one side's figures must all
+      // be in the other's. Figures that only overlap prove neither agreement nor conflict, so nothing is marked.
+      if (
+        !differ &&
+        !isSubset(left.numbers, right.numbers) &&
+        !isSubset(right.numbers, left.numbers)
+      ) {
+        continue;
+      }
       const map = differ ? found.differsFrom : found.corroboratedBy;
       add(map, left.id, right.id);
       add(map, right.id, left.id);

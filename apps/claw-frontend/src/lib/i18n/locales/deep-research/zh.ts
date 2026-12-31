@@ -32,6 +32,7 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     dateCustom: '自定义日期',
     from: '从',
     to: '到',
+    incomplete: '请至少选择一种语言，或按正确顺序填写开始或结束日期。',
   },
   disclosure: {
     withdraw: '撤回同意',

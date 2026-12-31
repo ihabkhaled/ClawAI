@@ -17,7 +17,10 @@ import {
 import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { DeepResearchIdPart } from '../enums/deep-research-start-kind.enum';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
-import type { DeepResearchDisclosureConsent } from '../types/deep-research.types';
+import type {
+  DeepResearchDisclosureConsent,
+  DeepResearchScopeChoice,
+} from '../types/deep-research.types';
 import type {
   DeepResearchSurfaceAccepted,
   DeepResearchSurfaceMarker,
@@ -26,6 +29,7 @@ import type {
 } from '../types/deep-research-surface.types';
 import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
 import { derivedId } from '../utilities/deep-research-derived-id.utility';
+import { deepResearchScopeOf } from '../utilities/deep-research-scope-choice.utility';
 import {
   requestPicks,
   surfaceSpec,
@@ -93,6 +97,8 @@ export class DeepResearchSurfaceStartManager {
         model: pick?.model,
         confirmedPaid: send.request['confirmedPaid'] === true,
         ...this.moneyOf(send.request),
+        // Shape checked by the surface's DTO (`deepResearchFields`).
+        scope: deepResearchScopeOf(send.request as DeepResearchScopeChoice),
         ...(typeof send.request['focus'] === 'string' ? { focus: send.request['focus'] } : {}),
         ...(consent === undefined ? {} : { disclosureConsent: consent }),
         ...(send.request['smallerReport'] === true

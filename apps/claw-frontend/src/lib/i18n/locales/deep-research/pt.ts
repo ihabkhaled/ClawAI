@@ -34,6 +34,7 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     dateCustom: 'Datas personalizadas',
     from: 'De',
     to: 'Até',
+    incomplete: 'Escolha pelo menos um idioma, ou uma data inicial ou final em ordem.',
   },
   disclosure: {
     withdraw: 'Retirar o consentimento',

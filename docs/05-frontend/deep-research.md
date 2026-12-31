@@ -268,4 +268,13 @@ The settings screen names the four `research.deepAlerts.*` thresholds, and the w
 
 `DeepResearchScopeFields` (collapsed): research languages and source dates, independent of the interface and report
 language. Automatic sends nothing; "chosen" needs at least one language and custom dates need a start or an end, else
-Start stays disabled (`startRequestOf`). Chat, Compare and the labs do not offer it yet.
+Start stays disabled (`startRequestOf`). The same fields are on every chat send; see below.
+
+## Advanced choices on a chat send (2026-12-31)
+
+`DeepResearchScopeFields` is also drawn in `ComposerResearchPanel` (under the focus box once Deep research is picked:
+chat, in-thread Compare, Compare and the labs) and on the AUTO suggestion card. The choice travels as
+`ResearchOptions.scope`, and the send carries `languageScope`, `researchLanguages`, `dateScope`, `dateFrom` and
+`dateTo`; automatic sends none of them. Chosen languages with none ticked, or custom dates with no date, send nothing
+and toast `deepResearch.scope.incomplete` (`useDeepResearchSendGuard`). Like the focus, the choice resets after a
+normal-chat send and stays on a lab or Compare page.

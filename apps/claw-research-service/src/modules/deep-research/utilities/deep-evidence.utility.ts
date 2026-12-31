@@ -12,6 +12,7 @@ import { DEEP_AGREEMENT_MAX_MARKS } from '../constants/deep-evidence.constants';
 import { agreementsOf } from './deep-source-agreement.utility';
 import { DEEP_REUSE_PROVIDER_KIND } from '../constants/deep-reuse.constants';
 import { originFinder } from './deep-copy-text.utility';
+import { sourceTypeOf } from './deep-job-sources.utility';
 import { optionCapsOf } from './deep-job-money.utility';
 import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
@@ -100,8 +101,9 @@ function originsOf(
   return origins;
 }
 
-// The wording of the line chat-service writes from `sameOriginAs`; web text may not imitate it.
-const ORIGIN_LOOKALIKE = /same\s{1,8}origin\s{1,8}as/giu;
+// The wording of the lines chat-service writes from the marks code computes; web text may not imitate it.
+const ORIGIN_LOOKALIKE =
+  /same\s{1,8}origin\s{1,8}as|also\s{1,8}stated\s{1,8}by\s{1,8}other\s{1,8}sites|gives\s{1,8}different\s{1,8}figures\s{1,8}than|primary\s{1,8}source\s{0,8}:/giu;
 
 /** Cleaned first and replaced by a token, not by nothing, so what is left cannot join into the phrase again. */
 const webText = (text: string): string =>
@@ -181,7 +183,7 @@ export function evidenceOf(
       return {
         ...entry,
         ...(origin === undefined ? {} : { sameOriginAs: origin }),
-        ...(PRIMARY_SOURCE_TYPES.has(entry.sourceType) ? { primary: true } : {}),
+        ...(PRIMARY_SOURCE_TYPES.has(sourceTypeOf(source.host, null)) ? { primary: true } : {}),
         ...(corroboratedBy === undefined ? {} : { corroboratedBy }),
         ...(differsFrom === undefined ? {} : { differsFrom }),
       };

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { SUGGESTION_LOOKBACK_MESSAGES } from '@/constants/deep-research-chat.constants';
+import { DEEP_RESEARCH_EMPTY_SCOPE } from '@/constants/deep-research.constants';
 import { RoutingMode } from '@/enums';
 import { ResearchMode } from '@/enums/research-mode.enum';
 import { useSendMessage } from '@/hooks/chat/use-send-message';
@@ -15,6 +16,7 @@ import type {
 } from '@/types/deep-research-chat.types';
 import { showToast } from '@/utilities';
 import { chosenWriter, pickSuggestionQuestion } from '@/utilities/deep-research-chat.utility';
+import { researchScopeOf, scopeFieldsOf } from '@/utilities/deep-research.utility';
 
 /**
  * AUTO's "Run Deep research on this?" button. Nothing starts until the click. The question is the
@@ -44,8 +46,14 @@ export function useDeepResearchSuggestion(
   );
   const guard = useDeepResearchSendGuard({ selectedModel: writer, knownPreflight: checked });
   const offer = useDeepResearchOffer(true);
+  const [scope, setScope] = useState(DEEP_RESEARCH_EMPTY_SCOPE);
   const run = (): void => {
+    // An incomplete choice goes to the guard too: it says what is missing, and nothing gets busy.
     if (busy || isPending) {
+      return;
+    }
+    if (scopeFieldsOf(scope) === null) {
+      guard.intercept({ mode: ResearchMode.DEEP, scope }, () => {}, { topic: '' });
       return;
     }
     setBusy(true);
@@ -58,6 +66,7 @@ export function useDeepResearchSuggestion(
           content: question,
           researchMode: ResearchMode.DEEP,
           clientRequestId,
+          ...researchScopeOf({ scope }),
           ...(chosenWriter(writer, choice) === null
             ? {}
             : {
@@ -89,7 +98,7 @@ export function useDeepResearchSuggestion(
           throw new Error('no question');
         }
         const asked = { topic: question };
-        if (!guard.intercept({ mode: ResearchMode.DEEP }, start(question), asked)) {
+        if (!guard.intercept({ mode: ResearchMode.DEEP, scope }, start(question), asked)) {
           start(question)(null);
         }
       })
@@ -101,5 +110,12 @@ export function useDeepResearchSuggestion(
         });
       });
   };
-  return { run, isBusy: busy || isPending, guard, caption: offer.entry };
+  return {
+    run,
+    isBusy: busy || isPending,
+    guard,
+    caption: offer.entry,
+    scope,
+    changeScope: (patch) => setScope((current) => ({ ...current, ...patch })),
+  };
 }

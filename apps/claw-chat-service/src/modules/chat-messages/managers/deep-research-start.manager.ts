@@ -165,6 +165,7 @@ export class DeepResearchStartManager {
           ...(summary === undefined ? {} : { contextSummary: summary }),
           ...(ids.language === undefined ? {} : { language: ids.language }),
           ...(input.focus === undefined ? {} : { focus: input.focus }),
+          ...input.scope,
           model: { provider: ids.provider, model: ids.model },
           confirmedPaid: input.confirmedPaid,
           ...(input.confirmedPaid && input.confirmedPriceMicroUsd !== undefined

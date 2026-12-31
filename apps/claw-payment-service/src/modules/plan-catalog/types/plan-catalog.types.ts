@@ -65,6 +65,9 @@ export type PlanCatalogEntry = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
+  /** Set only once Deep research is paid from credit: may the plan start a job, and the days a report is kept (0 = never deleted). */
+  deepResearchPayAsYouGo?: boolean;
+  deepResearchRetentionDays?: number | null;
   featureGates: PlanFeatureGatesView;
   // Connector-credit rate in basis points. 0 means the plan grants none.
   paygCreditPercentBps: number;

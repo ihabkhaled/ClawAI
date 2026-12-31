@@ -89,6 +89,9 @@ const catalogEntrySchema = z.object({
     .max(1_000_000_000_000)
     .nullable()
     .optional(),
+  // Sent once Deep research is paid from credit: may this plan start a job, and the days a report is kept.
+  deepResearchPayAsYouGo: z.boolean().optional().catch(undefined),
+  deepResearchRetentionDays: z.number().int().nonnegative().nullable().optional().catch(undefined),
   featureGates: featureGatesSchema,
   // The connector-credit RATE, in basis points, so the billing page can show
   // what a plan grants each month the same way the public pricing page does.

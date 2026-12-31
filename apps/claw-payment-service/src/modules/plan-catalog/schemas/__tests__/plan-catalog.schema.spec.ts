@@ -53,6 +53,17 @@ describe('planCatalogResponseSchema', () => {
     expect(planCatalogResponseSchema.safeParse([entry]).success).toBe(false);
   });
 
+  it('passes on who may start a paid Deep research job and how long reports are kept', () => {
+    const parsed = planCatalogResponseSchema.safeParse([
+      { ...makeCatalogEntry(), deepResearchPayAsYouGo: true, deepResearchRetentionDays: 0 },
+    ]);
+
+    expect(parsed.success && parsed.data[0]).toMatchObject({
+      deepResearchPayAsYouGo: true,
+      deepResearchRetentionDays: 0,
+    });
+  });
+
   describe('connector-credit rate', () => {
     it('carries the rate through so the billing page can show the grant', () => {
       const parsed = planCatalogResponseSchema.safeParse([

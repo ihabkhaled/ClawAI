@@ -3,11 +3,13 @@ import { Check } from 'lucide-react';
 import { DeepResearchFocusField } from '@/components/research/deep/chat/deep-research-focus-field';
 import { DeepResearchPanelOption } from '@/components/research/deep/chat/deep-research-panel-option';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
+import { DeepResearchScopeFields } from '@/components/research/deep/deep-research-scope-fields';
 import { Button } from '@/components/ui/button';
 import {
   COMPOSER_PLUS_ITEM_ATTRIBUTE,
   COMPOSER_PLUS_OPTION_CLASS,
 } from '@/constants/composer-plus-menu.constants';
+import { DEEP_RESEARCH_EMPTY_SCOPE } from '@/constants/deep-research.constants';
 import { RESEARCH_MODES } from '@/constants/research.constants';
 import { ResearchMode } from '@/enums/research-mode.enum';
 import { useResearchProviderKinds } from '@/hooks/research/use-research-provider-kinds';
@@ -29,7 +31,7 @@ export function ComposerResearchPanel({
   disabled,
   deepResearch = false,
 }: ComposerResearchPanelProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { kinds } = useResearchProviderKinds();
   const selectable = providers.filter((provider) => provider.enabled);
   const providerValue = value.providerId ?? 'auto';
@@ -78,11 +80,24 @@ export function ComposerResearchPanel({
         ) : null}
       </div>
       {deepResearch && value.mode === ResearchMode.DEEP ? (
-        <DeepResearchFocusField
-          value={value.focus ?? ''}
-          disabled={disabled}
-          onChange={(focus) => onChange({ ...value, focus })}
-        />
+        <>
+          <DeepResearchFocusField
+            value={value.focus ?? ''}
+            disabled={disabled}
+            onChange={(focus) => onChange({ ...value, focus })}
+          />
+          <DeepResearchScopeFields
+            t={t}
+            locale={locale}
+            draft={value.scope ?? DEEP_RESEARCH_EMPTY_SCOPE}
+            onChange={(patch) =>
+              onChange({
+                ...value,
+                scope: { ...(value.scope ?? DEEP_RESEARCH_EMPTY_SCOPE), ...patch },
+              })
+            }
+          />
+        </>
       ) : null}
       {value.mode === ResearchMode.NONE || value.mode === ResearchMode.DEEP ? null : (
         <div

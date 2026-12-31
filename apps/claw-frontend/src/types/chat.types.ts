@@ -25,6 +25,7 @@ import type {
 import type { ModelRecencyTier } from '@/enums/model-recency-tier.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
+import type { DeepResearchScopeWire } from '@/types/deep-research.types';
 import type { QuestionAnswersRequest } from '@/types/question-set.types';
 
 import type { AnswerSegment } from './answer-segment.types';
@@ -233,7 +234,7 @@ export type CreateMessageRequest = {
   contextSaveMode?: ContextSaveMode;
   /** The plugins this message @mentioned; chat-service offers only their tools to the model. */
   pluginRefs?: PluginRefPayload[];
-};
+} & DeepResearchScopeWire;
 
 /**
  * How to answer again (Batch 4). Absent = the old behaviour (the thread's pinned

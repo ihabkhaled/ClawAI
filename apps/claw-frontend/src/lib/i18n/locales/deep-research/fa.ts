@@ -33,6 +33,7 @@ export const deepResearchFa: DeepResearchLocaleTranslation = {
     dateCustom: 'تاریخ دلخواه',
     from: 'از',
     to: 'تا',
+    incomplete: 'دست‌کم یک زبان انتخاب کنید، یا تاریخ شروع یا پایان را با ترتیب درست وارد کنید.',
   },
   disclosure: {
     withdraw: 'پس گرفتن رضایت',

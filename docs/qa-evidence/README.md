@@ -795,3 +795,5 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 
 | [2026-12-31-deep-research-routing-scope-evidence](2026-12-31-deep-research-routing-scope-evidence.md) | PARTIAL |
 | [2026-12-31-know-the-nginx-zone-of-the-public-resear](2026-12-31-know-the-nginx-zone-of-the-public-resear.md) | PARTIAL |
+| [2026-12-31-deep-research-review-wave3](2026-12-31-deep-research-review-wave3.md) | PARTIAL |
+| [2026-12-31-deep-research-choices-on-every-send](2026-12-31-deep-research-choices-on-every-send.md) | PARTIAL |

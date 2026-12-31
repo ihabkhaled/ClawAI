@@ -12,7 +12,7 @@ import { languagesPrompt, planPrompt } from '../utilities/deep-plan-prompt.utili
 import { DEEP_SCOPE_LANGUAGE_BATCH } from '../constants/deep-research-scope.constants';
 import { emptyPlanState, planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
-import { languageQueriesOf } from '../utilities/deep-option-work.utility';
+import { languageQueriesOf, primaryOf } from '../utilities/deep-option-work.utility';
 import { wantedLanguagesOf } from '../utilities/deep-research-scope.utility';
 import type { DeepResearchScope } from '../types/deep-research-scope.types';
 import {
@@ -106,10 +106,15 @@ export class DeepJobPlannerManager {
     if (wanted === null) {
       return { ...draft, added: new Set() };
     }
-    const asked = new Set(wanted);
-    const own = draft.queries.filter(
-      (query) => query.language === null || asked.has(query.language),
-    );
+    // `zh` and `zh-Hans` are one language: a query takes the asked tag, so its searches count for it.
+    const asked = new Map(wanted.map((tag) => [primaryOf(tag), tag]));
+    const own = draft.queries.flatMap((query) => {
+      if (query.language === null) {
+        return [query];
+      }
+      const language = asked.get(primaryOf(query.language));
+      return language === undefined ? [] : [{ ...query, language }];
+    });
     const covered = new Set(own.flatMap((query) => query.language ?? []));
     const added = await this.firstSearches(
       job,
@@ -152,12 +157,16 @@ export class DeepJobPlannerManager {
           },
           limits,
         );
+        const tagOf = new Map(wanted.map((tag) => [primaryOf(tag), tag]));
         const used = [...own, ...added].map((query) => queryKeyOf(query.query));
         const state = { ...emptyPlanState(), used };
         added.push(
           ...languageQueriesOf(reply?.content ?? '', ask, state, limits)
             .flat()
-            .filter((query) => wanted.includes(query.language ?? ''))
+            .flatMap((query) => {
+              const language = tagOf.get(primaryOf(query.language ?? ''));
+              return language === undefined ? [] : [{ ...query, language }];
+            })
             .map((query) => ({
               ...query,
               country: null,

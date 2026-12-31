@@ -166,6 +166,10 @@ export type StartDeepResearchRequest = {
   maxQueries?: number;
   maxPages?: number;
   maxMinutes?: number;
+} & DeepResearchScopeWire;
+
+/** The language and date part of a start or of a send; automatic sends nothing. */
+export type DeepResearchScopeWire = {
   languageScope?: DeepResearchLanguageScope;
   researchLanguages?: string[];
   dateScope?: DeepResearchDateScope;
@@ -222,6 +226,10 @@ export type DeepResearchFormDraft = {
   model: { provider: string; model: string } | null;
   questions: string;
   maxQueries: string;
+} & DeepResearchScopeDraft;
+
+/** The language and date choices as picked, on the start card and on a chat send. */
+export type DeepResearchScopeDraft = {
   /** Which languages are searched; not the interface language and not the report language. */
   languageScope: DeepResearchLanguageScope;
   researchLanguages: string[];
@@ -233,8 +241,8 @@ export type DeepResearchFormDraft = {
 export type DeepResearchScopeFieldsProps = {
   t: TranslateFunction;
   locale: string;
-  draft: DeepResearchFormDraft;
-  onChange: (patch: Partial<DeepResearchFormDraft>) => void;
+  draft: DeepResearchScopeDraft;
+  onChange: (patch: Partial<DeepResearchScopeDraft>) => void;
 };
 
 export type DeepResearchSettingsDraft = Record<DeepResearchSettingField, string> & {

@@ -1,4 +1,8 @@
-import { DeepResearchPriceLineKey } from '@claw/shared-types';
+import {
+  DeepResearchDateScope,
+  DeepResearchLanguageScope,
+  DeepResearchPriceLineKey,
+} from '@claw/shared-types';
 import { z } from 'zod';
 
 import { DEEP_RESEARCH_FOCUS_MAX_CHARS } from '../constants/deep-research.constants';
@@ -34,7 +38,21 @@ export const deepResearchOptionsField = z
   .max(Object.keys(DeepResearchPriceLineKey).length)
   .optional();
 
+/**
+ * Which languages are searched and which publication dates (the start card's Advanced choices). Only the shape is
+ * checked here: research-service judges that chosen languages and custom dates are complete. Normal chat spreads
+ * this too.
+ */
+export const deepResearchScopeFields = {
+  languageScope: z.enum(DeepResearchLanguageScope).optional(),
+  researchLanguages: z.array(z.string().min(2).max(35)).min(1).max(100).optional(),
+  dateScope: z.enum(DeepResearchDateScope).optional(),
+  dateFrom: z.iso.date().optional(),
+  dateTo: z.iso.date().optional(),
+};
+
 export const deepResearchFields = {
+  ...deepResearchScopeFields,
   deepResearchOptions: deepResearchOptionsField,
   // The user saw the price of one Deep research job above their monthly count and agreed.
   confirmedPaid: z.boolean().optional(),

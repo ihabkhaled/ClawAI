@@ -27,6 +27,8 @@ import type {
   DeepResearchJobDetail,
   DeepResearchPlanDraft,
   DeepResearchPlanLimit,
+  DeepResearchScopeDraft,
+  DeepResearchScopeWire,
   DeepResearchSettings,
   DeepResearchSettingsDraft,
   StartDeepResearchRequest,
@@ -72,7 +74,7 @@ export function plannedQueriesOf(
 }
 
 /** The language and date part of a start; automatic sends nothing. Null while a choice is incomplete. */
-function scopeFieldsOf(draft: DeepResearchFormDraft): Partial<StartDeepResearchRequest> | null {
+export function scopeFieldsOf(draft: DeepResearchScopeDraft): DeepResearchScopeWire | null {
   const chosen = draft.languageScope === DeepResearchLanguageScope.CHOSEN;
   const custom = draft.dateScope === DeepResearchDateScope.CUSTOM;
   const { dateFrom, dateTo } = draft;
@@ -90,6 +92,13 @@ function scopeFieldsOf(draft: DeepResearchFormDraft): Partial<StartDeepResearchR
     ...(custom && dateFrom !== '' ? { dateFrom } : {}),
     ...(custom && dateTo !== '' ? { dateTo } : {}),
   };
+}
+
+/** The language and date part of a chat or surface send; nothing when unpicked or incomplete. */
+export function researchScopeOf(research: {
+  scope?: DeepResearchScopeDraft;
+}): DeepResearchScopeWire {
+  return research.scope === undefined ? {} : (scopeFieldsOf(research.scope) ?? {});
 }
 
 /** The request the form stands for; null while it is not complete. */

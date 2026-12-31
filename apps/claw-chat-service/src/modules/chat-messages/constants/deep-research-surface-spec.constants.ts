@@ -106,6 +106,11 @@ export const DEEP_RESEARCH_SURFACE_SEND_ONLY_FIELDS: readonly string[] = [
   'smallerReport',
   'focus',
   'disclosureConsent',
+  'languageScope',
+  'researchLanguages',
+  'dateScope',
+  'dateFrom',
+  'dateTo',
 ];
 
 // invariant(wire): a stored transcript keeps a short line per source, never the page text the models were given.

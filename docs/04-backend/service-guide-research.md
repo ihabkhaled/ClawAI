@@ -2360,9 +2360,10 @@ address is cleaned from `http` to the next space, so a bracket cannot hide a tok
 - **Scope.** `POST /research/deep/jobs` accepts `languageScope` (`SINGLE`, `AUTOMATIC`, `CHOSEN` with
   `researchLanguages`, `ALL`), `dateScope` (`AUTO`, `DAY`, `WEEK`, `MONTH`, `YEAR`, `ALL_TIME`, `CUSTOM` with
   `dateFrom`/`dateTo`). Stored in `planState.scope`; a scoped job takes no reused addresses. The internal chat start
-  has no such fields.
+  takes the same fields, checked the same way.
 - **Languages.** `DEEP_RESEARCH_LANGUAGES` (shared-types) is the "all" list. Missing languages are asked of the planner
   role in batches, inside the job's money cap; first searches are never held back for a later round.
+  Tags match by primary language (`zh` is `zh-Hans`), and a kept query takes the asked tag. Tallies are read without case.
 - **Dates.** `deep-research-scope.utility.ts`; the planner reply may carry `recency` and `eventDate`. Filters
   `publishedFrom`/`publishedTo` are part of the search cache key.
 - **Routing.** `research.deepRouting.adaptiveEnabled` (off), `.sampleQueries`, `.enginesPerQuery`
@@ -2370,3 +2371,5 @@ address is cleaned from `http` to the next space, so a bracket cannot hide a tok
 - **Stop.** `research.deepStop.maxQueriesWithoutNewSite`, `research.deepStop.minNewSitesPerRound`; each round's sites,
   conflicts and weak sub-questions are kept in the plan's `rounds`.
 - **Marks.** `deep-source-agreement.utility.ts`: evidence sources carry `primary`, `corroboratedBy`, `differsFrom`.
+  `primary` comes from the address only. Sources agree only when one side's figures are all in the other's; figures that
+  merely overlap (the same year) mark nothing. Page text that imitates a mark is removed.

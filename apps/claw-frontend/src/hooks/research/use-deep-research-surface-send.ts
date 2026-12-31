@@ -13,6 +13,7 @@ import type {
   UseDeepResearchSurfaceSendReturn,
 } from '@/types/deep-research-surface.types';
 import { deepFocusOf } from '@/utilities/deep-research-chat.utility';
+import { researchScopeOf } from '@/utilities/deep-research.utility';
 
 /**
  * The box before a Deep research send on a surface that is not normal chat (Compare, in-thread Compare, the
@@ -51,6 +52,7 @@ export function useDeepResearchSurfaceSend({
             ? {}
             : { confirmedPaid: true, confirmedPriceMicroUsd }),
           ...(focus === undefined ? {} : { focus }),
+          ...(isDeep ? researchScopeOf(research) : {}),
           ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
           ...(choice?.disclosureConsent === undefined
             ? {}

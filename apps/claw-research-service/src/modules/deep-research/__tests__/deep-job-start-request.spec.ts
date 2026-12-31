@@ -43,3 +43,40 @@ describe('the numbers a start asks for', () => {
     });
   });
 });
+
+describe('the languages and dates of a chat start', () => {
+  const body = {
+    userId: 'user-1',
+    threadId: 'thread-1',
+    userMessageId: 'um-1',
+    topic: 'solar panel recycling in Europe',
+  };
+
+  it('become the job scope', () => {
+    const dto = internalStartDeepJobSchema.parse({
+      ...body,
+      languageScope: 'CHOSEN',
+      researchLanguages: ['de', 'de'],
+      dateScope: 'YEAR',
+    });
+    expect(chatStartRequestOf(dto).scope).toEqual({
+      languageScope: 'CHOSEN',
+      languages: ['de'],
+      dateScope: 'YEAR',
+    });
+  });
+
+  it('store nothing when the send carried none', () => {
+    expect(chatStartRequestOf(internalStartDeepJobSchema.parse(body))).not.toHaveProperty('scope');
+  });
+
+  it.each([
+    { languageScope: 'CHOSEN' },
+    { researchLanguages: ['de'] },
+    { dateScope: 'CUSTOM' },
+    { dateFrom: '2026-01-01' },
+    { dateScope: 'CUSTOM', dateFrom: '2026-02-01', dateTo: '2026-01-01' },
+  ])('refuse the incomplete choice %o', (scope) => {
+    expect(internalStartDeepJobSchema.safeParse({ ...body, ...scope }).success).toBe(false);
+  });
+});

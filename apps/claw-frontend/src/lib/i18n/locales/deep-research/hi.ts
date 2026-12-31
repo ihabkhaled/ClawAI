@@ -33,6 +33,7 @@ export const deepResearchHi: DeepResearchLocaleTranslation = {
     dateCustom: 'अपनी तारीखें',
     from: 'से',
     to: 'तक',
+    incomplete: 'कम से कम एक भाषा चुनें, या सही क्रम में आरंभ या अंत तारीख दें।',
   },
   disclosure: {
     withdraw: 'सहमति वापस लें',

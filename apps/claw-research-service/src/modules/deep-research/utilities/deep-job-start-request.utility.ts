@@ -9,19 +9,30 @@ import {
 import { scopeOf } from './deep-research-scope.utility';
 import type { InternalStartDeepJobDto, StartDeepJobDto } from '../dto/deep-job.dto';
 import type { DeepJobStartRequest } from '../types/deep-admission.types';
+import type { DeepResearchScope } from '../types/deep-research-scope.types';
 
-/**
- * A start from the Deep research page. The key is scoped to the user, so nobody can reach, or collide with,
- * another user's job by choosing the same text. Without a client key every call is a new start.
- */
-export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJobStartRequest {
-  const scope = scopeOf({
+/** The language and date choice of either start route. */
+function requestScopeOf(
+  dto: Pick<
+    StartDeepJobDto,
+    'languageScope' | 'researchLanguages' | 'dateScope' | 'dateFrom' | 'dateTo'
+  >,
+): DeepResearchScope | undefined {
+  return scopeOf({
     ...(dto.languageScope === undefined ? {} : { languageScope: dto.languageScope }),
     ...(dto.researchLanguages === undefined ? {} : { languages: dto.researchLanguages }),
     ...(dto.dateScope === undefined ? {} : { dateScope: dto.dateScope }),
     ...(dto.dateFrom === undefined ? {} : { dateFrom: dto.dateFrom }),
     ...(dto.dateTo === undefined ? {} : { dateTo: dto.dateTo }),
   });
+}
+
+/**
+ * A start from the Deep research page. The key is scoped to the user, so nobody can reach, or collide with,
+ * another user's job by choosing the same text. Without a client key every call is a new start.
+ */
+export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJobStartRequest {
+  const scope = requestScopeOf(dto);
   return {
     ...(scope === undefined ? {} : { scope }),
     userId,
@@ -54,7 +65,9 @@ export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJo
 
 /** A start from chat-service: its key is the one it sends (else `chat:<userMessageId>`), so a retry is the same job. */
 export function chatStartRequestOf(dto: InternalStartDeepJobDto): DeepJobStartRequest {
+  const scope = requestScopeOf(dto);
   return {
+    ...(scope === undefined ? {} : { scope }),
     userId: dto.userId,
     origin: DeepResearchJobOrigin.CHAT,
     requestKey: dto.idempotencyKey ?? `${DEEP_CHAT_REQUEST_KEY_PREFIX}${dto.userMessageId}`,

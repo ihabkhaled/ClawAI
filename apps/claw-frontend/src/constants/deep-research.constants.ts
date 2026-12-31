@@ -11,7 +11,7 @@ import {
   DeepResearchSettingField,
   DeepResearchStopReason,
 } from '@/enums/deep-research.enum';
-import type { DeepResearchFormDraft } from '@/types/deep-research.types';
+import type { DeepResearchFormDraft, DeepResearchScopeDraft } from '@/types/deep-research.types';
 
 export const DEEP_RESEARCH_POLL_MS = 4000;
 /** invariant(math): a waiting job changes rarely, so it is asked about slowly. */
@@ -44,17 +44,22 @@ export const DEEP_RESEARCH_THREAD_TITLE_MAX = 80;
 /** invariant(wire): the longest focus text the start route accepts; the server holds the same cap. */
 export const DEEP_RESEARCH_FOCUS_MAX = 300;
 
+/** Everything automatic. */
+export const DEEP_RESEARCH_EMPTY_SCOPE: DeepResearchScopeDraft = {
+  languageScope: DeepResearchLanguageScope.AUTOMATIC,
+  researchLanguages: [],
+  dateScope: DeepResearchDateScope.AUTO,
+  dateFrom: '',
+  dateTo: '',
+};
+
 export const DEEP_RESEARCH_EMPTY_FORM: DeepResearchFormDraft = {
   topic: '',
   focus: '',
   model: null,
   questions: '',
   maxQueries: '',
-  languageScope: DeepResearchLanguageScope.AUTOMATIC,
-  researchLanguages: [],
-  dateScope: DeepResearchDateScope.AUTO,
-  dateFrom: '',
-  dateTo: '',
+  ...DEEP_RESEARCH_EMPTY_SCOPE,
 };
 
 export const DEEP_RESEARCH_LANGUAGE_SCOPE_KEYS: ReadonlyArray<

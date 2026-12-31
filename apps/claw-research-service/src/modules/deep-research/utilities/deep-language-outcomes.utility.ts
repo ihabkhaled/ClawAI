@@ -24,6 +24,17 @@ export function withLanguageTally(
   };
 }
 
+/** Tallies by lower-case tag: queued searches carry `zh-hans` where the plan says `zh-Hans`. */
+const talliesByTag = (tallies: Tallies): ReadonlyMap<string, DeepJobLanguageTally> =>
+  new Map(
+    Object.entries(
+      Object.entries(tallies).reduce<Record<string, DeepJobLanguageTally>>(
+        (total, [tag, tally]) => withLanguageTally(total, tag.toLowerCase(), tally),
+        {},
+      ),
+    ),
+  );
+
 /** Two sets of tallies added together: the earlier slices and this one. */
 export const addedTallies = (
   first: Tallies,
@@ -57,9 +68,14 @@ export function languageOutcomesOf(
   tallies: Tallies,
   own?: string,
 ): Array<{ language: string; outcome: DeepResearchLanguageOutcome }> {
-  const byLanguage = new Map(Object.entries(tallies));
-  return [...new Set([...planned, ...byLanguage.keys()])]
-    .map((language) => ({ language, outcome: outcomeOfTally(byLanguage.get(language)) }))
+  const byLanguage = talliesByTag(tallies);
+  const names = new Map([...byLanguage.keys(), ...planned].map((tag) => [tag.toLowerCase(), tag]));
+  const order = [...new Set([...planned, ...byLanguage.keys()].map((tag) => tag.toLowerCase()))];
+  return order
+    .map((key) => ({
+      language: names.get(key) ?? key,
+      outcome: outcomeOfTally(byLanguage.get(key)),
+    }))
     .filter((entry) => entry.language !== own || entry.outcome !== 'NOT_SEARCHED');
 }
 
@@ -72,10 +88,11 @@ export function searchedLanguagesOf(
   tallies: Tallies,
   own: string,
 ): string[] {
-  const byLanguage = new Map(Object.entries(tallies));
+  const byLanguage = talliesByTag(tallies);
   return byLanguage.size === 0
     ? [...planned]
     : planned.filter(
-        (language) => language === own || (byLanguage.get(language)?.answered ?? 0) > 0,
+        (language) =>
+          language === own || (byLanguage.get(language.toLowerCase())?.answered ?? 0) > 0,
       );
 }

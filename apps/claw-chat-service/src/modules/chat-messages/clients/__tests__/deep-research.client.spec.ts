@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { DEEP_RESEARCH_LANGUAGES } from '@claw/shared-types';
 import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { afterAll, beforeAll, vi } from 'vitest';
 
@@ -229,6 +230,19 @@ describe('DeepResearchClient against a small research-service', () => {
     await expect(client.startJob(startBody, 3000)).rejects.toThrow('503');
     respond = () => ({ status: 202, body: {} });
     await expect(client.startJob(startBody, 3000)).rejects.toThrow('without an id');
+  });
+
+  it('reads the evidence of a job that searched every supported language', async () => {
+    const languages = DEEP_RESEARCH_LANGUAGES.map((language) => language);
+    expect(languages.length).toBeGreaterThan(40);
+    respond = () => ({
+      status: 200,
+      body: { jobId: 'job-1', topic: 'T', sources: [], coverage: { searches: 60, languages } },
+    });
+
+    const evidence = await client.readEvidence('job-1', 'user-1', 3000);
+
+    expect(evidence?.coverage.languages).toEqual(languages);
   });
 
   it('parses evidence, caps hostile sizes and tolerates unknown enum values', async () => {

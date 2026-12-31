@@ -21,7 +21,7 @@ import type {
   DeepResearchDisclosureText,
   UseDeepResearchDisclosureReturn,
 } from '@/types/deep-research-disclosure.types';
-import type { DeepResearchPause } from '@/types/deep-research.types';
+import type { DeepResearchPause, DeepResearchScopeDraft } from '@/types/deep-research.types';
 
 /** One model of a surface run (Compare, a chain, a pipeline, a lab) and what it needs. */
 export type DeepResearchSurfaceModelCheck = {
@@ -390,6 +390,8 @@ export type UseDeepResearchSuggestionReturn = {
   isBusy: boolean;
   guard: DeepResearchSendGuard;
   caption: DeepResearchModeEntry | null;
+  scope: DeepResearchScopeDraft;
+  changeScope: (patch: Partial<DeepResearchScopeDraft>) => void;
 };
 
 export type UseDeepResearchStopReturn = {

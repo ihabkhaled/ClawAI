@@ -215,3 +215,20 @@ describe('the AUTO suggestion card', () => {
     ).toBe(true);
   });
 });
+
+describe('the choices on the AUTO suggestion card', () => {
+  beforeEach(() => {
+    chat.createMessage.mockReset().mockResolvedValue({ id: 'new', threadId: 'thread-1' });
+    chat.getMessagesPaginated.mockReset().mockResolvedValue({ data: [question], meta: {} });
+  });
+
+  it('offers the start card language and date fields, automatic by default', async () => {
+    show(eligibility({}));
+    expect(screen.getByTestId('deep-scope')).toBeTruthy();
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    await waitFor(() => expect(chat.createMessage).toHaveBeenCalledTimes(1));
+    expect(chat.createMessage.mock.calls[0]?.[0]).not.toHaveProperty('languageScope');
+    expect(chat.createMessage.mock.calls[0]?.[0]).not.toHaveProperty('dateScope');
+  });
+});

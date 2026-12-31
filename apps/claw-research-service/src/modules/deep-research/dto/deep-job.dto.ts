@@ -118,6 +118,47 @@ export const disclosureCheckSchema = z.strictObject({
 
 export type DisclosureCheckDto = z.infer<typeof disclosureCheckSchema>;
 
+/** Which languages to search and which publication dates; absent = automatic. One set for both start routes. */
+const scopeFields = {
+  /** Which languages to search; independent of `language`, which is what the report is written in. */
+  languageScope: z.enum(DeepResearchLanguageScope).optional(),
+  researchLanguages: z.array(languageSchema).min(1).max(DEEP_CHOSEN_LANGUAGES_MAX).optional(),
+  dateScope: z.enum(DeepResearchDateScope).optional(),
+  dateFrom: z.iso.date().optional(),
+  dateTo: z.iso.date().optional(),
+};
+
+const languagesGoWithChosen = ({
+  languageScope,
+  researchLanguages,
+}: {
+  languageScope?: DeepResearchLanguageScope | undefined;
+  researchLanguages?: string[] | undefined;
+}): boolean =>
+  (languageScope === DeepResearchLanguageScope.CHOSEN) === (researchLanguages !== undefined);
+const LANGUAGES_ISSUE = {
+  path: ['researchLanguages'],
+  message: 'goes with the chosen languages, and only with them',
+};
+
+const datesGoWithCustom = ({
+  dateScope,
+  dateFrom,
+  dateTo,
+}: {
+  dateScope?: DeepResearchDateScope | undefined;
+  dateFrom?: string | undefined;
+  dateTo?: string | undefined;
+}): boolean =>
+  dateScope === DeepResearchDateScope.CUSTOM
+    ? (dateFrom !== undefined || dateTo !== undefined) &&
+      (dateFrom === undefined || dateTo === undefined || dateFrom <= dateTo)
+    : dateFrom === undefined && dateTo === undefined;
+const DATES_ISSUE = {
+  path: ['dateFrom'],
+  message: 'custom dates need a start or an end, in order',
+};
+
 /** `POST /research/deep/jobs`. The caller may only lower its caps, and must accept the usage. */
 export const startDeepJobSchema = z
   .object({
@@ -125,12 +166,7 @@ export const startDeepJobSchema = z
     questions: questionsSchema.optional(),
     focus: focusSchema.optional(),
     language: languageSchema.optional(),
-    /** Which languages to search; independent of `language`, which is what the report is written in. */
-    languageScope: z.enum(DeepResearchLanguageScope).optional(),
-    researchLanguages: z.array(languageSchema).min(1).max(DEEP_CHOSEN_LANGUAGES_MAX).optional(),
-    dateScope: z.enum(DeepResearchDateScope).optional(),
-    dateFrom: z.iso.date().optional(),
-    dateTo: z.iso.date().optional(),
+    ...scopeFields,
     /** Optional: without one chat-service writes the report with the user's default model, then the admin writer list. */
     model: deepJobModelSchema.optional(),
     requestKey: requestKeySchema.optional(),
@@ -155,19 +191,8 @@ export const startDeepJobSchema = z
     acknowledgeUsage: z.boolean().optional(),
   })
   .strict()
-  .refine(
-    ({ languageScope, researchLanguages }) =>
-      (languageScope === DeepResearchLanguageScope.CHOSEN) === (researchLanguages !== undefined),
-    { path: ['researchLanguages'], message: 'goes with the chosen languages, and only with them' },
-  )
-  .refine(
-    ({ dateScope, dateFrom, dateTo }) =>
-      dateScope === DeepResearchDateScope.CUSTOM
-        ? (dateFrom !== undefined || dateTo !== undefined) &&
-          (dateFrom === undefined || dateTo === undefined || dateFrom <= dateTo)
-        : dateFrom === undefined && dateTo === undefined,
-    { path: ['dateFrom'], message: 'custom dates need a start or an end, in order' },
-  )
+  .refine(languagesGoWithChosen, LANGUAGES_ISSUE)
+  .refine(datesGoWithCustom, DATES_ISSUE)
   .refine(
     ({ budgetChoice, budgetMicroUsd, secondLimitMicroUsd }) =>
       budgetChoice === DeepResearchBudgetChoice.CONTINUE_TO_SECOND_LIMIT
@@ -218,8 +243,11 @@ export const internalStartDeepJobSchema = z
     /** The optional focus box of a chat send: it steers the plan and is part of the text consent covers. */
     focus: focusSchema.optional(),
     disclosureConsent: disclosureConsentSchema.optional(),
+    ...scopeFields,
   })
-  .strict();
+  .strict()
+  .refine(languagesGoWithChosen, LANGUAGES_ISSUE)
+  .refine(datesGoWithCustom, DATES_ISSUE);
 
 /** chat-service cancels a job it started but could not store the messages of (CONTRACTS section 4). */
 export const internalCancelDeepJobSchema = z

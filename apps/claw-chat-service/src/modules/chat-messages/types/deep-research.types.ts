@@ -1,8 +1,10 @@
 import type {
   DeepResearchBudgetTerms,
+  DeepResearchDateScope,
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
   DeepResearchJobSize,
+  DeepResearchLanguageScope,
   DeepResearchQuoteLine,
   DeepResearchReportWriteback,
   PaygFreeAllowanceView,
@@ -39,6 +41,15 @@ export type DeepResearchStartBody = {
   options?: DeepResearchQuoteLine[];
   /** The person's answer to the privacy warning (ADR-352). */
   disclosureConsent?: DeepResearchDisclosureConsent;
+} & DeepResearchScopeChoice;
+
+/** The languages to search and the publication dates, as the send carried them; absent = automatic. */
+export type DeepResearchScopeChoice = {
+  languageScope?: DeepResearchLanguageScope;
+  researchLanguages?: string[];
+  dateScope?: DeepResearchDateScope;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 export type DeepResearchDisclosureConsent = { revision: string; locale: string };
@@ -154,6 +165,8 @@ export type DeepResearchStartInput = {
   focus?: string;
   /** The person's answer to the privacy warning; research-service checks it against the text. */
   disclosureConsent?: DeepResearchDisclosureConsent;
+  /** The language and date choice of the send. */
+  scope?: DeepResearchScopeChoice;
   /** The model the user usually writes with in this chat; used when none was picked, before the admin's writer list. */
   defaultModel?: { provider: string; model: string };
   /** Set by a surface other than normal chat: what its run is made from once the sources are ready. */

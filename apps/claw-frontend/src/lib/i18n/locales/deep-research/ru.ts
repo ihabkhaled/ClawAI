@@ -34,6 +34,7 @@ export const deepResearchRu: DeepResearchLocaleTranslation = {
     dateCustom: 'Свои даты',
     from: 'С',
     to: 'По',
+    incomplete: 'Выберите хотя бы один язык или дату начала или конца в правильном порядке.',
   },
   disclosure: {
     withdraw: 'Отозвать согласие',

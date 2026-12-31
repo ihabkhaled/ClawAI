@@ -31,6 +31,7 @@ export type DeepResearchLocaleTranslation = {
     dateCustom: string;
     from: string;
     to: string;
+    incomplete: string;
   };
   disclosure: {
     withdraw: string;

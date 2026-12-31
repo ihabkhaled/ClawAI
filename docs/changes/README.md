@@ -6,6 +6,8 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                 |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [Deep research: review fixes, wave 3](2026-12-31-deep-research-review-wave3-fixes.md)                                                  |
+| 2026-12-31 | [Deep research: language and source date choices on every send](2026-12-31-deep-research-choices-on-every-send.md)                     |
 | 2026-12-31 | [Deep research: the start card follows the quote; plan pages and the plan form](2026-12-31-deep-research-start-card-and-plan-pages.md) |
 | 2026-12-31 | [Deep research public prices follow the price switch](2026-12-31-deep-research-prices-after-the-switch.md)                             |
 

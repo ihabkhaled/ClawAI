@@ -61,6 +61,15 @@ describe('DeepResearchSurfaceStartManager', () => {
     });
   });
 
+  it('passes the language and date choice of any surface to the job', async () => {
+    await manager.start(send({}, { languageScope: 'ALL', dateScope: 'WEEK' }));
+
+    expect(starts.start.mock.calls[0]?.[0].scope).toEqual({
+      languageScope: 'ALL',
+      dateScope: 'WEEK',
+    });
+  });
+
   it('starts a full report with no focus when the surface sends neither', async () => {
     await manager.start(send());
 

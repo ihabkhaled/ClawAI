@@ -30,7 +30,7 @@ const sumOf = (amounts: Iterable<bigint>): number =>
   Number([...amounts].reduce((total, amount) => total + amount, 0n));
 
 /** `pt` and `pt-BR` are one language to a search engine. */
-const primaryOf = (tag: string): string => (tag.split('-').at(0) ?? tag).toLowerCase();
+export const primaryOf = (tag: string): string => (tag.split('-').at(0) ?? tag).toLowerCase();
 
 export function optionWorkOf(
   state: DeepJobPlanState,

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { deepResearchOptionsField, disclosureConsentField } from './deep-research-fields.dto';
+import {
+  deepResearchOptionsField,
+  deepResearchScopeFields,
+  disclosureConsentField,
+} from './deep-research-fields.dto';
 import {
   MESSAGE_CONTENT_MAX_CHARS,
   MESSAGE_CONTENT_MAX_ERROR,
@@ -66,6 +70,7 @@ export const createMessageSchema = z
     // Buy this one job with a budget instead of the monthly count (ADR-311); shape only, auth-service checks the range.
     budgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
     deepResearchOptions: deepResearchOptionsField,
+    ...deepResearchScopeFields,
     // The smaller report the user chose, before the job started, when the full one did not fit their allowance (N1).
     smallerReport: z.boolean().optional(),
     // What the user wants the study to concentrate on (the optional focus box); steers the plan, never the rules.

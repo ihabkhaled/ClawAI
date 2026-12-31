@@ -43,7 +43,10 @@ export function ComposerResearchChip(props: ComposerResearchChipProps): React.Re
       <PopoverContent
         side="top"
         align="start"
-        className={cn(COMPOSER_PLUS_POPOVER_WIDTH_CLASS, 'p-1')}
+        className={cn(
+          COMPOSER_PLUS_POPOVER_WIDTH_CLASS,
+          'max-h-[min(70dvh,var(--radix-popover-content-available-height))] overflow-y-auto p-1',
+        )}
       >
         <ComposerResearchPanel {...props} onChange={chip.onPanelChange} />
       </PopoverContent>

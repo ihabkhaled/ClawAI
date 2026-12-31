@@ -116,4 +116,20 @@ describe('Deep research on every surface body', () => {
   it.each(Object.entries(bodies))('%s refuses a malformed request id', (_name, [schema, body]) => {
     expect(schema.safeParse({ ...body, clientRequestId: 'not-a-uuid' }).success).toBe(false);
   });
+
+  it.each(Object.entries(bodies))(
+    '%s keeps the language and date choice',
+    (_name, [schema, body]) => {
+      const scope = {
+        languageScope: 'CHOSEN',
+        researchLanguages: ['de'],
+        dateScope: 'CUSTOM',
+        dateFrom: '2026-01-01',
+      };
+      const kept = schema.safeParse({ ...body, ...scope });
+
+      expect(kept.success && kept.data).toMatchObject(scope);
+      expect(schema.safeParse({ ...body, dateFrom: 'yesterday' }).success).toBe(false);
+    },
+  );
 });

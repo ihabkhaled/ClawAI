@@ -32,6 +32,7 @@ export const deepResearchTh: DeepResearchLocaleTranslation = {
     dateCustom: 'กำหนดวันที่เอง',
     from: 'ตั้งแต่',
     to: 'ถึง',
+    incomplete: 'เลือกอย่างน้อยหนึ่งภาษา หรือระบุวันเริ่มต้นหรือวันสิ้นสุดตามลำดับ',
   },
   disclosure: {
     withdraw: 'ถอนความยินยอม',

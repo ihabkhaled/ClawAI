@@ -585,3 +585,8 @@ The plan-catalogue schema has no per-job spending cap field (2026-12-30): one an
 `GET /internal/payments/subscriptions/:id/status` also returns `cancelAtPeriodEnd`, `currentPeriodEnd` (the paid end,
 without grace) and `gatewayRenews` (an older row the gateway may still collect for). auth-service reads them before the
 price change email: it states the paid end, and tells nobody who cancelled or who is still charged by a gateway.
+
+## Deep research plan fields in the catalogue (2026-12-31)
+
+The plan catalogue passes `deepResearchPayAsYouGo` and `deepResearchRetentionDays` through from auth, so the
+billing page keeps its Deep research line after the price switch.

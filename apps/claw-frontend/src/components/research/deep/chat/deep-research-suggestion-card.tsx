@@ -1,6 +1,7 @@
 import { Telescope } from 'lucide-react';
 
 import { DeepResearchGateDialogLazy } from '@/components/research/deep/chat/deep-research-gate-dialog.lazy';
+import { DeepResearchScopeFields } from '@/components/research/deep/deep-research-scope-fields';
 import { Button } from '@/components/ui/button';
 import { useDeepResearchSuggestion } from '@/hooks/research/use-deep-research-suggestion';
 import { useTranslation } from '@/lib/i18n';
@@ -11,7 +12,7 @@ export function DeepResearchSuggestionCard({
   message,
   suggestion,
 }: DeepResearchSuggestionCardProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const view = useDeepResearchSuggestion(
     message.threadId,
     message.id,
@@ -36,6 +37,12 @@ export function DeepResearchSuggestionCard({
         {t('deepResearchChat.suggestion.usesOne')}
         {caption === null ? '' : ` ${t(caption.captionKey, caption.captionParams)}`}
       </p>
+      <DeepResearchScopeFields
+        t={t}
+        locale={locale}
+        draft={view.scope}
+        onChange={view.changeScope}
+      />
       <div>
         <Button
           size="sm"

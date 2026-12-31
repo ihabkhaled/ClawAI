@@ -73,7 +73,8 @@ const evidenceSchema = z.object({
     linksSeen: z.number().int().nonnegative().default(0),
     pagesRead: z.number().int().nonnegative().default(0),
     pagesNotOpened: z.number().int().nonnegative().default(0),
-    languages: z.array(text(35)).max(40).default([]),
+    // A job may search every supported language (54 and any an option adds); a bad list never costs the report.
+    languages: z.array(text(35)).max(200).default([]).catch([]),
     // Absent from an older research-service; an unreadable list reads as absent and the report still goes out.
     languageOutcomes: z
       .array(
@@ -82,7 +83,7 @@ const evidenceSchema = z.object({
           outcome: z.enum(['USEFUL', 'NOTHING_FOUND', 'SEARCH_FAILED', 'NOT_SEARCHED']),
         }),
       )
-      .max(100)
+      .max(200)
       .optional()
       .catch(undefined),
   }),
