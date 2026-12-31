@@ -5,10 +5,11 @@ One row per commit. `app` is this repository, `agent` the coding agent. "yes" me
 document (QA evidence and generated files do not count). Rule: [rules/63](../../rules/63-docs-move-with-code.md).
 Newer than this file: `npm run record`.
 
-441 changes since 2026-12-20: 357 documented, 84 with no document.
+442 changes since 2026-12-20: 358 documented, 84 with no document.
 
 ## 2026-12-31
 
+- yes `app` `054771b5db` chore(agents): board in every chat, parallel slices and test rounds, shipped record | docs: .github/copilot-instructions.md, AGENTS.md, CLAUDE.md, QA-WORKFLOW.md, +23 more
 - yes `app` `04171d41f3` test(chat): name the fake auth host so the share owner spec passes in CI | docs: context/load-bearing-facts.md
 - NO `app` `d0aee1df19` docs(qa): give two records their real reasons | docs: none
 - yes `app` `6b68d280ff` fix: bugs found by testing the newest changes, rich answers, effort and model access | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/chat-surface-parity-map.md, context/package-boundaries.md, +17 more
