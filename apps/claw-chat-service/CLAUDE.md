@@ -2850,7 +2850,9 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
 
 - `withHiddenThinkingBilled` is the only code that adds thinking to `outputTokens`. A new provider path that reads usage
   sets `unreportedOutputTokens` (total minus prompt and completion) and passes the reply through it, never adds itself.
-- A gap that is neither Gemini's nor equal to the stated reasoning stays unbilled: no proof, no charge.
+- A gap that is neither Gemini's (provider, or a Gemini model id with no reasoning stated) nor equal to the stated
+  reasoning stays unbilled: no proof, no charge. Only Perplexity deep research is billed with no gap: its total omits it.
+- Read stated reasoning with `readStatedReasoning` (nested, else flat), never one field by hand.
 - A metered call sends a limit within its hold (`applyPaygCeiling`). A provider whose limit does not bound thinking
   needs hold room in `AccessControlService.reserveCredit` (Grok: `chat.grokThinkingHoldTokens`).
 - `recordUnbilledThinking` is only for a reply with no answer: ClawAI's cost, never a hold, counter or charge.

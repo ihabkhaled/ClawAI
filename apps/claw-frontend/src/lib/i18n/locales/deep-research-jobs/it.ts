@@ -209,10 +209,10 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Acquista una ricerca approfondita',
-    body: 'I lavori inclusi di questo mese sono esauriti. Scegli un budget: viene trattenuto dal tuo credito, il lavoro si ferma lì e scrive comunque il rapporto con ciò che ha trovato, e la parte non usata viene rimborsata. Sulla spesa si applica una commissione di servizio.',
+    body: 'I lavori inclusi di questo mese sono esauriti. Scegli un budget: viene trattenuto dal tuo credito, il lavoro si ferma lì e scrive comunque il rapporto con ciò che ha trovato, e quanto torna sul tuo credito segue le regole di annullamento e rimborso della ricerca approfondita. Sulla spesa si applica una commissione di servizio.',
     bodyExtra:
-      'Acquista una ricerca approfondita extra con un budget tutto suo; non consuma una delle tue attività incluse. Scegli un budget: viene trattenuto dal tuo credito, l’attività si ferma a quel limite e scrive comunque il rapporto con ciò che ha trovato, e la parte non usata viene rimborsata. Sulla spesa si applica una commissione di servizio.',
-    who: 'Paghi questa attività con un budget a tua scelta: viene trattenuto dal tuo credito quando premi Avvia, l’attività si ferma a quel limite e la parte non usata viene restituita. Le ricerche e le letture di pagine contano comunque nella quota di ricerca web e lettura pagine del tuo piano, come la ricerca in chat.',
+      'Acquista una ricerca approfondita extra con un budget tutto suo; non consuma una delle tue attività incluse. Scegli un budget: viene trattenuto dal tuo credito, l’attività si ferma a quel limite e scrive comunque il rapporto con ciò che ha trovato, e quanto torna sul tuo credito segue le regole di annullamento e rimborso della ricerca approfondita. Sulla spesa si applica una commissione di servizio.',
+    who: 'Paghi questa attività con un budget a tua scelta: viene trattenuto dal tuo credito quando premi Avvia, l’attività si ferma a quel limite e quanto torna sul tuo credito segue le regole di annullamento e rimborso della ricerca approfondita. Le ricerche e le letture di pagine contano comunque nella quota di ricerca web e lettura pagine del tuo piano, come la ricerca in chat.',
     label: 'Budget',
     range: 'Da {min} a {max}',
     options: 'Aggiungi a questo lavoro',
@@ -220,13 +220,13 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     confirm: 'Trattieni {price} e avvia',
     buyTitle: 'Acquista ricerca approfondita',
     buyBody:
-      "Avvia una ricerca approfondita extra con un budget a tua scelta. Il budget viene trattenuto dal credito all'avvio del lavoro e la parte non usata viene rimborsata. Sulla spesa si applica una commissione di servizio.",
+      "Avvia una ricerca approfondita extra con un budget a tua scelta. Il budget viene trattenuto dal credito all'avvio del lavoro e quanto torna sul tuo credito segue le regole di annullamento e rimborso della ricerca approfondita. Sulla spesa si applica una commissione di servizio.",
     buyCta: 'Scegli un argomento e avvia',
     buyNoCredit: 'Aggiungi credito per acquistare una ricerca approfondita.',
   },
   quote: {
     title: 'Avvia ricerca approfondita',
-    body: 'Scegli un limite di spesa: viene trattenuto dal tuo credito, il lavoro si ferma lì e scrive comunque il rapporto con quanto trovato, e la parte non usata viene rimborsata. Sulla spesa si applica una commissione di servizio.',
+    body: 'Scegli un limite di spesa: viene trattenuto dal tuo credito, il lavoro si ferma lì e scrive comunque il rapporto con quanto trovato, e quanto torna sul tuo credito segue le regole di annullamento e rimborso della ricerca approfondita. Sulla spesa si applica una commissione di servizio.',
     kept: 'Giorni di conservazione del tuo rapporto: {days}',
     keptForever: 'Il tuo rapporto non scade automaticamente.',
     dailyLimit:

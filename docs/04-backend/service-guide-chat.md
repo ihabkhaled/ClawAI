@@ -2301,13 +2301,18 @@ For Free Highlight jobs. Caller: live-service, which enforces the daily platform
 (`utilities/hidden-thinking-usage.utility.ts`) is the only place that adds thinking to a reply's output; the buffered
 reader, the streamed reader and internal generate all call it. It looks at `total - prompt - completion`:
 
-| Provider report                                    | What happens                                                               |
-| -------------------------------------------------- | -------------------------------------------------------------------------- |
-| The total adds up (reasoning is inside completion) | nothing is added                                                           |
-| `GEMINI`, a gap                                    | the gap is thinking: added to `outputTokens`, and set as `reasoningTokens` |
-| Any other provider, a gap equal to its reasoning   | proven beside the completion (xAI): added                                  |
-| Any other gap                                      | not proven: kept in `unreportedOutputTokens`, not billed                   |
-| Native Gemini, Anthropic, Ollama                   | their counts already hold thinking: nothing is added                       |
+| Provider report                                                                 | What happens                                                               |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The total adds up (reasoning is inside completion)                              | nothing is added                                                           |
+| `GEMINI`, a gap                                                                 | the gap is thinking: added to `outputTokens`, and set as `reasoningTokens` |
+| Any other provider, a gap equal to its reasoning                                | proven beside the completion (xAI): added                                  |
+| A Gemini model id on any other connector, a gap, no reasoning stated            | Google's report relayed raw: added                                         |
+| `PERPLEXITY` `sonar-deep-research`, stated reasoning larger than the completion | outside even the total: the stated count is added                          |
+| Any other gap                                                                   | not proven: kept in `unreportedOutputTokens`, not billed                   |
+| Native Gemini, Anthropic, Ollama                                                | their counts already hold thinking: nothing is added                       |
+
+Stated reasoning is read by `readStatedReasoning` (`@claw/shared-utilities`): `completion_tokens_details.reasoning_tokens`,
+else a flat `reasoning_tokens`.
 
 | Call                                            | Who pays for its thinking                                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------- |
@@ -3194,7 +3199,7 @@ answer is retried without it and default calls to that model use the next level 
 `chat.lowestEffortByDefault` (default on, live) turns this off; the provider's own default then applies.
 
 Six levels can be picked: Instant (`MINIMAL`), `LOW`,
-`MEDIUM`, `HIGH`, Extra high (`XHIGH`) and `MAX`.
+`MEDIUM`, `HIGH`, Ultra (`XHIGH`) and `MAX`.
 
 | Step    | Where                                                            | What happens                                                                                                    |
 | ------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |

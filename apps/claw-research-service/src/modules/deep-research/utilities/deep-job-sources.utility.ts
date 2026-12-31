@@ -139,6 +139,25 @@ export type PageOfHits = {
 };
 
 /**
+ * What the address itself proves: the curated host table, or a government, military, university or research suffix.
+ * Words in a host name never count, because anyone can register them. Bare `.ac` is an open country code.
+ */
+export function verifiedSourceTypeOf(host: string): ResearchSourceType | null {
+  const bare = host.toLowerCase().replace(/^www\./u, '');
+  for (const [suffix, type] of DEEP_JOB_HOST_SOURCE_TYPES) {
+    if (bare === suffix || bare.endsWith(`.${suffix}`)) {
+      return type;
+    }
+  }
+  if (DEEP_JOB_OFFICIAL_SUFFIX.test(bare)) {
+    return ResearchSourceType.OFFICIAL;
+  }
+  return !bare.endsWith('.ac') && DEEP_JOB_ACADEMIC_SUFFIX.test(bare)
+    ? ResearchSourceType.ACADEMIC
+    : null;
+}
+
+/**
  * The source type of a site, from what is known about it, strongest first: the host table (a known site), the public
  * suffix (government, military, university), what the search kind said (the planner, or a News engine), a word in the
  * host name, else OTHER. The address always beats the search kind, so a statistics office a News engine returned is
@@ -149,13 +168,9 @@ export function sourceTypeOf(
   planned: ResearchSourceType | null | undefined,
 ): ResearchSourceType {
   const bare = host.toLowerCase().replace(/^www\./u, '');
-  for (const [suffix, type] of DEEP_JOB_HOST_SOURCE_TYPES) {
-    if (bare === suffix || bare.endsWith(`.${suffix}`)) {
-      return type;
-    }
-  }
-  if (DEEP_JOB_OFFICIAL_SUFFIX.test(bare)) {
-    return ResearchSourceType.OFFICIAL;
+  const verified = verifiedSourceTypeOf(host);
+  if (verified !== null) {
+    return verified;
   }
   if (DEEP_JOB_ACADEMIC_SUFFIX.test(bare)) {
     return ResearchSourceType.ACADEMIC;

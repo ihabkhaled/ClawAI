@@ -52,7 +52,7 @@ export const PT_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: 'Teste gratuito e como pedir um reembolso',
-          body: `O teste gratuito de 90 dias não exige cartão de pagamento, então nada é cobrado e não há nada a reembolsar enquanto você experimenta o ClawAI. Para informar um erro de cobrança ou pedir um reembolso, escreva para ${PUBLIC_CONTACT_EMAIL} com o e-mail da conta, a data e o valor da cobrança e a referência do pagamento, se tiver.`,
+          body: `O teste gratuito não exige cartão de pagamento, então nada é cobrado e não há nada a reembolsar enquanto você experimenta o ClawAI. Para informar um erro de cobrança ou pedir um reembolso, escreva para ${PUBLIC_CONTACT_EMAIL} com o e-mail da conta, a data e o valor da cobrança e a referência do pagamento, se tiver.`,
         },
       ],
       evidence:

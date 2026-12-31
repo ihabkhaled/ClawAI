@@ -2383,3 +2383,8 @@ address is cleaned from `http` to the next space, so a bracket cannot hide a tok
 - **Marks.** `deep-source-agreement.utility.ts`: evidence sources carry `primary`, `corroboratedBy`, `differsFrom`.
   `primary` comes from the address only. Sources agree only when one side's figures are all in the other's; figures that
   merely overlap (the same year) mark nothing. Page text that imitates a mark is removed.
+
+## Who counts as a primary source
+
+`verifiedSourceTypeOf` grants the mark from the curated host table and government or academic suffixes only,
+never from words in a host name.

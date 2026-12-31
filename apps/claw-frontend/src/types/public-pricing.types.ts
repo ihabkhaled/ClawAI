@@ -136,3 +136,7 @@ export type UsePublicPricingResult = {
   t: (key: string, params?: Record<string, string | number>) => string;
   locale: string;
 };
+
+export type FreeTrialLengthProps = {
+  days: number;
+};

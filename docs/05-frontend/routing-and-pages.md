@@ -367,6 +367,11 @@ priced. A page never writes its own percentage or amount. With a rule, the Deep 
 per-plan counts and the flat price, and the page's cost answer becomes `costAnswerPaid`. The chat cancel box keeps its
 own longer words until then. The notice is also on the Deep research page and the paid start boxes.
 
+`/refund-cancellation` also states the free trial length, read live from the trial plan in the public plan catalog
+(`Plan.trialDurationDays`, `marketing.pricing.trialLength`); no page text carries the number, and an unreadable catalog
+shows none. The budget texts under `deepResearchJobs.*` never promise that an unused part always returns: they point to
+the cancel and refund rules.
+
 A failed read shows the notice; in the app nothing is drawn until the answer arrives. A new page or screen that states a
 price or a plan limit draws it too ([rule 66](../../rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 

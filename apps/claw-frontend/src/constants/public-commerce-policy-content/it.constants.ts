@@ -52,7 +52,7 @@ export const IT_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: 'Prova gratuita e come chiedere un rimborso',
-          body: `La prova gratuita di 90 giorni non richiede una carta di pagamento, quindi non viene addebitato nulla e non c’è nulla da rimborsare mentre provi ClawAI. Per segnalare un errore di fatturazione o chiedere un rimborso, scrivi a ${PUBLIC_CONTACT_EMAIL} indicando l’email dell’account, la data e l’importo dell’addebito e il riferimento del pagamento, se lo hai.`,
+          body: `La prova gratuita non richiede una carta di pagamento, quindi non viene addebitato nulla e non c’è nulla da rimborsare mentre provi ClawAI. Per segnalare un errore di fatturazione o chiedere un rimborso, scrivi a ${PUBLIC_CONTACT_EMAIL} indicando l’email dell’account, la data e l’importo dell’addebito e il riferimento del pagamento, se lo hai.`,
         },
       ],
       evidence:

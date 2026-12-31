@@ -994,10 +994,6 @@
     "packages/shared-utilities/src/token-usage/estimate-text-tokens.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "packages/shared-utilities/src/token-usage/token-usage-guards.utility.ts": {
-      "security/detect-object-injection": 2,
-      "unicorn/prefer-ternary": 4
-    },
     "packages/shared-utilities/src/url-detection/url-detection.constants.ts": {
       "security/detect-unsafe-regex": 1
     }

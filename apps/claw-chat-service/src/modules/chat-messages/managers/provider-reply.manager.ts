@@ -1,11 +1,12 @@
 import { Logger } from '@nestjs/common';
 import type { TokenUsage, TokenUsageSource } from '@claw/shared-types';
 import {
+  asRecord,
   extractAnthropicUsage,
   extractGeminiUsage,
   extractOllamaUsage,
   extractOpenAiCompatibleUsage,
-  readNestedCount,
+  readStatedReasoning,
   unreportedOutputTokens,
 } from '@claw/shared-utilities';
 import { OLLAMA_PROVIDER } from '../../../common/constants';
@@ -273,10 +274,7 @@ export class ProviderReplyManager {
     // Thinking that led to no answer stays apart: it is the platform's cost, not the user's (ADR-250).
     return isUnansweredTurn(classifyModelTurn({ content: responseContent, toolCalls }))
       ? reply
-      : withHiddenThinkingBilled(
-          reply,
-          readNestedCount(data.usage, 'completion_tokens_details', 'reasoning_tokens'),
-        );
+      : withHiddenThinkingBilled(reply, readStatedReasoning(asRecord(data.usage)));
   }
 
   // OpenAI's and xAI's own tools: the Responses translation puts their calls and cited pages on the reply.

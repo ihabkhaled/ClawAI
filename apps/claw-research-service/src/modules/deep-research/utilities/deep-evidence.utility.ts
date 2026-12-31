@@ -12,7 +12,7 @@ import { DEEP_AGREEMENT_MAX_MARKS } from '../constants/deep-evidence.constants';
 import { agreementsOf } from './deep-source-agreement.utility';
 import { DEEP_REUSE_PROVIDER_KIND } from '../constants/deep-reuse.constants';
 import { originFinder } from './deep-copy-text.utility';
-import { sourceTypeOf } from './deep-job-sources.utility';
+import { verifiedSourceTypeOf } from './deep-job-sources.utility';
 import { optionCapsOf } from './deep-job-money.utility';
 import { languageOutcomesOf, searchedLanguagesOf } from './deep-language-outcomes.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
@@ -21,7 +21,7 @@ import type { ResearchJob, ResearchJobSource } from '../../../generated/prisma';
 import type { DeepPlannerLimits, DeepResearchPlanDocument } from '../types/deep-planner.types';
 
 /** Records of those who did or measured the thing, decided from the address (never from what a page claims). */
-const PRIMARY_SOURCE_TYPES: ReadonlySet<string> = new Set(['OFFICIAL', 'ACADEMIC']);
+const PRIMARY_SOURCE_TYPES: ReadonlySet<string | null> = new Set(['OFFICIAL', 'ACADEMIC']);
 
 const hasNote = (source: Pick<ResearchJobSource, 'note'>): boolean =>
   source.note !== null && source.note !== '';
@@ -183,7 +183,7 @@ export function evidenceOf(
       return {
         ...entry,
         ...(origin === undefined ? {} : { sameOriginAs: origin }),
-        ...(PRIMARY_SOURCE_TYPES.has(sourceTypeOf(source.host, null)) ? { primary: true } : {}),
+        ...(PRIMARY_SOURCE_TYPES.has(verifiedSourceTypeOf(source.host)) ? { primary: true } : {}),
         ...(corroboratedBy === undefined ? {} : { corroboratedBy }),
         ...(differsFrom === undefined ? {} : { differsFrom }),
       };

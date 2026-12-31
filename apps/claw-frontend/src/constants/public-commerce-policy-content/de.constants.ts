@@ -52,7 +52,7 @@ export const DE_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: 'Kostenlose Testphase und Erstattungsanfragen',
-          body: `Die 90-tägige kostenlose Testphase erfordert keine Zahlungskarte, daher wird nichts belastet und es gibt nichts zu erstatten, während Sie ClawAI ausprobieren. Um einen Abrechnungsfehler zu melden oder eine Erstattung anzufragen, schreiben Sie an ${PUBLIC_CONTACT_EMAIL} mit der E-Mail-Adresse des Kontos, Datum und Betrag der Belastung und, falls vorhanden, der Zahlungsreferenz.`,
+          body: `Die kostenlose Testphase erfordert keine Zahlungskarte, daher wird nichts belastet und es gibt nichts zu erstatten, während Sie ClawAI ausprobieren. Um einen Abrechnungsfehler zu melden oder eine Erstattung anzufragen, schreiben Sie an ${PUBLIC_CONTACT_EMAIL} mit der E-Mail-Adresse des Kontos, Datum und Betrag der Belastung und, falls vorhanden, der Zahlungsreferenz.`,
         },
       ],
       evidence:

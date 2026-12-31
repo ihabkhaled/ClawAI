@@ -6,6 +6,12 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date       | Change                                                                                                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Two missed thinking reports are billed, and the fifth effort level is called Ultra](2026-12-31-thinking-gaps-and-ultra-label.md)                                           |
+| 2026-12-31 | [The refund page reads the trial length, and budget texts stop promising a refund](2026-12-31-refund-page-trial-length-and-budget-wording.md)                               |
+| 2026-12-31 | [Deep research: the start card follows the quote; plan pages and the plan form](2026-12-31-deep-research-start-card-and-plan-pages.md)                                      |
+| 2026-12-31 | [Deep research public prices follow the price switch](2026-12-31-deep-research-prices-after-the-switch.md)                                                                  |
 | 2026-12-31 | [Rich answers read correctly in Chinese, Japanese and right-to-left text](2026-12-31-rich-answers-every-language.md)                                                        |
 | 2026-12-31 | [AUTO no longer uses a model only bought credit opens](2026-12-31-bought-credit-never-picked-automatically.md)                                                              |
 | 2026-12-31 | [Deep research: review fixes, wave 3](2026-12-31-deep-research-review-wave3-fixes.md)                                                                                       |

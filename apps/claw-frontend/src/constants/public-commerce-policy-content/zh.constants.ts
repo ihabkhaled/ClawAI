@@ -52,7 +52,7 @@ export const ZH_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: '免费试用及如何申请退款',
-          body: `为期 90 天的免费试用无需绑定支付卡，因此在您试用 ClawAI 期间不会产生任何费用，也不存在需要退款的款项。如需报告账单错误或申请退款，请发送电子邮件至 ${PUBLIC_CONTACT_EMAIL}，并注明账户的电子邮件地址、扣款日期和金额，以及付款参考号（如有）。`,
+          body: `免费试用无需绑定支付卡，因此在您试用 ClawAI 期间不会产生任何费用，也不存在需要退款的款项。如需报告账单错误或申请退款，请发送电子邮件至 ${PUBLIC_CONTACT_EMAIL}，并注明账户的电子邮件地址、扣款日期和金额，以及付款参考号（如有）。`,
         },
       ],
       evidence:

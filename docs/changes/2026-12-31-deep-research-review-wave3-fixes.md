@@ -14,6 +14,9 @@ A review of the three deep research changes of the day found defects. Fixed here
 6. A page could imitate the new source marks; they are now removed from page text.
 7. A searched language could be reported as not searched because of letter case.
 
+8. A later security review found that words in a host name (`stats.example.com`) still earned the primary mark.
+   Only the curated host table and government or academic suffixes grant it now.
+
 ## Not fixed
 
 - "All languages" planning can outlast the worker lease with a slow planner model (up to 5 planner calls in a row).

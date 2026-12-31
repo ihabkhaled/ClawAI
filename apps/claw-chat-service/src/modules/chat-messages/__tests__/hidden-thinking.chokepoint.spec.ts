@@ -150,10 +150,11 @@ const callBuffered = (
   manager: ChatExecutionManager,
   provider: string,
   ledger?: TokenLedgerContext,
+  model = 'gemini-3-flash-preview',
 ) =>
   manager.callProvider(
     provider,
-    'gemini-3-flash-preview',
+    model,
     context(),
     Date.now(),
     false,
@@ -265,7 +266,7 @@ describe('Gemini hidden thinking is charged to the user once (ADR-357)', () => {
     const access = makeAccess();
     buffered(3020 + HIDDEN);
 
-    await callBuffered(build(access), 'OPENROUTER');
+    await callBuffered(build(access), 'OPENROUTER', undefined, 'some-model');
 
     expect(access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({ completionTokens: 20 });
     expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
@@ -404,6 +405,54 @@ describe('Grok reasoning is charged once, beside or inside the completion (ADR-3
     expect(access.finalizeCredit).toHaveBeenCalledTimes(2);
     for (const call of access.finalizeCredit.mock.calls) {
       expect(call[1]).toMatchObject({ completionTokens: 103, reasoningTokens: 94 });
+    }
+  });
+});
+
+describe('Perplexity deep research states thinking outside its total (ADR-357)', () => {
+  // The sample reply on docs.perplexity.ai: the flat `reasoning_tokens` is in neither count.
+  const usage = {
+    prompt_tokens: 19,
+    completion_tokens: 498,
+    total_tokens: 517,
+    citation_tokens: 10_175,
+    reasoning_tokens: 95_305,
+  };
+
+  it('settles it once, buffered and streamed', async () => {
+    const access = makeAccess();
+    httpRequest.mockImplementation(async (options: { url: string }) =>
+      options.url.includes('/internal/connectors/config')
+        ? connector
+        : {
+            ok: true,
+            status: 200,
+            data: { choices: [{ message: { content: 'answer' }, finish_reason: 'stop' }], usage },
+          },
+    );
+    await callBuffered(build(access), 'PERPLEXITY', undefined, 'sonar-deep-research');
+
+    streamed([
+      sse({ choices: [{ delta: { content: 'ans' } }], usage }),
+      sse({ choices: [{ delta: { content: 'wer' }, finish_reason: 'stop' }], usage }),
+      'data: [DONE]\n\n',
+    ]);
+    await build(access).streamModelForLane(
+      'PERPLEXITY',
+      'sonar-deep-research',
+      context(),
+      Date.now(),
+      undefined,
+      lane(),
+    );
+
+    expect(access.finalizeCredit).toHaveBeenCalledTimes(2);
+    for (const call of access.finalizeCredit.mock.calls) {
+      expect(call[1]).toMatchObject({
+        promptTokens: 19,
+        completionTokens: 95_803,
+        reasoningTokens: 95_305,
+      });
     }
   });
 });

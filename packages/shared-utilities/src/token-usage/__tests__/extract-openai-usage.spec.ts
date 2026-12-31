@@ -141,3 +141,22 @@ describe('extractOpenAiCompatibleUsage cache writes', () => {
     expect(usage).not.toHaveProperty('cacheCreationPromptTokens');
   });
 });
+
+describe('extractOpenAiCompatibleUsage stated reasoning', () => {
+  it.each([
+    ['nested', { completion_tokens_details: { reasoning_tokens: 30 } }, 30],
+    ['flat', { reasoning_tokens: 30 }, 30],
+    [
+      'nested before flat',
+      { completion_tokens_details: { reasoning_tokens: 0 }, reasoning_tokens: 30 },
+      0,
+    ],
+    ['cut to the completion', { reasoning_tokens: 95_305 }, 50],
+  ])('reads it %s', (_label, reasoning, expected) => {
+    const usage = extractOpenAiCompatibleUsage({
+      usage: { prompt_tokens: 100, completion_tokens: 50, ...reasoning },
+    });
+    expect(usage.reasoningTokens).toBe(expected);
+    expect(usage.completionTokens).toBe(50);
+  });
+});

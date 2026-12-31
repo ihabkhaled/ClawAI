@@ -9,6 +9,7 @@ import { CompanyContactCard } from '@/components/marketing/shared/company-contac
 import { EditorialPageShell } from '@/components/marketing/shared/editorial-page-shell';
 import { EditorialSectionNav } from '@/components/marketing/shared/editorial-section-nav';
 import { EvidenceNote } from '@/components/marketing/shared/evidence-note';
+import { FreeTrialLength } from '@/components/marketing/shared/free-trial-length';
 import { MarketingSceneGallery } from '@/components/marketing/shared/marketing-scene-gallery';
 import { PublicLaunchSectionExtras } from '@/components/marketing/shared/public-launch-section-extras';
 import { RoutingRail } from '@/components/marketing/shared/routing-rail';
@@ -23,6 +24,7 @@ import {
   PRICING_STAGE_PUBLIC_LAUNCH_SLUGS,
   PUBLIC_LAUNCH_EFFECTIVE_DATE,
   PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG,
+  PUBLIC_TRIAL_SECTION_ID,
 } from '@/constants/public-launch-page.constants';
 import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
 import { PublicLaunchPageSlug } from '@/enums/public-launch-page-slug.enum';
@@ -30,12 +32,14 @@ import { getAdSenseSlots } from '@/lib/adsense/adsense-config';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchPublicModelCatalog } from '@/lib/models/public-models-api';
 import { fetchPricingStage } from '@/lib/pricing/pricing-stage-api';
+import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { getSiteUrl } from '@/lib/site/site-config';
 import type { PublicLaunchPageProps } from '@/types/public-launch-content.types';
 import type { PublicCatalogProvider } from '@/types/public-models.types';
 import { isAdEligiblePath, getPageBySlugAndLocale } from '@/utilities/content-registry.utility';
 import { getHtmlLanguage, isSupportedLocale, localisePath } from '@/utilities/locale.utility';
 import { selectAvailableProviders } from '@/utilities/public-models.utility';
+import { selectTrialDays } from '@/utilities/public-pricing-trial.utility';
 import { buildPublicPageJsonLd, serializeJsonLd } from '@/utilities/structured-data.utility';
 
 /**
@@ -104,6 +108,11 @@ export async function PublicLaunchPage({
   });
   const slots = getAdSenseSlots();
   const effectiveDate = PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG[slug] ?? PUBLIC_LAUNCH_EFFECTIVE_DATE;
+  // Only the refund page states the trial length, read from the plan the administrator edits.
+  const trialDays =
+    slug === PublicLaunchPageSlug.REFUND_CANCELLATION
+      ? selectTrialDays(await fetchPublicPricingCatalog())
+      : null;
   const stage = PRICING_STAGE_PUBLIC_LAUNCH_SLUGS.has(slug) ? await fetchPricingStage() : null;
 
   return (
@@ -148,6 +157,9 @@ export async function PublicLaunchPage({
                 <p className="text-muted-foreground mt-4 max-w-3xl text-base leading-8">
                   {section.body}
                 </p>
+                {section.id === PUBLIC_TRIAL_SECTION_ID && trialDays !== null ? (
+                  <FreeTrialLength days={trialDays} />
+                ) : null}
                 <PublicLaunchSectionExtras items={section.items} links={section.links} />
               </div>
             </section>

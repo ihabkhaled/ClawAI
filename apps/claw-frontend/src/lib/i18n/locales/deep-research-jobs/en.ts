@@ -205,10 +205,10 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Buy one Deep research',
-    body: 'Your included jobs for this month are used. Pick a budget: it is held from your credit, the job stops at it and still writes its report from what it found, and any unused part is refunded. A service fee applies to what is spent.',
+    body: 'Your included jobs for this month are used. Pick a budget: it is held from your credit, the job stops at it and still writes its report from what it found, and what returns to your credit follows the Deep research cancel and refund rules. A service fee applies to what is spent.',
     bodyExtra:
-      'Buy an extra Deep research with its own budget; it does not use one of your included jobs. Pick a budget: it is held from your credit, the job stops at it and still writes its report from what it found, and any unused part is refunded. A service fee applies to what is spent.',
-    who: 'You pay for this job with a budget you choose: it is held from your credit when you press Start, the job stops at it, and the unused part is returned. The searches and page reads still count against your plan’s web search and page read allowance, like research in chat.',
+      'Buy an extra Deep research with its own budget; it does not use one of your included jobs. Pick a budget: it is held from your credit, the job stops at it and still writes its report from what it found, and what returns to your credit follows the Deep research cancel and refund rules. A service fee applies to what is spent.',
+    who: 'You pay for this job with a budget you choose: it is held from your credit when you press Start, the job stops at it, and what returns to your credit follows the Deep research cancel and refund rules. The searches and page reads still count against your plan’s web search and page read allowance, like research in chat.',
     label: 'Budget',
     range: 'From {min} to {max}',
     options: 'Add to this job',
@@ -216,13 +216,13 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     confirm: 'Hold {price} and start',
     buyTitle: 'Buy Deep research',
     buyBody:
-      'Run one extra Deep research with a budget you choose. The budget is held from your credit when the job starts and the unused part is refunded. A service fee applies to what is spent.',
+      'Run one extra Deep research with a budget you choose. The budget is held from your credit when the job starts and what returns to your credit follows the Deep research cancel and refund rules. A service fee applies to what is spent.',
     buyCta: 'Choose a topic and start',
     buyNoCredit: 'Add credit to buy a Deep research.',
   },
   quote: {
     title: 'Start Deep research',
-    body: 'Pick a spending limit: it is held from your credit, the job stops at it and still writes its report from what it found, and any unused part is refunded. A service fee applies to what is spent.',
+    body: 'Pick a spending limit: it is held from your credit, the job stops at it and still writes its report from what it found, and what returns to your credit follows the Deep research cancel and refund rules. A service fee applies to what is spent.',
     kept: 'Days your report is kept: {days}',
     keptForever: 'Your report has no automatic expiry.',
     dailyLimit: "You reached today's spending limit for Deep research. Try again tomorrow.",

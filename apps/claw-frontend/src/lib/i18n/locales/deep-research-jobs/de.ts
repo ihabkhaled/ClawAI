@@ -212,10 +212,10 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Eine Tiefenrecherche kaufen',
-    body: 'Deine enthaltenen Aufträge für diesen Monat sind verbraucht. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr an.',
+    body: 'Deine enthaltenen Aufträge für diesen Monat sind verbraucht. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf das Ausgegebene fällt eine Servicegebühr an.',
     bodyExtra:
-      'Kaufe eine zusätzliche Tiefenrecherche mit eigenem Budget; sie verbraucht keinen deiner enthaltenen Aufträge. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr an.',
-    who: 'Du bezahlst diesen Auftrag mit einem Budget deiner Wahl: Es wird von deinem Guthaben reserviert, sobald du auf Start drückst, der Auftrag stoppt dort und der ungenutzte Teil wird zurückgegeben. Suchen und Seitenabrufe zählen weiterhin zum Web-Such- und Seitenabruf-Kontingent deines Tarifs, wie die Recherche im Chat.',
+      'Kaufe eine zusätzliche Tiefenrecherche mit eigenem Budget; sie verbraucht keinen deiner enthaltenen Aufträge. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf das Ausgegebene fällt eine Servicegebühr an.',
+    who: 'Du bezahlst diesen Auftrag mit einem Budget deiner Wahl: Es wird von deinem Guthaben reserviert, sobald du auf Start drückst, der Auftrag stoppt dort und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Suchen und Seitenabrufe zählen weiterhin zum Web-Such- und Seitenabruf-Kontingent deines Tarifs, wie die Recherche im Chat.',
     label: 'Budget',
     range: 'Von {min} bis {max}',
     options: 'Zu diesem Auftrag hinzufügen',
@@ -223,13 +223,13 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     confirm: '{price} reservieren und starten',
     buyTitle: 'Tiefenrecherche kaufen',
     buyBody:
-      'Starte eine zusätzliche Tiefenrecherche mit einem Budget deiner Wahl. Das Budget wird beim Start vom Guthaben reserviert, der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr an.',
+      'Starte eine zusätzliche Tiefenrecherche mit einem Budget deiner Wahl. Das Budget wird beim Start vom Guthaben reserviert, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf das Ausgegebene fällt eine Servicegebühr an.',
     buyCta: 'Thema wählen und starten',
     buyNoCredit: 'Lade Guthaben auf, um eine Tiefenrecherche zu kaufen.',
   },
   quote: {
     title: 'Tiefenrecherche starten',
-    body: 'Wähle ein Ausgabenlimit: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt trotzdem den Bericht aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf den ausgegebenen Betrag fällt eine Servicegebühr an.',
+    body: 'Wähle ein Ausgabenlimit: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt trotzdem den Bericht aus dem Gefundenen, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf den ausgegebenen Betrag fällt eine Servicegebühr an.',
     kept: 'Aufbewahrung deines Berichts in Tagen: {days}',
     keptForever: 'Dein Bericht läuft nicht automatisch ab.',
     dailyLimit:

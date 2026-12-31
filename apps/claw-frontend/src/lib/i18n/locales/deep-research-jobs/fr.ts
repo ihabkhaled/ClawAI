@@ -213,10 +213,10 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Acheter une recherche approfondie',
-    body: "Vos tâches incluses de ce mois sont utilisées. Choisissez un budget : il est retenu sur votre crédit, la tâche s'arrête à ce montant et écrit quand même son rapport à partir de ce qu'elle a trouvé, et la part non utilisée est remboursée. Des frais de service s'appliquent à ce qui est dépensé.",
+    body: "Vos tâches incluses de ce mois sont utilisées. Choisissez un budget : il est retenu sur votre crédit, la tâche s'arrête à ce montant et écrit quand même son rapport à partir de ce qu'elle a trouvé, et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s'appliquent à ce qui est dépensé.",
     bodyExtra:
-      'Achetez une recherche approfondie supplémentaire avec son propre budget ; elle n’utilise pas une de vos tâches incluses. Choisissez un budget : il est retenu sur votre crédit, la tâche s’arrête à ce montant et rédige tout de même son rapport avec ce qu’elle a trouvé, et la part inutilisée est remboursée. Des frais de service s’appliquent à ce qui est dépensé.',
-    who: 'Vous payez cette tâche avec un budget de votre choix : il est retenu sur votre crédit quand vous appuyez sur Démarrer, la tâche s’arrête à ce montant et la part inutilisée est restituée. Les recherches et lectures de pages comptent toujours dans le quota de recherche web et de lecture de pages de votre offre, comme la recherche dans le chat.',
+      'Achetez une recherche approfondie supplémentaire avec son propre budget ; elle n’utilise pas une de vos tâches incluses. Choisissez un budget : il est retenu sur votre crédit, la tâche s’arrête à ce montant et rédige tout de même son rapport avec ce qu’elle a trouvé, et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s’appliquent à ce qui est dépensé.',
+    who: 'Vous payez cette tâche avec un budget de votre choix : il est retenu sur votre crédit quand vous appuyez sur Démarrer, la tâche s’arrête à ce montant et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Les recherches et lectures de pages comptent toujours dans le quota de recherche web et de lecture de pages de votre offre, comme la recherche dans le chat.',
     label: 'Budget',
     range: 'De {min} à {max}',
     options: 'Ajouter à cette tâche',
@@ -224,13 +224,13 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     confirm: 'Retenir {price} et démarrer',
     buyTitle: 'Acheter une recherche approfondie',
     buyBody:
-      "Lancez une recherche approfondie supplémentaire avec le budget de votre choix. Le budget est retenu sur votre crédit au démarrage de la tâche et la part non utilisée est remboursée. Des frais de service s'appliquent à ce qui est dépensé.",
+      "Lancez une recherche approfondie supplémentaire avec le budget de votre choix. Le budget est retenu sur votre crédit au démarrage de la tâche et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s'appliquent à ce qui est dépensé.",
     buyCta: 'Choisir un sujet et démarrer',
     buyNoCredit: 'Ajoutez du crédit pour acheter une recherche approfondie.',
   },
   quote: {
     title: 'Lancer la recherche approfondie',
-    body: "Choisissez un plafond de dépense : il est réservé sur votre crédit, la tâche s'arrête à ce montant et rédige quand même son rapport avec ce qu'elle a trouvé, et la part non utilisée est remboursée. Des frais de service s'appliquent au montant dépensé.",
+    body: "Choisissez un plafond de dépense : il est réservé sur votre crédit, la tâche s'arrête à ce montant et rédige quand même son rapport avec ce qu'elle a trouvé, et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s'appliquent au montant dépensé.",
     kept: 'Nombre de jours de conservation de votre rapport : {days}',
     keptForever: "Votre rapport n'expire pas automatiquement.",
     dailyLimit:

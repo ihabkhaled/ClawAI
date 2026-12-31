@@ -5,7 +5,7 @@ import { ComposerEffort } from '@/enums/composer-effort.enum';
 import { effortHeaderFor, readEffortNotice } from '@/utilities/composer-effort.utility';
 
 describe('composer effort', () => {
-  it('offers Instant, Low, Medium, High, Extra high and Max, lowest first', () => {
+  it('offers Instant, Low, Medium, High, Ultra and Max, lowest first', () => {
     expect(COMPOSER_EFFORT_OPTIONS.map((option) => option.value)).toEqual([
       'MINIMAL',
       'LOW',

@@ -1,4 +1,4 @@
-import { readCount, readNestedCount } from '@claw/shared-utilities';
+import { readCount, readNestedCount, readStatedReasoning } from '@claw/shared-utilities';
 
 import { AiReasoningVisibility, AiStreamProtocol } from '../../../common/enums';
 import {
@@ -445,7 +445,7 @@ function readOpenAiStreamUsage(usage: Record<string, unknown>): NormalizedStream
   const cached =
     readNestedCount(record, 'prompt_tokens_details', 'cached_tokens') ??
     readCount(record, 'prompt_cache_hit_tokens');
-  const reasoning = readNestedCount(record, 'completion_tokens_details', 'reasoning_tokens');
+  const reasoning = readStatedReasoning(record);
   const cacheWrite = readNestedCount(record, 'prompt_tokens_details', 'cache_write_tokens');
   return {
     ...readStreamAudioUsage(record, cached),

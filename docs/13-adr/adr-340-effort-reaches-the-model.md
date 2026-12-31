@@ -6,7 +6,7 @@ server now sends the lowest level when nobody picked one.
 ## Context
 
 The owner decided that effort must really reach the model, that it is Instant until the user picks, and that Low,
-Medium, High, Extra high and Max work in normal chat, every chat surface and the coding agent. Until now the agent's
+Medium, High, Ultra (`XHIGH` on the wire) and Max work in normal chat, every chat surface and the coding agent. Until now the agent's
 effort only sized the run budget.
 
 ## Decision

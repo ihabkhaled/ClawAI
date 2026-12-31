@@ -6,6 +6,7 @@ import {
 } from '@claw/shared-types';
 
 import { startDeepJobSchema } from '../dto/deep-job.dto';
+import { verifiedSourceTypeOf } from '../utilities/deep-job-sources.utility';
 import { isPlateau, roundRecordOf } from '../utilities/deep-gaps.utility';
 import { emptyPlanState, planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { engineFiltersOf } from '../utilities/deep-job-query-spec.utility';
@@ -204,5 +205,18 @@ describe('primary and corroboration marking', () => {
     expect(isPlateau(now, now, 0)).toBe(false);
     expect(isPlateau({ ...now, sites: 1 }, now, 1)).toBe(false);
     expect(isPlateau({ ...now, weak: 3 }, now, 1)).toBe(false);
+  });
+});
+
+describe('primary source proof', () => {
+  it.each(['stats.example.com', 'census-data.xyz', 'centralbank.example', 'fake.ac'])(
+    'is not granted to %s from words or an open suffix',
+    (host) => {
+      expect(verifiedSourceTypeOf(host)).toBeNull();
+    },
+  );
+
+  it.each(['www.imf.org', 'census.gov', 'ox.ac.uk', 'mit.edu'])('is granted to %s', (host) => {
+    expect(verifiedSourceTypeOf(host)).not.toBeNull();
   });
 });

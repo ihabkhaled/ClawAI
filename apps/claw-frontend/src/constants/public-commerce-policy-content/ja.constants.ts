@@ -52,7 +52,7 @@ export const JA_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: '無料トライアルと返金の申請方法',
-          body: `90 日間の無料トライアルには支払いカードが不要なため、ClawAI をお試しいただく間に料金が発生することはなく、返金の対象もありません。請求の誤りの報告や返金の申請は、アカウントのメールアドレス、請求の日付と金額、お手元にあれば支払いの参照番号を添えて ${PUBLIC_CONTACT_EMAIL} までメールでお送りください。`,
+          body: `無料トライアルには支払いカードが不要なため、ClawAI をお試しいただく間に料金が発生することはなく、返金の対象もありません。請求の誤りの報告や返金の申請は、アカウントのメールアドレス、請求の日付と金額、お手元にあれば支払いの参照番号を添えて ${PUBLIC_CONTACT_EMAIL} までメールでお送りください。`,
         },
       ],
       evidence:

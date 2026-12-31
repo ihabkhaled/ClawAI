@@ -38,6 +38,12 @@ vi.mock('@/lib/pricing/pricing-stage-api', () => ({
     Promise.resolve({ notice: stageNotice.value, deepResearchRule: researchRule.value }),
 }));
 
+const planCatalog: { value: unknown } = { value: null };
+
+vi.mock('@/lib/pricing/public-pricing-api', () => ({
+  fetchPublicPricingCatalog: () => Promise.resolve(planCatalog.value),
+}));
+
 vi.mock('next/headers', () => ({
   headers: async (): Promise<Headers> => new Headers({ 'x-claw-locale': requestLocale.value }),
 }));
@@ -181,6 +187,30 @@ describe('PublicLaunchPage', () => {
     });
   });
 
+  describe('the free trial length on the refund page', () => {
+    afterEach(() => {
+      planCatalog.value = null;
+    });
+
+    it('states the length the trial plan has now', async () => {
+      planCatalog.value = [{ isTrial: true, trialDurationDays: 45 }];
+
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.REFUND_CANCELLATION }));
+
+      expect(screen.getByTestId('free-trial-length')).toHaveTextContent(
+        'marketing.pricing.trialLength',
+      );
+      expect(screen.queryByText(/90-day/)).not.toBeInTheDocument();
+    });
+
+    it('says no length when the catalog cannot be read', async () => {
+      render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.REFUND_CANCELLATION }));
+
+      expect(screen.queryByTestId('free-trial-length')).not.toBeInTheDocument();
+      expect(screen.getByText(/needs no payment card/)).toBeInTheDocument();
+    });
+  });
+
   describe('the testing and tuning phase notice', () => {
     afterEach(() => {
       stageNotice.value = true;
@@ -238,7 +268,7 @@ describe('PublicLaunchPage', () => {
 
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(screen.getByText(/Effective date/)).toBeInTheDocument();
-      expect(screen.getByText('2026-11-22')).toBeInTheDocument();
+      expect(screen.getByText('2026-12-31')).toBeInTheDocument();
       expect(
         screen.getByRole('heading', { level: 2, name: 'Cancel any time from your account' }),
       ).toBeInTheDocument();

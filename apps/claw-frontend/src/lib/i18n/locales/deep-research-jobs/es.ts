@@ -207,10 +207,10 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Comprar una investigación profunda',
-    body: 'Has usado los trabajos incluidos de este mes. Elige un presupuesto: se retiene de tu crédito, el trabajo se detiene ahí y aun así escribe su informe con lo que encontró, y la parte no usada se reembolsa. Sobre lo gastado se aplica una tarifa de servicio.',
+    body: 'Has usado los trabajos incluidos de este mes. Elige un presupuesto: se retiene de tu crédito, el trabajo se detiene ahí y aun así escribe su informe con lo que encontró, y lo que vuelve a tu crédito se rige por las reglas de cancelación y reembolso de la investigación profunda. Sobre lo gastado se aplica una tarifa de servicio.',
     bodyExtra:
-      'Compra una investigación profunda adicional con su propio presupuesto; no usa uno de tus trabajos incluidos. Elige un presupuesto: se retiene de tu crédito, el trabajo se detiene en él y aun así escribe su informe con lo que encontró, y la parte no usada se reembolsa. Se aplica una tarifa de servicio sobre lo gastado.',
-    who: 'Pagas este trabajo con un presupuesto que eliges: se retiene de tu crédito al pulsar Iniciar, el trabajo se detiene en él y la parte no usada se devuelve. Las búsquedas y lecturas de páginas siguen contando para la cuota de búsqueda web y lectura de páginas de tu plan, como la investigación en el chat.',
+      'Compra una investigación profunda adicional con su propio presupuesto; no usa uno de tus trabajos incluidos. Elige un presupuesto: se retiene de tu crédito, el trabajo se detiene en él y aun así escribe su informe con lo que encontró, y lo que vuelve a tu crédito se rige por las reglas de cancelación y reembolso de la investigación profunda. Se aplica una tarifa de servicio sobre lo gastado.',
+    who: 'Pagas este trabajo con un presupuesto que eliges: se retiene de tu crédito al pulsar Iniciar, el trabajo se detiene en él y lo que vuelve a tu crédito se rige por las reglas de cancelación y reembolso de la investigación profunda. Las búsquedas y lecturas de páginas siguen contando para la cuota de búsqueda web y lectura de páginas de tu plan, como la investigación en el chat.',
     label: 'Presupuesto',
     range: 'De {min} a {max}',
     options: 'Añadir a este trabajo',
@@ -218,13 +218,13 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     confirm: 'Retener {price} y empezar',
     buyTitle: 'Comprar investigación profunda',
     buyBody:
-      'Ejecuta una investigación profunda adicional con el presupuesto que elijas. El presupuesto se retiene de tu crédito al empezar el trabajo y la parte no usada se reembolsa. Sobre lo gastado se aplica una tarifa de servicio.',
+      'Ejecuta una investigación profunda adicional con el presupuesto que elijas. El presupuesto se retiene de tu crédito al empezar el trabajo y lo que vuelve a tu crédito se rige por las reglas de cancelación y reembolso de la investigación profunda. Sobre lo gastado se aplica una tarifa de servicio.',
     buyCta: 'Elegir un tema y empezar',
     buyNoCredit: 'Añade crédito para comprar una investigación profunda.',
   },
   quote: {
     title: 'Iniciar investigación profunda',
-    body: 'Elige un límite de gasto: se retiene de tu crédito, el trabajo se detiene ahí y aun así redacta el informe con lo que encontró, y la parte no usada se devuelve. Se aplica una tarifa de servicio a lo gastado.',
+    body: 'Elige un límite de gasto: se retiene de tu crédito, el trabajo se detiene ahí y aun así redacta el informe con lo que encontró, y lo que vuelve a tu crédito se rige por las reglas de cancelación y reembolso de la investigación profunda. Se aplica una tarifa de servicio a lo gastado.',
     kept: 'Días que se conserva tu informe: {days}',
     keptForever: 'Tu informe no caduca automáticamente.',
     dailyLimit:

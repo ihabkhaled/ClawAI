@@ -52,7 +52,7 @@ export const FR_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: 'Essai gratuit et demande de remboursement',
-          body: `L’essai gratuit de 90 jours ne demande aucune carte de paiement : rien n’est prélevé et il n’y a rien à rembourser pendant que vous essayez ClawAI. Pour signaler une erreur de facturation ou demander un remboursement, écrivez à ${PUBLIC_CONTACT_EMAIL} en indiquant l’adresse e-mail du compte, la date et le montant du prélèvement, et la référence du paiement si vous l’avez.`,
+          body: `L’essai gratuit ne demande aucune carte de paiement : rien n’est prélevé et il n’y a rien à rembourser pendant que vous essayez ClawAI. Pour signaler une erreur de facturation ou demander un remboursement, écrivez à ${PUBLIC_CONTACT_EMAIL} en indiquant l’adresse e-mail du compte, la date et le montant du prélèvement, et la référence du paiement si vous l’avez.`,
         },
       ],
       evidence:

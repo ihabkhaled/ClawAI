@@ -1526,7 +1526,7 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     default: false,
     unit: 'on/off',
     description:
-      'Let people pick how hard the model thinks (Instant, Low, Medium, High, Extra high, Max) on every chat surface and in the coding agent. Off: the web app hides the choice and a level sent by any client is ignored, so every call gets the default level. A higher level costs the user more tokens. The user also pays for thinking the model does not show, on every provider; on Grok a think longer than the held room is paid by the platform.',
+      'Let people pick how hard the model thinks (Instant, Low, Medium, High, Ultra, Max) on every chat surface and in the coding agent. Off: the web app hides the choice and a level sent by any client is ignored, so every call gets the default level. A higher level costs the user more tokens. The user also pays for thinking the model does not show, on every provider; on Grok a think longer than the held room is paid by the platform.',
     group: 'Effort',
     appliesAt: SettingAppliesAt.NextRun,
     danger: SettingDanger.Caution,

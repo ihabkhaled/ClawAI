@@ -21,6 +21,7 @@ the user decides how long the model thinks, so the owner decided that the user p
    reasoning part when the provider is `GEMINI`, or when it equals the reasoning count the reply states. A gap of 0 means
    thinking is already inside. Any other gap is not billed. The reply's own numbers decide, so a provider that changes
    its report cannot be charged twice.
+   Amended the same day (see below): a relayed Gemini report and Perplexity deep research are proven too.
 2. **Holds cover thinking.** A metered call always sends an output limit within its hold; a buffered call sent none.
    A Gemini Pro internal call holds its 2,048 token room, and Highlight reserves and quotes it. xAI's limit does not
    bound reasoning, so a reasoning Grok model is held `chat.grokThinkingHoldTokens` (default 8,192) more, without a
@@ -52,10 +53,28 @@ call was made for this change. That is why the rule checks each reply's own arit
 - Highlight estimates with a Gemini Pro pick are higher. A job approved before this can reach its limit and pause.
 - A buffered metered answer is limited to the held 16,384 tokens by default, as a streamed one already was.
 
+## Amendment (2026-12-31): two reports the first version missed
+
+A test round read the rule as "only Gemini and xAI". It was wider than that: a gap equal to the stated reasoning is
+billed on any provider. Checking each provider's published report found two leaks, now closed:
+
+1. **Gemini through another connector.** A custom connector or gateway that relays Google's reply raw has the gap and
+   states no reasoning. A gap on a Gemini model id with nothing stated is now thinking, whoever relays it.
+2. **Perplexity `sonar-deep-research`.** It states a flat `usage.reasoning_tokens` outside the completion and the total
+   (its documentation's sample: 19 + 498 = 517, reasoning 95,305) and bills it separately. The stated count is added
+   when it is larger than the whole completion, so it cannot already be inside it.
+
+Vercel AI Gateway (15 + 150 = 165 with 50 reasoning) and Together document reasoning as completion tokens: nothing is
+added. No published statement was found for Mistral, Moonshot, Z.ai, Qwen, Cohere, Cerebras, SambaNova, DeepInfra,
+Fireworks or Cloudflare; the arithmetic decides each reply. A stated count a little above the completion is not proof
+(tokenizers differ), so only Perplexity's documented case is billed with no gap.
+
+Rejected: billing every gap on every provider. A gap can be tokens that are not thinking, and the user would pay for them.
+
 ## Not covered
 
-- Perplexity's `sonar-deep-research` may state reasoning outside its total. Nothing proves it, so it is not billed; the
-  model has no published price, so a metered call to it is refused.
+- Perplexity's deep research also bills citation tokens and searches. Those are not thinking and are not counted here.
+  The model has no price in our table, so a metered call to it is refused; its thinking counts in daily tokens.
 - A stream stopped before any usage report is charged on the text seen. Thinking that was never sent cannot be counted.
 - The 8,192 token Grok room is a guess, not a measurement. Watch real Grok replies and change the setting.
 - Gemini speech models report no thinking field, so there is nothing to charge.
