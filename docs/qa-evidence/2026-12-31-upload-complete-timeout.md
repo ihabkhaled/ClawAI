@@ -20,7 +20,7 @@ Verdict: PARTIAL
 | L11  | Regression                       | PASS           | `nginx -t` on both configs in a container (patch run, 17 pass)                               |
 | L12  | Security                         | PASS           | same upstream and limits; only the read timeout of one route changes                         |
 | L13  | Performance and accessibility    | NOT_RUN        | no load run                                                                                  |
-| L14  | i18n                             | NOT_APPLICABLE | no text                                                                                      |
+| L14  | i18n                             | NOT_APPLICABLE | this change adds no user-facing text or locale key                                           |
 | L15  | Docs and GitHub gates            | PASS           | nginx reference, change record and this record                                               |
 
 ## Findings
