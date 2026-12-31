@@ -4,10 +4,13 @@ import { ClawEffortProfile, PaygSurface, TokenLedgerContext } from '@claw/shared
 // The picked effort at the chokepoint: from the turn scope to the provider body (rich answers stage 4).
 
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
+import { SamplingParameterSupportManager } from '../managers/sampling-parameter-support.manager';
 import type { ContextAssemblyManager } from '../managers/context-assembly.manager';
+import { ProviderStreamExecutor } from '../managers/provider-stream-executor.manager';
 import type { QualityCheckManager } from '../managers/quality-check.manager';
 import type { JudgeRefereeManager } from '../managers/judge-referee.manager';
 import type { ChatStreamService } from '../services/chat-stream.service';
+import type { StreamCancellationService } from '../services/stream-cancellation.service';
 import type { LocalModelSelectionService } from '../services/local-model-selection.service';
 import type { AccessControlService } from '../services/access-control.service';
 import type { SearchFirstManager } from '../managers/search-first.manager';
@@ -20,7 +23,7 @@ import { createFakePaygAccessControl } from './helpers/fake-payg-access-control.
 const { appConfigGet, effortValues, effortSwitch } = vi.hoisted(() => ({
   appConfigGet: vi.fn(),
   effortValues: vi.fn(),
-  effortSwitch: { on: true },
+  effortSwitch: { on: true, lowestByDefault: true },
 }));
 
 vi.mock('../clients/model-exposure.client', () => ({
@@ -35,17 +38,24 @@ vi.mock('../clients/model-capability.client', () => ({
 }));
 vi.mock('../../tunable-settings/utilities/chat-setting-reader.utility', () => ({
   readChatSetting: (_reader: unknown, definition: { key: string; default: unknown }): unknown =>
-    definition.key === 'chat.effortEnabled' ? effortSwitch.on : definition.default,
+    new Map<string, unknown>([
+      ['chat.effortEnabled', effortSwitch.on],
+      ['chat.lowestEffortByDefault', effortSwitch.lowestByDefault],
+    ]).get(definition.key) ?? definition.default,
 }));
 vi.mock('../../../common/utilities', () => ({
   httpRequest: vi.fn(),
+  httpStream: vi.fn(),
   buildInterServiceAuthHeader: () => 'Service test-token',
   recordGet: <T>(record: Record<string, T> | undefined | null, key: string): T | undefined =>
     !record ? undefined : (Object.entries(record).find(([k]) => k === key)?.[1] as T | undefined),
 }));
 vi.mock('../../../app/config/app.config', () => ({ AppConfig: { get: appConfigGet } }));
 
-const { httpRequest } = (await vi.importMock('../../../common/utilities')) as { httpRequest: Mock };
+const { httpRequest, httpStream } = (await vi.importMock('../../../common/utilities')) as {
+  httpRequest: Mock;
+  httpStream: Mock;
+};
 
 const context = {
   userId: 'user-1',
@@ -81,6 +91,8 @@ describe('ChatExecutionManager picked effort', () => {
     vi.clearAllMocks();
     httpRequest.mockReset();
     effortSwitch.on = true;
+    effortSwitch.lowestByDefault = true;
+    SamplingParameterSupportManager.forgetAll();
     effortValues.mockResolvedValue(['low', 'medium', 'high']);
     appConfigGet.mockReturnValue({
       OLLAMA_SERVICE_URL: 'http://ollama:4008',
@@ -89,6 +101,7 @@ describe('ChatExecutionManager picked effort', () => {
       CHAT_NATIVE_TOOL_CALLING_ENABLED: false,
       CHAT_TOOL_CATALOG_MAX_BYTES: 262_144,
     });
+    const stream = new Proxy({}, { get: () => vi.fn() }) as unknown as ChatStreamService;
     manager = new ChatExecutionManager(
       {
         buildPromptString: vi.fn().mockReturnValue('user prompt'),
@@ -98,11 +111,18 @@ describe('ChatExecutionManager picked effort', () => {
         checkResponseQuality: vi.fn().mockReturnValue({ score: 0.9, reasons: [] }),
       } as unknown as QualityCheckManager,
       { setExecutionManager: vi.fn() } as unknown as JudgeRefereeManager,
-      {} as unknown as ChatStreamService,
+      stream,
       {} as unknown as SearchFirstManager,
       createFakePaygAccessControl() as unknown as AccessControlService,
       {} as unknown as GeminiFilesApiManager,
       {} as unknown as LocalModelSelectionService,
+      new ProviderStreamExecutor(stream),
+      {
+        register: () => new AbortController(),
+        getController: vi.fn(),
+        release: vi.fn(),
+        carryStop: vi.fn(),
+      } as unknown as StreamCancellationService,
     );
   });
 
@@ -132,11 +152,94 @@ describe('ChatExecutionManager picked effort', () => {
     for (const call of calls) httpRequest.mockResolvedValueOnce(call);
   }
 
-  it('sends nothing about effort when nothing was picked', async () => {
+  it.each([
+    [['low', 'medium', 'high'], 'low'],
+    [['none', 'low', 'medium'], 'none'],
+    [['minimal', 'low'], 'minimal'],
+    [['medium', 'high'], 'medium'],
+  ])('sends the lowest of %s when nothing was picked', async (values, sent) => {
+    effortValues.mockResolvedValue(values);
+    replies('OPENAI', ok);
+    const [body] = await send(undefined);
+    expect(body?.['reasoning_effort']).toBe(sent);
+  });
+
+  it('sends nothing to a model that lists no level', async () => {
+    effortValues.mockResolvedValue([]);
+    replies('OPENAI', ok);
+    const [body] = await send(undefined);
+    expect(body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('sends nothing when nothing was picked and the default is switched off', async () => {
+    effortSwitch.lowestByDefault = false;
     replies('OPENAI', ok);
     const [body] = await send(undefined);
     expect(body).not.toHaveProperty('reasoning_effort');
     expect(effortValues).not.toHaveBeenCalled();
+  });
+
+  it('sends the default on a streamed answer too, as normal chat and Compare lanes do', async () => {
+    replies('OPENAI');
+    const chunk = { choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] };
+    httpStream.mockResolvedValue({
+      ok: true,
+      status: 200,
+      errorBody: '',
+      chunks: (async function* generate() {
+        yield `data: ${JSON.stringify(chunk)}\n\n`;
+        yield 'data: [DONE]\n\n';
+      })(),
+    });
+    await manager.streamModelForLane('OPENAI', 'model-1', context, Date.now(), undefined, {
+      threadId: 'th-1',
+      laneId: 'lane-1',
+      paygCall: { surface: PaygSurface.CHAT, workflow: 'chat' },
+    } as never);
+    expect(httpStream.mock.calls[0]?.[0].body).toHaveProperty('reasoning_effort', 'low');
+  });
+
+  it('looks nothing up for an Ollama lane, which does not think unless a level is sent', async () => {
+    replies('OLLAMA', { ok: true, status: 200, data: { message: { content: 'ok' }, done: true } });
+    const [body] = await send(undefined, 'OLLAMA');
+    expect(body?.['think']).toBe(false);
+    expect(effortValues).not.toHaveBeenCalled();
+  });
+
+  it('leaves no notice and no stored pick when the default was applied', async () => {
+    effortValues.mockResolvedValue(['low']);
+    replies('OPENAI', ok);
+    await runWithTurnEffort(undefined, async () => {
+      await manager.callProvider('OPENAI', 'model-1', context, Date.now(), false);
+      const answer = { role: 'ASSISTANT', provider: 'OPENAI', model: 'model-1' };
+      expect(withTurnEffortMetadata(answer as CreateMessageData)).toEqual(answer);
+      const question = { role: 'USER' };
+      expect(withTurnEffortMetadata(question as CreateMessageData)).toEqual(question);
+    });
+  });
+
+  it('recovers from a refused default outside any request, then uses the next level up', async () => {
+    effortValues.mockResolvedValue(['none', 'low']);
+    replies('OPENROUTER', {
+      ok: false,
+      status: 400,
+      data: { error: { message: 'Reasoning is mandatory for this model' } },
+    });
+    replies('OPENROUTER', ok);
+    replies('OPENROUTER', ok);
+    // No runWithTurnEffort: background work has no turn scope.
+    const call = (): Promise<unknown> =>
+      manager.callProvider('OPENROUTER', 'model-1', context, Date.now(), false);
+    await call();
+    await call();
+    const bodies = httpRequest.mock.calls
+      .map((entry) => entry[0].body as Record<string, unknown> | undefined)
+      .filter((body) => body !== undefined);
+    expect(bodies.map((body) => body?.['reasoning'])).toEqual([
+      { effort: 'none' },
+      undefined,
+      { effort: 'low' },
+    ]);
   });
 
   it.each([
@@ -167,14 +270,14 @@ describe('ChatExecutionManager picked effort', () => {
     expect(body).not.toHaveProperty('reasoning');
   });
 
-  it('leaves a judge at the default level', async () => {
+  it('gives a judge the lowest level whatever was picked', async () => {
     replies('OPENAI', ok);
     const [body] = await send(ClawEffortProfile.MAX, 'OPENAI', TokenLedgerContext.JUDGE);
-    expect(body).not.toHaveProperty('reasoning_effort');
+    expect(body?.['reasoning_effort']).toBe('low');
   });
 
   it.each(['vision-helper', 'cost-ensemble-classify'])(
-    'leaves the %s helper call at the default level',
+    'gives the %s helper call the lowest level',
     async (workflow) => {
       replies('OPENAI', ok);
       await runWithTurnEffort(ClawEffortProfile.HIGH, () =>
@@ -191,15 +294,15 @@ describe('ChatExecutionManager picked effort', () => {
           { surface: PaygSurface.CHAT, workflow },
         ),
       );
-      expect(httpRequest.mock.calls.at(-1)?.[0].body).not.toHaveProperty('reasoning_effort');
+      expect(httpRequest.mock.calls.at(-1)?.[0].body).toHaveProperty('reasoning_effort', 'low');
     },
   );
 
-  it('ignores a pick while the switch is off', async () => {
+  it('ignores a pick while the choice is off and sends the default', async () => {
     effortSwitch.on = false;
     replies('OPENAI', ok);
     const [body] = await send(ClawEffortProfile.HIGH);
-    expect(body).not.toHaveProperty('reasoning_effort');
+    expect(body?.['reasoning_effort']).toBe('low');
   });
 
   it('resends once without a refused level and notes it for the answer', async () => {
@@ -226,6 +329,7 @@ describe('ChatExecutionManager picked effort', () => {
   });
 
   it('does not resend a refusal about reasoning when no level was sent', async () => {
+    effortValues.mockResolvedValue([]);
     replies('DEEPSEEK', {
       ok: false,
       status: 400,

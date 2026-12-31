@@ -120,6 +120,10 @@ beforeAll(async () => {
       send({ provider: 'OLLAMA', baseUrl: `http://${CLOUD_HOST}/api`, apiKey: 'k' });
       return;
     }
+    if (path.includes('/internal/connectors/models-snapshot')) {
+      send({ models: [] });
+      return;
+    }
     const call: ModelCall = { path, closedByCaller: false, answered: false };
     calls.push(call);
     if (path.endsWith('/chat/completions') && received.includes('"stream":true')) {

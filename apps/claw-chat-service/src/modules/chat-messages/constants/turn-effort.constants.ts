@@ -9,12 +9,14 @@ import {
   PAYG_WORKFLOW_VISION_PROMPT,
 } from './payg.constants';
 
-/** The page or the coding agent names the level the user picked on this header; absent means none was picked. */
+/**
+ * The page or the coding agent names the level the user picked on this header; absent means none was picked, and
+ * `chat.lowestEffortByDefault` then decides.
+ */
 export const CLAW_EFFORT_HEADER = 'x-claw-effort';
 
 /**
- * The levels a person can pick, lowest first. MINIMAL is "Instant" (thinking off). Nothing about effort is ever sent
- * to a model unless one of these was picked.
+ * The levels a person can pick, lowest first. MINIMAL is "Instant" (thinking off), and what a call without a pick gets.
  */
 // invariant(protocol): the effort contract shared with the web app and the coding agent.
 export const PICKABLE_EFFORTS: readonly ClawEffortProfile[] = [
@@ -36,6 +38,13 @@ export const EFFORT_OFF_VALUE = 'none';
 
 /** The lanes whose `think` is already off unless a level is sent, so Instant needs no value there. */
 export const OLLAMA_EFFORT_PROVIDERS: readonly string[] = ['OLLAMA', OLLAMA_PROVIDER];
+
+/** What a call nobody picked a level for asks for: shown as "Instant (default)" in the web app and the agent. */
+// invariant(protocol): must match the level those clients tick before a pick.
+export const DEFAULT_TURN_EFFORT = ClawEffortProfile.MINIMAL;
+
+/** Prefix under which a refused default level is remembered for a model. */
+export const EFFORT_PARAMETER_PREFIX = 'effort:';
 
 /** Helper calls that read, describe or sort input; they never take the picked level. */
 export const FIXED_LOW_EFFORT_WORKFLOWS: readonly string[] = [

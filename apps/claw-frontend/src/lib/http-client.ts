@@ -34,7 +34,7 @@ function createHttpClient(): AxiosInstance {
     if (appLocale !== null) {
       config.headers['Accept-Language'] = appLocale;
     }
-    // The picked effort, on chat requests only and only above Instant.
+    // The picked effort, on chat requests only and only once picked: without it the server uses the lowest.
     Object.assign(
       config.headers,
       effortHeaderFor(config.url ?? '', useComposerEffortStore.getState().effort),

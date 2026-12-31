@@ -21,10 +21,15 @@ import { PROVIDER_CREDIT_MIN_OUTPUT_TOKENS } from '../constants/provider-credit.
 import { retryPaygCall, withOutputCeiling } from '../utilities/payg-metering.utility';
 import { ProviderCreditHeadroomClient } from '../clients/provider-credit-headroom.client';
 import type { PaygCallOptions } from '../types/payg.types';
+import type { EffortTarget } from '../types/turn-effort.types';
 import { estimatePromptTokens } from '../utilities/prompt-estimate.utility';
 import type { RequestedOutputCapResolver } from '../types/chat-execution-collaborators.types';
 import { retryPlanFor, withoutRefused } from '../utilities/provider-retry.utility';
-import { wasEffortSent } from '../utilities/turn-effort.utility';
+import {
+  effortParameterName,
+  sentEffortOf,
+  withinTurnEffort,
+} from '../utilities/turn-effort.utility';
 
 /**
  * What keeps a provider call from being refused: the output cap clamps sent before it,
@@ -79,6 +84,34 @@ export class ProviderRecoveryManager {
     ) => Promise<LlmResponse>,
     deadline?: AbortSignal,
   ): Promise<LlmResponse> {
+    // Background work has no turn; without one, a refused effort level could not be told from another refusal.
+    return withinTurnEffort(() =>
+      this.recoverOnce(provider, model, executionOptions, paygCall, attempt, deadline),
+    );
+  }
+
+  /** The levels left for a default call once those this model refused lately are taken out. A pick is never filtered. */
+  withoutRefusedEfforts(target: EffortTarget, listed: readonly string[]): readonly string[] {
+    return listed.filter(
+      (value) =>
+        !this.samplingSupport.rejects(
+          `${target.provider}/${target.model}`,
+          effortParameterName(value),
+        ),
+    );
+  }
+
+  private async recoverOnce(
+    provider: string,
+    model: string,
+    executionOptions: ExecutionOptions | undefined,
+    paygCall: PaygCallOptions | undefined,
+    attempt: (
+      options: ExecutionOptions | undefined,
+      call: PaygCallOptions | undefined,
+    ) => Promise<LlmResponse>,
+    deadline: AbortSignal | undefined,
+  ): Promise<LlmResponse> {
     if (!(await this.providerBreaker.allowsCall(provider))) {
       this.logger.warn(
         `withProviderRecovery: ${provider} skipped — its account is out of credit (breaker open)`,
@@ -96,9 +129,13 @@ export class ProviderRecoveryManager {
       if (error instanceof ProviderModelUnavailableException) {
         await this.modelUnavailable?.record(provider, model);
       }
-      const plan = retryPlanFor(error, executionOptions, wasEffortSent(provider, model));
+      const sentEffort = sentEffortOf(provider, model);
+      const plan = retryPlanFor(error, executionOptions, sentEffort !== undefined);
       if (plan === undefined) {
         throw error;
+      }
+      if (plan.dropEffort === true && sentEffort?.byDefault === true) {
+        this.samplingSupport.record(`${provider}/${model}`, effortParameterName(sentEffort.value));
       }
       await this.prepareProviderRetry(provider, model, plan);
       const ceilinged =

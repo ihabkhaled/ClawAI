@@ -126,6 +126,7 @@ describe('chat settings registry', () => {
     ['vendorToolsEnabled', true],
     ['vendorToolsFreePlanEnabled', false],
     ['effortEnabled', false],
+    ['lowestEffortByDefault', true],
     ['grokThinkingHoldTokens', 8_192],
     ['richAnswersChartsEnabled', false],
     ['vendorWebSearchEnabled', true],
@@ -231,7 +232,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(110);
+    expect(chatSettingsRegistry.definitions).toHaveLength(111);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -427,6 +428,7 @@ describe('chat settings registry', () => {
       'chat.linkFileFollowUpMaxChars',
       'chat.linkFilePlannerMinOutputTokens',
       'chat.linkFileTimeoutMs',
+      'chat.lowestEffortByDefault',
       'chat.maxPromptTemplatesPerUser',
       'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',

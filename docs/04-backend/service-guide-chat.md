@@ -3184,7 +3184,13 @@ model names on lane cards and the judge ranking wrap instead of being cut. Store
 Off until an admin turns on the registry setting `chat.effortEnabled` (default off, no restart). Off: the web app hides
 the choice and a level any client sends is ignored.
 
-Nothing about effort is sent to a provider until the user picks. Six levels can be picked: Instant (`MINIMAL`), `LOW`,
+**When nobody picked** (2026-12-31, [ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)):
+every call is resolved as Instant, on every surface and in the coding agent, also while `chat.effortEnabled` is off.
+Clients send no header for it. It is not stored on the message and leaves no notice. If the model refuses the word, the
+answer is retried without it and default calls to that model use the next level up for a day. The registry setting
+`chat.lowestEffortByDefault` (default on, live) turns this off; the provider's own default then applies.
+
+Six levels can be picked: Instant (`MINIMAL`), `LOW`,
 `MEDIUM`, `HIGH`, Extra high (`XHIGH`) and `MAX`.
 
 | Step    | Where                                                            | What happens                                                                                                    |
@@ -3200,11 +3206,11 @@ Nothing about effort is sent to a provider until the user picks. Six levels can 
 **Instant** asks for thinking off where the catalog lists `none` or `minimal`. Elsewhere it takes the lowest listed
 level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice.
 
-**Always at the provider default:** the judge, the verify lab's grader, the long-input reader, the vision prompt
+**Always at the default, whatever was picked:** the judge, the verify lab's grader, the long-input reader, the vision prompt
 helper, the vision helper that describes a picture and the cost-ensemble classifier. A pick is for the answer, not
 for the platform's own helpers.
 
-Paths that cannot carry a level, so the user is told: the Gemini native body (files, video, audio, server tools) and
+Paths that cannot carry a level, so the user is told after a pick, and the provider's default applies: the Gemini native body (files, video, audio, server tools) and
 Anthropic outside the native Messages transport (which needs prompt caching on).
 
 A higher level costs more tokens and can use more of the answer budget on thinking. The user pays for

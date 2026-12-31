@@ -2856,6 +2856,16 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
 - `recordUnbilledThinking` is only for a reply with no answer: ClawAI's cost, never a hold, counter or charge.
 - Test doubles of `AccessControlService` need `recordUnbilledThinking` (`createFakePaygAccessControl` has it).
 
+## No pick means the lowest effort (ADR-358, 2026-12-31)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#effort-reaches-the-model-2026-12-30-adr-340).
+
+- `withTurnEffortOptions` sends the lowest listed level when nobody picked one. Never branch on a provider or model
+  name for it: fix `effort_values` in connector-service instead.
+- The default is never stored, noted or shown as a pick (`byDefault`).
+- A spec with a fake provider must answer or mock the catalog read (`/internal/connectors/models-snapshot`): every model
+  call now does one, cached for a minute.
+
 ## Platform links in chat (ADR-271, 2026-12-04)
 
 [Guide](../../docs/04-backend/service-guide-chat.md#platform-links-in-chat-2026-12-04-adr-271).

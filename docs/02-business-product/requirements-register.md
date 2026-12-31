@@ -800,8 +800,8 @@ Spend and price figures are left out of this register on purpose.
 - **Statement:** A run costs and thinks as little as possible unless the user raises it: the lowest effort level is the default. Higher levels (Medium, High, Ultra, Max) reach the model only when chosen, on every chat surface of the web app ([rule 59](../../rules/59-chat-surfaces-are-one-pipeline.md)) and in the coding agent.
 - **Status:** current · **Priority:** high
 - **Source:** owner decision, 2026-12-30.
-- **Current state:** not built at that commit: effort set only the run budget ([backlog](../14-risk-debt/coding-agent-harness-backlog-2026-12-30.md)).
-- **History:** 2026-12-30 recorded.
+- **Current state:** built: a pick reaches the model ([ADR-340](../13-adr/adr-340-effort-reaches-the-model.md)) and the server sends the lowest level when nobody picked ([ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)). Not proven on a running stack.
+- **History:** 2026-12-30 recorded. 2026-12-31 the default really sent.
 
 ### REQ-AGENT-012
 

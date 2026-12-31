@@ -10,6 +10,27 @@ import {
   toNormalizedPresetModel,
 } from '../preset-model-list.utility';
 
+describe('listed reasoning efforts (ADR-358)', () => {
+  it.each([
+    ['optional', { supported_efforts: ['high', 'low'] }, ['none', 'high', 'low']],
+    ['every level', { supported_efforts: null }, ['none', 'low', 'medium', 'high']],
+    ['already naming none', { supported_efforts: ['low', 'none'] }, ['none', 'low']],
+    ['mandatory', { supported_efforts: ['high', 'low'], mandatory: true }, ['high', 'low']],
+  ])('reads a model whose reasoning is %s', (_name, reasoning, expected) => {
+    const [parsed] = parsePresetModelList(ConnectorModelsResponseFormat.OPENAI_LIST, {
+      data: [{ id: 'vendor/model', reasoning }],
+    });
+    expect(parsed?.effortValues).toEqual(expected);
+  });
+
+  it('gives no level to a model that lists no reasoning', () => {
+    const [parsed] = parsePresetModelList(ConnectorModelsResponseFormat.OPENAI_LIST, {
+      data: [{ id: 'vendor/model' }],
+    });
+    expect(parsed?.effortValues).toBeUndefined();
+  });
+});
+
 describe('catalog output ceiling (ADR-125)', () => {
   it('reads OpenRouter top_provider.max_completion_tokens', () => {
     const [parsed] = parsePresetModelList(ConnectorModelsResponseFormat.OPENAI_LIST, {

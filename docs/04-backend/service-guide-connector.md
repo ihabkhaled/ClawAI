@@ -119,6 +119,11 @@ inference running on their own hardware. The toggle is the lever.
 `thinking.values`, OpenRouter `reasoning.supported_efforts`), else from the exact-id table in
 `constants/model-effort.constants.ts` (OpenAI, Gemini, Grok, DeepSeek; taken from public documentation, not live-proven).
 
+`none` and `minimal` belong in the list: chat sends the lowest value when nobody picked a level
+([ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)), and a model that does not think unless
+asked (GPT-5.1, 5.2, 5.4, Gemini 2.5 Flash-Lite) would otherwise be switched on. OpenRouter never lists `none`, so the
+parser adds it unless `reasoning.mandatory` is true. Migration `20261231120000_effort_values_thinking_off` fills stored rows.
+
 Gemini lists its models as `models/<id>` and the table holds the plain id, so until 2026-12-30 no Gemini model ever got a
 level and the user was told it was not applied. The prefix is now ignored for the lookup; a sync fills the column. Live
 on a local stack, same question to `models/gemini-3.5-flash-lite`: Low 1,941 and High 3,503 thinking tokens. The user

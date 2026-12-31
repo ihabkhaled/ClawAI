@@ -7,6 +7,7 @@ import type { Prisma } from '../../../generated/prisma';
 import {
   EFFORT_NATIVE_VALUE_BY_PROFILE,
   EFFORT_OFF_VALUE,
+  EFFORT_PARAMETER_PREFIX,
   EFFORT_REJECTION_PATTERN,
   EFFORT_REJECTION_STATUSES,
   FIXED_LOW_EFFORT_WORKFLOWS,
@@ -15,7 +16,7 @@ import {
 } from '../constants/turn-effort.constants';
 import type { CreateMessageData } from '../types/chat-messages.types';
 import type { ExecutionOptions } from '../types/execution-options.types';
-import type { EffortTarget, TurnEffortScope } from '../types/turn-effort.types';
+import type { EffortTarget, SentEffort, TurnEffortScope } from '../types/turn-effort.types';
 
 /**
  * The effort the user picked for this turn. A request gets it from `EffortInterceptor`; routed work, which carries no
@@ -42,16 +43,21 @@ export function storedEffortOf(metadata: unknown): ClawEffortProfile | undefined
 /** Runs `work`, and everything it starts, at the picked effort. */
 export function runWithTurnEffort<T>(value: unknown, work: () => T): T {
   return effortStorage.run(
-    { effort: pickedEffortOf(value), noticed: new Map(), sent: new Set() },
+    { effort: pickedEffortOf(value), noticed: new Map(), sent: new Map() },
     work,
   );
+}
+
+/** Runs `work` in the current turn, or in a turn of its own (nothing picked) when it was started by none. */
+export function withinTurnEffort<T>(work: () => T): T {
+  return effortStorage.getStore() === undefined ? runWithTurnEffort(undefined, work) : work();
 }
 
 export function currentTurnEffort(): ClawEffortProfile | undefined {
   return effortStorage.getStore()?.effort;
 }
 
-/** A judge, a grader or an input reader stays at the default level whatever the user picked. */
+/** A judge, a grader or an input reader gets the default level whatever the user picked. */
 export function isFixedLowEffortCall(
   ledgerContext: TokenLedgerContext | undefined,
   workflow: string | undefined,
@@ -62,9 +68,14 @@ export function isFixedLowEffortCall(
   );
 }
 
-/** True when a level was attached to a call of this model in this turn. */
-export function wasEffortSent(provider: string, model: string): boolean {
-  return effortStorage.getStore()?.sent.has(targetKey({ provider, model })) === true;
+/** What was attached to the last call of this model in this turn; undefined when nothing was. */
+export function sentEffortOf(provider: string, model: string): SentEffort | undefined {
+  return effortStorage.getStore()?.sent.get(targetKey({ provider, model }));
+}
+
+/** The name a refused default level is remembered under. */
+export function effortParameterName(value: string): string {
+  return `${EFFORT_PARAMETER_PREFIX}${value}`;
 }
 
 /** Remembers, for the answer, that the model did not get the picked level. Instant with nothing to send is not news. */
@@ -103,6 +114,14 @@ function appliedEffort(
   );
 }
 
+/** The word a level goes out as; Instant is `none` where the model does not list `minimal`. */
+function wireValueOf(applied: ClawEffortProfile, supported: readonly string[]): string {
+  const native = EFFORT_NATIVE_VALUE_BY_PROFILE.get(applied) ?? '';
+  return applied === ClawEffortProfile.MINIMAL && !supported.includes(native)
+    ? EFFORT_OFF_VALUE
+    : native;
+}
+
 /** The levels a model can be given from the picker: Instant always, the others only when the catalog lists them. */
 export function selectableEfforts(supported: readonly string[]): readonly ClawEffortProfile[] {
   return PICKABLE_EFFORTS.filter(
@@ -127,23 +146,27 @@ export function withoutEffortOptions(
 
 /**
  * The options of one model call: the level this model gets and the values it accepts, or neither. Anything other than
- * the picked level is noted for the answer.
+ * a picked level is noted for the answer; nobody asked for the default, so it is never noted.
  */
 export function withResolvedEffort(
   target: EffortTarget,
   requested: ClawEffortProfile,
   supported: readonly string[],
   options: ExecutionOptions | undefined,
+  byDefault: boolean,
 ): ExecutionOptions {
   const applied = appliedEffort(target.provider, requested, supported);
-  noteEffort(target, requested, applied);
+  if (!byDefault) noteEffort(target, requested, applied);
+  effortStorage.getStore()?.sent.delete(targetKey(target));
   const rest: ExecutionOptions = {
     fastPathEnabled: false,
     applyShortResponseConstraint: false,
     ...withoutEffortOptions(options),
   };
   if (applied === null) return rest;
-  effortStorage.getStore()?.sent.add(targetKey(target));
+  effortStorage
+    .getStore()
+    ?.sent.set(targetKey(target), { value: wireValueOf(applied, supported), byDefault });
   return { ...rest, effortProfile: applied, effortSupportedValues: supported };
 }
 

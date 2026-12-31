@@ -585,7 +585,7 @@ from it, which stayed for ever and came back on every reopen. A dialog never sho
 
 `ComposerPlusMenu` shows an effort item when `useEffortOptions` says the choice is on (`chat.effortEnabled`, off by
 default). Levels the picked model lacks are disabled. The pick is one per browser (`useComposerEffortStore`, null
-until chosen), and `http-client` sends it as `X-Claw-Effort` on `/chat-` requests only once picked. When the server
+until chosen), and `http-client` sends it as `X-Claw-Effort` on `/chat-` requests only once picked. Before a pick the menu ticks Instant, and the server applies it by itself (ADR-358). When the server
 steps a level down, `EffortNoticeLine` says so under the answer and on every lab result card.
 
 ## Big pastes and the pick-overridden notice (ADR-219, ADR-218, 2026-11-22)

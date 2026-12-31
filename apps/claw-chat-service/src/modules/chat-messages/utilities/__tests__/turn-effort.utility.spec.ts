@@ -6,8 +6,8 @@ import {
   isEffortRejection,
   isFixedLowEffortCall,
   runWithTurnEffort,
+  sentEffortOf,
   storedEffortOf,
-  wasEffortSent,
   withResolvedEffort,
   withTurnEffortMetadata,
 } from '../turn-effort.utility';
@@ -42,6 +42,7 @@ describe('turn effort', () => {
         ClawEffortProfile.HIGH,
         ['low', 'high'],
         undefined,
+        false,
       );
       expect(options.effortProfile).toBe('HIGH');
       expect(withTurnEffortMetadata(answer)).toBe(answer);
@@ -50,7 +51,13 @@ describe('turn effort', () => {
 
   it('notes the nearest lower level on the answer', () => {
     runWithTurnEffort('MAX', () => {
-      const options = withResolvedEffort(target, ClawEffortProfile.MAX, ['low', 'high'], undefined);
+      const options = withResolvedEffort(
+        target,
+        ClawEffortProfile.MAX,
+        ['low', 'high'],
+        undefined,
+        false,
+      );
       expect(options.effortProfile).toBe('HIGH');
       expect(options.effortSupportedValues).toEqual(['low', 'high']);
       expect(withTurnEffortMetadata(answer).metadata).toEqual({
@@ -61,11 +68,17 @@ describe('turn effort', () => {
 
   it('sends nothing to a model with no level and says so', () => {
     runWithTurnEffort('MEDIUM', () => {
-      const options = withResolvedEffort(target, ClawEffortProfile.MEDIUM, [], {
-        fastPathEnabled: false,
-        applyShortResponseConstraint: false,
-        effortProfile: ClawEffortProfile.MEDIUM,
-      });
+      const options = withResolvedEffort(
+        target,
+        ClawEffortProfile.MEDIUM,
+        [],
+        {
+          fastPathEnabled: false,
+          applyShortResponseConstraint: false,
+          effortProfile: ClawEffortProfile.MEDIUM,
+        },
+        false,
+      );
       expect(options.effortProfile).toBeUndefined();
       expect(withTurnEffortMetadata(answer).metadata).toEqual({
         effortNotice: { requested: 'MEDIUM', applied: null },
@@ -84,9 +97,10 @@ describe('turn effort', () => {
           ClawEffortProfile.MINIMAL,
           lane.values,
           undefined,
+          false,
         );
         expect(options.effortProfile).toBeUndefined();
-        expect(wasEffortSent(lane.provider, 'grok-4.5')).toBe(false);
+        expect(sentEffortOf(lane.provider, 'grok-4.5')).toBeUndefined();
         expect(withTurnEffortMetadata(answer)).toBe(answer);
       });
     }
@@ -99,9 +113,10 @@ describe('turn effort', () => {
         ClawEffortProfile.MINIMAL,
         ['medium', 'high'],
         undefined,
+        false,
       );
       expect(options.effortProfile).toBe('MEDIUM');
-      expect(wasEffortSent('GROK', 'grok-4.5')).toBe(true);
+      expect(sentEffortOf('GROK', 'grok-4.5')).toEqual({ value: 'medium', byDefault: false });
       expect(withTurnEffortMetadata(answer).metadata).toEqual({
         effortNotice: { requested: 'MINIMAL', applied: 'MEDIUM' },
       });

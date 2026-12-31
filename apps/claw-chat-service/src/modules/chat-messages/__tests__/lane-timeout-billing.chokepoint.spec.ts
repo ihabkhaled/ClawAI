@@ -17,6 +17,7 @@ import type { GeminiFilesApiManager } from '../managers/gemini-files-api.manager
 import type { JudgeRefereeManager } from '../managers/judge-referee.manager';
 import type { ProviderStreamExecutor } from '../managers/provider-stream-executor.manager';
 import type { QualityCheckManager } from '../managers/quality-check.manager';
+import type * as ModelCapabilityModule from '../clients/model-capability.client';
 import type { SearchFirstManager } from '../managers/search-first.manager';
 import type { ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import type { AccessControlService } from '../services/access-control.service';
@@ -46,6 +47,12 @@ vi.mock('../clients/provider-credit-headroom.client', () => ({
     return { affordableOutputTokens: vi.fn().mockResolvedValue(undefined) };
   }),
 }));
+// The real client would dial the catalog and use up this spec's short lane timeout.
+vi.mock('../clients/model-capability.client', async (importOriginal) => {
+  const actual = await importOriginal<typeof ModelCapabilityModule>();
+  vi.spyOn(actual.ModelCapabilityClient.prototype, 'resolveEffortValues').mockResolvedValue([]);
+  return actual;
+});
 const gateway = vi.hoisted(() => ({
   startMedia: vi.fn(),
   awaitMedia: vi.fn(),

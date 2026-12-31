@@ -14,14 +14,26 @@ describe('syncEffortFields', () => {
 
   it('finds a Gemini model under the prefixed key its list uses', () => {
     expect(syncEffortFields(model('models/gemini-3.5-flash-lite'), 'GEMINI')).toEqual({
-      effortValues: ['low', 'medium', 'high'],
+      effortValues: ['minimal', 'low', 'medium', 'high'],
     });
     expect(syncEffortFields(model('models/gemini-3.5-flash-lite-tts'), 'GEMINI')).toEqual({});
   });
 
+  // A model that does not think unless asked must list `none`, or the lowest level would switch thinking on.
+  it.each([
+    ['OPENAI', 'gpt-5.1'],
+    ['OPENAI', 'gpt-5.2'],
+    ['OPENAI', 'gpt-5.4'],
+    ['OPENAI', 'gpt-5.4-mini'],
+    ['OPENAI', 'gpt-5.4-nano'],
+    ['GEMINI', 'gemini-2.5-flash-lite'],
+  ])('lists thinking off for %s %s', (provider, key) => {
+    expect(syncEffortFields(model(key), provider).effortValues).toContain('none');
+  });
+
   it('falls back to the documented table for an exact id only', () => {
     expect(syncEffortFields(model('grok-4.3'), 'GROK')).toEqual({
-      effortValues: ['low', 'medium'],
+      effortValues: ['none', 'low', 'medium'],
     });
     expect(syncEffortFields(model('grok-4.3-preview'), 'GROK')).toEqual({});
     expect(syncEffortFields(model('gpt-5.5'), 'OLLAMA')).toEqual({});

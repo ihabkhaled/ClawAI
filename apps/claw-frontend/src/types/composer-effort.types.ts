@@ -1,7 +1,7 @@
 import type { ComposerEffort } from '@/enums/composer-effort.enum';
 
 export type ComposerEffortStore = {
-  /** Null until the user picks: shown as Instant, and nothing is sent. */
+  /** Null until the user picks: shown as Instant, which the server applies by itself when nothing is sent. */
   effort: ComposerEffort | null;
   setEffort: (effort: ComposerEffort) => void;
 };

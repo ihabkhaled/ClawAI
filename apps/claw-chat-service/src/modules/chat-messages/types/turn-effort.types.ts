@@ -4,9 +4,12 @@ import type { ClawEffortProfile } from '@claw/shared-types';
 export type TurnEffortScope = {
   readonly effort: ClawEffortProfile | undefined;
   readonly noticed: Map<string, ClawEffortProfile | null>;
-  /** The models a level was actually attached to; only their refusals are worth a retry without it. */
-  readonly sent: Set<string>;
+  /** What was actually attached per model; only a refusal of such a call is worth a retry without it. */
+  readonly sent: Map<string, SentEffort>;
 };
+
+/** The word that went to the provider, and whether the user picked it or the platform's default did. */
+export type SentEffort = { readonly value: string; readonly byDefault: boolean };
 
 /** Stored on an answer whose model lacks the picked level. `applied` null = the model has no effort setting. */
 export type EffortNotice = {

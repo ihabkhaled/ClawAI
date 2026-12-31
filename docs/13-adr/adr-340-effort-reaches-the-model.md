@@ -1,6 +1,7 @@
 # ADR-340: Effort reaches the model: one header, a stored turn value and a per-model list
 
-**Status:** Accepted, 2026-12-30
+**Status:** Accepted, 2026-12-30. Amended by [ADR-358](adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md): the
+server now sends the lowest level when nobody picked one.
 
 ## Context
 

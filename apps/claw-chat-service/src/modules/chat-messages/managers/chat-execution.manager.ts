@@ -1,4 +1,5 @@
 import { ModelCapabilityClient } from '../clients/model-capability.client';
+import { DEFAULT_TURN_EFFORT, OLLAMA_EFFORT_PROVIDERS } from '../constants/turn-effort.constants';
 import {
   currentTurnEffort,
   isFixedLowEffortCall,
@@ -1369,9 +1370,11 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
-   * The effort the user picked, as far as this model and this request shape can carry it. Gemini's native body and
-   * Anthropic outside the Messages API have no effort field, so they count as a model with no level. Graders and
-   * input readers, and every call while `chat.effortEnabled` is off, are left as they were.
+   * The effort of one call, as far as this model and this request shape can carry it: the user's pick, else the
+   * lowest level the model takes (`chat.lowestEffortByDefault`), because a provider's own default may think at
+   * length and the user pays for it (ADR-358). Graders and input readers, and every call while `chat.effortEnabled`
+   * is off, ignore the pick. Gemini's native body and Anthropic outside the Messages API have no effort field, so
+   * they count as a model with no level.
    */
   private async withTurnEffortOptions(
     target: { provider: string; model: string },
@@ -1379,28 +1382,45 @@ export class ChatExecutionManager implements OnModuleInit {
     options: ExecutionOptions | undefined,
     isFixedLow: boolean,
   ): Promise<ExecutionOptions | undefined> {
-    const requested = pickedEffortOf(options?.effortProfile) ?? currentTurnEffort();
-    if (requested === undefined) {
-      return options;
-    }
-    if (
-      isFixedLow ||
-      !readChatSetting(this.settings, chatSettingsRegistry.settings.effortEnabled)
-    ) {
+    const settings = chatSettingsRegistry.settings;
+    const picked =
+      isFixedLow || !readChatSetting(this.settings, settings.effortEnabled)
+        ? undefined
+        : (pickedEffortOf(options?.effortProfile) ?? currentTurnEffort());
+    if (picked === undefined && !readChatSetting(this.settings, settings.lowestEffortByDefault)) {
       return withoutEffortOptions(options);
     }
     if (options?.effortOff === true) {
-      noteEffort(target, requested, null);
+      if (picked !== undefined) noteEffort(target, picked, null);
       return withoutEffortOptions(options);
     }
-    const reachable =
-      !usesGeminiNativeBody(target.provider, context, options) &&
-      (target.provider !== ANTHROPIC_PROVIDER ||
-        usesAnthropicNativeTransport(target.provider, options));
-    const supported = reachable
-      ? await this.modelCapability.resolveEffortValues(target.provider, target.model)
-      : [];
-    return withResolvedEffort(target, requested, supported, options);
+    // An Ollama lane does not think unless a level is sent, so its default needs no lookup.
+    const needsLevels = picked !== undefined || !OLLAMA_EFFORT_PROVIDERS.includes(target.provider);
+    const listed =
+      needsLevels && this.carriesEffort(target.provider, context, options)
+        ? await this.modelCapability.resolveEffortValues(target.provider, target.model)
+        : [];
+    return picked === undefined
+      ? withResolvedEffort(
+          target,
+          DEFAULT_TURN_EFFORT,
+          this.recovery.withoutRefusedEfforts(target, listed),
+          options,
+          true,
+        )
+      : withResolvedEffort(target, picked, listed, options, false);
+  }
+
+  /** Whether the request shape of this call has an effort field at all. */
+  private carriesEffort(
+    provider: string,
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+  ): boolean {
+    return (
+      !usesGeminiNativeBody(provider, context, options) &&
+      (provider !== ANTHROPIC_PROVIDER || usesAnthropicNativeTransport(provider, options))
+    );
   }
 
   /** The paid part of one buffered pass: hold, provider call, usage record and settlement. */
