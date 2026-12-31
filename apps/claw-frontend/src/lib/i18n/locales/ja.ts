@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsJa } from './speech-costs/ja';
@@ -1359,6 +1360,7 @@ export const ja: TranslationDictionary = {
     imageGeneration: '画像の生成',
     generatedImage: '生成されたイメージ',
     downloadImage: '画像をダウンロード',
+    externalImageNotShown: '外部の画像は読み込まれていません',
     fileGeneration: 'ファイルの生成',
     generatingFile: 'ファイルを生成しています...',
     fileGenerationFailed: 'ファイルの生成に失敗しました',
@@ -5833,13 +5835,13 @@ export const ja: TranslationDictionary = {
       genericDescription: 'ClawAI から一般に共有された会話。',
       published: '公開済み {date}',
       updated: '{date} を更新しました',
-      messageCount: '{count} メッセージ',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.ja,
       snapshotDisclaimer:
         'これは、チャットの所有者によって公開された読み取り専用のコピーです。生の会話ではありません。',
       roleUser: 'ユーザー',
       roleAssistant: 'アシスタント',
       truncated: 'このメッセージは異常に長いため、短縮されました。',
-      advertisement: '',
+      advertisement: '広告',
       sharedImage: 'この会話で共有された画像',
       backToHome: 'ClawAI に移動',
       report: 'このページについて報告する',

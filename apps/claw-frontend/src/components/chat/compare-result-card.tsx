@@ -20,7 +20,7 @@ import { useCompareResultCard } from '@/hooks/chat/use-compare-result-card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import { cn } from '@/lib/utils';
 import type { CompareResultCardProps } from '@/types';
-import { formatLatency, getLaneRanking } from '@/utilities';
+import { formatCount, formatLatency, getLaneRanking } from '@/utilities';
 import { laneAnswerMetadata } from '@/utilities/answer-body.utility';
 import { readLaneAnswerSegments } from '@/utilities/answer-segments.utility';
 import {
@@ -111,7 +111,7 @@ export function CompareResultCard({
           {isTimeout ? <span className="text-warning">{t('compare.timeout')}</span> : null}
           {totalTokens > 0 ? (
             <span>
-              {t('compare.tokens')}: {totalTokens.toLocaleString()}
+              {t('compare.tokens')}: {formatCount(totalTokens, locale)}
             </span>
           ) : null}
           <CompareJudgeBadges

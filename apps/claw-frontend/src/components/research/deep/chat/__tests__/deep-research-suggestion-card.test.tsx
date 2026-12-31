@@ -19,6 +19,9 @@ vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: research,
 }));
 vi.mock('@/lib/i18n', async () => (await import('./deep-chat-i18n.mock')).deepChatI18nModule());
+vi.mock('@/components/chat/chat-limit-notice-card', () => ({
+  ChatLimitNoticeCard: () => <p data-testid="limit-notice" />,
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -99,6 +102,19 @@ describe('the AUTO suggestion card', () => {
     await waitFor(() => expect(screen.queryByTestId('deep-disclosure')).toBeNull());
     expect(button.disabled).toBe(false);
     expect(chat.createMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows the plan limit on the card when the server refuses the send', async () => {
+    chat.createMessage.mockRejectedValue(
+      Object.assign(new Error('Feature not available on your plan'), {
+        code: 'PLAN_FEATURE_DISABLED',
+        status: 403,
+      }),
+    );
+    show(eligibility({}));
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    expect(await screen.findByTestId('limit-notice')).toBeTruthy();
   });
 
   it('says how many jobs are left and that it uses one, and starts nothing by itself', async () => {

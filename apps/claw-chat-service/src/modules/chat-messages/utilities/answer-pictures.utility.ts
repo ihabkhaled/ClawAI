@@ -76,7 +76,8 @@ export function isStockPictureHost(url: string): boolean {
   if (!URL.canParse(url)) {
     return false;
   }
-  const { hostname } = new URL(url);
+  // `shutterstock.com.` is the same site.
+  const hostname = new URL(url).hostname.replace(/\.$/u, '');
   // One agency has a domain per country (gettyimages.de), so its name is matched as a label too.
   return (
     /(?:^|\.)gettyimages\./u.test(hostname) ||

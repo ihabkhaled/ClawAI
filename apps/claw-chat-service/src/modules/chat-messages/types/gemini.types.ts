@@ -41,6 +41,9 @@ export type GeminiRequestBody = {
   };
 };
 
+/** Native generateContent thinking control: Gemini 2.5 takes a token budget, later models a level word. */
+export type GeminiThinkingConfig = { thinkingLevel: string } | { thinkingBudget: number };
+
 export type GeminiServerToolSelection = {
   googleSearch: boolean;
   urlContext: boolean;

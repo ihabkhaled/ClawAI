@@ -106,6 +106,7 @@ describe('ChatExecutionManager picked effort', () => {
       {
         buildPromptString: vi.fn().mockReturnValue('user prompt'),
         buildChatMessages: vi.fn().mockReturnValue([{ role: 'user', content: 'hi' }]),
+        buildGeminiChatMessages: vi.fn().mockReturnValue([{ role: 'user', content: 'hi' }]),
       } as unknown as ContextAssemblyManager,
       {
         checkResponseQuality: vi.fn().mockReturnValue({ score: 0.9, reasons: [] }),
@@ -305,7 +306,7 @@ describe('ChatExecutionManager picked effort', () => {
     expect(body?.['reasoning_effort']).toBe('low');
   });
 
-  it('resends once without a refused level and notes it for the answer', async () => {
+  it('resends with the next lower level and notes it for the answer', async () => {
     replies('DEEPSEEK', {
       ok: false,
       status: 400,
@@ -324,8 +325,131 @@ describe('ChatExecutionManager picked effort', () => {
     const bodies = httpRequest.mock.calls
       .map((call) => call[0].body as Record<string, unknown> | undefined)
       .filter((body) => body !== undefined);
-    expect(bodies.map((body) => body?.['reasoning_effort'])).toEqual(['high', undefined]);
-    expect(stored).toEqual({ effortNotice: { requested: 'HIGH', applied: null } });
+    expect(bodies.map((body) => body?.['reasoning_effort'])).toEqual(['high', 'medium']);
+    expect(stored).toEqual({ effortNotice: { requested: 'HIGH', applied: 'MEDIUM' } });
+  });
+
+  const refusal = (message: string, status = 400): unknown => ({
+    ok: false,
+    status,
+    data: { error: { message } },
+  });
+  const sentLevels = (): unknown[] =>
+    httpRequest.mock.calls
+      .map((call) => call[0].body as Record<string, unknown> | undefined)
+      .filter((body) => body !== undefined)
+      .map((body) => body?.['reasoning_effort']);
+
+  it('tries one lower level, then no field, and stops there', async () => {
+    replies('OPENAI', refusal('Unsupported reasoning_effort'));
+    replies('OPENAI', refusal('Unsupported reasoning_effort'));
+    replies('OPENAI', refusal('Unsupported reasoning_effort'));
+    await expect(send(ClawEffortProfile.HIGH)).rejects.toThrow();
+    expect(sentLevels()).toEqual(['high', 'medium', undefined]);
+  });
+
+  it('drops the field at once when no lower level is left', async () => {
+    replies('OPENAI', refusal('Unsupported reasoning_effort'));
+    replies('OPENAI', ok);
+    await send(ClawEffortProfile.LOW);
+    expect(sentLevels()).toEqual(['low', undefined]);
+  });
+
+  it.each([
+    [ClawEffortProfile.LOW, 'medium'],
+    [ClawEffortProfile.MINIMAL, 'medium'],
+    [ClawEffortProfile.HIGH, 'high'],
+  ])('never sends less than the model lowest when %s is picked', async (picked, sent) => {
+    effortValues.mockResolvedValue(['medium', 'high', 'xhigh']);
+    replies('OPENAI', ok);
+    const [body] = await send(picked);
+    expect(body?.['reasoning_effort']).toBe(sent);
+  });
+
+  it.each([
+    [
+      'a Gemini array body',
+      400,
+      [{ error: { code: 400, message: 'Thinking level is not supported for this model.' } }],
+    ],
+    [
+      'a FastAPI 422',
+      422,
+      { detail: [{ loc: ['body', 'reasoning_effort'], msg: 'not permitted' }] },
+    ],
+    ['an enum refusal', 400, { error: { message: 'unknown variant `high`, expected `low`' } }],
+  ])('retries %s that refuses the level', async (_name, status, data) => {
+    replies('OPENAI', { ok: false, status, data });
+    replies('OPENAI', ok);
+    await send(ClawEffortProfile.HIGH);
+    expect(sentLevels()).toEqual(['high', 'medium']);
+  });
+
+  it.each([
+    ['another field', { error: { message: 'messages must not be empty' } }],
+    ['another enum', [{ error: { message: 'unknown variant `auto`, expected `text`' } }]],
+    ['a 422 about another field', { detail: [{ loc: ['body', 'messages'], msg: 'too long' }] }],
+  ])('does not resend %s', async (_name, data) => {
+    replies('OPENAI', { ok: false, status: 400, data });
+    await expect(send(ClawEffortProfile.HIGH)).rejects.toThrow();
+    expect(sentLevels()).toEqual(['high']);
+  });
+
+  it.each(['office-edit-plan', 'platform-summary'])(
+    'gives the %s step the lowest level',
+    async (workflow) => {
+      replies('OPENAI', ok);
+      await runWithTurnEffort(ClawEffortProfile.MAX, () =>
+        manager.callProvider(
+          'OPENAI',
+          'model-1',
+          context,
+          Date.now(),
+          false,
+          undefined,
+          undefined,
+          undefined,
+          TokenLedgerContext.FILE_GENERATION,
+          { surface: PaygSurface.FILE_GENERATION, workflow },
+        ),
+      );
+      expect(httpRequest.mock.calls.at(-1)?.[0].body).toHaveProperty('reasoning_effort', 'low');
+    },
+  );
+
+  it.each([
+    ['gemini-3.5-flash-lite', ['minimal', 'low', 'high'], undefined, { thinkingLevel: 'minimal' }],
+    [
+      'gemini-3.5-flash-lite',
+      ['minimal', 'low', 'high'],
+      ClawEffortProfile.HIGH,
+      { thinkingLevel: 'high' },
+    ],
+    ['gemini-2.5-flash', ['none', 'low', 'high'], undefined, { thinkingBudget: 0 }],
+    ['gemini-2.5-pro', ['low', 'medium'], undefined, { thinkingBudget: 1024 }],
+    ['gemini-9-unknown', [], ClawEffortProfile.HIGH, undefined],
+  ])('sets thinking on the native body of %s (%s, %s)', async (model, values, picked, sent) => {
+    appConfigGet.mockReturnValue({
+      CONNECTOR_SERVICE_URL: 'http://connector:4011',
+      ENABLE_GEMINI_FILES_API: true,
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: false,
+    });
+    effortValues.mockResolvedValue(values);
+    replies('GEMINI', {
+      ok: true,
+      status: 200,
+      data: {
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 2, totalTokenCount: 7 },
+      },
+    });
+    await runWithTurnEffort(picked, () =>
+      manager.callProvider('GEMINI', model, context, Date.now(), false),
+    );
+    const body = httpRequest.mock.calls.at(-1)?.[0].body as {
+      generationConfig?: { thinkingConfig?: unknown };
+    };
+    expect(body.generationConfig?.thinkingConfig).toEqual(sent);
   });
 
   it('does not resend a refusal about reasoning when no level was sent', async () => {

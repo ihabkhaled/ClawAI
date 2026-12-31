@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsRu } from './speech-costs/ru';
@@ -1381,6 +1382,7 @@ export const ru: TranslationDictionary = {
     imageGeneration: 'Генерация изображений',
     generatedImage: 'Сгенерированное изображение',
     downloadImage: 'Скачать изображение',
+    externalImageNotShown: 'Внешнее изображение не загружено',
     fileGeneration: 'Генерация файла',
     generatingFile: 'Создание файла...',
     fileGenerationFailed: 'Не удалось сгенерировать файл',
@@ -5882,7 +5884,7 @@ export const ru: TranslationDictionary = {
       genericDescription: 'Разговор, опубликованный из ClawAI.',
       published: 'Опубликовано {date}',
       updated: 'Обновлено {date}',
-      messageCount: 'Сообщений: {count}',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.ru,
       snapshotDisclaimer:
         'Это копия только для чтения, опубликованная владельцем чата. Это не живой разговор.',
       roleUser: 'Пользователь',

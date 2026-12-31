@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { MarkdownRenderer } from '@/lib/markdown/markdown-renderer';
-import { prepareMarkdownMath } from '@/utilities/markdown-math.utility';
+import { prepareMarkdownMath, preparePublicMath } from '@/utilities/markdown-math.utility';
 
 async function drawn(content: string): Promise<HTMLElement> {
   const { container } = render(<MarkdownRenderer content={content} />);
@@ -32,6 +32,26 @@ describe('prepareMarkdownMath', () => {
     expect(prepareMarkdownMath('\\( x^2 \\) then\n\\[\ny = x\n\\]').markdown).toBe(
       '$x^2$ then\n$$\ny = x\n$$',
     );
+  });
+});
+
+describe('display maths on one line', () => {
+  it.each(['$$x^2$$', '\\[ x^2 \\]'])('puts the fences of %s on their own lines', (source) => {
+    expect(prepareMarkdownMath(source).markdown).toBe('$$\nx^2\n$$');
+  });
+
+  it('keeps the list indent', () => {
+    expect(prepareMarkdownMath('- a\n\n  $$x^2$$').markdown).toBe('- a\n\n  $$\n  x^2\n  $$');
+  });
+
+  it.each(['see $$x^2$$ here', '| $$x^2$$ |'])('leaves %s inline', (source) => {
+    expect(prepareMarkdownMath(source).markdown).toBe(source);
+  });
+
+  it('stops drawing on a public page past the cap', () => {
+    const many = '$a$ '.repeat(300);
+    expect(preparePublicMath(many)).toEqual({ markdown: many, hasMath: false });
+    expect(preparePublicMath('$a$').hasMath).toBe(true);
   });
 });
 

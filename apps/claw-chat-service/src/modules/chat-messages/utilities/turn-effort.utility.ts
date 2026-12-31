@@ -5,11 +5,15 @@ import { resolveEffort } from '@claw/shared-utilities';
 
 import type { Prisma } from '../../../generated/prisma';
 import {
+  DEFAULT_TURN_EFFORT,
+  EFFORT_FIELD_PATTERN,
   EFFORT_NATIVE_VALUE_BY_PROFILE,
   EFFORT_OFF_VALUE,
   EFFORT_PARAMETER_PREFIX,
+  EFFORT_REFUSED_VALUE_PREFIXES,
   EFFORT_REJECTION_PATTERN,
   EFFORT_REJECTION_STATUSES,
+  EFFORT_VALUE_QUOTES,
   FIXED_LOW_EFFORT_WORKFLOWS,
   OLLAMA_EFFORT_PROVIDERS,
   PICKABLE_EFFORTS,
@@ -90,8 +94,16 @@ export function noteEffort(
   effortStorage.getStore()?.noticed.set(targetKey(target), applied);
 }
 
+/** The lowest level a person can pick that the model lists. */
+function lowestListedEffort(supported: readonly string[]): ClawEffortProfile | undefined {
+  return PICKABLE_EFFORTS.find((level) =>
+    supported.includes(EFFORT_NATIVE_VALUE_BY_PROFILE.get(level) ?? ''),
+  );
+}
+
 /**
- * The level this model gets for the pick. Low and above: the level itself or the nearest lower one. Instant: thinking
+ * The level this model gets for the pick. Low and above: the level itself or the nearest lower one, and when the model
+ * has nothing that low, its lowest (sending nothing would leave a provider default that thinks more). Instant: thinking
  * off where the model declares it, else its lowest level (an Ollama lane is already off). Null = send nothing.
  */
 function appliedEffort(
@@ -101,17 +113,34 @@ function appliedEffort(
 ): ClawEffortProfile | null {
   if (requested !== ClawEffortProfile.MINIMAL) {
     const resolved = resolveEffort(requested, supported, 'effort');
-    return resolved.resolutionKind === EffortResolutionKind.NATIVE
-      ? resolved.resolvedProfile
-      : null;
+    if (resolved.resolutionKind === EffortResolutionKind.NATIVE) return resolved.resolvedProfile;
+    return (
+      lowestListedEffort(supported) ??
+      (supported.includes(EFFORT_OFF_VALUE) ? ClawEffortProfile.MINIMAL : null)
+    );
   }
   if (supported.includes(EFFORT_OFF_VALUE) || supported.includes('minimal')) return requested;
   if (OLLAMA_EFFORT_PROVIDERS.includes(provider)) return null;
-  return (
-    PICKABLE_EFFORTS.find((level) =>
-      supported.includes(EFFORT_NATIVE_VALUE_BY_PROFILE.get(level) ?? ''),
-    ) ?? null
+  return lowestListedEffort(supported) ?? null;
+}
+
+/** Where a wire value sits, lowest first; "off" is under every level, an unknown word under nothing. */
+function effortRank(value: string): number {
+  if (value === EFFORT_OFF_VALUE) return -1;
+  const rank = PICKABLE_EFFORTS.findIndex(
+    (level) => EFFORT_NATIVE_VALUE_BY_PROFILE.get(level) === value,
   );
+  return rank === -1 ? PICKABLE_EFFORTS.length : rank;
+}
+
+/** The listed values under a refused one: what a resend may still try. */
+export function effortValuesBelow(
+  supported: readonly string[],
+  refused: string | undefined,
+): readonly string[] {
+  return refused === undefined
+    ? supported
+    : supported.filter((value) => effortRank(value) < effortRank(refused));
 }
 
 /** The word a level goes out as; Instant is `none` where the model does not list `minimal`. */
@@ -170,14 +199,39 @@ export function withResolvedEffort(
   return { ...rest, effortProfile: applied, effortSupportedValues: supported };
 }
 
-/** True when the provider refused the request over the effort field, so it can be resent without it. */
-export function isEffortRejection(error: unknown): boolean {
+/** The word a call nobody picked a level for sends to a model with these values; undefined to send none. */
+export function defaultEffortWord(
+  provider: string,
+  supported: readonly string[],
+): string | undefined {
+  const applied = appliedEffort(provider, DEFAULT_TURN_EFFORT, supported);
+  return applied === null ? undefined : wireValueOf(applied, supported);
+}
+
+function namesRefusedValue(text: string, value: string): boolean {
+  const lower = text.toLowerCase();
+  return EFFORT_REFUSED_VALUE_PREFIXES.some((prefix) =>
+    EFFORT_VALUE_QUOTES.some((quote) => lower.includes(`${prefix}${quote}${value}${quote}`)),
+  );
+}
+
+/**
+ * True when the provider refused the request over the effort field, so it can be resent with less. The message is read
+ * first; the raw body only for the field's name or the refused word, because some shapes carry neither in a message.
+ */
+export function isEffortRejection(error: unknown, sentValue?: string): boolean {
   if (!(error instanceof Error)) return false;
-  const status = (error as Error & { upstreamStatus?: number }).upstreamStatus;
+  const { upstreamStatus, upstreamDetail = '' } = error as Error & {
+    upstreamStatus?: number;
+    upstreamDetail?: string;
+  };
   return (
-    status !== undefined &&
-    EFFORT_REJECTION_STATUSES.includes(status) &&
-    EFFORT_REJECTION_PATTERN.test(error.message)
+    upstreamStatus !== undefined &&
+    EFFORT_REJECTION_STATUSES.includes(upstreamStatus) &&
+    (EFFORT_REJECTION_PATTERN.test(error.message) ||
+      EFFORT_FIELD_PATTERN.test(upstreamDetail) ||
+      (sentValue !== undefined &&
+        namesRefusedValue(`${error.message} ${upstreamDetail}`, sentValue)))
   );
 }
 

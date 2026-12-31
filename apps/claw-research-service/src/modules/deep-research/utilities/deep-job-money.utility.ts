@@ -12,17 +12,21 @@ import type { DeepJobOptionTotals } from '../types/deep-job-money.types';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { optionWorkOf, unitTotalsOf } from './deep-option-work.utility';
 
-/** The job ended because no search provider was left: what it still planned is our failure. */
-const OUTAGE_REASONS: ReadonlySet<string> = new Set([
+/**
+ * The job ended because no search provider was left, or our time limit ran out: what it still planned was never
+ * delivered, so it counts. The owner's cancel and the job's own money and count limits are not here.
+ */
+const UNDELIVERED_REASONS: ReadonlySet<string> = new Set([
+  DeepJobStopReason.TIME_CAP,
   DeepJobStopReason.PROVIDERS_UNAVAILABLE,
   DeepJobStopReason.NO_SEARCH_PROVIDER,
 ]);
 
 type MoneyRow = Pick<ResearchJob, 'costMicroUsd' | 'maxQueries' | 'planState' | 'stopReason'>;
 
-/** Searches still planned when the providers died, never more than the job could have sent. */
-function lostToOutage(job: MoneyRow, sent: number): number {
-  if (job.stopReason === null || !OUTAGE_REASONS.has(job.stopReason)) {
+/** Searches still planned when the job was cut short, never more than it could have sent. */
+function neverSearched(job: MoneyRow, sent: number): number {
+  if (job.stopReason === null || !UNDELIVERED_REASONS.has(job.stopReason)) {
     return 0;
   }
   const { pending, inflight } = planStateOf(job.planState);
@@ -46,7 +50,7 @@ export function lineFactsOf(
       key: DeepResearchPriceLineKey.BASE,
       usedCostMicroUsd: baseCost,
       ran: baseCost > 0 || units.answered > 0,
-      countedUnits: sent + lostToOutage(job, sent),
+      countedUnits: sent + neverSearched(job, sent),
       doneUnits: units.answered,
     },
     ...optionFactsOf(job, options),
@@ -62,7 +66,7 @@ function optionFactsOf(
   options: readonly DeepJobOptionTotals[],
 ): DeepResearchLineFacts[] {
   const state = planStateOf(job.planState);
-  const outage = job.stopReason !== null && OUTAGE_REASONS.has(job.stopReason);
+  const cutShort = job.stopReason !== null && UNDELIVERED_REASONS.has(job.stopReason);
   const worked = Object.values(DeepResearchPriceLineKey).filter((key) =>
     new Map(Object.entries(state.optionWork ?? {})).has(key),
   );
@@ -71,7 +75,7 @@ function optionFactsOf(
     const calls = options.find((option) => option.key === key);
     const cost = calls?.costMicroUsd ?? 0;
     const units = worked.includes(key)
-      ? unitTotalsOf(optionWorkOf(state, key), outage)
+      ? unitTotalsOf(optionWorkOf(state, key), cutShort)
       : { counted: calls?.tried ?? 0, done: calls?.done ?? 0 };
     return {
       key,

@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsFa } from './speech-costs/fa';
@@ -1356,6 +1357,7 @@ export const fa: TranslationDictionary = {
     imageGeneration: 'تولید تصویر',
     generatedImage: 'تصویر تولید شده',
     downloadImage: 'دانلود تصویر',
+    externalImageNotShown: 'تصویر خارجی بارگیری نشد',
     fileGeneration: 'تولید فایل',
     generatingFile: 'در حال تولید فایل...',
     fileGenerationFailed: 'تولید فایل انجام نشد',
@@ -5824,7 +5826,7 @@ export const fa: TranslationDictionary = {
       genericDescription: 'مکالمه ای که به صورت عمومی از ClawAI به اشتراک گذاشته شده است.',
       published: '{date} منتشر شد',
       updated: '{date} به روز شد',
-      messageCount: 'پیام های {count}',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.fa,
       snapshotDisclaimer:
         'این یک کپی فقط خواندنی است که توسط صاحب گپ منتشر شده است.گفتگوی زنده نیست.',
       roleUser: 'کاربر',

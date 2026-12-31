@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsTh } from './speech-costs/th';
@@ -1279,6 +1280,7 @@ export const th: TranslationDictionary = {
     imageGeneration: 'การสร้างภาพ',
     generatedImage: 'รูปภาพที่สร้างขึ้น',
     downloadImage: 'ดาวน์โหลดรูปภาพ',
+    externalImageNotShown: 'ไม่ได้โหลดรูปภาพจากภายนอก',
     fileGeneration: 'การสร้างไฟล์',
     generatingFile: 'กำลังสร้างไฟล์...',
     fileGenerationFailed: 'การสร้างไฟล์ล้มเหลว',
@@ -5618,7 +5620,7 @@ export const th: TranslationDictionary = {
       genericDescription: 'บทสนทนาที่แชร์แบบสาธารณะจาก ClawAI',
       published: 'เผยแพร่แล้ว {date}',
       updated: 'อัปเดต {date}',
-      messageCount: 'ข้อความ {count}',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.th,
       snapshotDisclaimer: 'นี่เป็นสำเนาแบบอ่านอย่างเดียวที่เผยแพร่โดยเจ้าของแชทมันไม่ใช่การสนทนาสด',
       roleUser: 'ผู้ใช้',
       roleAssistant: 'ผู้ช่วย',

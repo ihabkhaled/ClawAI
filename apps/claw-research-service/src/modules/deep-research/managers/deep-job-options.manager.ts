@@ -200,7 +200,10 @@ export class DeepJobOptionsManager {
       const session = (await renewSliceLease(this.jobs, context))
         ? await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs)
         : null;
-      if (session === null || !(await renewSliceLease(this.jobs, context))) {
+      if (
+        session === null ||
+        !(await renewSliceLease(this.jobs, context, limits.planCallTimeoutMs))
+      ) {
         return [];
       }
       // Fixed per job, so a restarted worker repeats the call's id and not its payment.

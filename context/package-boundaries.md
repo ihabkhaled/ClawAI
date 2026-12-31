@@ -59,6 +59,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 
 2026-12-31: deep research enums in `shared-types` follow the lease and report length fix (one shared report ceiling).
 
+2026-12-31: the web picture types follow the stock agency block and the one-look picture check.
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

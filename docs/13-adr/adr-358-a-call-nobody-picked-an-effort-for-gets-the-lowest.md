@@ -20,7 +20,8 @@ on GPT-5.5 and later, `high` on Grok 4.5 and later and on DeepSeek. The user pay
 3. **The list decides, not code.** `connector_models.effort_values` now holds `none` and `minimal` where the provider
    documents them. This matters: GPT-5.1, 5.2 and 5.4 and Gemini 2.5 Flash-Lite do not think unless asked, so sending
    `low` would have raised their cost. OpenRouter gets `none` unless its listing says reasoning is `mandatory`.
-4. **A refusal never fails the answer.** It is resent once without the field. The refused word is then left out of
+4. **A refusal never fails the answer.** It is resent one level lower, then without the field (three attempts at most;
+   only the answered one is billed). The refused word is then left out of
    default calls to that model for a day (in memory, per replica), and the next level up is used. A pick is never filtered.
 5. **Judges, graders and input readers** get the default too, whatever the user picked.
 6. **Not a pick:** the default is not stored on the message and leaves no notice.
@@ -35,10 +36,12 @@ on GPT-5.5 and later, `high` on Grok 4.5 and later and on DeepSeek. The user pay
 
 ## Not covered
 
-- Two request shapes have no effort field, so the provider's default still applies: Gemini's native body (files, video,
-  audio, server tools) and Anthropic outside the native Messages transport (used when prompt caching is on).
+- Anthropic outside the native Messages transport (used when prompt caching is on) has no effort field, so the
+  provider's default still applies. Model data cannot fix it: it needs the native transport.
+- Gemini's native body now sends `thinkingConfig` (amended 2026-12-31); the 2.5 budgets were not probed live.
 - `gpt-5` stays at `low`: it also takes `minimal`, but its web search tool is refused there (not probed).
-- Internal calls between services (`internal/generate`, Highlight, Live) keep their own thinking table.
+- Highlight's caller-settled picks keep their own thinking table. Other `internal/generate` calls send the lowest level
+  unless the caller asks to think (amended 2026-12-31).
 
 ## Rollback
 

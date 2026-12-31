@@ -857,6 +857,8 @@ Full tables: [service guide](../../docs/04-backend/service-guide-chat.md#stop-re
 - **A stopped Ollama call returns a `cancelled` answer; it does not throw.** The prompt is billed only if the request
   left; a lane deadline still throws and releases as `TIMEOUT`. Anything that calls a model and then uses its text must
   check `finishReason === 'cancelled'` (revision, escalation and the file writer do).
+- **A Stop bills the words shown (2026-12-31).** A stopped replay bills shown text plus hidden thinking, a stopped
+  continuation keeps its words, and the whole judge review holds one turn Stop (`underTurnStop`).
 - **The start fingerprint is the client's input only.** Never hash a server-drawn id into it, and a replay must name
   the stored `messageId` (the Lua needs every key to exist). Test replay against the real store, not a mocked one.
 - **A spec with a local fake runtime stubs the `*_URL` variable and calls `resetInternalHostAllowlist()`**, or it
@@ -2865,6 +2867,9 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
 - `withTurnEffortOptions` sends the lowest listed level when nobody picked one. Never branch on a provider or model
   name for it: fix `effort_values` in connector-service instead.
 - The default is never stored, noted or shown as a pick (`byDefault`).
+- A refused level: one level lower (`ExecutionOptions.effortBelow`), then no field (`effortOff`). Never add a third
+  retry. `generateOnce` sends the lowest level too and retries bare once.
+- Gemini native bodies take it as `thinkingConfig` (`utilities/gemini-native-thinking.utility.ts`).
 - A spec with a fake provider must answer or mock the catalog read (`/internal/connectors/models-snapshot`): every model
   call now does one, cached for a minute.
 

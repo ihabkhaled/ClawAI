@@ -51,10 +51,16 @@ function PublicAnchor({
   );
 }
 
-function PublicImagePlaceholder({ alt }: React.JSX.IntrinsicElements['img']): React.JSX.Element {
+function PublicImagePlaceholder({
+  alt,
+}: React.JSX.IntrinsicElements['img']): React.JSX.Element | null {
+  // A picture with no description leaves nothing: an empty box explains nothing.
+  if (alt === undefined || alt.length === 0) {
+    return null;
+  }
   return (
     <span className="border-border text-muted-foreground my-1 inline-block rounded border border-dashed px-2 py-1 text-xs">
-      {alt !== undefined && alt.length > 0 ? alt : null}
+      {alt}
     </span>
   );
 }

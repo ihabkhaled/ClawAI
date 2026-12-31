@@ -81,7 +81,8 @@ export class WebPictureService implements OnModuleInit {
     } catch {
       return this.miss(WebPictureMiss.NOT_CLEAN);
     }
-    return this.copy(buffer, name, format);
+    const copied = await this.copy(buffer, name, format);
+    return copied.ok ? { ...copied, finalUrl: download.finalUrl } : copied;
   }
 
   async store(request: StoreWebPictureDto): Promise<{ fileId: string }> {

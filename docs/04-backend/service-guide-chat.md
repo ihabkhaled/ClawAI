@@ -1703,8 +1703,17 @@ Billing follows the web Stop rule, and each hold ends exactly once:
 | Before the request leaves               | no text, `cancelled`  | nothing: the hold is released as `CANCELLED` (ADR-291)                       |
 | An earlier round already saw the Stop   | no text, `cancelled`  | no hold, no request                                                          |
 | Request sent, answer not back           | no text, `cancelled`  | hold finalized once: prompt estimate, 0 output                               |
-| During the replay of a finished answer  | the text shown so far | the model's measured usage (as native Gemini)                                |
+| During the replay of a finished answer  | the text shown so far | the words shown plus hidden thinking, never above measured (2026-12-31)      |
 | A Compare lane's own deadline (no Stop) | lane error, unchanged | hold released as `TIMEOUT`; a streamed lane that showed text is billed on it |
+
+**Words shown (owner, 2026-12-31).**
+
+- A stopped replay (local Ollama, Ollama Cloud, native Gemini) bills the estimate of the text and thinking shown, plus
+  the thinking the provider counted and never gave as text (`stopped-replay.utility.ts`).
+- A stopped long-answer continuation keeps its words in the stored answer (`LongOutputManager.completeWith`).
+- The judge review runs under one turn Stop (`runJudgeRefereePipeline` -> `underTurnStop`): a Stop during the critic
+  calls no judge and no revision.
+- The web live text is cleared on `FALLBACK_ATTEMPT`, so the next model's words never follow the failed model's.
 
 A stopped turn never falls back to another model, is not quality re-routed or judged, drops any tool or search the
 unfinished reply asked for, writes no file, and keeps the first answer when a revision or escalation was stopped. An
@@ -2115,7 +2124,7 @@ Every chat surface reaches research-service through one client, `utilities/resea
 
 ## Model access carries cost marks (ADR-198 amendment, 2026-11-02)
 
-- `POST /chat-messages/model-access` entries: `{ provider, model, allowed, costClass?, coveredByAllowance? }` (`types/access-control.types.ts`). `costClass` is the band only (rule 37). `coveredByAllowance` is `allowed` minus models above the free plan's ADR-162 price limit: when the plan has one, chat-service asks routing's internal `POST /internal/router-models/costs/classes` with `freeModelPriceCap` and gets a yes/no per model (`aboveFreeCap`, never the rate; an outage marks nothing dear). The send path stays the gate.
+- `POST /chat-messages/model-access` entries: `{ provider, model, allowed, hidden?, costClass?, coveredByAllowance? }` (`types/access-control.types.ts`). `hidden` marks a model the plan's credit cannot pay for (ADR-350); the pickers leave it out. A send with a model and no provider is refused. `costClass` is the band only (rule 37). `coveredByAllowance` is `allowed` minus models above the free plan's ADR-162 price limit: when the plan has one, chat-service asks routing's internal `POST /internal/router-models/costs/classes` with `freeModelPriceCap` and gets a yes/no per model (`aboveFreeCap`, never the rate; an outage marks nothing dear). The send path stays the gate.
 - `listModelAccess` always fetches the bands (one cached batched call to routing's `POST /internal/router-models/costs/classes`). A failed lookup leaves the fields absent. Never put a rate in this response.
 - **Ollama connector band (2026-12-28).** The connector `OLLAMA` is hosted and its published prices are listed under `OLLAMA_CLOUD`; routing's `OLLAMA` rows are the free local runtime, so the picker showed `FREE` for a priced cloud model. The shown `costClass` now comes from the `OLLAMA_CLOUD` list (`utilities/model-cost-band.utility.ts`); a connector model that list does not name carries no band. `local-ollama` still shows `FREE`. Display only: `allowed`, `coveredByAllowance` and the send gate read the same class as before.
 
@@ -3218,7 +3227,7 @@ the choice and a level any client sends is ignored.
 **When nobody picked** (2026-12-31, [ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)):
 every call is resolved as Instant, on every surface and in the coding agent, also while `chat.effortEnabled` is off.
 Clients send no header for it. It is not stored on the message and leaves no notice. If the model refuses the word, the
-answer is retried without it and default calls to that model use the next level up for a day. The registry setting
+answer is retried (see the Retried row) and default calls to that model leave that word out for a day. The registry setting
 `chat.lowestEffortByDefault` (default on, live) turns this off; the provider's own default then applies.
 
 Six levels can be picked: Instant (`MINIMAL`), `LOW`,
@@ -3232,21 +3241,35 @@ Six levels can be picked: Instant (`MINIMAL`), `LOW`,
 | Scoped  | routed turns, Deep Research surfaces, Runtime V2 loop entry      | The stored value of the turn applies to every model call made for it.                                           |
 | Applied | `ChatExecutionManager.withTurnEffortOptions`                     | `resolveEffort` against the connector model's `effortValues`, stepping down, never up.                          |
 | Told    | `metadata.effortNotice` on the ASSISTANT message                 | `{ requested, applied }`, only when they differ; `applied: null` means the model or path has no effort setting. |
-| Retried | `ProviderRecoveryManager`                                        | A 400 or 422 naming reasoning, effort or thinking is retried once without the field, only when one was sent.    |
+| Retried | `ProviderRecoveryManager`                                        | A refused level: one retry one level lower, then one without the field. Three attempts at most, one billed.     |
+
+**What counts as a refusal** (`isEffortRejection`): a 400 or 422 whose readable message names reasoning, effort or
+thinking; or whose redacted body names the request field (`reasoning_effort`, `output_config`, `thinkingLevel` and the
+like) or the refused word itself (``unknown variant `high` ``), which covers error arrays and `detail` lists. Other 400s
+are not retried. A level below the model's lowest is never made up: with nothing lower, the field is dropped.
 
 **In the web picker** the chat composer and the nine lab pages grey the levels the picked model lacks. Compare runs
 several models at once, so it offers every level and each answer card says when its model ran another one. The
 Escalation lab leaves out a step that repeats the primary model or an earlier step, which the server would refuse.
 
 **Instant** asks for thinking off where the catalog lists `none` or `minimal`. Elsewhere it takes the lowest listed
-level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice.
+level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice. A picked `LOW` or
+higher on a model whose lowest level is above it (for example only `medium` and up) is sent that lowest level.
 
 **Always at the default, whatever was picked:** the judge, the verify lab's grader, the long-input reader, the vision prompt
-helper, the vision helper that describes a picture and the cost-ensemble classifier. A pick is for the answer, not
-for the platform's own helpers.
+helper, the vision helper that describes a picture, the cost-ensemble classifier, the office edit plan and the platform
+summary of a file turn. A pick is for the answer, not for the platform's own helpers.
 
-Paths that cannot carry a level, so the user is told after a pick, and the provider's default applies: the Gemini native body (files, video, audio, server tools) and
-Anthropic outside the native Messages transport (which needs prompt caching on).
+**Calls for another service** (`internal/generate`, `generate-stream`): unless the caller asks to think, the model's
+lowest level is sent. A refusal is asked once more without it, under its own hold (`<requestId>:no-effort`). Left alone:
+caller-settled picks (Highlight), the Ollama connector (`think: false` already) and surfaces with their own Gemini
+level.
+
+The Gemini native body (files, video, audio, server tools) carries it as `generationConfig.thinkingConfig`: a level word,
+or for Gemini 2.5 a token budget (`GEMINI_THINKING_BUDGET_BY_EFFORT`, from Google's mapping; not probed live).
+
+One path cannot carry a level, so the user is told after a pick and the provider's default applies: Anthropic outside the
+native Messages transport (which needs prompt caching on).
 
 A higher level costs more tokens and can use more of the answer budget on thinking. The user pays for
 that thinking on every provider; on Grok, thinking past the held room is ClawAI's cost
@@ -3309,3 +3332,9 @@ with no result, a failed search or no search, in the 13 report languages.
 
 Every send surface may carry a language and source date choice; chat validates it and passes it to research.
 The evidence client accepts up to 200 searched languages and a bad language list never rejects the evidence.
+
+## Public chat shares and the owner's standing
+
+Every public read of a chat share (page, image, RSS, sitemap) asks auth-service `POST /internal/users/blocked`
+for the owner. A blocked owner's share is a 404 and is left out of the feeds; nothing is revoked, so lifting a
+suspension brings it back. No answer from auth-service is a 503. `sitemap-count` does not filter owners.

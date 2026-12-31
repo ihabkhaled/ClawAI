@@ -891,6 +891,10 @@ for quiz answers; it used to reach users as raw tag text. `MarkdownRenderer`
 - This one renderer serves every chat mode (bubble, compare, parallel,
   escalation, judge, answer dialog, admin feedback). `PublicMarkdownRenderer`
   (share pages) deliberately parses **no** HTML — do not add `rehype-raw` there.
+- **A picture in answer text is loaded only when it is our own file** (`ownImageUrl`: an `/api/` path or the API
+  origin). An answer can be steered by a page it read, so any other address gets no `<img>`, no request and no link,
+  only a note with its description or host. Share pages load none and leave out a picture with no description. Guard:
+  `components/chat/__tests__/answer-remote-image.test.tsx`.
 - `details`/`summary`/`kbd`/`mark` have styled components in
   `markdown-components.tsx` (theme tokens, logical properties for RTL).
 - **Citations (ADR-133, rule 41 §16).** `MarkdownRenderer` takes `citations`;
@@ -2583,5 +2587,14 @@ message as `message=`, or the answer has no picture cards (ADR-359).
 
 - `MarkdownRenderer` draws `$x$`, `$$x$$`, `\(x\)` and `\[x\]` with KaTeX. `prepareMarkdownMath` keeps prices
   ("$5 and $10"), code and URLs as written. KaTeX is imported only by `lib/markdown/math-plugins.ts`, loaded on
-  demand (rules/47), and runs after `rehype-sanitize` with `trust: false`. Public share pages still show the source.
+  demand (rules/47), and runs after `rehype-sanitize` with `trust: false`. `$$x$$` alone on a line is drawn as a block.
+- `PublicMarkdownRenderer` draws maths only when given `mathPlugins`: the public chat share passes them on the server,
+  the shared research report loads them on demand. `preparePublicMath` caps the dollars drawn per message.
+- The effort list and row show `shownEffortOf`: a pick the model lacks is kept, but Instant is ticked.
+- A plan or credit refusal of the Deep research suggestion card is shown on the card (`ChatLimitNoticeCard`).
 - `metadata.answerStopped` (chat answers and Compare lanes) draws `AnswerStoppedLine`. Lab answers do not carry it yet.
+
+## A fallback starts the live text over (2026-12-31)
+
+`use-chat-stream.ts` clears the live content, reasoning and lane buffers on `FALLBACK_ATTEMPT`, as it does on
+`SEARCH_CONTINUATION`. Without it the next model's words were glued onto the failed one's. Spec: `use-chat-stream.test.ts`.

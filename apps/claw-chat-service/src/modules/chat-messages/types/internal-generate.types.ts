@@ -144,6 +144,14 @@ export type PreparedInternalGenerate = {
   cappedMaxTokens: number;
   /** Sent to a Gemini model that would otherwise spend the output cap thinking. */
   reasoningEffort?: string;
+  /** The model's lowest level, sent so a helper does not think at the provider's own default (ADR-358). */
+  defaultEffort?: string;
+};
+
+/** How internal generate learns a model's lowest level, and records one the provider refused. */
+export type InternalGenerateEffortDefaults = {
+  resolve: (provider: string, model: string) => Promise<string | undefined>;
+  refused: (provider: string, model: string, value: string) => void;
 };
 
 /** The slice of an HTTP response the NDJSON writer needs, so a test can hand it a plain object. */

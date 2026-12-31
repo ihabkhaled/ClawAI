@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsHi } from './speech-costs/hi';
@@ -1314,6 +1315,7 @@ export const hi: TranslationDictionary = {
     imageGeneration: 'छवि जनरेशन',
     generatedImage: 'जनरेट की गई छवि',
     downloadImage: 'छवि डाउनलोड करें',
+    externalImageNotShown: 'बाहरी चित्र लोड नहीं किया गया',
     fileGeneration: 'फ़ाइल जनरेशन',
     generatingFile: 'फ़ाइल बना रहा है...',
     fileGenerationFailed: 'फ़ाइल जनरेशन विफल',
@@ -5705,7 +5707,7 @@ export const hi: TranslationDictionary = {
       genericDescription: 'ClawAI से सार्वजनिक रूप से साझा की गई एक बातचीत।',
       published: '{date} को प्रकाशित',
       updated: '{date} को अद्यतन',
-      messageCount: '{count} संदेश',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.hi,
       snapshotDisclaimer: 'यह चैट के स्वामी द्वारा प्रकाशित केवल-पढ़ने योग्य प्रति है। यह चालू बातचीत नहीं है।',
       roleUser: 'उपयोगकर्ता',
       roleAssistant: 'सहायक',

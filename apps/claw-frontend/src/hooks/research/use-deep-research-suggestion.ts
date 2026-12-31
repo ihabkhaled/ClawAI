@@ -15,6 +15,7 @@ import type {
   UseDeepResearchSuggestionReturn,
 } from '@/types/deep-research-chat.types';
 import { showToast } from '@/utilities';
+import { resolveChatLimitNotice } from '@/utilities/chat-limit-notice.utility';
 import { chosenWriter, pickSuggestionQuestion } from '@/utilities/deep-research-chat.utility';
 import { researchScopeOf, scopeFieldsOf } from '@/utilities/deep-research.utility';
 
@@ -31,7 +32,9 @@ export function useDeepResearchSuggestion(
 ): UseDeepResearchSuggestionReturn {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const { sendMessage, isPending } = useSendMessage(threadId, undefined, () => setBusy(false));
+  const { sendMessage, isPending, error } = useSendMessage(threadId, undefined, () =>
+    setBusy(false),
+  );
   // AUTO picked no model for the user, so the model that wrote the answer is the one checked and the one
   // that writes the report: the warning and the writer are always the same model. Unknown: no warning.
   // The check chat-service attached names the model that would write: that one first, the answering one if absent.
@@ -118,6 +121,7 @@ export function useDeepResearchSuggestion(
     isBusy: busy || isPending,
     guard,
     caption: offer.entry,
+    limitNotice: resolveChatLimitNotice(error),
     scope,
     changeScope: (patch) => setScope((current) => ({ ...current, ...patch })),
   };

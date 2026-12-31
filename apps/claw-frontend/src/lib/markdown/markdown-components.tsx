@@ -1,15 +1,15 @@
-import { Download } from 'lucide-react';
+import { Download, ImageOff } from 'lucide-react';
 import { isValidElement, useContext } from 'react';
 import type { Components } from 'react-markdown';
 
 import { CopyButton } from '@/components/common/copy-button';
 import { AnswerChartBlockLazy } from '@/components/markdown/answer-chart/answer-chart-block.lazy';
 import { ChatShortenedTableSlot } from '@/components/markdown/chat-shortened-table-slot';
-import { API_BASE_URL } from '@/constants';
 import { CHART_FENCE_CLASS } from '@/constants/answer-chart.constants';
 import { ComponentSize } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import { extractTextFromReactNode } from '@/utilities';
+import { ownImageUrl, outsideImageHost } from '@/utilities/markdown-image.utility';
 import { citationIndexFromHref } from '@/utilities/message-citation.utility';
 
 import { CitationLink } from './citation-link';
@@ -242,31 +242,44 @@ function Highlight({ children, ...props }: React.JSX.IntrinsicElements['mark']):
 function ImageBlock({ src, alt, ...props }: React.JSX.IntrinsicElements['img']): React.JSX.Element {
   const { t } = useTranslation();
   const srcStr = typeof src === 'string' ? src : undefined;
-  const resolvedSrc = srcStr?.startsWith('/api/')
-    ? `${API_BASE_URL.replace('/api/v1', '')}${srcStr}`
-    : srcStr;
-  const downloadUrl = resolvedSrc;
+  const ownSrc = ownImageUrl(srcStr);
+
+  if (ownSrc === null) {
+    const name = alt || outsideImageHost(srcStr);
+    return (
+      <span className="border-border text-muted-foreground my-1 inline-flex max-w-full items-center gap-1.5 rounded border border-dashed px-2 py-1 text-xs">
+        <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">
+          {t('chat.externalImageNotShown')}
+          {name ? (
+            <>
+              {' · '}
+              <bdi>{name}</bdi>
+            </>
+          ) : null}
+        </span>
+      </span>
+    );
+  }
 
   return (
     <span className="my-2 block">
       <span className="group relative inline-block">
         <img
-          src={resolvedSrc}
+          {...props}
+          src={ownSrc}
           alt={alt ?? t('chat.generatedImage')}
           className="border-border max-h-[512px] max-w-full rounded-lg border"
           loading="lazy"
-          {...props}
         />
-        {downloadUrl ? (
-          <a
-            href={downloadUrl}
-            download
-            className="bg-background/80 absolute end-2 top-2 rounded-md p-1.5 opacity-0 transition-opacity group-hover:opacity-100"
-            title={t('chat.downloadImage')}
-          >
-            <Download className="h-4 w-4" />
-          </a>
-        ) : null}
+        <a
+          href={ownSrc}
+          download
+          className="bg-background/80 absolute end-2 top-2 rounded-md p-1.5 opacity-0 transition-opacity group-hover:opacity-100"
+          title={t('chat.downloadImage')}
+        >
+          <Download className="h-4 w-4" />
+        </a>
       </span>
     </span>
   );

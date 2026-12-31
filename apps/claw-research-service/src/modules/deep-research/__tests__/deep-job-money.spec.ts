@@ -154,6 +154,35 @@ describe('what each part of a job did', () => {
     expect(counted(DeepJobStopReason.COST_CAP, 40)).toBe(4);
   });
 
+  it('counts the searches still planned when the time ran out: 10 answered of 100 is not all of them', () => {
+    const planState = {
+      ...emptyPlanState(),
+      pending: Array.from({ length: 90 }, (_, index) => `q${index}`),
+      searchUnits: { answered: 10, failed: 0 },
+    } as never;
+    const [base] = lineFactsOf(
+      limitJob({ planState, stopReason: DeepJobStopReason.TIME_CAP, maxQueries: 150 }),
+      [],
+    );
+
+    expect(base).toMatchObject({ countedUnits: 100, doneUnits: 10 });
+  });
+
+  it('counts an option unit that was scheduled and never searched before the time ran out', () => {
+    const unit = { queries: [], answered: 0, failed: 0 };
+    const planState = {
+      ...emptyPlanState(),
+      optionWork: {
+        [VIDEO]: { units: [unit], started: 10, done: 1, failed: 0, ended: false, languages: [] },
+      },
+    } as never;
+    const counted = (stopReason: DeepJobStopReason) =>
+      lineFactsOf(limitJob({ planState, stopReason }), [])[1]?.countedUnits;
+
+    expect(counted(DeepJobStopReason.TIME_CAP)).toBe(10);
+    expect(counted(DeepJobStopReason.CANCELLED_BY_USER)).toBe(1);
+  });
+
   it('a job that did nothing ran nothing', () => {
     expect(lineFactsOf(limitJob({ costMicroUsd: 0n, planState: {} as never }), [])).toEqual([
       { key: 'BASE', usedCostMicroUsd: 0, ran: false, countedUnits: 0, doneUnits: 0 },

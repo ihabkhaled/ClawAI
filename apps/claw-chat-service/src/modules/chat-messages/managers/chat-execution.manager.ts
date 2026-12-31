@@ -2,6 +2,9 @@ import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { DEFAULT_TURN_EFFORT, OLLAMA_EFFORT_PROVIDERS } from '../constants/turn-effort.constants';
 import {
   currentTurnEffort,
+  defaultEffortWord,
+  effortParameterName,
+  effortValuesBelow,
   isFixedLowEffortCall,
   noteEffort,
   pickedEffortOf,
@@ -184,7 +187,6 @@ import {
 import {
   hasNativeToolCatalog,
   usesAnthropicNativeTransport,
-  usesGeminiNativeBody,
 } from '../utilities/provider-request-shape.utility';
 import { isGenerationResponse } from '../utilities/candidate-attempt.utility';
 import { cancelledCall, estimatePromptTokens } from '../utilities/prompt-estimate.utility';
@@ -358,6 +360,26 @@ export class ChatExecutionManager implements OnModuleInit {
         this.internalSettlement,
       ),
       this.internalSettlement,
+      {
+        resolve: (provider, model) => this.internalDefaultEffort(provider, model),
+        refused: (provider, model, value) =>
+          this.samplingSupport.record(`${provider}/${model}`, effortParameterName(value)),
+      },
+    );
+  }
+
+  /** The lowest level an internal helper call sends, as a chat call with no pick would (ADR-358). */
+  private async internalDefaultEffort(
+    provider: string,
+    model: string,
+  ): Promise<string | undefined> {
+    if (!readChatSetting(this.settings, chatSettingsRegistry.settings.lowestEffortByDefault)) {
+      return undefined;
+    }
+    const listed = await this.modelCapability.resolveEffortValues(provider, model);
+    return defaultEffortWord(
+      provider,
+      this.recovery.withoutRefusedEfforts({ provider, model }, listed),
     );
   }
 
@@ -1033,7 +1055,6 @@ export class ChatExecutionManager implements OnModuleInit {
     );
     const executionOptions = await this.withTurnEffortOptions(
       candidate,
-      context,
       this.withLabCeiling(lab, candidate.provider, context, limitedOptions),
       isFixedLowEffortCall(ledgerContext, paygCall?.workflow),
     );
@@ -1167,7 +1188,10 @@ export class ChatExecutionManager implements OnModuleInit {
       `runJudgeRefereePipeline: activated for ${payload.messageId} category=${config.category ?? 'none'}`,
     );
 
-    return this.judgeRefereeManager.evaluate(response, context, config, payload, threadSettings);
+    // One Stop for the whole review: a Stop during the critic must not leave the judge or a revision to run.
+    return this.underTurnStop(response.provider, context, payload.threadId, (reviewContext) =>
+      this.judgeRefereeManager.evaluate(response, reviewContext, config, payload, threadSettings),
+    );
   }
 
   /**
@@ -1357,7 +1381,6 @@ export class ChatExecutionManager implements OnModuleInit {
     });
     const executionOptions = await this.withTurnEffortOptions(
       { provider, model },
-      context,
       this.withLabCeiling(lab, provider, context, limitedOptions),
       isFixedLowEffortCall(ledgerContext, paygCall?.workflow),
     );
@@ -1373,12 +1396,11 @@ export class ChatExecutionManager implements OnModuleInit {
    * The effort of one call, as far as this model and this request shape can carry it: the user's pick, else the
    * lowest level the model takes (`chat.lowestEffortByDefault`), because a provider's own default may think at
    * length and the user pays for it (ADR-358). Graders and input readers, and every call while `chat.effortEnabled`
-   * is off, ignore the pick. Gemini's native body and Anthropic outside the Messages API have no effort field, so
-   * they count as a model with no level.
+   * is off, ignore the pick. Anthropic outside the Messages API has no effort field, so it counts as a model with no
+   * level.
    */
   private async withTurnEffortOptions(
     target: { provider: string; model: string },
-    context: AssembledContext,
     options: ExecutionOptions | undefined,
     isFixedLow: boolean,
   ): Promise<ExecutionOptions | undefined> {
@@ -1396,10 +1418,11 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     // An Ollama lane does not think unless a level is sent, so its default needs no lookup.
     const needsLevels = picked !== undefined || !OLLAMA_EFFORT_PROVIDERS.includes(target.provider);
-    const listed =
-      needsLevels && this.carriesEffort(target.provider, context, options)
+    const known =
+      needsLevels && this.carriesEffort(target.provider, options)
         ? await this.modelCapability.resolveEffortValues(target.provider, target.model)
         : [];
+    const listed = effortValuesBelow(known, options?.effortBelow);
     return picked === undefined
       ? withResolvedEffort(
           target,
@@ -1412,15 +1435,8 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /** Whether the request shape of this call has an effort field at all. */
-  private carriesEffort(
-    provider: string,
-    context: AssembledContext,
-    options: ExecutionOptions | undefined,
-  ): boolean {
-    return (
-      !usesGeminiNativeBody(provider, context, options) &&
-      (provider !== ANTHROPIC_PROVIDER || usesAnthropicNativeTransport(provider, options))
-    );
+  private carriesEffort(provider: string, options: ExecutionOptions | undefined): boolean {
+    return provider !== ANTHROPIC_PROVIDER || usesAnthropicNativeTransport(provider, options);
   }
 
   /** The paid part of one buffered pass: hold, provider call, usage record and settlement. */

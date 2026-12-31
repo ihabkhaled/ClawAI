@@ -44,6 +44,19 @@ function placeholders(value: string): string[] {
   return [...value.matchAll(/\{([^}]+)\}/gu)].map((match) => match[1] ?? '').sort();
 }
 
+/** Arabic says one and two (and no) of these in words, so those forms carry no number. */
+const ARABIC_WORDED_FORMS: ReadonlySet<string> = new Set([
+  'chatShare.public.messageCount.zero',
+  'chatShare.public.messageCount.one',
+  'chatShare.public.messageCount.two',
+  'reasoningDuration.thoughtFor.one',
+  'reasoningDuration.thoughtFor.two',
+]);
+
+function writesTheNumberInWords(locale: Locale, key: string): boolean {
+  return locale === Locale.AR && ARABIC_WORDED_FORMS.has(key);
+}
+
 describe('dictionary parity', () => {
   const english = flattenDictionary(getDictionary(Locale.EN));
 
@@ -51,7 +64,8 @@ describe('dictionary parity', () => {
     const localized = flattenDictionary(getDictionary(locale));
     expect(Object.keys(localized).sort()).toEqual(Object.keys(english).sort());
     for (const key of Object.keys(english)) {
-      expect(placeholders(localized[key] ?? '')).toEqual(placeholders(english[key] ?? ''));
+      const expected = writesTheNumberInWords(locale, key) ? [] : placeholders(english[key] ?? '');
+      expect(placeholders(localized[key] ?? ''), key).toEqual(expected);
     }
   });
 

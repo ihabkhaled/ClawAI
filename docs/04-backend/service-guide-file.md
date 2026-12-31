@@ -1740,3 +1740,7 @@ The `LOCAL` speech container takes no hold, so before a user-paid walk that incl
 that flag (`unheldRefusalFor`). An ended trial loses the local candidate; when nothing else is left the walk answers
 `PLAN_TRIAL_EXPIRED` (403 on `/files/transcribe-text`). An unreadable account drops it too (fails closed).
 Platform-paid walks are refused where their own work starts.
+
+## Picture cards: stock block follows redirects (2026-12-31)
+
+A trailing-dot host or a redirect no longer passes the stock agency block.

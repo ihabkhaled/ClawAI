@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsEn } from './speech-costs/en';
@@ -1354,6 +1355,7 @@ export const en: TranslationDictionary = {
     imageGeneration: 'Image Generation',
     generatedImage: 'Generated Image',
     downloadImage: 'Download Image',
+    externalImageNotShown: 'Outside picture not loaded',
     fileGeneration: 'File Generation',
     generatingFile: 'Generating file...',
     fileGenerationFailed: 'File generation failed',
@@ -5792,7 +5794,7 @@ export const en: TranslationDictionary = {
       genericDescription: 'A conversation shared publicly from ClawAI.',
       published: 'Published {date}',
       updated: 'Updated {date}',
-      messageCount: '{count} messages',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.en,
       snapshotDisclaimer:
         'This is a read-only copy published by the owner of the chat. It is not a live conversation.',
       roleUser: 'User',

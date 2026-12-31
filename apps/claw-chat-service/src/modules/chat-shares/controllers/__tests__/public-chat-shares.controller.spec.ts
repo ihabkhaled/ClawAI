@@ -4,11 +4,13 @@
 // SVG), the response must be a raster image shown inline or an opaque attachment, sandboxed and never sniffed.
 
 import { type AddressInfo } from 'node:net';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShareAssetAdapter } from '../../adapters/share-asset.adapter';
+import { ShareOwnerClient } from '../../clients/share-owner.client';
 import { ChatSharesRepository } from '../../repositories/chat-shares.repository';
 import { ChatShareMapperService } from '../../services/chat-share-mapper.service';
 import { PublicChatShareService } from '../../services/public-chat-share.service';
@@ -18,7 +20,12 @@ const SHARE_ID = 'AAAAAAAAAAAAAAAAAAAAAA';
 const ASSET_ID = '2f1c3a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b';
 const BYTES = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
 
-const repository = { findPublicAsset: vi.fn() };
+const repository = {
+  findPublicAsset: vi.fn(),
+  findPublicByShareId: vi.fn(),
+  listIndexable: vi.fn(),
+};
+const owners = { blockedAmong: vi.fn() };
 const adapter = {
   streamCopyTo: vi.fn(async (_id: string, sink: { end: (chunk: Buffer) => void }) => {
     sink.end(BYTES);
@@ -37,6 +44,7 @@ beforeAll(async () => {
       { provide: ChatSharesRepository, useValue: repository },
       { provide: ChatShareMapperService, useValue: {} },
       { provide: ShareAssetAdapter, useValue: adapter },
+      { provide: ShareOwnerClient, useValue: owners },
     ],
   }).compile();
   app = moduleRef.createNestApplication<NestExpressApplication>();
@@ -51,11 +59,12 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  owners.blockedAmong.mockResolvedValue(new Set());
 });
 
 const fetchAsset = (mimeType: string | null) => {
   repository.findPublicAsset.mockResolvedValue(
-    mimeType === null ? null : { mimeType, storedFileId: 'stored-1' },
+    mimeType === null ? null : { mimeType, storedFileId: 'stored-1', ownerUserId: 'owner-1' },
   );
   return fetch(`${baseUrl}/public/chat-shares/${SHARE_ID}/assets/${ASSET_ID}`);
 };
@@ -99,6 +108,20 @@ describe('GET /public/chat-shares/:id/assets/:assetId', () => {
     const response = await fetchAsset('image/png');
     expect(response.headers.get('cache-control')).toContain('no-store');
     expect(response.headers.get('x-robots-tag')).toContain('noindex');
+  });
+
+  it('is a 404 for the page and the image of a blocked owner', async () => {
+    owners.blockedAmong.mockResolvedValue(new Set(['owner-1']));
+    repository.findPublicByShareId.mockResolvedValue({ ownerUserId: 'owner-1' });
+    expect((await fetchAsset('image/png')).status).toBe(404);
+    expect((await fetch(`${baseUrl}/public/chat-shares/${SHARE_ID}`)).status).toBe(404);
+    expect(adapter.streamCopyTo).not.toHaveBeenCalled();
+  });
+
+  it('is a 503, never a page, when the owner cannot be checked', async () => {
+    owners.blockedAmong.mockRejectedValue(new ServiceUnavailableException());
+    expect((await fetchAsset('image/png')).status).toBe(503);
+    expect(adapter.streamCopyTo).not.toHaveBeenCalled();
   });
 
   it('is the same bare 404 for a share or asset that is not live', async () => {

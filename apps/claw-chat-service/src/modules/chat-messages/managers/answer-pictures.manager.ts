@@ -76,7 +76,8 @@ export class AnswerPicturesManager {
     const copies = await Promise.all(
       candidates.map(async (candidate): Promise<PictureCopy | null> => {
         const copy = await this.pictures.read(candidate.pictureUrl, timeoutMs);
-        return copy === null
+        // A redirect must not lead to a picture agency either.
+        return copy === null || isStockPictureHost(copy.finalUrl ?? candidate.pictureUrl)
           ? null
           : {
               url: candidate.url,

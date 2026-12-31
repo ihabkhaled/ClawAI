@@ -44,17 +44,27 @@ export class SearchDailyBudgetService {
     const prefix = serpApi
       ? SERPAPI_DAILY_KEY_PREFIX
       : `${SEARCH_DAILY_KEY_PREFIX}${searchVendorOf(provider)}:`;
+    const key = `${prefix}${now.toISOString().slice(0, 10)}`;
     try {
-      const used = await this.redis.addToCounterBounded(
-        `${prefix}${now.toISOString().slice(0, 10)}`,
-        1,
-        SEARCH_DAILY_KEY_TTL_SECONDS,
-        SEARCH_REDIS_TIMEOUT_MS,
-      );
-      return used <= cap;
+      const used = await this.add(key, 1);
+      if (used <= cap) {
+        return true;
+      }
+      // Given back, so the counter stays the number of calls sent and a raised cap works the same day.
+      await this.add(key, -1);
+      return false;
     } catch (error) {
       this.logger.warn(`search.daily_budget_unreadable ${describeErrorForLog(error)}`);
       return false;
     }
+  }
+
+  private add(key: string, delta: number): Promise<number> {
+    return this.redis.addToCounterBounded(
+      key,
+      delta,
+      SEARCH_DAILY_KEY_TTL_SECONDS,
+      SEARCH_REDIS_TIMEOUT_MS,
+    );
   }
 }

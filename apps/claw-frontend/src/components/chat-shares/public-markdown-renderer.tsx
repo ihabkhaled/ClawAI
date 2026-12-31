@@ -7,6 +7,7 @@ import { rehypeShortenedTables } from '@/lib/markdown/rehype-shortened-tables';
 import { rehypeTextDirection } from '@/lib/markdown/rehype-text-direction';
 import { remarkCjk } from '@/lib/markdown/remark-cjk';
 import type { PublicMarkdownRendererProps } from '@/types';
+import { preparePublicMath } from '@/utilities/markdown-math.utility';
 import {
   capShortenedMarkdown,
   shortenMarkdownTables,
@@ -45,6 +46,7 @@ export function PublicMarkdownRenderer({
   content,
   truncatedLabel,
   tableLabels,
+  mathPlugins = null,
 }: PublicMarkdownRendererProps): React.ReactElement {
   const shortened = shortenMarkdownTables(content);
   const isTruncated = shortened.markdown.length > PUBLIC_MESSAGE_MAX_RENDER_CHARS;
@@ -52,17 +54,21 @@ export function PublicMarkdownRenderer({
     ? capShortenedMarkdown(shortened.markdown, PUBLIC_MESSAGE_MAX_RENDER_CHARS)
     : shortened.markdown;
 
+  const math = preparePublicMath(markdown);
+  const drawn = math.hasMath && mathPlugins !== null ? mathPlugins : null;
+
   return (
     <>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkCjk]}
+        remarkPlugins={[remarkGfm, remarkCjk, ...(drawn?.remark ?? [])]}
         rehypePlugins={[
+          ...(drawn?.rehype ?? []),
           [rehypeShortenedTables, { tables: shortened.tables, labels: tableLabels }],
           rehypeTextDirection,
         ]}
         components={publicMarkdownComponents}
       >
-        {markdown}
+        {drawn === null ? markdown : math.markdown}
       </ReactMarkdown>
       {isTruncated ? (
         <p className="text-muted-foreground mt-1 text-xs italic">{truncatedLabel}</p>

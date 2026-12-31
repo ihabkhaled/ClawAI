@@ -5,23 +5,23 @@ import { providerRetryPlan } from './provider-http-failure.utility';
 import { isEffortRejection } from './turn-effort.utility';
 
 /**
- * What one retry would change after this failure. A refused effort field is dropped once, and only when this call
- * actually carried one: another refusal that merely mentions reasoning is not resent unchanged.
+ * What one retry would change after this failure. A refused effort level is lowered, and only when this call actually
+ * carried one: another refusal that merely mentions reasoning is not resent unchanged.
  */
 export function retryPlanFor(
   error: unknown,
   options: ExecutionOptions | undefined,
-  effortSent: boolean,
+  sentValue: string | undefined,
 ): ProviderRetryPlan | undefined {
   return (
     providerRetryPlan(error) ??
-    (effortSent && options?.effortOff !== true && isEffortRejection(error)
-      ? { reason: 'refused the effort setting', dropEffort: true }
+    (sentValue !== undefined && options?.effortOff !== true && isEffortRejection(error, sentValue)
+      ? { reason: 'refused the effort setting', dropEffort: true, effortBelow: sentValue }
       : undefined)
   );
 }
 
-/** The retry's options without what the provider refused: its own server tools, or the effort field. */
+/** The retry's options without what the provider refused: its own server tools, or that effort level. */
 export function withoutRefused(
   options: ExecutionOptions | undefined,
   plan: ProviderRetryPlan,
@@ -35,7 +35,9 @@ export function withoutRefused(
         fastPathEnabled: false,
         applyShortResponseConstraint: false,
         ...vendorless,
-        effortOff: true,
+        ...(plan.effortBelow === undefined
+          ? { effortOff: true }
+          : { effortBelow: plan.effortBelow }),
       }
     : vendorless;
 }

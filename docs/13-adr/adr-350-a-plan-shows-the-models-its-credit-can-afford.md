@@ -111,3 +111,13 @@ runtime agent, the automatic critic, the Deep research fallback writer and a pla
 Still as decided on 30 December: outside the classes, any bought credit above 0 opens a model the plan credit plus
 that credit can buy N tokens of. So on a class plan, a model outside the classes that the plan credit alone would
 afford opens with a very small top-up.
+
+## Amendment, 2026-12-31: hidden means not listed, and a half pick is refused
+
+Tests for every user type found two gaps.
+
+1. A send naming a model without its provider (body, or a thread that pins only a model) passed the gate, and
+   routing then guessed the provider and ran it. `assertCanSendMessage` now refuses it (`MODEL_NOT_EXPOSED`) for
+   everyone but an administrator.
+2. The pickers showed a hidden model locked. `model-access` now answers `hidden: true` for it and the chat and judge
+   pickers leave it out. A model shut only by cost class stays listed and locked.

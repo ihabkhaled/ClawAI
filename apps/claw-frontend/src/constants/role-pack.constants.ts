@@ -10,6 +10,11 @@ export const ROLE_PACK_OPTIONS = [
   { value: 'legal-team', labelKey: 'rolePack.packLegal' },
 ] as const;
 
+/** Team code to its words, for a result that only carries the code. */
+export const ROLE_PACK_LABEL_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
+  ROLE_PACK_OPTIONS.map((option) => [option.value, option.labelKey]),
+);
+
 // Stable stage IDs for the OrchestrationStageTimeline rendered on the
 // /chat/role-pack page. The role-pack flow has three logical stages:
 //   1. submitting       — user clicked Run Team; awaiting POST response.

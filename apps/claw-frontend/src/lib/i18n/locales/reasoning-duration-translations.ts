@@ -16,8 +16,8 @@ const RAW_TRANSLATIONS: Record<Locale, RawReasoningDurationTranslation> = {
   [Locale.AR]: {
     thoughtFor: {
       zero: 'فكّر لمدة {count} ثانية',
-      one: 'فكّر لمدة {count} ثانية',
-      two: 'فكّر لمدة {count} ثانية',
+      one: 'فكّر لمدة ثانية واحدة',
+      two: 'فكّر لمدة ثانيتين',
       few: 'فكّر لمدة {count} ثوانٍ',
       many: 'فكّر لمدة {count} ثانية',
       other: 'فكّر لمدة {count} ثانية',

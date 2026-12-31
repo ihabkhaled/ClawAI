@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParallelModelStatus } from '@/enums';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { ParallelResponseCardProps } from '@/types';
-import { formatLatency } from '@/utilities';
+import { formatCount, formatLatency } from '@/utilities';
 
 export function ParallelResponseCard({ response, isFastest, t }: ParallelResponseCardProps) {
   const locale = useDisplayLocale();
@@ -42,8 +42,8 @@ export function ParallelResponseCard({ response, isFastest, t }: ParallelRespons
           </span>
           {response.inputTokens !== null ? (
             <span>
-              {t('compare.tokens')}: {response.inputTokens.toLocaleString()}/
-              {(response.outputTokens ?? 0).toLocaleString()}
+              {t('compare.tokens')}: {formatCount(response.inputTokens, locale)}/
+              {formatCount(response.outputTokens ?? 0, locale)}
             </span>
           ) : null}
           {response.attachmentDelivery && response.attachmentDelivery.length > 0 ? (

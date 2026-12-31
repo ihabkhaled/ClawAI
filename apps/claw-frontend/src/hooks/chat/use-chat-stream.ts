@@ -442,7 +442,12 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
                 : FallbackFailureType.ERROR,
             };
             setFallbackAttempts((prev) => [...prev, attempt]);
-            // The next model starts the turn over; the failed one's bubbles are not its answer.
+            // The next model starts the turn over; the failed one's words and bubbles are not its answer.
+            cancelScheduledFlush();
+            contentRef.current = '';
+            reasoningRef.current = '';
+            laneTextRef.current = new Map();
+            flushLive(null, true);
             setAnswerSegments([]);
             upsertStage(parsed, VisibleProgressStageStatus.ACTIVE);
           }

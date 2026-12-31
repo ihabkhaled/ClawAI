@@ -1233,6 +1233,7 @@ export type TranslationDictionary = {
     imageGeneration: string;
     generatedImage: string;
     downloadImage: string;
+    externalImageNotShown: string;
     fileGeneration: string;
     generatingFile: string;
     fileGenerationFailed: string;
@@ -5656,7 +5657,7 @@ export type TranslationDictionary = {
       genericDescription: string;
       published: string;
       updated: string;
-      messageCount: string;
+      messageCount: PluralForms;
       snapshotDisclaimer: string;
       roleUser: string;
       roleAssistant: string;

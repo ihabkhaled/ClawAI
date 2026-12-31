@@ -3,13 +3,12 @@
 import { Gauge } from 'lucide-react';
 
 import { ComposerPlusMenuItem } from '@/components/chat/composer-plus-menu-item';
-import { ComposerEffort } from '@/enums/composer-effort.enum';
 import { ComposerPlusMenuView as View } from '@/enums/composer-plus-menu-view.enum';
 import { useEffortOptions } from '@/hooks/chat/use-effort-options';
 import { useTranslation } from '@/lib/i18n';
 import { useComposerEffortStore } from '@/stores/composer-effort.store';
 import type { ComposerPlusMenuEffortItemProps } from '@/types/composer-plus-menu.types';
-import { effortLabelKey } from '@/utilities/composer-effort.utility';
+import { effortLabelKey, shownEffortOf } from '@/utilities/composer-effort.utility';
 
 /** The "Effort" row of the "+" menu, showing the level in use. Absent while the server's switch is off. */
 export function ComposerPlusMenuEffortItem({
@@ -29,7 +28,7 @@ export function ComposerPlusMenuEffortItem({
       label={t('chat.composerMenu.effortLabel')}
       hint={t('chat.composerMenu.effortHint')}
       trailing={t(
-        effortLabelKey(effort ?? ComposerEffort.INSTANT) ?? 'chat.composerMenu.effortInstant',
+        effortLabelKey(shownEffortOf(effort, options)) ?? 'chat.composerMenu.effortInstant',
       )}
       opensPanel
       returnKey={View.EFFORT}

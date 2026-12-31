@@ -101,6 +101,7 @@ export const PUBLIC_DICTIONARY_PATHS: readonly string[] = [
   'chat.errors.privacyFirstNoLocalModel',
   'chat.errors.weeklyTokenLimitExceeded',
   'chat.errors.workspaceConnectionLimitExceeded',
+  'chat.externalImageNotShown',
   'chat.fileCard.toolsBadge',
   'chat.generatedImage',
   'chat.maskEdit.refusal.contentCheckUnavailable',

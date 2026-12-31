@@ -28,9 +28,10 @@ const h = (text) => Number.parseInt(createHash('sha1').update(text).digest('hex'
 // The delay comes from the run config over HTTP, so it is capped.
 const MAX_SLEEP_MS = 60_000;
 const sleep = (ms) =>
-  new Promise((resolve) =>
-    setTimeout(resolve, Math.min(Math.max(Number(ms) || 0, 0), MAX_SLEEP_MS)),
-  );
+  new Promise((resolve) => {
+    if (ms <= MAX_SLEEP_MS) setTimeout(resolve, ms);
+    else setTimeout(resolve, MAX_SLEEP_MS);
+  });
 const send = (res, status, body, type = 'application/json', extra = {}) => {
   const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
   res.writeHead(status, {

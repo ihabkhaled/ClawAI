@@ -22,6 +22,12 @@ was plain text until it finished.
 4. `answer-renderer-parity.test.ts` reads the sources and fails when a surface draws answer text itself.
 5. Public share pages and Thread articles keep their own renderers (no raw HTML, no remote images).
 
+## Amendment 2026-12-31: outside pictures
+
+The signed-in renderer had allowed any `http`/`https` picture. It now loads and links only our own files; anything
+else is a note. The content security policy already blocked most such requests, but left an empty box and a Download
+link to the outside address.
+
 ## Consequences
 
 - Lab cards show tables, code, citation links and media. A single line break in a lab answer now follows markdown.

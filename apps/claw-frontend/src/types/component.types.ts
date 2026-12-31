@@ -59,6 +59,7 @@ import type {
 } from '@/types/chat-share.types';
 import type { FeatureUpgradeDialogProps } from '@/types/feature-access.types';
 import type { TranslationDictionary, TranslateFunction } from '@/types/i18n.types';
+import type { MathPlugins } from '@/types/markdown-math.types';
 import type { ShortenedTableLabels } from '@/types/markdown-table.types';
 import type { QuestionPanelProps } from '@/types/question-set.types';
 import type {
@@ -3065,6 +3066,8 @@ export type PublicMarkdownRendererProps = {
   content: string;
   truncatedLabel: string;
   tableLabels: ShortenedTableLabels;
+  /** Draws maths when given; absent or null leaves it as written. */
+  mathPlugins?: MathPlugins | null;
 };
 
 export type PhoneInputProps = {

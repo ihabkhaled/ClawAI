@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsDe } from './speech-costs/de';
@@ -1415,6 +1416,7 @@ export const de: TranslationDictionary = {
     imageGeneration: 'Bildgenerierung',
     generatedImage: 'Generiertes Bild',
     downloadImage: 'Bild herunterladen',
+    externalImageNotShown: 'Externes Bild nicht geladen',
     fileGeneration: 'Dateigenerierung',
     generatingFile: 'Datei wird generiert...',
     fileGenerationFailed: 'Dateigenerierung fehlgeschlagen',
@@ -5954,7 +5956,7 @@ export const de: TranslationDictionary = {
       genericDescription: 'Eine öffentlich geteilte Unterhaltung aus ClawAI.',
       published: 'Veröffentlicht am {date}',
       updated: 'Aktualisiert am {date}',
-      messageCount: '{count} Nachrichten',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.de,
       snapshotDisclaimer:
         'Dies ist eine schreibgeschützte Kopie, die der Eigentümer des Chats veröffentlicht hat. Es ist keine laufende Unterhaltung.',
       roleUser: 'Benutzer',

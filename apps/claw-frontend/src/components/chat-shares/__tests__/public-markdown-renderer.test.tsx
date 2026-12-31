@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { mathPlugins } from '@/lib/markdown/math-plugins';
+
 import { PublicMarkdownRenderer } from '../public-markdown-renderer';
 
 const TRUNCATED = 'shortened';
@@ -156,5 +158,36 @@ describe('PublicMarkdownRenderer — formatting and bounds', () => {
     const container = renderMarkdown('A short message.');
 
     expect(container.textContent).not.toContain(TRUNCATED);
+  });
+});
+
+describe('PublicMarkdownRenderer maths', () => {
+  const draw = (content: string): HTMLElement =>
+    render(
+      <PublicMarkdownRenderer
+        content={content}
+        truncatedLabel={TRUNCATED}
+        tableLabels={TABLE_LABELS}
+        mathPlugins={mathPlugins}
+      />,
+    ).container;
+
+  it('draws maths and keeps a price as text', () => {
+    const container = draw('$E = mc^2$ costs $5 and $10.\n\n$$x^2$$');
+
+    expect(container.querySelectorAll('.katex')).toHaveLength(2);
+    expect(container.querySelector('.katex-display')).not.toBeNull();
+    expect(container.textContent).toContain('$5 and $10');
+  });
+
+  it('gives maths no way to add a link or markup', () => {
+    const container = draw('$\\href{javascript:alert(1)}{x}$ <img src=x>');
+
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('leaves maths as written without the plugins', () => {
+    expect(renderMarkdown('$x^2$').textContent).toContain('$x^2$');
   });
 });

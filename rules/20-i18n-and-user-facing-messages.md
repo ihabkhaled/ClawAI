@@ -35,6 +35,11 @@ end it.
    test's allow-list.
 8. **A translation says everything the English says.** Every sentence, number and `{placeholder}` is there; when the
    English text is made longer, all 12 translations are made longer in the same change. Key parity does not catch this.
+   One exception: an Arabic plural form that says its number in words (none, one, two) carries no `{count}`; name the key in
+   `ARABIC_WORDED_FORMS` (`src/lib/i18n/__tests__/translations.test.ts`).
+9. **Every number is written for the app's language, in Latin digits.** Never a bare `toLocaleString()`: it follows the
+   browser. Use `formatCount` / the `format-duration` helpers. A number with a Latin unit, or an ISO date, inside Arabic or
+   Persian text is isolated (`<bdi dir="ltr">` or `\u2066...\u2069`), or it is drawn back to front.
 
 ## Prohibited patterns
 

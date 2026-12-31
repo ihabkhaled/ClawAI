@@ -29,6 +29,15 @@ Verdict: PARTIAL
   own default is off. Their lists now hold `none` or `minimal`.
 - A refused level was only retried inside a request; background work would have failed. Fixed.
 
+## Follow-up fixes (same day)
+
+- Fixed, red first then green: a pick under the model's lowest level sent nothing; Gemini native bodies carried no
+  level; the office edit plan and platform summary used the pick; `internal/generate` sent no level; some refusal shapes
+  were not retried; the retry dropped the field at once. Targeted specs with fake providers only: 3,256 passed, and the
+  file-turn case-table specs could not run in the copy (their `tools/file-cases` data was not there).
+- Still open: Anthropic outside the native Messages transport; Highlight caller-settled picks; Gemini 2.5 budgets and the
+  refusal shapes are not confirmed against a live provider.
+
 ## Open gaps
 
 L02 (build), L03, L04, L05, L06, L08, L13, L15: whoever lands the patch. The migration ran on a throwaway Postgres 16 with

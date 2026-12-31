@@ -388,7 +388,7 @@ describe.each([
     expect(harness.stop.isActive(THREAD)).toBe(false);
   });
 
-  it('keeps the replayed part of an answer stopped during the replay, billed as measured', async () => {
+  it('keeps the replayed part of an answer stopped during the replay, billed for the words shown', async () => {
     const harness = await build();
     replies = [
       {
@@ -409,11 +409,11 @@ describe.each([
     expect(response.content.length).toBeGreaterThan(0);
     expect(response.content.length).toBeLessThan(ANSWER.length);
     expect(ANSWER.startsWith(response.content)).toBe(true);
-    // The model produced the whole answer: its measured usage is what is billed, once.
+    // Only the words the user saw are billed, once: never the unshown rest of the whole answer.
     expect(harness.access.finalizeCredit).toHaveBeenCalledTimes(1);
     expect(harness.access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({
       promptTokens: 40,
-      completionTokens: 200,
+      completionTokens: Math.min(200, Math.ceil(response.content.length / 4)),
     });
     expect(harness.access.releaseCredit).not.toHaveBeenCalled();
   });

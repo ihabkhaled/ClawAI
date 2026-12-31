@@ -14,6 +14,7 @@ export const webPictureReadSchema = z.discriminatedUnion('ok', [
     base64: z.string().min(1),
     width: z.number().int().positive(),
     height: z.number().int().positive(),
+    finalUrl: z.string().optional(),
   }),
   z.object({ ok: z.literal(false), miss: z.string() }),
 ]);

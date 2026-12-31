@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsAr } from './speech-costs/ar';
@@ -1315,6 +1316,7 @@ export const ar: TranslationDictionary = {
     imageGeneration: 'توليد الصور',
     generatedImage: 'الصورة المُولَّدة',
     downloadImage: 'تنزيل الصورة',
+    externalImageNotShown: 'لم تُحمَّل صورة خارجية',
     fileGeneration: 'توليد الملفات',
     generatingFile: 'جار توليد الملف...',
     fileGenerationFailed: 'فشل توليد الملف',
@@ -5706,7 +5708,7 @@ export const ar: TranslationDictionary = {
       genericDescription: 'محادثة تمت مشاركتها علنًا من ClawAI.',
       published: 'نُشرت في {date}',
       updated: 'حُدّثت في {date}',
-      messageCount: '{count} رسالة',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.ar,
       snapshotDisclaimer: 'هذه نسخة للقراءة فقط نشرها صاحب المحادثة. وهي ليست محادثة مباشرة.',
       roleUser: 'المستخدم',
       roleAssistant: 'المساعد',

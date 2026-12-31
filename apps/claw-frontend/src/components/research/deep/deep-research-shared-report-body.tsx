@@ -6,9 +6,11 @@ import Link from 'next/link';
 import { PublicMarkdownRenderer } from '@/components/chat-shares/public-markdown-renderer';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
+import { useMathPlugins } from '@/hooks/common/use-math-plugins';
 import { useSharedReportTranslation } from '@/hooks/research/use-shared-report-translation';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/i18n.constants';
 import type { DeepResearchSharedReportBodyProps } from '@/types/deep-research-share.types';
+import { preparePublicMath } from '@/utilities/markdown-math.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** The shared report's text, with the language choice of a public Thread for signed-in readers. */
@@ -18,6 +20,7 @@ export function DeepResearchSharedReportBody({
   view,
 }: DeepResearchSharedReportBodyProps): React.ReactElement {
   const translation = useSharedReportTranslation(token, view);
+  const mathPlugins = useMathPlugins(preparePublicMath(translation.content).hasMath);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {translation.canChoose ? (
@@ -78,6 +81,7 @@ export function DeepResearchSharedReportBody({
       >
         <PublicMarkdownRenderer
           content={translation.content}
+          mathPlugins={mathPlugins}
           truncatedLabel={t('deepResearchShare.truncated')}
           tableLabels={{
             shortened: t('markdownTable.shortened'),

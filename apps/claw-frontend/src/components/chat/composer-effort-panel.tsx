@@ -8,11 +8,11 @@ import {
   COMPOSER_PLUS_ITEM_ATTRIBUTE,
   COMPOSER_PLUS_OPTION_CLASS,
 } from '@/constants/composer-plus-menu.constants';
-import { ComposerEffort } from '@/enums/composer-effort.enum';
 import { useEffortOptions } from '@/hooks/chat/use-effort-options';
 import { useTranslation } from '@/lib/i18n';
 import { useComposerEffortStore } from '@/stores/composer-effort.store';
 import type { ComposerEffortPanelProps } from '@/types/composer-effort.types';
+import { shownEffortOf } from '@/utilities/composer-effort.utility';
 
 /** The effort levels as one radio list; a level the picked model lacks cannot be chosen. */
 export function ComposerEffortPanel({ effortModel }: ComposerEffortPanelProps): React.ReactElement {
@@ -20,6 +20,7 @@ export function ComposerEffortPanel({ effortModel }: ComposerEffortPanelProps): 
   const effort = useComposerEffortStore((state) => state.effort);
   const setEffort = useComposerEffortStore((state) => state.setEffort);
   const options = useEffortOptions(effortModel);
+  const shown = shownEffortOf(effort, options);
 
   return (
     <div
@@ -28,7 +29,7 @@ export function ComposerEffortPanel({ effortModel }: ComposerEffortPanelProps): 
       className="flex flex-col gap-0.5 p-1"
     >
       {COMPOSER_EFFORT_OPTIONS.map((option) => {
-        const selected = (effort ?? ComposerEffort.INSTANT) === option.value;
+        const selected = shown === option.value;
         const unavailable = options !== undefined && !options.levels.includes(option.value);
         return (
           <Button

@@ -24,7 +24,7 @@ import type {
   AnthropicMessage,
   AnthropicSystemTextBlock,
 } from './anthropic-message-shape.types';
-import type { GeminiContent, GeminiToolEvidence } from './gemini.types';
+import type { GeminiContent, GeminiThinkingConfig, GeminiToolEvidence } from './gemini.types';
 import type { VendorServerToolUsage } from './vendor-server-tools.types';
 import type { MediaGenerationRef } from './media-tools.types';
 import type { PluginCallRecord, PluginNotice } from './plugin-tools.types';
@@ -705,6 +705,7 @@ export type GeminiNativeChatRequest = {
   generationConfig?: {
     temperature?: number;
     maxOutputTokens?: number;
+    thinkingConfig?: GeminiThinkingConfig;
   };
 };
 

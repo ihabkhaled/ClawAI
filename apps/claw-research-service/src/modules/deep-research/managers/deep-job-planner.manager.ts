@@ -152,7 +152,7 @@ export class DeepJobPlannerManager {
     try {
       const session = await this.openWhileHeld(context, limits);
       for (let at = 0; session !== null && at < missing.length; at += DEEP_SCOPE_LANGUAGE_BATCH) {
-        if (!(await renewSliceLease(this.jobs, context))) {
+        if (!(await renewSliceLease(this.jobs, context, limits.planCallTimeoutMs))) {
           break;
         }
         const wanted = missing.slice(at, at + DEEP_SCOPE_LANGUAGE_BATCH);
@@ -236,7 +236,10 @@ export class DeepJobPlannerManager {
     }
     try {
       const session = await this.openWhileHeld(context, limits);
-      if (session === null || !(await renewSliceLease(this.jobs, context))) {
+      if (
+        session === null ||
+        !(await renewSliceLease(this.jobs, context, limits.planCallTimeoutMs))
+      ) {
         return codePlanOf(job, limits);
       }
       const prompt = planPrompt(job, randomUUID());

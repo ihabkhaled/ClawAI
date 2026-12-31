@@ -183,6 +183,30 @@ describe('useChatStream', () => {
     );
   });
 
+  it("drops the failed model's live words when the turn falls back to another model", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useChatStream('thread-fallback', true));
+    const send = (frame: Record<string, unknown>): void => {
+      act(() => {
+        capturedOptions.onMessage(JSON.stringify({ threadId: 'thread-fallback', ...frame }));
+        vi.runOnlyPendingTimers();
+      });
+    };
+
+    send({ type: StreamEventType.CONTENT_DELTA, delta: 'The capital of Fr' });
+    send({ type: StreamEventType.REASONING_DELTA, reasoningDelta: 'old thought' });
+    send({ type: StreamEventType.FALLBACK_ATTEMPT, error: 'socket hang up', attempt: 1 });
+    expect(result.current.streamLive).toMatchObject({ content: '', reasoning: '' });
+    send({ type: StreamEventType.CONTENT_DELTA, delta: 'Paris is the capital.' });
+    send({ type: StreamEventType.REASONING_DELTA, reasoningDelta: 'new thought' });
+
+    expect(result.current.streamLive).toMatchObject({
+      content: 'Paris is the capital.',
+      reasoning: 'new thought',
+    });
+    vi.useRealTimers();
+  });
+
   it('localizes a known structured stream error without exposing the backend message', () => {
     const { result } = renderHook(() => useChatStream('thread-video', true));
 

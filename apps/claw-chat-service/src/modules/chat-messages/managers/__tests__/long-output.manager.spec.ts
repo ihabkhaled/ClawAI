@@ -63,6 +63,24 @@ describe('LongOutputManager (ADR-231)', () => {
     expect(third.threadMessages.at(-2)).toMatchObject({ content: 'one two ' });
   });
 
+  it('keeps the words of a continuation the user stopped', async () => {
+    const { manager } = build([reply('two', 'cancelled')]);
+
+    const joined = await manager.complete({
+      response: reply('one ', 'length'),
+      context: CONTEXT,
+      payload: PAYLOAD,
+      threadSettings: undefined,
+      anchor: ANCHOR as never,
+    });
+
+    expect(joined).toMatchObject({
+      content: 'one two',
+      finishReason: 'cancelled',
+      outputTokens: 10,
+    });
+  });
+
   it('stops at the round cap and when the user stops', async () => {
     const endless = Array.from({ length: LONG_OUTPUT_MAX_ROUNDS + 5 }, () => reply('x', 'length'));
     const capped = build(endless);

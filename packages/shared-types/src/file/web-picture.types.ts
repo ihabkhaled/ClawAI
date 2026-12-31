@@ -5,4 +5,5 @@ import type { WebPictureMiss } from './web-picture-miss.enum';
  * web, or why there is none. Nothing is stored; the caller decides whether the copy may be shown first.
  */
 export type WebPictureRead =
-  { ok: true; base64: string; width: number; height: number } | { ok: false; miss: WebPictureMiss };
+  | { ok: true; base64: string; width: number; height: number; finalUrl?: string }
+  | { ok: false; miss: WebPictureMiss };

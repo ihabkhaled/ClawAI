@@ -22,6 +22,7 @@ import {
   hasPlanFeature,
   isCostClassOpen,
   isModelAllowedForUsage,
+  isModelHiddenByPlan,
   isModelUnlockedByCredit,
   isPaygCreditExhaustedError,
   keepFeatureLease,
@@ -338,6 +339,24 @@ export class AccessControlService {
     }
   }
 
+  // A model with no provider would skip every model check while routing guesses the provider and runs it.
+  private assertModelNamesProvider(
+    ent: UserEntitlements,
+    userId: string,
+    opts: SendMessageAccessOptions,
+  ): void {
+    if (!opts.model || opts.provider || ent.isAdmin) {
+      return;
+    }
+    this.logger.warn(`assertCanSendMessage: model without provider user=${userId} ${opts.model}`);
+    this.metrics.recordDenied(ModelAuthorizationDenialReason.PLAN, 0);
+    throw new BusinessException(
+      'The selected model is not available',
+      'MODEL_NOT_EXPOSED',
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
   async assertCanSendMessage(
     userId: string,
     opts: SendMessageAccessOptions = {},
@@ -350,6 +369,7 @@ export class AccessControlService {
     if (opts.requirePermission !== undefined) {
       this.assertPermissionGranted(ent, opts.requirePermission, userId);
     }
+    this.assertModelNamesProvider(ent, userId, opts);
     if (opts.provider && opts.model) {
       // Timed as one decision because that is what the caller waits on: the
       // plan check is local, the exposure check is a network hop, and only the
@@ -1173,6 +1193,7 @@ export class AccessControlService {
         provider,
         model,
         allowed,
+        ...(isModelHiddenByPlan(ent, provider, model) ? { hidden: true } : {}),
         ...(shown ? { costClass: shown } : {}),
         // Allowed on the plan (or admin) means included, so no credit is spent; a refused model
         // is never "covered". On a plan with a price limit (ADR-162) a model above it is allowed

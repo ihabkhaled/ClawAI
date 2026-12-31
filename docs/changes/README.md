@@ -8,6 +8,10 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Bugs found by testing the newest server changes](2026-12-31-newest-server-test-fixes.md)                                                                                   |
+| 2026-12-31 | [Public maths, the effort tick and a refused Deep research card](2026-12-31-ui-check-maths-effort-research-card.md)                                                         |
+| 2026-12-31 | [Outside pictures are not loaded, and the effort menu ticks a level the model has](2026-12-31-outside-pictures-and-default-effort.md)                                       |
+| 2026-12-31 | [Deep research: searches a time limit cut count as not delivered](2026-12-31-deep-research-time-cap-undelivered.md)                                                         |
 | 2026-12-31 | [The upload complete route reads as long as its client waits](2026-12-31-upload-complete-timeout.md)                                                                        |
 | 2026-12-31 | [Paid search vendors are capped per day, and keys stay out of logs](2026-12-31-search-cap-audit.md)                                                                         |
 | 2026-12-31 | [Deep research shared links: a suspended owner is checked on the read](2026-12-31-deep-research-share-gaps.md)                                                              |

@@ -18,6 +18,9 @@ import {
   resolveGeminiFileIdForUpload,
 } from '../utilities/provider-request-shape.utility';
 import { type ProviderRequestParamsManager } from './provider-request-params.manager';
+import { ProviderToolDialect } from '../../../common/enums';
+import { geminiNativeThinkingConfig } from '../utilities/gemini-native-thinking.utility';
+import { effortLevelForRequest } from '../utilities/provider-effort.utility';
 
 /** Gemini native generateContent bodies, with large attachments sent through the Files API. */
 export class GeminiRequestBodyManager {
@@ -73,10 +76,21 @@ export class GeminiRequestBodyManager {
       'buildGeminiNativeRequestBody',
     );
     const maxOutputTokens = resolveBoundedMaxTokens(threadSettings, executionOptions);
-    if (temperature !== undefined || maxOutputTokens !== undefined) {
+    const thinkingConfig = geminiNativeThinkingConfig(
+      model,
+      effortLevelForRequest(
+        this.params.resolveEffortForDialect(executionOptions, ProviderToolDialect.OPENAI),
+      ),
+    );
+    if (
+      temperature !== undefined ||
+      maxOutputTokens !== undefined ||
+      thinkingConfig !== undefined
+    ) {
       requestBody.generationConfig = {
         ...(temperature !== undefined ? { temperature } : {}),
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+        ...(thinkingConfig !== undefined ? { thinkingConfig } : {}),
       };
     }
     const tools = buildGeminiServerTools(serverTools);

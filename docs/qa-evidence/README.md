@@ -829,3 +829,9 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-upload-complete-timeout](2026-12-31-upload-complete-timeout.md)                                                             | PARTIAL |
 | [2026-12-31-search-cap-audit](2026-12-31-search-cap-audit.md)                                                                           | PARTIAL |
 | [2026-12-31-deep-research-share-gaps](2026-12-31-deep-research-share-gaps.md)                                                           | PARTIAL |
+| [2026-12-31-deep-research-time-cap-undelivered](2026-12-31-deep-research-time-cap-undelivered.md)                                       | PARTIAL |
+| [2026-12-31-stop-words-shown](2026-12-31-stop-words-shown.md)                                                                           | PARTIAL |
+| [2026-12-31-ui-check-maths-effort-research-card](2026-12-31-ui-check-maths-effort-research-card.md)                                     | PARTIAL |
+| [2026-12-31-newest-server-test-fixes](2026-12-31-newest-server-test-fixes.md)                                                           | PARTIAL |
+| [2026-12-31-outside-pictures-and-default-effort](2026-12-31-outside-pictures-and-default-effort.md)                                     | PARTIAL |
+| [2026-12-31-model-access-half-pick](2026-12-31-model-access-half-pick.md)                                                               | PARTIAL |

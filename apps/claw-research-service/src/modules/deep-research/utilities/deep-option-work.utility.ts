@@ -236,12 +236,12 @@ function tallyWith(
 
 /**
  * The units of an option that count, and those done. A job that ended in the middle of a unit counts it by what it
- * got. `lostToOutage`: the providers died, so what was scheduled and never searched is our failure and counts.
+ * got. `cutShort`: the providers died or the time ran out, so what was scheduled and never searched counts.
  */
 export function unitTotalsOf(
   work: DeepJobOptionWork,
-  lostToOutage: boolean,
+  cutShort: boolean,
 ): { counted: number; done: number } {
   const { done, failed } = tallyWith(work, work.units.at(0));
-  return { counted: lostToOutage ? Math.max(work.started, done + failed) : done + failed, done };
+  return { counted: cutShort ? Math.max(work.started, done + failed) : done + failed, done };
 }

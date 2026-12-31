@@ -25,7 +25,7 @@ export function useJudgeModelOptions(): {
   // the admin connectors list — otherwise normal users get only local models
   // in the judge picker even though the backend now accepts any cloud judge.
   const { models: cloudModels, isLoading: isLoadingCloud } = useAvailableConnectorModels();
-  const { isLocked } = useModelPlanAccess(cloudModels);
+  const { isLocked, isHidden } = useModelPlanAccess(cloudModels);
 
   const options = useMemo((): JudgeModelOption[] => {
     const local = localModels
@@ -49,7 +49,8 @@ export function useJudgeModelOptions(): {
         };
       });
 
-    const cloud = cloudModels.map((m) => ({
+    const shown = cloudModels.filter((m) => !isHidden(m.provider, m.modelKey));
+    const cloud = shown.map((m) => ({
       option: {
         value: `${m.provider}:${m.modelKey}`,
         label: `${m.provider} · ${m.displayName || m.modelKey}`,
@@ -78,7 +79,7 @@ export function useJudgeModelOptions(): {
     return [...local, ...cloud]
       .sort((a, b) => compareModelsByRecency(a.sortable, b.sortable))
       .map((entry) => entry.option);
-  }, [localModels, cloudModels, isLocked, lookupSize, t, locale]);
+  }, [localModels, cloudModels, isLocked, isHidden, lookupSize, t, locale]);
 
   return { options, isLoading: isLoadingLocal || isLoadingCloud };
 }

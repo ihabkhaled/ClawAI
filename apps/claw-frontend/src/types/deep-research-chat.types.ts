@@ -15,7 +15,7 @@ import type {
   DeepResearchStage,
 } from '@/enums/deep-research-chat.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
-import type { ChatMessage, ModelSelection, ResearchOptions } from '@/types';
+import type { ChatLimitNotice, ChatMessage, ModelSelection, ResearchOptions } from '@/types';
 import type {
   DeepResearchDisclosureDecision,
   DeepResearchDisclosureText,
@@ -392,6 +392,8 @@ export type UseDeepResearchSuggestionReturn = {
   caption: DeepResearchModeEntry | null;
   scope: DeepResearchScopeDraft;
   changeScope: (patch: Partial<DeepResearchScopeDraft>) => void;
+  /** Why the server refused the send as a plan or credit limit, else null (other errors are toasts). */
+  limitNotice: ChatLimitNotice | null;
 };
 
 export type UseDeepResearchStopReturn = {

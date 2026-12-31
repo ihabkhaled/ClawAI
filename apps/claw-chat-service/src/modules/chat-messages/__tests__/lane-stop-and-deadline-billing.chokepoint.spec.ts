@@ -2,6 +2,7 @@ import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { vi } from 'vitest';
 
 import { LaneTimeoutError } from '../../../common/errors';
+import { LongOutputManager } from '../managers/long-output.manager';
 import { ProviderCircuitBreakerManager } from '../managers/provider-circuit-breaker.manager';
 import { SamplingParameterSupportManager } from '../managers/sampling-parameter-support.manager';
 import {
@@ -231,6 +232,81 @@ describe('a native Gemini lane (answers whole, replayed as a stream)', () => {
     expect(response.finishReason).not.toBe('cancelled');
     expect(harness.access.finalizeCredit).toHaveBeenCalledTimes(1);
     expect(harness.access.releaseCredit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Stop while a long answer is being continued', () => {
+  it('keeps the continuation words the user saw, and bills exactly those', async () => {
+    const harness = await buildStopHarness();
+    provider.behave('first-words');
+    const out = new LongOutputManager(harness.manager, { append: vi.fn() } as never);
+    harness.stop.register(STOP_THREAD);
+
+    const pending = out.completeWith(
+      {
+        response: {
+          content: 'first half. ',
+          provider: OPENAI.provider,
+          model: OPENAI.model,
+          latencyMs: 1,
+          usedFallback: false,
+          finishReason: 'length',
+        },
+        context: makeStopContext(),
+        threadId: STOP_THREAD,
+        anchor: undefined,
+        stopped: () => false,
+      },
+      () => lane(harness, OPENAI, new AbortController().signal),
+    );
+    await vi.waitFor(() => expect(harness.events.get('emitContentDelta')).toHaveBeenCalled(), {
+      timeout: 5_000,
+      interval: 5,
+    });
+    await harness.stop.cancel(STOP_THREAD);
+
+    await expect(pending).resolves.toMatchObject({
+      content: `first half. ${FIRST_WORDS}`,
+      finishReason: 'cancelled',
+    });
+    expect(finalizedUsage(harness).completionTokens).toBe(Math.ceil(FIRST_WORDS.length / 4));
+  });
+});
+
+describe('a Stop while a whole answer is being replayed', () => {
+  it('bills the words shown, not the whole answer the model produced', async () => {
+    appConfigGet.mockReturnValue({
+      CONNECTOR_SERVICE_URL: provider.origin,
+      OLLAMA_GENERATE_TIMEOUT_MS: 10_000,
+      INTER_SERVICE_AUTH_TOKEN: 't'.repeat(32),
+      ENABLE_GEMINI_FILES_API: true,
+      ENABLE_ANTHROPIC_NATIVE_PDF: false,
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: true,
+      CHAT_TOOL_CATALOG_MAX_BYTES: 100_000,
+    });
+    const harness = await buildStopHarness();
+    const whole = 'word '.repeat(600);
+    provider.behave('whole-answer');
+    provider.queue({
+      candidates: [{ content: { parts: [{ text: whole }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 750 },
+    });
+
+    harness.stop.register(STOP_THREAD);
+    const pending = lane(
+      harness,
+      { provider: 'GEMINI', model: 'gemini-2.5-flash' },
+      new AbortController().signal,
+    );
+    await vi.waitFor(() => expect(harness.events.get('emitContentDelta')).toHaveBeenCalled(), {
+      timeout: 5_000,
+      interval: 2,
+    });
+    await harness.stop.cancel(STOP_THREAD);
+
+    const response = await pending;
+    expect(response.content.length).toBeLessThan(whole.length);
+    expect(finalizedUsage(harness).completionTokens).toBe(Math.ceil(response.content.length / 4));
   });
 });
 

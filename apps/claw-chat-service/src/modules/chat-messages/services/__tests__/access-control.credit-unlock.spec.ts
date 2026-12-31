@@ -86,6 +86,18 @@ describe('AccessControlService and a model bought credit opens', () => {
     service = new AccessControlService({} as unknown as PaygMeter);
   });
 
+  it.each([undefined, ''])('refuses a model sent with provider %j', async (provider) => {
+    getEntitlements.mockResolvedValue(user(EVERY_CLASS, { hiddenModels: KEYS }));
+    await expect(
+      service.assertCanSendMessage('u1', { provider, model: 'astra' }),
+    ).rejects.toMatchObject({ code: 'MODEL_NOT_EXPOSED' });
+  });
+
+  it('marks only a model the plan hides', async () => {
+    getEntitlements.mockResolvedValue(user(EVERY_CLASS, { hiddenModels: KEYS }));
+    await expect(listed()).resolves.toMatchObject({ allowed: false, hidden: true });
+  });
+
   it.each(PLANS)('%s: refused before a top-up, admitted after it', async (_slug, classes) => {
     getEntitlements.mockResolvedValue(user(classes, { hiddenModels: KEYS }));
     await expect(send()).rejects.toMatchObject({ code: 'MODEL_NOT_ALLOWED_FOR_PLAN' });

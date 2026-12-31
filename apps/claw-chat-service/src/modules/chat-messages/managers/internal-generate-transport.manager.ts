@@ -37,7 +37,10 @@ import {
   resolveFoldedAnswer,
 } from '../utilities/internal-generate-stream.utility';
 import { withHiddenThinkingBilled } from '../utilities/hidden-thinking-usage.utility';
-import { modelRequiresMaxCompletionTokens } from '../utilities/openai-request-shape.utility';
+import {
+  modelRequiresMaxCompletionTokens,
+  openAiEffortField,
+} from '../utilities/openai-request-shape.utility';
 import {
   redactProviderText,
   toProviderHttpFailure,
@@ -96,6 +99,9 @@ export class InternalGenerateTransportManager {
       ...(prepared.reasoningEffort === undefined
         ? {}
         : { reasoning_effort: prepared.reasoningEffort }),
+      ...(prepared.defaultEffort === undefined
+        ? {}
+        : openAiEffortField(prepared.provider, prepared.defaultEffort)),
       ...this.outputCapField(model, cappedMaxTokens),
     };
   }

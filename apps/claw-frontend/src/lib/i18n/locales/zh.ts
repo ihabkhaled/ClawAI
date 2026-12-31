@@ -70,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsZh } from './speech-costs/zh';
@@ -1272,6 +1273,7 @@ export const zh: TranslationDictionary = {
     imageGeneration: '图像生成',
     generatedImage: '生成的图像',
     downloadImage: '下载图片',
+    externalImageNotShown: '未加载外部图片',
     fileGeneration: '文件生成',
     generatingFile: '正在生成文件...',
     fileGenerationFailed: '文件生成失败',
@@ -5578,7 +5580,7 @@ export const zh: TranslationDictionary = {
       genericDescription: 'ClawAI 公开分享的对话。',
       published: '已发布 {date}',
       updated: '更新了{date}',
-      messageCount: '{count} 消息',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.zh,
       snapshotDisclaimer: '这是聊天所有者发布的只读副本。这不是现场对话。',
       roleUser: '用户',
       roleAssistant: '助手',

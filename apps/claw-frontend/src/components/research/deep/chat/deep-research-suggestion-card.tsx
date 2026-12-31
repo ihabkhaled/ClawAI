@@ -1,5 +1,6 @@
 import { Telescope } from 'lucide-react';
 
+import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { DeepResearchGateDialogLazy } from '@/components/research/deep/chat/deep-research-gate-dialog.lazy';
 import { DeepResearchScopeFields } from '@/components/research/deep/deep-research-scope-fields';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ export function DeepResearchSuggestionCard({
           {t('deepResearchChat.suggestion.run')}
         </Button>
       </div>
+      {view.limitNotice === null ? null : <ChatLimitNoticeCard notice={view.limitNotice} />}
       {view.guard.isOpen ? (
         <DeepResearchGateDialogLazy
           gate={view.guard.gate}

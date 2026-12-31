@@ -22,5 +22,8 @@ export const MATH_RENDER_OPTIONS = {
   trust: false,
 } as const;
 
+// invariant(security): caps maths drawn per message on public pages, which anyone can request
+export const PUBLIC_MATH_MAX_DOLLARS = 400;
+
 /** Classes of the drawn formula, which the text-direction pass must not read as prose. */
 export const MATH_RENDERED_CLASSES: ReadonlySet<string> = new Set(['katex', 'katex-display']);

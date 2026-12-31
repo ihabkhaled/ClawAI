@@ -223,7 +223,12 @@ export {
   buildCompareRunMarkdown,
   downloadMarkdownFile,
 } from './markdown-export.utility';
-export { formatTokensPerSecond, formatStreamTokens, formatCostUsd } from './stream-format.utility';
+export {
+  formatTokensPerSecond,
+  formatCount,
+  formatStreamTokens,
+  formatCostUsd,
+} from './stream-format.utility';
 export { serializeRuntimeEvent } from './runtime-event-serializer.utility';
 export {
   resolveRouterTraceLabel,

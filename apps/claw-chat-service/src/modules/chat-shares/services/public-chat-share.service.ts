@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { type Response } from 'express';
 
+import { ShareOwnerClient } from '../clients/share-owner.client';
 import { isValidPublicShareId } from '../../../common/utilities/public-share-id.utility';
 import {
   PUBLIC_SHARE_ASSET_CONTENT_TYPES,
@@ -37,6 +38,7 @@ export class PublicChatShareService {
     private readonly shares: ChatSharesRepository,
     private readonly mapper: ChatShareMapperService,
     private readonly assets: ShareAssetAdapter,
+    private readonly owners: ShareOwnerClient,
   ) {}
 
   /**
@@ -73,7 +75,7 @@ export class PublicChatShareService {
       throw new NotFoundException();
     }
     const asset = await this.shares.findPublicAsset(publicShareId, publicAssetId);
-    if (asset === null) {
+    if (asset === null || (await this.isOwnerBlocked(asset.ownerUserId))) {
       this.logger.debug('streamPublicAsset: no asset on an active share');
       throw new NotFoundException();
     }
@@ -97,6 +99,15 @@ export class PublicChatShareService {
     }
   }
 
+  private async isOwnerBlocked(ownerUserId: string): Promise<boolean> {
+    return (await this.owners.blockedAmong([ownerUserId])).has(ownerUserId);
+  }
+
+  private async withoutBlockedOwners<T extends { ownerUserId: string }>(rows: T[]): Promise<T[]> {
+    const blocked = await this.owners.blockedAmong(rows.map((row) => row.ownerUserId));
+    return rows.filter((row) => !blocked.has(row.ownerUserId));
+  }
+
   private async findPublic(publicShareId: string): Promise<PublicChatShareResponse | null> {
     // Shape-checked before the database is touched, so an enumeration sweep is
     // refused at the edge rather than costing a query per attempt.
@@ -105,7 +116,7 @@ export class PublicChatShareService {
       return null;
     }
     const share = await this.shares.findPublicByShareId(publicShareId);
-    if (share === null) {
+    if (share === null || (await this.isOwnerBlocked(share.ownerUserId))) {
       this.logger.debug('findPublic: no active public share');
       return null;
     }
@@ -130,9 +141,10 @@ export class PublicChatShareService {
       return { items: [], nextCursor: null };
     }
     const shares = await this.shares.listIndexable(locale, limit, decodedCursor);
+    // The cursor follows the database page; only the listed items lose a blocked owner's rows.
     const last = shares.at(-1);
     return {
-      items: shares.map((share) => ({
+      items: (await this.withoutBlockedOwners(shares)).map((share) => ({
         publicShareId: share.publicShareId,
         contentLocale: parseStoredLocale(share.contentLocale),
         updatedAt: share.updatedAt.toISOString(),
@@ -150,7 +162,7 @@ export class PublicChatShareService {
 
   async listRssEntries(locale: Locale, limit: number = 100): Promise<PublicChatRssEntry[]> {
     const shares = await this.shares.listIndexable(locale, limit, null);
-    return shares.map((share) => ({
+    return (await this.withoutBlockedOwners(shares)).map((share) => ({
       publicShareId: share.publicShareId,
       contentLocale: parseStoredLocale(share.contentLocale),
       title: share.title,

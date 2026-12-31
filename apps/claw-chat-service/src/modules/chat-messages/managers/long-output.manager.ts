@@ -67,7 +67,13 @@ export class LongOutputManager {
         // The written part is kept, still marked cut unless the user stopped it.
         return input.stopped?.() === true ? { ...joined, finishReason: 'cancelled' } : joined;
       }
-      if (reply.finishReason === 'cancelled' || reply.content.length === 0) {
+      // The words of a stopped continuation were shown and billed, so they stay in the stored answer.
+      if (reply.finishReason === 'cancelled') {
+        return reply.content.length === 0
+          ? { ...joined, finishReason: reply.finishReason }
+          : this.join(joined, reply);
+      }
+      if (reply.content.length === 0) {
         return { ...joined, finishReason: reply.finishReason ?? joined.finishReason };
       }
       joined = this.join(joined, reply);

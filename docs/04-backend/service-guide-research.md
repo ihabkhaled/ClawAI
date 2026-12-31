@@ -2045,8 +2045,9 @@ For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of
   job without a report are RELEASED.
 - **Facts** (`lineFactsOf`). Each option's cost and calls come from `research_job_charges`; the rest of the job's cost is the base
   line, so nothing is told twice. The base line counts searches, not requests: one engine of several is an answer, and
-  "found nothing" is an answer. A search stopped by the job's own limit is not counted; searches still planned when the
-  providers died are counted as not done. The counts are in `planState.searchUnits`.
+  "found nothing" is an answer. A search stopped by the job's own money or count limit, or by the owner, is not counted;
+  searches still planned when the providers died or the time limit ran out (`TIME_CAP`) are counted as not done, never past
+  the job's search cap. Option units already scheduled follow the same rule. The counts are in `planState.searchUnits`.
 - **What counts as used** (2026-12-31). Only settled calls: a call that failed or never answered is not the owner's. One engine page can
   need several requests, and an adapter names each one that is not to be paid (`SearchAdapterContext.onNetworkCallUnpaid`): a later
   page that failed, a refused first request, a free engine asked in the vendor's place. The ledger marks it `UNKNOWN`: it stays in
