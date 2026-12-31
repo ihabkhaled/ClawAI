@@ -1,17 +1,15 @@
 # ClawAI — agent router (canonical)
 
-Every agent starts here. This file routes. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
+This file routes every agent. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 `MISTRAL.md` and `QWEN.md` are generated from it; `CLAUDE.md`, `cursor.md` and
 `.cursorrules` add tool-specific notes and point back here
 ([ADR-170](docs/13-adr/adr-170-agents-md-is-the-canonical-router.md)).
 
-> **Before you finish any change, update every doc it makes stale (rule 63). The hooks will reject it otherwise.**
+> **Before you finish any change, update every doc it makes stale (rule 63). Hooks reject it otherwise.**
 >
-> **Testing is not optional.** Unit tests are one of 15 QA lanes. Walk them all and
-> record `docs/qa-evidence/<date>-<slug>.md` before calling anything done — start at
-> [`QA-WORKFLOW.md`](QA-WORKFLOW.md) ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)).
-> **VERY STRICT:** split test rounds, test all, fix all at once, one push, prod smoke only
-> ([rules/48](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+> **Testing is not optional:** walk all 15 QA lanes, record `docs/qa-evidence/<date>-<slug>.md`
+> ([`QA-WORKFLOW.md`](QA-WORKFLOW.md), [rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)).
+> VERY STRICT: test all, fix all, one push ([rules/48](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
 
 ## Identity
 

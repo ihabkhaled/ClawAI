@@ -11745,11 +11745,11 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 15384,
+          "bytes": 15259,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7220,
+          "bytes": 7076,
           "file": "CODEX.md"
         },
         {
@@ -11757,7 +11757,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6260,
+          "bytes": 6116,
           "file": "AGENTS.md"
         },
         {

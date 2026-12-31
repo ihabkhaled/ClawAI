@@ -1,7 +1,7 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 15384,
+      "bytes": 15259,
       "file": "CLAUDE.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6260,
+      "bytes": 6116,
       "file": "AGENTS.md"
     },
     {
