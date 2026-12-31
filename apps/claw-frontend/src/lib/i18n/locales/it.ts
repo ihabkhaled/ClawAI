@@ -1757,6 +1757,7 @@ export const it: TranslationDictionary = {
       imagesDropped:
         'Immagini scartate: la modalità solo-locale non ha alcun modello con capacità di visione installato. Scarica llava o moondream dal Catalogo Modelli per abilitarlo.',
     },
+    stoppedNotice: 'Questa risposta è stata interrotta prima di finire.',
     truncated: {
       title: 'Risposta troncata',
       body: 'La risposta ha raggiunto il limite di lunghezza ed è stata troncata. Rigenerala per ottenere la risposta completa.',

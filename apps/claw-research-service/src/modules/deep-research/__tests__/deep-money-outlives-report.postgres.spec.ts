@@ -15,6 +15,8 @@ import { ResearchJobDashboardRepository } from '../repositories/research-job-das
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
+import { lineFactsOf } from '../utilities/deep-job-money.utility';
+import { emptyPlanState } from '../utilities/deep-job-plan-state.utility';
 import {
   addJob,
   bytesOf,
@@ -125,6 +127,47 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
       expect((await read(job.id)).reportMarkdown).toBe(reportMarkdown);
     },
   );
+
+  const counted = {
+    ...emptyPlanState(),
+    pending: ['a private queued query'],
+    used: ['a private used query'],
+    searchUnits: { answered: 1, failed: 6 },
+    optionWork: {
+      MORE_LANGUAGES: {
+        units: [
+          {
+            queries: [{ query: 'a private option query', language: 'fr' }],
+            answered: 0,
+            failed: 1,
+          },
+        ],
+        started: 2,
+        done: 0,
+        failed: 1,
+        ended: false,
+        languages: ['fr'],
+      },
+    },
+  };
+
+  it('keeps what a removed job is priced on, without its words, by every removal', async () => {
+    const over = { planState: counted as never, stopReason: 'PROVIDERS_UNAVAILABLE' };
+    const deleted = await reported(over);
+    const erased = await reported({ ...over, pricePolicyVersion: NEWER });
+    const expired = await reported({ ...over, settledAt: NOW });
+    const facts = lineFactsOf(await read(deleted.id), []);
+
+    await repo.softDelete(deleted.id, deleted.userId, NOW);
+    await new AccountDeletionRepository(prisma as never).deleteAllForUser(erased.userId);
+    await repo.emptyExpired(NOW, NOW, 10);
+
+    for (const { id } of [deleted, erased, expired]) {
+      const row = await read(id);
+      expect(lineFactsOf(row, [])).toEqual(facts);
+      expect(JSON.stringify(row.planState)).not.toContain('private');
+    }
+  });
 
   it('does not let a late report write its text back on a deleted job', async () => {
     const job = await reported({

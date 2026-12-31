@@ -70,6 +70,10 @@ export const CREDIT_GRANT_RENEWAL_BATCH_SIZE = 200;
 // the wallet as it stands and the next call or the scheduler starts the period.
 export const CREDIT_GRANT_ROLL_TRIES = 5;
 
+// invariant(math): tries to split one hold between the grant and bought credit while the same user's other holds keep
+// moving the grant counter, before the hold is refused as it was after one try.
+export const CREDIT_HOLD_SPLIT_TRIES = 10;
+
 // ── Ledger / API bounds ─────────────────────────────────────────────────────
 
 export const CREDIT_REQUEST_ID_MAX_LENGTH = 128;

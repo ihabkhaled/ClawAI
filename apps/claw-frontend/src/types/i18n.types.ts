@@ -1573,6 +1573,8 @@ export type TranslationDictionary = {
     };
     // Banner shown on assistant messages where the model ran out of
     // length limit mid-generation, output cap or context window (truncatedAtContextLimit).
+    /** Under an answer that was stopped before it finished. */
+    stoppedNotice: string;
     truncated: {
       title: string;
       body: string;

@@ -19,6 +19,7 @@ import {
   toRawTokenBreakdown,
 } from '@claw/shared-utilities';
 
+import { QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
 import { BusinessException, PaygRejectionException } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import {
@@ -35,6 +36,7 @@ import {
   type QuotaCounterTtls,
   type QuotaPeriodKeys,
   type WeightedFinalizeInput,
+  type WeightedReserveResult,
 } from '../../quota/types/quota.types';
 import {
   buildAdjustArgv,
@@ -67,6 +69,7 @@ import {
 } from '../constants/credit-free-allowance.constants';
 import {
   CREDIT_HOLD_OVERDRAWN_REASON,
+  CREDIT_HOLD_SPLIT_TRIES,
   PLATFORM_COST_SURFACES,
 } from '../constants/credit.constants';
 import {
@@ -1429,25 +1432,29 @@ export class CreditReservationManager {
     const creditPeriodKey = wallet.paidPeriodStartAt?.toISOString();
     const periods = { ...buildPeriodKeys(now), creditPeriodKey };
     const keys = buildQuotaKeys(input.userId, periods);
-    const split = boughtOnly
-      ? { grantMicroUsd: 0n, purchasedMicroUsd: holdMicroUsd }
-      : splitHoldAcrossBuckets(holdMicroUsd, wallet, await this.readOutstanding(keys));
+    const splitNow = async (): Promise<CreditBucketSplit> =>
+      boughtOnly
+        ? { grantMicroUsd: 0n, purchasedMicroUsd: holdMicroUsd }
+        : splitHoldAcrossBuckets(holdMicroUsd, wallet, await this.readOutstanding(keys));
+    const takeHold = async (held: CreditBucketSplit): Promise<WeightedReserveResult | null> =>
+      this.evalHold(input, wallet, held, keys, now);
     const reservationId = randomUUID();
 
-    const raw = await this.redis
-      .getClient()
-      .eval(
-        RESERVE_QUOTA_LUA,
-        keys.length,
-        ...keys,
-        ...buildReserveArgv(
-          buildCreditLimits(wallet),
-          buildCreditReservationInput(input, split),
-          now,
-          CreditReservationManager.holdTtls(readQuotaCounterTtls(this.tunables), wallet, now),
-        ),
-      );
-    const outcome = parseReserveOutcome(raw);
+    let split = await splitNow();
+    let outcome = await takeHold(split);
+    // The split is read before the atomic step, so holds taken in between can empty the grant under it. Bought
+    // credit, or a grant given back since, may still pay: split again, a bounded number of times. A refused try
+    // moved no counter, so there is nothing to undo.
+    for (
+      let tries = 1;
+      tries < CREDIT_HOLD_SPLIT_TRIES &&
+      outcome?.ok === false &&
+      outcome.window === QuotaRejectionWindow.CREDIT_GRANT;
+      tries += 1
+    ) {
+      split = await splitNow();
+      outcome = await takeHold(split);
+    }
     if (!outcome?.ok) {
       this.logger.warn(
         `commitHold: refused user=${input.userId} window=${outcome === null ? 'PARSE_FAILURE' : outcome.window}`,
@@ -1472,6 +1479,30 @@ export class CreditReservationManager {
       split,
       ceiling,
     );
+  }
+
+  /** One atomic try at the hold, with this split. */
+  private async evalHold(
+    input: CreditReserveInput,
+    wallet: UserCreditWallet,
+    split: CreditBucketSplit,
+    keys: string[],
+    now: Date,
+  ): Promise<WeightedReserveResult | null> {
+    const raw = await this.redis
+      .getClient()
+      .eval(
+        RESERVE_QUOTA_LUA,
+        keys.length,
+        ...keys,
+        ...buildReserveArgv(
+          buildCreditLimits(wallet),
+          buildCreditReservationInput(input, split),
+          now,
+          CreditReservationManager.holdTtls(readQuotaCounterTtls(this.tunables), wallet, now),
+        ),
+      );
+    return parseReserveOutcome(raw);
   }
 
   /** A paid month's grant holds live until that month ends, also when that is in the next calendar month. */

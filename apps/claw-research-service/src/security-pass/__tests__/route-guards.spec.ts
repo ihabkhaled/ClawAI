@@ -41,6 +41,15 @@ const OWNER_ONLY: ReadonlySet<string> = new Set([
   'DELETE research/deep/jobs/:id/share/',
 ]);
 
+/**
+ * Open to any signed-in person by owner decision (2026-12-31): translating a report somebody shared with them. No
+ * permission applies to another person's link; the share token, the throttle and the daily money cap bound it.
+ */
+const SIGNED_IN_ONLY: ReadonlySet<string> = new Set([
+  'POST research/deep/shared/translations/',
+  'POST research/deep/shared/translations/status',
+]);
+
 const VERBS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'ALL', 'OPTIONS', 'HEAD'];
 
 function guardNames(target: object): string[] {
@@ -132,7 +141,8 @@ describe('research-service routes (threat 3, access)', () => {
       (route) =>
         !route.isPublic &&
         route.permissions.length === 0 &&
-        !OWNER_ONLY.has(`${route.verb} ${route.path}`),
+        !OWNER_ONLY.has(`${route.verb} ${route.path}`) &&
+        !SIGNED_IN_ONLY.has(`${route.verb} ${route.path}`),
     );
     expect(bare.map((route) => `${route.where} ${route.verb} ${route.path}`)).toEqual([]);
   });

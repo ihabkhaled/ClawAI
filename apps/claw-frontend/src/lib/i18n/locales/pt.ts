@@ -1736,6 +1736,7 @@ export const pt: TranslationDictionary = {
       imagesDropped:
         'Imagens descartadas: o modo apenas-local não tem nenhum modelo com capacidade de visão instalado. Baixe llava ou moondream do Catálogo de Modelos para habilitar.',
     },
+    stoppedNotice: 'Esta resposta foi interrompida antes de terminar.',
     truncated: {
       title: 'Resposta truncada',
       body: 'A resposta atingiu o limite de tamanho e foi cortada. Gere novamente para obter a resposta completa.',

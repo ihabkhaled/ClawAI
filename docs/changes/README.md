@@ -8,6 +8,9 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Stopped answers are marked, and maths is drawn](2026-12-31-stopped-answers-and-maths.md)                                                                                   |
+| 2026-12-31 | [Credit: a hold is split again when parallel holds emptied the plan grant](2026-12-31-credit-hold-resplits-under-parallel-use.md)                                           |
+| 2026-12-31 | [Deep research: a delete before the settlement keeps the price facts](2026-12-31-deep-research-delete-keeps-price-facts.md)                                                 |
 | 2026-12-31 | [Lab effort list and repeated escalation models](2026-12-31-browser-compare-labs.md)                                                                                        |
 | 2026-12-31 | [Picture cards under an answer (switched off)](2026-12-31-picture-cards.md)                                                                                                 |
 | 2026-12-31 | [The chat's Deep research card shows the privacy warning](2026-12-31-research-card-privacy-warning.md)                                                                      |

@@ -41,6 +41,7 @@ import {
   REMOVED_REPORT,
   writtenReport,
 } from '../utilities/deep-job-removal.utility';
+import { stripPlanStates } from '../utilities/deep-job-removal-write.utility';
 import { atLimitColumnsOf } from '../utilities/deep-job-pause.utility';
 import { lockPlatformMoney, platformCommittedOf } from '../utilities/deep-platform-money.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
@@ -626,6 +627,7 @@ export class ResearchJobRepository {
         where: { ...gone, ...writtenReport() },
         data: REMOVED_REPORT,
       });
+      await stripPlanStates(tx, gone);
       await tx.researchJobSource.deleteMany({ where: { job: gone } });
       await tx.researchReportRevision.deleteMany({ where: { job: gone } });
       await tx.researchReportTranslation.deleteMany({ where: { job: gone } });

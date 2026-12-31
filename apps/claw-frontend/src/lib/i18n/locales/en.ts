@@ -1698,6 +1698,7 @@ export const en: TranslationDictionary = {
       imagesDropped:
         'Images dropped: local-only mode has no vision-capable model installed. Pull llava or moondream from the Model Catalog to enable.',
     },
+    stoppedNotice: 'This answer was stopped before it finished.',
     truncated: {
       title: 'Response truncated',
       body: 'The answer hit its length limit and was cut off. Regenerate to get the full answer.',

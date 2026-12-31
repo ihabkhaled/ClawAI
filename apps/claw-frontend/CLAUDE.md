@@ -2578,3 +2578,10 @@ Draw a chat answer with `AnswerBody`, other model text with `AnswerText` (`compo
 import `@/lib/markdown` in a chat component. Read what an answer shows from metadata only in
 `utilities/answer-body.utility.ts`. A new result card goes into `answer-renderer-parity.test.ts`. Pass the stored
 message as `message=`, or the answer has no picture cards (ADR-359).
+
+## Maths and stopped answers in chat (2026-12-31)
+
+- `MarkdownRenderer` draws `$x$`, `$$x$$`, `\(x\)` and `\[x\]` with KaTeX. `prepareMarkdownMath` keeps prices
+  ("$5 and $10"), code and URLs as written. KaTeX is imported only by `lib/markdown/math-plugins.ts`, loaded on
+  demand (rules/47), and runs after `rehype-sanitize` with `trust: false`. Public share pages still show the source.
+- `metadata.answerStopped` (chat answers and Compare lanes) draws `AnswerStoppedLine`. Lab answers do not carry it yet.

@@ -5,6 +5,7 @@ import { CheckCircle, Clock, Trophy, XCircle, Zap } from 'lucide-react';
 import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AnswerSegments } from '@/components/chat/answer-segments';
+import { AnswerStoppedLine } from '@/components/chat/answer-stopped-line';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
@@ -175,6 +176,7 @@ export function CompareResultCard({
           rawClassName="font-mono text-sm"
         />
         <EffortNoticeLine metadata={laneMetadata} />
+        <AnswerStoppedLine metadata={laneMetadata} />
         {hasJudgeDetails && judgeMessage ? (
           <div className="border-border/60 mt-4 border-t pt-3">
             <JudgeRefereeDetails message={judgeMessage} />

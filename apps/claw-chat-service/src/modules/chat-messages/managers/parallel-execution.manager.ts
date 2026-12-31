@@ -73,6 +73,7 @@ import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
+import { buildStoppedMetaPart } from '../utilities/answer-outcome-metadata.utility';
 import { imageMaskRefusalMetaPart } from '../utilities/image-mask-refusal.utility';
 import { buildVendorToolsMetaPart } from '../utilities/assistant-metadata.utility';
 import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
@@ -955,6 +956,7 @@ export class ParallelExecutionManager {
       tokenContext: llmResponse.tokenContext ?? TokenLedgerContext.COMPARE,
       status: 'completed',
       errorMessage: null,
+      finishReason: llmResponse.finishReason,
       attachmentDelivery,
       ...this.laneExtras(withPictureCard(llmResponse, latestUserPrompt)),
     };
@@ -1215,6 +1217,7 @@ export class ParallelExecutionManager {
       ...this.buildJudgeTokenMetaPart(response),
       // One shared enricher run feeds every lane, so each lane stores the same sources and [n] list.
       ...surfaceResearchMetaPart(response.researchTranscript),
+      ...buildStoppedMetaPart(response),
       ...buildMediaMetaPart(response),
       // A refused media request: the lane shows the translated notice, as normal chat does.
       ...imageMaskRefusalMetaPart(response.imageMaskRefusal),

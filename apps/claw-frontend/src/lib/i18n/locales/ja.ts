@@ -1705,6 +1705,7 @@ export const ja: TranslationDictionary = {
       imagesDropped:
         '画像が削除されました: ローカル専用モードにはビジョン対応モデルがインストールされていません。有効にするには、モデル カタログから llava または Moondream を取得します。',
     },
+    stoppedNotice: 'この回答は完了前に停止されました。',
     truncated: {
       title: '応答が切り詰められました',
       body: '回答が長さの上限に達したため途中で切れました。完全な回答を得るには再生成してください。',

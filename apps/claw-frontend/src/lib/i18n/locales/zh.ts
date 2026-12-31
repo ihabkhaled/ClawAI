@@ -1607,6 +1607,7 @@ export const zh: TranslationDictionary = {
       imagesDropped:
         '图像丢失：仅本地模式未安装具有视觉功能的模型。从模型目录中拉出 llava 或 Moondream 来启用。',
     },
+    stoppedNotice: '此回答在完成前已停止。',
     truncated: {
       title: '响应被截断',
       body: '回答已达到长度上限而被截断。请重新生成以获取完整回答。',

@@ -1745,6 +1745,7 @@ export const es: TranslationDictionary = {
       imagesDropped:
         'Imágenes descartadas: el modo solo-local no tiene ningún modelo con capacidad de visión instalado. Descarga llava o moondream desde el Catálogo de Modelos para activarlo.',
     },
+    stoppedNotice: 'Esta respuesta se detuvo antes de terminar.',
     truncated: {
       title: 'Respuesta truncada',
       body: 'La respuesta alcanzó su límite de longitud y se cortó. Vuelve a generarla para obtener la respuesta completa.',

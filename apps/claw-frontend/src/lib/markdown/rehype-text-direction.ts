@@ -1,3 +1,4 @@
+import { MATH_RENDERED_CLASSES } from '@/constants/markdown-math.constants';
 import {
   BIDI_BLOCK_TAGS,
   BIDI_CODE_TAGS,
@@ -9,13 +10,19 @@ import { TextDirection } from '@/enums/text-direction.enum';
 import type { BidiHastNode } from '@/types/text-direction.types';
 import { hasRtlLetter, resolveTextDirection } from '@/utilities/text-direction.utility';
 
+/** A drawn formula: its letters say nothing about the sentence's direction. */
+function isFormula(node: BidiHastNode): boolean {
+  const classes = node.properties?.['className'];
+  return Array.isArray(classes) && classes.some((name) => MATH_RENDERED_CLASSES.has(String(name)));
+}
+
 /** A node's own prose: code is left out, and a list item skips nested lists. */
 function proseOf(node: BidiHastNode, skipLists: boolean): string {
   if (node.type === 'text') {
     return node.value ?? '';
   }
   const tag = node.tagName ?? '';
-  if (BIDI_CODE_TAGS.has(tag)) {
+  if (BIDI_CODE_TAGS.has(tag) || isFormula(node)) {
     return ' ';
   }
   const text = (node.children ?? [])
@@ -71,6 +78,10 @@ function directionOf(node: BidiHastNode, tag: string): TextDirection | undefined
 }
 
 function visit(node: BidiHastNode, listDirection: TextDirection | undefined): void {
+  // KaTeX lays out its own tree; it is kept left-to-right in the stylesheet.
+  if (isFormula(node)) {
+    return;
+  }
   const tag = node.type === 'element' ? (node.tagName ?? '') : '';
   const direction = tag === '' ? undefined : directionOf(node, tag);
   // The marker follows the item's own `dir`. An item that reads the other way

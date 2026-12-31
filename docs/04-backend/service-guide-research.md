@@ -1249,6 +1249,9 @@ removed job.
   job deleted before its settlement was given back. `reportMarkdown` now becomes the mark `[deleted]` whenever a report existed.
   A job without one keeps its empty value and is still given back.
 - The admin refund figures read the same column, so a charged job no longer turns into a refund when its report is deleted.
+- **The counts in `planState` are price facts too.** The newer price rules read the answered and failed searches and each
+  option's units from it (`lineFactsOf`). A removal wiped the whole column, so a job deleted before its settlement was
+  priced as if nothing had been counted. Removals now keep `moneyStateOf`: the numbers, no query and no language.
 - An `ACCOUNT` row exists only for a job that still owes a settlement under a price rule this image does not run. The sweep
   deletes it once it is settled.
 - `research_job_charges` points at its job with `ON DELETE RESTRICT`: no code, this release or an older one, can delete a job

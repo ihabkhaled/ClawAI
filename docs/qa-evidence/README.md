@@ -823,3 +823,5 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-research-card-privacy-warning](2026-12-31-research-card-privacy-warning.md)                                                 | PARTIAL |
 | [2026-12-31-browser-compare-labs](2026-12-31-browser-compare-labs.md)                                                                   | PARTIAL |
 | [2026-12-31-picture-cards](2026-12-31-picture-cards.md)                                                                                 | PARTIAL |
+| [2026-12-31-deep-research-heavy-load](2026-12-31-deep-research-heavy-load.md)                                                           | PARTIAL |
+| [2026-12-31-narrow-screens-maths-stopped](2026-12-31-narrow-screens-maths-stopped.md)                                                   | PARTIAL |

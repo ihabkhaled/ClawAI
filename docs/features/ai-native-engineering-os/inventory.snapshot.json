@@ -12625,7 +12625,7 @@
           "file": "skills/run-live-intelligence-qa.md"
         },
         {
-          "bytes": 17334,
+          "bytes": 17660,
           "file": "skills/run-the-deep-research-e2e-lane.md"
         },
         {
@@ -12743,7 +12743,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6596
+        "value": 6597
       },
       "localeCount": 13,
       "locales": [
@@ -16166,7 +16166,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 798
+        "testFiles": 799
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16190,7 +16190,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1654
+        "testFiles": 1656
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16230,7 +16230,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 410
+        "testFiles": 411
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17337,7 +17337,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5915,
+    "totalTestFiles": 5919,
     "workspaceCount": 36
   }
 }

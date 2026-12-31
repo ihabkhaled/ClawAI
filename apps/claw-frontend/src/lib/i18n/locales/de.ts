@@ -1766,6 +1766,7 @@ export const de: TranslationDictionary = {
       imagesDropped:
         'Bilder verworfen: Im Nur-lokal-Modus ist kein bildfähiges Modell installiert. Ziehen Sie llava oder moondream aus dem Modellkatalog, um es zu aktivieren.',
     },
+    stoppedNotice: 'Diese Antwort wurde vor dem Ende gestoppt.',
     truncated: {
       title: 'Antwort abgeschnitten',
       body: 'Die Antwort hat ihre Längengrenze erreicht und wurde abgeschnitten. Generiere sie neu, um die vollständige Antwort zu erhalten.',

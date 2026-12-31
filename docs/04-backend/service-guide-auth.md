@@ -898,6 +898,9 @@ Both routes are under `internal/credit`, need the service token and are not rout
 - `may-start` refuses only a user whose recorded cost has reached the limit. `expectedCostMicroUsd` is used for one thing:
   whether bought credit covers the work past the limit.
 - A hold is verified against the wallet the atomic step returns and undone if it no longer fits.
+- A hold refused on the grant window is split again between the grant and bought credit, at most
+  `CREDIT_HOLD_SPLIT_TRIES` times. Before (until 2026-12-31): parallel holds that emptied the grant between the read and
+  the atomic step made it refuse a user whose bought credit covered the hold.
 - `isCreditChargingOn(settings, userId)` is the one place that reads the switch: the main switch, else the pilot list.
   `planMoneyLimitMicroUsd(plan)` is the one place that reads the plan's money limit.
 - The pilot list is a system setting (`PUT admin/settings/payg.credit.pilot_user_ids`), not a tunables-registry entry:

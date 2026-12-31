@@ -2,12 +2,16 @@ import { Injectable } from '@nestjs/common';
 
 import { ResearchCostOrigin, ResearchJobRemoval } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { FINISHED_JOB_STATUSES } from '../../deep-research/utilities/deep-job-queries.utility';
+import {
+  DEEP_JOB_TX_OPTIONS,
+  FINISHED_JOB_STATUSES,
+} from '../../deep-research/utilities/deep-job-queries.utility';
 import {
   REMOVED_JOB_TEXTS,
   REMOVED_REPORT,
   writtenReport,
 } from '../../deep-research/utilities/deep-job-removal.utility';
+import { stripPlanStates } from '../../deep-research/utilities/deep-job-removal-write.utility';
 import {
   knownPricePolicy,
   unsettledUnknownPolicy,
@@ -128,28 +132,29 @@ export class AccountDeletionRepository {
     const kept = { userId, ...unsettledUnknownPolicy() };
     // The reason lets the retention sweep delete the row once it is settled, whenever that is.
     const noText = { ...REMOVED_JOB_TEXTS, removal: ResearchJobRemoval.ACCOUNT };
-    const [, , , , , active, ended] = await this.prisma.$transaction([
-      this.prisma.researchJobSource.deleteMany({ where: { job: kept } }),
-      this.prisma.researchReportRevision.deleteMany({ where: { job: kept } }),
-      this.prisma.researchReportTranslation.deleteMany({ where: { job: kept } }),
-      this.prisma.researchJob.updateMany({
+    return this.prisma.$transaction(async (tx) => {
+      await tx.researchJobSource.deleteMany({ where: { job: kept } });
+      await tx.researchReportRevision.deleteMany({ where: { job: kept } });
+      await tx.researchReportTranslation.deleteMany({ where: { job: kept } });
+      await tx.researchJob.updateMany({
         where: { AND: [kept, writtenReport()] },
         data: REMOVED_REPORT,
-      }),
-      this.prisma.researchJob.updateMany({
+      });
+      await tx.researchJob.updateMany({
         where: { ...kept, deletedAt: null, status: { in: FINISHED_JOB_STATUSES } },
         data: { deletedAt: new Date() },
-      }),
-      this.prisma.researchJob.updateMany({
+      });
+      const active = await tx.researchJob.updateMany({
         where: { ...kept, status: { notIn: FINISHED_JOB_STATUSES } },
         data: { ...noText, cancelRequested: true },
-      }),
-      this.prisma.researchJob.updateMany({
+      });
+      const ended = await tx.researchJob.updateMany({
         where: { ...kept, status: { in: FINISHED_JOB_STATUSES } },
         data: noText,
-      }),
-    ]);
-    return active.count + ended.count;
+      });
+      await stripPlanStates(tx, kept);
+      return active.count + ended.count;
+    }, DEEP_JOB_TX_OPTIONS);
   }
 
   /**

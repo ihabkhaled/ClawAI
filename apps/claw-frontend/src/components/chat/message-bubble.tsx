@@ -15,6 +15,7 @@ import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AnswerExpandDialog } from '@/components/chat/answer-expand-dialog';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { AnswerSegments } from '@/components/chat/answer-segments';
+import { AnswerStoppedLine } from '@/components/chat/answer-stopped-line';
 import { ArchiveResultNotice } from '@/components/chat/archive-result-notice';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
@@ -355,6 +356,7 @@ function MessageBubbleBase({
         {/* What the model said between tool calls, before its final answer. */}
         <AnswerSegments segments={answerSegments} />
         {isUser ? null : <EffortNoticeLine metadata={metadata ?? null} />}
+        {isUser ? null : <AnswerStoppedLine metadata={metadata ?? null} />}
 
         {/* data-quote-source-id: a selection inside this element can be quoted
             into the composer with this message as its source (Batch 2). */}

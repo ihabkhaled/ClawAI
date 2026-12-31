@@ -1989,6 +1989,12 @@ own timeout; a 429 returns in well under a second, so an outage of refusals adds
   `StreamCancellationService.carryStop` leaves a 20 s Redis marker so the answer that follows, on any replica, starts
   stopped. A run replaced by a newer one (`STREAM_RUN_REPLACED_MESSAGE`) is never carried.
 
+## Stopped answers are marked (2026-12-31)
+
+An assistant message whose model call ended as `cancelled` (Stop, or a run cut by a deadline) stores
+`metadata.answerStopped: true` (`buildStoppedMetaPart`), in normal chat and in each Compare lane. The words already
+produced are kept and billed as before; the chat only says the answer was stopped.
+
 ## Read it all, write it all (ADR-231, 2026-11-28)
 
 A file larger than the answering model's window is read in model-sized parts (one metered call each) and answered from

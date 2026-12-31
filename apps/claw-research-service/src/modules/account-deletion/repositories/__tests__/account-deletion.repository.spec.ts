@@ -58,9 +58,13 @@ function build(seed: Record<string, Row[]> = {}) {
     tunableSetting: table(),
     tunableSettingHistory: table(),
   };
-  const prisma = {
+  const prisma: Record<string, unknown> = {
     ...tables,
-    $transaction: vi.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
+    // Both forms Prisma offers: a list of operations, or a callback given the client.
+    $transaction: vi.fn(
+      async (work: Array<Promise<unknown>> | ((tx: unknown) => Promise<unknown>)) =>
+        Array.isArray(work) ? Promise.all(work) : work(prisma),
+    ),
   };
   return { tables, prisma, repository: new AccountDeletionRepository(prisma as never) };
 }

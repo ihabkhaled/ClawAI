@@ -212,3 +212,8 @@ workspace. Job by job:
 Review when: a command, gate, toolchain version or hook changes.
 
 `npm run disk:check` reports developer-disk use and `npm run disk:clean` removes what can be rebuilt ([rules/81](../rules/81-the-developer-disk-is-kept-clean.md)).
+
+## Maths rendering packages (2026-12-31)
+
+`katex`, `remark-math` and `rehype-katex` draw maths in chat. The root `overrides.katex` pins 0.18 because 0.16
+carries GHSA-238p-pmpm-9mq7.

@@ -1755,6 +1755,7 @@ export const fr: TranslationDictionary = {
       imagesDropped:
         "Images ignorées : le mode local uniquement n'a aucun modèle prenant en charge la vision installé. Téléchargez llava ou moondream depuis le Catalogue de Modèles pour l'activer.",
     },
+    stoppedNotice: 'Cette réponse a été arrêtée avant la fin.',
     truncated: {
       title: 'Réponse tronquée',
       body: 'La réponse a atteint sa limite de longueur et a été coupée. Régénérez-la pour obtenir la réponse complète.',
