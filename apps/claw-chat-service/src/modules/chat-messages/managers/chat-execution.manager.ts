@@ -1091,7 +1091,7 @@ export class ChatExecutionManager implements OnModuleInit {
         startTime,
         usedFallback,
         threadSettings,
-        this.applyPaygCeiling(hold, requestedMax, executionOptions),
+        this.applyPaygCeiling(hold, requestedMax, executionOptions, threadSettings),
         streamContext,
       );
     } catch (error: unknown) {
@@ -1619,7 +1619,7 @@ export class ChatExecutionManager implements OnModuleInit {
         usedFallback,
         threadSettings,
         routingMode,
-        this.applyPaygCeiling(hold, requestedMax, executionOptions),
+        this.applyPaygCeiling(hold, requestedMax, executionOptions, threadSettings),
       );
       return { hold, response };
     } catch (error: unknown) {
@@ -2244,23 +2244,28 @@ export class ChatExecutionManager implements OnModuleInit {
   /**
    * Sends the provider the ceiling the hold paid for, never the one we asked for.
    *
-   * Only rewrites the options when the meter actually took something away. An
-   * unmetered hold returns the requested ceiling unchanged, and forcing it into
-   * `executionOptions` would start sending an explicit `max_tokens` on paths
-   * that deliberately let the model pick its own stop token.
+   * A metered call always carries a limit, because thinking is output the user
+   * pays for and settlement is capped at the hold: without one a model could
+   * think past the money held (ADR-357). An unmetered hold leaves the options
+   * alone, so the paths that deliberately let the model pick its own stop token
+   * still do.
    */
   private applyPaygCeiling(
     hold: PaygHold,
     requestedMax: number,
     executionOptions: ExecutionOptions | undefined,
+    threadSettings: ThreadSettings | undefined,
   ): ExecutionOptions | undefined {
-    return hold.maxOutputTokens >= requestedMax
+    const held = Math.min(hold.maxOutputTokens, requestedMax);
+    const sent = executionOptions?.maxOutputTokens ?? threadSettings?.maxTokens ?? undefined;
+    const couldPassHold = hold.metered && (sent === undefined || sent > held);
+    return hold.maxOutputTokens >= requestedMax && !couldPassHold
       ? executionOptions
       : {
           fastPathEnabled: false,
           applyShortResponseConstraint: false,
           ...executionOptions,
-          maxOutputTokens: hold.maxOutputTokens,
+          maxOutputTokens: Math.min(held, sent ?? held),
         };
   }
 
@@ -2312,15 +2317,14 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
-   * Gemini's hidden thinking (ADR-267): the provider bills it, no user does. Written to its own
-   * record and nowhere else, so no hold, counter, price or invoice can read it. Native
-   * `generateContent` already reports thinking inside the completion, so it has none left to record.
+   * Gemini's hidden thinking when the call gave no answer: the provider bills it, no user does (ADR-250).
+   * Written to its own record and nowhere else, so no hold, counter, price or invoice can read it. The
+   * thinking of an answered call is in its output and is charged there (ADR-357), so none is left here.
    */
   private recordUnbilledThinking(
     userId: string,
     response: UnbilledThinkingSpend,
     context: string,
-    answered = true,
   ): void {
     const thinkingTokens = response.unreportedOutputTokens ?? 0;
     if (!userId || response.provider !== GEMINI_PROVIDER || thinkingTokens <= 0) {
@@ -2333,7 +2337,7 @@ export class ChatExecutionManager implements OnModuleInit {
       thinkingTokens,
       promptTokens: response.inputTokens ?? 0,
       context,
-      answered,
+      answered: false,
     });
   }
 
@@ -2341,7 +2345,7 @@ export class ChatExecutionManager implements OnModuleInit {
   private recordFailedStreamThinking(error: unknown, userId: string, context: string): void {
     const spent = error instanceof Error ? this.thinkingOfFailedStreams.get(error) : undefined;
     if (spent !== undefined) {
-      this.recordUnbilledThinking(userId, spent, context, false);
+      this.recordUnbilledThinking(userId, spent, context);
     }
   }
 

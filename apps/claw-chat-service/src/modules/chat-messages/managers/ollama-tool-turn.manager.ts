@@ -288,7 +288,10 @@ export class OllamaToolTurnManager {
     completionText: string,
     holdLedger: ToolLoopHoldLedger,
   ): Promise<void> {
-    const usage = extractOllamaUsage(data ?? {}, { promptText, completionText });
+    const usage = extractOllamaUsage(data ?? {}, {
+      promptText,
+      completionText: `${completionText}${data?.message?.thinking ?? ''}`,
+    });
     const outcome = await this.accessControlService.finalizeCredit(hold, {
       promptTokens: usage.promptTokens,
       completionTokens: usage.completionTokens,

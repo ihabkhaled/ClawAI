@@ -103,7 +103,8 @@ The one table for Gemini's hidden thinking, used by chat-service (Highlight pick
   to `max_tokens`. Probe a new Gemini model before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
 - `unreportedOutputTokens(body)`: `total_tokens - prompt_tokens - completion_tokens`, never below 0. Gemini reports
   its thinking only in the total. A provider that already counts reasoning in completion gives 0, so
-  `completion + unreported` counts each billed token once.
+  `completion + unreported` counts each billed token once. chat bills users for it through one rule
+  ([ADR-357](../../docs/13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)).
 
 ## private-key (2026-12-03)
 

@@ -126,6 +126,7 @@ describe('chat settings registry', () => {
     ['vendorToolsEnabled', true],
     ['vendorToolsFreePlanEnabled', false],
     ['effortEnabled', false],
+    ['grokThinkingHoldTokens', 8_192],
     ['richAnswersChartsEnabled', false],
     ['vendorWebSearchEnabled', true],
     ['vendorCodeExecutionEnabled', true],
@@ -230,7 +231,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(109);
+    expect(chatSettingsRegistry.definitions).toHaveLength(110);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -418,6 +419,7 @@ describe('chat settings registry', () => {
       'chat.fileTurnMaxWaitMs',
       'chat.generationConcurrencyMaxPerUser',
       'chat.generationConcurrencySlotTtlMs',
+      'chat.grokThinkingHoldTokens',
       'chat.linkFileContextTurnMaxChars',
       'chat.linkFileContextTurns',
       'chat.linkFileFallbackMaxChars',

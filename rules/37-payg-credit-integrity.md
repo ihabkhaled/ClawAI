@@ -293,8 +293,11 @@ paid model, rule 1 applies to it like anything else.
     `unreportedOutputTokens` (Gemini states its hidden thinking only in `total_tokens`). Any hop between the provider
     and the ledger carries that number, and a reply that was all thinking is priced, never "unknown". Send Gemini
     calls the shared `geminiThinkingSetting` (`@claw/shared-utilities`), never a second table; probe a new model
-    before it gets a setting. This is platform accounting: it never raises a user's hold or charge
-    (`gemini-thinking.utility.spec.ts`, `highlight-thinking-cost.spec.ts`, `live-model-thinking-cost.spec.ts`,
+    before it gets a setting. **The user pays for the thinking of an answer, on every provider, exactly once**
+    ([ADR-357](../docs/13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)): only
+    chat's `withHiddenThinkingBilled` adds it to the output, only on proof from the provider's own totals, and the hold
+    covers it before the call. A failed or unanswered call and a platform helper stay ClawAI's cost
+    (`hidden-thinking-usage.utility.spec.ts`, `hidden-thinking.chokepoint.spec.ts`, `gemini-thinking.utility.spec.ts`, `highlight-thinking-cost.spec.ts`, `live-model-thinking-cost.spec.ts`,
     `internal-generate-caller-settlement.spec.ts`, ADR-250 amendment 2026-12-01).
 29. **A sent call with no outcome is accounted once too.** A caller never gives up before the service that talks to
     the provider: it states its patience, and that service ends the provider call inside it. Whoever can read the

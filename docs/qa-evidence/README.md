@@ -783,3 +783,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-deep-research-money-fixes](2026-12-30-deep-research-money-fixes.md)                                                         | PARTIAL |
 | [2026-12-30-agent-run-effort-and-sources](2026-12-30-agent-run-effort-and-sources.md)                                                   | PARTIAL |
 | [2026-12-31-deep-research-pause-screens](2026-12-31-deep-research-pause-screens.md)                                                     | PARTIAL |
+| [2026-12-31-thinking-billing](2026-12-31-thinking-billing.md)                                                                           | PARTIAL |

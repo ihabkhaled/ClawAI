@@ -43,7 +43,7 @@ export type HighlightTokenReservation =
   | { kind: HighlightTokenReserveKind.EMPTY }
   | { kind: HighlightTokenReserveKind.UNAVAILABLE };
 
-/** What a call really used, as the provider reported it (hidden thinking is not added). */
+/** What a call really used, as chat reported it (thinking included, ADR-357). */
 export type HighlightTokenUsage = {
   inputTokens: number;
   outputTokens: number;

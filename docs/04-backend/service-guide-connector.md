@@ -119,6 +119,11 @@ inference running on their own hardware. The toggle is the lever.
 `thinking.values`, OpenRouter `reasoning.supported_efforts`), else from the exact-id table in
 `constants/model-effort.constants.ts` (OpenAI, Gemini, Grok, DeepSeek; taken from public documentation, not live-proven).
 
+Gemini lists its models as `models/<id>` and the table holds the plain id, so until 2026-12-30 no Gemini model ever got a
+level and the user was told it was not applied. The prefix is now ignored for the lookup; a sync fills the column. Live
+on a local stack, same question to `models/gemini-3.5-flash-lite`: Low 1,941 and High 3,503 thinking tokens. The user
+pays for those tokens ([ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)).
+
 ### ConnectorHealthEvent
 
 Records health check results with status, latency, and any error messages. Indexed by `checkedAt` for time-series queries.

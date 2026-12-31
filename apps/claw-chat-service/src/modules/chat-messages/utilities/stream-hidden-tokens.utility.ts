@@ -4,17 +4,20 @@ import type { NormalizedStreamFragment } from '../types/provider-stream.types';
 
 /**
  * The hidden tokens of one usage frame, by the rule the buffered reply uses (`total` minus prompt
- * and completion). Undefined when the frame does not state all three, or they add up.
+ * and completion): 0 when they add up, so a later frame replaces an earlier one's gap. Undefined
+ * when the frame does not state all three.
  */
 export function streamHiddenTokens(
   fragment: Extract<NormalizedStreamFragment, { kind: 'usage' }>,
 ): number | undefined {
-  const hidden = unreportedOutputTokens({
-    usage: {
-      total_tokens: fragment.totalTokens,
-      prompt_tokens: fragment.promptTokens,
-      completion_tokens: fragment.completionTokens,
-    },
-  });
-  return hidden > 0 ? hidden : undefined;
+  const { totalTokens, promptTokens, completionTokens } = fragment;
+  return totalTokens === undefined || promptTokens === undefined || completionTokens === undefined
+    ? undefined
+    : unreportedOutputTokens({
+        usage: {
+          total_tokens: totalTokens,
+          prompt_tokens: promptTokens,
+          completion_tokens: completionTokens,
+        },
+      });
 }

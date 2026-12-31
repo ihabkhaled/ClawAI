@@ -444,7 +444,7 @@ describe('provider credit — pre-flight affordability', () => {
     expect(providerCalls()[0]?.body.max_tokens).toBe(512);
   });
 
-  it('leaves the request untouched when the key can afford the default', async () => {
+  it('sends the default the user was held for when the key can afford it (ADR-357)', async () => {
     affordableOutputTokens.mockResolvedValue(1_000_000);
     await build(access, false).callProvider(
       'OPENROUTER',
@@ -453,7 +453,7 @@ describe('provider credit — pre-flight affordability', () => {
       Date.now(),
       false,
     );
-    expect(providerCalls()[0]?.body.max_tokens).toBeUndefined();
+    expect(providerCalls()[0]?.body.max_tokens).toBe(16_384);
   });
 
   it('fails fast below the minimum answer size: no hold, no provider call', async () => {

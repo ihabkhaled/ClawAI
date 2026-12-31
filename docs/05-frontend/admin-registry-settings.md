@@ -178,3 +178,5 @@ user only and is explained in the page text. A finished top-up refreshes model a
 `research.deepReuse.enabled` and `research.deepReuse.maxAgeHours` have text in all 13 locales in
 `registry-setting-text/research-deep-reuse.ts`, group "Deep research reuse"; `deep-reuse.settings.ts` is in the guard's
 research row. The research registry holds 209 definitions.
+
+2026-12-31: the chat setting text about thinking tokens now says the user pays for them (ADR-357), in 13 languages.

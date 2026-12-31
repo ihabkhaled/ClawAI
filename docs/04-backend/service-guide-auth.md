@@ -1479,7 +1479,8 @@ revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publish
 
 ## Unbilled thinking records (2026-12-03, ADR-267)
 
-[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md).
+[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md), narrowed by [ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md):
+the user pays for the thinking of an answer, so new rows are only calls that gave no answer and the research gate.
 `POST /api/v1/internal/quota/unbilled-thinking` (service token, 204, not routed by nginx) takes
 `{userId, provider, model, thinkingTokens (1..10,000,000), estimatedCostMicroUsd (integer or null), context, answered}`
 and writes one row of `unbilled_thinking_records`. It moves no quota, credit or usage row, and no billing or statistics

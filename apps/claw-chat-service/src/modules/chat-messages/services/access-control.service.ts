@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { resolveQuotaHeadroom } from '../utilities/quota-headroom.utility';
 import { tokenDetails } from '../utilities/token-details.utility';
@@ -49,6 +49,7 @@ import {
   PlanModelAccessMode,
   QuotaWindow,
 } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { estimateTextTokens, mediaPriceConnector } from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
@@ -113,6 +114,9 @@ import type {
 import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
 import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
 import { currentClientKind } from '../utilities/client-surface.utility';
+import { holdForAnswer, thinkingOutsideLimit } from '../utilities/thinking-hold.utility';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { claimTurnCharge } from '../utilities/turn-charge.utility';
 import { toCreditGuardMode } from '../utilities/credit-guard.utility';
 import type { CreditGuardFacts } from '../types/credit-fallback.types';
@@ -137,7 +141,11 @@ export class AccessControlService {
   // Tokens each user's lab calls on this replica may still use, until their usage is recorded.
   private readonly labTokensInFlight = new Map<string, number>();
 
-  constructor(private readonly payg: PaygMeter) {
+  constructor(
+    private readonly payg: PaygMeter,
+    // Optional so the specs that build this by hand keep their shape; without it the registry defaults apply.
+    @Optional() private readonly settings?: CachedSettingsReader,
+  ) {
     this.adapter = new EntitlementsAdapter({
       authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
       serviceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
@@ -165,9 +173,19 @@ export class AccessControlService {
   async reserveCredit(input: PaygReserveInput): Promise<PaygHold> {
     await this.assertLocalCallStaysInWindow(input);
     const clientKind = currentClientKind();
+    const room = thinkingOutsideLimit(input)
+      ? readChatSetting(this.settings, chatSettingsRegistry.settings.grokThinkingHoldTokens)
+      : 0;
+    const roomy =
+      room === 0
+        ? input
+        : { ...input, requestedMaxOutputTokens: input.requestedMaxOutputTokens + room };
     try {
       // The app goes along for the usage row (analytics only; auth never prices on it).
-      return await this.payg.reserve(clientKind === undefined ? input : { ...input, clientKind });
+      const hold = await this.payg.reserve(
+        clientKind === undefined ? roomy : { ...roomy, clientKind },
+      );
+      return room === 0 ? hold : holdForAnswer(hold, input.requestedMaxOutputTokens);
     } catch (error: unknown) {
       throw this.toCreditException(error);
     }

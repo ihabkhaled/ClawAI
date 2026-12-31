@@ -150,4 +150,5 @@ Closes the open risk above, on live-service's side only (chat and auth are uncha
 - A Postgres advisory lock for the turn: a session lock needs one pinned connection for a call of up to 10 minutes, and a
   dead holder would hold it until the connection drops; a Redis key with a TTL bounds a dead holder by itself.
 - Serializing by room (skip the turn when the day has plenty left): needs a window read that is itself racy; not decided.
-- Billing hidden thinking, or a new wallet charge: not decided by the owner; nothing new is billed.
+- Billing hidden thinking, or a new wallet charge: not decided by the owner; nothing new is billed. Decided on
+  2026-12-31 by [ADR-357](adr-357-the-user-pays-for-thinking-once-on-every-provider.md): thinking is billed and counted as output.

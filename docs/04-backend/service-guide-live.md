@@ -800,16 +800,16 @@ A job uses the user's daily token allowance on every plan; a user can have jobs 
 because the day's tokens are used. The counter is auth-service's quota window, the one chat records on. Live adds no
 counter.
 
-| Part                | Rule                                                                                                                                                                                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which tokens count  | The user's judge and copy picks only, as chat counts a reply: provider-reported input plus output, hidden thinking not added, a missing report 0. Platform calls (research, sheets, speech) never. Unusable or failed replies never            |
-| A billed job (paid) | Unchanged: chat (`HIGHLIGHT_MODELS` is a plan-gated surface) checks the tightest window before the call and counts at CHARGE of a usable reply. Live adds nothing, so nothing is counted twice; the wallet charge is as before                 |
-| A Free job          | Live holds the call's largest size before each dial (`highlights/tokens`, `HIGHLIGHT_TOKEN_METER_PORT`, API role only), settles to the reported usage once the reply is recorded and usable, releases it otherwise                             |
-| Start gate          | `POST /highlights/estimates` and `POST /highlights/jobs` answer 409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` when the tightest enforced window has under 64 tokens. Admin and unlimited plans never; an answer without quota figures does not refuse |
-| Mid-job             | An empty window pauses the job with `TOKENS` (status `PAUSED_CREDITS`). Everything finished is kept, the monthly count and the approval are unchanged. `CREDITS` is the wallet only                                                            |
-| Resume              | A `TOKENS` pause resumes only with room in the window (else the same 409); other reasons are not held back. The frontend resumes without asking for an amount                                                                                  |
-| Estimate            | `dailyTokensEstimate` (optional): about the most daily tokens the picks' calls use, with repairs, for every plan. A figure, never a price                                                                                                      |
-| Ledger              | `highlight_token_holds` (migration `20261202130000`, additive, no foreign key, no worker grant): one row per attempt id (`<id>`, `:repair`, `:f1`, `:f2`). `PENDING` to `OPEN` to `SETTLING` to `SETTLED`, or `RELEASED`                       |
+| Part                | Rule                                                                                                                                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which tokens count  | The user's judge and copy picks only, as chat counts a reply: provider-reported input plus output, thinking included ([ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)), a missing report 0. Platform calls (research, sheets, speech) never. Unusable or failed replies never |
+| A billed job (paid) | Unchanged: chat (`HIGHLIGHT_MODELS` is a plan-gated surface) checks the tightest window before the call and counts at CHARGE of a usable reply. Live adds nothing, so nothing is counted twice; the wallet charge is as before                                                                                  |
+| A Free job          | Live holds the call's largest size before each dial (`highlights/tokens`, `HIGHLIGHT_TOKEN_METER_PORT`, API role only), settles to the reported usage once the reply is recorded and usable, releases it otherwise                                                                                              |
+| Start gate          | `POST /highlights/estimates` and `POST /highlights/jobs` answer 409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` when the tightest enforced window has under 64 tokens. Admin and unlimited plans never; an answer without quota figures does not refuse                                                                  |
+| Mid-job             | An empty window pauses the job with `TOKENS` (status `PAUSED_CREDITS`). Everything finished is kept, the monthly count and the approval are unchanged. `CREDITS` is the wallet only                                                                                                                             |
+| Resume              | A `TOKENS` pause resumes only with room in the window (else the same 409); other reasons are not held back. The frontend resumes without asking for an amount                                                                                                                                                   |
+| Estimate            | `dailyTokensEstimate` (optional): about the most daily tokens the picks' calls use, with repairs, for every plan. A figure, never a price                                                                                                                                                                       |
+| Ledger              | `highlight_token_holds` (migration `20261202130000`, additive, no foreign key, no worker grant): one row per attempt id (`<id>`, `:repair`, `:f1`, `:f2`). `PENDING` to `OPEN` to `SETTLING` to `SETTLED`, or `RELEASED`                                                                                        |
 
 Auth's `reserve`, `finalize` and `release` carry no idempotency key, so the row is written BEFORE each call and only the
 holder that wins a conditional update calls auth: a call whose answer is lost is made at most once (an estimate may stay
@@ -1031,8 +1031,9 @@ and never counted twice. Ollama's `eval_count` already includes thinking.
 - **Request.** On the `GEMINI` connector both clients send the shared `geminiThinkingSetting`: `reasoning_effort`, and
   for a Pro model 2,048 more `max_tokens`, which the Highlight reservation also holds. Without it
   `gemini-3-flash-preview` was cut off on a 400 token frame call (382 hidden tokens).
-- **Not counted:** the hidden thinking of a billed pick whose reply was usable. The user is not charged for it and
-  that dial's platform row is removed once the user pays (ADR-250), so no ledger holds it.
+- **Billed picks:** since [ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md) the user pays for the
+  thinking of a usable reply. chat puts it in `outputTokens`; live's reservation and the job estimate add the 2,048 token
+  room of a Pro model (`highlightPickMaxOutputTokens`).
 
 ### Speech-to-text cost and the permanent refusal (2026-12-01)
 

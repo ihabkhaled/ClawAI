@@ -300,6 +300,8 @@ The column is a label for statistics only. Rollback: an older auth image cannot 
 
 ## Unbilled thinking records (2026-12-03, ADR-267)
 
+Since [ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)
+new rows hold only the thinking of calls that gave no answer, and the research gate's calls.
 Migration `20261203120000_add_unbilled_thinking_records` (additive and idempotent, no backfill). Written only by
 `UnbilledThinkingRepository`; never read by quota, credit, billing or statistics code. No foreign key to `users`.
 

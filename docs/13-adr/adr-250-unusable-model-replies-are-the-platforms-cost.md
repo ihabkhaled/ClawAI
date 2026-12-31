@@ -130,6 +130,9 @@ before the template text stays. Research keeps its three tries and its topic-onl
 
 ## Amendment 2026-12-01: hidden thinking in the platform's books, one shared table
 
+> Since 2026-12-31 the user pays for the thinking of an answer
+> ([ADR-357](adr-357-the-user-pays-for-thinking-once-on-every-provider.md)). Unusable replies stay ClawAI's cost.
+
 This answers the second half of "Not changed, found here" above. **Billing users for hidden thinking is still not
 decided and nothing here does it.**
 

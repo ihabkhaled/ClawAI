@@ -1,6 +1,7 @@
 # ADR-267: hidden Gemini thinking is recorded and never billed
 
-- Status: Accepted (2026-12-03, owner decision). Built and tested; deploy state is in the QA record.
+- Status: Superseded by [ADR-357](adr-357-the-user-pays-for-thinking-once-on-every-provider.md) (2026-12-31, owner decision: the user pays for thinking).
+  The record table and its route stay, for calls that gave nobody an answer.
 - Amends: the thinking notes of [ADR-175](adr-175-model-calls-are-bounded-by-silence-not-by-the-clock.md) and
   [ADR-250](adr-250-unusable-model-replies-are-the-platforms-cost.md).
 - QA: [unbilled-thinking-record](../qa-evidence/2026-12-03-unbilled-thinking-record.md).

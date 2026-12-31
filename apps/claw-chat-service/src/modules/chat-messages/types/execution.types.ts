@@ -199,8 +199,9 @@ export type LlmResponse = {
   cachedAudioPromptTokens?: number;
   reasoningTokens?: number;
   /**
-   * Tokens the provider counted in its total and in no other field: Gemini's hidden thinking on the
-   * OpenAI-compatible surface. Never part of `outputTokens`, never billed; recorded (ADR-267).
+   * Tokens the provider counted in its total and in no other field, that no user is billed for: the thinking
+   * of a reply with no answer, or a gap nothing proves to be thinking. Proven thinking of an answered reply is
+   * in `outputTokens` and `reasoningTokens` instead (ADR-357), so output plus this is what the provider bills.
    */
   unreportedOutputTokens?: number;
   /** Set when this answer followed a promised search on a Compare or Consensus lane (ADR-227). */

@@ -994,10 +994,8 @@ count once) or RELEASEs; it accepts no amount. A failed or cancelled hop is stil
 unanswered CHARGE is 503 `SETTLEMENT_UNCONFIRMED`. Gemini picks that do not ask to think send the shared
 `geminiThinkingSetting` (`@claw/shared-utilities`, also used by live-service; surfaces:
 `INTERNAL_GENERATE_LOW_THINKING_SURFACES`): hidden thinking shares `max_tokens` and cut every judge reply short. A
-Pro model cannot be turned off and gets `thinkingRoomTokens` on `max_tokens` only
-(`internalGenerateMaxTokensWithRoom`): never add it to the hold, the settle usage or the quota, and give none to a
-clamped reply, and keep `internalGenerateWithinAnswerBudget` on both endpoints (billed and counted completion never
-passes the budget). A `platformPaid` reply must carry `unreportedOutputTokens`: live counts the platform's cost from it.
+Pro model cannot be turned off and gets 2,048 more: held, sent and charged alike (ADR-357). A `platformPaid` reply keeps
+`unreportedOutputTokens` when there is any: live adds it to `outputTokens` for the platform's cost.
 A new Gemini model must be probed before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
 
 `POST /internal/chat/generate-stream` is `generate` answered as NDJSON, for
@@ -2846,13 +2844,16 @@ file-service's allow-list included) goes out as `application/octet-stream` + `at
 `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. Never set the type from `asset.mimeType` directly.
 Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
 
-## Hidden Gemini thinking is recorded, never billed (ADR-267, 2026-12-03)
+## The user pays for thinking, once, on every provider (ADR-357, 2026-12-31)
 
-[Guide](../../docs/04-backend/service-guide-chat.md#hidden-gemini-thinking-is-recorded-never-billed-2026-12-03-adr-267).
+[Guide](../../docs/04-backend/service-guide-chat.md#thinking-is-charged-once-on-every-provider-2026-12-31-adr-357).
 
-- Recording happens at the chokepoint (`recordUnbilledThinking` in `chat-execution.manager.ts`). Never add its tokens to
-  a hold, `recordUsage`, `finalizeCredit`, the quota or `outputTokens`.
-- A new provider path that reads usage keeps `unreportedOutputTokens`, or its thinking is lost.
+- `withHiddenThinkingBilled` is the only code that adds thinking to `outputTokens`. A new provider path that reads usage
+  sets `unreportedOutputTokens` (total minus prompt and completion) and passes the reply through it, never adds itself.
+- A gap that is neither Gemini's nor equal to the stated reasoning stays unbilled: no proof, no charge.
+- A metered call sends a limit within its hold (`applyPaygCeiling`). A provider whose limit does not bound thinking
+  needs hold room in `AccessControlService.reserveCredit` (Grok: `chat.grokThinkingHoldTokens`).
+- `recordUnbilledThinking` is only for a reply with no answer: ClawAI's cost, never a hold, counter or charge.
 - Test doubles of `AccessControlService` need `recordUnbilledThinking` (`createFakePaygAccessControl` has it).
 
 ## Platform links in chat (ADR-271, 2026-12-04)

@@ -142,21 +142,22 @@ describe('a caller-settled pick', () => {
       reservationId: RESERVATION,
       usage: {
         promptTokens: 3000,
-        completionTokens: 20,
+        completionTokens: 3952,
         cachedPromptTokens: 0,
-        reasoningTokens: 0,
+        reasoningTokens: 3932,
       },
       toolCalls: 0,
     });
   });
 
-  it('names the thinking tokens the provider billed and left out', async () => {
+  it('counts the thinking the provider left out of its completion, once', async () => {
     provider(OPENAI_REPLY);
 
     const response = await manager.generateOnce(args());
 
     // 6952 total, 3000 prompt and 20 visible.
-    expect(response.unreportedOutputTokens).toBe(3932);
+    expect(response.outputTokens).toBe(3952);
+    expect(response).not.toHaveProperty('unreportedOutputTokens');
   });
 
   it('settles an unmetered call with no reservation, and still counts nothing yet', async () => {
@@ -327,7 +328,7 @@ describe('Gemini thinking on a Highlight pick', () => {
 });
 
 describe('a platform-paid pick (ClawAI pays: the thinking tokens are its cost)', () => {
-  it('names the thinking tokens the provider billed, so the platform ledger counts them', async () => {
+  it('counts the thinking tokens in the output, so the platform ledger books them once', async () => {
     build({ metered: false });
     access.assertCanUsePlatformHighlightPick = vi.fn().mockResolvedValue(undefined);
     provider(OPENAI_REPLY);
@@ -337,8 +338,8 @@ describe('a platform-paid pick (ClawAI pays: the thinking tokens are its cost)',
     );
 
     expect(response.platformPaid).toBe(true);
-    expect(response.outputTokens).toBe(20);
-    expect(response.unreportedOutputTokens).toBe(3932);
+    expect(response.outputTokens).toBe(3952);
+    expect(response).not.toHaveProperty('unreportedOutputTokens');
     expect(access.reserveCredit).not.toHaveBeenCalled();
   });
 });
@@ -346,31 +347,18 @@ describe('a platform-paid pick (ClawAI pays: the thinking tokens are its cost)',
 describe('room for a Pro model, which cannot turn thinking off', () => {
   const PRO = 'gemini-3.1-pro-preview';
 
-  it('adds the room above the answer budget, and holds only the answer budget', async () => {
+  it('holds the room with the answer budget, and sends both', async () => {
     provider(OPENAI_REPLY);
 
     await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
 
     expect(sent[0]?.['max_tokens']).toBe(1536 + 2048);
     expect(access.reserveCredit).toHaveBeenCalledWith(
-      expect.objectContaining({ requestedMaxOutputTokens: 1536 }),
+      expect.objectContaining({ requestedMaxOutputTokens: 1536 + 2048 }),
     );
   });
 
-  it('charges the usage the provider reported: the hidden thinking is never billed', async () => {
-    provider(OPENAI_REPLY);
-
-    const response = await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
-
-    expect(response.settlement?.usage).toEqual({
-      promptTokens: 3000,
-      completionTokens: 20,
-      cachedPromptTokens: 0,
-      reasoningTokens: 0,
-    });
-  });
-
-  it('never bills more answer than the budget: what the room let through is the platform’s', async () => {
+  it('bills everything the provider produced inside the hold', async () => {
     provider({
       choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 3000, completion_tokens: 2000, total_tokens: 5400 },
@@ -378,13 +366,15 @@ describe('room for a Pro model, which cannot turn thinking off', () => {
 
     const response = await manager.generateOnce(args({ model: PRO, maxTokens: 1536 }));
 
-    expect(response.settlement?.usage.completionTokens).toBe(1536);
-    // 400 hidden and the 464 above the budget: still counted once for whoever pays the provider.
-    expect(response.outputTokens).toBe(1536);
-    expect(response.unreportedOutputTokens).toBe(400 + 464);
+    expect(response.settlement?.usage).toEqual({
+      promptTokens: 3000,
+      completionTokens: 2400,
+      cachedPromptTokens: 0,
+      reasoningTokens: 400,
+    });
   });
 
-  it('adds nothing to an answer cut to fit the balance', async () => {
+  it('sends the hold when the balance cut it', async () => {
     build({ clamped: true, maxOutputTokens: 500 });
     provider(OPENAI_REPLY);
 

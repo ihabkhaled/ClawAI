@@ -5,6 +5,7 @@ import {
   extractGeminiUsage,
   extractOllamaUsage,
   extractOpenAiCompatibleUsage,
+  readNestedCount,
   unreportedOutputTokens,
 } from '@claw/shared-utilities';
 import { OLLAMA_PROVIDER } from '../../../common/constants';
@@ -35,8 +36,8 @@ import {
 } from '../utilities/anthropic-vendor-tools.utility';
 import { audioUsageOf } from '../utilities/audio-usage.utility';
 import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
+import { withHiddenThinkingBilled } from '../utilities/hidden-thinking-usage.utility';
 import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
-import { withGrokReasoningInCompletion } from '../utilities/grok-reasoning-usage.utility';
 import type { NativeToolCatalogManager } from './native-tool-catalog.manager';
 
 /** Turns each provider's buffered reply into one LlmResponse, and refuses an empty one. */
@@ -236,8 +237,7 @@ export class ProviderReplyManager {
     // Feature 2 — fill any missing native usage from a CHAR_DIV_4 estimate so
     // every cloud / llama.cpp call yields a complete, tagged TokenUsage. The
     // extractor prefers native counts and only estimates the missing side.
-    const billable = withGrokReasoningInCompletion(provider, data);
-    const usage = extractOpenAiCompatibleUsage(billable, {
+    const usage = extractOpenAiCompatibleUsage(data, {
       promptText,
       completionText: responseContent,
     });
@@ -252,9 +252,8 @@ export class ProviderReplyManager {
       executionOptions,
     );
 
-    const hidden = unreportedOutputTokens(billable);
-
-    return {
+    const hidden = unreportedOutputTokens(data);
+    const reply: LlmResponse = {
       content: responseContent,
       provider,
       model,
@@ -271,6 +270,13 @@ export class ProviderReplyManager {
           }
         : {}),
     };
+    // Thinking that led to no answer stays apart: it is the platform's cost, not the user's (ADR-250).
+    return isUnansweredTurn(classifyModelTurn({ content: responseContent, toolCalls }))
+      ? reply
+      : withHiddenThinkingBilled(
+          reply,
+          readNestedCount(data.usage, 'completion_tokens_details', 'reasoning_tokens'),
+        );
   }
 
   // OpenAI's and xAI's own tools: the Responses translation puts their calls and cited pages on the reply.
@@ -341,7 +347,10 @@ export class ProviderReplyManager {
 
     // Feature 2 — native Ollama chat reports prompt_eval_count / eval_count;
     // estimate the missing side from text when either is absent.
-    const usage = extractOllamaUsage(data, { promptText, completionText: responseContent });
+    const usage = extractOllamaUsage(data, {
+      promptText,
+      completionText: `${responseContent}${reasoning}`,
+    });
 
     return {
       content: responseContent,

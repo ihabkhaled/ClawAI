@@ -16,8 +16,8 @@ import type { AssembledContext } from '../types/context.types';
 import type { InternalGenerateArgs } from '../types/internal-generate.types';
 import { createFakePaygAccessControl } from './helpers/fake-payg-access-control.helper';
 
-// ADR-267: Gemini's OpenAI-compatible surface counts hidden thinking only in `total_tokens`.
-// It is recorded as the platform's cost and changes nothing a user is charged or counted for.
+// ADR-357: Gemini's OpenAI-compatible surface counts hidden thinking only in `total_tokens`. The user
+// pays for it once, as output; only the thinking of a call that answered nothing stays the platform's.
 
 vi.mock('../clients/model-exposure.client', () => ({
   ModelExposureClient: vi.fn(function () {
@@ -173,17 +173,6 @@ const callStreamed = (manager: ChatExecutionManager, signal?: AbortSignal) =>
     lane(signal),
   );
 
-/** Everything that moves a user's money, credit, tokens or quota. */
-const billing = (access: Access): unknown => ({
-  reserve: access.reserveCredit.mock.calls.map((call) => ({
-    ...(call[0] as Record<string, unknown>),
-    requestId: 'any',
-  })),
-  finalize: access.finalizeCredit.mock.calls.map((call) => call.slice(1)),
-  release: access.releaseCredit.mock.calls.map((call) => call.slice(1)),
-  quota: access.recordUsage.mock.calls,
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
   appConfigGet.mockReturnValue({
@@ -195,44 +184,76 @@ beforeEach(() => {
   });
 });
 
-describe('Gemini hidden thinking is recorded and never billed (ADR-267)', () => {
+/** What auth settles the hold on for the measured reply. */
+const BILLED = {
+  promptTokens: 3000,
+  completionTokens: 20 + HIDDEN,
+  cachedPromptTokens: 0,
+  reasoningTokens: HIDDEN,
+};
+
+describe('Gemini hidden thinking is charged to the user once (ADR-357)', () => {
   it.each([
     TokenLedgerContext.CHAT,
     TokenLedgerContext.REGENERATE,
     TokenLedgerContext.COMPARE,
     TokenLedgerContext.JUDGE,
     TokenLedgerContext.PIPELINE,
-  ])('records it for a buffered %s call', async (ledger) => {
+  ])('charges and counts it on a buffered %s call', async (ledger) => {
     const access = makeAccess();
     buffered(3020 + HIDDEN);
 
-    await callBuffered(build(access), 'GEMINI', ledger);
+    const response = await callBuffered(build(access), 'GEMINI', ledger);
 
-    expect(access.recordUnbilledThinking).toHaveBeenCalledTimes(1);
-    expect(access.recordUnbilledThinking).toHaveBeenCalledWith({
-      userId: 'user-1',
-      provider: 'GEMINI',
-      model: 'gemini-3-flash-preview',
-      thinkingTokens: HIDDEN,
-      promptTokens: 3000,
-      context: ledger,
-      answered: true,
+    expect(access.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toEqual(BILLED);
+    expect(access.recordUsage).toHaveBeenCalledTimes(1);
+    expect(access.recordUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ inputTokens: 3000, outputTokens: 20 + HIDDEN }),
+    );
+    expect(response).not.toHaveProperty('unreportedOutputTokens');
+    expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
+  });
+
+  it('charges it on a streamed answer', async () => {
+    const access = makeAccess();
+    streamed(answerStream(3020 + HIDDEN));
+
+    await callStreamed(build(access));
+
+    expect(access.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toEqual(BILLED);
+    expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
+  });
+
+  it('takes the last usage frame of a stream that repeats it, never the sum', async () => {
+    const access = makeAccess();
+    streamed([
+      sse({
+        choices: [{ delta: { content: 'ans' } }],
+        usage: { prompt_tokens: 3000, completion_tokens: 5, total_tokens: 3005 + HIDDEN },
+      }),
+      sse({
+        choices: [{ delta: { content: 'wer' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 3000, completion_tokens: 20 + HIDDEN, total_tokens: 3020 + HIDDEN },
+      }),
+      'data: [DONE]\n\n',
+    ]);
+
+    await callStreamed(build(access));
+
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({
+      completionTokens: 20 + HIDDEN,
     });
   });
 
-  it('charges and counts exactly what it did without the thinking', async () => {
-    const without = makeAccess();
+  it('changes nothing when the reply has no hidden thinking', async () => {
+    const access = makeAccess();
     buffered(3020);
-    await callBuffered(build(without), 'GEMINI');
 
-    const withThinking = makeAccess();
-    buffered(3020 + HIDDEN);
-    await callBuffered(build(withThinking), 'GEMINI');
+    await callBuffered(build(access), 'GEMINI');
 
-    expect(without.recordUnbilledThinking).not.toHaveBeenCalled();
-    expect(withThinking.recordUnbilledThinking).toHaveBeenCalledTimes(1);
-    expect(billing(withThinking)).toEqual(billing(without));
-    expect(withThinking.finalizeCredit.mock.calls[0]?.[1]).toEqual({
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toEqual({
       promptTokens: 3000,
       completionTokens: 20,
       cachedPromptTokens: 0,
@@ -240,36 +261,17 @@ describe('Gemini hidden thinking is recorded and never billed (ADR-267)', () => 
     });
   });
 
-  it('records nothing for another provider with the same totals', async () => {
+  it('does not bill another provider for a total nothing explains', async () => {
     const access = makeAccess();
     buffered(3020 + HIDDEN);
 
     await callBuffered(build(access), 'OPENROUTER');
 
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({ completionTokens: 20 });
     expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
   });
 
-  it('records it for a streamed answer, and bills the stream as before', async () => {
-    const without = makeAccess();
-    streamed(answerStream(3020));
-    await callStreamed(build(without));
-
-    const withThinking = makeAccess();
-    streamed(answerStream(3020 + HIDDEN));
-    await callStreamed(build(withThinking));
-
-    expect(without.recordUnbilledThinking).not.toHaveBeenCalled();
-    expect(withThinking.recordUnbilledThinking).toHaveBeenCalledWith(
-      expect.objectContaining({
-        thinkingTokens: HIDDEN,
-        context: TokenLedgerContext.COMPARE,
-        answered: true,
-      }),
-    );
-    expect(billing(withThinking)).toEqual(billing(without));
-  });
-
-  it('records what a stopped stream had already reported', async () => {
+  it('charges what a stopped stream had already reported', async () => {
     const access = makeAccess();
     const stop = new AbortController();
     streamed(answerStream(3020 + HIDDEN).slice(0, 2), () => {
@@ -280,24 +282,133 @@ describe('Gemini hidden thinking is recorded and never billed (ADR-267)', () => 
     const response = await callStreamed(build(access), stop.signal);
 
     expect(response.finishReason).toBe('cancelled');
-    expect(access.recordUnbilledThinking).toHaveBeenCalledWith(
-      expect.objectContaining({ thinkingTokens: HIDDEN }),
-    );
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toEqual(BILLED);
   });
 
-  it('records nothing for a stream stopped before any usage: it is never guessed', async () => {
+  it('counts the thinking the user was shown when a stream stops before any usage', async () => {
     const access = makeAccess();
     const stop = new AbortController();
-    streamed([sse({ choices: [{ delta: { content: 'part' } }] })], () => {
-      stop.abort();
-      throw new Error('aborted');
-    });
+    const thought = 'thinking about it '.repeat(40);
+    streamed(
+      [
+        sse({ choices: [{ delta: { reasoning_content: thought } }] }),
+        sse({ choices: [{ delta: { content: 'part' } }] }),
+      ],
+      () => {
+        stop.abort();
+        throw new Error('aborted');
+      },
+    );
 
     await callStreamed(build(access), stop.signal);
 
-    expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
+    const settled = access.finalizeCredit.mock.calls[0]?.[1] as { completionTokens: number };
+    expect(settled.completionTokens).toBeGreaterThan(thought.length / 8);
   });
 
+  it('keeps the thinking of a buffered reply with no answer as the platform cost', async () => {
+    const access = makeAccess();
+    httpRequest.mockImplementation(async (options: { url: string }) =>
+      options.url.includes('/internal/connectors/config')
+        ? connector
+        : {
+            ok: true,
+            status: 200,
+            data: {
+              choices: [{ message: { content: '' }, finish_reason: 'length' }],
+              usage: { prompt_tokens: 3000, completion_tokens: 0, total_tokens: 3000 + HIDDEN },
+            },
+          },
+    );
+
+    await callBuffered(build(access), 'GEMINI');
+
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({ completionTokens: 0 });
+    expect(access.recordUnbilledThinking).toHaveBeenCalledWith(
+      expect.objectContaining({ thinkingTokens: HIDDEN, answered: false }),
+    );
+  });
+
+  it('sends the held output limit, so thinking cannot run past the money held', async () => {
+    const access = createFakePaygAccessControl({ maxOutputTokens: 9_000 });
+    buffered(3020);
+
+    await callBuffered(build(access), 'GEMINI');
+    await callBuffered(build(makeAccess()), 'GEMINI');
+
+    const caps = httpRequest.mock.calls
+      .map((call) => (call[0] as { body?: { max_tokens?: number } }).body?.max_tokens)
+      .filter((cap) => cap !== undefined);
+    expect(caps).toEqual([9_000, 16_384]);
+  });
+
+  it.each([
+    ['keeps a shorter limit the thread set', { metered: true }, 700, 700],
+    ['holds a longer one to the money held', { metered: true }, 30_000, 16_384],
+    ['leaves an unmetered call to the model', { metered: false }, null, undefined],
+  ])('%s', async (_label, options, maxTokens, expected) => {
+    buffered(3020);
+
+    await build(createFakePaygAccessControl(options)).callProvider(
+      'GEMINI',
+      'gemini-3-flash-preview',
+      context(),
+      Date.now(),
+      false,
+      { maxTokens } as never,
+    );
+
+    const sent = httpRequest.mock.calls.map(
+      (call) => call[0] as { body?: Record<string, unknown> },
+    );
+    expect(sent.find((call) => call.body?.['messages'])?.body?.['max_tokens']).toBe(expected);
+  });
+});
+
+describe('Grok reasoning is charged once, beside or inside the completion (ADR-357)', () => {
+  const grokUsage = (completion: number) => ({
+    prompt_tokens: 32,
+    completion_tokens: completion,
+    total_tokens: 135,
+    completion_tokens_details: { reasoning_tokens: 94 },
+  });
+
+  it.each([9, 103])('settles 103 output tokens when completion says %s', async (completion) => {
+    const access = makeAccess();
+    const usage = grokUsage(completion);
+    httpRequest.mockImplementation(async (options: { url: string }) =>
+      options.url.includes('/internal/connectors/config')
+        ? connector
+        : {
+            ok: true,
+            status: 200,
+            data: { choices: [{ message: { content: 'answer' }, finish_reason: 'stop' }], usage },
+          },
+    );
+    await callBuffered(build(access), 'GROK');
+
+    streamed([
+      sse({ choices: [{ delta: { content: 'answer' }, finish_reason: 'stop' }] }),
+      sse({ choices: [], usage }),
+      'data: [DONE]\n\n',
+    ]);
+    await build(access).streamModelForLane(
+      'GROK',
+      'grok-4.3',
+      context(),
+      Date.now(),
+      undefined,
+      lane(),
+    );
+
+    expect(access.finalizeCredit).toHaveBeenCalledTimes(2);
+    for (const call of access.finalizeCredit.mock.calls) {
+      expect(call[1]).toMatchObject({ completionTokens: 103, reasoningTokens: 94 });
+    }
+  });
+});
+
+describe('a reply that failed (ADR-250: nobody pays for no answer)', () => {
   it('records a stream that failed after thinking only, while charging and counting nothing', async () => {
     const access = makeAccess();
     streamed([
@@ -321,8 +432,8 @@ describe('Gemini hidden thinking is recorded and never billed (ADR-267)', () => 
   });
 });
 
-describe('native generateContent (ADR-267 changes nothing here)', () => {
-  it('keeps thinking inside the billed completion and records nothing on top', async () => {
+describe('native generateContent', () => {
+  it('keeps thinking inside the billed completion once', async () => {
     appConfigGet.mockReturnValue({
       CONNECTOR_SERVICE_URL: 'http://connector:4011',
       ENABLE_GEMINI_FILES_API: true,
@@ -359,7 +470,7 @@ describe('native generateContent (ADR-267 changes nothing here)', () => {
   });
 });
 
-describe('internal generate (ADR-267)', () => {
+describe('internal generate', () => {
   const args = (overrides: Partial<InternalGenerateArgs> = {}): InternalGenerateArgs => ({
     userId: 'user-1',
     requestId: 'req-1',
@@ -379,18 +490,17 @@ describe('internal generate (ADR-267)', () => {
     return build(access);
   };
 
-  it('records the thinking of a user call', async () => {
+  it('charges the thinking of a user call', async () => {
     const access = makeAccess();
     buffered(3020 + HIDDEN);
 
     await manager(access).generateOnce(args());
 
-    expect(access.recordUnbilledThinking).toHaveBeenCalledWith(
-      expect.objectContaining({ thinkingTokens: HIDDEN, context: PaygSurface.WORKSPACE_ACTION }),
-    );
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toEqual(BILLED);
+    expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
   });
 
-  it('records the thinking of a streamed user call', async () => {
+  it('charges the thinking of a streamed user call', async () => {
     const access = makeAccess();
     streamed(answerStream(3020 + HIDDEN));
 
@@ -399,37 +509,39 @@ describe('internal generate (ADR-267)', () => {
       onActivity: vi.fn(),
     });
 
-    expect(access.recordUnbilledThinking).toHaveBeenCalledTimes(1);
-    expect(access.recordUnbilledThinking).toHaveBeenCalledWith(
-      expect.objectContaining({ thinkingTokens: HIDDEN }),
-    );
+    expect(access.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(access.finalizeCredit.mock.calls[0]?.[1]).toEqual(BILLED);
   });
 
-  it('records a caller-settled pick without charging or counting it', async () => {
+  it('hands a caller-settled pick its thinking to charge, and charges nothing itself', async () => {
     const access = makeAccess();
     Object.assign(access, { assertCanUseHighlightPick: vi.fn().mockResolvedValue(undefined) });
     buffered(3020 + HIDDEN);
 
-    await manager(access).generateOnce(
+    const response = await manager(access).generateOnce(
       args({
         surface: PaygSurface.HIGHLIGHT_MODELS,
         settlement: InternalGenerateSettlement.CALLER,
       }),
     );
 
-    expect(access.recordUnbilledThinking).toHaveBeenCalledTimes(1);
+    expect(response.settlement?.usage).toEqual(BILLED);
+    expect(response).not.toHaveProperty('unreportedOutputTokens');
     expect(access.finalizeCredit).not.toHaveBeenCalled();
     expect(access.recordUsage).not.toHaveBeenCalled();
+    expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
   });
 
-  it('leaves a platform-paid call to the caller that books its own cost', async () => {
+  it('charges no user for a platform-paid call, and tells its caller every billed token', async () => {
     const access = makeAccess();
     buffered(3020 + HIDDEN);
 
-    await manager(access).generateOnce(
+    const response = await manager(access).generateOnce(
       args({ surface: PaygSurface.HIGHLIGHT_MODELS, platformPaid: true }),
     );
 
+    expect((response.outputTokens ?? 0) + (response.unreportedOutputTokens ?? 0)).toBe(20 + HIDDEN);
+    expect(access.reserveCredit).not.toHaveBeenCalled();
     expect(access.recordUnbilledThinking).not.toHaveBeenCalled();
   });
 });

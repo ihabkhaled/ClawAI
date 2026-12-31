@@ -15,6 +15,7 @@ import type { LlmResponse, ThreadSettings } from '../types/execution.types';
 import type { UnbilledThinkingSpend } from '../types/unbilled-thinking.types';
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import { requestedToolsOf } from '../utilities/pending-search.utility';
+import { withHiddenThinkingBilled } from '../utilities/hidden-thinking-usage.utility';
 import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
 import type { RequestedTool } from '../types/search-continuation.types';
 import { OPENAI_TOOL_CALLS_FINISH_REASON } from '../constants/provider-tool.constants';
@@ -480,17 +481,19 @@ export class ProviderStreamTransportManager {
     }
     const finishReason = result.cancelled ? 'cancelled' : (result.finishReason ?? 'stop');
     this.logUnfinishedStream(finishReason, base, result.content.length);
-    return {
+    return withHiddenThinkingBilled({
       content: result.content,
       provider: base.provider,
       model: base.model,
       // A Stop ends the stream before the provider's usage frame, so a
       // cancelled run is billed on the prompt estimate and the characters that
-      // were actually streamed (capped by the hold at settlement), never on 0.
+      // were actually streamed, thinking included (capped by the hold at
+      // settlement), never on 0.
       inputTokens: result.cancelled
         ? (result.inputTokens ?? base.promptTokensEstimate)
         : result.inputTokens,
-      outputTokens: result.outputTokens ?? estimateTokensFromText(result.content),
+      outputTokens:
+        result.outputTokens ?? estimateTokensFromText(`${result.content}${result.reasoning}`),
       // Absent stays absent. `settlePaygHold` defaults each to 0, which is
       // the right reading of "the provider told us nothing"; writing 0 here
       // would instead claim we measured a zero.
@@ -502,9 +505,9 @@ export class ProviderStreamTransportManager {
         : { cacheCreationPromptTokens: result.cacheCreationPromptTokens }),
       ...(result.reasoningTokens === undefined ? {} : { reasoningTokens: result.reasoningTokens }),
       ...result.vendorTools,
-      ...(result.unreportedOutputTokens === undefined
-        ? {}
-        : { unreportedOutputTokens: result.unreportedOutputTokens }),
+      ...((result.unreportedOutputTokens ?? 0) > 0
+        ? { unreportedOutputTokens: result.unreportedOutputTokens }
+        : {}),
       ...audioUsageOf(result),
       latencyMs: Date.now() - base.startMs,
       finishReason,
@@ -521,6 +524,6 @@ export class ProviderStreamTransportManager {
         : {}),
       ...(requestedTools.length > 0 ? { requestedTools } : {}),
       ...this.requestBodies.params.buildSpeedReport(base, result, executionOptions),
-    };
+    });
   }
 }

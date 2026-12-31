@@ -12,7 +12,7 @@ export type FoldedProviderStream = {
   reasoningTokens?: number;
   audioPromptTokens?: number;
   cachedAudioPromptTokens?: number;
-  /** Tokens in the provider's total and in no other field (hidden thinking). Present only above 0. */
+  /** Tokens in the provider's total and in no other field (hidden thinking), 0 when they add up. */
   unreportedOutputTokens?: number;
   toolCallCount: number;
   /** True once the reader has produced at least one fragment. */

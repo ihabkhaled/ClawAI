@@ -9,10 +9,12 @@ export function syncEffortFields(
   model: NormalizedModel,
   provider: string,
 ): { effortValues?: string[] } {
+  // Gemini lists its models as `models/<id>`; the documented table holds the plain id.
+  const documentedId = model.modelKey.replace(/^models\//u, '');
   const values =
     model.capabilities.effortValues ??
     new Map(Object.entries(DOCUMENTED_EFFORT_VALUES))
       .get(provider)
-      ?.find((group) => group.models.includes(model.modelKey))?.values;
+      ?.find((group) => group.models.includes(documentedId))?.values;
   return values === undefined ? {} : { effortValues: [...values] };
 }

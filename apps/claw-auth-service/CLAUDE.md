@@ -1060,9 +1060,10 @@ for forced and ordinary changes alike: a forced change must not "rotate" to the 
   block an account must show up in `findBlockedIds`.
 - Publish `user.deleted` with `publishConfirmed`, never `publish`.
 
-## Unbilled thinking records (ADR-267, 2026-12-03)
+## Unbilled thinking records (ADR-267, narrowed by ADR-357)
 
-`POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for. Never
+`POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for (since
+2026-12-31 only calls that gave no answer, and the research gate; users pay for the thinking of an answer). Never
 read that table from quota, credit, billing or statistics code; `unbilled-thinking.endpoint.spec.ts` fails if a second
 file touches it.
 

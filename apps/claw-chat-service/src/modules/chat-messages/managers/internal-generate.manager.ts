@@ -22,10 +22,7 @@ import type {
   PreparedInternalGenerate,
   ProviderConfigResolver,
 } from '../types/internal-generate.types';
-import {
-  internalGenerateThinking,
-  internalGenerateWithinAnswerBudget,
-} from '../utilities/internal-generate-thinking.utility';
+import { internalGenerateThinking } from '../utilities/internal-generate-thinking.utility';
 import { normalizePaygProvider, paygUnmeteredHold } from '../utilities/payg-metering.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import type { InternalGenerateSettlementManager } from './internal-generate-settlement.manager';
@@ -69,11 +66,7 @@ export class InternalGenerateManager {
       startTime: Date.now(),
       timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
     });
-    return this.settlement.settleInternalGenerate(
-      args,
-      prepared.hold,
-      internalGenerateWithinAnswerBudget(parsed, prepared),
-    );
+    return this.settlement.settleInternalGenerate(args, prepared.hold, parsed);
   }
 
   /**
@@ -105,11 +98,7 @@ export class InternalGenerateManager {
           timeoutMs: INTERNAL_GENERATE_BUFFERED_MAX_MS,
           clientSignal: options.signal,
         });
-    return this.settlement.settleInternalGenerate(
-      args,
-      prepared.hold,
-      internalGenerateWithinAnswerBudget(response, prepared),
-    );
+    return this.settlement.settleInternalGenerate(args, prepared.hold, response);
   }
 
   // Surfaces with no model check upstream pass chat's own send gate before any money is held; a quota-only
@@ -170,15 +159,18 @@ export class InternalGenerateManager {
     const effectiveMaxTokens =
       maxTokens ??
       computeDefaultMaxTokensForProvider(provider, estimateTokensFromText(promptTextForEstimate));
-    const requestedMaxTokens = Math.min(effectiveMaxTokens, HARD_MAX_OUTPUT_TOKENS);
     const thinkingSetting = internalGenerateThinking(args);
+    // A model that cannot turn thinking off gets room for it. The user pays for thinking, so the room is held.
+    const requestedMaxTokens = Math.min(
+      effectiveMaxTokens + thinkingSetting.extraOutputTokens,
+      HARD_MAX_OUTPUT_TOKENS,
+    );
     const hold = await this.reserveInternalHold(args, promptTokens, requestedMaxTokens);
     return {
       hold,
       ...(thinkingSetting.reasoningEffort === undefined
         ? {}
         : { reasoningEffort: thinkingSetting.reasoningEffort }),
-      thinkingRoomTokens: thinkingSetting.extraOutputTokens,
       provider,
       model,
       // Cloud Ollama (and any other provider routed through the OLLAMA

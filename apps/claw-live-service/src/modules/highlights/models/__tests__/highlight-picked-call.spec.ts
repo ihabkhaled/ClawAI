@@ -165,6 +165,20 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
     expect(charged()).toBe(maximum);
   });
 
+  it('reserves the thinking room of a pick that cannot turn thinking off (ADR-357)', async () => {
+    answers = [reply('{"score": 1}')];
+    const result = await manager.invoke(request({ model: 'gemini-3.1-pro-preview' }));
+    expect(result).toMatchObject({
+      chargedMicroUsd: highlightCallMaxMicroUsd(RATE, {
+        promptChars: 'judge'.length + 'candidates'.length + 1,
+        imageCount: 1,
+        maxOutputTokens: 1000 + 2048,
+      }),
+    });
+    // chat adds the room itself: it is told the answer budget.
+    expect(sent[0]?.body).toMatchObject({ maxTokens: 1000 });
+  });
+
   it('a replay after finalize calls nothing and adds nothing', async () => {
     answers = [reply('{"score": 7}', { costMicroUsd: 42 })];
     await manager.invoke(request());

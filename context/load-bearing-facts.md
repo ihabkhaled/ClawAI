@@ -82,7 +82,7 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   billed pick is checked and counted by chat at CHARGE (live adds nothing or it counts twice), a Free pick is held, settled
   and released by live through auth's reserve, finalize and release (one `highlight_token_holds` row per attempt id,
   written before each non-idempotent auth call). An empty window pauses with `TOKENS`, blocks a new job and a resume
-  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); hidden thinking is never billed; the billed picks of one user run one at a
+  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); thinking counts and is billed as output (ADR-357); the billed picks of one user run one at a
   time under a Redis turn (`highlight:pick-lease:<userId>`, 12 min TTL), so two jobs cannot pass the same last room
   ([ADR-257](../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)).
 - **Highlight speech, caption and moment quality ([ADR-303](../docs/13-adr/adr-303-highlight-quality-speech-moments-research.md)):**

@@ -1,7 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { httpRequest, httpStream } from '../../../common/utilities';
 import { AiStreamProtocol } from '../../../common/enums';
-import { unreportedOutputTokens } from '@claw/shared-utilities';
 import {
   INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
   INTERNAL_GENERATE_MAX_TOTAL_MS,
@@ -37,7 +36,7 @@ import {
   parseJsonObject,
   resolveFoldedAnswer,
 } from '../utilities/internal-generate-stream.utility';
-import { internalGenerateMaxTokensWithRoom } from '../utilities/internal-generate-thinking.utility';
+import { withHiddenThinkingBilled } from '../utilities/hidden-thinking-usage.utility';
 import { modelRequiresMaxCompletionTokens } from '../utilities/openai-request-shape.utility';
 import {
   redactProviderText,
@@ -97,7 +96,7 @@ export class InternalGenerateTransportManager {
       ...(prepared.reasoningEffort === undefined
         ? {}
         : { reasoning_effort: prepared.reasoningEffort }),
-      ...this.outputCapField(model, internalGenerateMaxTokensWithRoom(prepared)),
+      ...this.outputCapField(model, cappedMaxTokens),
     };
   }
 
@@ -155,12 +154,10 @@ export class InternalGenerateTransportManager {
           fallbackMessage: `Provider ${prepared.provider} returned ${String(response.status)}`,
         });
       }
-      const reply = withEstimatedImageTokens(
+      return withEstimatedImageTokens(
         this.parseInternalGenerateReply(response.data, prepared, args.startTime),
         prepared.imagePromptTokens,
       );
-      const hidden = unreportedOutputTokens(response.data);
-      return hidden === 0 ? reply : { ...reply, unreportedOutputTokens: hidden };
     } catch (error: unknown) {
       if (args.clientSignal === undefined) {
         await this.accessControlService.releaseCredit(prepared.hold, 'PROVIDER_ERROR');
@@ -295,7 +292,7 @@ export class InternalGenerateTransportManager {
       );
     }
     assertAnswered(content, reasoning, prepared.provider, prepared.model);
-    return {
+    return withHiddenThinkingBilled({
       content,
       provider: prepared.provider,
       model: prepared.model,
@@ -313,15 +310,15 @@ export class InternalGenerateTransportManager {
         ? {}
         : { cacheCreationPromptTokens: folded.cacheCreationPromptTokens }),
       ...(folded.reasoningTokens === undefined ? {} : { reasoningTokens: folded.reasoningTokens }),
-      ...(folded.unreportedOutputTokens === undefined
-        ? {}
-        : { unreportedOutputTokens: folded.unreportedOutputTokens }),
+      ...((folded.unreportedOutputTokens ?? 0) > 0
+        ? { unreportedOutputTokens: folded.unreportedOutputTokens }
+        : {}),
       ...audioUsageOf(folded),
       latencyMs: Date.now() - startTime,
       finishReason: folded.finishReason,
       usedFallback: false,
       ...(reasoning.length > 0 ? { reasoning } : {}),
-    };
+    });
   }
 
   /**

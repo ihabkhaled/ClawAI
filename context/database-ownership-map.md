@@ -91,7 +91,8 @@ different databases on purpose.
 | Whether a provider costs money            | connector :4003 | `connectors.is_pay_as_you_go` — the RUNTIME authority; `PAYG_DEFAULT_PROVIDERS` is only the migration backfill (ADR-082)                                                                                                                          |
 | What a model costs                        | routing :4004   | `model_cost_versions`                                                                                                                                                                                                                             |
 
-`unbilled_thinking_records` (auth) is provider cost that is billed to nobody (ADR-267). No money path reads it.
+`unbilled_thinking_records` (auth) is provider cost that is billed to nobody: calls with no answer and the research gate
+(ADR-267, narrowed by ADR-357). No money path reads it.
 
 `credit_ledger_entries` is **append-only**. A correction is a new compensating
 row, never an edit — the wallet must always equal the sum of its ledger.

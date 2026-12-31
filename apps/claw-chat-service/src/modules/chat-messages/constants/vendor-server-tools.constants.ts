@@ -1,5 +1,8 @@
 export const GROK_PROVIDER = 'GROK';
 
+/** xAI names the variants that never think (`grok-4-fast-non-reasoning`). */
+export const GROK_NON_REASONING_MODEL = /non-reasoning/i;
+
 export const VENDOR_WEB_SEARCH_TOOL_TYPE = 'web_search';
 
 export const VENDOR_CODE_TOOL_TYPE = 'code_interpreter';

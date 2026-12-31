@@ -1176,7 +1176,7 @@ caller whose service token the body parser itself verified; every other path and
 **Caller-settled picks (2026-12-01, [ADR-250](../13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
 With `settlement: "CALLER"` (surface `HIGHLIGHT_MODELS` only, not with `platformPaid`) `generate` takes the credit
 hold and charges nothing and counts no token quota; the reply adds `settlement: {reservationId, usage, toolCalls}` and,
-when the provider's total says so, `unreportedOutputTokens` (hidden thinking). The caller then sends
+`unreportedOutputTokens` for billed tokens nobody is charged for. The caller then sends
 `POST /api/v1/internal/chat/generate/settle` (service token, not routed by nginx) with `{userId, requestId, surface,
 provider, model, verdict: "CHARGE"|"RELEASE", settlement}`. Reply `{settled, costMicroUsd?}` (cost for a
 pay-as-you-go user only). `CHARGE` finalizes the hold and counts the tokens once; `settled: false` means it was
@@ -1187,14 +1187,12 @@ nobody settles is released by auth's sweep after 15 minutes.
 `reasoning_effort`: `none` (2.5 Flash), `minimal` (3, 3.5, 3.6 Flash), `low` (3.7, 3.8, newer 3.x and the Pro
 models), nothing for lite models. Measured on the live models; without it `gemini-3-flash-preview` used 3,932 tokens
 of a 4,096 cap thinking. The table is `geminiThinkingSetting` in `@claw/shared-utilities`, shared with live-service.
-These hidden tokens are recorded, not billed (see
-[Hidden Gemini thinking](#hidden-gemini-thinking-is-recorded-never-billed-2026-12-03-adr-267)).
-A Pro model cannot be turned off, so its `max_tokens` is the held answer budget plus 2,048
-(`gemini-3.1-pro-preview` at `low` was cut off on the 1,536 clip-text call). The hold, the settle usage and the token
-quota do not change: hidden thinking is not in the reported completion, and auth never charges more than the hold. A
-reply clamped to the user's balance gets no room. If a visible answer runs past the answer budget through that room,
-`outputTokens`, the settle usage and the quota stop at the budget and the rest is added to `unreportedOutputTokens`. A `platformPaid` reply also carries `unreportedOutputTokens`, so
-the caller that pays the provider counts them.
+These hidden tokens are charged with the output (see
+[Thinking is charged once](#thinking-is-charged-once-on-every-provider-2026-12-31-adr-357)).
+A Pro model cannot be turned off, so its answer budget grows by 2,048 before the hold is taken
+(`gemini-3.1-pro-preview` at `low` was cut off on the 1,536 clip-text call): the hold, `max_tokens` and the charge all
+include that room. A caller that pays the provider itself adds `outputTokens` and `unreportedOutputTokens`, which
+together are every billed token.
 
 **Endpoints.** `POST /api/v1/internal/chat/generate` answers one JSON body (workspace-service, live-service).
 `POST /api/v1/internal/chat/generate-stream` takes the same body and answers
@@ -1297,8 +1295,8 @@ min(cap, 90% of N), as a separate PAYG hold (`<requestId>:provider-retry`).
 Effort goes to OpenRouter as `reasoning: { effort }`; every other OpenAI-compatible provider gets `reasoning_effort`.
 
 **xAI reasoning tokens.** When a Grok reply's `total_tokens` equals prompt + completion + reasoning, the reasoning was
-reported beside the completion count; it is added to the completion count before settlement, on the buffered and the
-streamed path (`utilities/grok-reasoning-usage.utility.ts`). Every other shape is left as reported.
+reported beside the completion count; it is added to the output before settlement by the one rule of
+[Thinking is charged once](#thinking-is-charged-once-on-every-provider-2026-12-31-adr-357).
 
 ## Tool turns on gpt-5.6 and later use the Responses API (2026-12-10)
 
@@ -2297,24 +2295,33 @@ For Free Highlight jobs. Caller: live-service, which enforces the daily platform
 - shared-utilities `extractOpenAiCompatibleUsage` (buffered replies) now reads `prompt_tokens_details.audio_tokens`
   and `cached_tokens_details.audio_tokens`, like the stream reader.
 
-## Hidden Gemini thinking is recorded, never billed (2026-12-03, ADR-267)
+## Thinking is charged once, on every provider (2026-12-31, ADR-357)
 
-[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md). On Gemini's OpenAI-compatible
-surface thinking is not in `completion_tokens`; it is `total - prompt - completion`. chat-service carries it as
-`unreportedOutputTokens` and sends it to auth's `POST /api/v1/internal/quota/unbilled-thinking` with an estimated cost.
-It changes no hold, quota, usage row or answer.
+[ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md). The user pays for the model's thinking, shown or not. `withHiddenThinkingBilled`
+(`utilities/hidden-thinking-usage.utility.ts`) is the only place that adds thinking to a reply's output; the buffered
+reader, the streamed reader and internal generate all call it. It looks at `total - prompt - completion`:
 
-| Call                                                        | Recorded                                     |
-| ----------------------------------------------------------- | -------------------------------------------- |
-| Any `callProvider` or `streamCandidate` surface             | yes, under its ledger context                |
-| Stream stopped or failed after a usage frame                | yes (`answered: false` when it failed)       |
-| Stream stopped or failed before a usage frame               | no, nothing is estimated                     |
-| Internal generate, buffered or streamed, answered           | yes, under its surface                       |
-| Internal generate that failed, was cancelled, platform-paid | no                                           |
-| Native `generateContent`                                    | no: thinking is already in the billed output |
-| A provider other than `GEMINI`                              | no                                           |
+| Provider report                                    | What happens                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| The total adds up (reasoning is inside completion) | nothing is added                                                           |
+| `GEMINI`, a gap                                    | the gap is thinking: added to `outputTokens`, and set as `reasoningTokens` |
+| Any other provider, a gap equal to its reasoning   | proven beside the completion (xAI): added                                  |
+| Any other gap                                      | not proven: kept in `unreportedOutputTokens`, not billed                   |
+| Native Gemini, Anthropic, Ollama                   | their counts already hold thinking: nothing is added                       |
 
-The send is not awaited and never throws. A new model call outside the chokepoint would not be recorded.
+| Call                                            | Who pays for its thinking                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| Any answered `callProvider` or streamed surface | the user: credit, daily tokens and the usage row                          |
+| Stopped after a usage report                    | the user, on the reported tokens                                          |
+| Stopped before any usage report                 | the user, on an estimate of the text streamed, shown thinking included    |
+| No answer at all, or a failed call              | ClawAI: one `unbilled_thinking_records` row for Gemini, `answered: false` |
+| Platform-paid internal calls and helpers        | ClawAI, booked by the caller                                              |
+
+**Money held.** Thinking shares the output limit, so a metered call always sends a limit no larger than the hold
+(`applyPaygCeiling`); a buffered call used to send none. A Gemini Pro internal call holds its 2,048 token room. xAI does
+not count reasoning against the limit, so `AccessControlService.reserveCredit` holds
+`chat.grokThinkingHoldTokens` (8,192) more for a Grok model that reasons; the answer limit does not grow. Settlement
+never passes the hold, so thinking beyond it is ClawAI's.
 
 ## Platform links in chat (2026-12-04, ADR-271)
 
@@ -3200,8 +3207,9 @@ for the platform's own helpers.
 Paths that cannot carry a level, so the user is told: the Gemini native body (files, video, audio, server tools) and
 Anthropic outside the native Messages transport (which needs prompt caching on).
 
-A higher level costs more tokens and can use more of the answer budget on thinking. On Gemini the hidden thinking is not
-in the billed count, so the platform pays for it; on Grok a long think can pass the held amount.
+A higher level costs more tokens and can use more of the answer budget on thinking. The user pays for
+that thinking on every provider; on Grok, thinking past the held room is ClawAI's cost
+([ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md).
 
 ### A tool call cut by the output limit never runs (2026-12-30)
 

@@ -6,6 +6,7 @@ import type {
 } from '../../contracts/types/highlight-charge.types';
 import { HIGHLIGHT_ESTIMATE_RETRY_ONE_IN } from '../constants/highlight-estimate.constants';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import { highlightPickMaxOutputTokens } from '../../contracts/utilities/highlight-pick-output.utility';
 import { highlightShortlistSize } from '../../contracts/utilities/highlight-shortlist.utility';
 import { highlightCallTokenBound } from '../../contracts/utilities/highlight-token-estimate.utility';
 import { highlightCallMaxMicroUsd } from './highlight-call-cost.utility';
@@ -44,6 +45,14 @@ export function highlightWithRetries(calls: number): number {
   return calls + Math.ceil(calls / HIGHLIGHT_ESTIMATE_RETRY_ONE_IN);
 }
 
+/** The output one call of this pick is held and quoted at, thinking room included. */
+function outputOf(
+  pick: HighlightEstimateInput['picks'][number] | undefined,
+  answerTokens: number,
+): number {
+  return pick === undefined ? answerTokens : highlightPickMaxOutputTokens(pick, answerTokens);
+}
+
 /** What every pick costs to judge `batches` batches. `rates[i]` prices `picks[i]`. */
 function judgeCost(
   input: HighlightEstimateInput,
@@ -51,22 +60,22 @@ function judgeCost(
   batches: number,
 ): bigint {
   return rates.reduce((total, rate, index) => {
+    const pick = input.picks.at(index);
     const perCall = highlightCallMaxMicroUsd(rate, {
       promptChars: HIGHLIGHT_JUDGE_CALL_MAX_PROMPT_CHARS,
-      imageCount:
-        input.picks.at(index)?.supportsVision === true ? HIGHLIGHT_JUDGE_CALL_MAX_IMAGES : 0,
-      maxOutputTokens: HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS,
+      imageCount: pick?.supportsVision === true ? HIGHLIGHT_JUDGE_CALL_MAX_IMAGES : 0,
+      maxOutputTokens: outputOf(pick, HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS),
     });
     return total + perCall * BigInt(batches);
   }, 0n);
 }
 
 /** What pick #1 costs to write `calls` clip texts. */
-function copyCost(rate: HighlightModelRate, calls: number): bigint {
+function copyCost(input: HighlightEstimateInput, rate: HighlightModelRate, calls: number): bigint {
   const perCall = highlightCallMaxMicroUsd(rate, {
     promptChars: HIGHLIGHT_COPY_CALL_MAX_PROMPT_CHARS,
     imageCount: 0,
-    maxOutputTokens: HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS,
+    maxOutputTokens: outputOf(input.picks[0], HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS),
   });
   return perCall * BigInt(calls);
 }
@@ -83,7 +92,7 @@ function dailyTokens(input: HighlightEstimateInput, shortlist: number): number {
       highlightCallTokenBound({
         promptChars: HIGHLIGHT_JUDGE_CALL_MAX_PROMPT_CHARS,
         imageCount: pick.supportsVision ? HIGHLIGHT_JUDGE_CALL_MAX_IMAGES : 0,
-        maxOutputTokens: HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS,
+        maxOutputTokens: outputOf(pick, HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS),
       }) *
         batches,
     0,
@@ -94,7 +103,7 @@ function dailyTokens(input: HighlightEstimateInput, shortlist: number): number {
       : highlightCallTokenBound({
           promptChars: HIGHLIGHT_COPY_CALL_MAX_PROMPT_CHARS,
           imageCount: 0,
-          maxOutputTokens: HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS,
+          maxOutputTokens: outputOf(input.picks[0], HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS),
         }) * highlightWithRetries(input.clipCount);
   return judge + copy;
 }
@@ -124,8 +133,9 @@ export function highlightEstimate(
   // A Free job's picks are ClawAI's to pay (owner 2026-11-30): the user is asked for none of it.
   const billed = isHighlightPlatformPaidPlan(input.planSlug) ? [] : rates;
   const lead = billed[0];
-  const lowCopy = lead === undefined ? 0n : copyCost(lead, input.clipCount);
-  const highCopy = lead === undefined ? 0n : copyCost(lead, highlightWithRetries(input.clipCount));
+  const lowCopy = lead === undefined ? 0n : copyCost(input, lead, input.clipCount);
+  const highCopy =
+    lead === undefined ? 0n : copyCost(input, lead, highlightWithRetries(input.clipCount));
   const extra =
     lead === undefined
       ? { lowMicroUsd: 0n, highMicroUsd: 0n }

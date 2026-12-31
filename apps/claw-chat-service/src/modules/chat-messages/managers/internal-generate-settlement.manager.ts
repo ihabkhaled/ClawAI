@@ -112,7 +112,7 @@ export class InternalGenerateSettlementManager {
     hold: PaygHold,
     response: InternalGenerateReply,
   ): Promise<InternalGenerateResponse> {
-    // A platform-paid caller books its own provider cost, thinking included.
+    // Only thinking that led to no answer is left to record (ADR-357). A platform-paid caller books its own cost.
     if (args.platformPaid !== true) {
       this.ledger.recordUnbilledThinking(args.userId, response, args.surface);
     }
@@ -133,7 +133,7 @@ export class InternalGenerateSettlementManager {
       clamped: hold.clamped,
       ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
       ...(settledReservationIds.length === 0 ? {} : { settledReservationIds }),
-      // The caller pays the provider, so it is told every billed token, hidden thinking included.
+      // The caller pays the provider, so it is also told the billed tokens that are in no other count.
       ...(args.platformPaid === true
         ? {
             platformPaid: true as const,

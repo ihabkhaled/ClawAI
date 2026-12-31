@@ -138,6 +138,17 @@ const JUDGE_TEXT = 12_000n + 4_096n;
 const COPY = 12_000n + 23_040n;
 const FIXED = 30n * 12_000n + 20n * 30_000n;
 
+it('quotes the thinking room of a pick that cannot turn thinking off (ADR-357)', () => {
+  const pro = { ...pick('gemini-3.1-pro-preview', true), provider: 'GEMINI' };
+  const plain = highlightEstimate({ ...INPUT, picks: [INPUT.picks[0] ?? pro] }, [
+    RATES[0] ?? rate(1, 1),
+  ]);
+  const thinking = highlightEstimate({ ...INPUT, picks: [pro] }, [RATES[0] ?? rate(1, 1)]);
+  // 2,048 more output tokens at $15 per million on each of 2 judge batches and 10 clip texts.
+  expect(thinking.lowMicroUsd - plain.lowMicroUsd).toBe(30_720n * 12n);
+  expect(thinking.dailyTokens).toBeGreaterThan(plain.dailyTokens);
+});
+
 // The platform-paid calls of the 2026-12-13 quality wave, each at the contract's size. With no platform
 // rate given, every line is priced at the lead pick (RATES[0]), which is what these tests use unless
 // they pass platform rates.
