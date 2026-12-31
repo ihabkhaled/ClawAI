@@ -211,3 +211,6 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 
 - **A model the provider retired is redirected by a dated table** (chat-service `model-retirement.constants.ts`, and a
   copy in the coding agent). Ollama's lifecycle page can lag: read `retirement_on` from `/api/show` ([ADR-338](../docs/13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).
+- **A spec that fakes a service host must set the matching `*_URL` variable itself.** `assertSafeRequestUrl` allows any host when no `*_URL`
+  variable is set (a developer shell) and only the named ones when some are (CI), so such a spec passes locally and fails in CI. Reproduce with
+  `OLLAMA_BASE_URL=http://localhost:11434` set (`public-chat-share-owner.spec.ts`).

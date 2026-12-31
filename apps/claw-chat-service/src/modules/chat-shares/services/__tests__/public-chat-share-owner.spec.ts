@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShareOwnerClient } from '../../clients/share-owner.client';
 import { PublicChatShareService } from '../public-chat-share.service';
 
+// The outbound guard allows only hosts a *_URL variable names, and CI sets some; name the fake one too.
+vi.hoisted(() => {
+  process.env['AUTH_SERVICE_URL'] = 'http://auth.test';
+});
+
 const row = (id: string, ownerUserId: string) => ({
   id,
   ownerUserId,
