@@ -283,3 +283,9 @@ The alert detail returns `query` (database, statement with literals removed, mat
 ## The timeline behind an alert
 
 The alert detail returns `timeline`: the newest 50 events from the same source in the 24 h context window, each with time, domain, severity, summary and the request line or caught query, redacted on the way out. It holds what watchers recorded, not every raw log line.
+
+## Rate-limit budgets and new nginx zones
+
+Every `limit_req` zone in `infra/nginx/locations.conf` has an entry in
+`src/signals/traffic/rate-limit-budget.ts`; `traffic.spec.ts` fails when one is missing. A change that adds a
+zone runs the watchdog tests too.

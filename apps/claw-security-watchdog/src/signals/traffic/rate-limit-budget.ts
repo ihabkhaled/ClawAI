@@ -39,6 +39,7 @@ export const ROUTE_BUDGETS: readonly RouteBudget[] = [
   { budget: 'chat_send', route: /^\/api\/v1\/chat-messages$/ },
   { budget: 'chat_thread_search', route: /^\/api\/v1\/chat-messages\/thread\/[^/]+\/search$/ },
   { budget: 'research_deep_jobs', route: /^\/api\/v1\/research\/deep\/jobs$/ },
+  { budget: 'research_deep_share', route: /^\/api\/v1\/research\/deep\/shared\/?$/i },
   { budget: 'public_feedback', route: /^\/api\/v1\/feedback\/public$/ },
   { budget: 'client_logs', route: /^\/api\/v1\/client-logs/, methods: 'post' },
   { budget: 'payment_webhooks', route: /^\/api\/v1\/payments\/webhooks/ },

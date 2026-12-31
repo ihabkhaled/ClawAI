@@ -32,3 +32,9 @@ editor warns that saving publishes on a live link; bracketed addresses no longer
 
 Password, permission switches, translation and export for visitors, saved revisions, a share button on the chat card,
 a marketing page.
+
+## Follow-up: watchdog budget
+
+The new nginx zone `research_deep_share` was missing from the security watchdog's rate-limit budgets, so its
+429s would have been counted against another zone and CI failed on `traffic.spec.ts`. It is now listed. The
+standalone watchdog repository has no nginx zone list, so nothing to sync there.
