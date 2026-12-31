@@ -809,6 +809,8 @@ model ResearchJob {
 
   sources ResearchJobSource[]
   charges ResearchJobCharge[]
+  share   ResearchJobShare?
+  shareBlock ResearchJobShareBlock?
 
   reportRevisions    ResearchReportRevision[]
   reportTranslations ResearchReportTranslation[]
@@ -830,6 +832,29 @@ model ResearchJob {
   @@index([title(ops: raw("gin_trgm_ops"))], map: "research_jobs_title_trgm_idx", type: Gin)
   @@index([topic(ops: raw("gin_trgm_ops"))], map: "research_jobs_topic_trgm_idx", type: Gin)
   @@map("research_jobs")
+}
+
+/// The one private live link of a job. Only the keyed hash of its token is kept; stopping deletes the row.
+model ResearchJobShare {
+  id        String      @id @default(cuid())
+  jobId     String      @unique
+  job       ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  tokenHash String      @unique
+  /// NULL = until the owner stops it or the report goes.
+  expiresAt DateTime?
+  createdAt DateTime    @default(now())
+
+  @@map("research_job_shares")
+}
+
+/// An administrator took this job's public link down: it can never be shared again.
+model ResearchJobShareBlock {
+  jobId     String      @id
+  job       ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  blockedBy String
+  createdAt DateTime    @default(now())
+
+  @@map("research_job_share_blocks")
 }
 
 /// One page a job found. `fetched` is true only when its text was really read.

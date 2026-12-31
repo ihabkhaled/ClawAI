@@ -18,6 +18,7 @@ import { deepJobSettings } from './deep-job.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
 import { deepReuseSettings } from './deep-reuse.settings';
 import { deepReportSettings } from './deep-report.settings';
+import { deepShareSettings } from './deep-share.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
 import { vendorReadSettingDefinitions } from './vendor-read.settings';
 
@@ -617,6 +618,7 @@ export const researchSettingsRegistry = defineRegistry(
     // How a job paces, retries and builds follow-up searches (rule 76).
     ...deepJobSettings,
     ...deepDisclosureSettings,
+    ...deepShareSettings,
 
     // ---- Deep research discovery (2026-12-17): engines, pages, fair selection, job size.
     ...deepDiscoverySettings,

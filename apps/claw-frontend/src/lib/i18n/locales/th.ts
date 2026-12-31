@@ -21,6 +21,7 @@ import { deepResearchHubTh } from './deep-research-hub/th';
 import { deepResearchJobsTh } from './deep-research-jobs/th';
 import { deepResearchPlanTh } from './deep-research-plan/th';
 import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareTh } from './deep-research-share/th';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -4995,6 +4996,7 @@ export const th: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.th,
   deepResearch: deepResearchTh,
   deepResearchJobs: deepResearchJobsTh,
+  deepResearchShare: deepResearchShareTh,
   deepResearchChat: deepResearchChatTh,
   deepResearchDashboard: deepResearchDashboardTh,
   deepResearchHub: deepResearchHubTh,

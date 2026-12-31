@@ -567,6 +567,12 @@
     },
     {
       "location": "~*",
+      "port": 4016,
+      "service": "research-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "~*",
       "port": 3000,
       "service": "claw-frontend",
       "source": "infra/nginx/locations.conf"

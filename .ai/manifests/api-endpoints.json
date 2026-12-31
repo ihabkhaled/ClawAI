@@ -5012,6 +5012,11 @@
       },
       {
         "method": "DELETE",
+        "route": "/research/deep/admin/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share-admin.controller.ts"
+      },
+      {
+        "method": "DELETE",
         "route": "/research/deep/admin/plans/:planSlug",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
       },
@@ -5019,6 +5024,11 @@
         "method": "PUT",
         "route": "/research/deep/admin/plans/:planSlug",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/admin/shares/takedown",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share-admin.controller.ts"
       },
       {
         "method": "POST",
@@ -5096,6 +5106,21 @@
         "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
       },
       {
+        "method": "DELETE",
+        "route": "/research/deep/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/research/deep/jobs/:id/top-up",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
@@ -5104,6 +5129,11 @@
         "method": "GET",
         "route": "/research/deep/quote",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/shared",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/public-deep-share.controller.ts"
       },
       {
         "method": "POST",
@@ -6688,5 +6718,5 @@
     ]
   },
   "generated": true,
-  "total": 1328
+  "total": 1334
 }

@@ -8,6 +8,10 @@ import type { DeepResearchJobDetailProps } from '@/types/deep-research-jobs.type
 vi.mock('@/components/billing/portal-deep-research-price-rules', () => ({
   PortalDeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
 }));
+// The share button asks the server; it has its own spec.
+vi.mock('@/components/research/deep/deep-research-share-dialog', () => ({
+  DeepResearchShareDialog: () => null,
+}));
 vi.mock('@/components/research/deep/deep-research-money-block', () => ({
   DeepResearchMoneyBlock: () => null,
 }));

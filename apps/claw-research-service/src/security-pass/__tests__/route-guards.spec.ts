@@ -26,6 +26,21 @@ type Route = {
 /** Probes that were public before this wave and serve no user data. */
 const PROBE_PATHS: ReadonlySet<string> = new Set(['health/', 'metrics/']);
 
+/**
+ * The one anonymous read of user data: a shared Deep research link. Its credential is a 256-bit token in the
+ * body, checked by the service; `deep-research/__tests__/deep-share.spec.ts` holds its threat tests.
+ */
+const TOKEN_PATHS: ReadonlySet<string> = new Set(['research/deep/shared/']);
+
+/**
+ * A person can always see and stop their own public link, whatever a role later loses and while auth-service is
+ * down: signed in, and the service checks the job is theirs (`deep-share.spec.ts`).
+ */
+const OWNER_ONLY: ReadonlySet<string> = new Set([
+  'GET research/deep/jobs/:id/share/',
+  'DELETE research/deep/jobs/:id/share/',
+]);
+
 const VERBS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'ALL', 'OPTIONS', 'HEAD'];
 
 function guardNames(target: object): string[] {
@@ -101,14 +116,23 @@ describe('research-service routes (threat 3, access)', () => {
       (route) =>
         route.isPublic &&
         !PROBE_PATHS.has(route.path) &&
+        !(TOKEN_PATHS.has(route.path) && route.verb === 'POST') &&
         !(route.serviceToken && route.path.startsWith('internal/')),
     );
     expect(open.map((route) => `${route.where} ${route.verb} ${route.path}`)).toEqual([]);
   });
 
+  it('the token route is exactly one', async () => {
+    const found = (await allRoutes()).filter((route) => TOKEN_PATHS.has(route.path));
+    expect(found.map((route) => route.verb)).toEqual(['POST']);
+  });
+
   it('every other route names the permission it needs', async () => {
     const bare = (await allRoutes()).filter(
-      (route) => !route.isPublic && route.permissions.length === 0,
+      (route) =>
+        !route.isPublic &&
+        route.permissions.length === 0 &&
+        !OWNER_ONLY.has(`${route.verb} ${route.path}`),
     );
     expect(bare.map((route) => `${route.where} ${route.verb} ${route.path}`)).toEqual([]);
   });

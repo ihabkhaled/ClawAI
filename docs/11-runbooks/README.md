@@ -90,6 +90,7 @@
 - [runbook-highlight-worker.md](runbook-highlight-worker.md) — the Highlight Studio worker container: network boundary, upload scanner, deploy, diagnose, rollback
 - [runbook-model-kinds-rollback.md](runbook-model-kinds-rollback.md) — connector-service goes back past the media model kinds
 - [runbook-deep-research-alerts.md](runbook-deep-research-alerts.md) — who is told when a Deep research job is stuck or overspent, the security setup and its gaps, restore
+- [runbook-deep-research-shared-link-takedown.md](runbook-deep-research-shared-link-takedown.md) — a reported private report link: take it down, unblock
 - [runbook-deep-research-price-rule.md](runbook-deep-research-price-rule.md) — the second Deep research price rule: checks before the switch, signals, known gaps
 - [runbook-deep-research-storage-rollback.md](runbook-deep-research-storage-rollback.md) — auth or research goes back past the new Deep research values
 - [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) — the dynamic proof (EICAR through every upload entry point, then scanner down) before an upload change is called done

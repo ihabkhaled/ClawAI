@@ -167,6 +167,7 @@ const SCOPES: readonly ScopeRow[] = [
       'deep-disclosure.settings.ts',
       'deep-reuse.settings.ts',
       'deep-report.settings.ts',
+      'deep-share.settings.ts',
     ],
   },
 ];

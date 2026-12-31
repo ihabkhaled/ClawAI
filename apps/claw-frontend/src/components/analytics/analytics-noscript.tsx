@@ -1,4 +1,7 @@
+import { headers } from 'next/headers';
+
 import { GTM_NOSCRIPT_SRC } from '@/constants/analytics.constants';
+import { PRIVATE_PAGE_HEADER } from '@/constants/private-page.constants';
 import { getAnalyticsConfig } from '@/lib/analytics/analytics-config';
 
 /**
@@ -12,9 +15,13 @@ import { getAnalyticsConfig } from '@/lib/analytics/analytics-config';
  * There is no GA4 equivalent: gtag.js has no no-script path, so a direct GA4
  * install simply does not measure those visitors.
  */
-export function AnalyticsNoscript(): React.ReactElement | null {
+export async function AnalyticsNoscript(): Promise<React.ReactElement | null> {
   const { gtmContainerId } = getAnalyticsConfig();
   if (gtmContainerId === null) {
+    return null;
+  }
+  // A shared report is private: not even the no-script frame is loaded there.
+  if ((await headers()).get(PRIVATE_PAGE_HEADER) === '1') {
     return null;
   }
 

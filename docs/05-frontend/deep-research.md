@@ -218,3 +218,19 @@ On `/deep-research/[jobId]` a written report is drawn by `DeepResearchReportPane
 
 The settings screen names the four `research.deepAlerts.*` thresholds, and the watchdog operations screen lists the
 `metric-alerts` job (ADR-353).
+
+## Private share link (2026-12-31, ADR-355)
+
+- Job page: `DeepResearchShareDialog` and `DeepResearchSharePanel` (`useDeepResearchShare`). The full address shows only
+  right after it is made. The chat card has no share button; "open the job page" is the way there.
+- Public page: `app/(shares)/shares/deep-research` (`DeepResearchSharedView`). The token is the `#fragment`. It is read with a
+  bare `fetch` (no bearer token, no login redirect), every 10 s while the research runs and every 60 s after, so a
+  stopped link clears an open page. Model text goes through `PublicMarkdownRenderer`.
+- `/shares/*`: `noindex, nofollow, noarchive, nosnippet`, `private, no-store`, `no-referrer` (`proxy.ts`), and
+  `AnalyticsHead` loads nothing there. The layout adds the full dictionary.
+- The button shows only while `research.deepShare.enabled` is on, or where a link already exists (so it can be stopped).
+- The public page says the text is AI-written, or "Edited by the person who shared it" once a version was saved; the
+  dialog says it shows the question.
+- While a link is live, the report editor and the dialog warn that saving publishes at once
+  (`useDeepResearchShareOffered().isLive`).
+- Copy: `deepResearchShare.*`, 13 locales.

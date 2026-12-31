@@ -8,6 +8,7 @@ import { DeepResearchReportExpiry } from '@/components/research/deep/deep-resear
 import { DeepResearchReportPanel } from '@/components/research/deep/deep-research-report-panel';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
 import { DeepResearchResultCard } from '@/components/research/deep/deep-research-result-card';
+import { DeepResearchShareDialog } from '@/components/research/deep/deep-research-share-dialog';
 import { DeepResearchSourceGroups } from '@/components/research/deep/deep-research-source-groups';
 import { DeepResearchStatusBadge } from '@/components/research/deep/deep-research-status-badge';
 import { DeepResearchWithdrawConsent } from '@/components/research/deep/deep-research-withdraw-consent';
@@ -92,6 +93,7 @@ export function DeepResearchJobDetail({
             </Button>
           )}
           {job.consentActive === true ? <DeepResearchWithdrawConsent jobId={job.id} /> : null}
+          <DeepResearchShareDialog t={t} jobId={job.id} />
           {isCancellableDeepJob(job) && !job.cancelRequested ? (
             <Button
               variant="outline"

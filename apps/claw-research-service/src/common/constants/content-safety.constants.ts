@@ -17,6 +17,16 @@ export const SECRET_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
   { id: 'api-key-kv', pattern: /\bapi[_-]?key\s*=\s*[^\s'"<>,;]{4,}/gi },
   { id: 'password-kv', pattern: /\bpassword\s*=\s*[^\s'"<>,;]{3,}/gi },
   { id: 'secret-kv', pattern: /\bsecret\s*=\s*[^\s'"<>,;]{4,}/gi },
+  // The `name: value` form; the value needs a digit, so ordinary prose about passwords stays.
+  // Every repetition before the digit is bounded: this runs on hostile fetched pages.
+  {
+    id: 'named-secret-colon',
+    pattern:
+      /\b(?:api[_-]?key|password|secret)\s{0,3}:\s{0,3}(?=[^\s'"<>,;\d]{0,200}\d)[^\s'"<>,;]{6,}/gi,
+  },
+  { id: 'sk-key', pattern: /\bsk-[A-Za-z0-9_-]{16,}/g },
+  { id: 'google-api-key', pattern: /\bAIza[0-9A-Za-z_-]{30,}/g },
+  { id: 'slack-token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
   // Authorization headers
   { id: 'bearer', pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{10,}/gi },
   { id: 'basic', pattern: /\bBasic\s+[A-Za-z0-9+/=]{10,}/gi },

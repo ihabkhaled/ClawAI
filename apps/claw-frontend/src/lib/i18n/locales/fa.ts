@@ -21,6 +21,7 @@ import { deepResearchHubFa } from './deep-research-hub/fa';
 import { deepResearchJobsFa } from './deep-research-jobs/fa';
 import { deepResearchPlanFa } from './deep-research-plan/fa';
 import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareFa } from './deep-research-share/fa';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -5187,6 +5188,7 @@ export const fa: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fa,
   deepResearch: deepResearchFa,
   deepResearchJobs: deepResearchJobsFa,
+  deepResearchShare: deepResearchShareFa,
   deepResearchChat: deepResearchChatFa,
   deepResearchDashboard: deepResearchDashboardFa,
   deepResearchHub: deepResearchHubFa,

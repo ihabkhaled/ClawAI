@@ -314,6 +314,8 @@
       "ResearchJobCharge",
       "ResearchJobConfig",
       "ResearchJobPlanLimit",
+      "ResearchJobShare",
+      "ResearchJobShareBlock",
       "ResearchJobSource",
       "ResearchMediaTranscription",
       "ResearchPlanLimit",

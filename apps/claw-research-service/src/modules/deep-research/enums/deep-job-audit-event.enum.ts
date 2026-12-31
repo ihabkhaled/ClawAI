@@ -6,4 +6,6 @@ export enum DeepJobAuditEvent {
   TOP_UP = 'top_up',
   REFUND = 'refund',
   FINISH = 'finish',
+  /** An administrator took a job's public link down. */
+  SHARE_TAKEDOWN = 'share_takedown',
 }

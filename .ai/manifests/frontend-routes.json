@@ -1155,6 +1155,11 @@
       "file": "apps/claw-frontend/src/app/(portal)/workspace/workflows/page.tsx",
       "kind": "page",
       "route": "/workspace/workflows"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(shares)/shares/deep-research/page.tsx",
+      "kind": "page",
+      "route": "/shares/deep-research"
     }
   ]
 }

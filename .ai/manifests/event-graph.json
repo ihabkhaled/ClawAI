@@ -1487,7 +1487,9 @@
       ]
     },
     {
-      "consumers": [],
+      "consumers": [
+        "claw-research-service"
+      ],
       "key": "USER_DEACTIVATED",
       "pattern": "user.deactivated",
       "producers": [

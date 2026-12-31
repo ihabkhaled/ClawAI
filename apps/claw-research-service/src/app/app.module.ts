@@ -58,6 +58,7 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
         redact: {
           paths: [
             'req.headers.authorization',
+            'req.body.token',
             'req.body.password',
             'req.body.apiKey',
             'req.body.secret',

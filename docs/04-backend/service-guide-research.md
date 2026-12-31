@@ -2268,3 +2268,40 @@ Raising the setting above its default does not raise the edit limit.
 - `deep-report-funding` accepts `lineKey: SECOND_REVIEW`: the call is held on that line within its cap, never from the
   report's reserve. The evidence says `secondReview: true` when the job bought it.
 - Tests: `deep-job-video.spec.ts`, `deep-report-funding*.spec.ts`.
+
+## Update 2026-12-31 - private share link of a deep job (ADR-355)
+
+| Route                                        | Who                   | Answer                                                                 |
+| -------------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
+| `GET /research/deep/jobs/:id/share`          | owner, signed in      | `{ available, active, createdAt, expiresAt }`                          |
+| `POST /research/deep/jobs/:id/share`         | owner, `RESEARCH_USE` | `{ expiresInHours: 2, 3, 12, 168, 720 or null }` gives the token, once |
+| `DELETE /research/deep/jobs/:id/share`       | owner, signed in      | 204                                                                    |
+| `DELETE /research/deep/admin/jobs/:id/share` | admin                 | `{ removed, blocked }`                                                 |
+| `POST /research/deep/admin/shares/takedown`  | admin, `{ token }`    | `{ removed, blocked }`                                                 |
+| `POST /research/deep/shared`                 | anyone, `{ token }`   | the public view, or one 404 `DEEP_SHARE_NOT_FOUND`                     |
+
+Threats and their tests (`deep-research/__tests__/deep-share.spec.ts`):
+
+1. Guessing: 256-bit token. Load: 60 reads a minute per address in the service, counted after routing so no
+   spelling of the path avoids it, and at nginx too (a backslash spelling misses the nginx block and its 4k body
+   cap); 600 per link (both are settings). No service-wide ceiling.
+2. Stolen database copy: only a keyed hash is stored.
+3. Stopped, replaced, expired, removed or deleted-account link: one 404, read from the database every time.
+4. Another user on the owner routes: 404.
+5. Data leak: the view is an explicit field list; secret-shaped report text is redacted.
+6. Token in logs: it is never in a URL; `req.body.token` is redacted.
+
+7. Harmful content: `research.deepShare.enabled` (off by default) turns every link off; `user.deactivated` removes a
+   suspended user's links.
+8. A reported link: the admin takedown takes the token from the link (or the job id), removes the link, blocks the
+   job from being shared again (`research_job_share_blocks`, no unblock route) and writes an audit event. `blocked:
+false` means nothing was found, for example because the owner had already replaced that link.
+9. Addresses in the report text are cleaned like the source list: user names, passwords and token-like values go.
+
+The public page shows the version of the report the owner last saved (ADR-356), never a translation. The report shows
+the owner's question in its headings, and the dialog says so. Redaction is a best effort.
+
+Once the owner has saved a version, the public view says `edited: true` (the page then reads "Edited by the person who
+shared it" instead of the AI line) and lists only the sources the saved text still cites, by `[n]` or by address. An
+address is cleaned from `http` to the next space, so a bracket cannot hide a token. Takedown and unblock:
+[runbook](../11-runbooks/runbook-deep-research-shared-link-takedown.md).

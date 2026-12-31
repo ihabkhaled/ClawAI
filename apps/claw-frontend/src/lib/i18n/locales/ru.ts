@@ -21,6 +21,7 @@ import { deepResearchHubRu } from './deep-research-hub/ru';
 import { deepResearchJobsRu } from './deep-research-jobs/ru';
 import { deepResearchPlanRu } from './deep-research-plan/ru';
 import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareRu } from './deep-research-share/ru';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -5243,6 +5244,7 @@ export const ru: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ru,
   deepResearch: deepResearchRu,
   deepResearchJobs: deepResearchJobsRu,
+  deepResearchShare: deepResearchShareRu,
   deepResearchChat: deepResearchChatRu,
   deepResearchDashboard: deepResearchDashboardRu,
   deepResearchHub: deepResearchHubRu,

@@ -21,6 +21,7 @@ import { deepResearchHubAr } from './deep-research-hub/ar';
 import { deepResearchJobsAr } from './deep-research-jobs/ar';
 import { deepResearchPlanAr } from './deep-research-plan/ar';
 import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareAr } from './deep-research-share/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -5075,6 +5076,7 @@ export const ar: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ar,
   deepResearch: deepResearchAr,
   deepResearchJobs: deepResearchJobsAr,
+  deepResearchShare: deepResearchShareAr,
   deepResearchChat: deepResearchChatAr,
   deepResearchDashboard: deepResearchDashboardAr,
   deepResearchHub: deepResearchHubAr,

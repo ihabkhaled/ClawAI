@@ -15,6 +15,13 @@ import { ResearchClaimRepository } from '../validation/repositories/research-cla
 import { DeepResearchAdminController } from './controllers/deep-research-admin.controller';
 import { DeepResearchDashboardController } from './controllers/deep-research-dashboard.controller';
 import { DeepResearchController } from './controllers/deep-research.controller';
+import { DeepShareSuspensionConsumer } from './consumers/deep-share-suspension.consumer';
+import { DeepShareAdminController } from './controllers/deep-share-admin.controller';
+import { DeepShareThrottleGuard } from './guards/deep-share-throttle.guard';
+import { DeepShareController } from './controllers/deep-share.controller';
+import { PublicDeepShareController } from './controllers/public-deep-share.controller';
+import { ResearchJobShareRepository } from './repositories/research-job-share.repository';
+import { DeepShareService } from './services/deep-share.service';
 import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
 import { DeepAllowanceClient } from './clients/deep-allowance.client';
 import { DeepReportRateClient } from './clients/deep-report-rate.client';
@@ -109,6 +116,9 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepResearchAdminController,
     DeepResearchEvidenceController,
     DeepResearchDashboardController,
+    DeepShareController,
+    DeepShareAdminController,
+    PublicDeepShareController,
   ],
   providers: [
     ResearchPlatformRepository,
@@ -156,6 +166,10 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepDisclosureService,
     DeepResearchAdmissionService,
     DeepResearchJobsService,
+    ResearchJobShareRepository,
+    DeepShareService,
+    DeepShareThrottleGuard,
+    DeepShareSuspensionConsumer,
     DeepResearchPacerService,
     DeepJobEnginesManager,
     DeepJobSearchManager,

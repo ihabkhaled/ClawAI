@@ -650,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 102,
+      "endpointCount": 108,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -683,6 +683,8 @@
         "ResearchJobCharge",
         "ResearchJobConfig",
         "ResearchJobPlanLimit",
+        "ResearchJobShare",
+        "ResearchJobShareBlock",
         "ResearchJobSource",
         "ResearchMediaTranscription",
         "ResearchPlanLimit",
@@ -702,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 401,
+      "testFiles": 403,
       "testRunner": "vitest"
     },
     {

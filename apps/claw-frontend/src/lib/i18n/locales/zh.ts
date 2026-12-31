@@ -21,6 +21,7 @@ import { deepResearchHubZh } from './deep-research-hub/zh';
 import { deepResearchJobsZh } from './deep-research-jobs/zh';
 import { deepResearchPlanZh } from './deep-research-plan/zh';
 import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareZh } from './deep-research-share/zh';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -4958,6 +4959,7 @@ export const zh: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.zh,
   deepResearch: deepResearchZh,
   deepResearchJobs: deepResearchJobsZh,
+  deepResearchShare: deepResearchShareZh,
   deepResearchChat: deepResearchChatZh,
   deepResearchDashboard: deepResearchDashboardZh,
   deepResearchHub: deepResearchHubZh,

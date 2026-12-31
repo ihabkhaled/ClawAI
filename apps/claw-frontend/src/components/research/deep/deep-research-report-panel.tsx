@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useDeepReport } from '@/hooks/research/use-deep-report';
+import { useDeepResearchShareOffered } from '@/hooks/research/use-deep-research-share-offered';
 import { MarkdownRenderer } from '@/lib/markdown';
 import type { DeepResearchReportPanelProps } from '@/types/deep-research-report.types';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
@@ -14,6 +15,7 @@ export function DeepResearchReportPanel({
   written,
 }: DeepResearchReportPanelProps): React.ReactElement {
   const report = useDeepReport(jobId, written);
+  const { isLive } = useDeepResearchShareOffered(jobId);
   return (
     <Card data-testid="deep-detail-report">
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
@@ -39,6 +41,11 @@ export function DeepResearchReportPanel({
               value={report.draft}
               onChange={(event) => report.changeDraft(event.target.value)}
             />
+            {isLive ? (
+              <p className="text-destructive text-sm" role="alert">
+                {t('deepResearchShare.savePublishes')}
+              </p>
+            ) : null}
             <div className="flex gap-2">
               <Button
                 size="sm"
