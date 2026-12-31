@@ -1,0 +1,1849 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  USER
+  OPERATOR
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum UserLanguagePreference {
+  EN
+  AR
+  FR
+  IT
+  DE
+  ES
+  RU
+  PT
+  HI
+  JA
+  TH
+  FA
+  ZH
+}
+
+// The app a session belongs to, as the client named itself at sign-in. Also the
+// client column of presence and usage rows. ANALYTICS ONLY: never an input to a
+// permission, a limit or a price. UNKNOWN = the client said nothing (never WEB).
+enum SessionClientKind {
+  WEB
+  VSCODE
+  CLI
+  UNKNOWN
+}
+
+enum DeviceAuthorizationStatus {
+  PENDING
+  APPROVED
+  DENIED
+  CONSUMED
+}
+
+enum UserAppearancePreference {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+// How the user's DISPLAY currency is decided. Presentation state only: it never
+// changes what a gateway charges, what an invoice says, or what the wallet
+// holds. See ADR-097.
+//
+// AUTO re-detects on every visit, so someone who moves country sees the new
+// currency without touching a setting. MANUAL freezes the choice, because a
+// VPN or a mis-resolved IP must never overrule a user who has said what they
+// want to see.
+enum CurrencyPreferenceMode {
+  AUTO
+  MANUAL
+}
+
+// What happens when a turn would spend, or has used up, the user's credit (ADR-161 and its
+// 2026-12-12 amendment). ASK: an included model answers and the bubble says the paid one was
+// skipped (new accounts). FALLBACK is shown as "Auto-free" and is what every account had before
+// ASK existed (the stored value is unchanged). STOP ends the turn with the credit refusal.
+// Mirrors @claw/shared-types CreditFallbackMode.
+enum CreditFallbackMode {
+  FALLBACK
+  STOP
+  ASK
+}
+
+model User {
+  id                   String                   @id @default(cuid())
+  email                  String                   @unique
+  username               String                   @unique
+  passwordHash           String                   @map("password_hash")
+  role                   UserRole                 @default(USER)
+  // Dynamic RBAC FK (Auth/RBAC/Plans flagship). Nullable during the backfill
+  // window; the resolver falls back to the `role` enum when roleId is null.
+  roleId                 String?                  @map("role_id")
+  // Fast pointer to the user's active plan (Phase B). Nullable: ADMIN bypasses
+  // plans entirely, and the column is backfilled for existing users.
+  activePlanId           String?                  @map("active_plan_id")
+  status                 UserStatus               @default(PENDING)
+  isSuperAdmin           Boolean                  @default(false) @map("is_super_admin")
+  emailVerifiedAt        DateTime?                @map("email_verified_at")
+  firstName              String?                  @map("first_name")
+  lastName               String?                  @map("last_name")
+  phone                  String?                  @map("phone")
+  mustChangePassword     Boolean                  @default(false) @map("must_change_password")
+  languagePreference     UserLanguagePreference   @default(EN) @map("language_preference")
+  appearancePreference   UserAppearancePreference @default(SYSTEM) @map("appearance_preference")
+  // Display-currency preference. Country and currency are stored SEPARATELY:
+  // a country can share a currency, hold several, or change one, so a country
+  // is context for AUTO and never the financial answer by itself.
+  //
+  // Both are nullable and both stay set when the mode flips, so switching to
+  // AUTO and back does not lose what the user had chosen.
+  currencyPreferenceMode CurrencyPreferenceMode   @default(AUTO) @map("currency_preference_mode")
+  preferredCountryCode   String?                  @map("preferred_country_code") @db.VarChar(2)
+  preferredCurrencyCode  String?                  @map("preferred_currency_code") @db.VarChar(3)
+  // "Read aloud" voice (ADR-120 addendum "voice picker"). A name from
+  // @claw/shared-constants TTS_VOICES_BY_PROVIDER; null = each provider's
+  // default voice. Presentation state, like the display currency.
+  ttsVoice               String?                  @map("tts_voice") @db.VarChar(32)
+  // Credit model behaviour (ADR-161). New accounts start on ASK; every account that existed
+  // before keeps FALLBACK (shown as Auto-free), which is today's behaviour.
+  creditFallbackMode     CreditFallbackMode       @default(ASK) @map("credit_fallback_mode")
+  // Where the account registered from (ADR-200). PERSONAL DATA, ADMIN-ONLY: never
+  // in a public profile, a token or a self-service response. Country is resolved
+  // offline from the address (geoip-country) and is null for a private address.
+  registrationIp          String?                  @map("registration_ip") @db.VarChar(45)
+  registrationCountryCode String?                  @map("registration_country_code") @db.VarChar(2)
+  // The registration address's network (IPv4 /24 as "a.b.c.0/24", IPv6 /48 in
+  // Postgres' compressed text form). Same personal-data rule as registrationIp.
+  // Read by the one-trial-per-network rule and admin linked accounts (anti-abuse).
+  registrationNetwork     String?                  @map("registration_network") @db.VarChar(64)
+  // Presence: touched at most once per 60 s (heartbeat, login, refresh).
+  lastSeenAt              DateTime?                @map("last_seen_at")
+  // Ban (ADR-200). bannedAt set with bannedUntil null = LIFETIME. A timed ban is
+  // lifted by the clock, not by a job: readers compare bannedUntil with now.
+  bannedAt                DateTime?                @map("banned_at")
+  bannedUntil             DateTime?                @map("banned_until")
+  banReason               String?                  @map("ban_reason") @db.VarChar(500)
+  bannedByUserId          String?                  @map("banned_by_user_id")
+  createdAt              DateTime                 @default(now()) @map("created_at")
+  updatedAt              DateTime                 @updatedAt @map("updated_at")
+
+  sessions                Session[]
+  notifications           UserNotification[]
+  notificationPreference  UserNotificationPreference?
+  pushSubscriptions       PushSubscription[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  roleRef                 Role?                    @relation(fields: [roleId], references: [id])
+  activePlan              Plan?                    @relation("UserActivePlan", fields: [activePlanId], references: [id])
+  planAssignments         UserPlanAssignment[]
+  trialRedemption         PlanTrialRedemption?
+  emailChangeRequests     EmailChangeRequest[]
+  threadJobBudgets        ThreadJobBudget[]
+  deepResearchAdmissions  DeepResearchAdmission[]
+  devices                 UserDevice[]
+  abuseSignals            AbuseSignal[]
+  abuseSuspensions        AbuseSuspension[]
+  clientPresences         UserClientPresence[]
+  tunableSettingsUpdated  TunableSetting[]        @relation("TunableSettingUpdatedBy")
+  tunableSettingChanges   TunableSettingHistory[] @relation("TunableSettingHistoryActor")
+
+  @@index([email])
+  @@index([status])
+  @@index([roleId])
+  @@index([activePlanId])
+  @@index([lastSeenAt])
+  @@index([bannedUntil])
+  @@index([registrationNetwork])
+  @@map("users")
+}
+
+// When each app of an account was last seen. One row per (user, client), written
+// at most once per 60 s per pair; users.last_seen_at stays the latest of all.
+// Deleted with the account.
+model UserClientPresence {
+  userId     String            @map("user_id")
+  client     SessionClientKind
+  lastSeenAt DateTime          @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, client])
+  @@index([client, lastSeenAt])
+  @@map("user_client_presence")
+}
+
+// A browser or app an account registered or signed in from (anti-abuse, incident
+// 2026-11-27). The fingerprint and the client's stored device id are HMAC-SHA256
+// hashes under a server pepper; the raw values are never stored. Feeds the
+// one-free-trial-per-device rule and the admin linked-accounts view. PERSONAL
+// DATA, ADMIN-ONLY, like users.registration_ip.
+model UserDevice {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  fingerprintHash String   @map("fingerprint_hash") @db.VarChar(64)
+  deviceIdHash    String   @map("device_id_hash") @db.VarChar(64)
+  firstIp         String?  @map("first_ip") @db.VarChar(45)
+  lastIp          String?  @map("last_ip") @db.VarChar(45)
+  userAgent       String?  @map("user_agent") @db.VarChar(512)
+  countryCode     String?  @map("country_code") @db.VarChar(2)
+  firstSeenAt     DateTime @default(now()) @map("first_seen_at")
+  lastSeenAt      DateTime @default(now()) @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fingerprintHash])
+  @@index([fingerprintHash])
+  @@index([deviceIdHash])
+  @@map("user_devices")
+}
+
+// One bucket of abuse evidence about an AUTHENTICATED account (ADR-233): a count of
+// one signal code in one minute. Written at most once a minute per (user, code),
+// carrying the Redis window count at that moment, so a flood costs one row a
+// minute, not one per request. `counted = false` marks evidence that is recorded
+// for an administrator but can never suspend the account (a replayed refresh
+// token or a sign-in on a banned device describes a victim or a shared machine).
+// Holds no token, address, fingerprint or credential: ids, a code and a count.
+model AbuseSignal {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  code        String   @db.VarChar(40)
+  source      String   @db.VarChar(40)
+  count       Int      @default(1)
+  counted     Boolean  @default(true)
+  bucketStart DateTime @map("bucket_start")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code, bucketStart])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("abuse_signals")
+}
+
+// An automatic, reversible suspension (ADR-233). The block itself is the ordinary ban
+// on `users` (banned_at / banned_until / ban_reason = 'AUTO_ABUSE:<code>'), so every
+// sign-in, refresh and admin ban tool already honours it; this row is the audit
+// trail: which rung of the 1 h / 24 h / 7 d ladder, which signal, how many of each
+// (`evidence`, counts only) and whether an administrator lifted it early.
+model AbuseSuspension {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  level          Int
+  reasonCode     String    @map("reason_code") @db.VarChar(40)
+  evidence       Json
+  startedAt      DateTime  @map("started_at")
+  endsAt         DateTime  @map("ends_at")
+  liftedAt       DateTime? @map("lifted_at")
+  liftedByUserId String?   @map("lifted_by_user_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@map("abuse_suspensions")
+}
+
+// A device hash (the same peppered HMACs as user_devices) of a permanently banned
+// account. A NEW sign-up from a marked device is refused; other existing accounts on
+// it keep signing in and are flagged for an administrator (ADR-233). Deliberately
+// NO foreign key on source_user_id: deleting the abusive account must not free the
+// device. Lifted (lifted_at) when an administrator unbans the source account.
+model BannedDeviceMark {
+  id           String    @id @default(cuid())
+  hashKind     String    @map("hash_kind") @db.VarChar(16)
+  hashValue    String    @map("hash_value") @db.VarChar(64)
+  sourceUserId String    @map("source_user_id")
+  reasonCode   String    @map("reason_code") @db.VarChar(40)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  liftedAt     DateTime? @map("lifted_at")
+  expiresAt    DateTime? @map("expires_at")
+
+  @@unique([hashKind, hashValue, sourceUserId, reasonCode], map: "banned_device_marks_identity_reason_key")
+  @@index([hashValue])
+  @@index([sourceUserId])
+  @@map("banned_device_marks")
+}
+
+enum PlanAssignmentStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PAUSED
+}
+
+enum PlanLifecycleStatus {
+  ACTIVE
+  RETIRED
+}
+
+enum PlanRetirementMigrationStatus {
+  APPLIED
+  BILLING_SCHEDULE_PENDING
+  BILLING_SCHEDULED
+  SUPERSEDED
+  FAILED
+}
+
+// Admin-managed subscription plan (Phase B). Prices are modeled so billing can
+// be added later; no payment integration ships now.
+model Plan {
+  id                                  String              @id @default(cuid())
+  name                                String
+  slug                                String              @unique
+  description                         String?
+  priceMonthly                        Decimal?            @map("price_monthly") @db.Decimal(12, 2)
+  priceYearly                         Decimal?            @map("price_yearly") @db.Decimal(12, 2)
+  currency                            String?             @default("USD")
+  displayOrder                        Int                 @default(0) @map("display_order")
+  // The plan a new signup is granted. Read by AuthManager.register and by
+  // UsersService when an administrator creates an account.
+  isDefault                           Boolean             @default(false) @map("is_default")
+  // The plan the public pricing page badges "Most popular". A marketing
+  // decision, deliberately separate from isDefault: one flag was doing both
+  // jobs, so the badge always landed on whichever plan signups happened to get.
+  isPopular                           Boolean             @default(false) @map("is_popular")
+  // Emulated partial-unique index, following PlanPriceVersion.activeKey:
+  // carries the literal 'popular' while this plan holds the badge and NULL
+  // otherwise. Postgres treats every NULL as distinct, so any number of plans
+  // can be un-badged but a second popular plan is rejected by the database
+  // rather than by an application-level "unset the others" that races.
+  popularKey                          String?             @unique @map("popular_key")
+  isTrial                             Boolean             @default(false) @map("is_trial")
+  trialDurationDays                   Int?                @map("trial_duration_days")
+  isActive                            Boolean             @default(true) @map("is_active")
+  isPublic                            Boolean             @default(true) @map("is_public")
+  lifecycleStatus                     PlanLifecycleStatus @default(ACTIVE) @map("lifecycle_status")
+  replacementPlanId                   String?             @map("replacement_plan_id")
+  retiredAt                           DateTime?           @map("retired_at")
+  dailyTokenQuota                     Int                 @default(0) @map("daily_token_quota")
+  weeklyTokenQuota                    Int?                @map("weekly_token_quota")
+  monthlyTokenQuota                   Int?                @map("monthly_token_quota")
+  // Fair-use bound on TOTAL weighted spend in a month, across every provider
+  // including local compute. Not the PAYG credit allowance — that is derived
+  // from the price below. NULL means no ceiling.
+  monthlyProviderCostCeilingMicroUsd  BigInt?             @map("monthly_provider_cost_ceiling_micro_usd")
+  // Share of what the user PAYS that becomes PAYG connector credit, in basis
+  // points (3000 = 30%). The monthly grant is computed as
+  // `activeMonthlyPrice.amountMinor * bps / 10000`, so it follows a price
+  // change automatically and there is no absolute credit figure to drift.
+  //
+  // A plan with no price, or a price of zero, grants nothing: 30% of nothing is
+  // nothing. That is the honest arithmetic, not an oversight — a free tier's
+  // access to paid models is a separate product decision, not a side effect of
+  // a percentage.
+  paygCreditPercentBps                Int                 @default(3000) @map("payg_credit_percent_bps")
+  // The share of the monthly price a user may cost the platform, for the NEXT price version. null = the fixed
+  // column monthly_provider_cost_ceiling_micro_usd. With the credit share, at most 10000 (database check).
+  costLimitPercentBps                 Int?                @map("cost_limit_percent_bps")
+  // Discount off the plain monthly rate for a longer term, in basis points
+  // (2000 = 20%). QUARTERLY / SEMIANNUAL / YEARLY PlanPriceVersion amounts are
+  // DERIVED from the active MONTHLY price and these three numbers
+  // (`monthly x months x (10000 - bps) / 10000`, rounded once), and re-minted as
+  // new immutable versions whenever either input changes. Defaults: 10% / 15% /
+  // 20%. 0 means "no discount", never "unlimited".
+  quarterlyDiscountBps                Int                 @default(1000) @map("quarterly_discount_bps")
+  semiannualDiscountBps               Int                 @default(1500) @map("semiannual_discount_bps")
+  yearlyDiscountBps                   Int                 @default(2000) @map("yearly_discount_bps")
+  // NULL = unlimited, 0 = disabled. The three are never interchangeable.
+  maxConcurrentRequests               Int?                @map("max_concurrent_requests")
+  // Per-CALL ceilings for a request the platform pays for (ADR-197). NULL = no cap,
+  // 0 = refuse every call; never interchangeable. `maxCostPerCallMicroUsd` is the
+  // worst case of ONE call (prompt plus the output ceiling) at the model's list price.
+  maxInputTokensPerCall               Int?                @map("max_input_tokens_per_call")
+  maxOutputTokensPerCall              Int?                @map("max_output_tokens_per_call")
+  maxCostPerCallMicroUsd              BigInt?             @map("max_cost_per_call_micro_usd")
+  maxChatsPerDay                      Int?                @map("max_chats_per_day")
+  maxMessagesPerDay                   Int?                @map("max_messages_per_day")
+  maxWorkspaceConnections             Int?                @map("max_workspace_connections")
+  maxContextPacks                     Int?                @map("max_context_packs")
+  maxMemoryItems                      Int?                @map("max_memory_items")
+  allowCompareMode                    Boolean             @default(false) @map("allow_compare_mode")
+  allowJudgeMode                      Boolean             @default(false) @map("allow_judge_mode")
+  allowResearchMode                   Boolean             @default(false) @map("allow_research_mode")
+  allowCriticReview                   Boolean             @default(false) @map("allow_critic_review")
+  allowWorkspaces                     Boolean             @default(true) @map("allow_workspaces")
+  allowMemory                         Boolean             @default(true) @map("allow_memory")
+  allowContextPacks                   Boolean             @default(true) @map("allow_context_packs")
+  // Per-lab plan-tier gates for the 9 advanced orchestration pages. Same
+  // opt-in/DEFAULT(false) shape as allowCompareMode/allowJudgeMode above —
+  // paired with a matching Permission (e.g. CONSENSUS_MODE_USE) so a page
+  // is visible only when BOTH the user's role has the permission AND their
+  // plan has the gate. Replaces the single coarse ROUTER_USE permission
+  // that previously covered all 9 pages with no plan-tier distinction.
+  allowConsensusMode                  Boolean             @default(false) @map("allow_consensus_mode")
+  allowEscalationChain                Boolean             @default(false) @map("allow_escalation_chain")
+  allowRepairLab                      Boolean             @default(false) @map("allow_repair_lab")
+  allowTaskDecomposer                 Boolean             @default(false) @map("allow_task_decomposer")
+  allowBestOfN                        Boolean             @default(false) @map("allow_best_of_n")
+  allowVerifier                       Boolean             @default(false) @map("allow_verifier")
+  allowPipelineLab                    Boolean             @default(false) @map("allow_pipeline_lab")
+  allowCostEnsemble                   Boolean             @default(false) @map("allow_cost_ensemble")
+  allowRolePack                       Boolean             @default(false) @map("allow_role_pack")
+  // Media gates (ADR-122). Free keeps the basics (image understanding, voice
+  // notes, short video); these are the paid half, enforced by the service that
+  // executes the work. Opt-in DEFAULT(false) like every gate above.
+  allowImageGeneration                Boolean             @default(false) @map("allow_image_generation")
+  allowHelperVision                   Boolean             @default(false) @map("allow_helper_vision")
+  allowTextToSpeech                   Boolean             @default(false) @map("allow_text_to_speech")
+  // Longest video processed, in seconds. NULL = unlimited, 0 = video disabled.
+  // DEFAULT 60 so a plan created without the field gets the free allowance,
+  // never an accidental unlimited.
+  maxVideoSeconds                     Int?                @default(60) @map("max_video_seconds")
+  // Plugins and MCP (plugins-and-mcp-design.md section 5). Unlike the gates above this
+  // one is DEFAULT true: the module is on for every plan including Free and for
+  // custom plans. The two caps are NULL = unlimited, 0 = disabled; the defaults are
+  // the Free values so a plan created without them never lands on unlimited.
+  allowPlugins                        Boolean             @default(true) @map("allow_plugins")
+  maxInstalledPlugins                 Int?                @default(5) @map("max_installed_plugins")
+  maxUserMcpServers                   Int?                @default(0) @map("max_user_mcp_servers")
+  // Plugin tool calls per UTC day (PLUGIN_CALLS). NULL = unlimited, 0 = disabled; the default is the
+  // Free value. The PLUGIN_CALLS plan_feature_rules row is derived from this column.
+  maxPluginCallsPerDay                Int?                @default(20) @map("max_plugin_calls_per_day")
+  // Whole product features (ADR-242). ENABLED, or off as LOCKED (shown with an upgrade offer) or
+  // HIDDEN. The role must allow too. DEFAULT ENABLED: a new plan switches nothing off by omission.
+  liveVideosAccess                    PlanFeatureAccessState @default(ENABLED) @map("live_videos_access")
+  highlightsAccess                    PlanFeatureAccessState @default(ENABLED) @map("highlights_access")
+  threadGenerationAccess              PlanFeatureAccessState @default(ENABLED) @map("thread_generation_access")
+  // The Thread allowance (ADR-242), the ONLY plan numbers that limit Thread generation: per UTC
+  // calendar month and for the life of the account. NULL = no cap, 0 = none; both apply. The
+  // RESEARCH_MODE, JUDGE_MODE and CRITIC_REVIEW rules never count or block a Thread.
+  maxThreadGenerationsPerMonth        Int?                @map("max_thread_generations_per_month")
+  maxThreadGenerationsLifetime        Int?                @map("max_thread_generations_lifetime")
+  // Deep research jobs per UTC calendar month, and how much work one job may do. NULL = no cap,
+  // 0 = none. DEFAULT 0 and STANDARD so a plan created without the fields never gives research
+  // away; the seven system plans are set by migration 20261217110100 and the plan catalogue.
+  deepResearchJobsPerMonth            Int?                @default(0) @map("deep_research_jobs_per_month")
+  deepResearchJobSize                 DeepResearchJobSize @default(STANDARD) @map("deep_research_job_size")
+  // What one job costs above the monthly count, micro-USD. NULL = the one global price (the
+  // auth.deepResearchOveragePriceMicroUsd setting). Bounded 100,000 to 50,000,000 by a CHECK and the DTO.
+  deepResearchOveragePriceMicroUsd    Int?                @map("deep_research_overage_price_micro_usd")
+  // The most one INCLUDED Deep research job may spend on search and page reading, micro-USD (ADR-311).
+  // NULL = the plan sets none (the research-service bounds row, if any, is the fallback). The job takes its
+  // cap from the allowance decision, so this column is the one place an administrator edits it.
+  deepResearchMaxCostMicroUsdPerJob   Int?                @map("deep_research_max_cost_micro_usd_per_job")
+  // Free requests per UTC calendar month, PER credit connector, that the platform
+  // absorbs when the user has no credit to cover a token-priced call (ADR-142).
+  // NULL = unlimited, 0 = none. DEFAULT 0 so a plan created without the field
+  // never gives away provider spend; Free is seeded at 2.
+  creditConnectorFreeRequestsPerMonth Int?                @default(0) @map("credit_connector_free_requests_per_month")
+  // Deep research policy facts, stored for a versioned price policy that does not read them yet. NULL = not set,
+  // the rules above still decide. The switch is seeded by plan-deep-research-access.seeder.cjs.
+  deepResearchStartAllowed            Boolean?            @map("deep_research_start_allowed")
+  // Days a finished report is kept: NULL = the plan's retention setting, else the platform-wide one; 0 = never
+  // expires, else 1 to 3650 (CHECK).
+  deepResearchRetentionDays           Int?                @map("deep_research_retention_days")
+  // The free allowance is a count AND a meter (ADR-162). Budget: the most provider cost, in
+  // micro-USD, the free requests of one UTC month may add up to. NULL = no meter (count only).
+  creditConnectorFreeBudgetMicroUsd   BigInt?             @map("credit_connector_free_budget_micro_usd")
+  // Dearest model the free allowance covers: its OUTPUT price in micro-USD per million tokens.
+  // A dearer model is not covered (and AUTO routing avoids it). NULL = no price limit.
+  creditConnectorFreeMaxModelOutputMicroUsd BigInt?       @map("credit_connector_free_max_model_output_micro_usd")
+  // New and seeded plans expose every discovered model until an administrator
+  // saves an explicit allow-list or deny-all policy.
+  // Admin overrides of the affordability rule (ADR-350): a cost class name or `PROVIDER/bare-model`.
+  affordabilityShow                   String[]            @default([]) @map("affordability_show")
+  affordabilityHide                   String[]            @default([]) @map("affordability_hide")
+  modelAccessMode                     PlanModelAccessMode @default(ALLOW_ALL) @map("model_access_mode")
+  // Routing cost classes permitted under ALLOW_COST_CLASSES. Explicit per-model
+  // rows still override this set.
+  allowedCostClasses                  String[]            @default([]) @map("allowed_cost_classes")
+  createdAt                           DateTime            @default(now()) @map("created_at")
+  updatedAt                           DateTime            @updatedAt @map("updated_at")
+
+  modelAccess      PlanModelAccess[]
+  assignments      UserPlanAssignment[]
+  priceVersions    PlanPriceVersion[]
+  featureRules     PlanFeatureRule[]
+  activeForUsers   User[]                @relation("UserActivePlan")
+  trialRedemptions PlanTrialRedemption[]
+
+  @@index([isActive])
+  @@index([displayOrder])
+  @@map("plans")
+}
+
+// Durable, idempotent provenance for a removed plan. Financial history remains
+// in payment-service; paid migrations stay pending until that service schedules
+// the immutable replacement price at the existing renewal boundary.
+model PlanRetirementMigration {
+  id                      String                        @id @default(cuid())
+  sourceAssignmentId      String                        @unique @map("source_assignment_id")
+  userId                  String                        @map("user_id")
+  sourcePlanId            String                        @map("source_plan_id")
+  replacementPlanId       String                        @map("replacement_plan_id")
+  replacementAssignmentId String                        @unique @map("replacement_assignment_id")
+  sourceSubscriptionId    String?                       @map("source_subscription_id")
+  status                  PlanRetirementMigrationStatus
+  errorCode               String?                       @map("error_code")
+  createdAt               DateTime                      @default(now()) @map("created_at")
+  updatedAt               DateTime                      @updatedAt @map("updated_at")
+
+  @@index([sourcePlanId, status])
+  @@index([sourceSubscriptionId])
+  @@map("plan_retirement_migrations")
+}
+
+// Per-plan provider/model access. Backend source of truth for what a plan's
+// users may call, and in which role (primary/fallback/judge/compare).
+model PlanModelAccess {
+  id                      String   @id @default(cuid())
+  planId                  String   @map("plan_id")
+  provider                String
+  model                   String
+  isAllowed               Boolean  @default(true) @map("is_allowed")
+  allowAsPrimary          Boolean  @default(true) @map("allow_as_primary")
+  allowAsFallback         Boolean  @default(true) @map("allow_as_fallback")
+  allowAsJudge            Boolean  @default(false) @map("allow_as_judge")
+  allowInCompare          Boolean  @default(true) @map("allow_in_compare")
+  dailyTokenLimitOverride Int?     @map("daily_token_limit_override")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, provider, model])
+  @@index([planId])
+  @@map("plan_model_access")
+}
+
+// Historical record of plan assignments. The current ACTIVE row mirrors
+// User.activePlanId; older rows are retained for audit.
+model UserPlanAssignment {
+  id                    String               @id @default(cuid())
+  userId                String               @map("user_id")
+  planId                String               @map("plan_id")
+  status                PlanAssignmentStatus @default(ACTIVE)
+  assignedByUserId      String?              @map("assigned_by_user_id")
+  // Provenance. An ADMIN_GRANT must stay distinguishable from a paid
+  // subscription forever — it may never fabricate or imitate a payment.
+  grantType             EntitlementGrantType @default(FREE_DEFAULT) @map("grant_type")
+  // Required for ADMIN_GRANT and PROMOTIONAL; enforced in the service layer.
+  grantReason           String?              @map("grant_reason")
+  // How long the entitlement stays valid without further confirmation. Renewal
+  // extends it; grace expiry, refund and chargeback pull it back.
+  entitlementValidUntil DateTime?            @map("entitlement_valid_until")
+  // Opaque payment-service identifiers. Never a cross-database foreign key.
+  sourceSubscriptionId  String?              @map("source_subscription_id")
+  sourceEventId         String?              @map("source_event_id")
+  // The price version this user is on: it fixes their credit and money limit. null = the plan's live terms.
+  planPriceVersionId    String?              @map("plan_price_version_id")
+  // A paid plan's months run from the payment (the anchor) until the paid time ends, without grace.
+  // null = the calendar month.
+  paidPeriodAnchorAt    DateTime?            @map("paid_period_anchor_at")
+  paidThroughAt         DateTime?            @map("paid_through_at")
+  // The payment of this subscription was returned: a new purchase in the same month gets no second credit.
+  paidRefundedAt        DateTime?            @map("paid_refunded_at")
+  startsAt              DateTime             @default(now()) @map("starts_at")
+  endsAt                DateTime?            @map("ends_at")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan            Plan                 @relation(fields: [planId], references: [id])
+  trialRedemption PlanTrialRedemption?
+  planPriceVersion PlanPriceVersion? @relation(fields: [planPriceVersionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([planId])
+  @@index([status])
+  @@map("user_plan_assignments")
+}
+
+model PlanTrialRedemption {
+  id           String   @id @default(cuid())
+  userId       String   @unique @map("user_id")
+  planId       String   @map("plan_id")
+  assignmentId String   @unique @map("assignment_id")
+  startedAt    DateTime @map("started_at")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       Plan               @relation(fields: [planId], references: [id])
+  assignment UserPlanAssignment @relation(fields: [assignmentId], references: [id])
+
+  @@index([planId])
+  @@index([startedAt])
+  @@map("plan_trial_redemptions")
+}
+
+// Durable per-user/day token ledger (source of truth + admin reporting). The
+// runtime hot-path counter lives in Redis; this row is the reconciled total.
+model TokenUsageLedger {
+  id             String   @id @default(cuid())
+  userId         String   @map("user_id")
+  planId         String?  @map("plan_id")
+  date           String
+  inputTokens    Int      @default(0) @map("input_tokens")
+  outputTokens   Int      @default(0) @map("output_tokens")
+  totalTokens    Int      @default(0) @map("total_tokens")
+  requestCount   Int      @default(0) @map("request_count")
+  modelBreakdown Json?    @map("model_breakdown")
+  /// Tokens given back for file tries that failed on our side (ADR-319). `totalTokens` is already net of them,
+  /// so an older image that never reads this column still shows what the user really used.
+  refundedTokens Int      @default(0) @map("refunded_tokens")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@index([date])
+  @@map("token_usage_ledger")
+}
+
+// Dynamic, admin-editable role (Auth/RBAC/Plans flagship). System roles
+// (ADMIN, USER) are seeded with isSystem=true and cannot be deleted/renamed.
+// Admins may create custom roles (e.g. SUPPORT, READ_ONLY_ADMIN) and grant
+// any subset of the fixed Permission catalog via RolePermission rows.
+model Role {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String?
+  isSystem     Boolean  @default(false) @map("is_system")
+  isAssignable Boolean  @default(true) @map("is_assignable")
+  /// Default permissions a SYSTEM role has already been offered. A seed default listed here is never
+  /// added again, so an administrator's removal stays; a new default is added once. Unused on custom roles.
+  offeredPermissions String[] @default([]) @map("offered_permissions")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+// One row per (role, permission) grant. `permission` stores a value from the
+// fixed Permission code-catalog (shared-types). Admins toggle these rows.
+model RolePermission {
+  id         String   @id @default(cuid())
+  roleId     String   @map("role_id")
+  permission String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permission])
+  @@index([roleId])
+  @@map("role_permissions")
+}
+
+model Session {
+  id                  String            @id @default(cuid())
+  userId              String            @map("user_id")
+  refreshTokenHash    String            @unique @map("refresh_token_hash")
+  familyId            String            @map("family_id")
+  clientKind          SessionClientKind @default(WEB) @map("client_kind")
+  clientName          String?           @map("client_name")
+  /// "Remember me". false = short, browser-session login (ADR-106).
+  persistent          Boolean           @default(true)
+  usedAt              DateTime?         @map("used_at")
+  revokedAt           DateTime?         @map("revoked_at")
+  replacedBySessionId String?           @map("replaced_by_session_id")
+  expiresAt           DateTime          @map("expires_at")
+  /// Where the LOGIN came from (ADR-204). Every row of a family copies the login's values; a refresh never overwrites them.
+  ipAddress           String?           @map("ip_address") @db.VarChar(45)
+  countryCode         String?           @map("country_code") @db.VarChar(2)
+  userAgent           String?           @map("user_agent") @db.VarChar(512)
+  os                  String?           @db.VarChar(64)
+  browser             String?           @db.VarChar(64)
+  deviceKind          String?           @map("device_kind") @db.VarChar(16)
+  /// Set together with revokedAt when the session was closed on purpose (ADR-204).
+  terminatedAt        DateTime?         @map("terminated_at")
+  terminatedByUserId  String?           @map("terminated_by_user_id")
+  terminationReason   String?           @map("termination_reason") @db.VarChar(32)
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@index([userId, familyId, createdAt(sort: Desc)])
+  @@index([revokedAt, expiresAt])
+  @@map("sessions")
+}
+
+/// Who closed or cleared sessions, when and how many (ADR-204). Counts only: never a token, hash or password.
+model SessionAdminAudit {
+  id           String   @id @default(cuid())
+  actorUserId  String   @map("actor_user_id")
+  action       String   @db.VarChar(40)
+  targetUserId String?  @map("target_user_id")
+  familyCount  Int      @default(0) @map("family_count")
+  rowCount     Int      @default(0) @map("row_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@map("session_admin_audit")
+}
+
+model DeviceAuthorizationGrant {
+  id                 String                    @id @default(cuid())
+  deviceCodeHash     String                    @unique @map("device_code_hash")
+  userCode           String                    @unique @map("user_code")
+  clientName         String                    @map("client_name")
+  clientVersion      String                    @map("client_version")
+  status             DeviceAuthorizationStatus @default(PENDING)
+  approvedByUserId   String?                   @map("approved_by_user_id")
+  intervalSeconds    Int                       @default(5) @map("interval_seconds")
+  lastPolledAt       DateTime?                 @map("last_polled_at")
+  pollViolationCount Int                       @default(0) @map("poll_violation_count")
+  expiresAt          DateTime                  @map("expires_at")
+  approvedAt         DateTime?                 @map("approved_at")
+  deniedAt           DateTime?                 @map("denied_at")
+  consumedAt         DateTime?                 @map("consumed_at")
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+
+  @@index([status, expiresAt])
+  @@index([approvedByUserId])
+  @@map("device_authorization_grants")
+}
+
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+/// Credentials the admin deployment page uses to dispatch the production
+/// deployment workflow on GitHub Actions.
+///
+/// Exactly one row, pinned to DEPLOYMENT_CREDENTIAL_ID. The token is stored
+/// encrypted with ENCRYPTION_KEY and is never returned by any endpoint — the
+/// page only ever sees `tokenLastFour`, enough to confirm which token is
+/// installed without being able to reconstruct it.
+///
+/// When no row exists the service falls back to the GITHUB_DEPLOY_* environment
+/// variables, so an existing deployment keeps working and a fresh box can still
+/// be provisioned from .env alone.
+model DeploymentCredential {
+  id String @id
+
+  repository           String
+  ref                  String
+  encryptedToken       String @map("encrypted_token")
+  tokenLastFour        String @map("token_last_four")
+  encryptionKeyVersion Int    @default(1) @map("encryption_key_version")
+
+  updatedByUserId String? @map("updated_by_user_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("deployment_credentials")
+}
+
+// Admin-tunable numbers owned by auth-service (rule 76, ADR-295, `@claw/shared-settings`). A row exists only
+// once an admin changed a key or the boot seeder inserted its default; no row means "the registry default".
+// `value` is the canonical text of the value (a decimal string for numbers, "true"/"false" for flags), never
+// clamped. `version` starts at 1 and is the compare-and-set token of every write. `defaultHash` is the hash of the
+// default the row was seeded with, so a later change of the default shows up as drift. Reset deletes the row.
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  updatedBy User? @relation("TunableSettingUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@map("tunable_settings")
+}
+
+// Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated
+// or deleted by code. The actor link is nulled by the database when that account is deleted (ADR-293).
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("TunableSettingHistoryActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([key])
+  @@map("system_settings")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Subscriptions, billing and quota (payment flagship)
+//
+// Auth remains the owner of identity, plan definitions, feature policy, quota
+// configuration and the CURRENT entitlement projection. It never holds payment
+// instruments or gateway state — the payment service owns those and drives
+// entitlement changes through verified billing events consumed via the inbox
+// below. A paid entitlement is therefore impossible without either a verified
+// payment or an audited admin grant.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum BillingIntervalKind {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  YEARLY
+}
+
+enum PlanModelAccessMode {
+  ALLOW_ALL
+  DENY_ALL
+  ALLOW_LIST
+  ALLOW_COST_CLASSES
+  LEGACY_UNRESTRICTED
+}
+
+enum PlanFeatureKey {
+  COMPARE_MODE
+  JUDGE_MODE
+  RESEARCH_MODE
+  WEB_SEARCH
+  WEB_FETCH
+  WEB_EXTRACT
+  CRITIC_REVIEW
+  WORKSPACES
+  MEMORY
+  CONTEXT_PACKS
+  /// AI-written files (F3d, ADR-110). Exports of existing answers never count.
+  FILE_GENERATION
+  /// One file made without AI: convert, edit, trim, merge or zip. A count per UTC day, no tokens.
+  FILE_TRANSFORM
+  /// One plugin or MCP tool call (plugins-and-mcp-design.md section 5). Reserved by plugin-service per invoke.
+  PLUGIN_CALLS
+  /// One Thread generation job (ADR-242), capped by the plan's two Thread columns; it has no feature rule.
+  THREAD_GENERATION
+  /// One Deep research job (plan column `deep_research_jobs_per_month`). Counted by the allowance service (reserve, consume, release).
+  DEEP_RESEARCH
+}
+
+/// How much work one Deep research job may do. A plan setting; STANDARD is the safe default.
+enum DeepResearchJobSize {
+  STANDARD
+  LARGE
+}
+
+/// What a plan says about a whole product feature (ADR-242).
+enum PlanFeatureAccessState {
+  ENABLED
+  LOCKED
+  HIDDEN
+}
+
+enum PlanFeatureAccessMode {
+  DISABLED
+  ENABLED
+  LIMITED
+}
+
+enum PlanFeatureWindow {
+  LIFETIME
+  DAY
+  WEEK
+  MONTH
+  BILLING_PERIOD
+}
+
+enum PriceChangeNoticeStatus {
+  SENDING
+  SENT
+  FAILED
+}
+
+// One price change email per user and price version (and per term and amount, so publishing the same price
+// again sends nothing). The row is written BEFORE the send; it holds no address and no text.
+model PriceChangeNotice {
+  id                String                  @id @default(cuid())
+  userId            String                  @map("user_id")
+  assignmentId      String                  @map("assignment_id")
+  newPriceVersionId String                  @map("new_price_version_id")
+  oldPriceVersionId String                  @map("old_price_version_id")
+  oldAmountMinor    Int                     @map("old_amount_minor")
+  newAmountMinor    Int                     @map("new_amount_minor")
+  currency          String
+  periodEnd         DateTime                @map("period_end")
+  status            PriceChangeNoticeStatus @default(SENDING)
+  attempts          Int                     @default(1)
+  failureCode       String?                 @map("failure_code")
+  sentAt            DateTime?               @map("sent_at")
+  /// When the last try was claimed: the wait before a retry and the age of a stuck one start here.
+  attemptedAt       DateTime                @default(now()) @map("attempted_at")
+  createdAt         DateTime                @default(now()) @map("created_at")
+
+  @@unique([userId, newPriceVersionId])
+  @@unique([userId, periodEnd, newAmountMinor])
+  @@map("price_change_notices")
+}
+
+enum EntitlementGrantType {
+  PAID_SUBSCRIPTION
+  ADMIN_GRANT
+  PROMOTIONAL
+  MIGRATION
+  FREE_DEFAULT
+}
+
+enum FeatureUsageState {
+  RESERVED
+  CONSUMED
+  RELEASED
+}
+
+/// Why a hold was given back although the work did not fail. A failed run has no reason.
+enum FeatureReleaseReason {
+  /// Another hold counts the file instead.
+  HANDED_OVER
+  /// The user stopped it.
+  CANCELLED
+}
+
+enum WeightedUsageState {
+  RESERVED
+  FINALIZED
+  RELEASED
+}
+
+enum ThreadJobBudgetState {
+  ACTIVE
+  FINALIZED
+  RELEASED
+  // The platform failed the job with no completed draft (ADR-162 addendum): the plan
+  // allowance hold and the free-meter money are given back.
+  PLATFORM_FAILED
+}
+
+enum ThreadJobBudgetCallState {
+  RESERVED
+  FINALIZED
+  RELEASED
+}
+
+enum EntitlementInboxStatus {
+  PENDING
+  PROCESSED
+  FAILED
+  SKIPPED
+}
+
+// Immutable price record. A price CHANGE creates a new version rather than
+// mutating a column, so an existing subscription and every historical invoice
+// keep charging exactly what was purchased.
+model PlanPriceVersion {
+  id              String              @id @default(cuid())
+  planId          String              @map("plan_id")
+  billingInterval BillingIntervalKind @map("billing_interval")
+  currency        String              @default("USD")
+  // Integer minor units ($5.00 => 500). Money is never a float anywhere.
+  amountMinor     Int                 @map("amount_minor")
+  version         Int
+  isActive        Boolean             @default(true) @map("is_active")
+  // Emulated partial-unique index: carries "<planId>:<interval>" while this
+  // row is the active price and NULL once retired. Postgres treats every NULL
+  // as distinct, so any number of retired rows coexist but a second ACTIVE
+  // price for the same plan+interval is rejected by the database itself.
+  activeKey       String?             @unique @map("active_key")
+  effectiveFrom   DateTime            @default(now()) @map("effective_from")
+  retiredAt       DateTime?           @map("retired_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  createdByUserId String?             @map("created_by_user_id")
+
+  // Frozen when the version is published, never changed later.
+  creditPercentBps    Int? @map("credit_percent_bps")
+  costLimitPercentBps Int? @map("cost_limit_percent_bps")
+  // The plan's MONTHLY price at that moment, without a term discount.
+  monthlyBaseMinor    Int? @map("monthly_base_minor")
+
+  plan        Plan                 @relation(fields: [planId], references: [id], onDelete: Cascade)
+  assignments UserPlanAssignment[]
+
+  @@unique([planId, billingInterval, version])
+  @@index([planId])
+  @@index([isActive])
+  @@map("plan_price_versions")
+}
+
+// Generic feature policy. Replaces the boolean-only Plan.allow* columns, which
+// cannot express "one lifetime use" (Free trials) or "10 per month".
+model PlanFeatureRule {
+  id         String                @id @default(cuid())
+  planId     String                @map("plan_id")
+  feature    PlanFeatureKey
+  accessMode PlanFeatureAccessMode @map("access_mode")
+  // NULL for DISABLED/ENABLED; a positive integer for LIMITED.
+  limit      Int?
+  window     PlanFeatureWindow     @default(MONTH)
+  createdAt  DateTime              @default(now()) @map("created_at")
+  updatedAt  DateTime              @updatedAt @map("updated_at")
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, feature])
+  @@index([planId])
+  @@map("plan_feature_rules")
+}
+
+// Durable feature-run ledger. The Free tier's one-shot trials must survive a
+// cleared browser, so the counter lives here and Redis is only a hot cache.
+// Reserved before execution, consumed after successful delivery, released when
+// execution fails before the user received a result.
+model FeatureUsageRecord {
+  id         String            @id @default(cuid())
+  userId     String            @map("user_id")
+  planId     String?           @map("plan_id")
+  feature    PlanFeatureKey
+  window     PlanFeatureWindow
+  periodKey  String            @map("period_key")
+  requestId  String            @map("request_id")
+  state      FeatureUsageState @default(RESERVED)
+  reservedAt DateTime          @default(now()) @map("reserved_at")
+  consumedAt DateTime?         @map("consumed_at")
+  releasedAt DateTime?         @map("released_at")
+
+  /// Null on a released hold: the run failed, which counts towards `auth.fileFailuresPerHour`.
+  releaseReason  FeatureReleaseReason? @map("release_reason")
+  /// The run that holds it, and until when it is known to be alive. Null: the caller asked for no lease.
+  leaseOwner     String?               @map("lease_owner")
+  leaseExpiresAt DateTime?             @map("lease_expires_at")
+
+  /// Why a released hold ended: a release cause or an error code (`FILE_TRY_END_CODES`). Null: the caller said nothing.
+  releaseCode String? @map("release_code")
+  /// The refund of the model tokens of this try (ADR-319). Null: none owed. PENDING: owed, not finished.
+  /// DONE: recorded. CAPPED: owed, withheld by `auth.fileTryRefundsPerHour`. Plain text, so an older image reads it.
+  tryRefundState    String?   @map("try_refund_state")
+  tryRefundAt       DateTime? @map("try_refund_at")
+  tryRefundAttempts Int       @default(0) @map("try_refund_attempts")
+
+  // Makes reservation idempotent per request — a retried request reuses its
+  // reservation instead of burning a second trial.
+  @@unique([userId, feature, requestId])
+  @@index([userId, feature, periodKey, state])
+  // Admin analytics: tools delivered in a time window.
+  @@index([state, consumedAt])
+  // The sweep that finishes the refunds still owed.
+  @@index([tryRefundState, releasedAt])
+  @@map("feature_usage_records")
+}
+
+/// One model call made for a file try, as the token quota counted it (ADR-319). Written only for a call that names a
+/// charge id; a refund gives back exactly these tokens once, to the windows they were counted in. The row is kept
+/// after the refund, so the usage page can show it.
+model TokenCallCharge {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  /// The request id of the call (`filetry:<message>:<regenerate>:<call>`), also the id of its credit hold.
+  chargeId     String    @map("charge_id") @db.VarChar(200)
+  inputTokens  Int       @map("input_tokens")
+  outputTokens Int       @map("output_tokens")
+  totalTokens  Int       @map("total_tokens")
+  /// The UTC day, ISO week and month the tokens were counted in. A refund never moves a later period.
+  ledgerDate   String    @map("ledger_date")
+  dayKey       String    @map("day_key")
+  weekKey      String    @map("week_key")
+  monthKey     String    @map("month_key")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  refundedAt   DateTime? @map("refunded_at")
+
+  @@index([userId, chargeId])
+  @@index([createdAt])
+  @@map("token_call_charges")
+}
+
+/// User-selected aggregate credit ceiling for one Threads generation job.
+/// Provider prices remain in the existing model-rate catalog; this row stores
+/// only the user's cap and the amounts held/settled against it.
+model ThreadJobBudget {
+  id                    String               @id @default(cuid())
+  userId                String               @map("user_id")
+  requestId             String               @map("request_id") @db.VarChar(200)
+  capMicroUsd           BigInt               @map("cap_micro_usd")
+  reservedMicroUsd      BigInt               @default(0) @map("reserved_micro_usd")
+  spentMicroUsd         BigInt               @default(0) @map("spent_micro_usd")
+  status                ThreadJobBudgetState @default(ACTIVE)
+  featureReservationIds String[]             @default([]) @map("feature_reservation_ids")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  settledAt             DateTime?            @map("settled_at")
+  // Set in the same transaction that gives the free-meter money back, so a platform-failure
+  // refund happens exactly once however often the close is retried.
+  freeRefundedAt        DateTime?            @map("free_refunded_at")
+
+  user  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calls ThreadJobBudgetCall[]
+
+  @@unique([userId, requestId])
+  @@index([userId, status, createdAt])
+  @@map("thread_job_budgets")
+}
+
+/// Idempotent sub-hold for one provider request inside an aggregate job cap.
+model ThreadJobBudgetCall {
+  id                  String                   @id @default(cuid())
+  budgetId            String                   @map("budget_id")
+  requestId           String                   @map("request_id") @db.VarChar(200)
+  creditReservationId String?                  @unique @map("credit_reservation_id")
+  reservedMicroUsd    BigInt                   @map("reserved_micro_usd")
+  settledMicroUsd     BigInt?                  @map("settled_micro_usd")
+  status              ThreadJobBudgetCallState @default(RESERVED)
+  createdAt           DateTime                 @default(now()) @map("created_at")
+  settledAt           DateTime?                @map("settled_at")
+
+  budget ThreadJobBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetId, requestId])
+  @@index([budgetId, status])
+  @@map("thread_job_budget_calls")
+}
+
+// Per-execution weighted-token ledger. Deliberately a different grain from
+// TokenUsageLedger (a per-day rollup) because reservation id, request id,
+// provider, model and workflow cannot be represented in a daily aggregate.
+// This is the durable source Redis counters are reconciled against.
+model WeightedUsageRecord {
+  id                      String             @id @default(cuid())
+  userId                  String             @map("user_id")
+  planId                  String?            @map("plan_id")
+  subscriptionId          String?            @map("subscription_id")
+  reservationId           String             @unique @map("reservation_id")
+  requestId               String             @map("request_id")
+  // Set only on a reported platform cost: one row per request id, held by the database.
+  platformCostKey         String?            @unique @map("platform_cost_key")
+  provider                String
+  model                   String
+  workflow                String?
+  rawInputTokens          Int                @default(0) @map("raw_input_tokens")
+  rawCachedTokens         Int                @default(0) @map("raw_cached_tokens")
+  // F093: prompt tokens WRITTEN into the provider's cache, billed at the model's
+  // cache-write rate when one is published. Disjoint from raw_input_tokens and
+  // raw_cached_tokens, so a settled row attributes every prompt token once.
+  rawCacheWriteTokens     Int                @default(0) @map("raw_cache_write_tokens")
+  rawReasoningTokens      Int                @default(0) @map("raw_reasoning_tokens")
+  rawOutputTokens         Int                @default(0) @map("raw_output_tokens")
+  toolCallCount           Int                @default(0) @map("tool_call_count")
+  // Which app made the call, as chat-service saved it when it accepted the turn
+  // or run. NULL = unknown (every older row, and calls made by services that do
+  // not say). Analytics only.
+  clientKind              SessionClientKind? @map("client_kind")
+  // PAYG credit attribution (ADR-080: one reservation, not two). A non-PAYG
+  // request leaves all three at their defaults, so every historical row stays
+  // valid and old code keeps running against the new schema.
+  isPayg                  Boolean            @default(false) @map("is_payg")
+  // What this hold took from each wallet bucket, in integer micro-USD. Kept
+  // per-bucket rather than as one total because releasing a hold has to give
+  // GRANT back as GRANT — returning perishable allowance as purchased credit
+  // would mint permanent money out of an expiring one.
+  creditGrantMicroUsd     BigInt             @default(0) @map("credit_grant_micro_usd")
+  creditPurchasedMicroUsd BigInt             @default(0) @map("credit_purchased_micro_usd")
+  // True when the platform absorbed this call on the plan's free allowance
+  // (ADR-142): no wallet hold exists, and a release gives the count back.
+  isFreeAllowance         Boolean            @default(false) @map("is_free_allowance")
+  // 1,000,000 weighted tokens == $1.00 of estimated provider cost.
+  weightedTokens          Int                @default(0) @map("weighted_tokens")
+  estimatedCostMicroUsd   BigInt             @default(0) @map("estimated_cost_micro_usd")
+  actualCostMicroUsd      BigInt?            @map("actual_cost_micro_usd")
+  // Media margin (rule 76, setting auth.mediaMarginBps). actual_cost_micro_usd stays the VENDOR cost; the two
+  // columns below are written only on a margin call: the margin that was applied (basis points) and the amount
+  // the user was charged for the call. NULL = no margin was applied (text, voice, every older row).
+  mediaMarginBps          Int?               @map("media_margin_bps")
+  chargedMicroUsd         BigInt?            @map("charged_micro_usd")
+  currency                String             @default("USD")
+  state                   WeightedUsageState @default(RESERVED)
+  // UTC period keys: YYYY-MM-DD, ISO week (YYYY-Www), YYYY-MM.
+  dayKey                  String             @map("day_key")
+  weekKey                 String             @map("week_key")
+  monthKey                String             @map("month_key")
+  billingPeriodKey        String?            @map("billing_period_key")
+  createdAt               DateTime           @default(now()) @map("created_at")
+  finalizedAt             DateTime?          @map("finalized_at")
+
+  @@index([userId, dayKey])
+  @@index([userId, weekKey])
+  @@index([userId, monthKey])
+  @@index([state, createdAt])
+  @@index([requestId])
+  // Admin analytics: a per-user arbitrary window (hours, custom range) and an
+  // all-users window both filter on created_at, which the day/week/month key
+  // indexes above cannot serve.
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("weighted_usage_records")
+}
+
+// Model "thinking" tokens a provider spent and did not report as output
+// (ADR-267). Recorded, never billed: no quota, credit, price or usage query may
+// read this table.
+model UnbilledThinkingRecord {
+  id             String  @id @default(cuid())
+  userId         String  @map("user_id")
+  provider       String
+  model          String
+  thinkingTokens Int     @map("thinking_tokens")
+  // At the model's published output price; NULL when it has none.
+  estimatedCostMicroUsd BigInt?  @map("estimated_cost_micro_usd")
+  // TokenLedgerContext or the internal-generate surface of the call.
+  context        String
+  // False when the call failed and the user got no answer.
+  answered       Boolean
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("unbilled_thinking_records")
+}
+
+// Inbox for billing events published by the payment service. Auth applies an
+// entitlement change exactly once: the unique eventId rejects redelivery, and
+// a stale event is skipped rather than allowed to overwrite newer state.
+model EntitlementInboxEvent {
+  id            String                 @id @default(cuid())
+  eventId       String                 @unique @map("event_id")
+  eventType     String                 @map("event_type")
+  schemaVersion Int                    @map("schema_version")
+  producer      String
+  userId        String                 @map("user_id")
+  payloadJson   Json                   @map("payload_json")
+  status        EntitlementInboxStatus @default(PENDING)
+  attempts      Int                    @default(0)
+  effectiveAt   DateTime               @map("effective_at")
+  processedAt   DateTime?              @map("processed_at")
+  lastError     String?                @map("last_error")
+  createdAt     DateTime               @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("entitlement_inbox_events")
+}
+
+enum SeedExecutionStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum EmailChangeStage {
+  OLD_EMAIL_PENDING
+  NEW_EMAIL_PENDING
+  COMPLETED
+  CANCELLED
+}
+
+// Run-once ledger for versioned data seeders. Migrations and seeds still run at
+// container start, but a completed seeder is never re-executed, so restarting a
+// production replica cannot re-seed over administrator-edited rows.
+//
+// A changed seed requires a NEW version: mutating a completed seeder and
+// expecting it to re-run is exactly the failure mode this table exists to make
+// impossible. The checksum records what was actually applied, so drift is
+// detectable rather than silent.
+model SeedExecution {
+  id          String              @id @default(cuid())
+  name        String
+  version     Int
+  checksum    String
+  status      SeedExecutionStatus @default(RUNNING)
+  startedAt   DateTime            @default(now()) @map("started_at")
+  completedAt DateTime?           @map("completed_at")
+  lastError   String?             @map("last_error")
+
+  @@unique([name, version])
+  @@index([status])
+  @@map("seed_executions")
+}
+
+model EmailChangeRequest {
+  id                   String           @id @default(cuid())
+  userId               String           @map("user_id")
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newEmail             String           @map("new_email")
+  stage                EmailChangeStage
+  oldEmailOtpHash      String           @map("old_email_otp_hash")
+  oldEmailOtpExpiresAt DateTime         @map("old_email_otp_expires_at")
+  oldEmailAttempts     Int              @default(0) @map("old_email_attempts")
+  oldEmailVerifiedAt   DateTime?        @map("old_email_verified_at")
+  newEmailTokenHash    String?          @unique @map("new_email_token_hash")
+  newEmailExpiresAt    DateTime?        @map("new_email_expires_at")
+  lastSentAt           DateTime?        @map("last_sent_at")
+  activeKey            String?          @unique @map("active_key")
+  completedAt          DateTime?        @map("completed_at")
+  cancelledAt          DateTime?        @map("cancelled_at")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  @@index([userId, stage])
+  @@index([oldEmailOtpExpiresAt])
+  @@index([newEmailExpiresAt])
+  @@map("email_change_requests")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pay-as-you-go connector credit (PAYG flagship)
+//
+// The wallet is the PROMOTED form of `Plan.monthlyProviderCostCeilingMicroUsd`:
+// the same dollars the platform already enforced as a hidden margin control,
+// made visible to the user and top-up-able. It is not a third allowance —
+// 1 weighted token === 1 micro-USD (WEIGHTED_TOKENS_PER_USD === MICRO_USD_PER_USD),
+// so the ceiling, the monthly token quota and the credit grant are one number
+// wearing three names, and only one of them may bind.
+//
+// Every figure is integer micro-USD in a BigInt column. A float anywhere in a
+// billing path is how a balance stops summing to its ledger.
+//
+// Postgres is authoritative for the BALANCE; Redis holds only a reconstructible
+// hot counter of OUTSTANDING HOLDS. Production Redis is RDB-only, so losing its
+// tail must never hand out free money. That is also why there is deliberately
+// NO `version` optimistic-lock column below: Redis+Lua is the concurrency
+// authority and Postgres is the durability authority, and two mechanisms
+// guarding one value is exactly how the two drift apart.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Which half of a user's wallet a movement touches. Mirrors `CreditBucket` in
+/// @claw/shared-types member for member — the wire payload and the column must
+/// never disagree about what "GRANT" means.
+///
+/// GRANT resets each period and does NOT roll over. PURCHASED was paid for with
+/// real money and never expires. Debits take GRANT first (spend the perishable
+/// half before the money someone paid for); refunds return to PURCHASED first
+/// (handing cash back as a bucket that expires at month end would quietly
+/// confiscate it).
+enum CreditBucket {
+  GRANT
+  PURCHASED
+}
+
+/// Why a row exists in the append-only credit ledger. Mirrors
+/// `CreditLedgerKind` in @claw/shared-types member for member.
+///
+/// A correction is ALWAYS a new compensating row and never an edit — the same
+/// rule the payment service's financial tables follow.
+enum CreditLedgerKind {
+  /// Monthly plan allowance credited at a billing-period boundary.
+  PLAN_GRANT
+  /// Unused GRANT swept at the period roll, so the ledger still sums to the wallet.
+  GRANT_EXPIRY
+  /// Credit bought with real money. Carries the payment event id for idempotency.
+  TOPUP
+  /// A refunded or charged-back top-up, reversed against the PURCHASED bucket.
+  TOPUP_REVERSAL
+  /// A pre-flight hold. Negative; released or converted to CONSUMPTION.
+  RESERVATION
+  /// A hold given back because the request never reached the provider.
+  RESERVATION_RELEASE
+  /// Settled spend. The difference against its RESERVATION is the reconciliation.
+  CONSUMPTION
+  /// Operator correction. Requires a reason and an actor; never imitates a payment.
+  ADMIN_ADJUSTMENT
+  /// Credit returned because the provider failed after money was already held.
+  PROVIDER_FAILURE_REFUND
+  /// The unused part of a bought Deep research budget, returned when the job ends (ADR-311).
+  BUDGET_REFUND
+  /// A request admitted on the plan's free allowance (ADR-142). Zero amount, no
+  /// wallet movement; the reason says whether it was used or given back.
+  FREE_ALLOWANCE
+}
+
+/// One user's credit balance. A materialized sum of `CreditLedgerEntry`, kept as
+/// a row so the reservation gate is one indexed read rather than an aggregate
+/// over a table that grows with every request.
+///
+/// The three balances are deliberately GROSS of holds:
+///   available = grant + purchased − reserved   (floored at 0)
+/// which is the number the gate compares against and the number the UI shows.
+/// Storing a pre-netted balance instead would make an abandoned hold
+/// indistinguishable from spend.
+model UserCreditWallet {
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+
+  /// Perishable plan allowance remaining this period, NET of settled spend and
+  /// GROSS of outstanding holds.
+  grantMicroUsd     BigInt @default(0) @map("grant_micro_usd")
+  /// Credit bought with real money. Never expires, survives a downgrade.
+  purchasedMicroUsd BigInt @default(0) @map("purchased_micro_usd")
+  /// Total currently held by in-flight requests, across BOTH buckets. Mirrored
+  /// by the two Redis hold counters; reclaimed by the reservation sweeper when a
+  /// request dies without finalizing.
+  reservedMicroUsd  BigInt @default(0) @map("reserved_micro_usd")
+
+  /// What this period's grant STARTED at — the denominator of the usage bar and
+  /// of the low-balance thresholds. Not derivable from `grantMicroUsd`, which
+  /// has already been spent down.
+  periodGrantMicroUsd BigInt   @default(0) @map("period_grant_micro_usd")
+  /// The plan and share rate this period's grant was made at, so a rate an admin edits mid-period neither
+  /// takes back nor adds to credit already granted.
+  periodGrantPlanId     String? @map("period_grant_plan_id")
+  periodGrantPercentBps Int?    @map("period_grant_percent_bps")
+  periodGrantPriceVersionId String? @map("period_grant_price_version_id")
+  /// Start of the paid month this grant is for; null = a calendar month grant.
+  paidPeriodStartAt DateTime? @map("paid_period_start_at")
+  /// UTC `YYYY-MM`. Renewal is driven off a MISMATCH with the current key, so a
+  /// missed run self-heals on the next tick instead of skipping a period.
+  periodKey           String   @map("period_key")
+  grantResetsAt       DateTime @map("grant_resets_at")
+
+  /// Lifetime counters, for support and finance. Monotonic: never decremented,
+  /// so they stay meaningful after a reversal writes its own compensating row.
+  lifetimeGrantedMicroUsd   BigInt @default(0) @map("lifetime_granted_micro_usd")
+  lifetimePurchasedMicroUsd BigInt @default(0) @map("lifetime_purchased_micro_usd")
+  lifetimeConsumedMicroUsd  BigInt @default(0) @map("lifetime_consumed_micro_usd")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  ledgerEntries CreditLedgerEntry[]
+
+  @@index([periodKey])
+  @@map("user_credit_wallets")
+}
+
+/// Append-only. The source of truth a wallet must always reconcile to:
+///   wallet.grantMicroUsd     == SUM(grant_delta_micro_usd)
+///   wallet.purchasedMicroUsd == SUM(purchased_delta_micro_usd)
+///   available                == SUM(amount_micro_usd)
+///
+/// The third identity is what makes an open hold auditable: a RESERVATION row
+/// carries a NEGATIVE `amountMicroUsd` and ZERO bucket deltas, and its matching
+/// RESERVATION_RELEASE carries the exact positive mirror — so the pair cancels
+/// once settled, while an outstanding hold leaves precisely `-reserved` behind.
+/// CONSUMPTION is the only kind that moves the buckets for a request.
+///
+/// Nothing here is ever UPDATEd. A correction is a new compensating row.
+model CreditLedgerEntry {
+  id       String @id @default(cuid())
+  userId   String @map("user_id")
+  walletId String @map("wallet_id")
+
+  kind CreditLedgerKind
+
+  /// Signed. Positive credits the wallet, negative debits it.
+  amountMicroUsd         BigInt @map("amount_micro_usd")
+  grantDeltaMicroUsd     BigInt @default(0) @map("grant_delta_micro_usd")
+  purchasedDeltaMicroUsd BigInt @default(0) @map("purchased_delta_micro_usd")
+  /// Running `available` after this row, so a user can audit the arithmetic
+  /// themselves instead of trusting a computed total.
+  balanceAfterMicroUsd   BigInt @map("balance_after_micro_usd")
+
+  reservationId String? @map("reservation_id")
+  requestId     String? @map("request_id")
+  provider      String?
+  model         String?
+  /// `PaygSurface`. Stored as text, not a native enum: a new surface must not
+  /// need a migration to become spendable, and "where did my $5 go" has to stay
+  /// answerable for surfaces added after this row was written.
+  surface       String?
+  workflow      String?
+
+  /// Idempotency key for money arriving from outside auth-service. A redelivered
+  /// `billing.credit.topup_succeeded` collides here and is rejected BY THE
+  /// DATABASE rather than by an application check two consumers can race.
+  sourceEventId String? @unique @map("source_event_id")
+
+  /// Set only for operator-initiated rows. An ADMIN_ADJUSTMENT without both of
+  /// these is refused by the service — an unattributed credit is
+  /// indistinguishable from a fabricated payment.
+  actorUserId String? @map("actor_user_id")
+  reason      String?
+
+  occurredAt DateTime @default(now()) @map("occurred_at")
+
+  wallet UserCreditWallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([userId, occurredAt])
+  @@index([reservationId])
+  @@map("credit_ledger_entries")
+}
+
+/// A settle that arrived after the sweeper gave its hold back. One row per reservation; the outbox and the admin's list of what was not fully booked.
+model CreditLateSettle {
+  id                String    @id @default(cuid())
+  reservationId     String    @unique @map("reservation_id")
+  userId            String    @map("user_id")
+  /// PENDING, BOOKED or SHORT (text, not an enum).
+  state             String    @default("PENDING")
+  actualMicroUsd    BigInt    @map("actual_micro_usd")
+  chargedMicroUsd   BigInt    @default(0) @map("charged_micro_usd")
+  shortfallMicroUsd BigInt    @default(0) @map("shortfall_micro_usd")
+  attempts          Int       @default(0)
+  lastErrorCode     String?   @map("last_error_code")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  bookedAt          DateTime? @map("booked_at")
+
+  @@index([state, createdAt])
+  @@index([userId])
+  @@map("credit_late_settles")
+}
+
+/// A purchasable top-up SKU. The row itself carries no money — every price lives
+/// in an immutable `CreditPackageVersion`, so retiring or repricing a package
+/// cannot rewrite what an existing checkout session quoted.
+model CreditPackage {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  displayOrder Int      @default(0) @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  versions CreditPackageVersion[]
+
+  @@index([isActive])
+  @@index([displayOrder])
+  @@map("credit_packages")
+}
+
+/// IMMUTABLE. A price or ratio CHANGE creates a new version rather than mutating
+/// a column, exactly as `PlanPriceVersion` does, so a completed purchase and
+/// every historical invoice keep meaning what was actually bought.
+///
+/// `priceMinor` and `creditMicroUsd` are independent on purpose: the ratio
+/// between them IS the platform's margin on a top-up. Pinning it to 1:1 in code
+/// would book negative gross margin the moment a gateway fee is paid, so it
+/// lives in the database where an operator can change it without a deploy.
+model CreditPackageVersion {
+  id        String @id @default(cuid())
+  packageId String @map("package_id")
+
+  /// Integer minor units ($5.00 => 500). Money is never a float anywhere.
+  priceMinor     Int    @map("price_minor")
+  currency       String @default("USD")
+  /// What the buyer receives, in integer micro-USD.
+  creditMicroUsd BigInt @map("credit_micro_usd")
+
+  version   Int
+  isActive  Boolean @default(true) @map("is_active")
+  /// Emulated partial-unique index, copied from `PlanPriceVersion.activeKey`:
+  /// carries the package id while this row is the active price and NULL once
+  /// retired. Postgres treats every NULL as distinct, so any number of retired
+  /// rows coexist while a second ACTIVE price for one package is rejected by the
+  /// database itself rather than by an "unset the others" that two admins race.
+  activeKey String? @unique @map("active_key")
+
+  effectiveFrom   DateTime  @default(now()) @map("effective_from")
+  retiredAt       DateTime? @map("retired_at")
+  createdByUserId String?   @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  package CreditPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, version])
+  @@index([packageId])
+  @@index([isActive])
+  @@map("credit_package_versions")
+}
+
+/// A read-only operator token for production logs and health (ADR-102).
+/// Only the SHA-256 of the token is stored; the token is shown once.
+model OpsAccessToken {
+  id              String    @id @default(cuid())
+  name            String
+  tokenHash       String    @unique @map("token_hash")
+  tokenPrefix     String    @map("token_prefix")
+  scopes          String[]
+  createdByUserId String    @map("created_by_user_id")
+  expiresAt       DateTime  @map("expires_at")
+  lastUsedAt      DateTime? @map("last_used_at")
+  useCount        Int       @default(0) @map("use_count")
+  revokedAt       DateTime? @map("revoked_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([createdByUserId])
+  @@map("ops_access_tokens")
+}
+
+/// Free-allowance counter (ADR-142): how many free credit-connector requests a
+/// user has spent on one provider in one UTC month. One row per
+/// (user, provider, month); incremented atomically at admission with
+/// `INSERT .. ON CONFLICT DO UPDATE .. WHERE used_count < limit`, so two parallel
+/// requests can never exceed the plan's allowance.
+model CreditFreeAllowanceUsage {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  /// Always the reserved total key "*": one counter per user and month across every credit connector (ADR-142 update 2026-10-02).
+  provider  String
+  /// UTC `YYYY-MM`.
+  periodKey String   @map("period_key")
+  usedCount Int      @default(0) @map("used_count")
+  /// Provider cost the free requests of this month hold or have used, micro-USD (ADR-162 meter).
+  spentMicroUsd BigInt @default(0) @map("spent_micro_usd")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, provider, periodKey])
+  @@index([userId, periodKey])
+  @@map("credit_free_allowance_usage")
+}
+
+/// Durable delivery record for the cross-service account deletion event.
+/// The raw user ID is cleared after publish; the digest is retained for reconciliation.
+model UserDeletionOutboxEvent {
+  id            String    @id @default(cuid())
+  eventId       String    @unique @default(cuid()) @map("event_id")
+  userId        String?   @map("user_id")
+  userIdDigest  String?   @map("user_id_digest")
+  deletedAt     DateTime  @map("deleted_at")
+  status        String    @default("PENDING")
+  /// Which delivery of the same event is next: 0 now, 1 after an hour, 2 after a day (ADR-293).
+  round         Int       @default(0)
+  attempts      Int       @default(0)
+  lastErrorCode String?   @map("last_error_code")
+  availableAt   DateTime  @default(now()) @map("available_at")
+  publishedAt   DateTime? @map("published_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, availableAt])
+  @@map("user_deletion_outbox_events")
+}
+
+// A message for one user, shown in the in-app list and mirrored by email. The (user, dedupe key)
+// pair is the idempotency ledger: a redelivered event finds the row it already made and neither
+// shows nor emails twice. `params` holds short, non-secret values only (a title); the words are
+// chosen from `kind` in the user's own language.
+model UserNotification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  kind      String    @db.VarChar(64)
+  link      String    @db.VarChar(300)
+  params    Json      @default("{}")
+  dedupeKey String    @map("dedupe_key") @db.VarChar(200)
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@map("user_notifications")
+}
+
+// Which channels a user wants. One row per user, created on first change; no row means the
+// defaults below (in-app and email on, push off until the browser grants permission).
+model UserNotificationPreference {
+  userId       String   @id @map("user_id")
+  inAppEnabled Boolean  @default(true) @map("in_app_enabled")
+  emailEnabled Boolean  @default(true) @map("email_enabled")
+  pushEnabled  Boolean  @default(false) @map("push_enabled")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_notification_preferences")
+}
+
+// One browser (or device) that agreed to Web Push for a user. The endpoint is the push service's
+// own URL for that browser and is unique, so a browser that signs in as someone else moves here
+// instead of duplicating. `p256dh` and `auth` are the browser's PUBLIC encryption keys, not secrets
+// of ours; the endpoint itself is treated as a credential (never logged).
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  endpoint   String    @unique @db.VarChar(1000)
+  p256dh     String    @db.VarChar(200)
+  auth       String    @db.VarChar(100)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// What pays for one Deep research job (ADR-307). Mirrors the shared DeepResearchBillingKind.
+enum DeepResearchAdmissionBilling {
+  INCLUDED
+  PAID
+  EXEMPT
+  /// Paid from the wallet under a versioned price policy. Nothing writes it yet.
+  WALLET
+}
+
+/// One top-up of a running job. PENDING: the charge is being taken. APPLIED: it is part of the job.
+/// REFUSED: it was not taken, or was returned.
+enum DeepResearchExtensionState {
+  PENDING
+  APPLIED
+  REFUSED
+}
+
+/// QUOTED: the user was shown the price and nothing is held. PENDING: a decision is being taken.
+/// ACTIVE: admitted and counted or charged. CONSUMED and RELEASED are final.
+enum DeepResearchAdmissionState {
+  QUOTED
+  PENDING
+  ACTIVE
+  CONSUMED
+  RELEASED
+}
+
+/// One Deep research admission per (user, request id): the memory that makes admit and settle
+/// idempotent. The monthly count itself lives in feature_usage_records (INCLUDED jobs only).
+model DeepResearchAdmission {
+  id                  String                       @id @default(cuid())
+  userId              String                       @map("user_id")
+  requestId           String                       @map("request_id") @db.VarChar(200)
+  billing             DeepResearchAdmissionBilling
+  state               DeepResearchAdmissionState   @default(PENDING)
+  periodKey           String                       @map("period_key")
+  /// STANDARD or LARGE, decided at admission so a replay answers the same size.
+  size                String                       @default("STANDARD") @db.VarChar(16)
+  /// 0 for the first try; a request admitted again after a RELEASE is a new attempt (new hold, new credit id).
+  attempt             Int                          @default(0)
+  /// A RELEASE arrived for a request this service never admitted: the key is burned, a late admit is refused.
+  tombstone           Boolean                      @default(false)
+  /// The price the user was quoted, or was charged, in micro-USD. 0 for INCLUDED and EXEMPT.
+  priceMicroUsd       BigInt                       @default(0) @map("price_micro_usd")
+  chargedMicroUsd     BigInt                       @default(0) @map("charged_micro_usd")
+  /// Null while a refund is still owed (a released PAID job); set once it was returned.
+  refundedMicroUsd    BigInt?                      @map("refunded_micro_usd")
+  /// The budget the user bought this job with (ADR-311), micro-USD; null for a flat-price, included or exempt job.
+  budgetMicroUsd      BigInt?                      @map("budget_micro_usd")
+  /// The margin (basis points) frozen at purchase, so a setting changed mid-job cannot change what the job may spend or what is returned.
+  budgetMarginBps     Int?                         @map("budget_margin_bps")
+  featureUsageId      String?                      @map("feature_usage_id")
+  creditRequestId     String?                      @map("credit_request_id") @db.VarChar(220)
+  createdAt           DateTime                     @default(now()) @map("created_at")
+  claimedAt           DateTime                     @default(now()) @map("claimed_at")
+  settledAt           DateTime?                    @map("settled_at")
+  // The terms frozen for one admission under a versioned price policy. All NULL on every row written today:
+  // a NULL policy version means the existing rules. Only a wallet job uses them, and no released image starts one.
+  pricePolicyVersion          Int?                 @map("price_policy_version")
+  priceFormula                String?              @map("price_formula") @db.VarChar(32)
+  grossMarginBps              Int?                 @map("gross_margin_bps")
+  maxCostMicroUsd             BigInt?              @map("max_cost_micro_usd")
+  finalizationReserveMicroUsd BigInt?              @map("finalization_reserve_micro_usd")
+  acceptedCeilingMicroUsd     BigInt?              @map("accepted_ceiling_micro_usd")
+  secondCeilingMicroUsd       BigInt?              @map("second_ceiling_micro_usd")
+  /// The month of the plan credit that paid, so a later refund can tell whether that month has ended.
+  grantPeriodKey              String?              @map("grant_period_key") @db.VarChar(32)
+  refundThresholdBps          Int?                 @map("refund_threshold_bps")
+  fullPriceBps                Int?                 @map("full_price_bps")
+  /// What the settlement keeps, stored in the same transaction that ends the admission.
+  keepMicroUsd                BigInt?              @map("keep_micro_usd")
+  successCoverageBps          Int?                 @map("success_coverage_bps")
+  cancelTermsVersion          String?              @map("cancel_terms_version") @db.VarChar(64)
+  cancelTermsLanguage         String?              @map("cancel_terms_language") @db.VarChar(16)
+  priceTableSnapshotId        String?              @map("price_table_snapshot_id") @db.VarChar(64)
+  settleReason                String?              @map("settle_reason") @db.VarChar(40)
+  cancelledAt                 DateTime?            @map("cancelled_at")
+  /// Days the report of this job is kept, frozen at the start: 0 = never deleted, NULL = the platform-wide number.
+  reportRetentionDays         Int?                 @map("report_retention_days")
+
+  user             User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lines            DeepResearchAdmissionLine[]
+  budgetExtensions DeepResearchBudgetExtension[]
+
+  @@unique([userId, requestId])
+  @@index([userId, periodKey, state])
+  @@map("deep_research_admissions")
+}
+
+/// One priced part of an admission (the base job or one chosen option), per attempt.
+model DeepResearchAdmissionLine {
+  id              String   @id @default(cuid())
+  admissionId     String   @map("admission_id")
+  attempt         Int      @default(0)
+  lineKey         String   @map("line_key") @db.VarChar(40)
+  priceMicroUsd   BigInt   @map("price_micro_usd")
+  plannedUnits    Int      @map("planned_units")
+  /// The facts research-service reports and what auth-service makes of them. All NULL until the job ends.
+  /// `usedCostMicroUsd` is the platform's billable cost: INTERNAL, never part of a customer answer.
+  usedCostMicroUsd BigInt?  @map("used_cost_micro_usd")
+  /// At least one call of the line really ran, or it was answered from cache (ran with cost 0).
+  ran              Boolean?
+  /// The customer price of the work the line used.
+  usedMicroUsd     BigInt?  @map("used_micro_usd")
+  doneUnits        Int?     @map("done_units")
+  chargedMicroUsd  BigInt?  @map("charged_micro_usd")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  admission DeepResearchAdmission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionId, attempt, lineKey])
+  @@map("deep_research_admission_lines")
+}
+
+/// One top-up of one admission: the unique keys make a repeated approval one charge.
+model DeepResearchBudgetExtension {
+  id                    String                     @id @default(cuid())
+  admissionId           String                     @map("admission_id")
+  attempt               Int                        @default(0)
+  sequence              Int
+  approvalKey           String                     @map("approval_key") @db.VarChar(200)
+  pauseId               String?                    @map("pause_id") @db.VarChar(64)
+  addMicroUsd           BigInt                     @map("add_micro_usd")
+  expectedTotalMicroUsd BigInt                     @map("expected_total_micro_usd")
+  creditRequestId       String                     @unique @map("credit_request_id") @db.VarChar(220)
+  state                 DeepResearchExtensionState @default(PENDING)
+  /// Why it was REFUSED (DeepResearchExtendRefusal), so a repeat of the same approval gets the same answer.
+  refusal               String?                    @db.VarChar(20)
+  createdAt             DateTime                   @default(now()) @map("created_at")
+  decidedAt             DateTime?                  @map("decided_at")
+  /// When the sweep made sure that a REFUSED top-up keeps no money. NULL = not looked at yet.
+  refundCheckedAt       DateTime?                  @map("refund_checked_at")
+
+  admission DeepResearchAdmission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionId, attempt, approvalKey])
+  @@unique([admissionId, attempt, sequence])
+  @@index([state, refundCheckedAt])
+  @@map("deep_research_budget_extensions")
+}

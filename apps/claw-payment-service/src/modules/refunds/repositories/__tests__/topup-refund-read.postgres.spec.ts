@@ -7,7 +7,7 @@ import { RefundStatus } from '../../../../generated/prisma';
 import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
 import { TopupRefundReadRepository } from '../topup-refund-read.repository';
 
-const URL = process.env['PAYMENT_RACE_PG_URL'];
+const URL = process.env['PAYMENT_RACE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 describe.skipIf(URL === undefined)('bought-credit charges on a real PostgreSQL', () => {
   let prisma: PrismaDatabase;

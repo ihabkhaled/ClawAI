@@ -24,6 +24,8 @@ QWEN.md
 docs/changes/shipped-record.md
 # Written by `prisma migration plan`. Each package is hashed, and `prisma migration check` compares it.
 apps/*/prisma/migrations/
+# Kept byte-identical to release v1.367.4.
+apps/*/deprecated-prisma7-migrations/
 # Coverage and lint ratchet tables, written by their tools.
 tools/lint/warnings-baseline.json
 tools/coverage/thresholds.json

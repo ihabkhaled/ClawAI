@@ -3,6 +3,7 @@ import { requireRow } from '@claw/shared-utilities';
 import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
 
 import type { PrismaModels } from '../../../generated/prisma/client';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type Connector, type ConnectorStatus } from '../../../generated/prisma';
 import {
@@ -159,6 +160,9 @@ export class ConnectorsRepository {
   }: ConnectorFilters): PrismaModels['Connector'] {
     return this.prisma.orm.public.Connector.with(
       optionalFilters({ provider, status, isEnabled }),
-    ).with((query) => search && query.where((connector) => connector.name.ilike(`%${search}%`)));
+    ).with(
+      (query) =>
+        search && query.where((connector) => connector.name.ilike(containsPattern(search))),
+    );
   }
 }

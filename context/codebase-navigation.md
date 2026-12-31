@@ -29,6 +29,8 @@ tools/                        # audit, knowledge, affected, release engines
 
 ```
 prisma/contract.prisma        # DB models (Postgres services)
+prisma/migrations/app/        # the only migrations
+deprecated-prisma7-migrations/ # REFERENCE ONLY: never run, edit, copy or name (rules/52)
 src/
   main.ts                     # bootstrap
   app/                        # guards, filters, interceptors, pipes, decorators

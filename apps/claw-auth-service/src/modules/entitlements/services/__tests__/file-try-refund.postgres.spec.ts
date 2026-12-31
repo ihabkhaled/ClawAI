@@ -10,7 +10,7 @@ import { FeatureUsageRepository } from '../../../quota/repositories/feature-usag
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { FileTryRefundService } from '../file-try-refund.service';
 
-const URL = process.env['FILE_TRY_PG_URL'];
+const URL = process.env['FILE_TRY_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const TURNS = 30;
 const LIMIT = 10;
 

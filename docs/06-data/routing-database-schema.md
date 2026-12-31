@@ -1,5 +1,8 @@
 # Routing Database Schema (claw_routing)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-routing-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 PostgreSQL database for the routing service (port 5444). Stores routing decisions, policies, execution outcomes, feedback-linked education records, and learned calibration snapshots.
 
 ---

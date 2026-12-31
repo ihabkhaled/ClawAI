@@ -1097,6 +1097,16 @@ export default class M extends Migration<never, End> {
         execute: [{ description: 'create it', sql: `CREATE INDEX thread_publication_search_docs_tsv_idx ON thread_publication_search_docs USING gin (tsv)` }],
         postcheck: [{ description: 'now there', sql: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'thread_publication_search_docs_tsv_idx')` }],
       }),
+      // The table is rewritten by upserts and the stale scan: vacuum and analyse it early so bloat stays small.
+      rawSql({
+        id: "thread_publication_search_docs.autovacuum",
+        label: "Vacuum \"thread_publication_search_docs\" early",
+        operationClass: 'additive',
+        target: { id: 'postgres' },
+        precheck: [],
+        execute: [{ description: 'set it', sql: `ALTER TABLE thread_publication_search_docs SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_analyze_scale_factor = 0.05)` }],
+        postcheck: [{ description: 'now set', sql: `SELECT reloptions @> ARRAY['autovacuum_vacuum_scale_factor=0.05', 'autovacuum_analyze_scale_factor=0.05'] FROM pg_class WHERE oid = 'public.thread_publication_search_docs'::regclass` }],
+      }),
     ];
   }
 }

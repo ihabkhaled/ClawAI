@@ -107,6 +107,7 @@
 - [runbook-backups.md](runbook-backups.md) — nightly encrypted backups to Google Drive, install, restore, and the outside uptime check
 - [runbook-database-recovery.md](runbook-database-recovery.md)
 - [runbook-prisma-8-migration.md](runbook-prisma-8-migration.md) — the move from Prisma 7, and what to do when a database is refused
+- [runbook-old-prisma-7-database.md](runbook-old-prisma-7-database.md) — a database older than `v1.367.4`: backup, start that release once, upgrade, way back
 - [troubleshoot-tls.md](troubleshoot-tls.md)
 
 ### Routing & models

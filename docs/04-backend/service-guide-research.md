@@ -1,5 +1,8 @@
 # Service Guide: Research Service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-research-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Ended or never granted trial
 
 An account that chat refuses with `PLAN_TRIAL_EXPIRED` also starts no new Deep research job here. The check is the entitlements

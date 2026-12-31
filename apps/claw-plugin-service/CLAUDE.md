@@ -13,6 +13,10 @@ Design: [plugins-and-mcp-design](../../docs/implementation/plugins-and-mcp-desig
 [service-guide-plugin](../../docs/04-backend/service-guide-plugin.md) - runbook:
 [skills/add-a-catalog-plugin.md](../../skills/add-a-catalog-plugin.md).
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## What exists (Batch 1: foundation and read-only catalog)
 
 - `GET /api/v1/plugins/catalog` (`q`, `category`, `cursor`, `limit`, `locale`) and `GET /api/v1/plugins/catalog/:slug`.

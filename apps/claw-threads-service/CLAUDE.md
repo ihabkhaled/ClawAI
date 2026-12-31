@@ -9,6 +9,10 @@ chat or generation data; use service APIs and never cross database boundaries.
 The health-only foundation runs on port 4019. Follow the [Threads architecture](../../docs/03-architecture/clawai-threads-architecture.md)
 and [product spec](../../docs/02-business-product/clawai-threads-product-spec.md).
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Owner generation progress, retry and delete
 
 `PublicationGenerationOwnerService` (owner JWT routes on `PublicationOwnerController`):

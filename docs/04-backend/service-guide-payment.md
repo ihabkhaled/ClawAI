@@ -1,5 +1,8 @@
 # Payment Service (`claw-payment-service`)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-payment-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 > Port **4018** · PostgreSQL **`claw_payments`** (host port 5453) · Redis · RabbitMQ
 > Source: `apps/claw-payment-service/` · Rules: `apps/claw-payment-service/CLAUDE.md`
 

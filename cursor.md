@@ -34,6 +34,7 @@ Every chat opens with the progress board, re-sent every 2 minutes while work run
   const inline in a logic file ([rules/12](rules/12-types-enums-constants-and-declaration-ownership.md)).
 - A Prisma schema change ships with its migration
   ([rules/52](rules/52-every-schema-ships-a-migration.md)).
+- `deprecated-prisma7-migrations/` is reference only: never run, edit, add to, copy or name it.
 - Land through the hooks: `git add <explicit paths>` → `git commit` (with a
   `Docs:` trailer) → `git push`. What each hook runs is the gate matrix in
   [rules/23](rules/23-git-commits-hooks-and-release-gates.md#gate-matrix-by-change-type).

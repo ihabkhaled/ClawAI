@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { WeightedUsageRepository } from '../repositories/weighted-usage.repository';
 
-const URL = process.env['PROVIDER_COST_PG_URL'];
+const URL = process.env['PROVIDER_COST_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const MONTH = '2026-12';
 const NOW = new Date(`${MONTH}-24T12:00:00.000Z`);
 

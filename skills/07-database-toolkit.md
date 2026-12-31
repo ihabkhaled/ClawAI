@@ -6,6 +6,9 @@
 
 ## Prisma Workflow
 
+**VERY STRICT:** `apps/<service>/deprecated-prisma7-migrations/` is reference only: never run, edit, add to, copy or
+name it ([rule 52](../rules/52-every-schema-ships-a-migration.md), [ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ### Create Migration (Dev)
 
 ```bash

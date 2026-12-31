@@ -57,7 +57,8 @@ Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/c
 
 1. Add the `model` block inside `namespace public` in `contract.prisma` — explicit `@id @onCreate(cuid(2))`, timestamps (`createdAt`/`updatedAt`), `@@map`, relations, and indexes.
 2. Prefer additive columns (nullable or defaulted) so the migration is reversible; see [`./add-migration.md`](./add-migration.md).
-3. Run `npm run migrate:dev -- --name <name>` inside the service dir, then `npm run migrate`.
+3. Run `npm run migrate:dev -- --name <name>` inside the service dir, then `npm run migrate`. Never
+   touch `deprecated-prisma7-migrations/`: reference only ([rule 52](../rules/52-every-schema-ships-a-migration.md)).
 4. Add a repository (`<name>.repository.ts`) exposing one DB op per method, returning data-or-null, stripping sensitive fields — per [`./create-repository.md`](./create-repository.md).
 5. Add explicit types to `types/` (do not export raw Prisma types across the service boundary if they leak fields).
 6. If a service is user-facing, sync the FE type in `apps/claw-frontend/src/types/` to mirror BE field names verbatim.

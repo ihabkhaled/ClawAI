@@ -6,6 +6,9 @@ follow. Decision and reasons: [ADR-360](../13-adr/adr-360-every-service-runs-on-
 Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v8) ·
 [error reference](https://www.prisma.io/docs/orm/reference/error-reference).
 
+> **STRICT: `apps/<service>/deprecated-prisma7-migrations/` is reference only.** Never run, edit, add to or copy it,
+> and name it in no script or config ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## In one minute
 
 - Prisma 8 is a new product under the old name: a typed SQL client over an emitted **contract**. There is no
@@ -13,8 +16,9 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 - **No user data moves.** An existing database is _signed_: Prisma compares the real tables with the baseline
   contract and writes its own records. Then one small migration tidies list columns.
 - **Nobody runs anything by hand.** Every container runs `tools/prisma/migrate-service.mjs` before it starts.
-- **Prerequisite: the last Prisma 7 release must have started once** on that database. An older database is
-  refused, not guessed at.
+- **Prerequisite: release `v1.367.4`, the last on Prisma 7, must have started once** on that database. An older
+  database is refused (exit 2), not guessed at. Keep that tag and its release images.
+  [Rehearsal runbook](runbook-old-prisma-7-database.md).
 
 ## What changed, by file
 
@@ -22,6 +26,7 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 | ---------------------------------------- | ----------------------------------------------------------------------------------- |
 | `prisma/schema.prisma`                   | `prisma/contract.prisma`                                                            |
 | `prisma/migrations/<name>/migration.sql` | `prisma/migrations/app/<name>/{migration.ts,migration.json,ops.json}` + `snapshots` |
+| the old `migration.sql` files            | `deprecated-prisma7-migrations/` (service root): reference only, in no image        |
 | `npx prisma generate`                    | `npm run prisma:generate` (`tools/prisma/emit-client.mjs`)                          |
 | `npx prisma migrate dev --name x`        | `npm run migrate:dev -- --name x` (`tools/prisma/plan-migration.mjs`)               |
 | `npx prisma migrate deploy`              | `npm run migrate` (`tools/prisma/migrate-service.mjs`)                              |
@@ -49,7 +54,7 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 
 ## Before the release
 
-1. Every production service runs the last Prisma 7 release and is healthy.
+1. Every production service runs release `v1.367.4` and is healthy.
 2. The role in each `<SERVICE>_DATABASE_URL` may create a schema. Check, per database:
 
    ```sql
@@ -77,13 +82,13 @@ Replicas that start together wait for each other on an advisory lock; the later 
 
 The container stops at once with `[migrate] FAILED: ...` and changes nothing.
 
-| Message                                | Do this                                                                             |
-| -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `may not create one` (schema)          | Run the `GRANT` it prints, then restart the service                                 |
-| `older than the last Prisma 7 release` | Start the last Prisma 7 release once, let it migrate, then deploy again             |
-| `migration ... never finished`         | Repair it on the last Prisma 7 release (its `migrate resolve`), then deploy again   |
-| `table(s) but no Prisma ledger`        | The database is not one of ours or was restored by hand: find out before you go on  |
-| `prisma db sign ... exited`            | A table was changed by hand. The output names the difference; put it back and retry |
+| Message                                | Do this                                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `may not create one` (schema)          | Run the `GRANT` it prints, then restart the service                                                                                  |
+| `older than the last Prisma 7 release` | Start release `v1.367.4` once, let it migrate, then deploy again                                                                     |
+| `migration ... never finished`         | Repair it on `v1.367.4`: section 9 of [the old-database runbook](runbook-old-prisma-7-database.md#9-when-a-migration-never-finished) |
+| `table(s) but no Prisma ledger`        | The database is not one of ours or was restored by hand: find out before you go on                                                   |
+| `prisma db sign ... exited`            | A table was changed by hand. The output names the difference; put it back and retry                                                  |
 
 ## Going back
 
@@ -91,7 +96,8 @@ Put the previous images back. Proven for every service with the real Prisma 7
 command line on an upgraded database: the old ledger is untouched and complete, so
 Prisma 7 finds nothing to do. The Prisma 7 client then reads every table of all 19 databases, and adding copies of
 existing rows failed only where a copy has to (a repeated unique value, a missing id, a guard trigger): the only
-schema change is lists `NOT NULL`, with their old default. Two limits:
+schema change is lists `NOT NULL`, with their old default. The `v1.367.4` images of auth and connector
+were also started on an upgraded database: healthy, and sign-in worked. Two limits:
 
 - Rows created meanwhile have `cuid2` ids. Where the older code validated an id with `cuid()`, it can refuse one
   that does not start with `c`. Prefer fixing forward once users have written data.
@@ -107,27 +113,36 @@ that deployment rolls back, its summary may not name the migrations that ran: re
 `tools/__tests__/prisma-migrations-present.test.mjs` fails when a `schema.prisma` or a `migration.sql` comes back.
 Put the change in `contract.prisma`, run `npm run migrate:dev -- --name <what_changed>`, copy any data statement
 into the new `migration.ts` as `rawSql`, and delete the Prisma 7 files. If that migration already ran in
-production, it must be part of the baseline and of `adoption.json` instead.
+production, it must be part of the baseline instead. Do not add its folder to `deprecated-prisma7-migrations/`:
+that folder is frozen ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)). Ask the owner first.
 
 ## Behaviour that differs, on purpose
 
-- A query waits at most 20 s for a pool connection (file-service 30 s). There is no separate wait for a
+- A query waits at most 20 s for a pool connection (an upload in file-service waited up to 30 s before). There is no separate wait for a
   transaction to start. A transaction may run 5 s unless the caller says otherwise.
 - `updatedAt` is not touched by an upsert that changes nothing.
-- User, chat, file, memory, marketplace, recipe and highlight-job search treat `%` and `_` as ordinary characters.
-  Model, connector and catalog searches still read them as wildcards, as before.
+- User, chat, file, memory, connector, marketplace, recipe and highlight-job search treat `%` and `_` as ordinary characters.
+  Model and catalog searches still read them as wildcards, as before.
 - Pages sorted by time break ties by id, so no row is skipped or shown twice.
 
 ## What was proven
 
 On throwaway PostgreSQL databases, for every service: a database made by the Prisma 7 migrations signs and
-migrates with every row count unchanged; running it again does nothing; an empty database ends with the same
-schema as the upgraded one; four parallel starts are safe; a role without `CREATE`, an old database, an unfinished
+migrates with every row count unchanged; running it again does nothing; an empty database ends with the
+same tables, columns, defaults, indexes, constraints, triggers, functions and storage options as the old migrations give
+(`pg_dump` of both, compared after equal spellings such as `now()` and `CURRENT_TIMESTAMP`; the only additions are the
+never-NULL lists with an empty default); four parallel starts are safe; a role without `CREATE`, an old database, an unfinished
 migration and an unknown database are each refused. Evidence:
 [2026-12-31-prisma-8-migration](../qa-evidence/2026-12-31-prisma-8-migration.md).
+
+The rewritten repositories run their real SQL in CI, on a database of their own per suite. Writing those specs found
+one serious bug, now fixed: file-service passed an option Prisma 8 refuses, so every upload would have failed.
+
+Default data was compared row by row and nothing is missing: see
+[ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md#default-data).
 
 ## What can no longer be tested
 
 The specs that replayed one-time upgrade steps of old Prisma 7 migrations (45 cases in auth-service, one each in
-routing, payment and thread-generation, and the previous-release rehearsal of research-service) were removed with
-those migrations. Every database that reaches Prisma 8 has already run the steps.
+routing, payment and thread-generation, and the previous-release rehearsal of research-service) were removed,
+because nothing runs those migrations any more. Every database that reaches Prisma 8 has already run the steps.

@@ -291,6 +291,10 @@ Ollama models are stored in the `ollama-data` volume. Back up this volume or rel
 
 ### Database Migrations
 
+**Old Prisma 7 migrations** (`apps/<service>/deprecated-prisma7-migrations/`) are reference only: never run, edit or add
+to them. An installation older than release `v1.367.4` must start that release once first
+([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 Prisma migrations run automatically on container startup. For manual migrations (a production image has no
 `npm` or `npx`, [ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md); the working
 directory is `/app`). chat-service has no fixed container name, so its replicas are `claw-chat-service-1`, `-2` and so on:

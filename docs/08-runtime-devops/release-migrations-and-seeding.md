@@ -2,6 +2,9 @@
 
 How schema and data changes reach production without corrupting it.
 
+> **Old Prisma 7 migrations** (`apps/<service>/deprecated-prisma7-migrations/`) are reference only: never run, edit or add
+> to them, and point no script at them ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Two safe paths, not one
 
 | Path                 | When                  | Guard                                            |

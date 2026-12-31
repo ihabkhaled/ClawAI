@@ -501,7 +501,6 @@
     "docs/13-adr/adr-051-workspace-view-and-connect-permissions.md": "dfb8de3a8a6f7a803642b06e1366ed0e73b518e08580db51d688f281fd59ff06",
     "docs/13-adr/adr-052-rich-prompt-textarea-and-sticky-bottom-scroll-hook.md": "8adf971c7dd39ea584b4b0c336ae0780072fed39ff7d3a58e2ba3401bcf8af7b",
     "docs/15-ai-context/desktop-agent-dual-write-retirement.md": "228a81eb81ba2f78add393a2fd49c091f1316526259fef6330d67d5bb9d8138c",
-    "docs/15-ai-context/desktop-agent-v2-implementation-progress.md": "eb148907e6fde43d6a878e573699d4b04bade17e930b2d258d7316db8a32cdda",
     "docs/15-ai-context/routing-flagship-streams/00-master-plan.md": "063cd79928ce77343f7de0b1a3f1950217ef2dc6690a08ceee01b686eef0b7e0",
     "docs/15-ai-context/routing-flagship-streams/02-r1r3-v2-evaluator-canary.md": "cbe0ad82396dced235c20937b91b5bc91ddf5b34455605f52bbcd2565fa9c584",
     "docs/15-ai-context/routing-flagship-streams/03-r2-multimodal-intent-detection.md": "5f77a90f75ca1fa326afce13b78e04dd1386b6c1bbe8cfc02f430ae0e758a4d7",

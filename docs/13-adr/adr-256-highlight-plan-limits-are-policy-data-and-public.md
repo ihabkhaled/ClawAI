@@ -26,7 +26,7 @@ touched. No ceiling moved: 300 is far under `HIGHLIGHT_JOBS_PER_MONTH_CEILING` (
 
 ### 2. A migration publishes a new active version
 
-`prisma/migrations/20261202110000_highlight_plan_limits` does what an admin save does, in SQL: the same advisory lock
+`apps/claw-live-service/deprecated-prisma7-migrations/20261202110000_highlight_plan_limits` does what an admin save does, in SQL: the same advisory lock
 (`hashtextextended('highlight:policy', 0)`), the active row locked `FOR UPDATE`, version `max + 1`, the old holder's
 `active_key` cleared before the insert so the unique key never has two owners, `created_by` NULL, the note
 "plan limits 2026-12-02 ...". The new config is the old one with `plans[slug].jobsPerMonth` and

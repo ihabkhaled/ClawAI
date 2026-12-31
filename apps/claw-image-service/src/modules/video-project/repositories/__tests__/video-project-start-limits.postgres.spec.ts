@@ -1,5 +1,5 @@
 // Videos started at the same moment, on a real PostgreSQL: the per-user limits must still hold. Opt-in:
-// VIDEO_PG_URL=<url of a migrated throwaway database> runs it; without it the file is skipped.
+// VIDEO_PG_URL=<url of a migrated throwaway database> runs it, else the run's spec database; without both it is skipped.
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { VideoProjectStatus } from '../../../../generated/prisma';
 import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
 import { VideoProjectRepository } from '../video-project.repository';
 
-const URL = process.env['VIDEO_PG_URL'];
+const URL = process.env['VIDEO_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const NOW = new Date();
 const LIMITS = { perUserAtOnce: 1, freePerMonth: 1, freeSince: new Date(0) };
 

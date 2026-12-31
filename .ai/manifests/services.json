@@ -46,7 +46,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 100,
+      "testFiles": 119,
       "testRunner": "vitest"
     },
     {
@@ -141,7 +141,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 423,
+      "testFiles": 444,
       "testRunner": "vitest"
     },
     {
@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 810,
+      "testFiles": 817,
       "testRunner": "vitest"
     },
     {
@@ -232,7 +232,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 89,
+      "testFiles": 94,
       "testRunner": "vitest"
     },
     {
@@ -261,7 +261,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 66,
+      "testFiles": 67,
       "testRunner": "vitest"
     },
     {
@@ -294,7 +294,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 215,
+      "testFiles": 220,
       "testRunner": "vitest"
     },
     {
@@ -347,7 +347,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 136,
+      "testFiles": 140,
       "testRunner": "vitest"
     },
     {
@@ -380,7 +380,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 41,
+      "testFiles": 47,
       "testRunner": "vitest"
     },
     {
@@ -461,7 +461,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 374,
+      "testFiles": 393,
       "testRunner": "vitest"
     },
     {
@@ -489,7 +489,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 31,
+      "testFiles": 40,
       "testRunner": "vitest"
     },
     {
@@ -522,7 +522,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 45,
+      "testFiles": 59,
       "testRunner": "vitest"
     },
     {
@@ -551,7 +551,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 33,
+      "testFiles": 40,
       "testRunner": "vitest"
     },
     {
@@ -596,7 +596,7 @@
         "TunableSettingHistory",
         "WebhookEvent"
       ],
-      "testFiles": 155,
+      "testFiles": 169,
       "testRunner": "vitest"
     },
     {
@@ -644,7 +644,7 @@
         "PluginToolPermission",
         "PluginVersion"
       ],
-      "testFiles": 158,
+      "testFiles": 177,
       "testRunner": "vitest"
     },
     {
@@ -704,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 418,
+      "testFiles": 435,
       "testRunner": "vitest"
     },
     {
@@ -753,7 +753,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 197,
+      "testFiles": 214,
       "testRunner": "vitest"
     },
     {
@@ -808,7 +808,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 121,
+      "testFiles": 123,
       "testRunner": "vitest"
     },
     {
@@ -848,7 +848,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 161,
+      "testFiles": 171,
       "testRunner": "vitest"
     },
     {
@@ -902,7 +902,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 149,
+      "testFiles": 173,
       "testRunner": "vitest"
     }
   ]

@@ -25,7 +25,7 @@ const planCatalogSeeder = createRequire(import.meta.url)(
   '../../../../prisma/seeders/plan-catalog.seeder.cjs',
 ) as { run: (client: PrismaDatabase) => Promise<unknown> };
 
-const URL = process.env['FILE_ALLOWANCE_PG_URL'];
+const URL = process.env['FILE_ALLOWANCE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const FILE_TRANSFORM = PlanFeatureKey.FILE_TRANSFORM;
 
 describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => {

@@ -1,23 +1,23 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 15259,
+      "bytes": 15261,
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7076,
+      "bytes": 7071,
       "file": "CODEX.md"
     },
     {
-      "bytes": 3067,
+      "bytes": 3163,
       "file": "cursor.md"
     },
     {
-      "bytes": 6116,
+      "bytes": 6111,
       "file": "AGENTS.md"
     },
     {
-      "bytes": 1975,
+      "bytes": 2143,
       "file": ".cursorrules"
     }
   ],
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 12471,
+      "bytes": 12685,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -138,7 +138,7 @@
       "file": "rules/09-refactor-rules.md"
     },
     {
-      "bytes": 6678,
+      "bytes": 6753,
       "file": "rules/10-repositories-and-persistence.md"
     },
     {
@@ -186,7 +186,7 @@
       "file": "rules/21-security-and-secrets.md"
     },
     {
-      "bytes": 6757,
+      "bytes": 7098,
       "file": "rules/22-testing-and-coverage.md"
     },
     {
@@ -194,7 +194,7 @@
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
-      "bytes": 6192,
+      "bytes": 6313,
       "file": "rules/24-generated-files-and-knowledge-freshness.md"
     },
     {
@@ -306,7 +306,7 @@
       "file": "rules/51-router-candidates-and-model-window-fit.md"
     },
     {
-      "bytes": 1349,
+      "bytes": 2550,
       "file": "rules/52-every-schema-ships-a-migration.md"
     },
     {
@@ -440,11 +440,11 @@
       "file": "skills/01-codebase-navigation.md"
     },
     {
-      "bytes": 6027,
+      "bytes": 6189,
       "file": "skills/02-service-scaffold.md"
     },
     {
-      "bytes": 9859,
+      "bytes": 10019,
       "file": "skills/03-feature-scaffold.md"
     },
     {
@@ -460,7 +460,7 @@
       "file": "skills/06-docker-toolkit.md"
     },
     {
-      "bytes": 6245,
+      "bytes": 6500,
       "file": "skills/07-database-toolkit.md"
     },
     {
@@ -512,7 +512,7 @@
       "file": "skills/add-a-motion-scene-or-style.md"
     },
     {
-      "bytes": 27529,
+      "bytes": 27734,
       "file": "skills/add-a-new-service.md"
     },
     {
@@ -600,7 +600,7 @@
       "file": "skills/add-library-adapter.md"
     },
     {
-      "bytes": 5022,
+      "bytes": 5365,
       "file": "skills/add-migration.md"
     },
     {
@@ -612,7 +612,7 @@
       "file": "skills/add-permission.md"
     },
     {
-      "bytes": 4173,
+      "bytes": 4297,
       "file": "skills/add-prisma-model.md"
     },
     {
@@ -676,7 +676,7 @@
       "file": "skills/connect-a-platform-in-chat.md"
     },
     {
-      "bytes": 13696,
+      "bytes": 13795,
       "file": "skills/convert-a-constant-to-a-setting.md"
     },
     {
@@ -756,7 +756,7 @@
       "file": "skills/debug-flaky-test.md"
     },
     {
-      "bytes": 10315,
+      "bytes": 10447,
       "file": "skills/deploy-payg-credit.md"
     },
     {

@@ -16,7 +16,7 @@ import type { PrismaService } from '../../../infrastructure/database/prisma/pris
  *   docker run -d -p 55433:5432 -e POSTGRES_PASSWORD=throwaway postgres:16
  *   RESEARCH_DATABASE_URL=... npx prisma migrate deploy
  */
-const URL = process.env['DEEP_JOBS_TEST_DATABASE_URL'];
+const URL = process.env['DEEP_JOBS_TEST_DATABASE_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const ME = 'it-owner';
 const OTHER = 'it-other';
 

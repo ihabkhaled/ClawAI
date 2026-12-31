@@ -6,5 +6,15 @@
     "20260419155106_ollama_dynamic_discovery",
     "20260420215831_add_search_browser_score",
     "20260527000000_pull_job_resilience"
-  ]
+  ],
+  "prisma7Files": {
+    "20260404223702_init/migration.sql": "0d6b4f136661dfa92a3558c443877973950f1a36942ce84b709a50a5ccedbb46",
+    "20260411195009_add_model_catalog_and_schema_updates/migration.sql": "e50c3e232d5f8161b278d821bb621a6f3bcf7acc51b4ea7a3a1ff7e8702db111",
+    "20260415183500_add_catalog_source_url/migration.sql": "8930a72066b77c512b7ce48e308f2abaf9dcb3d533ce6505dd73f543cae7e02d",
+    "20260419155106_ollama_dynamic_discovery/migration.sql": "4a5afb22dbb0f88448eeb2f7c8fd61657f7d5885eab39007709f65388172af50",
+    "20260420215831_add_search_browser_score/migration.sql": "8fc9e191fdc31bee4010ca9b9fbd355dbd707e35fd5cb0ae2ae1a80b6d8b4480",
+    "20260527000000_pull_job_resilience/migration.sql": "70f47ab353efb0e052d28a028e9e1a540cc0ba72f9211bb4fe2c35a5387381bd",
+    "migration_lock.toml": "693566b52c49db47a2b0901d12400aa3d710d13a49f4a2a154b80c0505ed737c",
+    "schema.prisma": "b628347d0ea1b8af32e38d4999065d9bc221761ba6ac81b458fc95049929c716"
+  }
 }

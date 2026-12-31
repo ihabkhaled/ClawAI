@@ -1,5 +1,5 @@
 // The JSON filter, the one UPDATE and the send lock on a real PostgreSQL. Opt-in: REPLY_CHOICE_PG_URL=<url of a
-// migrated throwaway database> runs it; without it the file is skipped.
+// migrated throwaway database> runs it, else the run's spec database; without both it is skipped.
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import { ChatMessagesRepository } from '../chat-messages.repository';
 import { CrossThreadRetrievalRepository } from '../cross-thread-retrieval.repository';
 import { ReplyChoiceRepository } from '../reply-choice.repository';
 
-const URL = process.env['REPLY_CHOICE_PG_URL'];
+const URL = process.env['REPLY_CHOICE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 describe.skipIf(URL === undefined)('reply choice on PostgreSQL', () => {
   let prisma: PrismaDatabase;

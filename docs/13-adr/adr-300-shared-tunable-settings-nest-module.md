@@ -90,7 +90,7 @@ Same as ADR-297 (the no-foreign-key shape): `tunable_settings` (`id` TEXT primar
 `action` VARCHAR(16), `old_value`, `new_value`, `version`, `reason` VARCHAR(500), `actor_user_id` null, `created_at`, index on `(key, created_at)` and on
 `actor_user_id`). Prisma models are `TunableSetting` and `TunableSettingHistory` (copy `apps/claw-payment-service/prisma/schema.prisma`, the block under
 "Admin-tunable settings registry"). The migration is `IF NOT EXISTS` and additive (copy
-`apps/claw-payment-service/prisma/migrations/20261212130000_tunable_settings/migration.sql`). A service whose actors are users it owns may add a foreign
+`apps/claw-payment-service/deprecated-prisma7-migrations/20261212130000_tunable_settings/migration.sql`). A service whose actors are users it owns may add a foreign
 key with `ON DELETE SET NULL` in its own migration, as auth does; the package does not need it.
 
 ## Adoption recipe (what a service does)
@@ -106,7 +106,7 @@ About eight source files plus the ops entries. Typecheck of the service is the p
    (`resolve(caller)` returns `{ id, canEdit, permissions }`). Copy payment's rule (an ADMIN holds both) or auth's (real role matrix); decide, do not default.
 4. **Exception factory**: an arrow in the wrapper module mapping `{ message, code, status, details }` to the service's `BusinessException`. The service's
    exception filter must pass `min`, `max` and `currentVersion` from `details` to the body (payment's `pickSettingsErrorDetails`).
-5. **Prisma**: the two models in `prisma/schema.prisma` and one migration `prisma/migrations/<timestamp>_tunable_settings/migration.sql`.
+5. **Prisma**: the two models in `prisma/contract.prisma` and one migration, `npm run migrate:dev -- --name tunable_settings`.
 6. **Package and Docker**: `package.json` gains `@claw/shared-settings` and `@claw/shared-settings-nest` (`"*"`); `Dockerfile` and `Dockerfile.dev` gain the
    `COPY packages/shared-settings-nest/package.json`, `--workspace=packages/shared-settings-nest` (both `npm ci` stages) and the build line
    `cd /app/packages/shared-settings-nest && npm run build` **after** `shared-rabbitmq` and `shared-settings` (the package depends on both, on

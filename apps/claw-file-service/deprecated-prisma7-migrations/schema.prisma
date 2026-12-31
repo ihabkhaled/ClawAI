@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum FileIngestionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// What a file is for. LIBRARY is a file the owner uploaded or kept; IMAGE_MASK is the
+// painted area of an image edit, read by id and never listed. WEB_PICTURE is the short-lived copy of
+// a picture from a cited web page (ADR-359): read by id, never listed, removed by age.
+enum FilePurpose {
+  LIBRARY
+  IMAGE_MASK
+  WEB_PICTURE
+}
+
+model File {
+  id                  String              @id @default(cuid())
+  userId              String              @map("user_id")
+  filename            String
+  mimeType            String              @map("mime_type")
+  sizeBytes           Int                 @map("size_bytes")
+  storagePath         String              @map("storage_path")
+  content             String?             @map("content")
+  extractedText       String?             @map("extracted_text")
+  extractionError     String?             @map("extraction_error")
+  ingestionStatus     FileIngestionStatus @default(PENDING) @map("ingestion_status")
+  retentionExpiresAt  DateTime?           @map("retention_expires_at")
+  parentFileId        String?             @map("parent_file_id")
+  isExtracted         Boolean             @default(false) @map("is_extracted")
+  // Relative path of this file INSIDE its parent archive (e.g. "docs/intro.md").
+  // Null for every file that was not extracted from an archive. `filename` is the
+  // basename only, so without this the folder structure is lost.
+  archivePath         String?             @map("archive_path")
+  extractionMetadata  Json?               @map("extraction_metadata")
+  purpose             FilePurpose         @default(LIBRARY)
+  // Where the content first came from (`FileProvenance` in shared-types), carried by every file made
+  // from it. Null: the user's own upload, and every row older than the column.
+  provenance          Json?
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  chunks FileChunk[]
+
+  @@index([userId])
+  @@index([ingestionStatus])
+  @@index([retentionExpiresAt])
+  @@index([parentFileId])
+  @@map("files")
+}
+
+model FileChunk {
+  id         String   @id @default(cuid())
+  fileId     String   @map("file_id")
+  chunkIndex Int      @map("chunk_index")
+  content    String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
+  @@index([chunkIndex])
+  @@map("file_chunks")
+}
+
+// A speech-to-text call the provider billed that no user was charged for: a cut-off, blocked,
+// empty, refused or cancelled answer on a user-metered path (the hold is released). Append only.
+// It holds no user, file or text: only what the call cost and why. The chunk route's calls are not
+// here: their caller books them (live-service).
+model TranscriptionPlatformCost {
+  id              String   @id @default(cuid())
+  surface         String
+  provider        String
+  model           String
+  reason          String
+  durationSeconds Int      @map("duration_seconds")
+  inputTokens     Int?     @map("input_tokens")
+  outputTokens    Int?     @map("output_tokens")
+  // Null when the rate card could not be read: unknown is not zero.
+  costMicroUsd    BigInt?  @map("cost_micro_usd")
+  // True for a call that never answered: the cost is a bounded estimate, not its usage.
+  estimated       Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("transcription_platform_costs")
+}
+
+// A scrubbed text file the coding agent published as a hosted page (F025).
+//
+// `publicId` is the ONLY thing a stranger can address it by: 192 random bits,
+// base64url. The row id stays owner-side (list/delete). Content is plain UTF-8
+// text, capped at 1 MiB by the service, and is always served back as
+// text/plain — see docs/04-backend/service-guide-file-service.md.
+model PublishedArtifact {
+  id        String   @id @default(cuid())
+  publicId  String   @unique @map("public_id")
+  userId    String   @map("user_id")
+  title     String?
+  filename  String
+  mimeType  String   @map("mime_type")
+  content   String
+  sizeBytes Int      @map("size_bytes")
+  sha256    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("published_artifacts")
+}
+
+// A deleted account (ADR-266). Written when `user.deleted` arrives and read by every write that
+// would make a file or a page for a user. `userId` is kept only until the purge is complete; the
+// hash stays, so nothing can ever be created for that account again.
+model DeletedAccount {
+  accountHash   String    @id @map("account_hash")
+  userId        String?   @map("user_id")
+  eventId       String    @map("event_id")
+  deletedAt     DateTime  @map("deleted_at")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  purgedAt      DateTime? @map("purged_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([purgedAt, nextAttemptAt])
+  @@map("deleted_accounts")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Admin-tunable settings registry (rule 76, ADR-295, ADR-300)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// One row per key whose value an admin changed or that the boot seeder inserted (INSERT ... ON CONFLICT DO NOTHING,
+// never an upsert). `value` is the canonical text of the number and is validated against the definition in code on
+// every read; an out-of-range stored value is refused and reported, never clamped. `version` starts at 1 and is the
+// compare-and-set token of every write. `defaultHash` is the hash of the default the row was seeded with, so a later
+// change of the default shows up as drift. Reset deletes the row.
+//
+// The actor is an opaque auth-service user id with NO foreign key (this database never joins to auth's). Account
+// erasure nulls it (AccountPurgeManager, ADR-266), the same end state as auth's ON DELETE SET NULL (ADR-293).
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+// Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+// deleted by code, except that account erasure nulls `actor_user_id`.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}
+
+// A settle auth-service has not confirmed yet (shared-entitlements PaygFinalizeStore). Written when a settle fails to
+// reach auth-service, read at boot so a restart or deploy cannot lose the charge, deleted when auth books it. Holds the
+// reservation id, the body that was sent (ids and counts only) and the hold: no token, no key, no user id.
+model PaygPendingFinalize {
+  reservationId String   @id @map("reservation_id") @db.VarChar(64)
+  body          String   @db.Text
+  hold          String   @db.Text
+  attempts      Int      @default(0)
+  firstFailedAt DateTime @map("first_failed_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("payg_pending_finalizes")
+}

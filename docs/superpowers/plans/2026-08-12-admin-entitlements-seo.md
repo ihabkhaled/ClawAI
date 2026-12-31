@@ -26,7 +26,7 @@
 **Files:**
 
 - Modify: `apps/claw-auth-service/prisma/schema.prisma`
-- Create: `apps/claw-auth-service/prisma/migrations/20260812_super_admin_email_verification/migration.sql`
+- Create: `apps/claw-auth-service/deprecated-prisma7-migrations/20260812230000_super_admin_email_verification/migration.sql`
 - Modify: `apps/claw-auth-service/prisma/seed.ts`
 - Test: `apps/claw-auth-service/src/modules/users/__tests__/users.service.spec.ts`
 

@@ -638,7 +638,8 @@ db:up` / `ollama:up` by hand. Automatic deployment must never risk taking a
   automation does not add, remove, or reverse that behavior. A migration must
   stay backward-compatible with the previous release, because the rollback of a
   failed deployment (§2.5a) starts the previous image against the migrated
-  database.
+  database. `apps/<service>/deprecated-prisma7-migrations/` is reference only: never run, edit, add to or ship it
+  ([ADR-360](13-adr/adr-360-every-service-runs-on-prisma-8.md)).
 - **Nginx restarts**: config changes get a `nginx -s reload`, never a
   container recreate.
 

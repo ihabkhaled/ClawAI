@@ -64,6 +64,9 @@ npm run migrate                       # apply (entrypoint)
 npm run prisma:generate               # emit src/generated/prisma
 ```
 
+Schema: `prisma/contract.prisma`. Migrations: `prisma/migrations/app`. The service root's `deprecated-prisma7-migrations/`
+is reference only, never used ([rule 52](../rules/52-every-schema-ships-a-migration.md), [ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 A schema change requires a **container rebuild** — the migration runs in the
 service entrypoint (`~30s` downtime per the hot-reload matrix). See
 [stack-and-toolchain.md](stack-and-toolchain.md).

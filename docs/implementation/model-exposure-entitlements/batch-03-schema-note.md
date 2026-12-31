@@ -1,7 +1,7 @@
 # Batch 03 — Connector-Service Schema Changes
 
 Schema (`apps/claw-connector-service/prisma/schema.prisma`) and migration
-(`migrations/20260822232000_add_model_exposure_and_kind/migration.sql`) received
+(`apps/claw-connector-service/deprecated-prisma7-migrations/20260822232000_add_model_exposure_and_kind/migration.sql`) received
 three additive changes. No other service schema was touched.
 
 1. `REMOVED` added to `ModelLifecycle` — models that vanish from a provider sync are

@@ -117,11 +117,10 @@ Password: $ADMIN_PASSWORD (from your local .env)
 
 ### Database
 
-| Command                                | What It Does                                        |
-| -------------------------------------- | --------------------------------------------------- |
-| `npm run migrate:dev -- --name <name>` | Plan a new migration (run from service directory)   |
-| `npx prisma studio`                    | Open Prisma Studio GUI (run from service directory) |
-| `npm run prisma:generate`              | Regenerate the client after contract changes        |
+| Command                                | What It Does                                      |
+| -------------------------------------- | ------------------------------------------------- |
+| `npm run migrate:dev -- --name <name>` | Plan a new migration (run from service directory) |
+| `npm run prisma:generate`              | Regenerate the client after contract changes      |
 
 ### Per-Service Commands
 
@@ -187,6 +186,7 @@ apps/claw-chat-service/
   prisma/
     contract.prisma             # Database contract
     migrations/                 # Migration history
+  deprecated-prisma7-migrations/ # Reference only: never run, edit or add to (ADR-360)
   src/
     app/
       decorators/               # Custom decorators

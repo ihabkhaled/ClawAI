@@ -7,6 +7,10 @@
 **Codename:** "Local Frontier" — runs frontier open-weight LLMs (Kimi K2.6, GLM-5.1, DeepSeek V3.2/V4) via vanilla `llama.cpp` binary.
 **Status:** v0.2 (foundation + full cross-stack wiring: dynamic resolver, audit consumer, connector adapter, chat dispatch, routing health probe, frontend page, multi-vendor GPU passthrough). Live inference still depends on a downloaded model + (optionally) GPU passthrough enabled at the host.
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Purpose
 
 Manages the full lifecycle of frontier open-weight models that exceed Ollama's practical envelope (>70B parameters). Owns binary install, HF download, process supervision, runtime config, OpenAI-compatible inference proxy, and hardware preflight.

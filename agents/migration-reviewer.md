@@ -21,6 +21,7 @@ knowledge pack `database-migration`.
 1. Confirm a migration exists for every schema change and was generated via
    `npm run migrate:dev -- --name <name>`, with `refs/db.json` at the last
    migration and `ops.json` re-emitted from `migration.ts` (never hand-edited).
+   Block any change that runs, edits, adds to, copies or names `deprecated-prisma7-migrations/` (reference only, rule 52).
 2. Classify each statement: additive (safe) vs destructive (drop/rename/narrow).
    Destructive changes require a documented expand→migrate→contract plan.
 3. For renames/drops of live columns, confirm a dual-write or backfill window

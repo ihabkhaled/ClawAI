@@ -161,7 +161,11 @@ apps/claw-<service>/prisma/
 All of it is committed to git. A migration is never edited after it has run anywhere. The baseline also holds what a
 contract cannot say: operator-class indexes, generated search columns, check constraints, triggers, functions and
 built-in rows. `tools/__tests__/prisma-migrations-present.test.mjs` fails when a `schema.prisma` or a `migration.sql`
-comes back.
+comes back into use.
+
+> **STRICT: `apps/claw-<service>/deprecated-prisma7-migrations/` is reference only.** It holds the Prisma 7 history.
+> Never run, edit, add to or copy it, and name it in no script or config. Plan migrations only as above
+> ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
 
 ---
 

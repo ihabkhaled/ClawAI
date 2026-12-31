@@ -1,5 +1,8 @@
 # Service Guide: claw-chat-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-chat-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Token windows and bought credit (2026-12-25)
 
 `resolveQuotaHeadroom` admits a prompt a window has no room for, with no token ceiling, when auth says

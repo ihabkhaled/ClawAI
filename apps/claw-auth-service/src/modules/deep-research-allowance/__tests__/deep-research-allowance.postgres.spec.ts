@@ -21,7 +21,7 @@ import { DeepResearchWalletService } from '../services/deep-research-wallet.serv
 import { SystemSettingRepository } from '../../system-settings/repositories/system-setting.repository';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 
-const URL = process.env['DEEP_RESEARCH_PG_URL'];
+const URL = process.env['DEEP_RESEARCH_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 
 describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL', () => {

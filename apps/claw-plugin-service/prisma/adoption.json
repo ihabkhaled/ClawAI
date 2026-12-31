@@ -11,5 +11,20 @@
     "20261223150000_platform_connections",
     "20261223160000_run_ledger",
     "20261223170000_plugin_tool_permission_granted_risk"
-  ]
+  ],
+  "prisma7Files": {
+    "20261013180000_plugins_init/migration.sql": "797c590dd465ac783c1c68b9d16031ad81b2cac5b6176620a6bce6282ad150bc",
+    "20261014090000_plugin_installs/migration.sql": "742cae3e7052560350ffdd7b5e9bbf785e02b45f7fdd5aebf68e5f62aaa887a1",
+    "20261014180000_mcp_servers_and_invoke/migration.sql": "f99007d1f4097cd74e704f8895261d19f7f3e5bac164479e64c0677cc19e48a1",
+    "20261015110000_plugins_consent_card/migration.sql": "89c16c0e34f950d78958e823a8d7586f8460cb5771dc4ac1a638a906a00ce184",
+    "20261015120000_plugins_admin_catalog/migration.sql": "e8dee1b95125b371f93df945d4637b857fe7f7f9edad6122e5395b2a3d5b15ae",
+    "20261015130000_plugins_import/migration.sql": "1735bf6fcd0e14b80963f2c5d6a459792ea99ad3fe8ef77c1ca48f5ac0d3a3c7",
+    "20261015200000_plugins_consent_idempotent/migration.sql": "c0bf29ce9d00a47ff5a9d1ba85422aea39f902f54e41a72731f2e929849d7b8c",
+    "20261210120000_plugins_oauth_and_retention/migration.sql": "5e06536e0de562b535a2ffd0a4eaf84ed39f9a9d9cd3dd8319d17736eda78b92",
+    "20261223150000_platform_connections/migration.sql": "de1535a232b169b03e221d5ae6ebecc9d166f9795884c1a9b6f9f97d2fb78fcc",
+    "20261223160000_run_ledger/migration.sql": "fa1038d1ed711825e553f62a738bcdda64e23d4db76988ee63cd4ce2d3ea3bd1",
+    "20261223170000_plugin_tool_permission_granted_risk/migration.sql": "6b7271bbccba168d0c49c9390d0b52ae41b807fa5fc69aae4b8ed26c83a21f14",
+    "migration_lock.toml": "1db17a8d051aa136110736752c5e1f8b7ed92b6ea8e803112fbbe2497047c210",
+    "schema.prisma": "35d7173ab86e133dce835ba6686a91a891c3f121548182ca317926975df6ec3d"
+  }
 }

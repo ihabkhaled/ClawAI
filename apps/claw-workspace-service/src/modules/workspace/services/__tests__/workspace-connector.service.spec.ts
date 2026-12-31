@@ -184,6 +184,28 @@ describe('WorkspaceConnectorService', () => {
     });
   });
 
+  describe('update', () => {
+    it('writes only the fields the caller sent', async () => {
+      await service.update('c1', 'u1', {
+        name: 'New',
+        permissionLevel: WorkspacePermissionLevel.WRITE,
+        scopes: ['a'],
+        isEnabled: false,
+        metadata: { k: 1 },
+      });
+      expect(mockRepo.update).toHaveBeenLastCalledWith('c1', {
+        name: 'New',
+        permissionLevel: WorkspacePermissionLevel.WRITE,
+        scopes: ['a'],
+        isEnabled: false,
+        metadata: { k: 1 },
+      });
+
+      await service.update('c1', 'u1', {});
+      expect(mockRepo.update).toHaveBeenLastCalledWith('c1', {});
+    });
+  });
+
   describe('delete', () => {
     it('should delete and return connector', async () => {
       (mockRepo.findByIdWithStats as Mock).mockResolvedValue(mockConnectorWithStats);

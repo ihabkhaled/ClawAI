@@ -136,7 +136,7 @@ DECIMAL(6,4)?`, `success_rate_upper_bound DECIMAL(6,4)?`,
 - `routing_outcome_records`: `evaluator_version TEXT?`.
 
 Migration file:
-`apps/claw-routing-service/prisma/migrations/20260815120000_add_router_learned_score_v5_fields/migration.sql`,
+`apps/claw-routing-service/deprecated-prisma7-migrations/20260815120000_add_router_learned_score_v5_fields/migration.sql`,
 hand-written (no live database in this environment to run
 `prisma migrate dev` against); `npx prisma generate` was run to regenerate
 the TypeScript client from the edited schema — that step only reads

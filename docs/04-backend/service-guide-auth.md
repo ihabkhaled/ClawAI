@@ -1,5 +1,8 @@
 # Service Guide: claw-auth-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-auth-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Bought credit past a used-up token window (2026-12-25)
 
 A user with unspent **bought** credit, while credit charging applies to them, is no longer refused by a day,

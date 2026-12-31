@@ -161,6 +161,9 @@ npm run migrate              # apply (tools/prisma/migrate-service.mjs, also the
 npm run seed                 # where the service has a seeder
 ```
 
+`deprecated-prisma7-migrations/` is reference only: never run, edit, copy or name it
+([rule 52](../rules/52-every-schema-ships-a-migration.md)).
+
 Schema changes require a **container rebuild** (migration runs in the
 entrypoint). See [database-ownership-map.md](database-ownership-map.md).
 

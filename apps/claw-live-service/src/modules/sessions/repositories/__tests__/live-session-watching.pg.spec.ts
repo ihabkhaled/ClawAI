@@ -9,7 +9,8 @@ import { LiveSessionRepository } from '../live-session.repository';
 // "Is this viewer still watching?" on REAL Postgres. Skipped unless HIGHLIGHT_PG_SPEC_OWNER_URL names
 // the owner of a THROWAWAY database with the live-service migrations applied.
 
-const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
+const OWNER_URL =
+  process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'] ?? '';
 
 describe.skipIf(OWNER_URL === '')('a running watch on Postgres', () => {
   let prisma: PrismaDatabase;

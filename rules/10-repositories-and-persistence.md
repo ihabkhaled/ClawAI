@@ -22,7 +22,8 @@ Mongoose schemas (audit / client-logs / server-logs).
 5. **A repository touches only its own service's DB.** No cross-service queries
    (see [03](03-microservice-boundaries.md)).
 6. **Schema changes ship with a Prisma migration** (`npm run migrate:dev -- --name <name>`, [52](52-every-schema-ships-a-migration.md))
-   and, if new default data is needed, a seed update. Migrations are additive/reversible.
+   and, if new default data is needed, a seed update. Migrations are additive/reversible. The old
+   `deprecated-prisma7-migrations/` is reference only, never used.
 7. **No secrets returned in plain form** — encrypted columns (e.g. connector
    `encryptedConfig`) stay encrypted; decryption is a service/adapter concern.
 8. **One condition per group, never one per row.** A query over a catalogue (models, prices) asks `provider + model IN (...)`

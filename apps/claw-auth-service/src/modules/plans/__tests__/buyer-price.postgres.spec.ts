@@ -9,7 +9,7 @@ import { BuyerPriceRepository } from '../repositories/buyer-price.repository';
 import { PlanBillingRepository } from '../repositories/plan-billing.repository';
 import { BuyerPriceService } from '../services/buyer-price.service';
 
-const URL = process.env['BUYER_PRICE_PG_URL'];
+const URL = process.env['BUYER_PRICE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 const { MONTHLY, YEARLY } = BillingIntervalKind;
 const day = 86_400_000;

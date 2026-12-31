@@ -6,5 +6,7 @@
 
 Every chat opens with the progress board, re-sent every 2 minutes while work runs ([rule 79](../rules/79-every-progress-answer-shows-the-board.md)).
 
+**VERY STRICT ([rule 52](../rules/52-every-schema-ships-a-migration.md)):** `apps/<service>/deprecated-prisma7-migrations/` is reference only, never run, edited, copied or named.
+
 Read [`AGENTS.md`](../AGENTS.md) first. It is the canonical router: authority order, how a change lands, the
 prohibitions and where everything lives.

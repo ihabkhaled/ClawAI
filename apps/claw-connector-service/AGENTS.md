@@ -28,7 +28,7 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Database: postgresql
 - Prisma models: Connector, ConnectorHealthEvent, ConnectorModel, ConnectorModelEvent, ConnectorProviderDefinition, ModelSyncRun, TunableSetting, TunableSettingHistory
 - API endpoints: 34 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 89 (vitest)
+- Test files: 94 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

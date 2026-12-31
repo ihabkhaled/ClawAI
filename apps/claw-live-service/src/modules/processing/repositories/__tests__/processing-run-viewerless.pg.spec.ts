@@ -27,7 +27,8 @@ vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: () => ({ LIVE_WORKER_MAX_CONCURRENCY: 2, LIVE_ROLE: 'api' }) },
 }));
 
-const OWNER_URL = process.env['LIVE_PG_SPEC_OWNER_URL'] ?? '';
+const OWNER_URL =
+  process.env['LIVE_PG_SPEC_OWNER_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'] ?? '';
 const HOUR = 3_600_000;
 
 describe.skipIf(OWNER_URL === '')('viewerless runs on real Postgres', () => {

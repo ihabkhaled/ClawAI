@@ -1,5 +1,8 @@
 # Service Guide: claw-live-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-live-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Highlight jobs and bought credit (2026-12-25)
 
 With `boughtCreditContinues` in the quota a Highlight job starts, resumes and holds tokens past a short window;

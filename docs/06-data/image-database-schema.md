@@ -1,5 +1,8 @@
 # Image Database Schema (claw_images)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-image-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 PostgreSQL database for the image service (port 5448). Stores image generation records, assets, and events. Since 2026-12-24 it also holds video clips, audio, multi-scene video projects and the service's own admin settings (sections at the end; the first part of this file has not been re-read since).
 
 ---

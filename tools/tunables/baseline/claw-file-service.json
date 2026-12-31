@@ -1,6 +1,5 @@
 {
   "entries": {
-    "apps/claw-file-service/src/common/constants/account-write.constants.ts::ACCOUNT_WRITE_TRANSACTION_OPTIONS.maxWait": "30000",
     "apps/claw-file-service/src/common/constants/account-write.constants.ts::ACCOUNT_WRITE_TRANSACTION_OPTIONS.timeout": "120000",
     "apps/claw-file-service/src/common/constants/archive-entry-display.constants.ts::ARCHIVE_ENTRY_NAME_DISPLAY_MAX_CHARS": "200",
     "apps/claw-file-service/src/common/constants/clamav.constants.ts::CLAMAV_FAIL_FAST_WINDOW_MS": "30000",

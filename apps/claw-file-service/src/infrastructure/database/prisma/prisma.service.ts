@@ -1,7 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
-import { ACCOUNT_WRITE_TRANSACTION_OPTIONS } from '../../../common/constants/account-write.constants';
 import {
   createPrismaDatabase,
   type PrismaDatabase,
@@ -16,7 +15,6 @@ import {
 export class PrismaService implements PrismaSession, OnModuleInit, OnModuleDestroy {
   private readonly database: PrismaDatabase = createPrismaDatabase(
     AppConfig.get().FILES_DATABASE_URL,
-    { poolOptions: { connectionTimeoutMillis: ACCOUNT_WRITE_TRANSACTION_OPTIONS.maxWait } },
   );
 
   readonly orm = this.database.orm;

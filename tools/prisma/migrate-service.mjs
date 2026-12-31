@@ -19,6 +19,12 @@ import { fileURLToPath } from 'node:url';
 const LOCK_KEY = 738_008_001;
 const ORM_CLI = fileURLToPath(new URL('orm-cli.mjs', import.meta.url));
 const RUNBOOK = 'docs/11-runbooks/runbook-prisma-8-migration.md';
+// The last release that runs Prisma 7: the only way forward for a database it has not finished.
+const LAST_PRISMA_7_RELEASE = 'v1.367.4';
+const OLD_DATABASE_RUNBOOK = 'docs/11-runbooks/runbook-old-prisma-7-database.md';
+const OLD_DATABASE_WAY_OUT = `Start release ${LAST_PRISMA_7_RELEASE} once on this database, then upgrade. See ${OLD_DATABASE_RUNBOOK}`;
+// Prisma 7 itself refuses to go on after a failed migration (P3009), so starting the old release is not enough.
+const FAILED_MIGRATION_WAY_OUT = `Remove its cause and mark it rolled back with release ${LAST_PRISMA_7_RELEASE}, start that release once on this database, then upgrade. See section 9 of ${OLD_DATABASE_RUNBOOK}`;
 
 /** A database this file refuses to touch. Trying again cannot help, so the entrypoint stops at once. */
 export class RefusedDatabaseError extends Error {}
@@ -68,7 +74,7 @@ export function classifyDatabase({
   const unfinished = prisma7Ledger.filter((row) => !row.finished && !row.rolledBack);
   if (unfinished.length > 0) {
     throw new RefusedDatabaseError(
-      `Prisma 7 migration ${unfinished[0].name} never finished. Repair it on the last Prisma 7 release first. See ${RUNBOOK}`,
+      `Prisma 7 migration ${unfinished[0].name} never finished. ${FAILED_MIGRATION_WAY_OUT}`,
     );
   }
   // Every one, not only the last: a rollback script of a Prisma 7 release removes its own row so that the next
@@ -77,7 +83,7 @@ export function classifyDatabase({
   const missing = prisma7Migrations.filter((name) => !finished.has(name));
   if (missing.length > 0) {
     throw new RefusedDatabaseError(
-      `the database is older than the last Prisma 7 release: ${String(missing.length)} migration(s) are not applied, first ${missing[0]}. Start that release once, then upgrade. See ${RUNBOOK}`,
+      `the database is older than the last Prisma 7 release: ${String(missing.length)} migration(s) are not applied, first ${missing[0]}. ${OLD_DATABASE_WAY_OUT}`,
     );
   }
   return DatabaseState.PRISMA_7;

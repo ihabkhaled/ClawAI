@@ -18,7 +18,8 @@ import { FakeAuthWindows } from './support/highlight-token-hold.memory';
 // ADR-257 on REAL Postgres: the migration's table and checks, and the repository's conditional
 // transitions under real concurrency. Skipped unless HIGHLIGHT_PG_SPEC_OWNER_URL names the owner of
 // a THROWAWAY database that has the live-service migrations applied (never the app's own database).
-const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
+const OWNER_URL =
+  process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'] ?? '';
 
 let prisma: PgDatabase;
 let repository: HighlightTokenHoldRepository;

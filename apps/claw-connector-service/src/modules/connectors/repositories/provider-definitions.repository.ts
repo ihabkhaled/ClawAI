@@ -9,6 +9,7 @@ import {
   type ConnectorProviderDefinitionUpdateInput,
 } from '../../../generated/prisma';
 import type { PrismaModels } from '../../../generated/prisma/client';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type ProviderDefinitionFilters,
@@ -93,9 +94,9 @@ export class ProviderDefinitionsRepository {
         search !== undefined &&
         query.where((definition) =>
           or(
-            definition.key.ilike(`%${search}%`),
-            definition.displayName.ilike(`%${search}%`),
-            definition.description.ilike(`%${search}%`),
+            definition.key.ilike(containsPattern(search)),
+            definition.displayName.ilike(containsPattern(search)),
+            definition.description.ilike(containsPattern(search)),
           ),
         ),
     );

@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ThreadGenerationStatus {
+  QUEUED
+  RUNNING
+  WAITING_FOR_REVIEW
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ThreadGenerationStage {
+  SNAPSHOT
+  RESEARCH
+  AUTHOR_DRAFTS
+  CONSENSUS
+  JUDGE
+  CRITIC
+  REVISION
+  READY_FOR_REVIEW
+}
+
+model ThreadGenerationJob {
+  id                     String                       @id @default(cuid())
+  ownerId                String                       @map("owner_id")
+  correlationId          String                       @map("correlation_id")
+  idempotencyKey         String                       @unique @map("idempotency_key")
+  status                 ThreadGenerationStatus       @default(QUEUED)
+  stage                  ThreadGenerationStage        @default(SNAPSHOT)
+  sourceThreadId         String                       @map("source_thread_id")
+  sourceSnapshot         Json                         @map("source_snapshot")
+  sourceSnapshotHash     String                       @map("source_snapshot_hash")
+  evidenceBundle         Json?                        @map("evidence_bundle")
+  evidenceBundleHash     String?                      @map("evidence_bundle_hash")
+  evidenceVersion        Int?                         @map("evidence_version")
+  request                Json
+  spendCapMicroUsd       BigInt                       @map("spend_cap_micro_usd")
+  budgetId               String                       @map("budget_id")
+  budgetCloseStatus      String?                      @map("budget_close_status")
+  budgetClosedAt         DateTime?                    @map("budget_closed_at")
+  /// Failed close tries; bounds the retry sweep (ADR-176). Reset never: a closed job stops being scanned.
+  budgetCloseAttempts    Int                          @default(0) @map("budget_close_attempts")
+  /// Earliest time the sweep may try the close again (exponential back-off).
+  budgetCloseNextAt      DateTime?                    @map("budget_close_next_at")
+  spentMicroCredits      BigInt                       @default(0) @map("spent_micro_credits")
+  round                  Int                          @default(0)
+  attemptCount           Int                          @default(0) @map("attempt_count")
+  nextAttemptAt          DateTime                     @default(now()) @map("next_attempt_at")
+  dispatchLeaseExpiresAt DateTime?                    @map("dispatch_lease_expires_at")
+  leaseOwner             String?                      @map("lease_owner")
+  leaseExpiresAt         DateTime?                    @map("lease_expires_at")
+  cancelRequestedAt      DateTime?                    @map("cancel_requested_at")
+  safeErrorCode          String?                      @map("safe_error_code")
+  failureSummary         String?                      @map("failure_summary") @db.VarChar(400)
+  failureReportedAt      DateTime?                    @map("failure_reported_at")
+  /// The failed or cancelled job this one retries; unique so a job has at most one retry child.
+  retriedFromJobId       String?                      @unique @map("retried_from_job_id")
+  publicIntentVersion    String                       @map("public_intent_version")
+  publicIntentAt         DateTime                     @map("public_intent_at")
+  createdAt              DateTime                     @default(now()) @map("created_at")
+  updatedAt              DateTime                     @updatedAt @map("updated_at")
+  completedAt            DateTime?                    @map("completed_at")
+  attempts               ThreadGenerationAttempt[]
+  checkpoints            ThreadGenerationCheckpoint[]
+  communications         ThreadModelCommunication[]
+  revisions              ThreadRevisionDraft[]
+  steps                  ThreadGenerationStep[]
+
+  @@index([status, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([status, dispatchLeaseExpiresAt])
+  @@index([status, failureReportedAt])
+  @@index([status, budgetClosedAt, budgetCloseNextAt], map: "thread_generation_jobs_budget_close_sweep_idx")
+  @@index([ownerId, status])
+  @@index([ownerId, createdAt])
+  @@map("thread_generation_jobs")
+}
+
+/// Hashed tombstone prevents delayed internal requests from recreating deleted private data.
+model ThreadDeletedAccount {
+  accountHash String   @id @map("account_hash")
+  eventId     String   @unique @map("event_id")
+  deletedAt   DateTime @map("deleted_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("thread_deleted_accounts")
+}
+
+model ThreadGenerationAttempt {
+  id            String              @id @default(cuid())
+  jobId         String              @map("job_id")
+  job           ThreadGenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  attempt       Int
+  workerId      String              @map("worker_id")
+  startedAt     DateTime            @default(now()) @map("started_at")
+  heartbeatAt   DateTime            @default(now()) @map("heartbeat_at")
+  finishedAt    DateTime?           @map("finished_at")
+  outcome       String?
+  safeErrorCode String?             @map("safe_error_code")
+
+  @@unique([jobId, attempt])
+  @@index([heartbeatAt])
+  @@map("thread_generation_attempts")
+}
+
+model ThreadGenerationCheckpoint {
+  id        String                @id @default(cuid())
+  jobId     String                @map("job_id")
+  job       ThreadGenerationJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  stage     ThreadGenerationStage
+  round     Int                   @default(0)
+  data      Json
+  dataHash  String                @map("data_hash")
+  createdAt DateTime              @default(now()) @map("created_at")
+
+  @@unique([jobId, stage, round])
+  @@map("thread_generation_checkpoints")
+}
+
+model ThreadModelCommunication {
+  id                 String              @id @default(cuid())
+  jobId              String              @map("job_id")
+  job                ThreadGenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  role               String
+  round              Int
+  modelKey           String              @map("model_key")
+  providerKey        String              @map("provider_key")
+  inputHash          String              @map("input_hash")
+  evidenceBundleHash String              @map("evidence_bundle_hash")
+  output             Json
+  outputHash         String              @map("output_hash")
+  usage              Json?
+  createdAt          DateTime            @default(now()) @map("created_at")
+
+  @@unique([jobId, role, round])
+  @@index([jobId, round, role])
+  @@map("thread_model_communications")
+}
+
+model ThreadGenerationWorkerSlot {
+  slotId         String    @id @map("slot_id")
+  jobId          String?   @unique @map("job_id")
+  workerId       String?   @map("worker_id")
+  leaseExpiresAt DateTime? @map("lease_expires_at")
+  heartbeatAt    DateTime? @map("heartbeat_at")
+
+  @@index([leaseExpiresAt])
+  @@map("thread_generation_worker_slots")
+}
+
+model ThreadRevisionDraft {
+  id          String              @id @default(cuid())
+  jobId       String              @map("job_id")
+  job         ThreadGenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  revision    Int
+  round       Int
+  content     Json
+  contentHash String              @map("content_hash")
+  createdAt   DateTime            @default(now()) @map("created_at")
+
+  @@unique([jobId, revision])
+  @@map("thread_revision_drafts")
+}
+
+/// Owner-only step log of one job: what ran, with which model, how it ended and a bounded excerpt.
+model ThreadGenerationStep {
+  id           String              @id @default(cuid())
+  jobId        String              @map("job_id")
+  job          ThreadGenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  seq          Int
+  at           DateTime            @default(now())
+  stage        String
+  round        Int                 @default(0)
+  outcome      String
+  roleKind     String              @map("role_kind")
+  roleId       String?             @map("role_id")
+  provider     String?
+  model        String?
+  code         String?
+  httpStatus   Int?                @map("http_status")
+  durationMs   Int?                @map("duration_ms")
+  inputTokens  Int?                @map("input_tokens")
+  outputTokens Int?                @map("output_tokens")
+  excerpt      String?             @db.VarChar(1200)
+
+  @@unique([jobId, seq])
+  @@index([jobId])
+  @@map("thread_generation_steps")
+}
+
+// -----------------------------------------------------------------------------
+// Admin-tunable settings registry (rule 76, ADR-295, ADR-300)
+// -----------------------------------------------------------------------------
+//
+// One row per key whose value an admin changed or that the boot seeder inserted (INSERT ... ON CONFLICT DO NOTHING,
+// never an upsert). `value` is the canonical text of the number and is validated against the definition in code on
+// every read; an out-of-range stored value is refused and reported, never clamped. `version` starts at 1 and is the
+// compare-and-set token of every write. `defaultHash` is the hash of the default the row was seeded with, so a later
+// change of the default shows up as drift. Reset deletes the row.
+//
+// The actor is an opaque auth-service user id with NO foreign key (this database never joins to auth's).
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+// Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+// deleted by code.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}

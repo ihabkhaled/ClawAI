@@ -31,6 +31,8 @@ Then update:
 - `src/app/config/app.config.ts`: service-specific env vars
 - `prisma/contract.prisma`: clear models and enums; delete `prisma/migrations/app` and `snapshots`
 - `prisma.config.ts`: the `<NAME>_DATABASE_URL` name; `prisma/adoption.json`: `{ "prisma7Migrations": [] }`
+- Delete the copied `deprecated-prisma7-migrations/`: a new service has none, and it is never copied
+  ([rule 52](../rules/52-every-schema-ships-a-migration.md))
 - All import paths: rename occurrences of old service name
 
 ---

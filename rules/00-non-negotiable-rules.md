@@ -42,7 +42,9 @@ points, clear enough to act on.
 8. **No `console.log`** — backend uses NestJS `Logger`; frontend uses the logger
    utility. Only `console.warn` / `console.error`, and only where already tolerated.
 9. **No cross-DB access.** A service touches only its own database. Reach other
-   data via HTTP or a RabbitMQ event on `claw.events` — never another service's DB.
+   data via HTTP or a RabbitMQ event on `claw.events` — never another service's DB. The old
+   `apps/<service>/deprecated-prisma7-migrations/` is reference only: never used, run, edited, added to, copied
+   into an image or named by a script or config ([52](52-every-schema-ships-a-migration.md)).
 10. **No business logic in controllers.** Controllers extract params, call one
     service method, return. No `try/catch`, no `throw`, no branching logic.
 11. **No DB calls outside repositories.** Prisma/Mongoose calls live only in

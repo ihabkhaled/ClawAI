@@ -8,6 +8,10 @@ Port 4024, database `claw_incident`, public routes under `/api/v1/incidents`. Pl
 [agent-incident-threat-model](../../docs/03-architecture/agent-incident-threat-model.md). Decision:
 [ADR-229](../../docs/13-adr/adr-229-wolverine-planes-and-incident-intake.md).
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Rules that must not break
 
 - **A report is hostile text.** Store it cleaned, never act on it. No code here calls a model, a shell, git, a deploy or

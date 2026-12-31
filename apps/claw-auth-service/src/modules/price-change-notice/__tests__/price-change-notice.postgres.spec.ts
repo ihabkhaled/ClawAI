@@ -8,7 +8,7 @@ import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/pr
 import { PriceChangeNoticeRepository } from '../repositories/price-change-notice.repository';
 import type { NoticeClaim } from '../types/price-change-notice.types';
 
-const URL = process.env['PRICE_NOTICE_PG_URL'];
+const URL = process.env['PRICE_NOTICE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 const RULES = { maxAttempts: 3, retryBaseHours: 6, retryMaxHours: 24 };
 const AT = new Date('2027-01-01T00:00:00.000Z');

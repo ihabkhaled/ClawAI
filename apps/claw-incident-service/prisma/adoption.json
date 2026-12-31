@@ -2,5 +2,11 @@
   "prisma7Migrations": [
     "20261223120000_incident_foundation",
     "20261224120000_incident_fix_requests"
-  ]
+  ],
+  "prisma7Files": {
+    "20261223120000_incident_foundation/migration.sql": "033a96226153262e0bc47921895068dfc0460f7ff45b5d51d1014dfb846c93c8",
+    "20261224120000_incident_fix_requests/migration.sql": "d78a88131d90ff10952f40a572c141435a2ba98d0b380ecd1c818a3dfab124bb",
+    "migration_lock.toml": "1db17a8d051aa136110736752c5e1f8b7ed92b6ea8e803112fbbe2497047c210",
+    "schema.prisma": "af7c61e2d62167e795b0b2547e894afed533161f5774b997a1928a8a60a56c7d"
+  }
 }

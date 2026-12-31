@@ -1,0 +1,284 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum InstallationKeyStatus {
+  ACTIVE
+  ROTATED
+  REVOKED
+}
+
+enum IncidentEventType {
+  TOOL_CALL
+  MODEL_CALL
+  RUN
+  EXTENSION
+  RECOVERY
+}
+
+enum IncidentOutcome {
+  SUCCESS
+  FAILURE
+  CANCELLED
+  TIMEOUT
+}
+
+enum IncidentOsFamily {
+  WINDOWS
+  MACOS
+  LINUX
+  OTHER
+}
+
+enum IncidentTrustStatus {
+  VALIDATED
+  QUARANTINED
+}
+
+enum IncidentQuarantineReason {
+  SECRET_DETECTED
+  ENCODED_BLOB
+  CODE_OR_PROMPT_CONTENT
+  ACTION_REQUEST
+  HIDDEN_CONTENT
+  SANITIZER_FAILED
+  UNCORROBORATED
+}
+
+// B4 only ever writes RECEIVED, VALIDATED, QUARANTINED and GROUPED. The later states belong to the healer
+// batches and are added by their own migration, so nothing here can reach one by accident.
+enum IncidentState {
+  RECEIVED
+  VALIDATED
+  QUARANTINED
+  GROUPED
+}
+
+// One proposed repair of one incident group (REQ-HEAL-001). Only PREPARED waits for a reviewer; nothing here
+// ever pushes, merges or runs anything.
+enum FixRequestState {
+  PROPOSED
+  CLAIMED
+  PREPARED
+  REVIEWED
+  REJECTED
+  FAILED
+}
+
+// Always computed by the server. The client's `severity_hint` is stored apart, as an untrusted hint.
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+// A device's Ed25519 PUBLIC key. The private key never reaches the server. `publicKey` is unique on its own, not
+// only per account, so one key can never belong to two accounts.
+model InstallationKey {
+  id             String                @id @default(cuid())
+  userId         String                @map("user_id") @db.VarChar(64)
+  installationId String                @map("installation_id") @db.Uuid
+  publicKey      String                @unique @map("public_key") @db.VarChar(64)
+  status         InstallationKeyStatus @default(ACTIVE)
+  createdAt      DateTime              @default(now()) @map("created_at")
+  // Set when the key is rotated: until this moment the old key still signs, after it never.
+  graceEndsAt    DateTime?             @map("grace_ends_at")
+  revokedAt      DateTime?             @map("revoked_at")
+  rotatedFromId  String?               @unique @map("rotated_from_id")
+  rotatedFrom    InstallationKey?      @relation("KeyRotation", fields: [rotatedFromId], references: [id], onDelete: SetNull)
+  rotatedTo      InstallationKey?      @relation("KeyRotation")
+
+  @@index([userId, status])
+  @@index([userId, installationId])
+  @@map("installation_keys")
+}
+
+// One sanitized event. Only what the sanitizer returned is stored: the raw text never reaches a column.
+model IncidentEvent {
+  eventId          String                    @id @map("event_id") @db.Uuid
+  userId           String                    @map("user_id") @db.VarChar(64)
+  installationId   String                    @map("installation_id") @db.Uuid
+  keyId            String                    @map("key_id") @db.VarChar(64)
+  schemaVersion    Int                       @map("schema_version")
+  eventType        IncidentEventType         @map("event_type")
+  observedAt       DateTime                  @map("observed_at")
+  sequence         Int
+  sessionId        String?                   @map("session_id") @db.VarChar(64)
+  runId            String?                   @map("run_id") @db.VarChar(64)
+  stepId           String?                   @map("step_id") @db.VarChar(64)
+  toolCallId       String?                   @map("tool_call_id") @db.VarChar(64)
+  traceId          String?                   @map("trace_id") @db.VarChar(32)
+  spanId           String?                   @map("span_id") @db.VarChar(16)
+  extensionVersion String                    @map("extension_version") @db.VarChar(64)
+  backendVersion   String?                   @map("backend_version") @db.VarChar(64)
+  osFamily         IncidentOsFamily          @map("os_family")
+  providerId       String?                   @map("provider_id") @db.VarChar(64)
+  modelId          String?                   @map("model_id") @db.VarChar(128)
+  toolName         String?                   @map("tool_name") @db.VarChar(128)
+  toolVersion      String?                   @map("tool_version") @db.VarChar(64)
+  operationClass   String?                   @map("operation_class") @db.VarChar(32)
+  errorCode        String?                   @map("error_code") @db.VarChar(64)
+  stackFingerprint String?                   @map("stack_fingerprint") @db.VarChar(64)
+  sanitizedMessage String?                   @map("sanitized_message") @db.VarChar(4000)
+  logTail          String?                   @map("log_tail") @db.VarChar(8000)
+  severityHint     IncidentSeverity?         @map("severity_hint")
+  attempt          Int
+  elapsedBucket    String?                   @map("elapsed_bucket") @db.VarChar(32)
+  outcome          IncidentOutcome
+  retryable        Boolean
+  recoveryResult   String?                   @map("recovery_result") @db.VarChar(32)
+  evidenceRef      String?                   @map("evidence_ref") @db.VarChar(64)
+  consentCategory  String                    @map("consent_category") @db.VarChar(32)
+  contentHash      String                    @map("content_hash") @db.VarChar(64)
+  batchHash        String                    @map("batch_hash") @db.VarChar(64)
+  // Later deliveries of this event id whose content differed. The first write wins; this only counts them.
+  mismatchCount    Int                       @default(0) @map("mismatch_count")
+  sanitizerFlags   String[]                  @default([]) @map("sanitizer_flags")
+  policyVersion    Int                       @map("policy_version")
+  trustStatus      IncidentTrustStatus       @map("trust_status")
+  quarantineReason IncidentQuarantineReason? @map("quarantine_reason")
+  receivedAt       DateTime                  @default(now()) @map("received_at")
+  expiresAt        DateTime                  @map("expires_at")
+  // Null until the grouping consumer handled the event; the sweeper re-queues what stays null.
+  groupedAt        DateTime?                 @map("grouped_at")
+  incidentId       String?                   @map("incident_id")
+  incident         Incident?                 @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, receivedAt])
+  @@index([trustStatus, receivedAt])
+  @@index([groupedAt, receivedAt])
+  @@index([expiresAt])
+  @@index([incidentId])
+  @@map("incident_events")
+}
+
+// A group of events with one fingerprint. It holds no user, installation or tenant id.
+model Incident {
+  id               String           @id @default(cuid())
+  fingerprint      String           @db.VarChar(64)
+  component        String           @db.VarChar(128)
+  version          String           @db.VarChar(64)
+  count            Int              @default(0)
+  firstSeenAt      DateTime         @map("first_seen_at")
+  lastSeenAt       DateTime         @map("last_seen_at")
+  state            IncidentState    @default(GROUPED)
+  severity         IncidentSeverity @default(LOW)
+  affectedVersions String[]         @default([]) @map("affected_versions")
+  events           IncidentEvent[]
+  fixRequest       FixRequest?
+
+  @@unique([fingerprint, component, version])
+  @@index([state, lastSeenAt])
+  @@index([lastSeenAt])
+  @@map("incidents")
+}
+
+// At most one per incident, ever: repeated reports can never multiply work. It holds no user or installation id.
+// A partial unique index (migration 20261224120000) allows only one CLAIMED row in the whole table.
+model FixRequest {
+  id             String          @id @default(cuid())
+  incidentId     String          @unique @map("incident_id")
+  incident       Incident        @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  state          FixRequestState @default(PROPOSED)
+  // Claims so far. Never goes down: the retry limit counts every claim, also one whose runner died.
+  attempts       Int             @default(0)
+  runnerId       String?         @map("runner_id") @db.VarChar(64)
+  // SHA-256 of the one-time claim token. The token itself is never stored.
+  claimTokenHash String?         @map("claim_token_hash") @db.VarChar(64)
+  claimExpiresAt DateTime?       @map("claim_expires_at")
+  summary        String?         @db.VarChar(4000)
+  // The summary tripped the sanitizer: a reviewer reads it with more care.
+  summaryFlagged Boolean         @default(false) @map("summary_flagged")
+  changedFiles   String[]        @default([]) @map("changed_files")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at")
+
+  @@index([state, createdAt])
+  @@map("fix_requests")
+}
+
+// Money reserved for repair attempts per UTC day. A claim reserves the whole per-run cap before anything runs, so
+// the daily cap holds whatever a runner reports.
+model FixSpend {
+  day           String @id @db.VarChar(10)
+  reservedCents Int    @default(0) @map("reserved_cents")
+
+  @@map("fix_spend")
+}
+
+// Counts that outlive the events. No user, no text.
+model IncidentCounter {
+  id          String          @id @default(cuid())
+  day         DateTime        @db.Date
+  fingerprint String          @db.VarChar(64)
+  outcome     IncidentOutcome
+  count       Int             @default(0)
+
+  @@unique([day, fingerprint, outcome])
+  @@map("incident_counters")
+}
+
+// Kill switches and the enrolment list. A missing row means OFF; a table that cannot be read means refuse.
+model IncidentConfig {
+  key       String   @id @db.VarChar(64)
+  value     String   @db.Text
+  version   Int      @default(1)
+  updatedBy String?  @map("updated_by") @db.VarChar(64)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("incident_config")
+}
+
+// Append-only. A database trigger refuses every DELETE and every UPDATE except clearing `actor_id`, which
+// account erasure needs.
+model IncidentAudit {
+  id      String   @id @default(cuid())
+  actorId String?  @map("actor_id") @db.VarChar(64)
+  action  String   @db.VarChar(64)
+  target  String   @db.VarChar(128)
+  before  String?  @db.Text
+  after   String?  @db.Text
+  reason  String?  @db.VarChar(500)
+  at      DateTime @default(now())
+
+  @@index([at])
+  @@index([actorId])
+  @@index([action, at])
+  @@map("incident_audit")
+}
+
+// The admin-tunable settings registry (rule 76). Rows are written only through `@claw/shared-settings-nest`.
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+// Append-only: one row per admin change or reset. Account erasure nulls `actor_user_id`.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}

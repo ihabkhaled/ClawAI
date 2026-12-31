@@ -248,7 +248,8 @@ compose files under `docker/` and auto-applies the right GPU overlay
 
 For a quick code-only refresh, services hot-reload via `node --watch` on
 `dist/` (TypeScript 7 + tsc-alias watchers). Only rebuild when dependencies or the
-Prisma schema change.
+Prisma schema change. `apps/<service>/deprecated-prisma7-migrations/` is reference only: never run, edit or add to it
+([ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md)).
 
 ### Viewing logs
 

@@ -18,7 +18,7 @@ import { AbuseSuspensionService } from '../services/abuse-suspension.service';
 import { AttackBlockService } from '../services/attack-block.service';
 import { BannedDeviceService } from '../services/banned-device.service';
 
-const PG_URL = process.env['ATTACK_BLOCK_PG_URL'];
+const PG_URL = process.env['ATTACK_BLOCK_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const DAY_MS = 86_400_000;
 // A fresh documentation range each run, so rows an earlier run left are never found.
 const RUN = randomUUID().slice(0, 4);

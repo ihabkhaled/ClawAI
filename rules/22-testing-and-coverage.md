@@ -39,6 +39,9 @@ Every workspace. Every workspace uses Vitest (ADR-099); backend `*.spec.ts`, fro
 4. **DTO fuzz tests** for every Zod schema (valid + boundary + invalid + null/empty/overflow).
 5. **Mock at boundaries only** — DB, HTTP, RabbitMQ, ClamAV, Ollama. Never mock the
    unit under test. No `.toBeDefined()`-only assertions; no `xit`/`xdescribe`/`.skip()`.
+   A **repository** is the exception: its spec runs the real SQL. Name it `<repository>.postgres.spec.ts` and take the
+   database from `spec-database.helper.ts`. CI gives every suite a migrated database of its own; locally set
+   `CLAW_TEST_PG_URL` to a throwaway PostgreSQL, or these specs skip. A mocked query proves only what you typed.
 6. **A QA script per feature** — `qa/test-<feature>.sh` (gitignored) covering auth,
    every endpoint (happy + 400/401/403/404/409/422), DTO validation, DB verification
    via `psql`/mongo, and a Docker-log check for `UnhandledPromiseRejection`/`FATAL`.

@@ -17,3 +17,5 @@ coverage
 **/.git
 # Ignore service dist/ but NOT packages dist/ (needed for @claw/* resolution)
 apps/**/dist
+# Reference only: the old Prisma 7 history. No image carries it (ADR-360).
+apps/*/deprecated-prisma7-migrations

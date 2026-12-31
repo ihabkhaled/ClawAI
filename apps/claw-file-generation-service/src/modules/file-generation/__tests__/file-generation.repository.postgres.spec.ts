@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { FileGenerationRepository } from '../repositories/file-generation.repository';
 
-const URL = process.env['FILE_GENERATION_PG_URL'];
+const URL = process.env['FILE_GENERATION_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 describe.skipIf(URL === undefined)('reservations of a job on a real PostgreSQL', () => {
   let prisma: PrismaDatabase;

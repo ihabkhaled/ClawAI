@@ -37,6 +37,9 @@ Then migrate:
 cd apps/claw-<service> && npm run migrate:dev -- --name add_new_entity
 ```
 
+The migration lands in `prisma/migrations/app`. `deprecated-prisma7-migrations/` is reference only
+([rule 52](../rules/52-every-schema-ships-a-migration.md)).
+
 ### 2. Enums
 
 ```typescript

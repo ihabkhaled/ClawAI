@@ -86,6 +86,8 @@ batch (e.g. file retention deletes in batches of 100). Test with over-limit inpu
 **How to apply.**
 
 - `prisma/migrations/app/refs/db.json` stays at the last migration, or the next plan starts from an old schema and forks the history.
+- `apps/<service>/deprecated-prisma7-migrations/` is reference only, VERY STRICT: never run, edit, add to, copy or name it
+  ([rules/52](../rules/52-every-schema-ships-a-migration.md), [ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md)).
 - `db migrate` needs the emitted `src/generated/prisma/contract.json` in the image.
 - The database role needs `CREATE` on the database: Prisma keeps its records in a `prisma` schema.
 - A nested create of zero rows throws: skip the relation when the list is empty.

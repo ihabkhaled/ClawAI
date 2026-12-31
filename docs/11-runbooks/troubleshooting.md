@@ -157,6 +157,8 @@ docker exec -it claw-auth-service node ../../tools/prisma/orm-cli.mjs migration 
 ls apps/claw-auth-service/prisma/migrations/app/
 ```
 
+Do not look in `deprecated-prisma7-migrations/` for a fix: it is reference only and nothing runs it ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ### Fixes
 
 **Failed migration (development only)**: Remove that database's volume and start the stack again (DESTRUCTIVE). Never in

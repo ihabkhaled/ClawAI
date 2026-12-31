@@ -52,6 +52,8 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-settings && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build
+# Test doubles only: they import the Prisma ORM, which a service without a database does not ship.
+RUN rm -rf /app/packages/shared-utilities/dist/prisma-testing
 RUN npm run build
 # These hold build tools only. Anything the runtime needs comes from prod-deps.
 RUN rm -rf /app/packages/*/node_modules

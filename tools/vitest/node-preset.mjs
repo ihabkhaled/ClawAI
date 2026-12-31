@@ -19,6 +19,8 @@ import { defineConfig } from 'vitest/config';
 const require = createRequire(import.meta.url);
 const HYGIENE = fileURLToPath(new URL('./isolation-hygiene.setup.mjs', import.meta.url));
 
+const SPEC_DATABASE = fileURLToPath(new URL('./spec-database.setup.mjs', import.meta.url));
+
 const EXCLUDE = ['**/node_modules/**', '**/dist/**', '**/.next/**'];
 const COVERAGE_EXCLUDE = [
   'src/**/*.module.ts',
@@ -90,6 +92,7 @@ export function nodePreset({ root, aliases = {}, setupFiles = [], coverage }) {
       exclude: EXCLUDE,
       // Nest reads decorator metadata through reflect-metadata's global shim, so that loads first.
       setupFiles: ['reflect-metadata', HYGIENE, ...setupFiles],
+      globalSetup: [SPEC_DATABASE],
       testTimeout: 30_000,
       isolate: false,
       fsModuleCache: true,

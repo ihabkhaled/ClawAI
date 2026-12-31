@@ -10,6 +10,8 @@ import {
 } from '../prisma/migrate-service.mjs';
 
 const LAST = '20261231000000_last';
+const WAY_OUT =
+  /Start release v1\.367\.4 once on this database.*docs\/11-runbooks\/runbook-old-prisma-7-database\.md/u;
 const row = (name, { finished = true, rolledBack = false } = {}) => ({
   name,
   finished,
@@ -87,11 +89,16 @@ test('an unfinished migration is refused by name', () => {
     { prisma7Ledger: [row(LAST), row('20261231999999_broken', { finished: false })] },
     /20261231999999_broken never finished/u,
   );
+  refuses(
+    { prisma7Ledger: [row('20261231999999_broken', { finished: false })] },
+    /mark it rolled back with release v1\.367\.4.*section 9 of docs\/11-runbooks\/runbook-old-prisma-7-database\.md/u,
+  );
 });
 
 test('a database older than the last Prisma 7 release is refused', () => {
   refuses({ prisma7Ledger: [row('20260101000000_init')] }, /first 20261231000000_last/u);
   refuses({ prisma7Ledger: [] }, /2 migration/u);
+  refuses({ prisma7Ledger: [] }, WAY_OUT);
   refuses(
     {
       prisma7Ledger: [row('20260101000000_init'), row(LAST, { finished: false, rolledBack: true })],

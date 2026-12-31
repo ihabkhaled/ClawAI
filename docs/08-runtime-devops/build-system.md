@@ -67,6 +67,8 @@ loader. Its output is byte-identical to `tsc-alias -f`, which remains the fallba
 tsconfig shape the in-process step does not support. The Prisma 8 client is TypeScript plus
 `contract.json`, so the compiler emits it and nothing is copied.
 
+Images copy `prisma/`, never `deprecated-prisma7-migrations/`: that folder is reference only ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ---
 
 ## 4. Per-workspace npm scripts

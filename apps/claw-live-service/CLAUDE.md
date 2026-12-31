@@ -13,6 +13,10 @@ this file disagree, fix one in the same change) - decision:
 [live-intelligence-spec](../../docs/02-business-product/live-intelligence-spec.md) - guide:
 [service-guide-live](../../docs/04-backend/service-guide-live.md).
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## What it owns (built, dev-stack verified 2026-11-22, not deployed)
 
 - **Foundation.** `GET /api/v1/health` (public); Zod `AppConfig` (`LIVE_DATABASE_URL`, `REDIS_URL`, `RABBITMQ_URL`, the AUTH,
