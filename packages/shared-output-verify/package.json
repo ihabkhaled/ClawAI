@@ -31,7 +31,7 @@
     "pdf-lib": "^1.17.1",
     "pptxgenjs": "^4.0.1",
     "tsc-alias": "^1.9.12",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "unplugin-swc": "^2.0.0",
     "vitest": "5.1.2"
   },
