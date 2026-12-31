@@ -8,10 +8,14 @@ export type PricingStageTranslation = {
   suggestLink: string;
 };
 
-/** The words of the Deep research cancel and option rule, in one language. */
+/** The words of the Deep research cancel and full-price rule, in one language. */
 export type DeepResearchRuleTranslation = {
   title: string;
+  /** A cancel when the full price is never charged. */
   cancel: string;
+  cancelUpToFullPrice: string;
+  cancelAlwaysFull: string;
+  jobPrice: string;
   neverRan: string;
   upToFullPrice: string;
   alwaysExact: string;

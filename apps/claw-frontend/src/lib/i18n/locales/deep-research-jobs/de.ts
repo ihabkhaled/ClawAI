@@ -69,7 +69,9 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: 'Erschöpfende Suche',
     lineReview: 'Zweite Prüfung',
     lineUsed: '{used} von {price} verbraucht',
-    chargedInFull: 'Bei fertigem Bericht wird der volle Preis dieser Option berechnet.',
+    chargedInFull: 'Der volle Preis dieser Option wird berechnet, auch wenn Sie abbrechen.',
+    jobChargedInFull:
+      'Der volle Preis des Auftrags selbst wird berechnet, auch wenn Sie abbrechen.',
   },
   origin: {
     page: 'Diese Seite',

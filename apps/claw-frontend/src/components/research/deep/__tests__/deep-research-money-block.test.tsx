@@ -43,13 +43,25 @@ describe('DeepResearchMoneyBlock', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows the running totals, the option line and its full-price note', () => {
+  it('shows the running totals and says that the job itself is charged in full, also on a cancel', () => {
     render(<DeepResearchMoneyBlock job={{ status: 'RUNNING', money }} />);
     const block = screen.getByTestId('deep-research-money');
     expect(block.textContent).toContain('$5.00');
     expect(block.textContent).toContain('Search and report');
-    expect(block.textContent).toContain('full price');
+    expect(block.textContent).toContain(
+      'full price of the job itself is charged, also if you cancel',
+    );
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says the same of an option past the line, and names it as an option', () => {
+    const [line] = money.lines;
+    const option = { ...line!, key: DeepResearchPriceLineKey.AUDIOVISUAL_VIDEO };
+    render(
+      <DeepResearchMoneyBlock job={{ status: 'RUNNING', money: { ...money, lines: [option] } }} />,
+    );
+    const text = screen.getByTestId('deep-research-money').textContent ?? '';
+    expect(text).toContain('full price of this option is charged, also if you cancel');
   });
 
   it('shows charged and returned instead of the running totals when settled', () => {

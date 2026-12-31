@@ -8,10 +8,14 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseDeepResearchCancelReturn } from '@/types/deep-research-chat.types';
 import { showToast } from '@/utilities';
 import { resolveApiErrorMessage } from '@/utilities/api-error-message.utility';
+import {
+  deepResearchCancelKey,
+  deepResearchRuleShares,
+} from '@/utilities/deep-research-price-rule.utility';
 
 /** Cancel with a confirmation. A cancel before the first search costs nothing (the server decides). */
 export function useDeepResearchCancel(jobId: string): UseDeepResearchCancelReturn {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
   const rule = useDeepResearchPublicRule();
   const [open, setOpen] = useState(false);
@@ -33,7 +37,10 @@ export function useDeepResearchCancel(jobId: string): UseDeepResearchCancelRetur
     open,
     setOpen,
     // Once the price rule is in force the box says what a cancel costs; before it, the old words stay.
-    body: rule === null ? t('deepResearchChat.cancel.body') : t('billing.deepResearchRule.cancel'),
+    body:
+      rule === null
+        ? t('deepResearchChat.cancel.body')
+        : t(deepResearchCancelKey(rule), deepResearchRuleShares(rule, locale)),
     cancel: () => mutation.mutate(),
     isCancelling: mutation.isPending,
   };

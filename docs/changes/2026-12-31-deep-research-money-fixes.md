@@ -26,6 +26,8 @@ The person pays for what was used and nothing else; what the platform cannot acc
 
 ## Not decided, so not changed
 
+Both were decided later the same day: [the job itself pays its full price too, also on a cancel](2026-12-31-deep-research-full-price-of-the-job.md), and the delivery test stays together.
+
 - The full price above the 50% line applies to **options** only. Whether it should also apply to the job's own part is for the owner.
 - The 30% delivery test adds the job's own searches and its options' units. Whether they should be judged apart is for the owner.
 

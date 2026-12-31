@@ -170,7 +170,8 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
     await service().settle({ ...job, settlement: Settle.RELEASE });
 
     const row = await rowOf(job);
-    const expected = row.settleReason === 'DELIVERED' ? 2_000_000n : 1_600_000n;
+    // Whoever wins, the video is past its half and costs its whole price.
+    const expected = 2_000_000n;
     expect(row.keepMicroUsd).toBe(expected);
     await expectPaid(job.userId, expected);
     const lines = await linesOf(row.id);
@@ -193,7 +194,12 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
     await expectPaid(job.userId, 10_000n);
   });
 
-  it('charges work past the first limit into an applied top-up, which only the base line gets', async () => {
+  // The job itself is $4 of the first limit and $6 with the top-up, so its half is $3.
+  it.each([
+    ['its use up to half of the raised price', Cause.DELIVERED, 3, 3_000_000],
+    ['its whole raised price above half', Cause.DELIVERED, 5.5, 6_000_000],
+    ['the same on a cancel', Cause.CANCELLED_BY_OWNER, 3.1, 6_000_000],
+  ])('charges into an applied top-up: %s', async (_name, cause, usedDollars, charged) => {
     const job = await running();
     const row = await rowOf(job);
     const creditRequestId = `dr:${row.id}:0:x1`;
@@ -215,9 +221,9 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
       },
     });
 
-    await settle(job, Cause.DELIVERED, [used(Key.BASE, 5.5)]);
+    await settle(job, cause, [used(Key.BASE, usedDollars)]);
 
-    await expectPaid(job.userId, 5_500_000n);
+    await expectPaid(job.userId, BigInt(charged));
     const money = await service().moneyView({
       ...job,
       pricePolicyVersion: V2,
@@ -226,7 +232,7 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
     });
     expect(money).toMatchObject({
       limitMicroUsd: 7_000_000,
-      final: { chargedMicroUsd: 5_500_000, returnedMicroUsd: 1_500_000 },
+      final: { chargedMicroUsd: charged, returnedMicroUsd: 7_000_000 - charged },
     });
   });
 

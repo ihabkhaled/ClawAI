@@ -11,7 +11,8 @@ charge or the count and is not compensated. No number, price or option is mentio
 After the switch: the same places add, from the admin settings: a finished report that delivered more than the success
 share (seeded 30%) is not refunded, at or below it everything returns; an option that used at least the good-result share
 (seeded 30%) is a good result whose work is not refunded; up to the full-price share (seeded 50%) an option costs what it
-used, above it the full price. A cancel is charged what was used.
+used, above it the full price. A cancel is charged what was used. Changed the same day: past the full-price share the job
+itself is charged in full too, and a cancel follows the same line, options included ([record](2026-12-31-deep-research-full-price-of-the-job.md)).
 
 13 languages. auth-service adds `deliveredBps` to `GET /api/v1/credit/pricing-stage`: deploy it with or before the web
 app (without the field the web app says no number).

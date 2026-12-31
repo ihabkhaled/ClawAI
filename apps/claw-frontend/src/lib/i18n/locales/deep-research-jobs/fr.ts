@@ -69,7 +69,8 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: 'Recherche exhaustive',
     lineReview: 'Seconde relecture',
     lineUsed: '{used} sur {price} consommés',
-    chargedInFull: 'Le prix entier de cette option est facturé quand le rapport est terminé.',
+    chargedInFull: 'Le prix entier de cette option est facturé, même si vous annulez.',
+    jobChargedInFull: 'Le prix entier de la tâche elle-même est facturé, même si vous annulez.',
   },
   origin: {
     page: 'Cette page',

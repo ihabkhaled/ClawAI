@@ -126,6 +126,7 @@ describe('OllamaWebSearchAdapter', () => {
 
   it('withholds evidence when both providers return weakly matched results', async () => {
     const onNetworkCall = vi.fn(async () => {});
+    const onNetworkCallUnpaid = vi.fn();
     (global.fetch as Mock)
       .mockResolvedValueOnce(
         jsonReply({
@@ -162,16 +163,19 @@ describe('OllamaWebSearchAdapter', () => {
 
     const response = await adapter.search(
       { query: 'Windows 11 24H2 known issues', maxResults: 5 },
-      { ...context, onNetworkCall },
+      { ...context, onNetworkCall, onNetworkCallUnpaid },
     );
 
     expect(response.results).toHaveLength(0);
     expect(response.warnings?.[0]).toMatch(/withheld/i);
     expect(onNetworkCall).toHaveBeenCalledTimes(3);
+    // The two keyless engines cost nothing; only the vendor that answered is paid.
+    expect(onNetworkCallUnpaid).toHaveBeenCalledTimes(2);
   });
 
   it('counts a failed primary request and both fallback dispatches', async () => {
     const onNetworkCall = vi.fn(async () => {});
+    const onNetworkCallUnpaid = vi.fn();
     (global.fetch as Mock)
       .mockResolvedValueOnce({ ok: false, status: 429 })
       .mockResolvedValueOnce({ ok: false, status: 503 })
@@ -179,10 +183,11 @@ describe('OllamaWebSearchAdapter', () => {
 
     await adapter.search(
       { query: 'latest platform release', maxResults: 5 },
-      { ...context, onNetworkCall },
+      { ...context, onNetworkCall, onNetworkCallUnpaid },
     );
 
     expect(onNetworkCall).toHaveBeenCalledTimes(3);
+    expect(onNetworkCallUnpaid).toHaveBeenCalledTimes(3);
   });
 
   it('reads the Bing RSS fallback items, CDATA and entities included', async () => {

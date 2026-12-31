@@ -265,7 +265,7 @@ describe('PublicLaunchPage', () => {
       render(await PublicLaunchPage({ slug }));
 
       expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent(
-        'billing.deepResearchRule.cancel',
+        'billing.deepResearchRule.cancelUpToFullPrice',
       );
       researchRule.value = null;
     },

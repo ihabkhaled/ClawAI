@@ -67,7 +67,8 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: '徹底検索',
     lineReview: '二次レビュー',
     lineUsed: '{price} 中 {used} を使用',
-    chargedInFull: 'レポート完成時に、このオプションは全額請求されます。',
+    chargedInFull: 'キャンセルした場合も、このオプションは全額請求されます。',
+    jobChargedInFull: 'キャンセルした場合も、ジョブ本体は全額請求されます。',
   },
   origin: {
     page: 'このページ',

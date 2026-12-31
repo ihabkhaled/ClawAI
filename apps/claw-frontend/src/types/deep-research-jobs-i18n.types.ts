@@ -66,6 +66,7 @@ export type DeepResearchJobsLocaleTranslation = {
     lineReview: string;
     lineUsed: string;
     chargedInFull: string;
+    jobChargedInFull: string;
   };
   origin: {
     page: string;

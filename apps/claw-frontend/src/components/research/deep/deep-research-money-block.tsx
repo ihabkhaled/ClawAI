@@ -1,5 +1,6 @@
 'use client';
 
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import type { ReactElement } from 'react';
 
 import { useTranslation } from '@/lib/i18n';
@@ -74,7 +75,11 @@ export function DeepResearchMoneyBlock({ job }: DeepResearchMoneyBlockProps): Re
                 })}
                 {line.chargedInFull && final === null ? (
                   <span className="text-muted-foreground block">
-                    {t('deepResearchJobs.money.chargedInFull')}
+                    {t(
+                      line.key === DeepResearchPriceLineKey.BASE
+                        ? 'deepResearchJobs.money.jobChargedInFull'
+                        : 'deepResearchJobs.money.chargedInFull',
+                    )}
                   </span>
                 ) : null}
               </li>

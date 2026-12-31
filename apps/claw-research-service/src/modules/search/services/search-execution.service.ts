@@ -838,6 +838,7 @@ export class SearchExecutionService {
         }
         ticket?.sent();
       },
+      onNetworkCallUnpaid: (): void => paidRequestGate()?.unpaid(),
     };
   }
 

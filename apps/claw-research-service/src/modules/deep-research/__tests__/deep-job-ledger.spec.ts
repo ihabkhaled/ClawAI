@@ -25,7 +25,7 @@ import type { SearchProvider } from '../../../generated/prisma';
 const PRICE = 600;
 
 /** What the stand-in vendor does with each request of one call, in order. */
-type Reply = 'ok' | 'too-many' | 'broken';
+type Reply = 'ok' | 'too-many' | 'broken' | 'lost';
 
 const row = (over: Record<string, unknown> = {}): SearchProvider =>
   ({
@@ -93,6 +93,8 @@ function build(replies: Reply[]) {
         if (reply === 'too-many') {
           throw genericStatusError(GenericHttpFailure.RATE_LIMITED, 429);
         }
+        // The adapter goes on with what it has: this one request brought nothing.
+        if (reply === 'lost') context.onNetworkCallUnpaid?.();
         if (reply === 'broken') {
           throw Object.assign(new Error('broken'), { status: 500 });
         }
@@ -159,6 +161,22 @@ describe('a ledger job holds every search request before it is sent', () => {
     expect(job.state.booked).toBe(2 * PRICE);
     expect(result).toMatchObject({ tallied: 0, calls: 2 });
   });
+
+  it.each<[string, Reply[], string[]]>([
+    ['a later request', ['ok', 'lost'], ['SETTLED', 'UNKNOWN']],
+    ['the first of three', ['lost', 'ok', 'ok'], ['UNKNOWN', 'SETTLED', 'SETTLED']],
+    ['two in a row', ['ok', 'lost', 'lost'], ['SETTLED', 'UNKNOWN', 'UNKNOWN']],
+  ])(
+    'of an answered call, never books %s that failed to the owner',
+    async (_name, replies, ends) => {
+      const job = build(replies);
+
+      await job.ask(row());
+
+      expect(statuses(job.rows).sort()).toEqual([...ends].sort());
+      expect(job.state.booked).toBe(ends.filter((end) => end === 'SETTLED').length * PRICE);
+    },
+  );
 
   it('releases the request turned away as too many and keeps the ones sent before it', async () => {
     const job = build(['ok', 'too-many']);

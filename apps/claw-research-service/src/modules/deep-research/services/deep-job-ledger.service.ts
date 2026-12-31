@@ -87,6 +87,7 @@ export class DeepJobLedgerService {
     lineKey: string = DEEP_BASE_LINE_KEY,
   ): DeepJobRequestCharges {
     const sent: string[] = [];
+    const unpaid = new Set<string>();
     let asked = 0;
     const open = async (): Promise<PaidRequestTicket> => {
       asked += 1;
@@ -103,10 +104,21 @@ export class DeepJobLedgerService {
       };
     };
     return {
-      gate: { open },
+      gate: {
+        open,
+        // Every request of a page has the same price, so any one still paid may stand for the one named.
+        unpaid: () => {
+          const stillPaid = sent.find((operationId) => !unpaid.has(operationId));
+          if (stillPaid !== undefined) {
+            unpaid.add(stillPaid);
+          }
+        },
+      },
       answered: async () => {
         for (const operationId of sent) {
-          await this.settle(job, operationId, priceMicroUsd);
+          await (unpaid.has(operationId)
+            ? this.unknown(job, operationId, priceMicroUsd)
+            : this.settle(job, operationId, priceMicroUsd));
         }
       },
       failed: async (rejectedLast) => {

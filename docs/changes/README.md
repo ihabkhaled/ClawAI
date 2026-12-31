@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [Deep research: past the full-price share the job itself is charged in full, also on a cancel](2026-12-31-deep-research-full-price-of-the-job.md)                           |
 | 2026-12-31 | [The user pays for the model's thinking, once, on every provider](2026-12-31-thinking-billed-to-the-user.md)                                                                |
 | 2026-12-31 | [Deep research: pause screens, video and second-review options](2026-12-31-deep-research-pause-screens-and-two-options.md)                                                  |
 | 2026-12-31 | [Deep research: each report has its own expiry date, old reports stay readable](2026-12-31-deep-research-report-retention.md)                                               |

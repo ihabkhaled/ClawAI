@@ -67,7 +67,8 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: 'جست‌وجوی فراگیر',
     lineReview: 'بازبینی دوم',
     lineUsed: '{used} از {price} مصرف شده',
-    chargedInFull: 'با پایان گزارش، قیمت کامل این گزینه کسر می‌شود.',
+    chargedInFull: 'قیمت کامل این گزینه کسر می‌شود، حتی اگر لغو کنید.',
+    jobChargedInFull: 'قیمت کامل خود کار کسر می‌شود، حتی اگر لغو کنید.',
   },
   origin: {
     page: 'این صفحه',

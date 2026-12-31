@@ -29,6 +29,8 @@ product also has a Free trial, so the words must not be read as that plan.
    means no refund"). The success share was first kept out of the answer; it is now published. While the answer has no
    rule, the pages draw one sentence that is true under the older price rule too: a cancel after searching started does
    not undo the charge or the count, and is not compensated.
+8. Since 2026-12-31 the full-price sentence covers the job itself, and a cancel, options included
+   ([ADR-347](adr-347-a-new-deep-research-price-rule-lands-dark-behind-version-fences.md) decision 15).
 
 `auth.deepResearchPricePhase` (TRIAL or FINAL, not read yet) stays for the price rule's terms version. The notice here
 covers every price, not only Deep research, so it keeps its own switch.

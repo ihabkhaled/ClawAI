@@ -44,6 +44,7 @@ function line(
   priceMicroUsd: bigint,
   usedCostMicroUsd: bigint,
   ran = true,
+  failedOnUs = false,
 ): DeepResearchPriceLine {
   return {
     key,
@@ -51,6 +52,7 @@ function line(
     priceMicroUsd,
     usedCostMicroUsd,
     ran,
+    failedOnUs,
   };
 }
 
@@ -206,6 +208,49 @@ describe('one option, job delivered', () => {
   });
 });
 
+describe('the job itself', () => {
+  /** A $1.00 job with no option; `used` is the customer price of its work at the 2500 margin. */
+  const jobUsing = (
+    used: bigint,
+    end = End.DELIVERED,
+    { full = 5000, failedOnUs = false } = {},
+  ): bigint =>
+    priceOf([line('BASE', DOLLAR, (used * 3n) / 4n, true, failedOnUs)], termsOf(2500, full), end)
+      .chargedMicroUsd;
+
+  it.each([End.DELIVERED, End.CANCELLED_BY_OWNER])(
+    'pays what it used up to exactly the line and its whole price just above it (%s)',
+    (end) => {
+      expect(jobUsing(10_000n, end)).toBe(10_000n);
+      expect(jobUsing(300_000n, end)).toBe(300_000n);
+      expect(jobUsing(500_000n, end)).toBe(500_000n);
+      // The smallest step above half: one micro-dollar of cost.
+      expect(
+        priceOf([line('BASE', DOLLAR, 375_001n)], termsOf(2500, 5000), end).chargedMicroUsd,
+      ).toBe(DOLLAR);
+    },
+  );
+
+  it.each([End.DELIVERED, End.CANCELLED_BY_OWNER])('follows the admin line (%s)', (end) => {
+    expect(jobUsing(600_000n, end, { full: 8000 })).toBe(600_000n);
+    expect(jobUsing(990_000n, end, { full: 10_000 })).toBe(990_000n);
+    expect(jobUsing(40_000n, end, { full: 0 })).toBe(DOLLAR);
+    expect(jobUsing(0n, end, { full: 0 })).toBe(0n);
+  });
+
+  it.each([End.DELIVERED, End.CANCELLED_BY_OWNER])(
+    'pays only what it used when its answers failed on our side (%s)',
+    (end) => {
+      expect(jobUsing(600_000n, end, { failedOnUs: true })).toBe(600_000n);
+      expect(jobUsing(40_000n, end, { full: 0, failedOnUs: true })).toBe(40_000n);
+    },
+  );
+
+  it('pays nothing when the end was our fault, however much was used', () => {
+    expect(jobUsing(900_000n, End.OUR_FAULT)).toBe(0n);
+  });
+});
+
 describe('a whole job', () => {
   // At these costs the base used 2.2 of its 3 dollars, the video a tenth of its price and the languages over half.
   const lines = [
@@ -214,31 +259,59 @@ describe('a whole job', () => {
     line('LANGUAGES', DOLLAR, 450_000n),
   ];
 
-  it('delivered: the option past the line pays its price, the base never does', () => {
+  it('delivered: the job itself and the option past the line pay their price, the other its use', () => {
     const price = priceOf(lines);
 
     expect(price).toMatchObject({
-      chargedMicroUsd: 3_300_000n,
-      refundMicroUsd: 1_700_000n,
+      chargedMicroUsd: 4_100_000n,
+      refundMicroUsd: 900_000n,
       overrunCostMicroUsd: 0n,
     });
-    expect(price.lines.map((item) => item.chargedMicroUsd)).toEqual([2_200_000n, 100_000n, DOLLAR]);
+    expect(price.lines.map((item) => item.chargedMicroUsd)).toEqual([
+      3n * DOLLAR,
+      100_000n,
+      DOLLAR,
+    ]);
   });
 
-  it.each([0, 3000, 5000, 10_000])('cancelled: exactly the used work, line at %s', (full) => {
-    const price = priceOf(lines, termsOf(2500, full), End.CANCELLED_BY_OWNER);
+  it.each([
+    [0, 5n * DOLLAR],
+    [5000, 4_100_000n],
+    [5900, 4_100_000n],
+    // The languages used 60 percent of their price, the job itself 73.3.
+    [6000, 3_700_000n],
+    [7400, 2_900_000n],
+    [10_000, 2_900_000n],
+  ])(
+    'cancelled, line at %s: every part past it pays its price, as when delivered',
+    (full, charged) => {
+      const price = priceOf(lines, termsOf(2500, full), End.CANCELLED_BY_OWNER);
 
-    expect(price).toMatchObject({ chargedMicroUsd: 2_900_000n, refundMicroUsd: 2_100_000n });
-  });
-
-  it.each([1n, 45n, 60n, 99n])(
-    'cancelled with %s percent of an option used: pays that part',
-    (n) => {
-      const used = n * 10_000n;
-
-      expect(optionUsing(used, 3000, End.CANCELLED_BY_OWNER).chargedMicroUsd).toBe(used);
+      expect(price).toMatchObject({
+        chargedMicroUsd: charged,
+        refundMicroUsd: 5n * DOLLAR - charged,
+      });
+      expect(price).toEqual(priceOf(lines, termsOf(2500, full), End.DELIVERED));
     },
   );
+
+  it.each([
+    [1n, 10_000n],
+    [30n, 300_000n],
+    [50n, 500_000n],
+    [51n, DOLLAR],
+    [99n, DOLLAR],
+  ])('cancelled with %s percent of an option used: pays %s', (percent, charged) => {
+    const used = percent * 10_000n;
+
+    expect(optionUsing(used, 5000, End.CANCELLED_BY_OWNER).chargedMicroUsd).toBe(charged);
+  });
+
+  it('an option whose answers failed on our side pays only what it used on a cancel', () => {
+    const failed = [line('BASE', DOLLAR, 0n), line('VIDEO', DOLLAR, 450_000n, true, true)];
+
+    expect(priceOf(failed, termsOf(), End.CANCELLED_BY_OWNER).chargedMicroUsd).toBe(600_000n);
+  });
 
   it('our fault: everything returns', () => {
     const price = priceOf(lines, termsOf(), End.OUR_FAULT);
@@ -248,7 +321,7 @@ describe('a whole job', () => {
   });
 
   it('returns the part of the budget no line was given', () => {
-    expect(priceOf(lines, termsOf(), End.DELIVERED, 7n * DOLLAR).refundMicroUsd).toBe(3_700_000n);
+    expect(priceOf(lines, termsOf(), End.DELIVERED, 7n * DOLLAR).refundMicroUsd).toBe(2_900_000n);
   });
 
   it.each([End.DELIVERED, End.CANCELLED_BY_OWNER])(
@@ -294,8 +367,6 @@ describe('a whole job', () => {
       let costs = 0n;
       for (const item of jobLines) {
         const over =
-          end === End.DELIVERED &&
-          item.key !== 'BASE' &&
           item.usedCostMicroUsd * WHOLE * WHOLE > item.priceMicroUsd * BigInt(full) * share;
         if (over) whole += item.priceMicroUsd;
         else costs += item.usedCostMicroUsd;

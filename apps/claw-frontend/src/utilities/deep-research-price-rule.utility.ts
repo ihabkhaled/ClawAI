@@ -5,20 +5,44 @@ const BPS_WHOLE = 10_000;
 
 /**
  * The sentences that are true for these shares, in reading order. 10000 = the full price is never
- * charged for part of an option; 0 = any use in a finished report is paid in full. The good-result
+ * charged for part of it; 0 = any use is paid in full. What the job's own price is gets said only
+ * when it can be charged whole. The good-result
  * line is left out when it says nothing (0) or repeats the full-price line. The delivered line is
  * about the whole report, so it is true for any share.
  */
 export function deepResearchRuleLines(rule: DeepResearchPublicRule): string[] {
   return [
-    'billing.deepResearchRule.cancel',
+    deepResearchCancelKey(rule),
     'billing.deepResearchRule.neverRan',
     'billing.deepResearchRule.delivered',
     finishedLineKey(rule.fullPriceBps),
+    ...(rule.fullPriceBps < BPS_WHOLE ? ['billing.deepResearchRule.jobPrice'] : []),
     ...(rule.goodResultBps > 0 && rule.goodResultBps !== rule.fullPriceBps
       ? ['billing.deepResearchRule.goodResult']
       : []),
   ];
+}
+
+/** What a cancel costs: the job itself and each option follow the full-price line. */
+export function deepResearchCancelKey({ fullPriceBps }: DeepResearchPublicRule): string {
+  if (fullPriceBps >= BPS_WHOLE) {
+    return 'billing.deepResearchRule.cancel';
+  }
+  return fullPriceBps <= 0
+    ? 'billing.deepResearchRule.cancelAlwaysFull'
+    : 'billing.deepResearchRule.cancelUpToFullPrice';
+}
+
+/** The shares as the sentences name them, in the reader's own number format. */
+export function deepResearchRuleShares(
+  rule: DeepResearchPublicRule,
+  locale: string,
+): Record<'fromPercent' | 'fullPercent' | 'successPercent', string> {
+  return {
+    fromPercent: formatShare(rule.goodResultBps, locale),
+    fullPercent: formatShare(rule.fullPriceBps, locale),
+    successPercent: formatShare(rule.deliveredBps, locale),
+  };
 }
 
 function finishedLineKey(fullPriceBps: number): string {

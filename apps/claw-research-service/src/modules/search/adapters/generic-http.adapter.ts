@@ -90,8 +90,10 @@ export class GenericHttpAdapter implements SearchAdapter {
     const warnings: string[] = [];
     for (const step of planGenericCalls(mapping, request)) {
       let page: GenericRow[];
+      let announced = false;
       try {
         await context.onNetworkCall?.();
+        announced = true;
         const call = buildGenericCall(mapping, context.baseUrl, key, {
           request,
           query: request.query,
@@ -103,6 +105,9 @@ export class GenericHttpAdapter implements SearchAdapter {
         // A later page failing keeps the pages already read; the first page failing fails the call.
         if (rows.length === 0) {
           throw error;
+        }
+        if (announced) {
+          context.onNetworkCallUnpaid?.();
         }
         warnings.push(
           `${GENERIC_PROVIDER_NAME} stopped early: ${error instanceof Error ? error.message : 'failed'}`,

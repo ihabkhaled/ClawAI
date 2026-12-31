@@ -287,21 +287,63 @@ describe('what the end of a job costs', () => {
     used(Key.EXTRA_LANGUAGES, 0.6),
   ];
 
-  it('a delivered report pays what was used, and an option past the full-price line pays its price', async () => {
+  it('a delivered report: each part past the full-price line pays its price, the others what they used', async () => {
     const h = await running();
     await h.service.settle(consume(Cause.DELIVERED, WORK), NOW);
-    expect(paid(h)).toBe(3_300_000n);
-    expect(h.rows[0]).toMatchObject({ settleReason: 'DELIVERED', keepMicroUsd: 3_300_000n });
-    expect(h.lines.map((line) => line.chargedMicroUsd)).toEqual([2_200_000n, 100_000n, DOLLAR]);
+    expect(paid(h)).toBe(4_100_000n);
+    expect(h.rows[0]).toMatchObject({ settleReason: 'DELIVERED', keepMicroUsd: 4_100_000n });
+    expect(h.lines.map((line) => line.chargedMicroUsd)).toEqual([3n * DOLLAR, 100_000n, DOLLAR]);
   });
 
-  it('a cancel at the same moment pays exactly what was used, and nothing is given back later', async () => {
+  // The job itself is $3.00 of the $5.00: its half is $1.50.
+  it.each([Cause.DELIVERED, Cause.CANCELLED_BY_OWNER])(
+    'the job itself pays its use up to exactly half of its price, and all of it above (%s)',
+    async (cause) => {
+      const cost = async (usedCostMicroUsd: number): Promise<bigint> => {
+        const h = await running();
+        const base = { ...used(Key.BASE, 1), usedCostMicroUsd };
+        await h.service.settle(consume(cause, [base]), NOW);
+        return paid(h);
+      };
+      // 30%, 50%, one micro-dollar of cost above 50%.
+      expect(await cost(675_000)).toBe(900_000n);
+      expect(await cost(1_125_000)).toBe(1_500_000n);
+      expect(await cost(1_125_001)).toBe(3n * DOLLAR);
+    },
+  );
+
+  it.each([
+    ['too few of its searches were answered', [used(Key.BASE, 2, 10, 3)]],
+    ['no search of its own was answered', [used(Key.BASE, 2, 1, 0), used(VIDEO.key, 0, 10)]],
+  ])('a cancelled job past half pays only its use when %s', async (_name, lines) => {
+    const h = await running();
+    await h.service.settle(consume(Cause.CANCELLED_BY_OWNER, lines), NOW);
+    expect(paid(h)).toBe(2n * DOLLAR);
+  });
+
+  it('a delivered job whose own searches all failed never pays its full price', async () => {
+    const h = await running();
+    // The option's units alone lift the report over the 30% line: both are counted together.
+    const lines = [used(Key.BASE, 2, 1, 0), used(VIDEO.key, 0.2, 10)];
+    await h.service.settle(consume(Cause.DELIVERED, lines), NOW);
+    expect(h.rows[0]).toMatchObject({ settleReason: 'DELIVERED' });
+    expect(paid(h)).toBe(2_200_000n);
+  });
+
+  it('a partial failure of ours adds nothing to the use: only the answered work is compared', async () => {
+    const h = await running();
+    // 4 of 10 answered. The six failed calls are in the count and, by contract, not in the cost.
+    await h.service.settle(consume(Cause.DELIVERED, [used(Key.BASE, 1.5, 10, 4)]), NOW);
+    expect(paid(h)).toBe(1_500_000n);
+  });
+
+  it('a cancel at the same moment costs the same as the report, for good', async () => {
     const h = await running();
     const cancelledAt = '2026-12-20T12:34:56.000Z';
 
     await h.service.settle(consume(Cause.CANCELLED_BY_OWNER, WORK, { cancelledAt }), NOW);
 
-    expect(paid(h)).toBe(2_900_000n);
+    expect(paid(h)).toBe(4_100_000n);
     expect(h.rows[0]).toMatchObject({
       settleReason: 'CANCELLED_BY_OWNER',
       cancelledAt: new Date(cancelledAt),
@@ -309,7 +351,28 @@ describe('what the end of a job costs', () => {
     // The charged work is final: neither a release nor another reason moves money again.
     await h.service.settle(release, NOW);
     await h.service.settle(consume(Cause.DELIVERED, [used(Key.BASE, 0)]), NOW);
-    expect(paid(h)).toBe(2_900_000n);
+    expect(paid(h)).toBe(4_100_000n);
+  });
+
+  it.each([
+    ['never reported', undefined, 0n],
+    ['used to exactly 30%', used(VIDEO.key, 0.3), 300_000n],
+    ['used to exactly 50%', used(VIDEO.key, 0.5), 500_000n],
+    ['used just above 50%', { ...used(VIDEO.key, 1), usedCostMicroUsd: 375_001 }, DOLLAR],
+    ['used to 80%, 1 of its 10 units answered', used(VIDEO.key, 0.8, 10, 1), DOLLAR],
+    ['used to 80%, none of its units answered', used(VIDEO.key, 0.8, 10, 0), 800_000n],
+  ])('a cancelled option %s', async (_name, facts, expected) => {
+    const h = await running();
+    const lines = [used(Key.BASE, 1), ...(facts === undefined ? [] : [facts])];
+    await h.service.settle(consume(Cause.CANCELLED_BY_OWNER, lines), NOW);
+    expect(paid(h)).toBe(DOLLAR + expected);
+  });
+
+  it('a cancelled option past half pays only its use when too few answers arrived in the whole job', async () => {
+    const h = await running();
+    const lines = [used(Key.BASE, 1, 10, 1), used(VIDEO.key, 0.8, 10, 5)];
+    await h.service.settle(consume(Cause.CANCELLED_BY_OWNER, lines), NOW);
+    expect(paid(h)).toBe(1_800_000n);
   });
 
   it.each([
@@ -358,7 +421,7 @@ describe('what the end of a job costs', () => {
     h.setSetting('auth.deepResearchGrossMarginBps', 9_000);
     h.setSetting('auth.deepResearchSuccessCoverageBps', 10_000);
     await h.service.settle(consume(Cause.DELIVERED, WORK), NOW);
-    expect(paid(h)).toBe(3_300_000n);
+    expect(paid(h)).toBe(4_100_000n);
   });
 
   it('follows the admin percentages for a job started after the change', async () => {
@@ -501,6 +564,24 @@ describe('the money its owner sees', () => {
       ],
       final: null,
     });
+  });
+
+  it('says while it runs and after the end that the job itself is past its full-price line', async () => {
+    const h = await running();
+    const past = [used(Key.BASE, 1.6), used(Key.EXTRA_LANGUAGES, 0.1)];
+    const flags = async (lines: DeepResearchLineFacts[]) =>
+      (await view(h, lines))?.lines.map((line) => line.chargedInFull);
+
+    expect(await flags([used(Key.BASE, 1.5)])).toEqual([false, false, false]);
+    expect(await flags([used(Key.BASE, 1.6, 10, 3)])).toEqual([false, false, false]);
+    expect(await flags(past)).toEqual([true, false, false]);
+    expect((await view(h, past))?.usedMicroUsd).toBe(1_700_000);
+
+    await h.service.settle(consume(Cause.CANCELLED_BY_OWNER, past), NOW);
+    expect(await view(h, past)).toMatchObject({
+      final: { chargedMicroUsd: 3_100_000, returnedMicroUsd: 1_900_000 },
+    });
+    expect(await flags(past)).toEqual([true, false, false]);
   });
 
   it.each([

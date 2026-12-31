@@ -52,7 +52,8 @@ hides it everywhere with one setting. Details:
 
 Readable on the terms, refund policy, Deep research pages and the paid start screens. Today: a cancel after searching
 started does not undo the charge and is not compensated. After the price switch the pages add the percentages from the
-admin settings: success share, good-result share and full-price share.
+admin settings: success share, good-result share and full-price share. Once more than the full-price share of the job
+itself, or of an option, is used, its full price is charged, finished or cancelled; work that failed on our side never counts as used.
 
 ## Integrity rules
 

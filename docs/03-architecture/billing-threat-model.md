@@ -454,8 +454,12 @@ choice, never refused). A failed quota record is only logged, as in chat.
   reserve before it is sent, one row per operation id; an unknown call stays held and is never booked to the owner
   (`deep-job-ledger.postgres.spec.ts`, 2026-12-30). Plain page fetches and media are not held yet.
 - **Attack:** cancel a paid job late to read it for free, or ask for the money back after a cancel. **Control (price rules above 1,
-  none started yet):** a cancel is charged exactly what was used, zero included; the first settlement wins, so a later RELEASE
+  none started yet):** a cancel is charged what was used, zero included, and the whole price of the job itself or of an option
+  once more than the full-price share of it was used; the first settlement wins, so a later RELEASE
   returns nothing (`deep-research-wallet.postgres.spec.ts`, 2026-12-30).
+- **Failure:** our own outage makes a job look mostly used, so the user pays its full price. **Control (price rules above 1):** only answered
+  requests reach the used cost, a failed or free request inside an answered page is named and left out, and with too few answers no
+  part pays more than its use on a cancel (`deep-research-wallet.spec.ts`, `deep-job-ledger.spec.ts`, 2026-12-31).
 - **Attack:** many starts at once to pass the daily charge limit, or options that hide the job's own price. **Control:** the limit is
   counted again under a per-user lock when the job starts, and a start over it is refunded; options must fit inside the
   accepted budget and leave something for the job itself.

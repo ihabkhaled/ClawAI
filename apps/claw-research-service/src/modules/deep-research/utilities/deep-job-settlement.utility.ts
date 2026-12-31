@@ -52,8 +52,8 @@ export function settlementOf(
 
 /**
  * What an ended job tells auth-service, or null while it has not ended. A job of the older rules answers as
- * `settlementOf` does. Under the rule with an accepted limit the owner's own cancel always CONSUMES: it is charged
- * exactly what was used, zero included, and is never compensated. A stop by the platform, a failure and a job without
+ * `settlementOf` does. Under the rule with an accepted limit the owner's own cancel always CONSUMES: it is charged for
+ * what was used, zero included, and is never compensated. A stop by the platform, a failure and a job without
  * a report give everything back. auth-service computes every amount.
  */
 export function settleDecisionOf(job: DeepJobSettleRow): DeepJobSettleDecision | null {

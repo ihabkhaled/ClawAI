@@ -78,6 +78,7 @@ describe('Deep research actions on the chat card', () => {
     publicRule.value = null;
 
     expect(before).not.toBe(after);
+    expect(after).toBe('billing.deepResearchRule.cancelUpToFullPrice');
   });
 
   it('tells the user when the cancel is refused (for instance the job already finished)', async () => {

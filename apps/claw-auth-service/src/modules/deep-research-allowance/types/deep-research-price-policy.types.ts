@@ -17,7 +17,7 @@ export type DeepResearchPriceTerms = {
   grossMarginBps: number;
   /** From this share of its price an option counts as a good result. It never changes an amount. */
   optionGoodResultBps: number;
-  /** Above this share of its price an option of a delivered job pays its full price. */
+  /** Above this share of its price the job itself, or an option, pays its full price. */
   optionFullPriceBps: number;
 };
 
@@ -30,6 +30,8 @@ export type DeepResearchPriceLine = {
   usedCostMicroUsd: bigint;
   /** At least one call of this line really ran, or it was answered from cache. */
   ran: boolean;
+  /** Too few answers arrived, which is our failure: the line pays what it used, never its whole price for passing the full-price line. */
+  failedOnUs: boolean;
 };
 
 export type DeepResearchJobPriceInput = {

@@ -66,7 +66,8 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: 'การค้นหาอย่างละเอียด',
     lineReview: 'การตรวจทานรอบสอง',
     lineUsed: 'ใช้ไป {used} จาก {price}',
-    chargedInFull: 'เมื่อรายงานเสร็จ จะเรียกเก็บราคาเต็มของตัวเลือกนี้',
+    chargedInFull: 'จะเรียกเก็บราคาเต็มของตัวเลือกนี้ แม้คุณจะยกเลิก',
+    jobChargedInFull: 'จะเรียกเก็บราคาเต็มของตัวงาน แม้คุณจะยกเลิก',
   },
   origin: {
     page: 'หน้านี้',

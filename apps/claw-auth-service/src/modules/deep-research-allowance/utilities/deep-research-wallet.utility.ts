@@ -151,22 +151,36 @@ function failedEntirely(facts: DeepResearchLineFacts, end: DeepResearchJobEnd): 
   );
 }
 
+/**
+ * Too few answers arrived for this part to be charged in full: the whole job is at or under its success line, or none of
+ * the part's own units was answered. The cost of a failed call is never in the facts; this also covers the reading and
+ * writing done around searches that failed.
+ */
+function failedOnUs(
+  own: DeepResearchLineFacts | undefined,
+  reported: ReadonlyMap<string, DeepResearchLineFacts>,
+  successBps: number,
+): boolean {
+  const noneAnswered = own !== undefined && own.countedUnits > 0 && own.doneUnits === 0;
+  return noneAnswered || isLowCoverage([...reported.values()], successBps);
+}
+
 function toPriceLine(
   stored: Pick<DeepResearchStoredLine, 'lineKey' | 'priceMicroUsd'>,
-  facts: DeepResearchLineFacts | undefined,
-  toppedUpMicroUsd: bigint,
-  end: DeepResearchJobEnd,
+  reported: ReadonlyMap<string, DeepResearchLineFacts>,
+  job: { toppedUpMicroUsd: bigint; end: DeepResearchJobEnd; successBps: number },
 ): DeepResearchPriceLine {
+  const facts = reported.get(stored.lineKey);
   const isBase = stored.lineKey === DeepResearchPriceLineKey.BASE;
   // An option nobody reported never ran: its price returns.
-  const counts = facts !== undefined && !failedEntirely(facts, end);
+  const counts = facts !== undefined && !failedEntirely(facts, job.end);
   return {
     key: stored.lineKey,
     kind: isBase ? DeepResearchPriceLineKind.BASE : DeepResearchPriceLineKind.OPTION,
-    // A top-up pays for more of the job itself; an option keeps the price it was accepted at.
-    priceMicroUsd: stored.priceMicroUsd + (isBase ? toppedUpMicroUsd : 0n),
+    priceMicroUsd: priceOfLine(stored, job.toppedUpMicroUsd),
     usedCostMicroUsd: counts ? BigInt(facts.usedCostMicroUsd) : 0n,
     ran: counts && facts.ran,
+    failedOnUs: failedOnUs(facts, reported, job.successBps),
   };
 }
 
@@ -188,9 +202,9 @@ function factsByKey(
  * What a job under the wallet rule keeps and what each line came to, or null when the row or the facts do not add up:
  * the caller then settles nothing and the job stays owed.
  *
- * A cancel by the owner keeps the price of the work used and is never compensated. A delivered report keeps the same,
- * and the whole price of an option used past its full-price line. A delivered report at or under the success line
- * keeps nothing.
+ * A cancel by the owner keeps the price of the work used and is never compensated. The job itself, and each option, keeps
+ * its whole price past the full-price line, delivered or cancelled, unless too few answers arrived. A delivered report at
+ * or under the success line keeps nothing.
  */
 export function endOfWalletJob(input: {
   row: DeepResearchFrozenRow;
@@ -211,9 +225,8 @@ export function endOfWalletJob(input: {
   }
   const settleReason = reasonOf(facts, row.successCoverageBps);
   const end = jobEndOf(settleReason);
-  const lines = stored.map((line) =>
-    toPriceLine(line, reported.get(line.lineKey), toppedUpMicroUsd, end),
-  );
+  const job = { toppedUpMicroUsd, end, successBps: row.successCoverageBps };
+  const lines = stored.map((line) => toPriceLine(line, reported, job));
   const price = priceDeepResearchJob({
     budgetMicroUsd: row.budgetMicroUsd + toppedUpMicroUsd,
     terms,
@@ -249,6 +262,16 @@ function usedPriceOf(
   return line === undefined ? 0n : chargeForCost(line.usedCostMicroUsd, line.priceMicroUsd, terms);
 }
 
+/** A top-up pays for more of the job itself; an option keeps the price it was accepted at. */
+function priceOfLine(
+  line: Pick<DeepResearchStoredLine, 'lineKey' | 'priceMicroUsd'>,
+  toppedUpMicroUsd: bigint,
+): bigint {
+  return (
+    line.priceMicroUsd + (line.lineKey === DeepResearchPriceLineKey.BASE ? toppedUpMicroUsd : 0n)
+  );
+}
+
 /** The money of a job whose settlement moved: what was charged and what came back. */
 function settledView(
   limit: bigint,
@@ -263,16 +286,11 @@ function settledView(
     leftMicroUsd: 0,
     lines: stored.map((line) => ({
       key: line.lineKey as DeepResearchPriceLineKey,
-      priceMicroUsd: Number(
-        line.priceMicroUsd +
-          (line.lineKey === DeepResearchPriceLineKey.BASE ? toppedUpMicroUsd : 0n),
-      ),
+      priceMicroUsd: Number(priceOfLine(line, toppedUpMicroUsd)),
       usedMicroUsd: Number(line.usedMicroUsd ?? 0n),
       plannedUnits: line.plannedUnits,
       doneUnits: line.doneUnits ?? 0,
-      chargedInFull:
-        line.lineKey !== DeepResearchPriceLineKey.BASE &&
-        (line.chargedMicroUsd ?? 0n) === line.priceMicroUsd,
+      chargedInFull: (line.chargedMicroUsd ?? 0n) >= priceOfLine(line, toppedUpMicroUsd),
     })),
     final: {
       chargedMicroUsd: Number(limit - returned),
@@ -296,7 +314,7 @@ export function moneyViewOf(input: {
 }): DeepResearchMoneyView | null {
   const { row, stored, toppedUpMicroUsd, facts } = input;
   const terms = frozenTermsOf(row);
-  if (terms === null || row.budgetMicroUsd === null) return null;
+  if (terms === null || row.budgetMicroUsd === null || row.successCoverageBps === null) return null;
   const limit = row.budgetMicroUsd + toppedUpMicroUsd;
   const over = row.state !== DeepResearchAdmissionState.ACTIVE;
   if (over && row.refundedMicroUsd !== null) {
@@ -304,9 +322,12 @@ export function moneyViewOf(input: {
   }
   const reported = factsByKey(stored, facts.lines);
   if (reported === null) return null;
-  const lines = stored.map((line) =>
-    toPriceLine(line, reported.get(line.lineKey), toppedUpMicroUsd, DeepResearchJobEnd.DELIVERED),
-  );
+  const job = {
+    toppedUpMicroUsd,
+    end: DeepResearchJobEnd.DELIVERED,
+    successBps: row.successCoverageBps,
+  };
+  const lines = stored.map((line) => toPriceLine(line, reported, job));
   const outcomes = priceDeepResearchJob({
     budgetMicroUsd: limit,
     terms,
@@ -328,9 +349,7 @@ export function moneyViewOf(input: {
       usedMicroUsd: Number(usedPriceOf(lines.at(index), terms)),
       plannedUnits: line.plannedUnits,
       doneUnits: reported.get(line.lineKey)?.doneUnits ?? 0,
-      chargedInFull:
-        line.lineKey !== DeepResearchPriceLineKey.BASE &&
-        outcomes.lines.at(index)?.outcome === DeepResearchLineOutcome.FULL_PRICE,
+      chargedInFull: outcomes.lines.at(index)?.outcome === DeepResearchLineOutcome.FULL_PRICE,
     })),
     final: null,
   };

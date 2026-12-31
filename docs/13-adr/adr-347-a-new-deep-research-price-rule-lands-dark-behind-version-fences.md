@@ -29,10 +29,10 @@ stay correct while services are rolled out one by one, and after a rollback to a
 
 8. **research-service sends facts, auth-service computes every amount** (2026-12-30). A job's whole budget is charged at its
    start and what is not owed goes back once at its end, from terms frozen on the row.
-9. **Who caused the end decides first** (owner, 2026-12-30). A cancel by the owner is charged exactly what was used and is never
-   compensated. A delivered report is charged when more than an admin-set share of its searches were answered; at or under
-   it, and for every failure of ours, everything returns. An option past its full-price share costs its whole price, only in a
-   delivered report; an option that failed entirely costs nothing.
+9. **Who caused the end decides first** (owner, 2026-12-30). A cancel by the owner is charged what was used, or the full price
+   of a part past its full-price share (decision 15), and is never compensated. A delivered report is charged when more than an admin-set share of its searches were answered; at or under
+   it, and for every failure of ours, everything returns. In a delivered report an option that failed entirely
+   costs nothing.
 10. **A search is one unit, whatever the number of engines asked.** Counting requests would refund a good report because one vendor
     of several was down.
 11. **A job given back stays given back** (2026-12-31). A report that arrives later is kept, and the platform carries it. A second answer that
@@ -42,6 +42,12 @@ stay correct while services are rolled out one by one, and after a rollback to a
 13. **A lost answer is asked again under the same name** (2026-12-31). A top-up, a report call and a settlement each give the same answer to a
     repeat, so a retry can neither charge twice nor strand money.
 14. **The platform's monthly limit is decided under one lock** (2026-12-31), for starts, claims and top-ups, a top-up being asked for included.
+15. **Past its full-price share the job itself, and each option, pays its full price, delivered or cancelled** (owner, 2026-12-31). Same admin
+    setting for both, each part against its own price. The job's price is the accepted limit plus top-ups, less the options. Exactly on the
+    share still pays the use. Before, only an option of a delivered report paid its full price.
+16. **A failure of ours never decides that charge** (2026-12-31). Failed calls are not in the used cost. At or under the success share
+    a cancel pays only the use of every part, and a delivered report nothing. A part with none of its own units answered never pays in full.
+17. **The success share counts the job's searches and the options' units together** (owner, 2026-12-31), as built.
 
 **Report retention (2026-12-31).** A report has its own expiry date: the days are frozen at the start (auth), the date
 is written once after the job finishes (research), and reads check the date themselves instead of waiting for the
@@ -90,9 +96,6 @@ Built on 2026-12-31, still dark: the web screens of the pause and the video and 
 vendor-returned comments only.
 
 Not built: pausing by the owner, the expiry of returned plan credit, and the writer of the cutover marker.
-
-Not decided by the owner: whether the full price above the 50% line also applies to the job's own part (today options only), and whether the
-30% delivery test should judge the job's searches and its options apart (today together).
 
 research-service and auth-service still send the fee fields to customers; removing them is a later release.
 

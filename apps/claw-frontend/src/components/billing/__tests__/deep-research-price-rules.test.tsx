@@ -33,18 +33,26 @@ describe('DeepResearchPriceRules', () => {
 
   it('fills the shares from the settings it was given', () => {
     const { rerender } = render(<DeepResearchPriceRules rule={rule(3_000, 5_000)} />);
-    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('30% 50% 30%');
+    expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent(
+      'billing.deepResearchRule.cancelUpToFullPrice 30% 50% 30%',
+    );
 
     rerender(<DeepResearchPriceRules rule={rule(2_000, 8_000, 4_000)} />);
     expect(screen.getByTestId('deep-research-price-rules')).toHaveTextContent('20% 80% 40%');
   });
 
   it.each([
-    [rule(3_000, 5_000), ['cancel', 'neverRan', 'delivered', 'upToFullPrice', 'goodResult']],
-    [rule(5_000, 5_000), ['cancel', 'neverRan', 'delivered', 'upToFullPrice']],
+    [
+      rule(3_000, 5_000),
+      ['cancelUpToFullPrice', 'neverRan', 'delivered', 'upToFullPrice', 'jobPrice', 'goodResult'],
+    ],
+    [
+      rule(5_000, 5_000),
+      ['cancelUpToFullPrice', 'neverRan', 'delivered', 'upToFullPrice', 'jobPrice'],
+    ],
     [rule(0, 10_000), ['cancel', 'neverRan', 'delivered', 'alwaysExact']],
     [rule(3_000, 10_000), ['cancel', 'neverRan', 'delivered', 'alwaysExact', 'goodResult']],
-    [rule(0, 0), ['cancel', 'neverRan', 'delivered', 'alwaysFull']],
+    [rule(0, 0), ['cancelAlwaysFull', 'neverRan', 'delivered', 'alwaysFull', 'jobPrice']],
   ])('says only what is true for %j', (shares, keys) => {
     expect(deepResearchRuleLines(shares)).toEqual(keys.map(last));
   });
@@ -59,6 +67,9 @@ describe('DeepResearchPriceRules', () => {
     expect(all).toHaveLength(13);
     for (const words of all) {
       expect(words.upToFullPrice.match(/\{fullPercent\}/g)).toHaveLength(2);
+      expect(words.cancelUpToFullPrice.match(/\{fullPercent\}/g)).toHaveLength(2);
+      expect(words.cancelUpToFullPrice.match(/\{successPercent\}/g)).toHaveLength(1);
+      expect(words.cancelAlwaysFull.match(/\{\w+\}/g)).toEqual(['{successPercent}']);
       expect(words.goodResult).toContain('{fromPercent}');
       expect(words.delivered.match(/\{successPercent\}/g)).toHaveLength(2);
       expect(words.today).not.toMatch(/\{/);

@@ -67,7 +67,8 @@ export const deepResearchJobsRu: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: 'Исчерпывающий поиск',
     lineReview: 'Вторая проверка',
     lineUsed: 'Израсходовано {used} из {price}',
-    chargedInFull: 'После готовности отчёта списывается полная цена этой опции.',
+    chargedInFull: 'Списывается полная цена этой опции, даже если вы отмените задачу.',
+    jobChargedInFull: 'Списывается полная цена самой задачи, даже если вы её отмените.',
   },
   origin: {
     page: 'Эта страница',

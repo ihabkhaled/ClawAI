@@ -67,7 +67,8 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: 'विस्तृत खोज',
     lineReview: 'दूसरी समीक्षा',
     lineUsed: '{price} में से {used} खर्च',
-    chargedInFull: 'रिपोर्ट पूरी होने पर इस विकल्प का पूरा मूल्य लिया जाता है।',
+    chargedInFull: 'इस विकल्प का पूरा मूल्य लिया जाता है, रद्द करने पर भी।',
+    jobChargedInFull: 'कार्य का अपना पूरा मूल्य लिया जाता है, रद्द करने पर भी।',
   },
   origin: {
     page: 'यह पृष्ठ',

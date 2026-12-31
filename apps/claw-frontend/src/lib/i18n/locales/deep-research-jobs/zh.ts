@@ -66,7 +66,8 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     lineExhaustive: '穷尽式搜索',
     lineReview: '二次审核',
     lineUsed: '已用 {used}，共 {price}',
-    chargedInFull: '报告完成时将收取此选项的全价。',
+    chargedInFull: '将收取此选项的全价，取消也不例外。',
+    jobChargedInFull: '将收取任务本身的全价，取消也不例外。',
   },
   origin: {
     page: '本页面',

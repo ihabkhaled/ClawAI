@@ -170,6 +170,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     }
 
     if (response.status === 401 || response.status === 403 || response.status === 429) {
+      context.onNetworkCallUnpaid?.();
       return this.resolveLowRelevanceFallback(request, context, start, []);
     }
 
@@ -241,6 +242,12 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     }
   }
 
+  /** A keyless engine costs nothing: the request is counted like any other, and never paid. */
+  private async announceFree(context: SearchAdapterContext): Promise<void> {
+    await context.onNetworkCall?.();
+    context.onNetworkCallUnpaid?.();
+  }
+
   private async searchBingRss(
     request: SearchRequest,
     context: SearchAdapterContext,
@@ -249,7 +256,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       q: request.query,
       format: 'rss',
     });
-    await context.onNetworkCall?.();
+    await this.announceFree(context);
     const response = await fetch(this.bingUrl(params), {
       method: 'GET',
       headers: {
@@ -506,7 +513,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     context: SearchAdapterContext,
   ): Promise<SearchResponse> {
     const params = new URLSearchParams({ q: request.query });
-    await context.onNetworkCall?.();
+    await this.announceFree(context);
     const response = await fetch(this.duckDuckGoUrl(params), {
       method: 'GET',
       headers: {

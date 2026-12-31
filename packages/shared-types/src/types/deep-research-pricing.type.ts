@@ -26,7 +26,7 @@ export type DeepResearchQuoteLine = {
 export type DeepResearchPublicTerms = {
   /** From this share of an option's price used, the option counts as a good result. Basis points. */
   optionRefundThresholdBps: number;
-  /** Above this share of an option's price used, its full price is charged. Basis points. */
+  /** Above this share of its price used, the job itself or an option is charged its full price. Basis points. */
   optionFullPriceBps: number;
   pricePhase: DeepResearchPricePhase;
   /** Changes when the text, either share or the phase changes. */
@@ -112,7 +112,7 @@ export type DeepResearchMoneyLine = {
   usedMicroUsd: number;
   plannedUnits: number;
   doneUnits: number;
-  /** True once the line is past the full-price share: the whole price is charged when the report is done. */
+  /** True once the line is past the full-price share: its whole price is charged, delivered or cancelled. */
   chargedInFull: boolean;
 };
 

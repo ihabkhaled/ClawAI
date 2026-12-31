@@ -408,7 +408,7 @@ const definitions = {
     multipleOf: 100,
     unit: 'basis points',
     description:
-      "Above this share of an option's price used, a finished job is charged the option's full price; up to it, only what was used. 10,000 means never the full price; 0 means any use is paid in full. A cancel always pays only what was used. Copied to each job when it starts.",
+      'Above this share of its price used, the job itself or an option is charged in full, finished or cancelled; up to it, only what was used. A cancel after too few answers pays only what was used. 10,000 means never the full price; 0 means any use is paid in full. Copied to each job when it starts.',
     group: 'Credit',
     appliesAt: SettingAppliesAt.NextRun,
     danger: SettingDanger.Dangerous,

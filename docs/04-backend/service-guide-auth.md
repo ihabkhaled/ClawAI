@@ -1667,6 +1667,8 @@ reason). The line is best effort; the history row is the record.
   the start and the [top-up](#topping-up-a-running-job-2026-12-30-dark) of a wallet job.
 - `auth.deepResearchPricePhase` (`TRIAL` default, or `FINAL`; caution, fails to its default) says whether the new rule's prices
   are announced as a trial. It does not drive any notice yet.
+- `auth.deepResearchOptionFullPriceBps` covers the job itself, and a cancel, since 2026-12-31. The key keeps its older name so a stored
+  value survives.
 - The good-result line cannot sit above the full-price line: the registry relation refuses a save that crosses them. The limit
   range of a job stays `auth.deepResearchBudgetMinMicroUsd` and `auth.deepResearchBudgetMaxMicroUsd`.
 - `readDeepResearchPriceRule` (`deep-research-allowance/utilities/`) reads the settings through `toDeepResearchPriceTerms` and
@@ -1850,11 +1852,16 @@ ADR-311 above still decides, charges and settles every job. All money is BigInt 
   `charge = min(ceiling, ceil(cost * 10000 / (10000 - m)))`.
 - `priceDeepResearchJob` prices a whole job from its lines: one base line, and one line for each option the user added.
 
-| End of the job         | Base line     | Option at or below the full-price line | Option above it |
-| ---------------------- | ------------- | -------------------------------------- | --------------- |
-| Delivered              | its used work | its used work                          | its full price  |
-| Cancelled by the owner | its used work | its used work                          | its used work   |
-| Our fault              | nothing       | nothing                                | nothing         |
+| End of the job         | A line at or below the full-price line | A line above it |
+| ---------------------- | -------------------------------------- | --------------- |
+| Delivered              | its used work                          | its full price  |
+| Cancelled by the owner | its used work                          | its full price  |
+| Our fault              | nothing                                | nothing         |
+
+- The base line is the job itself (2026-12-31): its price is the accepted limit plus the top-ups, less the option prices. Each line
+  is compared with its own price only, so a dear option cannot push the job over the line, nor the other way round.
+- `failedOnUs` keeps a line at its used work even above the full-price line. The wallet sets it when the whole job is at or under the
+  success line, or when none of that line's own units was answered.
 
 - The line is compared in whole numbers before rounding: `cost * 10000 * 10000 > price * line * (10000 - m)`. Exactly on the line
   still pays only the used work. The good-result line changes a word on the screen, never an amount.
@@ -1905,13 +1912,18 @@ No released image answers rule 2, so nothing below runs yet. `deep-research-wall
   `auth.deepResearchWalletPolicyEnabled` must also be on.
 - **End.** A CONSUME needs `cause` and `lines` (`{key, usedCostMicroUsd, ran, countedUnits, doneUnits}`): facts, never an amount.
 
-| End                                               | Charged                                                                | Returned        |
-| ------------------------------------------------- | ---------------------------------------------------------------------- | --------------- |
-| The owner cancels                                 | exactly the work used, however little; never compensated or given back | what was unused |
-| Report delivered, answered above the success line | the work used; an option past its full-price line: its whole price     | the rest        |
-| Report delivered, answered at or under that line  | nothing (our fault)                                                    | everything      |
-| No report, a failure, a stop by the platform      | nothing (RELEASE)                                                      | everything      |
+| End                                               | Charged                                                                        | Returned   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ | ---------- |
+| The owner cancels                                 | the work used; the job itself or an option past the full-price line: its price | the rest   |
+| Report delivered, answered above the success line | the work used; the job itself or an option past that line: its price           | the rest   |
+| Report delivered, answered at or under that line  | nothing (our fault)                                                            | everything |
+| No report, a failure, a stop by the platform      | nothing (RELEASE)                                                              | everything |
 
+- **A cancel** is never compensated. Its price is the price of a delivered report, except when the answers failed on us: at or under the
+  success line (job searches and option units together) every part pays only its use, and so does a part with no unit of its own answered.
+- **"Used" is settled work only.** A call that failed, timed out or has no known end is not in the facts, so a failure of ours cannot
+  carry a job over the line ([research guide](service-guide-research.md#update-2026-12-30---ending-and-showing-a-job-with-an-accepted-limit)).
+- `chargedInFull` of the money view is true for the base line as well: while the job runs it means "past the line now".
 - In a delivered report an option that never ran, was not reported, or whose every unit failed costs nothing.
 - The three shares are admin settings: `auth.deepResearchSuccessCoverageBps`, `auth.deepResearchOptionFullPriceBps`,
   `auth.deepResearchOptionRefundThresholdBps` (only decides the words "good result").

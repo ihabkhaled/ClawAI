@@ -1,4 +1,4 @@
-/** What a price line pays for. Only an option can reach the full-price line; the base always returns its unused part. */
+/** What a price line pays for: the job itself, or one option the user added. */
 export enum DeepResearchPriceLineKind {
   BASE = 'BASE',
   OPTION = 'OPTION',
@@ -8,7 +8,7 @@ export enum DeepResearchPriceLineKind {
 export enum DeepResearchJobEnd {
   /** A report was delivered, also after "finish now" or at the budget. */
   DELIVERED = 'DELIVERED',
-  /** The owner stopped it: exactly the used work is charged and the full-price line never applies. */
+  /** The owner stopped it: priced like a delivered report. A cancel is never compensated. */
   CANCELLED_BY_OWNER = 'CANCELLED_BY_OWNER',
   /** No report, or the platform stopped it: everything returns. */
   OUR_FAULT = 'OUR_FAULT',

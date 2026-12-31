@@ -54,7 +54,7 @@ export enum DeepResearchPriceLineKey {
 export enum DeepResearchSettleCause {
   /** A report was delivered, also after "finish now" or at the limit. */
   DELIVERED = 'DELIVERED',
-  /** The owner stopped the job: the work used until then is charged. */
+  /** The owner stopped the job: the work used until then is charged, and each part past the full-price share in full. */
   CANCELLED_BY_OWNER = 'CANCELLED_BY_OWNER',
 }
 

@@ -28,7 +28,7 @@ export type DeepChargeHoldInput = {
 /** The holds of one call that may send several requests, and how they ended. */
 export type DeepJobRequestCharges = {
   gate: PaidRequestGate;
-  /** The vendor answered every request sent. */
+  /** The page was answered: every request sent is booked, except those the engine named as unpaid. */
   answered: () => Promise<void>;
   /** The call failed; `rejectedLast` when the last request was turned away unbilled ("too many requests"). */
   failed: (rejectedLast: boolean) => Promise<void>;

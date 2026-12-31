@@ -172,6 +172,13 @@ The copy overlap setting now describes marking near copies as one origin (13 loc
 The public Deep research rules now say that a cancellation is not compensated: what is charged for work done is not
 returned. 13 languages, `deep-research-rule-translations.ts`.
 
+## Full price of the job itself (2026-12-31)
+
+`deepResearchCancelKey` picks the cancel sentence from the full-price share: below 100% it says that the full price of the job itself
+or of an option is charged past the share, also on a cancel. The rules box adds what the job's own price is. The money block says the same on each line
+(`deepResearchJobs.money.jobChargedInFull` for the job itself, `chargedInFull` for an option). All of it stays silent until the server publishes the shares.
+([record](../changes/2026-12-31-deep-research-full-price-of-the-job.md))
+
 ## Extras picker in the start page's consent box (2026-12-30)
 
 1. When the box that buys a job with a budget opens, the page reads `GET /research/deep/quote`. A null quote, no

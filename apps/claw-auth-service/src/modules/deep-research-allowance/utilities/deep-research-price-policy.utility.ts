@@ -86,6 +86,11 @@ function overrunOf(line: DeepResearchPriceLine, terms: DeepResearchPriceTerms): 
   return over > 0n ? over : 0n;
 }
 
+/** Past the line a part pays its full price, in a delivered report and on a cancel, unless its answers failed on us. */
+function isPastFullPriceLine(line: DeepResearchPriceLine, terms: DeepResearchPriceTerms): boolean {
+  return !line.failedOnUs && usedAgainstShare(line, terms.optionFullPriceBps, terms) > 0n;
+}
+
 function outcomeOf(
   line: DeepResearchPriceLine,
   end: DeepResearchJobEnd,
@@ -93,12 +98,8 @@ function outcomeOf(
 ): DeepResearchLineOutcome {
   if (end === DeepResearchJobEnd.OUR_FAULT) return DeepResearchLineOutcome.RETURNED;
   if (!line.ran) return DeepResearchLineOutcome.NOT_RUN;
-  const pastFullPriceLine =
-    end === DeepResearchJobEnd.DELIVERED &&
-    line.kind === DeepResearchPriceLineKind.OPTION &&
-    usedAgainstShare(line, terms.optionFullPriceBps, terms) > 0n;
   // A line that passed its own cap used all of its price, whoever ended the job.
-  return pastFullPriceLine || overrunOf(line, terms) > 0n
+  return isPastFullPriceLine(line, terms) || overrunOf(line, terms) > 0n
     ? DeepResearchLineOutcome.FULL_PRICE
     : DeepResearchLineOutcome.PART_USED;
 }
@@ -139,7 +140,7 @@ function optionCharge(
  *
  * Lines at full price pay their price; the cost of the other lines is added up and turned into a price ONCE.
  * The total never passes the budget, because no line can pay more than its own price. The leftover of the
- * rounding sits on the base line, which can therefore show a few micro-dollars more than its own work.
+ * rounding sits on the base line, which can therefore show a few micro-dollars more than its own work or price.
  */
 export function priceDeepResearchJob(
   input: DeepResearchJobPriceInput,

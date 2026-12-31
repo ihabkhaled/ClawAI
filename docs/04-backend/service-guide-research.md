@@ -2038,6 +2038,10 @@ For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of
   line, so nothing is told twice. The base line counts searches, not requests: one engine of several is an answer, and
   "found nothing" is an answer. A search stopped by the job's own limit is not counted; searches still planned when the
   providers died are counted as not done. The counts are in `planState.searchUnits`.
+- **What counts as used** (2026-12-31). Only settled calls: a call that failed or never answered is not the owner's. One engine page can
+  need several requests, and an adapter names each one that is not to be paid (`SearchAdapterContext.onNetworkCallUnpaid`): a later
+  page that failed, a refused first request, a free engine asked in the vendor's place. The ledger marks it `UNKNOWN`: it stays in
+  the platform's money and never reaches the owner's cost, which decides the full-price line.
 - **Job view.** `GET research/deep/jobs/:id` adds `money` (`DeepResearchMoneyView`, worked out by auth-service). It is absent for a job
   of today's rules or an administrator, and null when auth-service cannot answer: the page still opens. The view and the list
   add `pause` (`reason`, `deadlineAt`, ...) while a job is paused (see "pause at the accepted limit" below).

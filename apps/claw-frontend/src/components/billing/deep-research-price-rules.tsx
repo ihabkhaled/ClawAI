@@ -5,7 +5,10 @@ import type { ReactElement } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { DeepResearchPriceRulesProps } from '@/types/pricing-stage.types';
-import { deepResearchRuleLines, formatShare } from '@/utilities/deep-research-price-rule.utility';
+import {
+  deepResearchRuleLines,
+  deepResearchRuleShares,
+} from '@/utilities/deep-research-price-rule.utility';
 
 /**
  * What a Deep research job costs on cancel, per report and per option. One key set for every page; the
@@ -20,14 +23,7 @@ export function DeepResearchPriceRules({
   const title = t(
     rule === null ? 'billing.deepResearchRule.todayTitle' : 'billing.deepResearchRule.title',
   );
-  const shares =
-    rule === null
-      ? undefined
-      : {
-          fromPercent: formatShare(rule.goodResultBps, locale),
-          fullPercent: formatShare(rule.fullPriceBps, locale),
-          successPercent: formatShare(rule.deliveredBps, locale),
-        };
+  const shares = rule === null ? undefined : deepResearchRuleShares(rule, locale);
   const lines = rule === null ? ['billing.deepResearchRule.today'] : deepResearchRuleLines(rule);
   return (
     <aside
