@@ -177,7 +177,7 @@ describe('ResearchEnricherManager (chat-messages contract)', () => {
         url: SEARCH_URL,
         method: 'POST',
         headers: { Authorization: AUTH_HEADER },
-        body: { query: 'latest typescript release', maxResults: 10 },
+        body: { query: 'latest typescript release', maxResults: 10, forModel: true },
       }),
     );
 

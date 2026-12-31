@@ -94,6 +94,10 @@ export const RUNTIME_V2_MODEL_INSTRUCTION = [
   'Report only what a tool result actually contained. Quote command output verbatim from the result you received; never reconstruct, summarise from memory, or predict what a command would have printed.',
   'If a command failed, was truncated, or you did not run it, say exactly that. A command that exits non-zero has failed even when its output looks reasonable, and reporting it as succeeded is the worst error you can make.',
   'Once the results answer the question and every requested change is applied, respond normally with the final user-facing answer and no JSON.',
+  // Owner report, 2026-12-30: runs stopped after a plan or one small fix and the user had to type "don't stop".
+  'Do not stop while the request is unfinished, and never ask whether to continue: the user has already asked for all of it. A reply without a tool request ends the run, so never end one by naming your next step. Stop only when every part is done, or when you are blocked on something only the user can give, and then say exactly what.',
+  // Going on without asking is not permission for more than was asked.
+  'Destructive or out-of-scope actions still need the user to confirm them first: deleting or overwriting work you were not asked to change, dropping data, force-pushing, deploying, publishing, paying, or using credentials. Unless the request itself names that action, stop and ask.',
   // The workspace.files tool's JSON schema declares `transaction` as an opaque
   // empty object — the model gets no structural cue for it at all. The only
   // place the real shape is taught is a free-text tool description, and a
@@ -214,6 +218,29 @@ export const RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE =
 // assistant's answer and the run ended having done nothing. Either quote can be
 // the one that goes missing, so neither is required to match.
 export const RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN = /"kind"\s*:\s*"?tool\b/u;
+
+/**
+ * A reply that OPENS as a tool request. One that then fails to parse is a broken
+ * call to repair, however its braces count: on 2026-12-30 one wrong bracket in a
+ * patch call left the braces balanced, and the raw JSON was shown as the answer.
+ */
+export const RUNTIME_V2_OPENING_TOOL_REQUEST_PATTERN = /^\{\s*"kind"\s*:\s*"?tool\b/u;
+
+/**
+ * The discriminator where a request STARTS: directly after an opening brace,
+ * which is the only place it can be when the object is a genuine one.
+ *
+ * The loose pattern above is right for its own job — it is consulted after
+ * parsing failed, so the key may itself be damaged — but asking whether it
+ * occurs ANYWHERE made a finished answer that discusses the protocol look like
+ * a cut-off request, and those runs ended UNREPAIRABLE with the answer never
+ * delivered. This one is anchored on the brace so prose that merely mentions
+ * the discriminator, in backticks or bare, never matches.
+ */
+export const RUNTIME_V2_TRUNCATED_TOOL_REQUEST_AT_OPENING_PATTERN = /\{\s*"kind"\s*:\s*"?tool\b/u;
+
+/** A fenced block that is closed, so its body is a quotation rather than a request. */
+export const RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN = /```[\s\S]*?```/gu;
 
 /**
  * What the model is told when its tool object was cut off mid-JSON.
@@ -419,6 +446,199 @@ export const RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS: readonly RegExp[] = [
   /\b(?:i['’]ll|i will|let me|i['’]m going to|i am going to|i need to|i should)(?: (?:now|also|just|then|next|quickly|simply|instead|first))? (?!know\b|not\b|never\b|be\b|have\b|assume\b|note\b|mention\b|clarify\b|explain\b|warn\b|recommend\b|suggest\b|avoid\b|leave\b|defer\b|skip\b|stop\b|refuse\b|decline\b|point\b|emphasi|highlight\b|reiterate\b|say\b|admit\b|caution\b)[a-z][a-z-]{1,}\s+\S/iu,
 ];
 
+// The same announcement in Arabic, which every pattern above misses: `\b` and the verb lists are English. An
+// Arabic run ended on "I will go on" and was stored as completed (2026-12-30). Matched on text without
+// diacritics, and only on the reply's last sentences. `(?<![\p{L}])` stands in for `\b`, which is ASCII only.
+export const RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS: readonly RegExp[] = [
+  // Spoken and formal future: "h-akmel", "sa-aqra", "sawfa abda".
+  /(?<![\p{L}])(?:ه|ها|هأ|ح|سأ|سا|سوف [أا])(?:كمل|كمّل|تابع|بدأ|بدا|قرأ|قرا|فحص|راجع|شغل|شغّل|جرب|فتح|نفذ|عدل|صلح|ضيف|ختبر|تحقق|دور|بحث|كتب|عمل|قوم|نشئ|حدث|حدّث|عيد|ستمر|واصل|تتبع|حدد|غطي|ربط|رفع|بني)(?![\p{L}])/u,
+  // Present tense said about oneself: "ana mustamirr", "ana utabiu", "akmel al-an".
+  /(?<![\p{L}])(?:أنا|انا) (?:مستمر|[أا]تابع|[أا]واصل|[أا]كمل|[أا]عمل)(?![\p{L}])/u,
+  /(?<![\p{L}])(?:[أا]كمل|[أا]تابع|[أا]بدأ|[أا]واصل) (?:الآن|الان|دلوقتي|مباشرة|ب)/u,
+];
+
+// "If you like, I will add tests" waits for the user in Arabic too.
+export const RUNTIME_V2_ARABIC_OFFER_PATTERN =
+  /(?<![\p{L}])(?:لو|إذا|اذا|إن|ان) (?:تحب|حابب|عايز|عاوز|[أا]ردت|تريد|رغبت|حبيت)/u;
+
+// Asking permission to go on. Unlike any other offer, it leaves the request itself unfinished.
+export const RUNTIME_V2_CONTINUE_QUESTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:shall|should|may|can) i (?:now )?(?:continue|proceed|go on|go ahead|keep going|carry on)\b/iu,
+  /\b(?:do you want|would you like|want) me to (?:continue|proceed|go on|go ahead|keep going|carry on)\b/iu,
+  /\b(?:let me know|tell me|say) (?:if|whether|when) (?:you(?:['’]d)? (?:want|like) me to|i should) (?:continue|proceed|go on|go ahead|keep going|carry on)\b/iu,
+  /(?<![\p{L}])(?:هل|تحب|تريد|تريدني|عايزني|عاوزني|حابب)[^.!؟?]{0,30}?(?:[أا]كمل|[أا]تابع|[أا]ستمر|[أا]واصل|[أا]بدأ|المتابعة|الاستمرار)/u,
+  /(?<![\p{L}])(?:[أا]كمل|[أا]تابع|[أا]ستمر) ?[؟?]/u,
+];
+
+// The only questions answered for the user: a bare "shall I continue?" that ends the reply and names nothing
+// but the rest of the work. "Shall I continue with rewriting the login?" is the user's to answer. Whole phrases,
+// not patterns: nothing else can slip in between the words.
+const CONTINUE_VERBS = ['continue', 'proceed', 'go on', 'go ahead', 'keep going', 'carry on'];
+const CONTINUE_NOUNS = [
+  '',
+  'one',
+  'ones',
+  'step',
+  'steps',
+  'item',
+  'items',
+  'fix',
+  'fixes',
+  'task',
+  'tasks',
+];
+const CONTINUE_TAILS = [
+  '',
+  'now',
+  'with the rest',
+  'the rest',
+  ...['other', 'remaining', 'next'].flatMap((which) =>
+    CONTINUE_NOUNS.map((noun) => `with the ${which} ${noun}`.trim()),
+  ),
+];
+const ASKING_OPENINGS = [
+  ...['shall i', 'should i', 'may i', 'can i'].flatMap((ask) => [ask, `so ${ask}`, `${ask} now`]),
+  ...['do you want', 'would you like', 'want'].map((ask) => `${ask} me to`),
+];
+const TELLING_OPENINGS = ['let me know', 'tell me', 'say'].flatMap((ask) =>
+  ['if', 'whether', 'when'].flatMap((when) =>
+    [
+      'you want me to',
+      'you would like me to',
+      'you’d like me to',
+      "you'd like me to",
+      'i should',
+    ].map((who) => `${ask} ${when} ${who}`),
+  ),
+);
+const ARABIC_OPENINGS = [
+  '',
+  'هل',
+  ...['تحب', 'تريد', 'تريدني', 'عايزني', 'عاوزني', 'حابب'].flatMap((ask) =>
+    ['', 'هل '].flatMap((question) => ['', ' أن', ' ان'].map((that) => `${question}${ask}${that}`)),
+  ),
+];
+const ARABIC_VERBS = [
+  'أكمل',
+  'اكمل',
+  'أتابع',
+  'اتابع',
+  'أستمر',
+  'استمر',
+  'أواصل',
+  'اواصل',
+  'أبدأ',
+  'ابدأ',
+  'المتابعة',
+  'الاستمرار',
+];
+const ARABIC_TAILS = [
+  '',
+  'الآن',
+  'دلوقتي',
+  ...['باقي', 'بقية', 'في باقي'].flatMap((rest) =>
+    ['', 'النقاط', 'الخطوات', 'البنود', 'المهام', 'التعديلات', 'الإصلاحات'].map((noun) =>
+      `${rest} ${noun}`.trim(),
+    ),
+  ),
+];
+
+function phrasesOf(
+  openings: readonly string[],
+  verbs: readonly string[],
+  tails: readonly string[],
+): string[] {
+  return openings.flatMap((opening) =>
+    verbs.flatMap((verb) =>
+      tails.map((tail) => [opening, verb, tail].filter((part) => part !== '').join(' ')),
+    ),
+  );
+}
+
+/** Answered for the user only when the sentence is a question. */
+export const RUNTIME_V2_BARE_CONTINUE_QUESTIONS: ReadonlySet<string> = new Set([
+  ...phrasesOf(ASKING_OPENINGS, CONTINUE_VERBS, CONTINUE_TAILS),
+  ...phrasesOf(ARABIC_OPENINGS, ARABIC_VERBS, ARABIC_TAILS),
+]);
+
+/** "Let me know if I should continue." asks without a question mark. */
+export const RUNTIME_V2_BARE_CONTINUE_REQUESTS: ReadonlySet<string> = new Set(
+  phrasesOf(TELLING_OPENINGS, CONTINUE_VERBS, CONTINUE_TAILS),
+);
+
+// A reply that names one of these anywhere goes back to the user, never answered for them. Arabic is matched on
+// the root, because the verb carries its prefixes ("هحذف", "ننشر"). A wrong hit only leaves the question standing.
+export const RUNTIME_V2_RISKY_ACTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:delet(?:e|es|ed|ing|ion)|remov(?:e|es|ed|ing|al))\b/iu,
+  /\b(?:rm|drop(?:s|ped|ping)?)\b/iu,
+  /\b(?:truncat(?:e|es|ed|ing|ion))\b/iu,
+  /\b(?:purg(?:e|es|ed|ing)|eras(?:e|es|ed|ing|ure))\b/iu,
+  /\b(?:destroy(?:s|ed|ing)?|destructive)\b/iu,
+  /\b(?:reset(?:s|ting)?)\b/iu,
+  /\b(?:clean(?:s|ed|ing|up|-up)?|revert(?:s|ed|ing)?)\b/iu,
+  /\b(?:uninstall(?:s|ed|ing)?|push(?:es|ed|ing)?)\b/iu,
+  /\b(?:merg(?:e|es|ed|ing))\b/iu,
+  /\b(?:releas(?:e|es|ed|ing)|send(?:s|ing)?)\b/iu,
+  /\b(?:sent|transfer(?:s|red|ring)?)\b/iu,
+  /\b(?:tokens?|api[-_ ]?keys?)\b/iu,
+  /\b(?:overwrit(?:e|es|ing|ten)|overwrote)\b/iu,
+  /\b(?:wip(?:e|es|ed|ing)|force[- ]?push(?:es|ed|ing)?)\b/iu,
+  /\b(?:deploy(?:s|ed|ing|ment)?)\b/iu,
+  /\b(?:publish(?:es|ed|ing)?|pay(?:s|ing|ment)?)\b/iu,
+  /\b(?:paid|purchas(?:e|es|ed|ing))\b/iu,
+  /\b(?:credentials?|passwords?)\b/iu,
+  /\b(?:secrets?)\b/iu,
+  /حذف|مسح|محو|[أا]محو|[إا]زال|[أا]زيل|زيل|تفريغ|فرغ|تطهير/u,
+  /تدمير|دمر|[إا]تلاف|[إا]عادة (?:تعيين|ضبط)|تنظيف|نظف|تراجع|[إا]لغاء (?:التثبيت|تثبيت)|رفع|دمج/u,
+  /[إا]صدار|(?<!(?:أصلحت|اصلحت|عدلت) زر ال)[إا]رسال|رسل|تحويل|توكن|رمز (?:الوصول|المرور)|مفتاح|[أا]سقاط|[أا]سقط|استبدال/u,
+  /فوق الملف|نشر|دفع|بيانات (?:الدخول|الاعتماد)|كلمة (?:السر|المرور)/u,
+];
+
+/** A request to confirm that is not phrased as a question. */
+export const RUNTIME_V2_CONFIRM_REQUEST_PATTERN =
+  /\bplease confirm\b|\bconfirm (?:that|before|if|whether)\b|(?:يرجى|من فضلك) (?:ال)?تأكيد/iu;
+
+/**
+ * invariant(security): the only calls the reply to "shall I continue?" may make without the user. Anything not listed
+ * may change or destroy, so the question stays for the user to answer.
+ */
+export const RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS: ReadonlyMap<
+  string,
+  ReadonlySet<string>
+> = new Map([
+  ['workspace.files', new Set(['stat', 'list', 'glob', 'search', 'read', 'binary-metadata'])],
+  [
+    'workspace.git',
+    new Set([
+      'status',
+      'diff',
+      'log',
+      'blame',
+      'branches',
+      'tags',
+      'remotes',
+      'worktrees',
+      'conflicts',
+      'submodules',
+      'topology',
+      'pr-readiness',
+    ]),
+  ],
+  ['workspace.editor', new Set(['open-editors', 'selection', 'problems', 'terminal', 'debugger'])],
+]);
+
+// Shared by both corrections: being pushed to act is never the user's confirmation.
+const DESTRUCTIVE_CONFIRMATION_SENTENCE =
+  'This confirms nothing destructive or out of scope: deleting or overwriting work, dropping data, force-pushing, deploying, publishing, paying or using credentials still needs the user to confirm it, unless the request itself names that action. If the next step is one of those, ask instead.';
+
+// Sent once when the model asked permission to continue.
+export const RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION = [
+  'Your previous response asked whether to continue. The user has not asked you to stop: continue now.',
+  'Request ONE tool for the next unfinished step, as a Runtime Protocol 2.0 tool JSON object and no prose.',
+  DESTRUCTIVE_CONFIRMATION_SENTENCE,
+  'Answer in prose only when every part of the request is done, or when you are blocked on something only the user can give, and then say exactly what.',
+].join(' ');
+
 // An offer is not an announcement: "If you use Express, I'll switch it" waits for the user, and no tool
 // call is owed. A bare "if you" counts only as the opening: "Let me check if you have tests" is still an
 // announcement. Live, 2026-12-24: a run wrote the file it was asked for, closed its report with such an
@@ -469,6 +689,7 @@ export const RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION = [
   'Return exactly one Runtime Protocol 2.0 tool JSON object for the next step you described, and no prose.',
   'If you said you need something before you can act — a file’s contents, its hash, a directory listing — then fetching that IS the tool call to make now. Request it; do not describe needing it.',
   'Optional arguments may be left out. A value you do not have, such as contentHash, is never a reason to withhold the request.',
+  DESTRUCTIVE_CONFIRMATION_SENTENCE,
   'Answer in prose only when the work is actually finished and you are reporting the result.',
 ].join(' ');
 

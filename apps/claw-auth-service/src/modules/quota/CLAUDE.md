@@ -1,5 +1,7 @@
 # Quota: file allowances
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 - `FILE_TRANSFORM` (convert, edit, zip; no tokens) and `FILE_GENERATION` (AI-written) are daily counts, one
   `PlanFeatureRule` row per plan. Admin plan create and update take `maxFileTransformsPerDay` and
   `maxFileGenerationsPerDay` (null = unlimited, 0 = off, omitted = unchanged). On an update, `'DEFAULT'` deletes the

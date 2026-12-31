@@ -1,0 +1,480 @@
+# Shipped record: what was built, and is it documented
+
+Generated from git by `npm run record -- --write` (release.yml runs it). Never edit it by hand.
+One row per commit. `app` is this repository, `agent` the coding agent. "yes" means the commit changed a written
+document (QA evidence and generated files do not count). Rule: [rules/63](../../rules/63-docs-move-with-code.md).
+Newer than this file: `npm run record`.
+
+442 changes since 2026-12-20: 358 documented, 84 with no document.
+
+## 2026-12-31
+
+- yes `app` `054771b5db` chore(agents): board in every chat, parallel slices and test rounds, shipped record | docs: .github/copilot-instructions.md, AGENTS.md, CLAUDE.md, QA-WORKFLOW.md, +23 more
+- yes `app` `04171d41f3` test(chat): name the fake auth host so the share owner spec passes in CI | docs: context/load-bearing-facts.md
+- NO `app` `d0aee1df19` docs(qa): give two records their real reasons | docs: none
+- yes `app` `6b68d280ff` fix: bugs found by testing the newest changes, rich answers, effort and model access | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/chat-surface-parity-map.md, context/package-boundaries.md, +17 more
+- NO `app` `06af9583f4` docs(qa): give the upload timeout record its i18n reason | docs: none
+- yes `app` `ce43f3f758` fix(research): cap paid search vendors, keep the planning lease and check suspended share owners | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/package-boundaries.md, context/testing-map.md, +16 more
+- yes `app` `77598a582e` fix(billing): keep parallel credit holds working, mark stopped answers and draw maths | docs: apps/claw-frontend/CLAUDE.md, context/stack-and-toolchain.md, context/testing-map.md, context/workspace-map.md, +11 more
+- yes `app` `2964d45897` feat(chat): picture cards (switched off), research privacy warning and lab fixes | docs: apps/claw-frontend/CLAUDE.md, context/chat-surface-parity-map.md, context/package-boundaries.md, context/testing-map.md, +19 more
+- yes `app` `a2a061c5e2` fix(billing): bill two missed thinking reports, verify primary sources and fix refund wording | docs: apps/claw-chat-service/CLAUDE.md, context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, +10 more
+- yes `app` `9559862751` feat(research): shared report translation, hand-picked bought credit and rich answers | docs: apps/claw-frontend/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/package-boundaries.md, context/testing-map.md, +17 more
+- yes `app` `bfedf89c7a` feat(research): language and date choices on every send, and fix the wave 3 review findings | docs: context/chat-surface-parity-map.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +7 more
+- NO `app` `2246427bc1` docs(qa): record the watchdog zone fix | docs: none
+- yes `app` `9d012519af` fix(watchdog): know the nginx zone of the public research share link | docs: docs/04-backend/service-guide-security-watchdog.md, docs/08-runtime-devops/nginx-reference.md, docs/changes/2026-12-31-deep-research-private-share-link.md
+- yes `app` `08c7ef83db` feat(research): start card follows the quote, and add language, date and source choices | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +7 more
+- yes `app` `430abbe0d5` feat(research): tell the owner a job waits and show amounts before cancel or finish | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +5 more
+- yes `app` `83abb60243` feat(billing): price-switch marketing text, ban cuts share links, language rules | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/event-bus-reference.md, +11 more
+- yes `app` `1d6c338a78` docs: add three missing change records and fix the watchdog sync lines | docs: docs/changes/2026-12-30-compare-live-lanes.md, docs/changes/2026-12-30-security-dependency-bumps.md, docs/changes/2026-12-30-watchdog-admin-never-blocked.md, docs/changes/README.md
+- yes `app` `0af58fd2b1` feat(research): let an owner pause and resume their job, not switched on | docs: apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, context/package-boundaries.md, context/testing-map.md, +10 more
+- yes `app` `c44ca826e0` fix(frontend): bring the usage-limit card into view on compare and labs | docs: docs/05-frontend/chat-surface-layout.md, docs/changes/2026-12-31-limit-card-in-view.md, docs/changes/README.md
+- yes `app` `7acacca5fa` fix(chat): really send the lowest effort when nobody picked one | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-connector-service/CLAUDE.md, context/chat-surface-parity-map.md, docs/02-business-product/requirements-register.md, +8 more
+- yes `app` `305bbeadab` feat(research): private live share link for a report, switched off | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-research.md, +8 more
+- yes `app` `efd22aa312` feat(billing): past half used the full price is charged, not switched on | docs: context/load-bearing-facts.md, context/package-boundaries.md, docs/02-business-product/requirements-register.md, docs/03-architecture/billing-threat-model.md, +9 more
+- yes `app` `caf7c0e712` feat(billing): the user pays for thinking, once, on every provider | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-live-service/CLAUDE.md, context/database-ownership-map.md, +19 more
+- yes `app` `7861c044e0` feat(research): alerts for stuck and overspent jobs, restore proof | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-research.md, docs/04-backend/service-guide-security-watchdog.md, +10 more
+- yes `app` `ba46af9153` feat(research): answer a paused job in the web, video option and second review | docs: context/deep-research-price-rule-map.md, context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, +9 more
+- NO `app` `00a9896348` test(research): rename a test value CodeQL read as a password | docs: none (test-only rename, no behaviour change)
+- yes `app` `bae5bf5bf8` feat(research): privacy step on every surface and consent withdrawal, not switched on | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/chat-surface-parity-map.md, context/testing-map.md, +6 more
+- yes `app` `1456fdb389` feat(research): edit, translate and export a report, stop losing long ones | docs: apps/claw-research-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +5 more
+- yes `app` `d7c2f5341a` feat(research): keep and delete old reports by frozen retention days | docs: apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, context/package-boundaries.md, context/testing-map.md, +8 more
+- yes `app` `2db9af8b51` feat(research): reuse public research between jobs, not switched on | docs: apps/claw-research-service/CLAUDE.md, context/deep-research-coverage.md, context/testing-map.md, context/workspace-map.md, +7 more
+- yes `app` `b7864dcbb7` feat(research): ask before sensitive text leaves, not switched on | docs: apps/claw-research-service/CLAUDE.md, context/testing-map.md, context/upload-entry-points.md, context/workspace-map.md, +5 more
+- yes `app` `096e63a1e1` feat(billing): state the deep research cancel and refund rules on every surface | docs: context/testing-map.md, context/workspace-map.md, docs/02-business-product/requirements-register.md, docs/04-backend/service-guide-auth.md, +5 more
+- yes `app` `7a935815c7` fix(chat): an agent run keeps its effort and its web sources | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/15-ai-context/ai-context-pack.md, +2 more
+- yes `app` `6cb9679429` fix(research): close the money gaps of the pause, the top-up and the paid report, not switched on | docs: context/deep-research-price-rule-map.md, context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, +10 more
+- yes `app` `fb87183235` feat(research): pause, top up and pay the report from the job, not switched on | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, +13 more
+- yes `agent` `cd32fde945` fix: ask about more destructive forms in Bypass, keep effort everywhere and translate effort names | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-31-qa-effort-bypass-enter-blank.md
+- yes `agent` `da0674a2c5` fix(safety): ask before destructive and administrator actions in Bypass | docs: CHANGELOG.md, README.md, context/module-map.md, docs/SECURITY.md, +6 more
+- yes `agent` `d129896dd2` fix(webview): keep right-to-left chart values and questions in order | docs: CHANGELOG.md, README.md, docs/changes/2026-12-31-right-to-left-chart-values-and-questions.md, docs/guide/chat-and-agent.md, +2 more
+- yes `agent` `e4bd4ca365` fix: remove what the server kept when an upload is stopped, and keep the live preview out of script output | docs: CHANGELOG.md, README.md, docs/HEADLESS.md, docs/UAT.md, +8 more
+- yes `agent` `f36a7d0ec4` feat: ask the server to read pasted links and large attachments in agent runs | docs: CHANGELOG.md, README.md, docs/HEADLESS.md, docs/adr/0032-outside-reading-is-asked-for-only-after-the-conversation-is-marked.md, +9 more
+- yes `agent` `2a9de7b5fc` fix(deps): move js-yaml to 4.3.3 for GHSA-2xrw-5p2q-h55j | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md, memory/README.md
+- yes `agent` `0cdbceb6d9` feat: quotes, tasks and real link hosts in answers, and sources and file cards in the sidebar | docs: CHANGELOG.md, README.md, docs/ARCHITECTURE.md, docs/LIVE_TOOL_SCENARIOS.md, +13 more
+
+## 2026-12-30
+
+- NO `app` `bda9852202` test(tooling): drop the hook environment in the container cleanup test | docs: none (test-only import, no behaviour change)
+- NO `app` `1d59dbd976` docs(qa): record the watchdog admin commit | docs: none
+- NO `app` `aad9228089` fix(deps): move js-yaml to 4.3.3 for GHSA-2xrw-5p2q-h55j | docs: none (patch bump of an already listed override, no doc names the version)
+- yes `app` `0f94760e8c` chore(tooling): keep the developer disk clean | docs: context/stack-and-toolchain.md, docs/11-runbooks/README.md, docs/changes/2026-12-30-developer-disk-cleanup.md, memory/known-pitfalls.md, +5 more
+- yes `app` `9c9a7af407` docs: refresh package versions and record the watchdog pass proof | docs: docs/07-integrations/npm-packages-backend.md, docs/07-integrations/npm-packages-frontend.md, docs/08-runtime-devops/build-system.md, memory/testing-strategy.md
+- yes `app` `4ed16e6c9e` feat(chat): charts, questions, reply choice and thinking time in answers, switches off | docs: context/chat-surface-parity-map.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/controller-reference.md, +12 more
+- yes `app` `b95436e32d` feat(research): quote deep research options and cap each one, none on sale | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, context/package-boundaries.md, +9 more
+- yes `app` `acb11e92da` fix(billing): an opened model needs a wallet hold, a metered provider and a hand pick | docs: context/package-boundaries.md, docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-live.md, +3 more
+- yes `app` `c261ce2bb2` fix(security): never block an administrator; unblock frees address and accounts | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-security-watchdog/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +11 more
+- yes `app` `7c0148d5f3` fix(research): injected web text is not passed to a model, on any read path | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/deep-research-coverage.md, context/package-boundaries.md, +6 more
+- yes `app` `70fabed5c9` fix(chat): helpers keep default effort; compare cards show cost and whole names | docs: docs/04-backend/service-guide-chat.md, docs/05-frontend/chat-surface-layout.md
+- NO `app` `674e7e9198` chore(coding-agent): move the pointer to 1.186.0 | docs: none (a submodule pointer only)
+- yes `app` `6f0ed1f0ad` feat(billing): bought credit opens the models it can pay for, switch off | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +13 more
+- NO `app` `c5fb4e2fe8` test(deploy): drop the hook environment in the price floor test | docs: none (a test-only import required by the tooling guard)
+- yes `app` `8568d8ddc5` feat(deploy): refuse an image below the deep research price floor | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/load-bearing-facts.md, +12 more
+- yes `app` `515c286cf7` fix(research): one injection verdict on the text as it is sent | docs: docs/04-backend/service-guide-research.md, docs/changes/2026-12-30-deep-research-evidence-hygiene.md
+- yes `app` `c20e2bce12` fix(research): clean web text before the origin and injection checks | docs: docs/04-backend/service-guide-research.md, docs/changes/2026-12-30-deep-research-evidence-hygiene.md
+- yes `app` `915235602f` feat(research): price a job up to an accepted limit, not switched on | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, context/load-bearing-facts.md, +12 more
+- yes `app` `63ad14d31c` fix(research): origin mark is typed metadata, flagged pages rank last | docs: context/package-boundaries.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-research.md, docs/changes/2026-12-30-deep-research-evidence-hygiene.md
+- NO `app` `e5ab36780d` docs(qa): record the queue cap and near-copy security fix | docs: none
+- yes `app` `93b9b989c0` fix(research): trial plans share the Free queue cap, copies cannot evict | docs: context/package-boundaries.md, docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-research.md, docs/05-frontend/deep-research.md, +2 more
+- yes `app` `66d1a8af1b` feat(research): count one engine once, show job money, cap Free queue | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-research.md, +6 more
+- yes `app` `0a15874aa7` feat(research): run deep research jobs first come, first served | docs: apps/claw-research-service/CLAUDE.md, docs/04-backend/service-guide-research.md, docs/05-frontend/deep-research.md, docs/13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md, +3 more
+- yes `app` `682907972e` fix(research): always deliver a report, keep it across releases | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +5 more
+- yes `app` `e33ac0a7d4` fix(billing): keep forced-off models hidden, under every name | docs: docs/04-backend/service-guide-auth.md, docs/13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md
+- yes `app` `84b2de8a2b` feat(billing): a plan shows the models its model credit can afford | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +10 more
+- yes `app` `74bc620e4c` fix(research): send customers no fee field and no cost cap | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, apps/claw-payment-service/CLAUDE.md, +14 more
+- yes `app` `0144b96a6f` feat(research): hold money before every paid deep research call | docs: apps/claw-research-service/CLAUDE.md, context/load-bearing-facts.md, context/testing-map.md, context/workspace-map.md, +6 more
+- yes `app` `ff5739f359` fix(billing): refund multi-charge research jobs once, survive bursts | docs: apps/claw-auth-service/CLAUDE.md, context/load-bearing-facts.md, context/testing-map.md, context/workspace-map.md, +8 more
+- yes `app` `31dcdb53fc` fix(research): wipe removed runs, fence writes, list the deploy key | docs: docs/04-backend/service-guide-research.md, docs/04-backend/service-guide-security-watchdog.md, docs/11-runbooks/runbook-watchdog-own-work-pass.md
+- yes `app` `76f74d7dc5` fix(research): charge a deleted report's job once, trust own keys | docs: .github/copilot-instructions.md, AGENTS.md, CLAUDE.md, apps/claw-research-service/CLAUDE.md, +36 more
+- yes `app` `b40f1af5df` feat(chat): one answer body with source links on every surface | docs: apps/claw-frontend/CLAUDE.md, context/chat-surface-parity-map.md, context/testing-map.md, context/workspace-map.md, +14 more
+- yes `app` `19d47aec6a` feat(billing): testing-phase price notice, access follows price | docs: apps/claw-routing-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/02-business-product/requirements-register.md, +18 more
+- yes `app` `3400404b4e` fix(agent): meter and stop outside file parts, keep cut replies | docs: docs/04-backend/service-guide-chat.md, docs/13-adr/adr-337-a-coding-answer-is-previewed-while-it-is-written.md, docs/13-adr/adr-345-an-agent-run-reads-links-and-large-files-only-when-the-client-asks-before-changes.md
+- yes `app` `b134788bd6` feat(agent): live answer preview, pasted links and large files | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/03-architecture/runtime-progress.md, +7 more
+- yes `app` `edf3950cba` feat(chat): the picked effort level reaches the model | docs: context/chat-surface-parity-map.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +8 more
+- yes `app` `2f6bcba3b3` feat(research): fence deep research jobs of a newer price rule from old code | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/event-flow-map.md, +12 more
+- yes `app` `a2f48a5a45` feat(research): store the coming price rule's terms, pauses and job money | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/database-ownership-map.md, context/load-bearing-facts.md, +10 more
+- yes `app` `919ed94962` fix(chat): repair a broken tool call instead of showing it as the answer | docs: docs/04-backend/service-guide-chat.md
+- yes `app` `add804c272` feat(settings): price rule contracts and keys, confidential settings | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +11 more
+- yes `app` `aa0399c949` feat(research): read paused deep research statuses, book real search calls | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-research.md, docs/05-frontend/deep-research.md, +4 more
+- yes `app` `ca25f4c712` fix(research): align the schema, stop showing the fee percent, pin rules | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +11 more
+- NO `app` `8125cf78d1` docs(qa): record the send-button confirmation fix | docs: none
+- NO `app` `d8a8b1102e` fix(chat): ask the user before pressing a send button in Arabic | docs: none (the documented behaviour of the go-on gate is unchanged)
+- NO `app` `62159c6bee` fix(chat): keep "send button" in Arabic out of the risky words | docs: none (the documented behaviour of the go-on gate is unchanged)
+- yes `app` `d9586eed36` fix(chat): make the agent's auto go-on fail closed for changes | docs: apps/claw-chat-service/CLAUDE.md, docs/04-backend/service-guide-chat.md
+- yes `app` `f446ea399f` fix(research): keep refused page text out, book Apify cost, ask before harm | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-research.md, +1 more
+- yes `app` `f0f5105772` feat(research): read more source text, finish agent runs, price-based plan class | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/load-bearing-facts.md, context/testing-map.md, +13 more
+- yes `app` `2a7c1c1e80` fix(chat): keep each model's words apart in a live Compare run | docs: context/README.md, context/agent-self-regulation-scenarios.md, context/akinator-station-map.md, context/backend-architecture.md, +124 more
+- yes `app` `4270b16caf` feat(watchdog): sign unattended work on the server and let an admin block by hand | docs: apps/claw-security-watchdog/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +10 more
+- yes `app` `33d497cea7` fix(research): book a priced search once and ask a one-call engine once | docs: docs/04-backend/service-guide-research.md
+- yes `app` `f54a65fbff` fix: move retiring ollama cloud picks to their successors before january 7 | docs: apps/claw-chat-service/CLAUDE.md, context/load-bearing-facts.md, context/testing-map.md, context/workspace-map.md, +8 more
+- yes `app` `e737bf1a24` fix: repair the five filmed bugs and complete the GPT-6 Astra prices | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-live.md, +6 more
+- yes `app` `eedd4178e7` docs(knowledge): record 27-30 December work and make Akinator unmissable | docs: .github/copilot-instructions.md, agents/README.md, agents/accessibility-reviewer.md, agents/ai-context-reviewer.md, +90 more
+- yes `app` `9775fa7834` fix(chat): end Compare's stuck processing note and widen its prompt | docs: apps/claw-frontend/CLAUDE.md, docs/05-frontend/chat-surface-layout.md
+- NO `app` `a1342e38f4` chore(deps): raise minimatch and tar past new advisories | docs: none (lockfile and override floor only)
+- yes `agent` `ced065abe8` fix: list the characters of a web link instead of ranges, closing two code-scan alerts | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md, memory/README.md, +1 more
+- yes `agent` `8e4ab21ea6` feat: rich answers, a Model effort choice, live preview, honest composer options and 50 MiB attachments | docs: CHANGELOG.md, CLAUDE.md, README.md, context/module-map.md, +31 more
+- yes `agent` `7b6f5c3578` feat: carry on with open tasks, forgive extra read fields, send on Enter, and ask before destructive actions in Bypass | docs: CHANGELOG.md, README.md, docs/ARCHITECTURE.md, docs/PERMISSION_MATRIX.md, +15 more
+- yes `agent` `edf9bbad8f` feat: move a retired model pick to its successor, and say so | docs: CHANGELOG.md, README.md, docs/changes/2026-12-30-retired-model-successor.md, docs/parity/SURFACE_INVENTORY.md, +4 more
+- yes `agent` `1b5a44ce2d` feat: pick the judge in Compare + Judge, and every chat opens with the progress board | docs: .github/copilot-instructions.md, AGENTS.md, CHANGELOG.md, CLAUDE.md, +12 more
+- yes `agent` `ba03cf4d56` fix: inline code holding backticks, no false Disconnected, and two leaks on an early shutdown | docs: CHANGELOG.md, README.md, docs/parity/SURFACE_INVENTORY.md, docs/releases/DETAILED_CHANGELOG.md, +1 more
+- yes `agent` `42a6a969e0` fix: update minimatch for a new security advisory | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md, memory/README.md
+- yes `agent` `46ec3cdd9b` feat: one server at sign-in, a searchable model list, restyled cards, and the missing knowledge | docs: .github/copilot-instructions.md, AGENTS.md, CHANGELOG.md, CLAUDE.md, +35 more
+- yes `agent` `84216a1f13` feat: new chat design, pages inside the panel, automatic web and creation tools, fixes | docs: CHANGELOG.md, README.md, docs/FAQ-AGENT-TOOLS.md, docs/PERMISSION_MATRIX.md, +14 more
+
+## 2026-12-29
+
+- NO `app` `b7f8ec5ffc` chore(coding-agent): pin the released 1.174.0 | docs: none (submodule pointer only)
+- yes `app` `61e6cf455a` fix(chat): hide a coding run's tool rows in the web transcript | docs: context/chat-surface-parity-map.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +2 more
+- yes `app` `811184dc97` fix(chat): give the request helper the typed words and bound its call | docs: docs/04-backend/service-guide-chat.md
+- yes `app` `5f9e57551a` feat(frontend): add new panel media and demo videos for the coding agent | docs: docs/features/coding-agent/marketing-screenshots.md
+- yes `app` `0afc70a0e9` fix(chat): show typed words and mark tool turns in a run's history | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `616f76fe86` feat(chat): work out the request before a coding run's first turn | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/05-frontend/admin-registry-settings.md, +1 more
+- yes `app` `85d51a7f18` feat(frontend): show the new chat panel on the coding agent page | docs: context/testing-map.md, context/workspace-map.md, docs/02-business-product/flagship-features.md, docs/15-ai-context/ai-context-pack.md, +1 more
+- yes `app` `7a20cdddcd` fix(routing): cap Thorough and drop non-chat models from speed picks | docs: docs/03-architecture/routing-engine.md, docs/04-backend/service-guide-routing.md, docs/05-frontend/admin-registry-settings.md
+- yes `app` `855f705bb2` fix(routing): pick Fast and Thorough models from the price catalog | docs: context/testing-map.md, context/workspace-map.md, docs/03-architecture/routing-engine.md, docs/04-backend/service-guide-routing.md, +1 more
+- yes `app` `1e9d93d727` fix(chat): keep more of older tool results in a coding run | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/05-frontend/admin-registry-settings.md, +2 more
+- yes `app` `9f0201bf82` fix(watchdog): take a fresh log snapshot when an alert reopens | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/13-adr/adr-333-an-alert-keeps-a-small-snapshot-of-the-log-lines-around-it.md, +1 more
+- yes `app` `91e3de0b45` fix(chat): continue an answer cut off by the output limit | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `9e32a2e718` test(watchdog): pin the log-window host so CI service URLs do not reject it | docs: none (test-only environment setup, no behaviour that any doc describes)
+- yes `agent` `d1724f40e3` fix: safer search, a Speed choice that works, and review fixes | docs: CHANGELOG.md, README.md, docs/HEADLESS.md, docs/guide/chat-and-agent.md, +3 more
+- yes `agent` `3857f1ae07` fix: ask less, and ask once, where approvals are given | docs: CHANGELOG.md, README.md, docs/parity/SURFACE_INVENTORY.md, docs/releases/DETAILED_CHANGELOG.md
+- yes `agent` `3790571e57` fix: show a reopened chat as it was typed and answered | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md
+- yes `agent` `24123e5c42` fix: keep an answer readable around backtick fences | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md
+- yes `agent` `be44ddb79f` fix: ask a written policy question in Bypass on the older run path | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md
+- yes `agent` `47ec3d9dd2` fix: keep the approval card under the add menu | docs: CHANGELOG.md, README.md, docs/releases/DETAILED_CHANGELOG.md
+- yes `agent` `fb352f2ba2` fix: keep asking for desktop actions in Bypass permissions | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-29-bypass-permissions.md, +7 more
+- yes `agent` `847a49e35c` feat: redesign the chat panel and add a Bypass permissions mode | docs: CHANGELOG.md, README.md, docs/ARCHITECTURE.md, docs/PERMISSION_MATRIX.md, +9 more
+- yes `agent` `310a73499b` feat: show one updating row per tool call | docs: CHANGELOG.md, README.md, docs/changes/2026-12-29-tool-rows.md, docs/releases/DETAILED_CHANGELOG.md, +4 more
+- yes `agent` `ba9c844a77` fix: let Stop end a stalled run | docs: CHANGELOG.md, README.md, docs/dogfood-2026-12-28-agent-visibility.md
+- yes `agent` `59ed75610c` fix: carry on by itself when the step allowance is spent | docs: CHANGELOG.md, README.md, docs/dogfood-2026-12-28-agent-visibility.md
+
+## 2026-12-28
+
+- yes `app` `3af8bbd457` fix(server-logs): give each service a fair share of the log window | docs: docs/04-backend/service-guide-server-logs.md
+- yes `app` `81d60ffce2` fix(chat): repair cut-off tool arguments instead of failing the run | docs: docs/04-backend/service-guide-chat.md
+- yes `app` `57578951e7` feat(watchdog): keep log evidence with alerts and use the cat mark | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/04-backend/watchdog-explorer-api.md, +6 more
+- yes `app` `e2571f8648` feat(server-logs): internal log window for attack evidence | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-server-logs.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `b3f2348746` feat: keep our signed work quiet and show the model's own words | docs: AGENTS.md, CLAUDE.md, context/subagent-model-ladder.md, context/testing-map.md, +15 more
+- yes `app` `e8761df84e` feat(watchdog): admin route that accepts a signed pass | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `cf9030b2de` feat(watchdog): accept a signed pass only once | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `f0b7a8970e` feat(watchdog): decide which alerts a signed pass may label | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `86c5bc3c6b` feat(watchdog): sign our own work with a short-lived pass | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `4fea58f6ce` chore(deps-dev): bump the dev-deps group across 1 directory with 4 updates (#432) | docs: none
+- yes `app` `849119d4e1` fix(watchdog): stop flagging our own database backup | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/04-backend/watchdog-detector-catalog.md, +1 more
+- NO `app` `f1d2fb6d04` chore(deps): bump @nestjs/jwt from 12.0.5 to 12.0.6 (#433) | docs: none
+- NO `app` `eeb7a28348` chore(deps): bump the production-deps group across 1 directory with 13 updates (#440) | docs: none
+- NO `app` `f36d559d20` chore(deps): bump @xmldom/xmldom from 0.8.15 to 0.9.12 (#430) | docs: none
+- NO `app` `ece8bd6fd9` chore(deps): bump @nestjs/schedule from 12.0.4 to 12.0.5 (#434) | docs: none
+- NO `app` `a5ca3bdc54` chore(deps): bump nodemailer from 10.6.10 to 11.1.0 (#435) | docs: none
+- NO `app` `31ce006296` chore(deps): bump @nestjs/mongoose from 12.0.2 to 12.0.3 (#437) | docs: none
+- yes `app` `58f94cdbbe` feat(watchdog): say whose problem an alert is | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/watchdog-explorer-ui.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `3c76ee8d5e` fix(watchdog): show the caught query and source timeline | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/watchdog-explorer-ui.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `cda85f6a5c` fix(entitlements): ride out an auth-service restart | docs: packages/shared-entitlements/README.md
+- yes `app` `696e712910` feat(watchdog): show everything seen from an alert source | docs: docs/04-backend/service-guide-security-watchdog.md, docs/05-frontend/watchdog-dashboard-guide.md
+- yes `app` `36c9f496ea` feat(watchdog): show the query behind a database alert | docs: docs/04-backend/service-guide-security-watchdog.md, docs/05-frontend/watchdog-dashboard-guide.md
+- yes `app` `a870e37d5c` feat(watchdog): block the accounts behind a blocked address | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-security-watchdog.md, docs/13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md, +1 more
+- yes `app` `d39669f0a3` fix(chat): live token counts for agent runs, and no FREE band on priced models | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/13-adr/adr-078-payg-connector-credit.md, +1 more
+- yes `app` `56b80c5f76` feat(auth): block every account seen on an attacking address | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, docs/05-frontend/sign-up-abuse-defences.md, +2 more
+- yes `app` `b0962bb4dc` fix(auth): add the attack-block code the previous commit left out | docs: docs/04-backend/service-guide-auth.md, docs/06-data/auth-database-schema.md, docs/13-adr/adr-233-abuse-auto-suspension-and-token-hardening.md
+- NO `app` `e26b71f0e1` feat(auth): a device blocked for an attack is refused until the block expires | docs: none
+- yes `app` `eb4ea38d1b` fix(watchdog): never hide a successful attack behind a missing outcome | docs: docs/05-frontend/utilities-reference.md
+- yes `app` `708ae720b7` feat(watchdog): say whether an attack succeeded, failed or cannot be proven | docs: docs/04-backend/watchdog-glossary.md, docs/05-frontend/utilities-reference.md, docs/11-runbooks/runbook-watchdog-served-attack.md, docs/13-adr/adr-278-watchdog-attack-outcome-and-grouping.md, +1 more
+- yes `agent` `9de23c86ca` fix: stop a blocking command after ten minutes | docs: CHANGELOG.md, README.md, docs/dogfood-2026-12-28-agent-visibility.md
+- yes `agent` `fba82e5266` feat: warn before a run spends its step allowance | docs: CHANGELOG.md, README.md, docs/dogfood-2026-12-28-agent-visibility.md
+- yes `agent` `9f504c2272` feat: show what a run is doing and make Stop stop it | docs: CHANGELOG.md, README.md, docs/changes/2026-12-28-run-visibility.md, docs/dogfood-2026-12-28-agent-visibility.md
+
+## 2026-12-26
+
+- yes `agent` `2b7c862880` feat(desktop): pin the published desktop image | docs: CHANGELOG.md, README.md, docs/PRODUCT.md, docs/adr/0010-desktop-computer-use.md, +3 more
+- yes `agent` `5c3fbf0f01` fix(ci): let the desktop image check read every folder | docs: CHANGELOG.md, README.md
+- yes `agent` `256f55dacf` feat(desktop): release screen control, on by default | docs: CHANGELOG.md, README.md, docs/PRODUCT.md, docs/ROADMAP.md, +12 more
+
+## 2026-12-25
+
+- NO `app` `da8e26e41b` chore(coding-agent): pin the released 1.163.0 | docs: none (submodule pointer only)
+- NO `app` `a53b9a92b9` chore(coding-agent): pin the released 1.161.0 | docs: none (submodule pointer only)
+- NO `app` `a596f35c5e` test(frontend): give the locale guard time to read every file | docs: none (test timeout only)
+- yes `app` `182fb6f99a` docs(backup): keep the backup OAuth client out of projects that revoke tokens | docs: docs/11-runbooks/runbook-backups.md
+- yes `app` `624b4a2a6c` fix(plugin): show file and event ids on approval cards | docs: docs/04-backend/service-guide-plugin.md
+- yes `app` `e6af0603c9` chore(deps): update xmldom to 0.9 and keep hostile XML refused | docs: apps/claw-convert-worker/CLAUDE.md, apps/claw-convert-worker/src/engines/compare/CLAUDE.md, apps/claw-file-generation-service/CLAUDE.md, context/stack-and-toolchain.md, +3 more
+- NO `app` `5b7acbbe59` chore(deps): bump mongodb from 7.10.1 to 8.0.0 (#429) | docs: none
+- yes `app` `9ec5944288` fix(billing): match the fresh-install seed and docs to the new plan prices | docs: docs/02-business-product/desktop-agent-v2-roadmap-and-positioning.md, docs/02-business-product/payg-credit-spec.md, docs/02-business-product/requirements-register.md, docs/business/README.md, +4 more
+- yes `app` `788afbf2fd` fix(billing): keep an ended trial on bought credit off local picture and speech servers | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-file.md, +2 more
+- NO `app` `b8508ec8a2` docs(qa): record the commit in the process health evidence | docs: none
+- yes `app` `78abf8ef92` feat(health): show highlight worker, video downloader and research browser | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-health.md, docs/04-backend/service-guide-live.md, +4 more
+- yes `app` `7a12420c0b` fix(research): cap SerpAPI searches per day so the free quota lasts the month | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-frontend.md, docs/04-backend/service-guide-research.md, +1 more
+- NO `app` `e85fbb2303` docs(qa): give the reason behind a skipped lane | docs: none
+- yes `app` `497b57b3d7` fix(frontend): put the version back at the bottom of the side menu | docs: apps/claw-frontend/CLAUDE.md, docs/05-frontend/chat-surface-layout.md, docs/PRODUCTION_DEPLOYMENT.md, rules/05-frontend-components-and-hooks.md
+- yes `app` `b9cc656957` fix(frontend): fill the current plan card for a plan without a subscription | docs: apps/claw-frontend/CLAUDE.md
+- NO `app` `2edd73d313` chore(knowledge): refresh the inventory snapshot | docs: none (generated files only, rebuilt by the repository tools)
+- yes `app` `48f3a73f23` fix(events): run every handler of a shared pattern, claim recipe steps once | docs: context/testing-map.md, context/workspace-map.md, docs/03-architecture/event-bus.md, docs/04-backend/event-bus-reference.md, +4 more
+- yes `app` `d762bddf79` fix(rabbitmq): keep a pending retry across a crash | docs: docs/03-architecture/event-bus.md, docs/03-architecture/event-driven-architecture.md, docs/04-backend/event-bus-reference.md, docs/04-backend/shared-packages.md, +1 more
+- NO `app` `c734a01726` chore(coding-agent): pin the released 1.159.0 | docs: none (submodule pointer only, the extension repo carries its own docs)
+- yes `app` `44b2e7cfe5` fix(plugin): show Jira identifiers on the approval card | docs: docs/04-backend/service-guide-plugin.md
+- NO `app` `78792a6503` chore(coding-agent): pin the released 1.158.0 | docs: none (submodule pointer only, the extension repo carries its own docs)
+- yes `app` `f73f7b6c53` fix(plugin): give the model the text of an MCP embedded resource | docs: docs/04-backend/service-guide-plugin.md
+- NO `app` `8a6f502417` docs(qa): record live proofs of the app card and the money limit | docs: none
+- yes `app` `4d30647c30` docs: record the Google apps publication in the requirements register | docs: docs/02-business-product/requirements-register.md
+- yes `app` `0aace8fb82` docs(plugin): record the nine Google apps as published | docs: docs/11-runbooks/runbook-platform-connections-go-live.md
+- yes `app` `360e8ac263` docs(plugin): record why apps with our own sign-in app are still hidden | docs: docs/11-runbooks/runbook-platform-connections-go-live.md
+- NO `app` `19c6d900f6` chore(deps): update NestJS to 12.7.6 | docs: none (patch release, no behaviour or documented version changes)
+- yes `app` `be1061113c` fix(plugin): let the app entry script add Slack's sign-in addresses | docs: docs/11-runbooks/runbook-platform-connections-go-live.md
+- yes `app` `f82a8cef76` fix(incident): tidy the fix runner summary and list what going live changes | docs: docs/11-runbooks/runbook-self-healing.md
+- NO `app` `bd3840e669` fix(tooling): list the renamed regenerate publish as a known way in | docs: none (a list entry follows a renamed method)
+- yes `app` `dbb9dd4cd5` fix(frontend): show a chat only its own pending app cards | docs: apps/claw-frontend/CLAUDE.md, context/chat-surface-parity-map.md, context/testing-map.md, context/workspace-map.md, +2 more
+- NO `app` `1d4e123b26` docs(qa): record the full-stack run of AUTO and regenerate on bought credit | docs: none
+- yes `app` `f81ad2f910` fix(chat): let bought credit pay AUTO and regenerate after a trial | docs: docs/04-backend/service-guide-chat.md, docs/business/plan-allowances.md
+- yes `app` `273cb6f364` fix(billing): show a subscriber the price they will be charged | docs: docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-payment.md
+- yes `app` `5b1f8d3b63` fix(billing): price a plan change for the buyer | docs: docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-payment.md
+- yes `app` `2fcb972bee` fix(auth): a refund or chargeback ends only the plan it paid for | docs: docs/03-architecture/billing-threat-model.md, docs/04-backend/service-guide-auth.md, docs/13-adr/adr-064-refund-ledger-and-entitlement-policy.md, rules/28-billing-integrity-and-api-contracts.md
+- yes `app` `6d50693e03` fix(auth): keep a given plan when a subscription ends | docs: docs/04-backend/service-guide-auth.md
+- NO `app` `efe4774719` docs(qa): give the evidence behind two passed lanes | docs: none
+- NO `app` `1efdea81e4` test(frontend): list the feedback sort header as covered by its page | docs: none (test list only)
+- yes `app` `e380390437` fix(frontend): offer no plan purchase while the subscription is unread | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `f8ebb006a8` fix(billing): keep the paid price until the price change mail is sent | docs: apps/claw-auth-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +6 more
+- yes `app` `d411c21993` fix(credit): charge a redone attachment transcription once | docs: apps/claw-auth-service/CLAUDE.md, context/package-boundaries.md, docs/03-architecture/payg-credit.md, docs/04-backend/service-guide-file.md, +2 more
+- yes `app` `560fbd6845` fix(auth): end a lapsed bought plan when a newer subscription row is unpaid | docs: docs/04-backend/service-guide-auth.md
+- yes `app` `fcf27a8263` fix(frontend): say which workbook and formatting changes files from chat cannot make | docs: apps/claw-frontend/CLAUDE.md
+- yes `app` `851a570280` fix(chat): keep the picture card of an image model Compare lane | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +1 more
+- yes `app` `c97036cc6d` fix(chat): say a timed-out Compare lane ran out of time | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +1 more
+- yes `app` `169ce725a9` fix(plugin): publish only the platforms an administrator picked | docs: apps/claw-frontend/CLAUDE.md, apps/claw-plugin-service/CLAUDE.md, docs/04-backend/service-guide-plugin.md
+- yes `app` `16cda478e8` fix(frontend): write admin provider cost as money in the app language | docs: apps/claw-frontend/CLAUDE.md
+- yes `app` `936a1f07b3` fix(routing): keep interface pieces and questions about a file as chat | docs: apps/claw-routing-service/src/modules/routing/CLAUDE.md, docs/04-backend/service-guide-routing-flagship.md
+- yes `app` `d26204470a` fix(frontend): say an empty answer in the app language | docs: docs/05-frontend/chat-surface-layout.md
+- yes `app` `31f6fe8a64` fix(infra): scrape and alert on the connector-service metrics | docs: docs/04-backend/service-guide-connector.md, docs/08-runtime-devops/metrics-and-dashboards.md
+- yes `app` `e69b9359da` fix(frontend): write chat times in the app language | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `61ef14c3d5` fix(frontend): say the plan could not be loaded instead of claiming the free plan | docs: apps/claw-frontend/CLAUDE.md
+- yes `app` `597705ae54` fix(chat): keep our picture maker when the app is only used later | docs: docs/04-backend/service-guide-chat-platform-tools.md
+- yes `app` `ddb8d770c2` fix(frontend): confirm before archiving a ticket and repair the feedback layout | docs: context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `6b9d839756` fix(audit): show system@claw-ai.co as the reporter of platform-raised tickets | docs: apps/claw-audit-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-audit.md, +1 more
+- yes `app` `6e3582a2ca` feat(audit): change many feedback tickets at once and keep archived out of All | docs: apps/claw-audit-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-audit.md, +2 more
+- NO `app` `6b780fd935` docs(qa): give full reasons in the owner decisions record | docs: none
+- NO `app` `c23615619c` chore(coding-agent): move the pinned extension to 1.154.0 | docs: none (submodule pointer only; the release notes are in the extension repository)
+- yes `app` `98f803de0e` feat(frontend): show the app version beside the copyright notice | docs: apps/claw-frontend/CLAUDE.md, docs/05-frontend/chat-surface-layout.md, docs/PRODUCTION_DEPLOYMENT.md, rules/05-frontend-components-and-hooks.md
+- yes `app` `ae13af2d05` feat(frontend): show who is not yet told about a price change | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `e058f380ef` test: bring two joined specs up to date | docs: none (only test expectations change, the behaviour is already documented)
+- yes `app` `0dcabeba43` fix(auth): make the payment entitlement read safe to use | docs: apps/claw-auth-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-payment.md, +1 more
+- yes `app` `1af879ec34` fix(frontend): write the refund cards' dates and money in the app language | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `31cf8941df` fix: satisfy the joined tooling guards | docs: none (only guard lists and an unreleased migration change, no doc describes them)
+- yes `app` `6c6b54d6cc` fix(frontend): show no raw price placeholder on the credit top-up dialog | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `c0b4102d4c` fix(frontend): say when judges went unchecked, and what credit pays for a video | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md, +1 more
+- yes `app` `660044b29c` fix(highlights): stop paying for a fetch the plan refuses, and say why a link failed | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, apps/claw-live-service/CLAUDE.md, context/testing-map.md, +5 more
+- yes `app` `11dca10c97` perf(routing): slim model snapshot views, batch imports, make the Ollama cap a setting | docs: apps/claw-connector-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +2 more
+- yes `app` `8269626df7` perf(routing): slim model snapshot views and batch the catalogue import and sync | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-connector-service/CLAUDE.md, apps/claw-file-service/CLAUDE.md, apps/claw-live-service/CLAUDE.md, +4 more
+- yes `app` `031908ca2b` docs: record the trial, limit, media and purchase decisions of 25 December | docs: docs/02-business-product/requirements-register.md, docs/business/plan-allowances.md, rules/10-repositories-and-persistence.md, rules/20-i18n-and-user-facing-messages.md, +1 more
+- yes `app` `3245fb158f` fix(chat): make the asked media when a model gets no tools or a lane times out | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `c1f4de70ad` feat(billing): let an admin record what became of an unanswered refund | docs: apps/claw-payment-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-payment.md, +4 more
+- yes `app` `118fc81617` fix(payment): harden refund answers and late payment events | docs: apps/claw-payment-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-payment.md, +4 more
+- yes `app` `55f59e8278` feat(billing): show bought credit and its refunds on the admin refunds page | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-payment.md, docs/05-frontend/routing-and-pages.md, +4 more
+- yes `app` `d534c63499` fix(payment): one plan at a time, buy again in grace, capped credit refunds | docs: apps/claw-payment-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/03-architecture/billing-threat-model.md, +6 more
+- NO `app` `a51d80205d` test(chat): list the four video story refund settings in the registry spec | docs: none (test only, the settings are already documented)
+- yes `app` `43cca69081` fix(chat): let bought credit pay a plain message of an ended trial | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-memory.md, +2 more
+- yes `app` `ff0473aa56` feat(billing): hold each search on bought credit past the limit | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/package-boundaries.md, context/testing-map.md, +7 more
+- yes `app` `56f714f34d` fix(billing): keep plan limits on job holds, hand in-app requests to the app | docs: docs/03-architecture/billing-threat-model.md, docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-chat-platform-tools.md, docs/04-backend/service-guide-live.md
+- yes `app` `d01ef9fdc6` docs(security): run the skipped security checks in a build container | docs: skills/secure-every-change.md
+- yes `app` `57daff793a` fix(auth): stop refused price mails from using up tries and report stuck ones | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +4 more
+- yes `app` `fe56623c05` feat(auth): email paying users before a higher price applies, off by default | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +8 more
+- yes `app` `0a4de4b98b` test: stop tests from failing only because the machine is busy | docs: rules/23-git-commits-hooks-and-release-gates.md
+- yes `app` `719973bd07` fix(chat): work asked with an attached app starts no media maker | docs: context/event-flow-map.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat-platform-tools.md, +3 more
+- yes `app` `b630e2125d` fix(frontend): say no results on the judges step only when a filter hid them | docs: docs/05-frontend/highlight-studio.md
+- yes `app` `b12b750846` test(billing): add the bought-credit continuation cases left out of the pack | docs: context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `016f0b3dd8` fix(billing): let bought credit carry an ended trial for generations it pays | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +6 more
+- yes `app` `de7a6cafd0` fix(file): start no new paid transcription after a trial is over | docs: context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-file.md, +3 more
+- yes `app` `5312ec9e32` fix(live): start no new paid work after a trial is over | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-image.md, docs/04-backend/service-guide-live.md, +2 more
+- yes `app` `8815743626` feat(billing): let bought credit continue past a used-up token window | docs: context/testing-map.md, context/workspace-map.md, docs/03-architecture/billing-threat-model.md, docs/04-backend/service-guide-auth.md, +6 more
+- yes `app` `6050ec3fb7` fix(chat): keep the media card when the model says nothing after making it | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +1 more
+- yes `app` `2f6086e08f` fix(research): apply chat's rules to direct search and fetch | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +2 more
+- yes `app` `bbd5f1d18f` fix(chat): hold vendor tool fees as money, not as prompt tokens | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +1 more
+- yes `app` `c516316a5f` fix(chat): hold video start limits under a lock and keep lost story refunds | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +2 more
+- yes `app` `b085cd21be` fix(chat): give each compare lane its own video and limit lost story refunds | docs: apps/claw-frontend/CLAUDE.md, context/permission-map.md, context/testing-map.md, context/workspace-map.md, +3 more
+- yes `app` `51f030e785` fix(chat): let the picked model direct videos and size the prompt to the plan limit | docs: apps/claw-image-service/CLAUDE.md, context/chat-surface-parity-map.md, context/permission-map.md, context/testing-map.md, +4 more
+- yes `app` `2afa6abdc6` perf(frontend): send signed-out pages only needed translations, retake the app pictures | docs: apps/claw-frontend/public/marketing/app/README.md, context/testing-map.md, context/workspace-map.md, docs/05-frontend/i18n-implementation.md, +2 more
+- yes `app` `5d6a27b217` feat(billing): tell free users what needs bought credit, fix returning plan credit | docs: context/testing-map.md, context/workspace-map.md, docs/02-business-product/video-voice-and-vendor-tools-spec.md, docs/04-backend/service-guide-auth.md, +8 more
+- yes `app` `ab2edf0ace` feat(memory): store whether a memory's text is the user's own | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-memory.md, docs/15-ai-context/ai-context-pack.md, +1 more
+- yes `app` `ba644a9f84` fix(billing): settle read-aloud parts in progress and send nothing after stop | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +5 more
+- yes `app` `8a270a0192` fix(frontend): state the token number as an upper bound, load the home hero first | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/05-frontend/feature-access.md, +1 more
+- yes `app` `55655b4ef8` perf(live): speed up the judge list and keep lookups working on a large catalogue | docs: apps/claw-connector-service/CLAUDE.md, apps/claw-routing-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +3 more
+- yes `app` `a5885ad082` docs(routing): refresh the routing lab evidence after the credit hold fix | docs: apps/claw-routing-service/evidence/BATCH-12-ROUTING-LAB-MANIFEST.md
+- yes `app` `4196fe5410` fix(chat): never lose an engine answer, and say where a new memory came from | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat-runtime-v2-cases.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `766c90e97f` fix(auth): let an admin save a plan with a few thousand models | docs: apps/claw-auth-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-auth.md, +3 more
+- yes `app` `23508cd0e3` fix(live): keep the judge list when one check fails, answer 503 for our outage | docs: apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-live.md, +2 more
+- yes `app` `9101ab33dc` feat(live): count highlight costs toward the plan money limit and ask before new work | docs: apps/claw-live-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-live.md, +5 more
+- yes `app` `d2f0825531` fix(frontend): keep the free plan free on every term, app pictures with no prices or limits | docs: apps/claw-frontend/public/marketing/app/README.md, docs/05-frontend/seo-content-architecture.md, docs/features/research-engine/marketing-screenshots.md
+- yes `app` `76b12f43ff` fix(frontend): say when the plan month starts again at the limit | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/feature-access.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `7c5c39f744` fix(frontend): format billing dates and numbers in the app language | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/i18n-implementation.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `a02b028222` fix(frontend): say the credit share is of the monthly price | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/chat-surface-layout.md, docs/15-ai-context/ai-context-pack.md, +1 more
+- NO `app` `79f09b1e57` docs(qa): add the live checks to three released QA records | docs: none
+- yes `app` `3d45e0a35e` test: build every service real AppModule so a broken dependency graph fails CI | docs: context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md, rules/22-testing-and-coverage.md, +1 more
+- yes `app` `7f88500af8` docs(product): describe the open billing requirements by their goal | docs: docs/02-business-product/requirements-register.md, docs/02-business-product/video-voice-and-vendor-tools-spec.md, docs/11-runbooks/README.md, docs/business/media-pricing.md, +1 more
+- yes `app` `27b2875b11` fix(image): film video clips only on paid plans | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-image.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `6ac76c14be` feat(frontend): name the plan retirement batch setting in all 13 languages | docs: none (translated labels for one new setting; no guide lists single setting texts)
+- yes `app` `ce542dca21` fix(auth): retire large plans in batches and record a payment that was not applied | docs: context/testing-map.md, context/workspace-map.md, docs/03-architecture/billing-threat-model.md, docs/04-backend/service-guide-auth.md, +2 more
+- NO `app` `8b33f00f8c` test(tooling): budget the staged tunables check in cpu time, not wall clock | docs: none (only a test changes its way of measuring; rule and check behave as before)
+- yes `app` `e1c5f6627e` fix(tooling): let a stricter tunables detector list numbers that already existed | docs: rules/76-business-and-operational-numbers-are-registry-settings.md
+- yes `app` `982969effd` ci: start changed service images after a push, advisory | docs: docs/08-runtime-devops/ci-cd-pipeline.md, rules/23-git-commits-hooks-and-release-gates.md, rules/44-live-verification-before-done.md
+- NO `app` `80ddcbc16d` test: stop a busy machine failing the time-limit specs | docs: none (no behaviour changed)
+- yes `app` `6ac0af5091` fix(connector): ask one condition per provider when checking offered models | docs: apps/claw-connector-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `10fb9cf856` test: budget slow-algorithm tests in cpu time, not wall clock | docs: none (test-only change, the rule text follows in the next part)
+- yes `app` `547c370b89` fix(tooling): judge lengths, sizes, counts and limits in the tunables ratchet | docs: docs/13-adr/adr-295-business-and-operational-numbers-are-registry-settings.md, rules/76-business-and-operational-numbers-are-registry-settings.md, skills/convert-a-constant-to-a-setting.md
+- yes `app` `0840e8a871` fix(chat): a chat answer on the agent engine says when it holds outside text | docs: docs/04-backend/service-guide-chat-runtime-v2-cases.md, docs/04-backend/service-guide-chat.md
+- yes `app` `9f5a1a0a21` docs(incident): correct the self-healing go-live steps after a local rehearsal | docs: docs/04-backend/service-guide-incident.md, docs/11-runbooks/runbook-incident-service.md, docs/11-runbooks/runbook-self-healing.md
+- yes `app` `ea8e487bc8` test(tooling): keep the Prisma global between spec files | docs: rules/22-testing-and-coverage.md
+- yes `app` `43699dce9f` fix(plugin): use the names the AWS Knowledge server answers with | docs: docs/04-backend/service-guide-plugin.md, docs/11-runbooks/runbook-platform-connections-go-live.md
+- yes `app` `802284c567` test(tools): start a built service image before the push | docs: docs/08-runtime-devops/build-system.md, docs/08-runtime-devops/docker-guide.md, memory/known-pitfalls.md, rules/44-live-verification-before-done.md, +4 more
+- yes `app` `6eec67e93f` feat(auth): count plan credit and money limit from the payment day | docs: apps/claw-auth-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/02-business-product/requirements-register.md, +4 more
+- NO `app` `f746a801ba` chore(docs): refresh the stored project inventory | docs: none (only the generated inventory changed)
+- yes `app` `5b08100d2e` fix(incident): clean addresses and hex keys, harden the fix runner, write go-live steps | docs: docs/02-business-product/requirements-register.md, docs/04-backend/service-guide-incident.md, docs/11-runbooks/runbook-incident-service.md, docs/11-runbooks/runbook-self-healing.md
+- NO `app` `928d55a16d` chore(deps): update @swc/core to 1.16.32 and lint-staged to 17.7.1 | docs: none (patch releases, no behaviour or documented version changes)
+- yes `app` `8481f7c4b0` fix(chat): let a sub-agent run keep its parent's connected app words off the web | docs: docs/04-backend/service-guide-chat-runtime-v2-cases.md
+- yes `app` `29ebaf972f` ci: fail a pull request whose squash message has no Docs line | docs: .github/pull_request_template.md, docs/08-runtime-devops/ci-cd-pipeline.md, rules/63-docs-move-with-code.md
+- yes `app` `b24654a71c` fix(chat): "with <app>" hands the work to the attached app, not the file maker | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat-platform-tools.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `d2e2983506` fix(infra): let crawl4ai open sites that have both IPv4 and IPv6 addresses | docs: docs/04-backend/service-guide-research.md, docs/08-runtime-devops/docker-guide.md, docs/11-runbooks/runbook-scraper-sidecar-down.md, memory/known-pitfalls.md
+- yes `app` `086ee9869b` docs(rules): keep the router file under its size limit | docs: CLAUDE.md
+- yes `app` `d1ca29d517` fix(billing): offer credit at the plan limit only where it works | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-file.md, docs/05-frontend/feature-access.md, +2 more
+- yes `app` `f12a8c699a` feat(image): give drawn videos real pictures, a voice notice and a wallet check | docs: apps/claw-convert-worker/src/engines/motion/scenes/CLAUDE.md, apps/claw-image-service/CLAUDE.md, context/permission-map.md, context/testing-map.md, +12 more
+- yes `app` `6858926523` feat(shared-entitlements): tool fees as money, unheld costs and a may-start check in the meter | docs: context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md, packages/shared-entitlements/README.md
+- yes `app` `bac20f4a7b` docs(rules): nobody waits idle for a deployment, and late December decisions | docs: CLAUDE.md, docs/02-business-product/requirements-register.md, docs/business/README.md, rules/77-work-lands-in-small-slices.md, +1 more
+- yes `app` `08b62e18b7` fix(agent): register the entitlements module so agent-service can start | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-agent.md, docs/15-ai-context/ai-context-pack.md
+- NO `app` `468a1c9a79` test: stop two specs depending on request order and real sleeps | docs: none (test-only change, no behaviour changed)
+- yes `app` `22d451e8f2` test(live): stop test credit meters so a late retry cannot hit the next test | docs: rules/22-testing-and-coverage.md
+- yes `app` `987c522247` fix(chat): a named tool of an attached app is not taken by the file maker | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat-platform-tools.md, docs/11-runbooks/runbook-platform-connections-go-live.md, +1 more
+- yes `app` `3eae1b072a` docs: record the plan money limit gate, two pitfalls and the app re-test | docs: memory/known-pitfalls.md, rules/46-token-quota-enforcement-and-window-integrity.md
+- yes `app` `2bd07156d5` fix(watchdog): report a missing container only after it was seen running | docs: docs/04-backend/service-guide-security-watchdog.md, docs/04-backend/watchdog-detector-catalog.md, docs/08-runtime-devops/watchdog-container-and-host-watchers.md
+- yes `app` `e2a968175d` feat(chat): count coding-agent use of the old chat engine | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/08-runtime-devops/metrics-and-dashboards.md, +1 more
+- yes `app` `38d6b55a41` fix(auth): never let the plan catalog seeder rewrite a priced plan | docs: apps/claw-auth-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `39a08b389a` fix(plugin): never offer a server's widget-only tools to a model | docs: docs/04-backend/service-guide-plugin.md, docs/11-runbooks/runbook-platform-connections-go-live.md
+- yes `app` `93c4a34201` fix(tooling): judge character limits and check every invariant category | docs: docs/13-adr/adr-295-business-and-operational-numbers-are-registry-settings.md, rules/76-business-and-operational-numbers-are-registry-settings.md, skills/convert-a-constant-to-a-setting.md
+- yes `app` `728e1db452` feat(auth): fix plan credit and money limit at purchase, as shares of the price | docs: context/testing-map.md, context/workspace-map.md, docs/02-business-product/requirements-register.md, docs/03-architecture/billing-threat-model.md, +4 more
+- yes `app` `ca6c4facd3` feat(agent): files, connected apps and a permission card for coding agent chat | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-agent.md, docs/04-backend/service-guide-chat-platform-tools.md, +6 more
+- yes `app` `15de9b3cec` feat(auth): record unheld costs, hold tool fees and allow a credit pilot | docs: context/permission-map.md, context/testing-map.md, context/workspace-map.md, docs/02-business-product/requirements-register.md, +5 more
+- yes `app` `a7bc70029e` feat(frontend): lighter public pages, plan shares and honest renewal texts | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/feature-access.md, docs/05-frontend/mixed-direction-text.md, +6 more
+- yes `app` `31295a34a5` fix(chat): send hosted ollama to the credit meter and keep local models free | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-routing-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +3 more
+- yes `app` `b6ed8c1070` fix(file): stop paying for speech reading when a recording has no words | docs: apps/claw-file-service/CLAUDE.md, docs/04-backend/service-guide-file.md, docs/05-frontend/admin-registry-settings.md, docs/11-runbooks/runbook-voice-note-transcription-failed.md, +2 more
+- yes `app` `c1073dfa99` fix(infra): update databases safely, pull main without losing work, newer images | docs: AGENTS.md, docs/06-data/environment-variables.md, docs/08-runtime-devops/ci-cd-pipeline.md, docs/08-runtime-devops/docker-service-catalog.md, +18 more
+- yes `app` `af2e8844c7` fix(auth): limit plans by real cost as well as tokens | docs: apps/claw-auth-service/CLAUDE.md, context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, +10 more
+- yes `app` `026532462c` ci: let missing paperwork warn on main instead of stopping a release | docs: docs/08-runtime-devops/ci-cd-pipeline.md, rules/23-git-commits-hooks-and-release-gates.md
+- yes `app` `45cad1866c` chore(deps)(deps-dev): bump typescript from 6.0.3 to 7.1.2 (#409) | docs: docs/08-runtime-devops/build-system.md, rules/48-lint-and-test-only-what-changed.md
+- NO `app` `ddb435ca7c` chore(deps): bump @nestjs/platform-express from 12.7.3 to 12.7.4 (#423) | docs: none
+- NO `app` `582eef0e71` chore(deps): bump @nestjs/common from 12.7.3 to 12.7.4 (#425) | docs: none
+- NO `app` `35454cb097` chore(deps): bump the production-deps group across 1 directory with 4 updates (#427) | docs: none
+- NO `app` `f6fcb07ccc` chore(deps-dev): bump @typescript-eslint/eslint-plugin (#424) | docs: none
+- NO `app` `5349af90e7` chore(deps): bump @nestjs/core from 12.7.3 to 12.7.4 (#426) | docs: none
+- NO `app` `f71c54598a` chore(deps-dev): bump the dev-deps group with 3 updates (#422) | docs: none
+- yes `agent` `9400a996cf` ci(desktop): run the 55 screen control misuse cases on every push | docs: CHANGELOG.md, README.md, docs/changes/2026-12-24-screen-control-misuse-results.md, docs/changes/2026-12-25-screen-control-cases-in-ci.md, +1 more
+- yes `agent` `9a3dedbc7c` feat(incidents): send a useful, scrubbed failure report after fresh consent | docs: CHANGELOG.md, README.md, docs/changes/2026-12-25-useful-failure-reports.md, docs/guide/privacy-and-security.md, +4 more
+- yes `agent` `4ab3d3293f` fix(agent): the journal tool writes only notes on a resumable run | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-25-journal-host-owned.md, +2 more
+- yes `agent` `33ce4e7405` fix(agent): restore a resumed run's route and keep its records host-owned | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-25-resume-records-host-owned.md, +3 more
+- yes `agent` `632788cd22` fix(agent): a resumed run keeps its routing mode and picked model | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-24-screen-control-misuse-results.md, +3 more
+- yes `agent` `f0de143a82` fix(agent): sub-agents and agent runs keep your routing mode | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-25-sub-agent-answers-and-model-choice.md, +5 more
+- yes `agent` `6d650f173d` fix(agent): sub-agents use your model and report back, a picked model is never swapped | docs: CHANGELOG.md, README.md, docs/adr/0010-desktop-computer-use.md, docs/changes/2026-12-24-screen-control-misuse-results.md, +8 more
+- yes `agent` `6ca510e4ad` feat(agent): newer engine by default, real goal spend, outside answers ask before changes | docs: CHANGELOG.md, README.md, docs/API_CONTRACTS.md, docs/HEADLESS.md, +17 more
+- yes `agent` `c324e5f9f7` feat(agent): ask before changes after web text, guard git, newer engine | docs: .github/copilot-instructions.md, AGENTS.md, CHANGELOG.md, CLAUDE.md, +38 more
+
+## 2026-12-24
+
+- yes `app` `df91ed6cb8` feat(chat): open connected apps by product name and keep their words off the web | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat-platform-tools.md, docs/04-backend/service-guide-chat.md, +2 more
+- yes `app` `7f1073e3ec` fix(infra): run every image on Node 26.15.1, written in one place | docs: AGENTS.md, CLAUDE.md, README.md, apps/claw-convert-worker/CLAUDE.md, +41 more
+- yes `app` `6c0fc66c5a` ci: enforce commit quality for automated PRs and report upgrade failures (#421) | docs: docs/08-runtime-devops/ci-cd-pipeline.md, rules/23-git-commits-hooks-and-release-gates.md, rules/63-docs-move-with-code.md
+- yes `app` `dd3e2b0813` fix(ci): build and scan the repair image from the right tree, without npm | docs: docs/08-runtime-devops/ci-cd-pipeline.md
+- yes `app` `dce2be0030` feat(frontend): public video page, honest media notices and plan limits | docs: apps/claw-frontend/CLAUDE.md, apps/claw-frontend/public/marketing/app/README.md, context/permission-map.md, context/service-catalog.md, +24 more
+- yes `app` `e484791c60` feat(convert): draw the subject of each scene in a drawn video | docs: apps/claw-convert-worker/src/engines/motion/CLAUDE.md, apps/claw-convert-worker/src/engines/motion/scenes/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +5 more
+- yes `app` `6ae9cd5145` fix(image): paid videos survive a deploy and are charged only once | docs: apps/claw-image-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-image.md, +5 more
+- yes `app` `19df98a0c7` fix(chat): one clip per scene, one search per question, honest refusals | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/15-ai-context/ai-context-pack.md
+- yes `app` `8b03129895` fix(file): never store time stamps as a transcript of a silent recording | docs: apps/claw-file-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-file.md, +3 more
+- yes `app` `28da5465bc` feat(incident): prepare self-healing fixes in a sealed container, all switched off | docs: apps/claw-incident-service/CLAUDE.md, context/environment-ownership-map.md, context/testing-map.md, context/workspace-map.md, +12 more
+- yes `app` `e995d6d3cb` fix(deploy): back up before and after every release | docs: docs/02-business-product/requirements-register.md, docs/08-runtime-devops/ci-cd-pipeline.md, docs/11-runbooks/runbook-backups.md, docs/13-adr/adr-304-production-backups-and-disk-hygiene.md, +2 more
+- yes `app` `c99fdcd120` fix(chat): keep the picked model and tell the truth in connected app turns | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat-platform-tools.md, docs/04-backend/service-guide-plugin.md, +3 more
+- yes `app` `dda2c56903` fix(billing): keep error reasons and guess unknown prices from text models | docs: context/testing-map.md, context/workspace-map.md, docs/03-architecture/model-price-ledger-2026-10-31.md, docs/03-architecture/payg-credit.md, +8 more
+- yes `app` `b59506abf1` feat(connector): give OpenRouter media models their own kind | docs: apps/claw-connector-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-connector.md, +1 more
+- yes `app` `2c9461182b` docs: correct runbooks and record the newest owner decisions | docs: apps/claw-agent-service/CLAUDE.md, apps/claw-payment-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, apps/claw-workspace-service/CLAUDE.md, +57 more
+- yes `app` `8df54ba473` ci(deploy): let a fresh runner take over when ssh never connects | docs: docs/11-runbooks/README.md, docs/11-runbooks/runbook-deploy-ssh-unreachable.md, docs/PRODUCTION_DEPLOYMENT.md, rules/23-git-commits-hooks-and-release-gates.md
+- yes `app` `522d6cd002` fix(agent): keep installed agents on the new engine and full memory | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-agent.md, docs/04-backend/service-guide-chat-context-window.md, +3 more
+- yes `app` `74d454a464` fix(media): make clips in the asked size and price filmed scenes | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-image-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +7 more
+- yes `app` `a87e22f9a2` fix(chat): offer agent tools natively on every vendor that takes them | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-connector.md, +3 more
+- NO `app` `4ffabdbd1d` test(frontend): list the video card header as a part of a page | docs: none (a test list only, nothing a reader uses has changed)
+- NO `app` `665ec4fcbb` chore(coding-agent): bump the submodule to release 1.151.0 | docs: none (the extension's own repository holds its docs for this release)
+- yes `app` `23bc7d7441` feat(chat): make voice, video, pictures and music with every connector's tools | docs: CLAUDE.md, apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-connector-service/CLAUDE.md, +114 more
+- yes `app` `cb766494f9` feat(tooling): one progress board with bars for every window | docs: AGENTS.md, CLAUDE.md, context/load-bearing-facts.md, docs/04-backend/service-guide-chat.md, +7 more
+- yes `app` `5657739b01` fix(chat): send repo requests to the platform and carry old engine options | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-agent.md, docs/04-backend/service-guide-chat.md, +6 more
+- yes `app` `25705455d3` fix(frontend): one menu order, Back closes the menu, version in the top bar | docs: context/testing-map.md, context/workspace-map.md, docs/05-frontend/chat-surface-layout.md, docs/05-frontend/frontend-architecture.md, +3 more
+- yes `app` `89b7362468` fix(chat): use a typed file password, say what was left out, end cut agent runs | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +1 more
+- yes `app` `d45f2d2f6b` fix(agent): read earlier steps from the prompt cache, no empty tool calls | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +3 more
+- yes `app` `c6a7f0b8c0` fix(agent): keep the task and more of the run in every coding-agent step | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +3 more
+- NO `app` `8eb70762a5` docs(chat): record the live restart proof of the lost-answer fix | docs: none
+- yes `app` `f785490c5b` fix(plugins): let vendors with long scope lists sign in, and test it first | docs: docs/04-backend/service-guide-plugin.md, docs/05-frontend/plugins-installs.md, docs/11-runbooks/runbook-platform-connections-go-live.md
+- NO `app` `7d0cbdb3bc` docs(chat): record the live proof of the search backup and the language test | docs: none
+- yes `app` `76a63c48df` fix(chat): keep an answer alive through a restart and a refused model | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-routing-service/CLAUDE.md, context/package-boundaries.md, context/testing-map.md, +10 more
+- yes `agent` `0e552ed9a6` fix(agent): show the saved server at sign-in, helper model fallback, prompt files | docs: CHANGELOG.md, README.md, docs/AUTHENTICATION.md, docs/HEADLESS.md, +12 more
+- yes `agent` `c32b7eccda` fix(agent): start every editor run, sandbox by default, parallel conversations | docs: .github/copilot-instructions.md, AGENTS.md, CHANGELOG.md, CLAUDE.md, +45 more
+- yes `agent` `95ce75bdfe` docs(agent): document every command, setting and module, checked against the code | docs: .github/copilot-instructions.md, AGENTS.md, CHANGELOG.md, CLAUDE.md, +247 more
+
+## 2026-12-23
+
+- yes `app` `1570627dab` feat(plugins): publish chosen platforms first instead of all of them at once | docs: docs/04-backend/service-guide-plugin.md, docs/11-runbooks/runbook-platform-connections-go-live.md
+- yes `app` `f049106320` fix(agent): accept a finished report instead of failing it with nothing ran | docs: apps/claw-chat-service/CLAUDE.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-plugin.md, docs/13-adr/adr-153-anthropic-prompt-caching-with-cache-write-billing.md
+- yes `app` `34da1fee0f` fix(chat): keep foreign web sources from deciding the answer's language | docs: apps/claw-chat-service/CLAUDE.md, docs/04-backend/service-guide-chat.md, docs/13-adr/adr-323-the-work-log-speaks-the-apps-language-the-answer-the-messages.md
+- NO `app` `6b2a9cee69` fix(plugins): write the scope pattern without a range codeql refuses | docs: none (same rule, only written another way)
+- yes `app` `fee5ab0eb4` feat(plugins): connect a platform from any chat and ask before it reads or changes | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, apps/claw-plugin-service/CLAUDE.md, context/chat-surface-parity-map.md, +22 more
+- yes `app` `03477bcfb6` fix(chat): answer a short follow-up in its own language, not the chat's | docs: apps/claw-chat-service/CLAUDE.md, docs/04-backend/service-guide-chat.md, docs/13-adr/adr-323-the-work-log-speaks-the-apps-language-the-answer-the-messages.md
+- yes `app` `6f631d37c8` feat(agent): show what a whole coding-agent request used in the web chat | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +2 more
+- yes `app` `ba1e76a58e` fix(agent): stop sending the tool list twice and other chats on every step | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +4 more
+- yes `app` `68085a5a70` fix(live): say plainly why tiktok refused a post, and accept a whole short promo | docs: apps/claw-frontend/CLAUDE.md, apps/claw-live-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +4 more
+- yes `app` `b803ee2936` fix(chat): answer "ok" and an emoji in the language the user was writing | docs: apps/claw-chat-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +2 more
+- yes `app` `a845eeafeb` fix(watchdog): know the incident intake's request limit, so main can release again | docs: apps/claw-incident-service/CLAUDE.md, docs/04-backend/service-guide-security-watchdog.md
+- yes `app` `2df252d03a` feat(incident): take in signed failure reports from the coding agent, off by default | docs: .github/CONTRIBUTING.md, README.md, agents/monorepo-architect.md, apps/claw-health-service/CLAUDE.md, +60 more
+- yes `app` `04eb9fc313` fix(chat): the work log speaks the app's language, the answer the message's | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/chat-surface-parity-map.md, context/testing-map.md, +9 more
+- NO `app` `c14b1aa72a` test(convert): time the refusal of a hostile sheet, not the making of it | docs: none (a test is timed correctly, no behaviour changed)
+- yes `app` `40df0b9eeb` fix(routing): a refused credit hold skips that provider, not the whole reading | docs: apps/claw-routing-service/CLAUDE.md, docs/02-business-product/payg-credit-spec.md, docs/04-backend/service-guide-routing.md, docs/11-runbooks/runbook-tiktok-publish-setup.md
+- yes `app` `48646cd9fc` fix(chat): never claim a file was changed, and follow short file follow-ups | docs: docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-routing.md
+- yes `app` `d1898da1a9` fix(routing): ask the sibling models when the reading model is overloaded | docs: docs/04-backend/service-guide-routing.md, docs/11-runbooks/runbook-routing-misclassification.md
+- yes `app` `6db91bcde1` fix(chat): delete rows and columns of a workbook instead of writing removed | docs: apps/claw-convert-worker/src/engines/office-edit/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, +4 more
+- yes `app` `8e6dc5f65f` fix(chat): keep totals right and never hand over an unchanged file as done | docs: docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-routing.md
+- yes `app` `eae2de6995` fix(chat): change the file just made and keep totals out of their own sum | docs: docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-routing.md
+- NO `app` `950d8a693e` docs(qa): close the two records of the file request fixes with the right verdict | docs: none
+- yes `app` `a36e360449` fix(chat): change the right cell of a workbook and follow clear words | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-file.md, +2 more
+- yes `app` `f4fa05e5f8` fix(chat): work on the attached file and never on a guessed column | docs: context/stack-and-toolchain.md, docs/04-backend/service-guide-routing.md
+- yes `app` `20366fd3b2` fix(chat): read short file requests the way the live model answers them | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-routing.md, +1 more
+- NO `app` `36956649ab` test: give the last speed tests of the file studio room on a ci machine | docs: none (only the limits of tests changed)
+- yes `app` `da5cca2720` test: make the speed and allowance tests hold in the environment of ci | docs: skills/never-push-a-red-github-check.md
+- yes `app` `2f7195866c` ci: scan only the images that ship, not the ones test tools build by hand | docs: docs/08-runtime-devops/ci-cd-pipeline.md, rules/48-lint-and-test-only-what-changed.md
+- NO `app` `3e966a0a7f` docs: record the commit for the file studio | docs: none
+- yes `app` `909ff19ca0` feat(files): create, convert and edit real files from a short chat message | docs: .github/CONTRIBUTING.md, README.md, agents/monorepo-architect.md, apps/claw-audit-service/CLAUDE.md, +151 more
+- yes `agent` `86f539f86e` fix(agent): keep follow-ups moving on slow disks and count the context once | docs: CHANGELOG.md, README.md, docs/CI_FAILURES.md, docs/changes/2026-12-23-bulk-feature-release.md, +4 more
+- yes `agent` `0e0e5b355a` fix(settings): make the daily suggestion limit work, and test the real tree | docs: CHANGELOG.md, README.md, docs/CI_FAILURES.md, docs/changes/2026-12-23-bulk-feature-release.md, +2 more
+- yes `agent` `fd54ec79d4` feat(agent): add platforms, undo, goal mode, file creation and safer approvals | docs: CHANGELOG.md, README.md, docs/API_CONTRACTS.md, docs/ARCHITECTURE.md, +138 more
+
+## 2026-12-22
+
+- yes `app` `544e1f278f` chore(deps): patch the domutils advisories and repair the lockfile fixer | docs: docs/08-runtime-devops/build-system.md, rules/23-git-commits-hooks-and-release-gates.md
+- NO `app` `d805e34bcb` docs: record the commit for the first file studio release | docs: none
+- yes `app` `d85f178854` feat(db): let auth and file generation read the next release's enum values | docs: apps/claw-file-generation-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, docs/06-data/auth-database-schema.md, +3 more
+- NO `app` `62f781ff1a` fix(frontend): give the header copyright link a 24px target | docs: none (class and test only, the notice rules in CLAUDE.md are unchanged)
+- NO `app` `2056e71bfa` docs: record the commit for the licence change | docs: none
+- yes `app` `67274df4e4` feat(legal): forbid selling clawai and show its copyright on every surface | docs: README.md, apps/claw-auth-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, context/package-boundaries.md, +9 more
+- NO `app` `50d1db085d` docs: record the commit for the link to file fix | docs: none
+- yes `app` `650ef0e675` feat(chat): hand back a linked or attached file from its real bytes | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-file-generation-service/CLAUDE.md, apps/claw-file-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, +12 more
+- NO `app` `f179353964` docs: record the commit for tiktok publishing | docs: none
+- yes `app` `739edf1ef7` feat(highlights): post clips to tiktok on a schedule clawai keeps | docs: apps/claw-frontend/CLAUDE.md, apps/claw-live-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +9 more
+- NO `app` `da82cd3e29` docs: record that Firecrawl held 75 minutes of production load | docs: none
+- NO `app` `03beb644dd` docs: record the commit for scheduled publishing | docs: none
+- yes `app` `1598229eed` feat(highlights): schedule clip uploads to youtube spaced over time | docs: apps/claw-frontend/CLAUDE.md, apps/claw-live-service/CLAUDE.md, context/testing-map.md, context/workspace-map.md, +5 more
+- yes `app` `ec3ee1be82` fix(research): stop one huge page from freezing Firecrawl | docs: apps/claw-research-service/CLAUDE.md, docs/04-backend/service-guide-research.md, docs/08-runtime-devops/docker-guide.md, docs/11-runbooks/runbook-scraper-sidecar-down.md, +1 more
+- yes `app` `f43742f5cb` fix(research): cap Firecrawl and keep reading when one of our own readers is down | docs: apps/claw-research-service/CLAUDE.md, docs/04-backend/service-guide-research.md, docs/06-data/environment-variables.md, docs/08-runtime-devops/docker-guide.md, +4 more
+- NO `app` `f2fb5f2e44` docs: record the commit for the archive lock fix | docs: none
+- yes `app` `1a00e10a10` fix(chat): never lock the new archive with the password that opened the old one | docs: apps/claw-chat-service/CLAUDE.md, docs/13-adr/adr-312-archives-are-opened-and-re-packed-by-the-server-never-by-a-model.md
+- NO `app` `bccf51fff9` docs: record the commit for the password scan fix | docs: none
+- yes `app` `52364c206f` fix(chat): trim password punctuation in one pass and name history redaction | docs: apps/claw-chat-service/CLAUDE.md
+- NO `app` `c58416b75c` docs: record the commit for the password archive checks | docs: none
+- yes `app` `2194a79191` fix(chat): open password archives and re-pack them byte for byte as zip or 7z | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-file-generation-service/CLAUDE.md, apps/claw-file-service/CLAUDE.md, apps/claw-frontend/CLAUDE.md, +10 more
+- yes `agent` `4010dfac47` feat(licence): forbid selling the agent and show the clawai copyright | docs: CHANGELOG.md, README.md, context/stack.md, docs/HEADLESS.md, +114 more
+
+## 2026-12-21
+
+- NO `app` `f554aff87a` docs: record the commits for the green main and deploy checks | docs: none
+- yes `app` `59dd759802` fix(infra): report memory at a stalled build and give the frontend a longer quiet window | docs: docs/08-runtime-devops/ci-cd-pipeline.md, docs/11-runbooks/runbook-server-overloaded-by-builds.md, docs/PRODUCTION_DEPLOYMENT.md
+- yes `app` `4d374edac3` fix(deps): make main green after the dependency bumps | docs: docs/07-integrations/npm-packages-frontend.md
+- NO `app` `43e0bf7b93` chore(deps)(deps): bump the production-deps group across 1 directory with 47 updates (#410) | docs: none
+- NO `app` `c7b4e1f18d` chore(deps)(deps): bump @nestjs/common from 12.6.3 to 12.7.3 (#408) | docs: none
+- NO `app` `3b886bc959` chore(deps)(deps): bump @nestjs/platform-express from 12.6.3 to 12.7.3 (#407) | docs: none
+- NO `app` `c904ba9805` chore(deps)(deps): bump next from 16.5.1 to 16.5.3 (#406) | docs: none
+- NO `app` `ee0f3d0af2` chore(deps)(deps): bump @nestjs/core from 12.6.3 to 12.7.2 (#405) | docs: none
+- NO `app` `272e2adac9` chore(deps)(deps-dev): bump @nestjs/testing (#404) | docs: none

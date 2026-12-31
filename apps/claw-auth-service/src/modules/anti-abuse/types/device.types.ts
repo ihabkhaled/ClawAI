@@ -51,6 +51,13 @@ export type LoginScreeningInput = {
   device?: DeviceInput;
 };
 
+/** The account whose password was just verified, as the device check reads it. */
+export type DeviceCheckedUser = {
+  id: string;
+  role: string;
+  isSuperAdmin: boolean;
+};
+
 /** What sign-up screening reads from a register body (a RegisterDto fits). */
 export type RegistrationScreeningInput = LoginScreeningInput & {
   email: string;

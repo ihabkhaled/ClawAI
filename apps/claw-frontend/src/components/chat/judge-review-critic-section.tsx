@@ -1,4 +1,6 @@
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import type { JudgeReviewCriticSectionProps } from '@/types';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 // Single-responsibility critic body for the Judge Review modal. Encapsulates
 // the four mutually-exclusive surfacing paths so the parent doesn't nest
@@ -18,32 +20,31 @@ export function JudgeReviewCriticSection({
   t,
 }: JudgeReviewCriticSectionProps): React.ReactElement {
   if (criticRequested === false) {
-    return (
-      <p className="text-sm text-muted-foreground">{t('compare.critic.notRequested')}</p>
-    );
+    return <p className="text-muted-foreground text-sm">{t('compare.critic.notRequested')}</p>;
   }
 
   if (criticFeedback.length > 0) {
     return (
       <>
         {criticSummary.length > 0 ? (
-          <p className="text-sm text-foreground">{criticSummary}</p>
+          <AnswerText content={criticSummary} markdownClassName="text-sm text-foreground" />
         ) : null}
-        <ul className="space-y-1 text-sm text-muted-foreground">
+        <ul className="text-muted-foreground space-y-1 text-sm">
           {criticFeedback.map((item) => (
-            <li key={item}>• {item}</li>
+            <li key={item} dir={resolveTextDirection(item)}>
+              • {item}
+            </li>
           ))}
         </ul>
       </>
     );
   }
 
-  const fallbackCopy =
-    criticSummary.length > 0 ? criticSummary : t('chat.judgeNoCriticFeedback');
+  const fallbackCopy = criticSummary.length > 0 ? criticSummary : t('chat.judgeNoCriticFeedback');
 
   if (criticParseFailed) {
-    return <p className="text-sm text-muted-foreground">{fallbackCopy}</p>;
+    return <AnswerText content={fallbackCopy} markdownClassName="text-sm text-muted-foreground" />;
   }
 
-  return <p className="text-sm text-muted-foreground">{fallbackCopy}</p>;
+  return <AnswerText content={fallbackCopy} markdownClassName="text-sm text-muted-foreground" />;
 }

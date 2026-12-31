@@ -53,6 +53,8 @@ npm run knowledge:context -- --task="add workspace webhook retry"
 - **CI job** — knowledge verification runs in CI; stale manifests fail the build.
 - **Review checklist** — no hand-edits to generated artifacts.
 
+- Mechanism: `tools/knowledge/verify.mjs` - stale generated files fail.
+
 ## Related skills
 
 - [01-codebase-navigation](../skills/01-codebase-navigation.md)

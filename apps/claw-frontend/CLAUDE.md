@@ -1,5 +1,7 @@
 # Claw Frontend - Development Rules & Standards
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Architecture Pattern
 
 ```
@@ -425,6 +427,12 @@ After completing any frontend implementation:
 4. **i18n keys added** (count per locale)
 5. **Evidence**: typecheck output, lint output, test output
 6. **Known gaps or follow-up items**
+
+## A send receipt is not run state (2026-12-30)
+
+`sendParallel` answers "accepted" at once. Never render "processing" from that answer (`mutation.data` is never cleared,
+so it never ends): the thread owns the run. In-thread Compare closes on success; its prompt is full width with the send
+button below it. See `docs/05-frontend/chat-surface-layout.md`.
 
 ## Floating UI must register itself (2026-08-27)
 
@@ -883,6 +891,10 @@ for quiz answers; it used to reach users as raw tag text. `MarkdownRenderer`
 - This one renderer serves every chat mode (bubble, compare, parallel,
   escalation, judge, answer dialog, admin feedback). `PublicMarkdownRenderer`
   (share pages) deliberately parses **no** HTML — do not add `rehype-raw` there.
+- **A picture in answer text is loaded only when it is our own file** (`ownImageUrl`: an `/api/` path or the API
+  origin). An answer can be steered by a page it read, so any other address gets no `<img>`, no request and no link,
+  only a note with its description or host. Share pages load none and leave out a picture with no description. Guard:
+  `components/chat/__tests__/answer-remote-image.test.tsx`.
 - `details`/`summary`/`kbd`/`mark` have styled components in
   `markdown-components.tsx` (theme tokens, logical properties for RTL).
 - **Citations (ADR-133, rule 41 §16).** `MarkdownRenderer` takes `citations`;
@@ -1711,6 +1723,9 @@ locale.
   `components/chat/bidi-plain-text.tsx` (one direction per line), never a bare
   `whitespace-pre-wrap` element.
 - Layout uses logical classes only (`ps-*`, `border-s-*`, `text-start`).
+- A value with its unit ("25.5 ms") is wrapped in `<bdi>` with no `dir`, or a right-to-left line paints the unit first.
+- Chat markdown passes `remarkCjk` (`lib/markdown/remark-cjk.ts`) after `remarkGfm`: bold beside Chinese or Japanese
+  punctuation, and a bare address ending at the sentence's own punctuation. A new chat markdown renderer adds it too.
 
 Details: `docs/05-frontend/mixed-direction-text.md`.
 
@@ -2213,6 +2228,7 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 ## Registry settings page (ADR-295, 2026-12-12)
 
 - `/admin/settings/[scope]` is the ONE page for every service registry setting; a new setting appears with no frontend edit.
+- A confidential setting shows "hidden" for its value and history to a viewer who may not change it (2026-12-30).
 - `chat.agentOtherChatsMaxTokens` (ADR-325, the most a coding agent step may take from other chats) and `chat.agentHistoryMessages` (ADR-325 amendment, how many of the newest rows one coding agent step reads) have their 13-language text in `lib/i18n/locales/registry-setting-text/chat.ts`.
   A new scope also needs a name in `registry-setting-scope-translations.ts`: the area menu shows it, not the code.
   Never add a per-feature settings screen or write a bound, default or range in the frontend: validate with the `min`,
@@ -2383,11 +2399,11 @@ The Try panel shows a failed try's fixed sentence from the server's `reason` fie
 
 ## Deep research budget picker and per-job cap (ADR-311, 2026-12-18)
 
-1. **One picker, three doors.** `DeepResearchBudgetPicker` is used by the page dialog (`DeepResearchConsentDialog`), the chat gate (`DeepResearchGateDialog`) and the "Buy Deep research" card (`DeepResearchBuyCard`, on /billing and /plan). Range, start value and fee come from the server's `budget` terms (`budgetTermsOf`), cut at the credit the person has (`budgetChoiceOf`); nothing is typed into the page. Credit below the smallest budget is the existing no-credit refusal with the top-up link.
+1. **One picker, three doors.** `DeepResearchBudgetPicker` is used by the page dialog (`DeepResearchConsentDialog`), the chat gate (`DeepResearchGateDialog`) and the "Buy Deep research" card (`DeepResearchBuyCard`, on /billing and /plan). Range and start value come from the server's `budget` terms (`budgetTermsOf`), cut at the credit the person has (`budgetChoiceOf`); nothing is typed into the page. No Deep research screen or user text shows the service fee as a number (2026-12-30): the sentence says a fee applies, `budgetTermsOf` neither needs nor keeps `marginBps`, and a job or eligibility answer may leave `caps.maxCostMicroUsd` out (only the admin plan view requires it). Guard: the budget-text block of `lib/i18n/__tests__/deep-research-chat-translations.test.ts`. Credit below the smallest budget is the existing no-credit refusal with the top-up link.
 2. **The budget is also the price agreed to.** The gate's `confirm` sends `choice.budgetMicroUsd` as `confirmedPriceMicroUsd`; every sender (composer, suggestion, surface send, page form) adds `budgetMicroUsd` only when the box had terms, so an older server keeps the flat price.
 3. **The billing card hands its pick to `/deep-research?budget=`** (a start value only, clamped); the hold happens at job start, so there is no orphan hold.
-4. **Plan cards** show "up to $X of research per job" from `deepResearchMaxCostMicroUsdPerJob` (`PlanDeepResearchLine`, the marketing plan limits); the admin field is next to jobs per month (`deepResearchMaxCostPerJob` in dollars, sent as micro-USD).
-5. New texts: `deepResearchJobs.budget.*`, `deepResearchJobs.refusal.budgetOutOfRange`, `deepResearchPlan.line.perJobCap`, `deepResearchPlan.admin.maxCost*`, `plansPerJobCap` (marketing) and three registry setting texts, all in 13 languages.
+4. **No spending cap on a customer screen** (2026-12-30): plan cards, the marketing plan limits and the start form show no per-job cap and no cost estimate; no customer type carries one. The admin plan form keeps `deepResearchMaxCostPerJob` (dollars, sent as micro-USD).
+5. New texts: `deepResearchJobs.budget.*`, `deepResearchJobs.refusal.budgetOutOfRange`, `deepResearchPlan.admin.maxCost*` and three registry setting texts, all in 13 languages.
 
 ## Archive results in chat (ADR-312)
 
@@ -2559,3 +2575,26 @@ payment-service also refuses a second purchase (`SUBSCRIPTION_ALREADY_ACTIVE`), 
 `SubscriptionSummaryCard` with no subscription and an assigned plan shows why there is nothing to pay
 (`billing.summary.assignedDescription`) and the plan's limits (`PlanLimits`, from entitlements). Never leave it at the
 name: the card is stretched beside the usage card, so a bare header reads as a broken page.
+
+## One answer body for every chat surface (ADR-349)
+
+Draw a chat answer with `AnswerBody`, other model text with `AnswerText` (`components/chat/answer-body/`). Never
+import `@/lib/markdown` in a chat component. Read what an answer shows from metadata only in
+`utilities/answer-body.utility.ts`. A new result card goes into `answer-renderer-parity.test.ts`. Pass the stored
+message as `message=`, or the answer has no picture cards (ADR-359).
+
+## Maths and stopped answers in chat (2026-12-31)
+
+- `MarkdownRenderer` draws `$x$`, `$$x$$`, `\(x\)` and `\[x\]` with KaTeX. `prepareMarkdownMath` keeps prices
+  ("$5 and $10"), code and URLs as written. KaTeX is imported only by `lib/markdown/math-plugins.ts`, loaded on
+  demand (rules/47), and runs after `rehype-sanitize` with `trust: false`. `$$x$$` alone on a line is drawn as a block.
+- `PublicMarkdownRenderer` draws maths only when given `mathPlugins`: the public chat share passes them on the server,
+  the shared research report loads them on demand. `preparePublicMath` caps the dollars drawn per message.
+- The effort list and row show `shownEffortOf`: a pick the model lacks is kept, but Instant is ticked.
+- A plan or credit refusal of the Deep research suggestion card is shown on the card (`ChatLimitNoticeCard`).
+- `metadata.answerStopped` (chat answers and Compare lanes) draws `AnswerStoppedLine`. Lab answers do not carry it yet.
+
+## A fallback starts the live text over (2026-12-31)
+
+`use-chat-stream.ts` clears the live content, reasoning and lane buffers on `FALLBACK_ATTEMPT`, as it does on
+`SEARCH_CONTINUATION`. Without it the next model's words were glued onto the failed one's. Spec: `use-chat-stream.test.ts`.

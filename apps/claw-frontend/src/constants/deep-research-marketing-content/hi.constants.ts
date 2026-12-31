@@ -97,7 +97,6 @@ export const HI_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'आपका प्लान और गहन शोध',
   plansIntro: 'हर प्लान महीने में कितने कार्य शामिल करता है, हमारे प्लान से लाइव पढ़ा गया।',
   plansJobs: 'महीने में {count}',
-  plansPerJobCap: 'प्रति कार्य {amount} तक का शोध',
   plansUnlimited: 'कोई मासिक सीमा नहीं',
   plansNone: 'शामिल नहीं',
   plansOverage:
@@ -134,6 +133,8 @@ export const HI_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'हर प्लान में महीने के कुछ कार्य शामिल हैं, जो इस पृष्ठ के प्लान अनुभाग और कीमत पृष्ठ पर लाइव दिखाए जाते हैं। जो कार्य शामिल नहीं है, उससे पहले आपको कीमत बता दी जाती है।',
     },
   ],
+  costAnswerPaid:
+    'हर रिपोर्ट का भुगतान सशुल्क प्लान में आपके क्रेडिट से होता है, उस सीमा तक जिसे आप शुरू होने से पहले स्वीकार करते हैं। मौजूदा रकम और रद्द करने की लागत इसी पेज पर दिखाई गई है।',
   closingTitle: 'वह सवाल पूछिए जिसके लिए एक खोज काफ़ी नहीं',
   closingBody: 'चैट से या इसके अपने पृष्ठ से गहन शोध शुरू कीजिए, फिर अपने दिन में लौट जाइए।',
 };

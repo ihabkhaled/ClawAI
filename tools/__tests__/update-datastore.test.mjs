@@ -61,6 +61,7 @@ case "$1" in
       *) echo sha256:new ;;
     esac ;;
   cp) if [ -n "\${FAKE_CP_FAIL:-}" ]; then exit 1; fi; cd "$w" && tar -cf - mnesia ;;
+  volume) read_file volume-dir ;;
   run) cat >"$w/restored.tar" ;;
   exec)
     if [ -f "$w/silent" ] && [ ! -f "$w/recreated" ]; then exit 1; fi
@@ -300,6 +301,24 @@ describe('update-datastore.sh', () => {
     assert.equal(back.status, 0, back.output);
     assert.deepEqual(verbs(world), ['stop', 'cp', 'run', 'up', 'start']);
     assert.match(back.output, /added since then are lost/u);
+  });
+
+  test('RabbitMQ: on the server the rollback writes the volume folder and starts no unknown container', () => {
+    const world = makeWorld('rabbitmq');
+    assert.equal(update(world, ['--apply']).status, 0);
+    rmSync(`${world.dir}/recreated`);
+    writeFileSync(`${world.dir}/running`, '3.13.7');
+    writeFileSync(`${world.dir}/target`, '3.13.1');
+    writeFileSync(`${world.dir}/docker.log`, '');
+    writeFileSync(`${world.dir}/facts-after`, DEFAULTS.rabbitmq.facts);
+    const folder = `${world.dir}/volume-folder`;
+    mkdirSync(folder);
+    writeFileSync(`${folder}/newer-data`, 'x');
+    writeFileSync(`${world.dir}/volume-dir`, folder);
+    const back = update(world, ['--rollback', '--apply']);
+    assert.equal(back.status, 0, back.output);
+    assert.deepEqual(verbs(world), ['stop', 'cp', 'up', 'start']);
+    assert.deepEqual(readdirSync(folder), ['mnesia']);
   });
 
   test('RabbitMQ: no rollback without the data copy; a failed copy starts the broker again unchanged', () => {

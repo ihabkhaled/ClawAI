@@ -17,7 +17,6 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type {
   ParallelModelTarget,
   ParallelRequest,
-  ParallelResponse,
   ResearchOptions,
   UseInThreadCompareParams,
   UseInThreadCompareReturn,
@@ -61,6 +60,7 @@ export function useInThreadCompare({
     selectedModel: selectedModels[0] ?? null,
     moreModels: otherModels,
     research,
+    onFocusRedacted: (focus) => setResearch((current) => ({ ...current, focus })),
   });
 
   const mutation = useMutation({
@@ -149,27 +149,30 @@ export function useInThreadCompare({
         return;
       }
       // Deep research asks first (warnings, the price); the draft stays until the send goes out.
-      guardedSend((deepResearchExtra) => {
-        mutation.mutate({
-          threadId,
-          content: promptValue.trim(),
-          models: selectedModels,
-          judgeEnabled,
-          judgeModel,
-          ...(judgeEnabled && criticEnabled ? { criticEnabled: true, criticModel } : {}),
-          ...(research.mode === ResearchMode.NONE
-            ? {}
-            : {
-                researchMode: research.mode,
-                ...(research.providerId === undefined
-                  ? {}
-                  : { researchProviderId: research.providerId }),
-              }),
-          ...(selectedFileIds.length > 0 ? { fileIds: selectedFileIds } : {}),
-          ...pluginMentions.payload,
-          ...deepResearchExtra,
-        });
-      });
+      guardedSend(
+        (deepResearchExtra) => {
+          mutation.mutate({
+            threadId,
+            content: promptValue.trim(),
+            models: selectedModels,
+            judgeEnabled,
+            judgeModel,
+            ...(judgeEnabled && criticEnabled ? { criticEnabled: true, criticModel } : {}),
+            ...(research.mode === ResearchMode.NONE
+              ? {}
+              : {
+                  researchMode: research.mode,
+                  ...(research.providerId === undefined
+                    ? {}
+                    : { researchProviderId: research.providerId }),
+                }),
+            ...(selectedFileIds.length > 0 ? { fileIds: selectedFileIds } : {}),
+            ...pluginMentions.payload,
+            ...deepResearchExtra,
+          });
+        },
+        { topic: promptValue.trim(), onRedacted: (text) => setPrompt(text.topic) },
+      );
     },
     [
       canSend,
@@ -209,7 +212,6 @@ export function useInThreadCompare({
     setPrompt,
     handleSend,
     handleCompare,
-    result: mutation.data as ParallelResponse | undefined,
     isPending: mutation.isPending,
     isError: mutation.isError,
     canSend,

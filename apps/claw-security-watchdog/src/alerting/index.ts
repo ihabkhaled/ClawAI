@@ -1,3 +1,4 @@
+import { requestEvidence } from '../evidence';
 import { MongoNotifyStore } from '../notify/mongo-notify-store';
 import { WatchdogNotifier } from '../notify/notifier';
 import { NotifyScheduler } from '../notify/notify-scheduler';
@@ -53,7 +54,16 @@ export async function start(options: AlertingStartOptions = {}): Promise<void> {
   await store.ensureIndexes();
 
   const notifier = new WatchdogNotifier();
-  const dispatcher = new AlertDispatcher(store, notifier);
+  const dispatcher = new AlertDispatcher(
+    store,
+    notifier,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    requestEvidence,
+  );
   const findingsWatcher = new WatchdogFindingsWatcher((finding) =>
     dispatcher.handleFinding(finding),
   );

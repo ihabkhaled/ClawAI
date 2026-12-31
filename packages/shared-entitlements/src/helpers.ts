@@ -6,8 +6,14 @@ import {
   type ProductFeature,
   resolveFeatureAccess,
 } from '@claw/shared-types';
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
-import { ModelUsageType, type PlanFeature, type UserEntitlements } from './types';
+import {
+  type BoughtCreditOptions,
+  ModelUsageType,
+  type PlanFeature,
+  type UserEntitlements,
+} from './types';
 
 const DENY_ALL_ROUTING_KEY = '__CLAW_PLAN_DENY_ALL__';
 
@@ -27,6 +33,58 @@ export function hasPlanFeature(ent: UserEntitlements, feature: PlanFeature): boo
       );
 }
 
+/**
+ * One spelling per (provider, model): `PROVIDER/bare-model`. The same rule as `modelMatchKey` in
+ * @claw/shared-utilities, repeated here so this package keeps its two dependencies.
+ */
+export function planModelKey(provider: string, model: string): string {
+  const bare = model
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//u, '')
+    .replace(/:cloud$/u, '');
+  return `${provider.trim().toUpperCase()}/${bare}`;
+}
+
+/** The plan's monthly model credit plus unspent bought credit is too small for this model (ADR-350). Never true for an admin. */
+export function isModelHiddenByPlan(
+  ent: UserEntitlements,
+  provider: string,
+  model: string,
+): boolean {
+  const hidden = ent.isAdmin ? [] : (ent.hiddenModels ?? []);
+  return hidden.includes(ALL_MODELS_HIDDEN_KEY) || hidden.includes(planModelKey(provider, model));
+}
+
+/** Bought credit pays for this model although the plan's cost classes leave it out (ADR-350). */
+export function isModelUnlockedByCredit(
+  ent: UserEntitlements,
+  provider: string,
+  model: string,
+): boolean {
+  return ent.creditUnlockedModels?.includes(planModelKey(provider, model)) ?? false;
+}
+
+/**
+ * The class half of a cost-class plan: the class is on the plan, or bought credit opens this one model. The latter
+ * counts only when the caller says the user's wallet hold pays for the call (`honourBoughtCredit`): a platform-paid
+ * or automatic pick never does.
+ */
+export function isCostClassOpen(
+  ent: UserEntitlements,
+  provider: string,
+  model: string,
+  costClass: ModelCostClass | null | undefined,
+  options: BoughtCreditOptions = {},
+): boolean {
+  return (
+    costClass !== undefined &&
+    costClass !== null &&
+    ((ent.allowedCostClasses ?? []).includes(costClass) ||
+      (options.honourBoughtCredit === true && isModelUnlockedByCredit(ent, provider, model)))
+  );
+}
+
 // Is the given provider/model allowed for a usage type? ADMIN bypasses.
 export function isModelAllowedForUsage(
   ent: UserEntitlements,
@@ -34,9 +92,17 @@ export function isModelAllowedForUsage(
   model: string,
   usage: ModelUsageType,
   costClass?: ModelCostClass,
+  options: BoughtCreditOptions = {},
 ): boolean {
   if (ent.isAdmin) {
     return true;
+  }
+  if (isModelHiddenByPlan(ent, provider, model)) {
+    return false;
+  }
+  // Open only because of bought credit, so only a call the user's wallet hold pays may use it, in every access mode.
+  if (options.honourBoughtCredit !== true && isModelUnlockedByCredit(ent, provider, model)) {
+    return false;
   }
   if (
     ent.modelAccessMode === PlanModelAccessMode.ALLOW_ALL ||
@@ -49,7 +115,7 @@ export function isModelAllowedForUsage(
   }
   const entry = ent.allowedModels.find((m) => m.provider === provider && m.model === model);
   if (ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES) {
-    if (costClass === undefined || !(ent.allowedCostClasses ?? []).includes(costClass)) {
+    if (!isCostClassOpen(ent, provider, model, costClass, options)) {
       return false;
     }
     if (entry) {

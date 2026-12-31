@@ -52,7 +52,7 @@ const cases: Case[] = [
   {
     name: 'Brave',
     adapter: new BraveAdapter(),
-    reply: (rows) => ({ web: { results: rows } }),
+    reply: (rows) => ({ grounding: { generic: rows } }),
     addressKey: 'url',
   },
   {

@@ -42,4 +42,8 @@ fi
 restore_stash
 trap - EXIT INT TERM
 
+# In the long-lived push container only: drop copies agents left behind (rules/81).
+# Elsewhere it returns at once; a failure never blocks a push.
+(node tools/dev/container-reap.mjs --apply >/tmp/container-reap.log 2>&1 &)
+
 echo "pre-push OK"

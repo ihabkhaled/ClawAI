@@ -3,7 +3,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEEP_RESEARCH_POLL_MS } from '@/constants/deep-research.constants';
+import {
+  DEEP_RESEARCH_PAUSED_POLL_MS,
+  DEEP_RESEARCH_POLL_MS,
+} from '@/constants/deep-research.constants';
 import { DeepResearchChatStatus } from '@/enums/deep-research-chat.enum';
 import { useDeepResearchJob } from '@/hooks/research/use-deep-research-job';
 
@@ -55,6 +58,27 @@ describe('the Deep research card polling', () => {
     expect(repo.getChatJob.mock.calls.length).toBe(callsAtEnd);
     // The thread's messages and the allowance are read again when it ends.
     expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('keeps asking about a job in a status it does not know', async () => {
+    const unknown = 'REVIEWING' as DeepResearchChatStatus;
+    repo.getChatJob.mockResolvedValue(runningChatJob({ status: unknown }));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.isRunning).toBe(true));
+    await tick(DEEP_RESEARCH_POLL_MS * 2 + 100);
+    expect(repo.getChatJob.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('asks about a waiting job slowly', async () => {
+    repo.getChatJob.mockResolvedValue(
+      runningChatJob({ status: DeepResearchChatStatus.PAUSED_BUDGET }),
+    );
+    const { result } = setup();
+    await waitFor(() => expect(result.current.job).not.toBeNull());
+    await tick(DEEP_RESEARCH_POLL_MS * 3);
+    expect(repo.getChatJob).toHaveBeenCalledTimes(1);
+    await tick(DEEP_RESEARCH_PAUSED_POLL_MS);
+    expect(repo.getChatJob).toHaveBeenCalledTimes(2);
   });
 
   it('does not ask again while the tab is hidden', async () => {

@@ -1,15 +1,25 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
+
 import {
+  DeepResearchDisclosureCategory,
   DeepResearchAvailability,
   DeepResearchJobStatus,
+  DeepResearchPauseReason,
   DeepResearchPlanField,
   DeepResearchRefusal,
   DeepResearchReportStatus,
   DeepResearchSettingField,
   DeepResearchStopReason,
 } from '@/enums/deep-research.enum';
-import type { DeepResearchFormDraft } from '@/types/deep-research.types';
+import type { DeepResearchFormDraft, DeepResearchScopeDraft } from '@/types/deep-research.types';
 
 export const DEEP_RESEARCH_POLL_MS = 4000;
+/** invariant(math): a waiting job changes rarely, so it is asked about slowly. */
+export const DEEP_RESEARCH_PAUSED_POLL_MS = 30_000;
+/** invariant(math): how long past its decision deadline a waiting job is still asked about. */
+export const DEEP_RESEARCH_PAUSE_SLACK_MS = 60 * 60 * 1000;
+/** invariant(math): no job is asked about this long after it was created, whatever deadline is sent: polling must end. Seven days holds several day-long pauses. */
+export const DEEP_RESEARCH_POLL_CEILING_MS = 7 * 24 * 60 * 60 * 1000;
 /** The report is started just after a job ends, so keep asking this long for it to appear. */
 export const DEEP_RESEARCH_REPORT_START_WINDOW_MS = 60_000;
 export const DEEP_RESEARCH_ELIGIBILITY_STALE_MS = 5 * 60 * 1000;
@@ -34,23 +44,86 @@ export const DEEP_RESEARCH_THREAD_TITLE_MAX = 80;
 /** invariant(wire): the longest focus text the start route accepts; the server holds the same cap. */
 export const DEEP_RESEARCH_FOCUS_MAX = 300;
 
+/** Everything automatic. */
+export const DEEP_RESEARCH_EMPTY_SCOPE: DeepResearchScopeDraft = {
+  languageScope: DeepResearchLanguageScope.AUTOMATIC,
+  researchLanguages: [],
+  dateScope: DeepResearchDateScope.AUTO,
+  dateFrom: '',
+  dateTo: '',
+};
+
 export const DEEP_RESEARCH_EMPTY_FORM: DeepResearchFormDraft = {
   topic: '',
   focus: '',
   model: null,
   questions: '',
   maxQueries: '',
+  ...DEEP_RESEARCH_EMPTY_SCOPE,
 };
+
+export const DEEP_RESEARCH_LANGUAGE_SCOPE_KEYS: ReadonlyArray<
+  readonly [DeepResearchLanguageScope, string]
+> = [
+  [DeepResearchLanguageScope.AUTOMATIC, 'deepResearch.scope.languageAutomatic'],
+  [DeepResearchLanguageScope.SINGLE, 'deepResearch.scope.languageSingle'],
+  [DeepResearchLanguageScope.CHOSEN, 'deepResearch.scope.languageChosen'],
+  [DeepResearchLanguageScope.ALL, 'deepResearch.scope.languageAll'],
+];
+
+export const DEEP_RESEARCH_DATE_SCOPE_KEYS: ReadonlyArray<
+  readonly [DeepResearchDateScope, string]
+> = [
+  [DeepResearchDateScope.AUTO, 'deepResearch.scope.dateAuto'],
+  [DeepResearchDateScope.DAY, 'deepResearch.scope.dateDay'],
+  [DeepResearchDateScope.WEEK, 'deepResearch.scope.dateWeek'],
+  [DeepResearchDateScope.MONTH, 'deepResearch.scope.dateMonth'],
+  [DeepResearchDateScope.YEAR, 'deepResearch.scope.dateYear'],
+  [DeepResearchDateScope.ALL_TIME, 'deepResearch.scope.dateAll'],
+  [DeepResearchDateScope.CUSTOM, 'deepResearch.scope.dateCustom'],
+];
 
 export const DEEP_RESEARCH_ACTIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
   DeepResearchJobStatus.QUEUED,
   DeepResearchJobStatus.RUNNING,
+  DeepResearchJobStatus.WRITING,
+  DeepResearchJobStatus.EXTENDING,
+  DeepResearchJobStatus.PAUSED_BUDGET,
+  DeepResearchJobStatus.PAUSED_OWNER,
+  DeepResearchJobStatus.WAITING_REMOTE,
 ]);
+
+/** A job in one of these is over: nothing about it changes any more. */
+export const DEEP_RESEARCH_SETTLED_STATUSES: ReadonlySet<string> = new Set<string>([
+  DeepResearchJobStatus.COMPLETED,
+  DeepResearchJobStatus.COMPLETED_PARTIAL,
+  DeepResearchJobStatus.CANCELLED,
+  DeepResearchJobStatus.FAILED,
+]);
+
+/** A job in one of these is doing nothing until someone or something lets it go on. */
+export const DEEP_RESEARCH_PAUSED_STATUSES: ReadonlySet<string> = new Set<string>([
+  DeepResearchJobStatus.PAUSED_BUDGET,
+  DeepResearchJobStatus.PAUSED_OWNER,
+  DeepResearchJobStatus.WAITING_REMOTE,
+]);
+
+export const DEEP_RESEARCH_PAUSE_REASON_KEYS: Readonly<Record<DeepResearchPauseReason, string>> = {
+  [DeepResearchPauseReason.BUDGET_REACHED]: 'deepResearchJobs.pause.budget',
+  [DeepResearchPauseReason.OWNER]: 'deepResearchJobs.pause.owner',
+  [DeepResearchPauseReason.CONSENT]: 'deepResearchJobs.pause.consent',
+  [DeepResearchPauseReason.PROVIDER_OUTAGE]: 'deepResearchJobs.pause.outage',
+  [DeepResearchPauseReason.BUSY]: 'deepResearchJobs.pause.busy',
+};
 
 export const DEEP_RESEARCH_STATUS_KEYS: Readonly<Record<DeepResearchJobStatus, string>> = {
   [DeepResearchJobStatus.QUEUED]: 'deepResearch.status.queued',
   [DeepResearchJobStatus.RUNNING]: 'deepResearch.status.running',
   [DeepResearchJobStatus.WRITING]: 'deepResearchJobs.status.writing',
+  [DeepResearchJobStatus.EXTENDING]: 'deepResearchJobs.status.extending',
+  [DeepResearchJobStatus.PAUSED_BUDGET]: 'deepResearchJobs.status.pausedBudget',
+  [DeepResearchJobStatus.PAUSED_OWNER]: 'deepResearchJobs.status.pausedOwner',
+  [DeepResearchJobStatus.WAITING_REMOTE]: 'deepResearchJobs.status.waitingRemote',
   [DeepResearchJobStatus.COMPLETED_PARTIAL]: 'deepResearchJobs.status.completedPartial',
   [DeepResearchJobStatus.COMPLETED]: 'deepResearch.status.completed',
   [DeepResearchJobStatus.CANCELLED]: 'deepResearch.status.cancelled',
@@ -79,6 +152,7 @@ export const DEEP_RESEARCH_STOP_KEYS: Readonly<Record<DeepResearchStopReason, st
   [DeepResearchStopReason.PLAN_NO_LONGER_ALLOWS]: 'deepResearch.stop.planChanged',
   [DeepResearchStopReason.TOO_MANY_RESTARTS]: 'deepResearch.stop.tooManyRestarts',
   [DeepResearchStopReason.INTERNAL_ERROR]: 'deepResearch.stop.internalError',
+  [DeepResearchStopReason.CONSENT_MISSING]: 'deepResearch.stop.consentMissing',
 };
 
 export const DEEP_RESEARCH_REFUSAL_KEYS: Readonly<Record<DeepResearchRefusal, string>> = {
@@ -137,3 +211,12 @@ export const DEEP_RESEARCH_AVAILABILITY_CHOICES: ReadonlyArray<{
     hintKey: 'deepResearchHub.availability.everyoneHint',
   },
 ];
+
+export const DEEP_RESEARCH_DISCLOSURE_CATEGORY_KEYS: Readonly<
+  Record<DeepResearchDisclosureCategory, string>
+> = {
+  [DeepResearchDisclosureCategory.CREDENTIAL]: 'deepResearch.disclosure.categoryCredential',
+  [DeepResearchDisclosureCategory.PERSONAL]: 'deepResearch.disclosure.categoryPersonal',
+  [DeepResearchDisclosureCategory.HEALTH_MONEY]: 'deepResearch.disclosure.categoryHealthMoney',
+  [DeepResearchDisclosureCategory.CONFIDENTIAL]: 'deepResearch.disclosure.categoryConfidential',
+};

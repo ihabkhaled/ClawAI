@@ -7,6 +7,7 @@ import { ResearchJobEvidenceRepository } from '../repositories/research-job-evid
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { planDocumentOf } from '../utilities/deep-plan-document.utility';
 import { evidenceOf } from '../utilities/deep-evidence.utility';
+import { fallbackReportOf } from '../utilities/deep-fallback-report.utility';
 import { DeepPlannerLimitsService } from './deep-planner-limits.service';
 
 /** The statuses a report can be written for: waiting for it, or ended without it (a late report is still taken). */
@@ -30,11 +31,13 @@ export class DeepJobEvidenceService {
     if (job?.deletedAt !== null || !EVIDENCE_STATUSES.has(job.status)) {
       throw new EntityNotFoundException('ResearchJob', jobId);
     }
-    return evidenceOf(
-      job,
-      await this.evidence.sourcesForEvidence(job.id),
-      planDocumentOf(job.researchPlan),
-      this.planner.current(),
-    );
+    const sources = await this.evidence.sourcesForEvidence(job.id);
+    const limits = this.planner.current();
+    // The finished report travels with the evidence so a new chat about this job can show it.
+    const report = job.reportMarkdown ?? fallbackReportOf(job, sources, limits.evidenceMaxSources);
+    return {
+      ...evidenceOf(job, sources, planDocumentOf(job.researchPlan), limits),
+      ...(report ? { reportMarkdown: report } : {}),
+    };
   }
 }

@@ -24,10 +24,72 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     queued: 'Wartet',
     running: 'Recherchiert',
     writing: 'Schreibt den Bericht',
+    extending: 'Budget wird aufgestockt',
+    pausedBudget: 'Wartet auf deine Entscheidung',
+    pausedOwner: 'Von dir pausiert',
+    waitingRemote: 'Wartet auf eine Quelle',
+    working: 'In Arbeit',
     completed: 'Fertig',
     completedPartial: 'Fertig mit Lücken',
     cancelled: 'Abgebrochen',
     failed: 'Fehlgeschlagen',
+  },
+  pause: {
+    budget: 'Das Ausgabenlimit wurde erreicht.',
+    owner: 'Du hast diesen Auftrag pausiert.',
+    consent: 'Er wartet auf deine Erlaubnis.',
+    outage: 'Ein benötigter Dienst antwortet nicht.',
+    busy: 'Das System ist ausgelastet.',
+    deadline: 'Wenn Sie nicht bis {deadline} antworten, schließen wir mit dem Vorhandenen ab.',
+    extending: 'Das Geld wird dem Auftrag hinzugefügt.',
+    noTopUp:
+      'Derzeit kann kein weiteres Geld hinzugefügt werden. Jetzt abschließen oder die Frist abwarten.',
+    amountLabel: 'Hinzuzufügender Betrag (USD)',
+    add: 'Hinzufügen und fortfahren',
+    addAmount: '{amount} hinzufügen und fortfahren',
+    range: 'Von {min} bis {max}.',
+    finish: 'Jetzt abschließen',
+    finishTitle: 'Mit dem Gefundenen abschließen?',
+    finishBody:
+      'Es wird nicht weiter gesucht und der Bericht wird aus dem Gefundenen geschrieben. Bereits geleistete Arbeit wird berechnet; die Beträge stehen im Geldfeld.',
+    keep: 'Weitersuchen',
+    failed: 'Das hat nicht geklappt. Prüfe den Auftrag und versuche es erneut.',
+  },
+  money: {
+    title: 'Kosten dieses Auftrags',
+    limit: 'Ihr Limit',
+    used: 'Bisher verbraucht',
+    held: 'Zurückgelegt',
+    left: 'Übrig',
+    charged: 'Berechnet',
+    returned: 'Ihrem Guthaben zurückgegeben',
+    lineBase: 'Suche und Bericht',
+    lineVideo: 'Video-Transkripte',
+    lineLanguages: 'Weitere Sprachen',
+    lineExhaustive: 'Erschöpfende Suche',
+    lineReview: 'Zweite Prüfung',
+    lineUsed: '{used} von {price} verbraucht',
+    chargedInFull: 'Der volle Preis dieser Option wird berechnet, auch wenn Sie abbrechen.',
+    jobChargedInFull:
+      'Der volle Preis des Auftrags selbst wird berechnet, auch wenn Sie abbrechen.',
+  },
+  consequence: {
+    cancelNow:
+      'Wenn du jetzt abbrichst, zahlst du {charged}, und {returned} gehen an dein Guthaben zurück. Noch laufende Arbeit kann dazukommen.',
+    finishNow: 'Bisher genutzt: {used}. Wenn du jetzt abschließt, zahlst du höchstens {limit}.',
+  },
+  ownerPause: {
+    pause: 'Pausieren',
+    resume: 'Fortsetzen',
+    pausing: 'Pause nach dem laufenden Schritt. Bereits Erledigtes bleibt erhalten.',
+    until: 'Wenn du bis {deadline} nicht fortsetzt, schreiben wir den Bericht aus dem Gefundenen.',
+    finish: 'Jetzt abschließen',
+    finishTitle: 'Jetzt abschließen?',
+    finishBody:
+      'Wir beenden die Suche und schreiben den Bericht aus dem bisher Gefundenen. Für die Abrechnung gelten die üblichen Regeln für einen vorzeitigen Abschluss.',
+    confirm: 'Bericht schreiben',
+    keep: 'Pausiert lassen',
+    failed: 'Das hat nicht geklappt. Lade neu, um den Stand des Auftrags zu sehen.',
   },
   origin: {
     page: 'Diese Seite',
@@ -116,6 +178,11 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     delete: 'Der Auftrag konnte nicht gelöscht werden.',
     export: 'Der Export ist fehlgeschlagen. Versuche es erneut.',
     noReport: 'Dieser Auftrag hat keinen Bericht zum Exportieren.',
+    pauseDecided:
+      'Diese Frage wurde bereits beantwortet. Lade neu, um den Stand des Berichts zu sehen.',
+    nothingToFinish: 'Es gibt noch nichts, woraus ein Bericht geschrieben werden kann.',
+    pauseUnavailable: 'Dieser Auftrag kann jetzt nicht pausiert werden.',
+    reportFundsSpent: 'Das für diesen Bericht zurückgelegte Geld ging beim Schreiben aus.',
   },
   form: {
     model: 'Berichtsmodell',
@@ -145,19 +212,30 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Eine Tiefenrecherche kaufen',
-    body: 'Deine enthaltenen Aufträge für diesen Monat sind verbraucht. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
+    body: 'Deine enthaltenen Aufträge für diesen Monat sind verbraucht. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf das Ausgegebene fällt eine Servicegebühr an.',
     bodyExtra:
-      'Kaufe eine zusätzliche Tiefenrecherche mit eigenem Budget; sie verbraucht keinen deiner enthaltenen Aufträge. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
-    who: 'Du bezahlst diesen Auftrag mit einem Budget deiner Wahl: Es wird von deinem Guthaben reserviert, sobald du auf Start drückst, der Auftrag stoppt dort und der ungenutzte Teil wird zurückgegeben. Suchen und Seitenabrufe zählen weiterhin zum Web-Such- und Seitenabruf-Kontingent deines Tarifs, wie die Recherche im Chat.',
+      'Kaufe eine zusätzliche Tiefenrecherche mit eigenem Budget; sie verbraucht keinen deiner enthaltenen Aufträge. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf das Ausgegebene fällt eine Servicegebühr an.',
+    who: 'Du bezahlst diesen Auftrag mit einem Budget deiner Wahl: Es wird von deinem Guthaben reserviert, sobald du auf Start drückst, der Auftrag stoppt dort und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Suchen und Seitenabrufe zählen weiterhin zum Web-Such- und Seitenabruf-Kontingent deines Tarifs, wie die Recherche im Chat.',
     label: 'Budget',
     range: 'Von {min} bis {max}',
-    fee: 'Enthält {fee} Servicegebühr auf das Ausgegebene.',
+    options: 'Zu diesem Auftrag hinzufügen',
+    fee: 'Enthält eine Servicegebühr auf das Ausgegebene.',
     confirm: '{price} reservieren und starten',
     buyTitle: 'Tiefenrecherche kaufen',
     buyBody:
-      'Starte eine zusätzliche Tiefenrecherche mit einem Budget deiner Wahl. Das Budget wird beim Start vom Guthaben reserviert, der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
+      'Starte eine zusätzliche Tiefenrecherche mit einem Budget deiner Wahl. Das Budget wird beim Start vom Guthaben reserviert, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf das Ausgegebene fällt eine Servicegebühr an.',
     buyCta: 'Thema wählen und starten',
     buyNoCredit: 'Lade Guthaben auf, um eine Tiefenrecherche zu kaufen.',
+  },
+  quote: {
+    title: 'Tiefenrecherche starten',
+    body: 'Wähle ein Ausgabenlimit: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt trotzdem den Bericht aus dem Gefundenen, und was auf dein Guthaben zurückfließt, richtet sich nach den Storno- und Erstattungsregeln der Tiefenrecherche. Auf den ausgegebenen Betrag fällt eine Servicegebühr an.',
+    kept: 'Aufbewahrung deines Berichts in Tagen: {days}',
+    keptForever: 'Dein Bericht läuft nicht automatisch ab.',
+    dailyLimit:
+      'Du hast das heutige Ausgabenlimit für Tiefenrecherche erreicht. Versuche es morgen erneut.',
+    unavailable:
+      'Die Tiefenrecherche kann gerade nicht gestartet werden. Es wurde nichts abgebucht.',
   },
   refusal: {
     noCreditOrLimit:
@@ -166,6 +244,21 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange:
       'Dieses Budget liegt außerhalb des erlaubten Bereichs. Wähle einen anderen Betrag.',
     accountTooNew: 'Dein Konto ist für Tiefenrecherche noch zu neu. Versuche es später erneut.',
+  },
+  report: {
+    versionLabel: 'Berichtsversion',
+    written: 'Wie geschrieben',
+    version: 'Version {number}',
+    languageLabel: 'Sprache des Berichts',
+    original: 'Original',
+    translating: 'Wird übersetzt…',
+    edit: 'Bearbeiten',
+    editLabel: 'Berichtstext',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
+    translateFailed: 'Die Übersetzung konnte nicht erstellt werden. Das Original wird angezeigt.',
+    saveFailed:
+      'Ihre Änderung konnte nicht gespeichert werden. Vielleicht wurde der Bericht anderswo geändert; laden Sie neu und versuchen Sie es erneut.',
   },
   detail: {
     back: 'Alle Aufträge',
@@ -183,5 +276,7 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} Suchen · {read} Seiten gelesen · {found} gefunden · {duration}',
     notFoundTitle: 'Auftrag nicht gefunden',
     notFoundDescription: 'Er wurde möglicherweise gelöscht.',
+    keptUntil: 'Der Bericht wird bis {date} aufbewahrt und dann gelöscht.',
+    noExpiry: 'Der Bericht läuft nicht automatisch ab.',
   },
 };

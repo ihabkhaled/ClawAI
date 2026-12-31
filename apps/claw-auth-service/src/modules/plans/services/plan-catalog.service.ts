@@ -7,6 +7,8 @@ import { SystemSettingService } from '../../system-settings/services/system-sett
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { DEEP_RESEARCH_PUBLIC_SETTING_KEY } from '../constants/plan-deep-research.constants';
+import { DEEP_RESEARCH_CUTOVER_SETTING_KEY } from '../../deep-research-allowance/constants/deep-research-price-policy.constants';
+import { reportRetentionDaysOf } from '../../deep-research-allowance/utilities/deep-research-retention.utility';
 import { PlanIntervalPricingService } from './plan-interval-pricing.service';
 import { PlanBillingRepository } from '../repositories/plan-billing.repository';
 import { PlansRepository } from '../repositories/plans.repository';
@@ -57,6 +59,10 @@ export class PlanCatalogService {
       false,
     );
 
+    // Once the older price rule is over no plan includes a job or sells one at a flat price.
+    const olderRuleOver =
+      deepResearchPublic && (await this.settings.find(DEEP_RESEARCH_CUTOVER_SETTING_KEY)) !== null;
+
     // One admin setting for every plan: the pricing pages draw "then $X each" from it, never a literal.
     const deepResearchPrice = this.tunables.get(
       authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd,
@@ -71,6 +77,8 @@ export class PlanCatalogService {
           rules.map(toFeatureRuleView),
           deepResearchPublic,
           deepResearchPrice,
+          olderRuleOver,
+          olderRuleOver ? { retentionDays: reportRetentionDaysOf(plan, this.tunables) } : null,
         );
       }),
     );

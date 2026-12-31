@@ -1,5 +1,7 @@
 # Task Router
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 Maps a **kind of task** to the rules to read, skills to use, reviewers to
 involve, and the validation lane to run. This mirrors the machine-driven
 `.ai/packs/` bundles: `npm run knowledge:context -- --task="…"` classifies your
@@ -98,3 +100,5 @@ And before release: `npm run release:preflight`.
   file, installer, nginx, CI, and shared-constants; a new service follows
   [skills/add-a-new-service.md](../skills/add-a-new-service.md) (incl. the production `.env`).
   ([environment-ownership-map.md](environment-ownership-map.md))
+
+Review when: a rule, skill, reviewer or task pack is added or renamed.

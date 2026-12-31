@@ -1,3 +1,4 @@
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +7,19 @@ import { DeepResearchGateDialog } from '@/components/research/deep/chat/deep-res
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import type { DeepResearchBudgetChoice } from '@/types/deep-research-chat.types';
+import type { DeepResearchOptionsChoice } from '@/types/deep-research-jobs.types';
+import {
+  budgetChoiceOf,
+  budgetTermsOf,
+  optionsChoiceOf,
+} from '@/utilities/deep-research-budget.utility';
+
+vi.mock('@/components/billing/portal-deep-research-price-rules', () => ({
+  PortalDeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
 
 vi.mock('@/lib/i18n', async () =>
   (
@@ -22,7 +36,6 @@ const choice: DeepResearchBudgetChoice = {
   minMicroUsd: 1_000_000,
   maxMicroUsd: 10_000_000,
   initialMicroUsd: 2_000_000,
-  marginBps: 1060,
 };
 
 const drag = (value: number): void => {
@@ -48,11 +61,38 @@ describe('consent dialog with a budget', () => {
     return onConfirm;
   };
 
-  it('starts at the server default and shows the range and the fee', () => {
+  it('starts at the server default and shows the range and that a fee applies, with no percent', () => {
     show();
     expect(screen.getByTestId('deep-research-budget-value').textContent).toBe('$2.00');
     expect(screen.getByText('From $1.00 to $10.00')).toBeTruthy();
-    expect(screen.getAllByText(/10\.6%/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Includes a service fee on what is spent.')).toBeTruthy();
+    expect(screen.getByTestId('deep-research-consent').textContent).not.toMatch(/%|\{fee\}/);
+  });
+
+  it.each([
+    ['an older server that still sends marginBps', { marginBps: 2500 }],
+    ['a server that leaves it out', {}],
+  ])('draws the picker from the answer of %s', (_name, extra) => {
+    const terms = budgetTermsOf({
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 10_000_000,
+      defaultMicroUsd: 2_000_000,
+      ...extra,
+    });
+    render(
+      <DeepResearchConsentDialog
+        t={translateDeepChat}
+        locale="en"
+        open
+        budget={budgetChoiceOf(terms, 50_000_000)}
+        price="$1.00"
+        isStarting={false}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('deep-research-budget-value').textContent).toBe('$2.00');
+    expect(screen.getByTestId('deep-research-consent').textContent).not.toContain('%');
   });
 
   it('confirms with the amount the person picked, not the flat price', () => {
@@ -117,6 +157,7 @@ describe('chat gate with a budget', () => {
   it('sends the picked budget as the choice', () => {
     const onConfirm = vi.fn();
     render(<DeepResearchGateDialog gate={paid} open onConfirm={onConfirm} onClose={vi.fn()} />);
+    expect(screen.getByTestId('deep-research-gate').textContent).not.toMatch(/%|\{fee\}/);
     drag(7_000_000);
     fireEvent.click(screen.getByTestId('deep-research-gate-confirm'));
     expect(onConfirm).toHaveBeenCalledWith({ budgetMicroUsd: 7_000_000 });
@@ -135,5 +176,62 @@ describe('chat gate with a budget', () => {
     drag(3_000_000);
     fireEvent.click(screen.getByTestId('deep-research-gate-smaller'));
     expect(onConfirm).toHaveBeenCalledWith({ smallerReport: true, budgetMicroUsd: 3_000_000 });
+  });
+});
+
+describe('consent dialog with extras', () => {
+  const show = (options: DeepResearchOptionsChoice | null, onConfirm = vi.fn()) =>
+    render(
+      <DeepResearchConsentDialog
+        t={translateDeepChat}
+        locale="en"
+        open
+        budget={choice}
+        options={options}
+        price="$1.00"
+        isStarting={false}
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />,
+    );
+
+  it('shows nothing extra without a quote', () => {
+    expect(optionsChoiceOf(null, [])).toBeNull();
+    show(null);
+    expect(screen.queryByTestId('deep-research-options')).toBeNull();
+  });
+
+  it('lists each extra with its price, disables an unaffordable one and keeps the budget above the minimum', () => {
+    const toggle = vi.fn();
+    const onConfirm = vi.fn();
+    const row = { priceMicroUsd: 3_000_000, plannedUnits: 1 };
+    show(
+      {
+        rows: [
+          {
+            ...row,
+            key: DeepResearchPriceLineKey.AUDIOVISUAL_VIDEO,
+            checked: true,
+            disabled: false,
+          },
+          { ...row, key: DeepResearchPriceLineKey.SECOND_REVIEW, checked: false, disabled: true },
+        ],
+        chosen: [],
+        minMicroUsd: 4_000_000,
+        maxMicroUsd: 8_000_000,
+        toggle,
+      },
+      onConfirm,
+    );
+    expect(screen.getByTestId('deep-research-options').textContent).toContain('$3.00');
+    expect(screen.getByTestId('deep-research-option-SECOND_REVIEW')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByTestId('deep-research-budget-value').textContent).toBe('$4.00');
+    fireEvent.click(screen.getByTestId('deep-research-option-AUDIOVISUAL_VIDEO'));
+    expect(toggle).toHaveBeenCalledWith(DeepResearchPriceLineKey.AUDIOVISUAL_VIDEO);
+    fireEvent.click(screen.getByTestId('deep-research-consent-confirm'));
+    expect(onConfirm).toHaveBeenCalledWith(4_000_000);
   });
 });

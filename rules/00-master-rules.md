@@ -184,6 +184,8 @@ one place: [rules/24](24-generated-files-and-knowledge-freshness.md#generated-ar
 - **Review checklist** — this file is an index, so its enforcement is that the
   rules it points at are themselves enforced.
 
+- Mechanism: `tools/knowledge/coverage.mjs` - a rule nobody indexes fails.
+
 ## Definition of done
 
 - [ ] Every rule file in `rules/` appears in this catalog or in `rules/README.md`.

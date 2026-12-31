@@ -79,3 +79,12 @@ describe('buildHealingPool (ADR-181)', () => {
     expect(buildHealingPool(entitlements, [model('OPENAI', 'gpt', 'LOW')])).toBeUndefined();
   });
 });
+
+describe('models only bought credit opens (ADR-350)', () => {
+  it('are never put in the healing pool', () => {
+    const opened = { ...entitlements, creditUnlockedModels: ['GROK/mini'] };
+    const catalog = [model('GEMINI', 'flash', 'LOW'), model('GROK', 'mini', 'LOW')];
+    expect(buildHealingPool(opened, catalog)?.pool.map((entry) => entry.model)).toEqual(['flash']);
+    expect(buildHealingPool(entitlements, catalog)?.pool).toHaveLength(2);
+  });
+});

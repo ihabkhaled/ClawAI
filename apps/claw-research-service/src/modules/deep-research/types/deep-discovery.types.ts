@@ -1,3 +1,5 @@
+import type { DeepLedgerJob } from './deep-ledger.types';
+import type { DeepDateWindow } from './deep-research-scope.types';
 import type {
   ResearchJobSource,
   ResearchReadRoute,
@@ -9,6 +11,10 @@ import type { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
 
 /** Every number discovery uses, read once per slice from the registry (`research.deepDiscovery.*`). */
 export type DeepDiscoveryTunables = {
+  adaptiveRoutingEnabled: boolean;
+  routingSampleQueries: number;
+  routingEnginesPerQuery: number;
+  maxQueriesWithoutNewSite: number;
   pagesPerQuery: number;
   resultsPerPage: number;
   rateLimitBackoffMs: number;
@@ -53,6 +59,8 @@ export type DeepJobBounds = {
   maxMinutes: number;
   maxPages: number;
   maxLinks: number;
+  /** Answered searches in a row with no new website before the job is saturated; 0 or absent = no such rule. */
+  maxDrySiteQueries?: number;
   /** Null = no money cap. */
   maxCostMicroUsd: number | null;
 };
@@ -62,8 +70,12 @@ export type DeepJobEngine = {
   row: SearchProvider;
   /** Micro-USD per call: the row's own price, else the admin's price of its kind, else 0. */
   callPriceMicroUsd: number;
-  /** The part of that price the search service already books by the admin's price of the row's kind. */
-  kindPriceMicroUsd: number;
+  /** What the search service itself already books for one answered call of this row. */
+  bookedPriceMicroUsd: number;
+  /** False when nobody set a price for this row and its kind is not free: a ledger job does not ask it. */
+  priced: boolean;
+  /** 1 when the row cannot be asked for a deeper page; absent when it can. */
+  maxPages?: number;
 };
 
 /** A source as the selector sees it: where it ranked, what it is, how it was reached. */
@@ -110,7 +122,9 @@ export type DeepJobSelection = {
 export type DeepJobReadOutcome =
   | { kind: 'READ'; id: string; page: DeepJobReadPageResult }
   | { kind: 'BLOCKED'; id: string; failure: DeepJobReadFailure }
-  | { kind: 'FAILED'; id: string; failure: DeepJobReadFailure; attempts: number };
+  | { kind: 'FAILED'; id: string; failure: DeepJobReadFailure; attempts: number }
+  /** Never fetched: the pages phase ended while it still waited behind other reads. It goes back to the unread pages. */
+  | { kind: 'DEFERRED'; id: string };
 
 export type DeepJobReadPageResult = {
   title: string | null;
@@ -138,7 +152,20 @@ export type DeepJobReadTotals = {
 };
 
 /** What every engine answered for one query. */
+/** What one engine row did for a job: requests, answers, links the job did not have, time. */
+export type DeepEngineStats = { sent: number; answered: number; unique: number; ms: number };
+
+/** One row's part of one query. */
+export type DeepEngineAnswer = {
+  rowId: string;
+  sent: number;
+  answered: number;
+  keys: string[];
+  ms: number;
+};
+
 export type DeepJobQueryAnswer = {
+  byEngine?: DeepEngineAnswer[];
   hits: DeepJobHit[];
   /** Result-page requests sent and answered (a cache hit counts as answered). */
   sent: number;
@@ -150,9 +177,17 @@ export type DeepJobQueryAnswer = {
   rateLimited: boolean;
   /** The owner's search allowance refused a call: nothing more may be asked. */
   allowanceRefused: boolean;
+  /** The job's money cap had no room for a call. */
+  moneyRefused: boolean;
 };
 
 export type DeepJobQueryRequest = {
+  /** Publication window the engines are asked for; absent = any date. */
+  window?: DeepDateWindow | null;
+  /** Set for a job that holds money before every paid call. */
+  ledger?: DeepLedgerJob;
+  /** The price line that pays; absent = the job itself. */
+  lineKey?: string;
   userId: string;
   query: string;
   meta: DeepJobQueryMeta | undefined;
@@ -173,7 +208,18 @@ export type DeepJobPagesInput = {
 };
 
 /** What one slice's searches run with. */
+export type DeepJobProviderReadOptions = {
+  /** The shortest provider text that counts as the page. */
+  minChars: number;
+  concurrency: number;
+  deadlineMs: number;
+  /** Would a fetch of this address be allowed (domain policy and robots.txt)? */
+  mayUse: (url: string) => Promise<boolean>;
+};
+
 export type DeepJobSearchInput = {
+  /** Websites the job already has, for the new-site stop rule; absent = not counted. */
+  knownHosts?: Set<string>;
   /** The queries charged to this slice, in order. */
   queries: readonly string[];
   /** What the planner said about a queued query, by `queryKeyOf(query)`. */
@@ -185,6 +231,8 @@ export type DeepJobSearchInput = {
   maxMinutes?: number;
   /** Money still free under the job's cap, counting what this slice has already spent; null = no cap. */
   moneyLeft: () => number | null;
+  /** The price line that pays for these searches; absent = the job itself. */
+  lineKey?: string;
 };
 
 /** What one slice works under, read once at its start so it never sees two values of a setting. */

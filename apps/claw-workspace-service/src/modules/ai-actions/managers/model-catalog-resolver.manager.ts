@@ -3,6 +3,7 @@ import {
   ENTITLEMENTS_ADAPTER,
   type EntitlementsAdapter,
   isModelAllowedForUsage,
+  isModelUnlockedByCredit,
   ModelUsageType,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
@@ -171,7 +172,12 @@ export class ModelCatalogResolverManager {
           ),
         )
       : NO_COST_CLASSES;
+    // A model only bought credit opens is the user's own pick, never an automatic one (ADR-350).
+    const opened = (provider: string, model: string): boolean =>
+      isModelUnlockedByCredit(entitlements, provider, model) ||
+      isModelUnlockedByCredit(entitlements, provider, bareModelId(model));
     const allowed = (provider: string, model: string): boolean =>
+      !opened(provider, model) &&
       isModelAllowedForUsage(
         entitlements,
         provider,

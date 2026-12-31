@@ -2067,3 +2067,16 @@
 :is(:lang(ja), :lang(zh)) :is(h1, h2, h3, h4) {
   line-height: 1.25;
 }
+
+/* Maths in an answer: always left-to-right, and a wide formula scrolls inside itself (phone widths). */
+.katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}

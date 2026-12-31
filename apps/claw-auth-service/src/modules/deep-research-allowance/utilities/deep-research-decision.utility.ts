@@ -4,15 +4,17 @@ import {
   type DeepResearchAllowanceSnapshot,
   type DeepResearchBudgetTerms,
   DeepResearchJobSize,
+  DeepResearchPricePolicyVersion,
 } from '@claw/shared-types';
 
-import { PlanFeatureWindow } from '../../../generated/prisma';
+import { DeepResearchAdmissionBilling, PlanFeatureWindow } from '../../../generated/prisma';
 
 import { toSafeBalanceNumber } from '../../credit/utilities/credit-bucket.utility';
 import {
   DEEP_RESEARCH_BPS_PER_WHOLE as BPS_PER_WHOLE,
   DEEP_RESEARCH_CREDIT_REQUEST_PREFIX,
   DEEP_RESEARCH_MS_PER_HOUR,
+  DEEP_RESEARCH_SETTLE_BATCH_PREFIX,
 } from '../constants/deep-research-allowance.constants';
 import {
   type DeepResearchBudgetSettings,
@@ -92,6 +94,15 @@ export function toAdmissionResult(input: DeepResearchResultInput): DeepResearchA
         ? null
         : toSafeBalanceNumber(input.budgetMicroUsd),
     ...(input.terms === undefined ? {} : { budget: input.terms }),
+    // Only a caller that named the newer rule is sent these: an older one never sees a field it does not know.
+    ...(typeof input.pricePolicyVersion === 'number'
+      ? { pricePolicyVersion: input.pricePolicyVersion }
+      : {}),
+    ...(input.eligibility === undefined ? {} : { eligibility: input.eligibility }),
+    ...(input.optionCaps === undefined ? {} : { optionCaps: input.optionCaps }),
+    ...(typeof input.reportRetentionDays === 'number'
+      ? { reportRetentionDays: input.reportRetentionDays }
+      : {}),
   };
 }
 
@@ -156,17 +167,15 @@ export function budgetKeep(budget: bigint, spent: bigint, marginBps: number): bi
   return grown < budget ? grown : budget;
 }
 
-/** The picker's range: the registry's, opening on the plan's own per-job cap kept inside it. */
-export function toBudgetTerms(
-  settings: DeepResearchBudgetSettings,
-  planCapMicroUsd: number | null,
-): DeepResearchBudgetTerms {
-  const wanted = planCapMicroUsd ?? settings.minMicroUsd;
+/**
+ * The picker's range: the registry's, opening on its low end. These terms reach customers, so they carry neither
+ * the margin nor anything derived from a plan's per-job cap.
+ */
+export function toBudgetTerms(settings: DeepResearchBudgetSettings): DeepResearchBudgetTerms {
   return {
     minMicroUsd: settings.minMicroUsd,
     maxMicroUsd: settings.maxMicroUsd,
-    defaultMicroUsd: Math.min(Math.max(wanted, settings.minMicroUsd), settings.maxMicroUsd),
-    marginBps: settings.marginBps,
+    defaultMicroUsd: settings.minMicroUsd,
   };
 }
 
@@ -177,9 +186,52 @@ export function sleep(ms: number): Promise<void> {
   });
 }
 
+/** The price rule of a row or a caller: none stored or named means the older rules, which are version 1. */
+export function pricePolicyOf(version: number | null | undefined): number {
+  return version ?? DeepResearchPricePolicyVersion.INCLUDED_OR_BOUGHT;
+}
+
+/** How a claim that takes money is stored: a wallet claim stays WALLET through its quote and its charge. */
+export function chargedBillingOf(row: {
+  billing: DeepResearchAdmissionBilling;
+}): DeepResearchAdmissionBilling {
+  return row.billing === DeepResearchAdmissionBilling.WALLET
+    ? DeepResearchAdmissionBilling.WALLET
+    : DeepResearchAdmissionBilling.PAID;
+}
+
+/** The cap a wallet job was accepted with; nothing for the other kinds, whose cap follows today's settings. */
+export function acceptedCapOf(row: {
+  billing: DeepResearchAdmissionBilling;
+  maxCostMicroUsd: bigint | null;
+  reportRetentionDays: number | null;
+}): { maxCostMicroUsd?: number | null; reportRetentionDays?: number | null } {
+  if (row.billing !== DeepResearchAdmissionBilling.WALLET) return {};
+  return {
+    maxCostMicroUsd: row.maxCostMicroUsd === null ? null : Number(row.maxCostMicroUsd),
+    reportRetentionDays: row.reportRetentionDays,
+  };
+}
+
 /** One credit request id per attempt: a released request that is admitted again can never find the old debit. */
 export function creditRequestIdFor(row: { id: string; attempt: number }): string {
   return `${DEEP_RESEARCH_CREDIT_REQUEST_PREFIX}${row.id}:${String(row.attempt)}`;
+}
+
+/** The one key the settlement of an attempt refunds its charges under, however many top-ups paid for it. */
+export function settleBatchKeyFor(row: { id: string; attempt: number }): string {
+  return `${DEEP_RESEARCH_SETTLE_BATCH_PREFIX}${row.id}:${String(row.attempt)}`;
+}
+
+/** What of a budget and its top-ups stays paid. A CONSUME that names no spend keeps all of it. */
+export function budgetKeepOf(
+  row: { budgetMarginBps: number | null },
+  totalMicroUsd: bigint,
+  spentMicroUsd: number | undefined,
+): bigint {
+  return spentMicroUsd === undefined
+    ? totalMicroUsd
+    : budgetKeep(totalMicroUsd, BigInt(spentMicroUsd), row.budgetMarginBps ?? 0);
 }
 
 /** The usage-record key of an attempt: the request id itself for the first, a new key for each retry. */

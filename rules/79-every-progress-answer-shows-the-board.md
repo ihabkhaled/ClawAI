@@ -1,6 +1,6 @@
 # 79 — Every progress answer shows the board
 
-**Status:** STRICT, process (owner decision, 2026-12-24) · **Owner:** tooling ·
+**Status:** STRICT, process (owner decisions, 2026-12-24 and 2026-12-30) · **Owner:** tooling ·
 **Extends:** [rules/29](29-communication-style.md) (short, plain, English), [rules/77](77-work-lands-in-small-slices.md) (slices) ·
 **Runbook:** [`skills/show-the-progress-board.md`](../skills/show-the-progress-board.md)
 
@@ -11,8 +11,9 @@ each part is, what is stuck. Prose counts ("28 working") do not show that, and e
 
 ## Applies to
 
-Every agent, tool and window, whenever work has two or more parts: agents, slices, tasks or sub-tasks. One small task needs
-no board; one line does it.
+Every agent, tool and window. A new chat opens with the board (item 9). After that, every status update about work with
+two or more parts (agents, slices, tasks or sub-tasks) opens with it. Only a later update about one small task may be one
+line. A sub-agent reports to its lead; the window that talks to the owner sends the board.
 
 ## Mandatory rules
 
@@ -31,18 +32,25 @@ no board; one line does it.
 6. **Groups in chat, everything in the file.** Chat shows the total and the groups, at most about 8 rows. `--out` keeps the
    full tree with every sub-task up to date; send all rows when he asks for them.
 7. **Live progress is checked every 30 seconds** while agents work and the owner asked for it: `--watch --every 30`. It
-   reports only when something changed, because a repeated board costs quota and says nothing.
+   reports only when something changed. This is the check; item 10 says when the owner gets a board.
 8. **Under the board, at most 5 short lines:** what finished, what is blocked, what he must decide. The board replaces the
    list of agents; do not send both.
+9. **Every new chat opens with the board, unasked** (owner, 2026-12-30), before anything else, even when there is only one
+   task: it is then one row.
+10. **While work runs, an updated board is sent every 2 minutes** (owner, 2026-12-30; 1 to 2 minutes), asked or not, also
+    when no bar moved; the line under it says what is running. Where the tool has a session timer, set one, and stop it when
+    nothing runs.
 
 ## Enforcement
 
 - `tools/__tests__/progress-board.test.mjs` proves the drawing: the steps, the averages, that an open part never shows
   100%, and that an old report does not count.
-- Whether a reply contains the board is behaviour: review checklist, no automatic check.
+- Whether a reply contains the board, and how often, is behaviour: review checklist. The `SessionStart` hook
+  `.claude/hooks/progress-board.mjs` draws the first board (`tools/__tests__/progress-board-hook.test.mjs`); nothing checks the resend.
 
 ## Definition of done
 
+- [ ] The chat opened with the board, and a new one followed every 2 minutes while work ran.
 - [ ] The board file lists every task and sub-task, with a report or a log for each agent.
 - [ ] The reply shows the tool's own output, then at most 5 lines.
 - [ ] The note says what is not combined, tested or released yet.

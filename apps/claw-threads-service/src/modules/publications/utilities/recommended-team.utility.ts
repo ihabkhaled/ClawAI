@@ -1,5 +1,6 @@
 import {
   isModelAllowedForUsage,
+  isModelUnlockedByCredit,
   ModelUsageType,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
@@ -51,6 +52,7 @@ export function classifyModel(
       model.model,
       ModelUsageType.PRIMARY,
       costClassOf(costClasses, model.provider, model.model),
+      { honourBoughtCredit: true },
     )
   ) {
     return ThreadModelAvailability.NEEDS_PLAN;
@@ -193,6 +195,8 @@ export function buildRecommendedTeam(
 ): RecommendedTeam | null {
   const usableByPlan = catalog.filter(
     (model) =>
+      // A model only bought credit opens is the user's own pick, never an automatic one (ADR-350).
+      !isModelUnlockedByCredit(entitlements, model.provider, model.model) &&
       classifyModel(entitlements, model, costClasses) === ThreadModelAvailability.AVAILABLE,
   );
   // Healthy models first; a degraded one is only used when nothing healthy is left.

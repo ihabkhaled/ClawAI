@@ -1,5 +1,7 @@
 # Claw Image Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 Image generation microservice for the Claw platform. Orchestrates image generation across cloud providers (OpenAI `gpt-image-2.6-flare`, Gemini Nano Banana 2.1, xAI Grok) and local Stable Diffusion. Runs on port 4012 with its own PostgreSQL database (claw_images).

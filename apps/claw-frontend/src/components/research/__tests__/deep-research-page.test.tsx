@@ -1,3 +1,4 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -5,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DeepResearchPage from '@/app/(portal)/deep-research/page';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
+import { DEEP_RESEARCH_EMPTY_FORM } from '@/constants/deep-research.constants';
 import {
   DeepResearchAvailability,
   DeepResearchJobStatus,
@@ -25,6 +27,7 @@ const repository = vi.hoisted(() => ({
   start: vi.fn(),
   cancel: vi.fn(),
   attachToChat: vi.fn(),
+  useInThread: vi.fn(),
 }));
 const createThread = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
@@ -88,10 +91,9 @@ vi.mock('@/lib/i18n', () => ({
 const eligible: DeepResearchEligibility = {
   available: true,
   reason: null,
-  caps: { maxQueries: 120, maxPages: 40, maxMinutes: 30, maxCostMicroUsd: null },
+  caps: { maxQueries: 120, maxPages: 40, maxMinutes: 30 },
   monthlyJobs: 3,
   jobsUsedThisMonth: 1,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: false,
 };
 
@@ -104,7 +106,7 @@ const job: DeepResearchJob = {
   threadId: null,
   runId: 'run-1',
   cancelRequested: false,
-  caps: eligible.caps ?? { maxQueries: 1, maxPages: 1, maxMinutes: 1, maxCostMicroUsd: null },
+  caps: eligible.caps ?? { maxQueries: 1, maxPages: 1, maxMinutes: 1 },
   queriesUsed: 12,
   pagesUsed: 6,
   pagesRead: 4,
@@ -151,7 +153,7 @@ describe('deep research page', () => {
     repository.start.mockResolvedValue(job);
     render(wrap(<DeepResearchPage />));
     expect(await screen.findByText(deepResearchEn.cost.who)).toBeTruthy();
-    expect(screen.getByText(deepResearchEn.cost.noPrices)).toBeTruthy();
+    expect(screen.queryByText(/platform cost/iu)).toBeNull();
     const submit = screen.getByTestId('deep-start-submit') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
@@ -166,10 +168,19 @@ describe('deep research page', () => {
     );
   });
 
+  it('draws the form and the list from the caps a customer is sent', async () => {
+    const caps = { maxQueries: 120, maxPages: 40, maxMinutes: 30 };
+    repository.eligibility.mockResolvedValue({ ...eligible, caps, startCaps: caps });
+    repository.listPage.mockResolvedValue(page([{ ...listed, caps }]));
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-start-submit')).toBeTruthy();
+    expect((await screen.findAllByText('Solar panel recycling')).length).toBeGreaterThan(0);
+  });
+
   it('starts the form on the default numbers, and lets a person raise it up to the plan maximum', async () => {
     repository.eligibility.mockResolvedValue({
       ...eligible,
-      startCaps: { maxQueries: 60, maxPages: 20, maxMinutes: 15, maxCostMicroUsd: null },
+      startCaps: { maxQueries: 60, maxPages: 20, maxMinutes: 15 },
     });
     render(wrap(<DeepResearchPage />));
     await screen.findByTestId('deep-start-submit');
@@ -178,6 +189,24 @@ describe('deep research page', () => {
     ) as HTMLInputElement;
     expect(field.placeholder).toBe('60');
     expect(field.max).toBe('120');
+  });
+
+  it('announces the typed number of searches and that a spending limit can stop it (30 Dec)', async () => {
+    const caps = { maxQueries: 600, maxPages: 40, maxMinutes: 30 };
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      caps,
+      startCaps: { ...caps, maxQueries: 150 },
+    });
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-start-submit');
+    fireEvent.change(
+      screen.getByLabelText(deepResearchEn.form.maxQueries.replace('{max}', '600')),
+      { target: { value: '400' } },
+    );
+    expect(screen.getByText(/up to 400 searches/)).toBeTruthy();
+    expect(screen.queryByText(/up to 150 searches/)).toBeNull();
+    expect(screen.getByTestId('deep-spend-stop').textContent).toBe(deepResearchEn.cost.spendStop);
   });
 
   it('chooses the report model with the chat picker, never a text box, and sends the focus', async () => {
@@ -447,6 +476,7 @@ describe('the composer link', () => {
 
 describe('the start request', () => {
   const draft = {
+    ...DEEP_RESEARCH_EMPTY_FORM,
     topic: 'solar panels',
     focus: '',
     model: null,
@@ -458,6 +488,25 @@ describe('the start request', () => {
     expect(startRequestOf(draft, 100)?.questions).toEqual(['cost?']);
     expect(startRequestOf({ ...draft, maxQueries: '500' }, 100)).toBeNull();
     expect(startRequestOf({ ...draft, maxQueries: '2' }, 100)).toBeNull();
+  });
+
+  it('sends nothing for automatic and only a complete language or date choice', () => {
+    expect(startRequestOf(draft, 100)).not.toHaveProperty('languageScope');
+    const chosen = { ...draft, languageScope: DeepResearchLanguageScope.CHOSEN };
+    expect(startRequestOf(chosen, 100)).toBeNull();
+    expect(startRequestOf({ ...chosen, researchLanguages: ['sw'] }, 100)).toMatchObject({
+      languageScope: 'CHOSEN',
+      researchLanguages: ['sw'],
+    });
+    const custom = { ...draft, dateScope: DeepResearchDateScope.CUSTOM };
+    expect(startRequestOf(custom, 100)).toBeNull();
+    expect(
+      startRequestOf({ ...custom, dateFrom: '2026-02-01', dateTo: '2026-01-01' }, 100),
+    ).toBeNull();
+    expect(startRequestOf({ ...custom, dateFrom: '2026-01-01' }, 100)).toMatchObject({
+      dateScope: 'CUSTOM',
+      dateFrom: '2026-01-01',
+    });
   });
 });
 
@@ -546,7 +595,6 @@ describe('deep research page for an administrator while it is not on for everyon
         minMicroUsd: 1_000_000,
         maxMicroUsd: 10_000_000,
         defaultMicroUsd: 2_000_000,
-        marginBps: 1060,
       },
     };
 

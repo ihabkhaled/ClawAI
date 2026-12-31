@@ -1,4 +1,8 @@
-import type { ContextSaveMode, ContextSaveProposal } from '@claw/shared-types';
+import type {
+  ContextSaveMode,
+  ContextSaveProposal,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
 
 import type {
   AiReasoningVisibility,
@@ -20,6 +24,9 @@ import type {
 } from '@/enums';
 import type { ModelRecencyTier } from '@/enums/model-recency-tier.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
+import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
+import type { DeepResearchScopeWire } from '@/types/deep-research.types';
+import type { QuestionAnswersRequest } from '@/types/question-set.types';
 
 import type { AnswerSegment } from './answer-segment.types';
 import type { ModelScaleText } from './model-scale.types';
@@ -210,19 +217,24 @@ export type CreateMessageRequest = {
   confirmedPriceMicroUsd?: number;
   /** The budget bought for this Deep research job (micro-USD); the server holds it from credit. */
   budgetMicroUsd?: number;
+  /** The options added to that budget, at the quoted prices. */
+  deepResearchOptions?: DeepResearchQuoteLine[];
   /** Idempotency key made once per press of Send. */
   clientRequestId?: string;
   /** Deep research: what the report should look at most closely. */
   focus?: string;
   /** Deep research: the user chose the smaller report. */
   smallerReport?: boolean;
+  disclosureConsent?: DeepResearchDisclosureDecision;
   /** Selections from earlier messages this turn replies to (Batch 2). */
   quotes?: MessageQuoteRequest[];
+  /** Choices made in the questions panel; the server writes the message text from them. */
+  questionAnswers?: QuestionAnswersRequest;
   /** ASK (default) proposes a save first; AUTO saves at once like ADR-134 (ADR-168). */
   contextSaveMode?: ContextSaveMode;
   /** The plugins this message @mentioned; chat-service offers only their tools to the model. */
   pluginRefs?: PluginRefPayload[];
-};
+} & DeepResearchScopeWire;
 
 /**
  * How to answer again (Batch 4). Absent = the old behaviour (the thread's pinned
@@ -396,6 +408,13 @@ export type StreamEvent = {
 // still parses. This is deliberately additive/open, not a full closed
 // tightening of StreamEvent itself — see the batch-8 handoff report for the
 // scope rationale.
+/** One lane's live words in the single chat bubble. */
+export type LaneLiveText = {
+  label: string;
+  content: string;
+  reasoning: string;
+};
+
 type StreamEventEnvelope = {
   eventId?: string;
   threadId: string;
@@ -488,6 +507,10 @@ export type ErrorStreamEvent = ProgressStreamEventFields & {
 export type ContentDeltaStreamEvent = StreamEventEnvelope & {
   type: StreamEventType.CONTENT_DELTA;
   delta?: string;
+  /** Set on a lane of a multi-model run; its words stay apart from the other lanes'. */
+  laneId?: string;
+  provider?: string;
+  model?: string;
   accumulatedChars?: number;
 };
 
@@ -510,6 +533,9 @@ export type AssistantSegmentStreamEvent = StreamEventEnvelope & {
 export type ReasoningDeltaStreamEvent = StreamEventEnvelope & {
   type: StreamEventType.REASONING_DELTA;
   reasoningDelta?: string;
+  laneId?: string;
+  provider?: string;
+  model?: string;
   reasoningVisibility?: AiReasoningVisibility;
   stage?: AiStreamStage;
   metrics?: StreamMetrics;
@@ -783,6 +809,8 @@ export type UseVirtualizedMessagesReturn = {
   fetchNextPage: () => void;
   totalCount: number;
   firstItemIndex: number;
+  /** The newest stored row is one the transcript does not show. */
+  isNewestMessageHidden: boolean;
 };
 
 export type JudgeModelOption = {

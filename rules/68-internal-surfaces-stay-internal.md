@@ -36,3 +36,8 @@ Mechanism:
 - `tools/__tests__/internal-controllers-guarded.test.mjs` fails on any internal controller without a class-level
   `ServiceTokenGuard` (explicit, commented allow-list only).
 - The runbook's outside-in port probe after any infrastructure change.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/prod-compose-internal-ports-loopback.test.mjs` - internal ports stay on loopback.
+- Mechanism: `tools/__tests__/internal-controllers-guarded.test.mjs` - internal routes need the service token.

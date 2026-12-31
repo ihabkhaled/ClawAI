@@ -2,12 +2,23 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanFa: DeepResearchPlanTranslation = {
   line: {
+    credit: 'پژوهش عمیق: پرداخت به‌اندازهٔ مصرف از اعتبار شما',
+    creditKept:
+      'پژوهش عمیق: پرداخت به‌اندازهٔ مصرف از اعتبار شما. تعداد روزهای نگهداری گزارش‌ها: {days}',
+    creditKeptForever: 'پژوهش عمیق: پرداخت به‌اندازهٔ مصرف از اعتبار شما. بدون انقضای خودکار',
     limited: 'کارهای پژوهش عمیق در ماه: {count}',
     limitedWithPrice: 'کارهای پژوهش عمیق در ماه: {count}، سپس هر کدام {price}',
-    perJobCap: 'تا {amount} پژوهش برای هر کار',
     unlimited: 'پژوهش عمیق نامحدود',
   },
   admin: {
+    startAllowed: 'می‌تواند پژوهش عمیق را شروع کند (پرداخت از اعتبار)',
+    startAllowedHelp:
+      'وقتی پژوهش عمیق از اعتبار پرداخت شود به کار می‌رود. طرح‌های رایگان و آزمایشی هرگز نمی‌توانند آن را شروع کنند.',
+    retentionDays: 'تعداد روزهای نگهداری گزارش',
+    retentionHelp:
+      'خالی بودن یعنی پیش‌فرض همین طرح؛ 0 یعنی بدون انقضای خودکار. تغییر فقط بر کارهای بعدی اثر دارد.',
+    retentionForever: 'بدون انقضای خودکار.',
+    retentionInvalid: 'عددی صحیح از 0 تا 3650 وارد کنید یا خالی بگذارید.',
     jobsPerMonth: 'کارهای پژوهش عمیق در ماه',
     maxCostPerJob: 'بودجهٔ پژوهش برای هر کار (دلار)',
     maxCostHelp:

@@ -15,7 +15,17 @@ export type ResolvedCostClass = {
   provider: string;
   model: string;
   costClass: string | null;
+  // The mark the picker shows, from the model's own price. Display only; null = no mark.
+  priceBand: string | null;
   // Only when the caller sent a price limit: true = dearer than the free plan covers (ADR-162).
   // A yes/no, never the rate, so the rate card stays private (rule 37).
   aboveFreeCap?: boolean;
+};
+
+export type ModelTokenPrice = {
+  provider: string;
+  model: string;
+  costClass: string;
+  inputPerMillionMicroUsd: number;
+  outputPerMillionMicroUsd: number;
 };

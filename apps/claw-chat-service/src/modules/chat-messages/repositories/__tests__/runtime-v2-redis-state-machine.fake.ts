@@ -105,6 +105,8 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
         return this.read(command, state);
       case RuntimeV2RedisOperation.APPEND_MODEL_OUTPUT:
         return this.modelOutput(command, state);
+      case RuntimeV2RedisOperation.APPEND_PREVIEW:
+        return this.preview(command, state);
       default:
         return ['DENIED', 'UNKNOWN_OPERATION'];
     }
@@ -421,6 +423,18 @@ export class RuntimeV2RedisStateMachine implements RuntimeV2RedisPort {
     }
     state.replays.set(key, { fingerprint, acknowledgement });
     return ['OK', acknowledgement];
+  }
+
+  private preview(command: RuntimeV2RedisCommand, state: FakeRuntimeState): readonly string[] {
+    const acknowledgement = command.arguments[2] ?? '';
+    if (state.lifecycle !== 'active') return ['DENIED', 'RUN_TERMINAL'];
+    if (state.claimId !== command.arguments[1]) return ['MISSING', 'STALE_CLAIM'];
+    if (command.arguments[5] !== '1') {
+      const counted = state.events.filter((event) => event.type === 'model.preview').length;
+      if (counted >= this.integer(command.arguments[4])) return ['OK', acknowledgement];
+    }
+    const event: unknown = JSON.parse(command.arguments[3] ?? '{}');
+    return ['OK', this.append(command, state, acknowledgement, event)];
   }
 
   private read(command: RuntimeV2RedisCommand, state: FakeRuntimeState): readonly string[] {

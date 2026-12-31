@@ -1,6 +1,7 @@
 # Testing Map
 
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5713<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5934<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5934<!-- /count --> test files** total),
 `services.json` (`testRunner`/`testFiles` per service).
 
 ## Runners
@@ -44,6 +45,12 @@ Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5713<!-- /co
 | @claw/shared-constants              | vitest | 2     |
 | @claw/shared-types                  | vitest | 1     |
 | @claw/shared-auth / shared-rabbitmq | vitest | 0     |
+
+## Running many test rounds
+
+More than a few checks: cut into slices of about 5 to 10 rounds and run many sub-agents at once
+([rules/48](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds),
+[skill](../skills/run-parallel-test-rounds.md)).
 
 ## Coverage bar
 
@@ -104,3 +111,5 @@ host due to rollup native-binary issues on newer Node — run inside Docker if s
 ## QA evidence protocol (2026-10-03)
 
 The testing lanes are not optional and are recorded: 15 lanes L01-L15, one record per batch in `docs/qa-evidence/`, validated by `tools/qa/evidence.mjs` and the CI job `qa-evidence`. Read [QA-WORKFLOW.md](../QA-WORKFLOW.md) first, then [rules/60](../rules/60-qa-evidence-is-mandatory-and-machine-checked.md) and [skills/run-the-qa-team.md](../skills/run-the-qa-team.md).
+
+Review when: a test runner, a QA lane or the coverage bar changes.

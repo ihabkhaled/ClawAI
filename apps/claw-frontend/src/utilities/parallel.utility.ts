@@ -44,7 +44,7 @@ export function groupParallelMessages(messages: ChatMessage[]): MessageRenderIte
         group.push(next);
         j++;
       }
-      items.push({ kind: 'parallel', messages: group });
+      items.push({ kind: 'parallel', messages: inPickOrder(group) });
       i = j;
     } else {
       items.push({ kind: 'single', message: msg });
@@ -52,6 +52,19 @@ export function groupParallelMessages(messages: ChatMessage[]): MessageRenderIte
     }
   }
   return items;
+}
+
+/**
+ * The lanes are stored all at once, so their timestamps say nothing about which
+ * model was picked first. Rows written before the lane index keep their order.
+ */
+function inPickOrder(group: ChatMessage[]): ChatMessage[] {
+  return group.toSorted((left, right) => laneIndexOf(left) - laneIndexOf(right));
+}
+
+function laneIndexOf(message: ChatMessage): number {
+  const index = (message.metadata as Record<string, unknown> | null)?.['parallelLaneIndex'];
+  return typeof index === 'number' ? index : Number.MAX_SAFE_INTEGER;
 }
 
 export function getParallelColClass(count: number): string {

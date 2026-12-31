@@ -9,7 +9,9 @@ import { ScanStreamService } from './services/scan-stream.service';
 import { FileArchiveController } from './controllers/file-archive.controller';
 import { FilesArchiveInternalController } from './controllers/files-archive-internal.controller';
 import { FilesLinkInternalController } from './controllers/files-link-internal.controller';
+import { FilesWebPictureInternalController } from './controllers/files-web-picture-internal.controller';
 import { LinkFileService } from './services/link-file.service';
+import { WebPictureService } from './services/web-picture.service';
 import { ArchiveRepackManager } from './managers/archive-repack.manager';
 import { ArchiveOperationService } from './services/archive-operation.service';
 import { FilesService } from './services/files.service';
@@ -60,6 +62,8 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FilesArchiveInternalController,
     // ADR-315: the real bytes behind a link or an owned file, in the asked format.
     FilesLinkInternalController,
+    // ADR-359: a picture from a cited web page, read as a small scanned copy and kept for its user.
+    FilesWebPictureInternalController,
     FilesScanStreamController,
     // A clip image-service generated, streamed in raw and scanned before it is stored (rule 73).
     FilesGeneratedVideoStreamController,
@@ -75,6 +79,7 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     ArchiveOperationService,
     ArchiveRepackManager,
     LinkFileService,
+    WebPictureService,
     // The daily slot of a file made from the user's own files; file-transform uses it too.
     FileSlotManager,
     FileReplayRepository,

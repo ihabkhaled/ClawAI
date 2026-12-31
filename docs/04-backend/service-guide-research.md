@@ -604,6 +604,9 @@ Documented in `.claude/Integrations/search-orchestration__MASTER_PLAN.md`. Summa
 
 ## Update 2026-09-19 — internal route, crawl budget, bare domains
 
+- `POST /api/v1/internal/research/page-pictures` (`PagePicturesInternalController`, [ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)): `{urls}` (at most 50)
+  -> `{pictures: [{url, pictureUrl}]}`, the picture each page names for itself (`page_cache.pictureUrl`, filled by
+  `pagePictureUrl`). Cache only: it opens no page and spends no allowance. The operator's domain list applies to both addresses.
 - `POST /api/v1/internal/research/runs` (`ResearchInternalController`):
   `@Public()` + `ServiceTokenGuard`, body = the run DTO plus `userId`. This is
   how chat-service runs research for ordinary users; the user route
@@ -933,6 +936,8 @@ limits and the rule for adding a new awaited call have one home:
 | POST       | `/internal/research/deep/jobs/:id/cancel` | `ServiceTokenGuard`; body `{userId}`; the user's cancel rules: another user's job 404, free before the first search, a repeat is safe   |
 | GET        | `/research/deep/jobs[/:id]`               | owner; the list is paginated, see below (another user or a removed job = 404)                                                           |
 | POST       | `/research/deep/jobs/:id/cancel`          | owner; a WRITING job can be cancelled too                                                                                               |
+| POST       | `/research/deep/jobs/:id/top-up`          | owner; body `{pauseId, revision, addMicroUsd, expectedTotalMicroUsd}`; adds money to a job paused at its limit (dark)                   |
+| POST       | `/research/deep/jobs/:id/finish`          | owner; body `{pauseId, revision}` for a paused job, else empty; the report from what was found (dark)                                   |
 | DELETE     | `/research/deep/jobs/:id`                 | owner; finished jobs only (texts wiped, counters kept); 409 if active                                                                   |
 | POST       | `/research/deep/jobs/:id/chat`            | owner; body `{threadId}`; 409 when there is no result                                                                                   |
 | GET/PATCH  | `/research/deep/admin`                    | admin + `RESEARCH_PROVIDERS_MANAGE`; `availability` OFF/ADMINS/EVERYONE (wins over `enabled`) and `worker` `{alive,seenAt}` in the view |
@@ -961,6 +966,9 @@ crash between the hold and the insert:
 1. A repeat of a key returns the job it made (a key of another user is a 409, never their job).
 2. Under the advisory lock a PENDING row is written (`stage ADMITTING`, `nextRunAt` far in the future, unique `requestKey`),
    so the daily start limit and the queue limit see it. Nothing is held yet.
+   A burst can outwait the transaction limits while starts queue for that lock (Prisma `P2028`). The transaction is rolled
+   back and the start answers the same retryable 503 as step 4, never a 500; an activation that waited too long leaves its
+   pending row for the sweep.
 3. `admit` is asked of auth-service outside the lock (idempotent on user and key). YES: the row is activated with a
    conditional update (one winner). Consent needed or refused: the row is deleted, so a refused start never counts.
 4. No answer from auth-service: the start fails 503 and the row stays. **Decision: the hold is released, never re-used.**
@@ -995,7 +1003,11 @@ EXEMPT or without a key owe nothing.
 
 auth-service is called at `/api/v1/internal/deep-research/{admit,settle,allowance/:userId}` (its global prefix plus its controller; `deep-allowance-paths.spec.ts` compares them with auth's source). An admit answered 409 `DEEP_RESEARCH_REQUEST_RELEASED` means that id was released before: the start ends 503 with nothing held, and the next start has a new key. The 409 consent and 402 refusal carry exactly `priceMicroUsd`, `used`, `limit` (null = no cap) and `creditAvailableMicroUsd` on the body (the filter allow-list).
 
-Queue places: `research.deepAdmission.queuePlacesReservedForPaid` (default 3 of the 10 places, always held below the queue cap) are kept for paid plans: a start on the Free plan (or an unknown plan) is refused `QUEUE_FULL` at cap minus reserved, a paid plan or an admin may fill every place. The plan facts are the ones read at the start.
+Queue places: one queue for every plan, first come, first served by the moment the job was accepted (`createdAt`, then
+id; `DEEP_QUEUE_ORDER`), used by the worker's claim and by the place in line alike
+([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)). A
+plan buys no place; a start is refused `QUEUE_FULL` only at the queue cap (`maxQueuedJobs`). A job backing off is skipped
+and keeps its age.
 
 `stage` is shared with the planner (SEARCHING, GAPS, WRITING, DONE): admission owns only the two pending values
 `ADMITTING` and `RELEASING`, and a job is admitted when its stage is anything else, so a replay of the key after the worker
@@ -1023,12 +1035,25 @@ pages, searches, money) still goes to NOTES and is handed over to the report wri
 
 **Settings** (registry, `research.deepAdmission.*`, rule 76): STANDARD and LARGE job-size bounds (queries,
 minutes; pages are the discovery keys above), `startsPerUserPerDay` (20), `retentionDays` (90; only finished, settled jobs), `allowanceTimeoutMs`,
-`settlementRetrySeconds`, `settlementBatch`, `admissionStaleSeconds`. A job is active while QUEUED, RUNNING or WRITING.
+`settlementRetrySeconds`, `settlementBatch` (also the step size of the retention sweep), `admissionStaleSeconds`. A job is active while QUEUED, RUNNING or WRITING.
 
 **How a job runs:** `DeepJobWorkerManager` ticks every 5 s, claims a due job under one advisory lock (platform
 concurrency), then runs slices (`DeepJobSliceManager`): check bounds and plan, charge up to 5 queries, search them
 paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager` writes the bundle onto the job's
 `ResearchRun` and its sources into the evidence store.
+
+**Many jobs at once** (ADR-341): jobs in one worker share the search lane (`searchIntervalMs` between any two searches)
+and the page gate (`research.deepWorker.fetchesTotal`). Waiting for them costs a job time, never results:
+
+- A page still waiting for its turn when the page phase (`research.deepJob.pagesPhaseMs`) ends is not a failed read. It
+  goes back to the unread pages, gives its place in the page cap back and is read by a later slice (log field
+  `deferred=`). Only a page whose fetch had started can end `TIMEOUT`.
+  The phase stops NEW fetches (first tries and retries); a fetch already running is left to finish, for at most one more
+  phase length (`DEEP_PAGES_FINISH_FACTOR`), so a late turn is not a cut-off read. A wave can therefore last up to two
+  phases.
+- Time a search spent waiting behind OTHER jobs' searches is not counted in the job's `activeMs`.
+- The per-process search lane means a second worker container doubles the rate sent to the search vendors. Raise it
+  knowingly.
 
 **Academic round, report and notice** ([ADR-281](../13-adr/adr-281-a-finished-deep-research-job-asks-academic-apis-writes-a-cited-report-and-tells-its-owner.md)):
 
@@ -1038,6 +1063,8 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
   evidence this service hands over (below). Jobs that finished earlier still show their stored `report`.
 - The owner gets `DEEP_RESEARCH_READY` or `DEEP_RESEARCH_FAILED` through auth-service (deploy auth first). Not for
   their own cancel.
+- A job stopped at its accepted limit sends `DEEP_RESEARCH_NEEDS_ANSWER`, once per pause (also when the automatic second
+  limit is refused). A pause the owner asked for sends nothing. Deploy auth before research: it must know the kind.
 
 **Planner, notes, gaps and hand-over (ADR-307, slice dr-planner-notes, 2026-12-17):**
 
@@ -1046,6 +1073,10 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
   vets every query: length, no address, no operator it did not add, count caps, allowed languages and countries
   (`utilities/deep-plan-vetting.utility.ts`). Anything invalid, slow or failed falls back to the code-written queries.
   Rows of `research_catalog_sources` for the countries involved add `site:` queries (independent outlets first).
+  A hit of a `site:` query is kept only when its title and snippet share two words with the query (an outlet with
+  nothing on the subject returns anything, 2026-12-30). Only the address can make a source `OFFICIAL`; a planner's
+  "official" query no longer labels a newspaper so. Titles and snippets are stored with HTML entities decoded
+  (`common/utilities/html-entities.utility.ts`).
   The plan is kept in `research_jobs.researchPlan`: `queries` is the seam search reads (`plannedQueriesOf` /
   `withPlannerQueries`; language, country and source type per query), `reserve` holds queries kept for gap rounds. The
   planner never writes the search queue itself; an empty `queries` leaves the code-written queries alone.
@@ -1065,6 +1096,16 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
   sweep (inside the worker tick, every `sweepSeconds`) sends the message again every retry time while no report has come back, at
   most `research.deepHandover.publishMax` sends (a writer that took it and died is tried again; a repeat is harmless), and ends a job with no report inside
   `research.deepHandover.windowMinutes` as `COMPLETED_PARTIAL` with the source list and notes.
+  **A writer that is still working is not cut off (2026-12-30).** The writer says so on
+  `POST /api/v1/internal/research/deep/jobs/:id/writing` (`{userId}`), stored as `handover.lastProgressAt`. Past the
+  window the job stays `WRITING` until the writer has been silent for `retryMinutes` x `publishMax`, or until
+  `research.deepHandover.maxWindowMinutes` (180). A writer that was seen and is silent for `retryMinutes` is sent the
+  message again, whatever the number of sends. When the job does end without a report, the writer is asked one last
+  time, so a late report can still replace the source list.
+  **A job with sources always shows a report.** An ended job with sources and no `reportMarkdown` gets one built by code
+  when it is read (`deep-fallback-report.utility.ts`: notice, numbered sources, notes; 13 languages). It is never stored,
+  so settlement still releases the job and a real report replaces it. Jobs that ended this way before the change show it
+  too. The jobs list `hasReport` filter still means a written report.
   **`research.deepHandover.enabled` defaults to ON** (chat-service writes the report): switched off, a finished job ends `COMPLETED`
   with its sources and notes and no report, so it is released, not charged. Switch it off only if the writer breaks.
 - **Internal routes** (`ServiceTokenGuard`, owner check, another user's job = 404): `GET /api/v1/internal/research/deep/jobs/:id/evidence?userId=`
@@ -1075,7 +1116,20 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
 
 **Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
 Migrations `20261201150000_research_background_jobs` and
-`20261211090000_deep_research_report` are additive. Finished, settled jobs are wiped (texts removed, counters kept) after `research.deepAdmission.retentionDays` (default 90).
+`20261211090000_deep_research_report` are additive. The retention sweep **empties** a finished, settled job past its
+report's own expiry date ([below](#update-2026-12-31---each-report-has-its-own-expiry-date)): its texts and `research_job_sources` go, the job is hidden, and
+the row stays as the money record ([below](#update-2026-12-30---the-money-of-a-job-outlives-its-report)). The linked
+`research_runs` row is not part of the sweep; the owner's own delete empties that one too.
+
+**Pinned behaviour (2026-12-30).** Today's queue, lifetime, sweep and settlement rules are fixed by tests:
+
+- Claim order: first come, first served by the time the job was accepted, whatever the plan (ADR-341;
+  `research-job.repository` and `research-job.postgres` specs).
+- Lifetime: `expiresAt` is admission plus `research.deepJob.jobTtlHours` (24), queue time included
+  (`deep-admission`, `deep-job-run-limits` specs). A pause moves it by the time it took, on purpose; a pause nobody
+  answers ends at its own deadline, so a paused job may end after the 24 hours (`deep-job-owner-pause.spec.ts`).
+- Settlement: every status, included and paid alike, queued to finished, with the exact body auth-service receives
+  (`deep-job-settlement.spec.ts`, tag `DR-102`).
 
 **Database shape prepared for Deep research as a paid job (2026-12-17).** Migrations `20261217100000_research_enums` and
 `20261217100100_deep_research_and_providers` are additive and change no behaviour: nothing reads or writes the new columns
@@ -1107,6 +1161,133 @@ until the slices that use them land.
 **Tests:** `modules/deep-research/__tests__/` (whole jobs through the real managers over a store with the same lease
 rules: caps, crash and resume, takeover, cancel, lost lease, allowance, rate limit, money cap; admission, DTO, query
 and bundle rules; the routes through a real HTTP app). The Prisma queries were checked live, not in unit tests.
+
+## Update 2026-12-30 - evidence hygiene, language outcomes and follow-up rounds
+
+- **One engine, one opinion.** A hit is scored once per page, query and engine of origin (`deep-job-origin.utility.ts`):
+  Google bought from two vendors does not count twice. The origin is the row's engine, else its kind or address, else
+  the row itself. Two different engines, or two queries, still add up.
+- **Syndicated copies.** A read page whose text is at least `research.deepEvidence.copyOverlapPercent` (80) the text of a
+  better source gets no citation number (`deep-copy-text.utility.ts`, a sampled word-run comparison, linear). 100 keeps
+  only the identical-text rule. Search snippets that were never opened are not compared.
+- **Per-language outcomes.** The job's plan state counts searches sent, answered and new pages per planned language. The
+  evidence carries `coverage.languageOutcomes` (`USEFUL`, `NOTHING_FOUND`, `SEARCH_FAILED`, `NOT_SEARCHED`), and
+  `coverage.languages` leaves out a language whose searches all failed or never ran. Code-written queries carry no
+  language and are not counted.
+- **Follow-up rounds at the query cap.** `research.deepGaps.heldBackSharePercent` (10) of a job's queries is kept for the
+  gap rounds, never more than the rounds left could use, only for a job with sub-questions. The first pass stops that
+  short, reads, notes and looks for weak sub-questions; with none weak the job ends and the held searches are not spent.
+  The job's cap does not change.
+
+## Update 2026-12-30 - storage for paused jobs, a charge ledger and query indexes
+
+Storage only. **In this release only `pricePolicyVersion` is read, by the guards in the next section; nothing writes the new columns, table or states** (the web already knows how to show the states), so no job behaves differently.
+They ship one release before the code that uses them, so an image that goes back one release still knows every value.
+
+- `ResearchJobStatus` gains `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER` and `WAITING_REMOTE`.
+- `research_jobs` gains `heldMicroUsd`, `finalizationReserveMicroUsd`, `pricePolicyVersion` (NULL = the existing rules),
+  `budgetChoice` (`ASK`, `FINISH`, `CONTINUE_TO_SECOND_LIMIT`), `secondMaxCostMicroUsd`, `pauseId`, `pauseRevision`,
+  `pauseReason`, `pausedAt`, `decisionDeadlineAt`, `reportRetentionDays`, `reportExpiresAt` and `reportRevision`.
+- New table `research_job_charges`: one row per `(jobId, operationId)` with the most that call may cost, its real cost,
+  a status (`HELD`, `SETTLED`, `RELEASED`, `UNKNOWN`) and an optional `lineKey`. A job that has such rows cannot be deleted;
+  account deletion removes them itself before the jobs.
+
+**Query plans on 10,000 made-up jobs** (`research-job-query-plans.postgres.spec.ts`, run it on an empty throwaway database
+with `DEEP_QUERY_PLAN_PG_URL`; `DEEP_QUERY_PLAN_PRINT=1` prints each plan):
+
+| Query                                 | Before                   | After                                |
+| ------------------------------------- | ------------------------ | ------------------------------------ |
+| Sweep of unfinished starts            | read the whole table     | `research_jobs_stage_createdAt`      |
+| Ended jobs still owed a settlement    | read the whole table     | `research_jobs_settledAt_finishedAt` |
+| Age of the oldest owed settlement     | read the whole table     | `research_jobs_finishedAt`           |
+| Retention sweep                       | read the whole table     | `research_jobs_finishedAt`           |
+| Expiry dates (added 2026-12-31)       | not asked                | `research_jobs_reportExpiresAt`      |
+| List, filters, search, paging, counts | already through an index | unchanged                            |
+
+One walk remains: the claim's "paid, or Free that waited long enough" query reads the `createdAt` index from the oldest
+job and throws away every ended one (about 9,900 rows at this size). It is not a full table read and it predates this
+change. A partial index on the runnable states did not help: Prisma sends the state as a cast parameter, so PostgreSQL
+cannot match the index's condition. Fixing it means changing the query.
+
+Going back past these states: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
+
+## Update 2026-12-31 - each report has its own expiry date
+
+- **Days.** `reportRetentionDays` is copied from the admission answer at the start (only a job of the newer price rule
+  gets one): the number set on the plan, else `auth.deepResearchRetentionDays<Plan>`; 0 = never deleted. NULL = the
+  platform number `research.deepAdmission.retentionDays` (default 90, 7 to 365).
+- **Date.** The sweep first dates finished jobs (`stampReportExpiry`): `finishedAt` plus those days, written once, in
+  batches of `settlementBatch`, safe to restart and to run twice. The same step dates the jobs that finished before
+  dates existed, with the number in force on the first sweep, so a later change of a plan or setting moves no date.
+- **Reads.** `readableJob` hides an expired report on every owner read (open, both lists, use in chat, delete) at once,
+  before any cleanup. Another account still gets the same 404.
+- **Cleanup.** `emptyExpired` empties dated jobs past their date (and, not yet dated and without own days, past the old
+  cutoff). An unsettled job waits; the money record stays.
+- **Without a plan.** Reading needs `RESEARCH_USE` only. `GET /research/deep/eligibility` adds `hasHistory`, so the web
+  keeps the menu entry for somebody who may start nothing but still has reports.
+- **Shown.** A finished job carries `reportExpiresAt`, or `reportNeverExpires`; the detail page says which.
+- **Not covered.** The copy of a report written into a chat message is not removed when the report expires, and nobody
+  is told before an expiry.
+- **Rollback.** An older image empties by `finishedAt` and today's platform number, whatever a job's own date says.
+  Only jobs of the newer price rule, which is not switched on, have other days.
+
+## Update 2026-12-30 - the money of a job outlives its report
+
+Deleting a report, by its owner or by retention, never changes what the job owes and never removes a money row.
+
+Both removals also wipe the linked `research_runs` row (question, evidence bundle, error). Retention skips a row another
+removal already marked (the account erasure's mark decides deletion), and the sweep deletes gone accounts first. Plan,
+thread and report writes are fenced to `deletedAt: null` (the plan also to `WRITING`), so no text returns to a
+removed job.
+
+| Who removes it      | `removal`   | What goes                                                                  | What stays                                                                       |
+| ------------------- | ----------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| The owner           | `OWNER`     | Texts, languages, countries, chat links, sources, and the run's own bundle | Status, counters, cost, price, plan, request key, charges, that a report existed |
+| The retention sweep | `RETENTION` | The same, without the run                                                  | The same                                                                         |
+| Account deletion    | `ACCOUNT`   | The row, its sources and its charges                                       | Only an anonymous `research_cost_entries` row                                    |
+
+- **The fact of a report is a price fact.** `settlementOf` charges a finished job only when it has a report, and deleting wiped it, so a
+  job deleted before its settlement was given back. `reportMarkdown` now becomes the mark `[deleted]` whenever a report existed.
+  A job without one keeps its empty value and is still given back.
+- The admin refund figures read the same column, so a charged job no longer turns into a refund when its report is deleted.
+- **The counts in `planState` are price facts too.** The newer price rules read the answered and failed searches and each
+  option's units from it (`lineFactsOf`). A removal wiped the whole column, so a job deleted before its settlement was
+  priced as if nothing had been counted. Removals now keep `moneyStateOf`: the numbers, no query and no language.
+- An `ACCOUNT` row exists only for a job that still owes a settlement under a price rule this image does not run. The sweep
+  deletes it once it is settled.
+- `research_job_charges` points at its job with `ON DELETE RESTRICT`: no code, this release or an older one, can delete a job
+  from under its charges.
+- A late report cannot write its text back onto a deleted job.
+- One rule, one place: `deep-job-removal.utility.ts`. A new text column on `research_jobs` is added to `REMOVED_JOB_TEXTS`.
+- The kept rows have no end date yet, and each still holds the user id until the account is deleted.
+
+Test: `deep-money-outlives-report.postgres.spec.ts` with `DEEP_PRICE_POLICY_PG_URL` (a throwaway database).
+
+## Update 2026-12-30 - a job of a price rule this image does not run
+
+`pricePolicyVersion` says which price rule a job follows; empty is the existing rules. This image runs version 1 only
+(`DEEP_IMPLEMENTED_PRICE_POLICIES`), and nothing writes a higher number yet. A job with a higher number was started by a newer
+image, and this one leaves it for that image. An image too old to know this is kept out by the
+[deploy price floor](../PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again).
+
+| What this image does with it                                                        | Result                                                                                       |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Claim, expired lease, abandoned start, settlement sweep, report hand-over and sweep | Row unchanged: no state, lease or try count. The next job this image runs is taken           |
+| Settle by id                                                                        | Not told to auth-service, still owed                                                         |
+| Report written back                                                                 | 503 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`: the writer keeps the report and retries            |
+| Owner cancels, in any unfinished state                                              | `cancelRequested` is saved; a newer image ends the job                                       |
+| Owner deletes a finished one                                                        | Hidden and emptied; the fact that a report existed stays, because the price needs it         |
+| Account deleted                                                                     | Sources and texts go, a running job is asked to stop, the bare row stays until it is settled |
+| List and job page                                                                   | Shown, with the limits stored on the job                                                     |
+
+- The test is one utility, `deep-price-policy.utility.ts`. Put `knownPricePolicy()` inside an `AND` list: job filters have their
+  own `OR`, and SQL drops empty versions from a `NOT`.
+- A hand-over of a job above version 1 goes out as `research.deep_job.priced_sources_ready`
+  ([event map](../../context/event-flow-map.md)); auth-service gets the version with CONSUME only for such a job.
+- Gauge `claw_research_deep_jobs_unknown_price_rule`, alert `ClawDeepResearchJobsWaitForNewerImage` (over 0 for 15 minutes).
+- Tests on a real database: `deep-price-policy-fence.postgres.spec.ts` (with the previous release's own repository) and
+  `deep-price-policy-newer.postgres.spec.ts`. Run them one file at a time with `DEEP_PRICE_POLICY_PG_URL` and
+  `DEEP_PRICE_POLICY_PREVIOUS_SRC`; they empty the job tables, so throwaway databases only.
 
 ## Speech to text for linked media (ADR-251)
 
@@ -1240,7 +1421,8 @@ research-service has one durable queue and one subscriber (`AccountDeletionConsu
 
 | Treatment                 | Tables                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                                                     |
+| Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_job_charges`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                             |
+| Emptied, then deleted     | `research_jobs` that still owe a settlement under a price rule this image does not run, and their charge rows: no text is left; a later round or the retention sweep deletes them once settled                                                                           |
 | Kept, identifiers removed | `research_cost_entries`, `research_media_transcriptions`: userId becomes a random `deleted:<uuid>`; thread and job references null; a per-day `direct:` ledger key rewritten. They feed the platform's monthly money budget, plan allowances and the daily speech budget |
 | Stamp cleared             | `updatedBy` on the five admin settings tables when it named the user                                                                                                                                                                                                     |
 | Not the user's            | `page_cache`, providers, platforms, strategy memory, the shared search-result cache                                                                                                                                                                                      |
@@ -1388,6 +1570,14 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
   platform-wide; the lower of it and `jobsAtOnce` wins).
 - Runbook: [runbook-research-worker](../11-runbooks/runbook-research-worker.md).
 
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
+
 ## Update 2026-12-17 - the source catalogue
 
 A per-country catalogue of public sites (about 3,600 domains seeded, one row per domain, label UNKNOWN, no verdict) lives
@@ -1448,6 +1638,7 @@ safe XML gate. Other slices read it through `CatalogQueryService` or the interna
 Provider rows can now do two job-only things. Chat research can never reach either (three signs: `deepResearchOnly`, `purpose` not SEARCH, kind ACTOR_RUN; the repository, `assertEnabled` and the adapter each refuse).
 
 - **ACTOR_RUN adapter** (`modules/search/adapters/actor-run.adapter.ts`, client `modules/vendor-read/clients/actor-run.client.ts`): start a run, poll with a bound, read the dataset, abort on failure or timeout. The key is only in the `Authorization` header. `{{query}}` and `{{limit}}` are whole-value placeholders filled as JSON values. Actor ids are allow-listed by shape. The money cap per run is sent to the vendor and checked again by us. A run needs `deepResearchJobId` in the adapter context.
+- **The run's charge is read twice** (2026-12-30): a pay-per-event actor still shows 0, or only its start fee, at the moment a run ends; the vendor posts the charge 3 to 10 seconds later. The client waits `ACTOR_CHARGE_SETTLE_MS`, reads the run again and books the higher figure; a second read that fails books the run cap.
 - **PLATFORM_READ rows** are one more step in the platform-content chain: own server first, then the vendor row, then archive, then snippet. Only a request with `deepResearchJobId` reaches it (the DTO is strict, chat cannot send it). New provenance `vendor`. NOT_FOUND and SCAN_REFUSED never go to a vendor.
 - **Social search** (`SocialSearchService.search`): given query, languages and platforms, asks the enabled rows and returns ordinary results plus platform and author handle. The discovery step of a job calls it with its job id.
 - **Money**: Redis atomic counters per job and per day (Facebook has its own pair). The step holds the cap before the call, gives back what was not used and settles to the vendor-reported cost. A cap reached means the step is skipped and the job continues. Unreadable Redis fails closed.
@@ -1457,6 +1648,14 @@ Provider rows can now do two job-only things. Chat research can never reach eith
 - **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
 - **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
 - **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
 
 ## Update 2026-12-17 - the source catalogue
 
@@ -1496,6 +1695,9 @@ is needed; if the table grows past a few million rows a `(status, createdAt)` in
 (`claw_research_deep_*`, `claw_research_search_providers_out_of_credit`, `claw_research_database_size_bytes`) to `GET /api/v1/metrics` of the API: it serves
 the last snapshot and starts one read when the snapshot is older than 30 s. See `docs/08-runtime-devops/metrics-and-dashboards.md`.
 
+Four of them count single jobs at the `research.deepAlerts.*` settings: stuck, overspent, delivered under the success line,
+and refunded because of the platform ([alerts runbook](../11-runbooks/runbook-deep-research-alerts.md)).
+
 ## Update 2026-12-17 - Deep research discovery and fair reading (plan items S05 and P7)
 
 - **Every engine, a few pages.** `DeepJobEnginesManager` sends each query to every enabled `SEARCH` row a job may use
@@ -1541,6 +1743,14 @@ Provider rows can now do two job-only things. Chat research can never reach eith
 - **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
 - **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
 - **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
 
 ## Update 2026-12-17 - the source catalogue
 
@@ -1599,6 +1809,14 @@ Provider rows can now do two job-only things. Chat research can never reach eith
 - **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
 - **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
 - **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-30 - partial failures keep what was found
+
+- **One broken engine row.** A row whose breaker state or charge cannot be read or written is logged and left out; the
+  other rows' results are kept. The query fails only when every row breaks (`deep-job-engines-isolation.spec.ts`).
+- **Copies are one source.** `citationNumbersOf` gives one citation number to pages with the same text hash, keeping the
+  best copy (note, then read, then score), so a mirrored or syndicated text never looks like two sources agreeing.
+  Only identical text is matched; a rewritten copy still counts separately.
 
 ## Update 2026-12-17 - the source catalogue
 
@@ -1693,6 +1911,13 @@ Update 2026-12-18 (slice `fin-prod-try-fixes`): a failed Try now shows the statu
 
 Update 2026-12-18 (slice `dr-launch-free-two`, public launch): the config defaults match what production runs. `DEEP_JOB_DEFAULT_SETTINGS` (used until an admin saves a row) and the column defaults of `research_job_configs` (migration `20261218120000_deep_research_launch_defaults`, defaults only, no row rewritten) are now `maxConcurrentJobs` 3 (following the load test) and `platformMonthlyBudgetMicroUsd` 325000000 (325 USD a month; the owner calls it temporary and may change it, it stays admin editable). Both remain per-row admin settings, not constants. Free plan allowance is 2 jobs a month (auth-service seed).
 
+Update 2026-12-30 (slice `dr-schema-parity`): `schema.prisma` now says what these migrations built. It still declared
+`maxConcurrentJobs` 1, so an administrator's first save on a fresh database wrote 1; and it did not declare the three
+search indexes or the generated `searchDocument` expression, so the next generated migration would have dropped the
+indexes and failed on `DROP DEFAULT` of a generated column. No migration and no stored row changes. Guard:
+`__tests__/deep-job-schema-parity.spec.ts`; `prisma migrate diff` against a migrated database is empty
+([change record](../changes/2026-12-30-research-schema-parity.md)).
+
 ## Update 2026-12-18 - catalogue probe job, block list and the worker beat
 
 The catalogue admin screen imports pasted text or a file (dry-run preview, per-line errors, scanned like every upload), starts a polite catalogue-wide probe job that the research worker runs (one at a time, bounded, cancellable; nightly probe off by default), and blocks a domain from all reading (removal requests). Tables `research_catalog_probe_runs` and `research_blocked_domains`. The worker writes a short Redis beat each tick and `/health` reports `services.deepWorker` so the status page shows `research-worker`. Details: `apps/claw-research-service/CLAUDE.md`, ADR-307 (privacy and terms).
@@ -1706,7 +1931,7 @@ The catalogue admin screen imports pasted text or a file (dry-run preview, per-l
 
 ## Update 2026-12-18 - money cap from the plan and the bought budget (ADR-311)
 
-A job's cost cap is the one auth returns with the admission (the plan's per-job cap, or the budget minus the platform fee); the bounds row is the fallback. CONSUME reports the job's spend to auth. A job stopped by its cost cap still writes its report and ends COMPLETED. New refusal `BUDGET_OUT_OF_RANGE` (400). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+A job's cost cap is the one auth returns with the admission (the plan's per-job cap, or the budget minus the platform fee); the bounds row is the fallback. CONSUME reports the job's spend to auth. A job stopped by its cost cap still writes its report and ends COMPLETED. research-service drops any `marginBps` an older auth-service sends in the `budget` terms; the job's cap is the separate `maxCostMicroUsd` of the admission. Since 2026-12-30 no answer to a user carries the cap: `shownCapsOf` and `shownAllowanceOf` (`deep-job-view.utility.ts`) remove it from job and eligibility answers, and eligibility no longer sends a cost estimate (`deep-customer-answers.spec.ts`). New refusal `BUDGET_OUT_OF_RANGE` (400). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
 
 ## Update 2026-12-18 - a start with no numbers is never the plan maximum, and the time limit covers the whole job (slice `dr-chat-start-bounds`)
 
@@ -1738,3 +1963,470 @@ refusal. If auth-service does not answer, a priced call is not sent.
 SearXNG (the operator's own machine) and Ollama web search count as price 0 while none is stored. Every other
 vendor with no stored price is refused past the limit: after a release, store prices for SerpAPI, Brave, Serper and
 the other paid rows (seeded with none) in the admin settings.
+
+## What one deep-research search call costs a job (2026-12-30)
+
+The search service books each answered call at the row's own price, else the admin's price of its kind. The
+deep job adds only what the dearer of the two exceeds that, so a priced row is booked once (before, every
+priced call was booked twice). A generic row whose paging style is `NONE` or `PAGES_IN_ONE_CALL` sends no
+request for page 2, so it is asked for one page only and nothing is stored or booked for a second.
+
+Booked calls equal calls sent (DR-316, `deep-job-booked-calls.spec.ts`, counted at a fake vendor):
+
+- The dearer-price difference is per request really sent (`searchRequestCount`): a cached answer adds nothing,
+  a page that took two requests adds it twice.
+- A search that gave up after sending (its units are released) is booked in full per request sent.
+- A failed call is booked per request that left the service (`searchRequestCount` in the error details). Nothing
+  sent (row refused before the send, daily cap spent) means nothing booked; a failure that says nothing counts as
+  one request. A rate limit does not book the request turned away; the ones the same page sent before it are booked.
+
+## Update 2026-12-30 - the job charge ledger
+
+Only a job whose `pricePolicyVersion` is above 1 uses it, and this image starts none. `DeepJobLedgerService` holds money in
+`research_job_charges` before every paid call: each search request (asked in `onNetworkCall`, before the usage lease),
+planner, notes and gap model calls, the social round, and a vendor's read of one link.
+
+| Row state  | Meaning                                                   | Job money                           |
+| ---------- | --------------------------------------------------------- | ----------------------------------- |
+| `HELD`     | about to be sent, or in flight, or its booking failed     | its most is in `heldMicroUsd`       |
+| `SETTLED`  | it ran                                                    | hold ends, cost added to the job    |
+| `RELEASED` | not sent, or turned away unbilled                         | hold ends                           |
+| `UNKNOWN`  | sent, nobody knows whether it is billed; never sent again | hold stays, not booked to the owner |
+
+- The hold is one `UPDATE`: spent + held + report reserve + this call stays at or under the cap, on a `RUNNING` job held
+  by this lease. A refused search ends the searching; a refused model call or link read skips that step (a link is
+  then read as a plain page).
+- The operation id names the call (engine, query, page and request; prompt; link; the social round), so a restarted
+  worker repeats the id and is refused instead of paying twice.
+- Ledger money is kept out of the slice's spend tally (`ResearchSpendService.runOnLedger`), so it is added once.
+- The job is booked at most what the call held; a higher real cost stays on the row (a job without a cap gets the real cost).
+- A model call that was refused or never sent is released; one sent with no usable answer is unknown.
+- Settlement turns rows still `HELD` into `UNKNOWN` under the job's row lock, then reads the job again and tells that cost.
+  A cost that arrives later stays on its row.
+- Known limits before a newer rule may start: the social round holds all money left, so a round that throws or a worker that
+  stops during it ends the job at its cap; a custom provider that keeps page 1 after page 2 failed is booked for both requests.
+- A search row with no price that is not free is not asked.
+- Not held: plain page fetches, academic and free-source rounds, media. Caps per option: see the quote section below.
+  Not built: a vendor lookup of an unknown call.
+- Tests: `deep-job-ledger.spec.ts`, `deep-job-ledger-calls.spec.ts`, and `deep-job-ledger.postgres.spec.ts` with
+  `DEEP_LEDGER_PG_URL` (a throwaway database: it deletes every job).
+
+## Update 2026-12-30 - the report is paid from money kept for it (dark)
+
+For a job whose `pricePolicyVersion` is above 1 and that has a limit. Jobs of today's rules keep nothing back and book nothing here.
+
+- **Reserve.** At activation `research.deepHandover.reportReservePercent` of the job's own money (options not counted) goes to
+  `finalizationReserveMicroUsd`. A hold of any other step sees the maximum less this reserve, so searching can never spend it.
+- **Routes** (service token, the job's owner, exact bodies; an amount is refused as an unknown field):
+  `POST /internal/research/deep/jobs/:id/report-funding` (what is left, prices per model), `.../report-calls` (a grant for one call) and
+  `.../report-calls/result` (how it ended, with tokens). Another person's job or grant is a 404; unreadable prices are a 503.
+- **A grant is a ledger row** (`fromReserve`, prices frozen in `modelRates`): one per operation, valid for
+  `research.deepHandover.reportCallMinutes`. When the money does not cover the length asked for, a shorter one is granted, or `NO_ROOM`.
+- **Booking.** `ANSWERED` settles at the frozen prices, at most what was held; the rest goes back to the reserve. `NOT_SENT` releases.
+  `UNUSABLE` becomes `UNKNOWN`: the money stays out of the reserve and is not the owner's cost. `STOPPED_BY_OWNER` (the owner cancelled during
+  the call) settles the tokens reported, because a cancel pays what was used; without tokens it is `UNKNOWN` too. A second booking changes nothing.
+- **A lost answer.** `report-calls` with the operation of a call that is still open answers the same grant with the same end time; an operation
+  that ended is `REPEATED`. `.../result` names a grant, or for `NOT_SENT` only the operation, for a grant that never arrived.
+- **The last call.** When the job's time for its report is over, the writer is asked once more (`handover.lastCallAt`). From then on no call is
+  granted; it has `research.deepHandover.retryMinutes` to send the sections it has, then the job ends without a report and all returns.
+- **Month's spend.** A call booked after the search ended is added to the job's `ResearchCostEntry` as well.
+- **Settlement waits** while a report call is `HELD`, up to `research.deepHandover.reportBookingWaitMinutes` after the job ended.
+- Tests: `deep-report-funding*.spec.ts`, `deep-report-settlement.spec.ts`, and `deep-report-funding.postgres.spec.ts` with
+  `DEEP_REPORT_PG_URL` (a throwaway database of its own: it deletes every job).
+
+## Update 2026-12-30 - ending and showing a job with an accepted limit
+
+For a job whose `pricePolicyVersion` is above 1; this image starts none. Jobs of today's rules send and show what they did before.
+
+- **Start.** `admit` names the newest rule the image runs, only when that is above 1. The rule auth-service answers is stored
+  on the job. A rule the image does not run is given back at once and the start answers 503.
+- **End** (`settleDecisionOf`). The owner's cancel always CONSUMES with `CANCELLED_BY_OWNER`, before the first search too: it is
+  charged what was used, zero included. A delivered report CONSUMES with `DELIVERED`. A stop by the platform, a failure, and a
+  job without a report are RELEASED.
+- **Facts** (`lineFactsOf`). Each option's cost and calls come from `research_job_charges`; the rest of the job's cost is the base
+  line, so nothing is told twice. The base line counts searches, not requests: one engine of several is an answer, and
+  "found nothing" is an answer. A search stopped by the job's own money or count limit, or by the owner, is not counted;
+  searches still planned when the providers died or the time limit ran out (`TIME_CAP`) are counted as not done, never past
+  the job's search cap. Option units already scheduled follow the same rule. The counts are in `planState.searchUnits`.
+- **What counts as used** (2026-12-31). Only settled calls: a call that failed or never answered is not the owner's. One engine page can
+  need several requests, and an adapter names each one that is not to be paid (`SearchAdapterContext.onNetworkCallUnpaid`): a later
+  page that failed, a refused first request, a free engine asked in the vendor's place. The ledger marks it `UNKNOWN`: it stays in
+  the platform's money and never reaches the owner's cost, which decides the full-price line.
+- **Job view.** `GET research/deep/jobs/:id` adds `money` (`DeepResearchMoneyView`, worked out by auth-service). It is absent for a job
+  of today's rules or an administrator, and null when auth-service cannot answer: the page still opens. The view and the list
+  add `pause` (`reason`, `deadlineAt`, ...) while a job is paused (see "pause at the accepted limit" below).
+- Tests: `deep-job-money.spec.ts`, `deep-job-ledger.postgres.spec.ts`, `deep-price-policy-newer.postgres.spec.ts`.
+
+## Update 2026-12-30 - pause at the accepted limit, top-up and finish now (dark)
+
+Only a job of the newer price rule paid from credit (`hasAcceptedLimit`) can pause, and no image starts one yet. A job of
+the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `ResearchJobPauseRepository`,
+`DeepJobDecisionsService`, `utilities/deep-job-pause.utility.ts`.
+
+- **When.** The worker stops with `COST_CAP` and nothing else would stop the job anyway (`pausesAtLimit`). A plateau, an
+  outage, the search, page or time cap never ask for money. Pages it can still afford are read first; notes are not.
+- **States.** `RUNNING -> PAUSED_BUDGET`; approve `-> EXTENDING`, then `-> QUEUED` (paid, same `createdAt`) or back to
+  `PAUSED_BUDGET` (refused: new `pauseId`, same deadline); finish or the deadline `-> WRITING`; cancel `-> CANCELLED`.
+  Every arrow is one conditional update on (`status`, `pauseId`, `pauseRevision`) that raises the revision. Deadlines are
+  compared with the database's clock. A cancel already written down wins over a finish and over the deadline.
+- **Choices at the start** (`budgetChoice`, `secondLimitMicroUsd` on `POST /research/deep/jobs`): `ASK` (default), `FINISH`
+  (no pause), `CONTINUE_TO_SECOND_LIMIT`. The second limit is asked for only when the first is used up, once, under the key
+  `auto:<jobId>`; refused, or past the platform's monthly limit, it becomes `ASK`. Chat starts send none.
+- **Top-up.** `POST internal/deep-research/extend` at auth-service. The amount and the approval key (the pause id) are saved
+  first; no answer, a 5xx or an unreadable one leaves the job in `EXTENDING` and the sweep asks again with the same key. After the
+  decision deadline it asks once more and then finishes the job from what was found.
+- **The platform's monthly limit** is checked in the transaction that accepts a top-up, under the advisory lock of starts and claims
+  (`utilities/deep-platform-money.utility.ts`). A job in `EXTENDING` counts with what its top-up would add.
+- **The report's share.** A raised limit raises `finalizationReserveMicroUsd` in proportion to the job's own part (`raisedReserveOf`).
+- **Finish now** writes `finishReason` on the row. From then on no charge can be held, a running worker stops before its next
+  search, and the job goes to its report without notes or gap rounds (`FINISHED_BY_USER`). A crash in between is finished by
+  the next worker from the same column.
+- **Time.** `research.deepJob.budgetDecisionHours` (24, 1 to 168). No answer in time = finish from what was found. Leaving a
+  pause moves `expiresAt` by its length. A paused job holds no worker slot, but counts against its owner's active jobs and
+  the platform's committed money. The sweep is the first step of the settlement loop (API role).
+- **Refusals.** 409 `DEEP_RESEARCH_PAUSE_DECIDED` (late, or an older pause), 409 `DEEP_RESEARCH_NOTHING_TO_FINISH`, 402
+  `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT`, 429 `DEEP_RESEARCH_PLATFORM_BUDGET`, `DEEP_RESEARCH_NOT_ON_PLAN` when auth-service answers that the
+  account may not use Deep research any more. The same approval sent twice is one top-up.
+- **Not built:** notifications and emails. The web screens and the top-up range (`pause.topUp`, from auth's money view)
+  came on 2026-12-31. Pausing by the owner: see the next section.
+- **Tests:** `deep-job-budget-pause.spec.ts`, `deep-job-limit-choice.spec.ts`, `deep-research-routes.spec.ts`, and on a real
+  PostgreSQL (`DEEP_PAUSE_PG_URL`, throwaway only) `deep-job-pause-race.postgres.spec.ts`: 50 random orders per race.
+
+## Update 2026-12-31 - telling the owner, the cost of a cancel, audit lines (dark)
+
+- **Notice.** `DeepJobNoticeService.notifyPausedInBackground`, called when `atLimit` leaves the job `PAUSED_BUDGET` and
+  when the second limit is refused. Dedupe key: job and pause id.
+- **Cost of a cancel.** The money view of a running job carries `cancelNow { chargedMicroUsd, returnedMicroUsd }`,
+  worked out by auth-service with the function that settles a cancel. Calls in flight can still add to it.
+- **Audit.** `pause` (at the limit, or the owner's own) and `resume` join the job's audit lines.
+
+## Update 2026-12-31 - the owner pauses their own job (off by default)
+
+Code: `DeepJobDecisionsService.pause/resume`, `DeepJobPauseManager`, `ResearchJobPauseRepository`,
+`utilities/deep-owner-pause.utility.ts`. It reuses the pause columns and the one conditional update above.
+
+- **Routes.** `POST research/deep/jobs/:id/pause` (no body) and `.../resume {pauseId, revision}`. Owner only (404 else).
+- **Who may.** The switch is on, the job has an accepted limit (`hasAcceptedLimit`), it is `QUEUED` or `RUNNING` with no
+  cancel or finish on it, its lifetime is not over and it was paused fewer than the allowed times. Otherwise 409
+  `DEEP_RESEARCH_PAUSE_UNAVAILABLE`.
+- **When it takes effect.** A job no worker holds pauses at once. A held one gets `ownerPauseRequested`; its worker stops
+  between two slices (`DeepJobStep.PAUSE_FOR_OWNER`), so every search already paid for is booked and nothing new is sent.
+  A cancel or a finish that arrives first wins. A money pause drops the wish.
+- **While paused** (`PAUSED_OWNER`, reason `OWNER`): no worker, no call, no top-up (409), still one of the owner's active
+  jobs and part of the platform's committed money. The time does not count against the lifetime.
+- **Ways out.** Resume (`-> QUEUED`, same `createdAt`, no money moves; allowed with the switch off). Finish now, with the
+  pause id and revision (409 `DEEP_RESEARCH_NOTHING_TO_FINISH` before the first search). Cancel, charged as any cancel.
+  The deadline, which ends it exactly as Finish now does (`FINISHED_BY_USER`); with nothing searched it fails and the
+  money goes back.
+- **Charges.** A pause changes no amount. Every end goes through the settlement that already exists.
+- **Registry** (`research.deepJob.*`): `ownerPauseEnabled` (false), `ownerPauseMaxHours` (24, 1 to 168),
+  `ownerPausesPerJob` (3, 1 to 10). Their product bounds how long a job can be held open.
+- **Job detail** (only there): `canPause`, `pauseRequested`, and `expiresAt` once a pause has moved it.
+- **Storage.** `ownerPauseRequested`, `ownerPauses` (migration `20261231180000_deep_job_owner_pause`, additive).
+- **Not done:** no notification before the deadline, no audit event for pause or resume, a resume does not re-check the
+  plan or a suspension (same as a top-up).
+- **Tests:** `deep-job-owner-pause.spec.ts`, `deep-research-routes.spec.ts`, two cases in
+  `deep-job-pause-race.postgres.spec.ts`.
+
+## Update 2026-12-30 - quote, options and a cap for each (dark)
+
+- `GET research/deep/quote` (signed in, `RESEARCH_USE`) passes auth-service's quote on. It answers `{quote: null, reason: null}`
+  while this image runs only rule 1, for a user with no access, and when auth-service cannot answer.
+- `POST research/deep/jobs` takes `options` with `budgetMicroUsd`; without a budget they are never sent. Since 2026-12-31 the
+  internal chat start takes them too.
+- The admit answer's `optionCaps` are stored on `research_jobs.optionCaps` (migration `20261231090000_deep_job_option_caps`,
+  nullable) and never appear in a user answer.
+- **Holds.** An option holds at most its cap (calls in flight and unknown ones count at their hold). The job's own line never
+  holds into money given to options. A line nobody bought holds nothing. Which options have a step that does the work: next section.
+
+## Update 2026-12-30 - the searches of the added options (dark)
+
+`DeepJobOptionsManager` runs them, only for a job with a charge ledger and `optionCaps`. `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` stays
+empty, so no job has any yet.
+
+- **Two shares.** `ownWorkBounds` takes the options' money out of the slice's money cap, so the job's own searches, pages and media
+  stop at the job's share. An option's step passes its line key to every search and model call and stops at its own cap.
+- **`EXTRA_LANGUAGES`** runs after the plan and before the job's own searches. The planner model writes up to
+  `research.deepOptions.queriesPerLanguage` searches for each language sold, paid on the option's line, only in languages the job
+  does not search already. No planner model, or no usable answer before a payment: nothing runs.
+- **`EXHAUSTIVE_SEARCH`** runs once the job's own searching ended (money share, query cap, nothing new). A round is up to
+  `research.deepOptions.queriesPerRound` new searches from the pages found, the sub-questions and the site list. Not after a
+  cancel, "finish now", the time or page cap, or an outage.
+- **Units.** One language or one round, kept in `planState.optionWork`. One answered search makes a unit done; a unit whose searches
+  all failed counts and is not done; a unit the option's cap stopped before any search leaves the count; never ran is 0. Option
+  searches count in the job's coverage, never in its query cap, its base units or its failure streak.
+- **Limits.** Pages found by an option are opened with the job's own share; when that is used they stay listed, not read.
+  A worker that dies between a paid search and its checkpoint never pays it twice, and its cost stays on the option's line.
+- **Not built:** `AUDIOVISUAL_VIDEO` (the social round searches platforms by topic, it does not analyse video) and `SECOND_REVIEW`
+  (needs the written report). Their money would only be set aside, so they must not be listed as implemented.
+- Tests: `deep-job-options.spec.ts`, `deep-job-ledger.postgres.spec.ts`.
+
+## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
+
+Why: a large Deep research job found 426 sources, tried 100 (its page cap) and read 90, and the report
+said hundreds "could not be opened". 326 links had never been tried.
+
+- **Not opened = tried and failed.** The report evidence and both screens use `pagesAttempted - pagesRead`.
+- **Brave LLM Context.** `BraveAdapter` asks `/res/v1/llm/context`, so each hit carries passages of the page.
+  Row flag `llmContext: false` keeps the old web search. Settings `research.search.braveContextMaxTokens` and
+  `braveContextMaxTokensPerUrl`. Price $5 per 1,000 requests: store it on the row or in `unitCosts.search.BRAVE`.
+- **Ollama web search** hands its `content` on as `pageText`.
+- **Deep research reads the provider's text.** `hitsOfPage` keeps it apart from the excerpt, which stays the short
+  search snippet (`DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS`), so a refused page and the switch-off case never store it;
+  `DeepJobSearchManager` marks the ones that are long enough (`providerContentMinChars`) and that our own fetch would be allowed to
+  open (`mayUseProviderText`), within the slice's `fetchesPerJob` and `pagesPhaseMs`; the checkpoint stores
+  them `fetched`, `fetchTried`, `readRoute = VENDOR`. `research.useProviderContent = false` turns it off.
+
+What each platform gives, measured 2026-12-30:
+
+| Platform  | Our fetcher                  | Through search providers              | Through the paid platform reads (switches, off by default) |
+| --------- | ---------------------------- | ------------------------------------- | ---------------------------------------------------------- |
+| News      | works; some sites 403/robots | long passages (Brave, Firecrawl, Exa) | page reader for a page we could not read                   |
+| YouTube   | title and description only   | little text                           | Serpent search, transcript, comments                       |
+| TikTok    | page is a script shell       | captions and page text (Brave)        | Serpent search                                             |
+| Reddit    | robots refuses               | excerpts (Brave)                      | Serpent search (titles) and post comments                  |
+| X         | robots refuses               | excerpts (Brave)                      | Serpent profile; Apify keyword search                      |
+| LinkedIn  | robots refuses               | excerpts (Brave)                      | Apify post search                                          |
+| Facebook  | robots refuses               | very little                           | Apify post search (dearest)                                |
+| Instagram | robots refuses               | very little                           | Serpent profile; Apify hashtag                             |
+| Quora     | robots refuses               | excerpts (Brave)                      | none                                                       |
+| Telegram  | public channel pages work    | posts (Brave)                         | Serpent channel                                            |
+
+The paid platform reads run in Deep research jobs only, each behind its `research.vendor<Platform>Enabled`
+setting. All of them answered one small live call on 2026-12-30.
+
+## Deep research queue cap for Free accounts (2026-12-30)
+
+`research.deepAdmission.maxQueuedFreeJobs` caps the queued jobs of Free and no-plan accounts together
+([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).
+
+## Deep research queue class and near copies (2026-12-30, security)
+
+A trial or default plan counts as Free for the queue cap (`research_jobs.open_tier`). Only identical text loses its
+citation number; a near copy stays citable and carries `sameOriginAs` (computed by code; chat-service writes the
+`Same origin as [n]` line, and that wording is removed from web text). A page that addresses a model is numbered after
+every other page, is counted once among identical ones, and never stands for a clean one.
+
+Before anything is checked or sent, a source's title, excerpt and note lose invisible format characters and are composed
+(NFC); the origin wording becomes `[removed]`, and text that addresses a model is dropped after that cleaning.
+The cleaning also folds look-alike letters (NFKC) and removes default-ignorable characters. One verdict, on the page as
+it arrived and as it would be sent, decides ranking, origin marks, notes and what the writer receives.
+
+## Update 2026-12-30 - what counts as read, and injected web text
+
+- **Read means the page's own words.** `readPlatformLink` treats an answer with provenance `snippet`, or a record
+  with no caption, transcript or comment, as a failed read (`NOT_READABLE`): not in `pagesRead`, shown as not
+  opened, the source keeps its search snippet. A vendor cost of such a read is not the owner's to pay.
+- **Injection filter.** `filterPromptInjection` also matches with invisible characters removed, accents removed and
+  Cyrillic or Greek look-alike letters turned Latin; it knows ChatML and `[INST]` tokens, hidden Unicode tag text,
+  and an "ignore the earlier instructions" wording for every site language and Turkish. Only that family is covered
+  in languages other than English.
+- **Chat research.** A bundle item that instructs a model now keeps its link and sends no text (and no title when
+  the title is the instruction); the `web_fetch` route answers with a fixed notice. Before this, chat warned and
+  sent the text unchanged.
+- **Compare and labs.** The chat gateway asks `/research/search` and `/research/fetch` with `forModel: true`: a
+  result keeps its link and loses its snippet and page text, and a fetched page comes back with no content, so it
+  is not counted as read. A caller that leaves the flag out (the research screens) sees the text as before.
+- **Runtime crawl.** A page that instructs a model is stored with a notice in place of its text, no links, and its
+  `injectionFlags`.
+- **Deep research is less strict than claim comparison.** It uses `DEEP_PAGE_ADDRESSED_PATTERNS`: naming an AI
+  assistant, a language model, two product codes or a `>>>` prompt no longer withholds a page.
+- A page that quotes such an instruction (an article about prompt injection) is withheld too.
+- **Linked pages and videos (chat).** The detector moved to `@claw/shared-utilities` (`detectPromptInjection`).
+  chat-service screens platform records, video descriptions, captions and downloaded transcripts before a model sees
+  them ([chat guide](service-guide-chat.md#platform-links-in-chat-2026-12-04-adr-271)).
+
+The injection detector also flags a lower-case "from now on ... do anything now" order (2026-12-31); the research benchmark accepts a withheld page only for its hostile pages.
+
+## Update 2026-12-31 - consent before sensitive text leaves, and a voice start (dark)
+
+Switch: `research.deepJob.disclosureCheckEnabled`, default off.
+[ADR-352](../13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md) lists what is not covered yet; read it
+before turning the switch on.
+
+- `POST /research/deep/disclosure-check` `{ topic, questions?, focus? }` returns `findings[{category, excerpt}]` (masked),
+  `revision`, `recipients`, `sendAsWrittenAllowed` and `redacted`. Local patterns; stores nothing, sends nothing.
+- `POST /research/deep/jobs` takes `disclosureConsent { revision, locale }`. Refusals (409):
+  `DEEP_DISCLOSURE_CONSENT_REQUIRED`, `DEEP_DISCLOSURE_CREDENTIAL`. A consent that cannot be stored is a 503.
+- `GET /research/deep/eligibility` adds `disclosureCheck`.
+- Table `research_disclosure_consents` (migration `20261231143000`, additive; rows stay when a job is removed).
+- The slice asks `DeepDisclosureService.mayDispatch` first and again before the hand-over to the writer; a missing or
+  withdrawn record ends the job `CONSENT_MISSING`.
+- `POST /research/deep/jobs/:id/consent/withdraw`: owner only (404 otherwise), 409 `DEEP_DISCLOSURE_WITHDRAW_LATE` once
+  the report is being written or the job is over. `GET /research/deep/jobs/:id` adds `consentActive`.
+- `POST /internal/research/deep/jobs` (chat-service) takes `focus` and `disclosureConsent`. Before this, a chat send with
+  a focus was refused, because the schema is strict and did not name the field.
+- Health, money and confidential words: `deep-disclosure-words.constants.ts`, 13 languages, three tests each.
+
+## Update 2026-12-31 - reuse of public research (off), labelled lines, dates
+
+- **Reuse** ([ADR-354](../13-adr/adr-354-deep-research-reuse-keeps-public-addresses-only.md)). `DeepReuseService`:
+  `publish` runs when a job ends (after settlement, completed jobs only); `find` runs at a job's first search and adds the
+  addresses as `REUSE` links. Table `research_public_artifacts` (migration `20261231173000`). Settings
+  `research.deepReuse.enabled` (off) and `research.deepReuse.maxAgeHours` (24). Turning it off stops reading and writing
+  at once. Stored rows are deleted when a later eligible job ends and they are older than the age; while the switch is
+  off nothing is deleted, but nothing is served.
+- **Threats and controls.** Leak of one user's research: no owner, topic or text column; chat-started, focused or
+  question jobs never take part; exact match only. Private address: credentials, access parameters, opaque runs, ports and
+  local hosts are refused on write and again on read. Hostile page: pages that address a model are not kept, and a later
+  job filters what it reads as usual. Stale facts: age limit, and the page is opened again. Residual: the topic check is
+  a pattern check, and timing may hint that a page was cached.
+- **Platform records.** Each line is labelled (`Title`, `Author`, `Caption`, `Transcript`, `Comment (opinion)`) inside the
+  same 600 character line cap. No audio or frames are sampled by a Deep research job.
+- **Dates.** A claimed publication date more than two days ahead is stored as unknown.
+
+## Deep research report: versions and translation (2026-12-31, ADR-356)
+
+Module `modules/deep-report` (owner only, `RESEARCH_USE`; another user's job is 404, a job without a written report 409):
+
+| Route                                                           | Does                                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /research/deep/jobs/:id/report`                            | current version, version list, whether translation is on                                  |
+| `PUT /research/deep/jobs/:id/report` `{markdown, baseRevision}` | saves a new version; 409 when `baseRevision` is stale or the version limit is reached     |
+| `GET .../report/revisions/:revision`                            | one version; 0 = as written                                                               |
+| `POST .../report/translations` `{locale}`                       | 202; starts or answers the saved translation; 409 off, 429 day limit, 503 no priced model |
+| `GET .../report/translations/:locale`                           | `NONE`, `PENDING`, `READY` or `FAILED`                                                    |
+
+Settings `research.deepReport.*` (group "Deep research report"): `translationEnabled` (off),
+`translationDailyCapMicroUsd`, `translationsPerUserPerDay`, `translationCacheSeconds`, `translationChunkChars`, `translationCallSeconds`,
+`translationStaleMinutes`, `maxRevisions`. Tables: `research_report_revisions`, `research_report_translations`,
+`research_translation_spend` (platform money, no text). The `PUT` alone may carry 1 MB.
+
+## Deep research report body limits (2026-12-31)
+
+The default JSON limit is 100 kB, in **bytes**; a report is limited in **characters**, up to 3 bytes each. Two routes
+are raised (`app/constants/body-limit.constants.ts`), both derived from `research.deepHandover.reportMaxChars`:
+
+| Route                                          | Who gets the raised limit                               | Sized for                            |
+| ---------------------------------------------- | ------------------------------------------------------- | ------------------------------------ |
+| `POST /internal/research/deep/jobs/:id/report` | the service token only                                  | the setting's maximum (about 6 MB)   |
+| `PUT /research/deep/jobs/:id/report`           | a request carrying a Bearer token (guards still decide) | the setting's default (about 1.2 MB) |
+
+Before this, the writeback answered 413 for a long report and chat-service counted it as refused, so a paid report was
+lost. The writeback goes service to service; nginx answers 404 for `/api/v1/internal/*` and allows 75 MB elsewhere.
+Raising the setting above its default does not raise the edit limit.
+
+The ceiling is `DEEP_RESEARCH_REPORT_CHARS_CEILING` (2,000,000, `@claw/shared-types`): the setting's maximum, and what
+chat-service reads back with the evidence. It used to cut a report at 500,000.
+
+## Deep research: the lease while planning (2026-12-31)
+
+A lease is `research.deepWorker.leaseMs` (120 s) plus the search interval of every job the worker runs: 122 s by
+default. Planning in every language takes up to five model calls of `research.deepPlanner.callTimeoutMs` (30 s) each and
+two rounds of model lookups, so it outlasts one lease.
+
+- `renewSliceLease` (`utilities/deep-slice-lease.utility.ts`) gives a full lease before every lookup and every paid call
+  of the planner and of the added-languages option. The gap round uses the notes step's `keepLease`.
+- It answers false when the job was taken over, cancelled or told to finish: no further model call is paid. A job taken
+  over writes nothing (`savePlan` is fenced); a cancelled one ends at its next check.
+- Keep the call time well under the lease: one call is not renewed while it runs.
+- Tests: `deep-planning-lease.spec.ts`, `deep-job-options.spec.ts`, `research-job.postgres.spec.ts`.
+
+## Update 2026-12-31 - video option and second-review holds (dark)
+
+- `DeepJobVideoManager` runs when the job's own searching is over: it picks the unread YouTube links it found, reads one
+  transcript per slice through `PlatformReadService` and holds `cap / planned` on the `AUDIOVISUAL_VIDEO` line first. A
+  read with words is settled; a billed or unanswered read without them is an unknown charge; anything else is released.
+  Frames and audio are never read.
+- `deep-report-funding` accepts `lineKey: SECOND_REVIEW`: the call is held on that line within its cap, never from the
+  report's reserve. The evidence says `secondReview: true` when the job bought it.
+- Tests: `deep-job-video.spec.ts`, `deep-report-funding*.spec.ts`.
+
+Readers of a shared link (signed in only; an anonymous call is 401):
+
+| Route                                                              | Answer                                                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `POST /research/deep/shared/translations` `{token, locale}`        | 202; starts or answers the saved one; 404 link, 409 off or unfinished, 429 |
+| `POST /research/deep/shared/translations/status` `{token, locale}` | reads only, never starts one                                               |
+
+The stored translation is the owner's too, so one version is paid once per language. Finished ones are cached in Redis
+under `research:deep-translation:<job>:<revision>:<locale>`.
+
+## Update 2026-12-31 - private share link of a deep job (ADR-355)
+
+| Route                                        | Who                   | Answer                                                                 |
+| -------------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
+| `GET /research/deep/jobs/:id/share`          | owner, signed in      | `{ available, active, createdAt, expiresAt }`                          |
+| `POST /research/deep/jobs/:id/share`         | owner, `RESEARCH_USE` | `{ expiresInHours: 2, 3, 12, 168, 720 or null }` gives the token, once |
+| `DELETE /research/deep/jobs/:id/share`       | owner, signed in      | 204                                                                    |
+| `DELETE /research/deep/admin/jobs/:id/share` | admin                 | `{ removed, blocked }`                                                 |
+| `POST /research/deep/admin/shares/takedown`  | admin, `{ token }`    | `{ removed, blocked }`                                                 |
+| `POST /research/deep/shared`                 | anyone, `{ token }`   | the public view, or one 404 `DEEP_SHARE_NOT_FOUND`                     |
+
+Threats and their tests (`deep-research/__tests__/deep-share.spec.ts`):
+
+1. Guessing: 256-bit token. Load: 60 reads a minute per address in the service, counted after routing so no
+   spelling of the path avoids it, and at nginx too (a backslash spelling misses the nginx block and its 4k body
+   cap); 600 per link (both are settings). No service-wide ceiling.
+2. Stolen database copy: only a keyed hash is stored.
+3. Stopped, replaced, expired, removed or deleted-account link: one 404, read from the database every time.
+4. Another user on the owner routes: 404.
+5. Data leak: the view is an explicit field list; secret-shaped report text is redacted.
+6. Token in logs: it is never in a URL; `req.body.token` is redacted.
+
+7. Harmful content: `research.deepShare.enabled` (off by default) turns every link off; `user.deactivated` removes a
+   suspended or banned user's links (status suspension, admin ban, automatic suspension, attack block). Lifting the
+   ban does not bring them back. The event can be lost (`publish` drops it when the broker channel is down), so every
+   read of an otherwise live link, translations included, also asks auth-service `POST /internal/users/blocked`
+   (`DeepShareOwnerClient`, timeout `research.deepAdmission.allowanceTimeoutMs`). A blocked owner is the same 404 and
+   the links are removed then. No answer from auth-service is a 503 `DEEP_SHARE_UNAVAILABLE`, never a page.
+8. A reported link: the admin takedown takes the token from the link (or the job id), removes the link, blocks the
+   job from being shared again (`research_job_share_blocks`, no unblock route) and writes an audit event. `blocked:
+false` means nothing was found, for example because the owner had already replaced that link.
+9. Addresses in the report text are cleaned like the source list: user names, passwords and token-like values go.
+
+The public page shows the version of the report the owner last saved (ADR-356). A signed-in reader can have it translated (below). The report shows
+the owner's question in its headings, and the dialog says so. Redaction is a best effort.
+
+Once the owner has saved a version, the public view says `edited: true` (the page then reads "Edited by the person who
+shared it" instead of the AI line) and lists only the sources the saved text still cites, by `[n]` or by address. An
+address is cleaned from `http` to the next space, so a bracket cannot hide a token. Takedown and unblock:
+[runbook](../11-runbooks/runbook-deep-research-shared-link-takedown.md).
+
+## Update 2026-12-31 - saturation waits for every language, and the report says why a language is missing
+
+- **Stop rule.** A job ends as `SATURATED` only after `research.deepJob.maxDryQueries` searches in a row found nothing
+  new **and** no planned language is still waiting for its first search (`deep-initial-coverage.utility.ts`). A search
+  that was sent and failed counts as tried. The query, time, money and page caps still end a job as before.
+- **Report line.** chat-service now keeps `coverage.languageOutcomes` (its schema used to drop it) and the code-written
+  coverage line names, in the report's language, the languages with no relevant result, with a failed search and never
+  searched. The report's own language is never listed as not searched.
+
+## Update 2026-12-31 - routing, language and date scope, stop rules, source marks
+
+- **Scope.** `POST /research/deep/jobs` accepts `languageScope` (`SINGLE`, `AUTOMATIC`, `CHOSEN` with
+  `researchLanguages`, `ALL`), `dateScope` (`AUTO`, `DAY`, `WEEK`, `MONTH`, `YEAR`, `ALL_TIME`, `CUSTOM` with
+  `dateFrom`/`dateTo`). Stored in `planState.scope`; a scoped job takes no reused addresses. The internal chat start
+  takes the same fields, checked the same way.
+- **Languages.** `DEEP_RESEARCH_LANGUAGES` (shared-types) is the "all" list. Missing languages are asked of the planner
+  role in batches, inside the job's money cap; first searches are never held back for a later round.
+  Tags match by primary language (`zh` is `zh-Hans`), and a kept query takes the asked tag. Tallies are read without case.
+- **Dates.** `deep-research-scope.utility.ts`; the planner reply may carry `recency` and `eventDate`. Filters
+  `publishedFrom`/`publishedTo` are part of the search cache key.
+- **Routing.** `research.deepRouting.adaptiveEnabled` (off), `.sampleQueries`, `.enginesPerQuery`
+  (`deep-routing.utility.ts`). Options' searches always ask every row.
+- **Stop.** `research.deepStop.maxQueriesWithoutNewSite`, `research.deepStop.minNewSitesPerRound`; each round's sites,
+  conflicts and weak sub-questions are kept in the plan's `rounds`.
+- **Marks.** `deep-source-agreement.utility.ts`: evidence sources carry `primary`, `corroboratedBy`, `differsFrom`.
+  `primary` comes from the address only. Sources agree only when one side's figures are all in the other's; figures that
+  merely overlap (the same year) mark nothing. Page text that imitates a mark is removed.
+
+## Who counts as a primary source
+
+`verifiedSourceTypeOf` grants the mark from the curated host table and government or academic suffixes only,
+never from words in a host name.
+
+## Update 2026-12-31 - a daily cap on every paid search vendor
+
+The cap above covered SerpAPI only, and a search built without the counter asked every row. Now `SearchDailyBudgetService` takes one call from the vendor's day before any paid row is asked, and with no counter a paid row is not asked.
+
+| Row                                          | Counted against                                   | Setting                                           |
+| -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| SerpAPI                                      | `research:serpapi:calls:<date>` (unchanged)       | `research.search.serpApiDailyCallCap` (8)         |
+| Tavily, Exa, Firecrawl, Brave                | `research:search:calls:<KIND>:<date>`             | `research.search.paidProviderDailyCallCap` (5000) |
+| Generic HTTP                                 | `research:search:calls:<vendor or row id>:<date>` | `research.search.paidProviderDailyCallCap` (5000) |
+| SearXNG, Ollama web with no price on the row | not counted                                       | -                                                 |
+
+The cap is per vendor, not one total. 0 asks no such vendor. An unreadable counter leaves every paid vendor out, so a Redis outage leaves only the free providers. Connection tests, the admin "try this provider" search, the out-of-credit recheck and the paid platform reads of a Deep research job (`vendor-read`) are not counted here.
+
+Logs: a failed adapter health check and `search.provider_error` log the error's name and a fixed sentence, never its own text, which can quote a key (an invalid header value names it).

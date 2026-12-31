@@ -271,6 +271,32 @@ const ALLOW_LIST = new Map([
     },
   ],
   [
+    `${FILES}/dto/web-picture.dto.ts`,
+    {
+      ...SIBLING_STORE,
+      reason:
+        'internal store-web-picture (chat-service, ADR-359): our own small copy, scanned again by storeSiblingBytes before it is stored',
+    },
+  ],
+  [
+    `${FILES}/controllers/files-web-picture-internal.controller.ts`,
+    {
+      ...SIBLING_STORE,
+      reason: 'store-web-picture route: same store path; read-web-picture stores nothing',
+    },
+  ],
+  [
+    'apps/claw-chat-service/src/modules/chat-messages/dto/answer-pictures.dto.ts',
+    {
+      scanSite: `${FILES}/services/web-picture.service.ts`,
+      anchor: 'async read(',
+      window: 1_600,
+      needle: 'this.files.scanBeforeUse(',
+      reason:
+        'picture cards (ADR-359): the reply of file-service read-web-picture, whose bytes were scanned and re-encoded there before chat-service sees them',
+    },
+  ],
+  [
     `${FILES}/dto/scan-file.dto.ts`,
     {
       scanSite: FILES_SERVICE,
@@ -625,6 +651,23 @@ const ALLOW_LIST = new Map([
 // carried in a draft rather than declared in a DTO, a controller or a parser mount. They are checked for their scan call like
 // every other entry, but they are not part of the discovery (so they are never "stale" for want of a hit).
 const UNDISCOVERED = new Map([
+  [
+    `${FILES}/services/web-picture.service.ts`,
+    {
+      scans: [
+        {
+          // The scan comes before the size is read or the convert worker opens the picture.
+          scanSite: `${FILES}/services/web-picture.service.ts`,
+          anchor: 'async read(',
+          window: 1_600,
+          needle: 'this.files.scanBeforeUse(',
+          before: 'this.copy(',
+        },
+      ],
+      reason:
+        'picture of a cited web page (ADR-359): fetched through the pinned egress with a size cap, typed from its bytes (no SVG, no HTML), scanned, then re-encoded in the isolated worker; only that copy is stored, after a second scan',
+    },
+  ],
   [
     'apps/claw-file-service/src/common/utilities/link-download.utility.ts',
     {

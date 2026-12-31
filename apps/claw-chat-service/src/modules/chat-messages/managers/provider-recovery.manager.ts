@@ -10,7 +10,7 @@ import type { ContextAssemblyManager } from './context-assembly.manager';
 import { computeWindowFitMaxTokens } from '../constants/output-token-bounds.constants';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { delay } from '../utilities/runtime-v2-provider-failure.utility';
-import { isAccountExhaustion, providerRetryPlan } from '../utilities/provider-http-failure.utility';
+import { isAccountExhaustion } from '../utilities/provider-http-failure.utility';
 import type { ProviderRetryPlan } from '../types/provider-retry.types';
 import { type ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import { type ModelUnavailableClient } from '../clients/model-unavailable.client';
@@ -21,8 +21,16 @@ import { PROVIDER_CREDIT_MIN_OUTPUT_TOKENS } from '../constants/provider-credit.
 import { retryPaygCall, withOutputCeiling } from '../utilities/payg-metering.utility';
 import { ProviderCreditHeadroomClient } from '../clients/provider-credit-headroom.client';
 import type { PaygCallOptions } from '../types/payg.types';
+import type { EffortTarget, SentEffort } from '../types/turn-effort.types';
 import { estimatePromptTokens } from '../utilities/prompt-estimate.utility';
 import type { RequestedOutputCapResolver } from '../types/chat-execution-collaborators.types';
+import { retryPlanFor, withoutRefused } from '../utilities/provider-retry.utility';
+import {
+  effortParameterName,
+  isEffortRejection,
+  sentEffortOf,
+  withinTurnEffort,
+} from '../utilities/turn-effort.utility';
 
 /**
  * What keeps a provider call from being refused: the output cap clamps sent before it,
@@ -64,7 +72,9 @@ export class ProviderRecoveryManager {
    *
    * The retry is a distinct paid call: its own hold under its own request id
    * (rule 37 §15); the failed attempt's hold was already released. No loop: the
-   * retry's own failure is thrown as-is.
+   * retry's own failure is thrown as-is, with one exception. A refused effort
+   * level is first lowered, and if the lower one is refused too the field is
+   * dropped: three attempts at most, only the answered one is billed.
    */
   async withProviderRecovery(
     provider: string,
@@ -76,6 +86,34 @@ export class ProviderRecoveryManager {
       call: PaygCallOptions | undefined,
     ) => Promise<LlmResponse>,
     deadline?: AbortSignal,
+  ): Promise<LlmResponse> {
+    // Background work has no turn; without one, a refused effort level could not be told from another refusal.
+    return withinTurnEffort(() =>
+      this.recoverOnce(provider, model, executionOptions, paygCall, attempt, deadline),
+    );
+  }
+
+  /** The levels left for a default call once those this model refused lately are taken out. A pick is never filtered. */
+  withoutRefusedEfforts(target: EffortTarget, listed: readonly string[]): readonly string[] {
+    return listed.filter(
+      (value) =>
+        !this.samplingSupport.rejects(
+          `${target.provider}/${target.model}`,
+          effortParameterName(value),
+        ),
+    );
+  }
+
+  private async recoverOnce(
+    provider: string,
+    model: string,
+    executionOptions: ExecutionOptions | undefined,
+    paygCall: PaygCallOptions | undefined,
+    attempt: (
+      options: ExecutionOptions | undefined,
+      call: PaygCallOptions | undefined,
+    ) => Promise<LlmResponse>,
+    deadline: AbortSignal | undefined,
   ): Promise<LlmResponse> {
     if (!(await this.providerBreaker.allowsCall(provider))) {
       this.logger.warn(
@@ -94,28 +132,49 @@ export class ProviderRecoveryManager {
       if (error instanceof ProviderModelUnavailableException) {
         await this.modelUnavailable?.record(provider, model);
       }
-      const plan = providerRetryPlan(error);
+      const sentEffort = sentEffortOf(provider, model);
+      const plan = retryPlanFor(error, executionOptions, sentEffort?.value);
       if (plan === undefined) {
         throw error;
+      }
+      if (plan.dropEffort === true) {
+        this.rememberRefusedDefault(provider, model, sentEffort);
       }
       await this.prepareProviderRetry(provider, model, plan);
       const ceilinged =
         plan.ceiling === undefined
           ? executionOptions
           : withOutputCeiling(executionOptions, plan.ceiling);
-      const retryOptions =
-        plan.dropVendorTools === true && ceilinged !== undefined
-          ? { ...ceilinged, vendorToolsOff: true }
-          : ceilinged;
+      const retryOptions = withoutRefused(ceilinged, plan);
+      const retryCall = retryPaygCall(paygCall);
       try {
-        return await this.trackBreaker(
-          provider,
-          await attempt(retryOptions, retryPaygCall(paygCall)),
-        );
+        return await this.trackBreaker(provider, await attempt(retryOptions, retryCall));
       } catch (retryError: unknown) {
         await this.providerBreaker.recordOutcome(provider, isAccountExhaustion(retryError));
-        throw retryError;
+        const lowered = sentEffortOf(provider, model);
+        if (
+          plan.dropEffort !== true ||
+          lowered === undefined ||
+          isAbortedSignal(deadline) ||
+          !isEffortRejection(retryError, lowered.value)
+        ) {
+          throw retryError;
+        }
+        this.rememberRefusedDefault(provider, model, lowered);
+        const bare = withoutRefused(retryOptions, { reason: plan.reason, dropEffort: true });
+        return this.trackBreaker(provider, await attempt(bare, retryPaygCall(retryCall)));
       }
+    }
+  }
+
+  /** A level the platform chose by itself is not offered to this model again for a while; a pick always is. */
+  private rememberRefusedDefault(
+    provider: string,
+    model: string,
+    sent: SentEffort | undefined,
+  ): void {
+    if (sent?.byDefault === true) {
+      this.samplingSupport.record(`${provider}/${model}`, effortParameterName(sent.value));
     }
   }
 

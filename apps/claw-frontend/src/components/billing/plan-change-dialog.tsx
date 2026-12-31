@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { GatewaySelect } from '@/components/billing/gateway-select';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { ProrationBreakdown } from '@/components/billing/proration-breakdown';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,6 +48,7 @@ export function PlanChangeDialog({
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-4">
+          <PortalPricingStageNotice />
           {isQuoting ? <Skeleton className="h-24 w-full" /> : null}
           {!isQuoting && quote !== null ? (
             <ProrationBreakdown quote={quote} t={t} locale={locale} />

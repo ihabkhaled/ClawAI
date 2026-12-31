@@ -1,7 +1,7 @@
 # ADR-266: Deleting an account deletes that user's files
 
 - Status: Accepted (2026-12-03, owner approved). Not deployed.
-- Related: [ADR-160](adr-160-threads-account-deletion-propagation.md) (the same event for threads), [ADR-053](adr-053-zip-as-first-class-attachment.md), [service guide](../04-backend/service-guide-file.md#deleting-an-account-adr-266)
+- Related: [ADR-160](adr-160-threads-account-deletion-propagation.md) (the same event for threads), [ADR-053](adr-053-file-retention-and-zip-guardrails.md), [service guide](../04-backend/service-guide-file.md#deleting-an-account-adr-266)
 
 ## Context
 

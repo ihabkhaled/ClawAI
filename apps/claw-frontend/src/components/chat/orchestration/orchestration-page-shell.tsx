@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 
+import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { ComposerAttachmentChips } from '@/components/chat/composer-attachment-chips';
 import { ComposerAttachmentTray } from '@/components/chat/composer-attachment-tray';
 import { ComposerDropzone } from '@/components/chat/composer-dropzone';
@@ -28,6 +29,8 @@ import { ResearchMode } from '@/enums/research-mode.enum';
 import { ResearchSurface } from '@/enums/research-surface.enum';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
+import { useSurfaceLimitNotice } from '@/hooks/chat/use-surface-limit-notice';
+import { useScrollIntoViewWhen } from '@/hooks/highlights/use-scroll-into-view-when';
 import { cn } from '@/lib/utils';
 import type { OrchestrationPageShellProps } from '@/types/orchestration.types';
 import { hasSendableInput } from '@/utilities/composer-send.utility';
@@ -101,6 +104,11 @@ export function OrchestrationPageShell({
     isSubmitDisabled !== true &&
     !isAttachmentUploading;
 
+  // A plan limit explains the refused run, so it replaces the generic error line.
+  const limitNotice = useSurfaceLimitNotice(isPending);
+  // Only after the send ends: what is drawn above the card while it runs leaves then, and would
+  // carry an already scrolled card up out of view.
+  const limitNoticeRef = useScrollIntoViewWhen(limitNotice !== null && !isPending, 'nearest');
   const hasError = errorMessage !== undefined && errorMessage !== null && errorMessage !== '';
   const hasResult = resultSlot !== undefined && resultSlot !== null && !isPending && !hasError;
   const showEmpty = !isPending && !hasError && !hasResult;
@@ -204,6 +212,8 @@ export function OrchestrationPageShell({
                       deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.LAB]}
                       threadId={null}
                       draft={prompt}
+                      // The lab runs one picked model, so Effort greys what that model lacks, as in chat.
+                      effortModel={selectedModel}
                       onInsertPrompt={(text: string) => onPromptChange(appendToDraft(prompt, text))}
                       draftContextPacks={{
                         selectedIds: composer.contextPackIds,
@@ -276,7 +286,7 @@ export function OrchestrationPageShell({
             aria-label={t('orchestrationShell.outputColumnLabel')}
             aria-live="polite"
             aria-atomic="false"
-            className="flex flex-col gap-3"
+            className="flex min-w-0 flex-col gap-3"
           >
             {showSkeleton ? (
               <Card>
@@ -312,7 +322,19 @@ export function OrchestrationPageShell({
             {/* A platform tool can ask while the run waits: connect it, or allow this action. */}
             {isPending ? <PluginPromptsHost conversationId={conversationId} /> : null}
 
-            {hasError ? (
+            {limitNotice === null ? null : (
+              <div
+                ref={limitNoticeRef}
+                role="group"
+                aria-label={t(limitNotice.titleKey)}
+                tabIndex={-1}
+                className="focus-visible:ring-ring scroll-m-4 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <ChatLimitNoticeCard notice={limitNotice} />
+              </div>
+            )}
+
+            {hasError && limitNotice === null ? (
               <Alert
                 variant={AlertVariant.Error}
                 title={t('orchestrationShell.errorTitle')}
@@ -320,7 +342,7 @@ export function OrchestrationPageShell({
               />
             ) : null}
 
-            {hasResult ? <div className="space-y-3">{resultSlot}</div> : null}
+            {hasResult ? <div className="min-w-0 space-y-3">{resultSlot}</div> : null}
 
             {showEmpty ? <div>{emptySlot}</div> : null}
           </section>

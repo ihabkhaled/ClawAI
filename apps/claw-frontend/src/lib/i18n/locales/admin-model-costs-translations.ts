@@ -106,6 +106,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'Until you publish them, it is billed at a stand-in rate taken from another model: {input} input and {output} output per 1M tokens.',
       costClass: 'Cost class',
+      costClassFromPrice: 'From the price',
       ratePlaceholder: 'e.g. 2.50',
       publishHelp:
         'Publishing mints a NEW immutable price version and pins this model as an admin override, which automated sync will never overwrite. Earlier versions are kept so past usage can still be re-priced.',
@@ -205,6 +206,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'إلى أن تنشرهما، يُحاسَب بسعر بديل مأخوذ من نموذج آخر: {input} للإدخال و{output} للإخراج لكل مليون رمز.',
       costClass: 'فئة التكلفة',
+      costClassFromPrice: 'حسب السعر',
       ratePlaceholder: 'مثال: 2.50',
       publishHelp:
         'النشر يُنشئ إصدار سعر جديدًا غير قابل للتعديل ويثبّت هذا النموذج كتجاوز إداري لن تستبدله المزامنة الآلية أبدًا. تُحفظ الإصدارات السابقة ليظل بالإمكان إعادة تسعير الاستخدام السابق.',
@@ -311,6 +313,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'Bis Sie diese veröffentlichen, wird es zu einem Ersatzpreis eines anderen Modells abgerechnet: {input} Eingabe und {output} Ausgabe pro 1 Mio. Token.',
       costClass: 'Kostenklasse',
+      costClassFromPrice: 'Aus dem Preis',
       ratePlaceholder: 'z. B. 2.50',
       publishHelp:
         'Das Veröffentlichen erzeugt eine NEUE unveränderliche Preisfassung und fixiert dieses Modell als Administrator-Übersteuerung, die eine automatische Synchronisierung niemals überschreibt. Frühere Fassungen bleiben erhalten, damit vergangene Nutzung weiterhin neu bepreist werden kann.',
@@ -416,6 +419,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'Hasta que los publiques, se cobra con un precio sustituto tomado de otro modelo: {input} de entrada y {output} de salida por 1 M de tokens.',
       costClass: 'Clase de coste',
+      costClassFromPrice: 'Según el precio',
       ratePlaceholder: 'p. ej. 2.50',
       publishHelp:
         'Publicar crea una NUEVA versión de precio inmutable y fija este modelo como anulación de administrador, que la sincronización automática nunca sobrescribirá. Las versiones anteriores se conservan para poder volver a tarificar el uso pasado.',
@@ -521,6 +525,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'تا زمانی که آن‌ها را منتشر نکنید، با نرخ جایگزینی که از مدل دیگری گرفته شده محاسبه می‌شود: {input} ورودی و {output} خروجی به ازای هر ۱ میلیون توکن.',
       costClass: 'ردهٔ هزینه',
+      costClassFromPrice: 'بر اساس قیمت',
       ratePlaceholder: 'مثلاً 2.50',
       publishHelp:
         'انتشار یک نسخهٔ قیمت تازه و تغییرناپذیر می‌سازد و این مدل را به‌عنوان بازنویسی مدیر تثبیت می‌کند که همگام‌سازی خودکار هرگز آن را بازنویسی نمی‌کند. نسخه‌های پیشین نگه داشته می‌شوند تا مصرف گذشته همچنان قابل قیمت‌گذاری دوباره باشد.',
@@ -626,6 +631,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         "Tant qu'ils ne sont pas publiés, il est facturé à un tarif de remplacement pris sur un autre modèle : {input} en entrée et {output} en sortie par million de tokens.",
       costClass: 'Classe de coût',
+      costClassFromPrice: 'D’après le prix',
       ratePlaceholder: 'ex. 2.50',
       publishHelp:
         'La publication crée une NOUVELLE version de prix immuable et fixe ce modèle comme dérogation administrateur, que la synchronisation automatique n’écrasera jamais. Les versions précédentes sont conservées afin que l’usage passé puisse toujours être retarifé.',
@@ -725,6 +731,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'जब तक आप इन्हें प्रकाशित नहीं करते, इसका बिल किसी दूसरे मॉडल से ली गई अस्थायी दर पर बनता है: प्रति 10 लाख टोकन {input} इनपुट और {output} आउटपुट।',
       costClass: 'लागत श्रेणी',
+      costClassFromPrice: 'कीमत के अनुसार',
       ratePlaceholder: 'जैसे 2.50',
       publishHelp:
         'प्रकाशित करने पर एक नया अपरिवर्तनीय क़ीमत संस्करण बनता है और यह मॉडल व्यवस्थापक अधिभावी के रूप में स्थिर हो जाता है, जिसे स्वचालित सिंक कभी नहीं बदलेगा। पिछले संस्करण सुरक्षित रहते हैं ताकि पुराने उपयोग की दोबारा गणना हो सके।',
@@ -830,6 +837,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'Finché non le pubblichi, viene fatturato con una tariffa sostitutiva presa da un altro modello: {input} in input e {output} in output per 1 milione di token.',
       costClass: 'Classe di costo',
+      costClassFromPrice: 'In base al prezzo',
       ratePlaceholder: 'es. 2.50',
       publishHelp:
         'La pubblicazione crea una NUOVA versione di prezzo immutabile e fissa questo modello come override amministratore, che la sincronizzazione automatica non sovrascriverà mai. Le versioni precedenti restano disponibili per ricalcolare l’uso passato.',
@@ -935,6 +943,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         '公開するまでは、別のモデルから借りた代替料金で請求されます：100万トークンあたり入力 {input}、出力 {output}。',
       costClass: 'コスト区分',
+      costClassFromPrice: '価格から決定',
       ratePlaceholder: '例: 2.50',
       publishHelp:
         '公開すると新しい変更不可の料金バージョンが作成され、このモデルは管理者上書きとして固定されます。自動同期がそれを上書きすることはありません。過去の利用を再計算できるよう、以前のバージョンも保持されます。',
@@ -1038,6 +1047,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'Até você publicá-los, ele é cobrado com um preço substituto tirado de outro modelo: {input} de entrada e {output} de saída por 1 milhão de tokens.',
       costClass: 'Classe de custo',
+      costClassFromPrice: 'Conforme o preço',
       ratePlaceholder: 'ex.: 2.50',
       publishHelp:
         'Publicar cria uma NOVA versão de preço imutável e fixa este modelo como substituição do administrador, que a sincronização automática nunca sobrescreve. As versões anteriores são mantidas para que o uso passado ainda possa ser retarifado.',
@@ -1143,6 +1153,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'Пока вы их не опубликуете, модель тарифицируется по временной ставке другой модели: {input} за ввод и {output} за вывод на 1 млн токенов.',
       costClass: 'Класс стоимости',
+      costClassFromPrice: 'По цене',
       ratePlaceholder: 'например, 2.50',
       publishHelp:
         'Публикация создаёт НОВУЮ неизменяемую версию цены и закрепляет модель как переопределение администратора, которое автоматическая синхронизация никогда не перезапишет. Прежние версии сохраняются, чтобы прошлое потребление можно было пересчитать.',
@@ -1242,6 +1253,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         'จนกว่าคุณจะเผยแพร่ ระบบจะคิดค่าบริการด้วยอัตราแทนที่ยืมจากโมเดลอื่น: อินพุต {input} และเอาต์พุต {output} ต่อ 1 ล้านโทเค็น',
       costClass: 'ระดับต้นทุน',
+      costClassFromPrice: 'ตามราคา',
       ratePlaceholder: 'เช่น 2.50',
       publishHelp:
         'การเผยแพร่จะสร้างเวอร์ชันราคาใหม่ที่แก้ไขไม่ได้ และตรึงโมเดลนี้ไว้เป็นการแทนที่โดยผู้ดูแล ซึ่งการซิงค์อัตโนมัติจะไม่เขียนทับ เวอร์ชันก่อนหน้าจะถูกเก็บไว้เพื่อให้คิดราคาการใช้งานในอดีตซ้ำได้',
@@ -1340,6 +1352,7 @@ export const ADMIN_MODEL_COSTS_TRANSLATIONS: Record<Locale, AdminModelCostsLocal
       standInRates:
         '在您发布之前，它按借用自另一个模型的临时费率计费：每 100 万令牌输入 {input}，输出 {output}。',
       costClass: '成本等级',
+      costClassFromPrice: '按价格确定',
       ratePlaceholder: '例如 2.50',
       publishHelp:
         '发布会生成一个不可修改的新价格版本，并将该模型固定为管理员覆盖，自动同步永远不会将其覆盖。旧版本会保留，以便对历史用量重新计价。',

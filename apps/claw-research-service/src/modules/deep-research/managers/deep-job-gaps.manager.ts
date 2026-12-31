@@ -9,7 +9,13 @@ import {
 } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { DeepModelCallService } from '../services/deep-model-call.service';
-import { codeGapQueries, freshQueries, weakSubQuestions } from '../utilities/deep-gaps.utility';
+import {
+  codeGapQueries,
+  freshQueries,
+  isPlateau,
+  roundRecordOf,
+  weakSubQuestions,
+} from '../utilities/deep-gaps.utility';
 import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { gapPrompt } from '../utilities/deep-plan-prompt.utility';
 import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
@@ -39,13 +45,15 @@ export class DeepJobGapsManager {
 
   /**
    * The job with the round's queries scheduled, or null when no round was run (the caller then ends the job). A round
-   * that finds nothing to add is counted, so the job ends instead of asking again. Never throws.
+   * that finds nothing to add is counted, so the job ends instead of asking again. `keepLease` renews the lease and
+   * answers false when the job is cancelled or lost: no model is paid then. Never throws.
    */
   async round(
     job: ResearchJob,
     leaseToken: string,
     plan: DeepResearchPlanDocument,
     limits: DeepPlannerLimits,
+    keepLease: () => Promise<boolean>,
   ): Promise<ResearchJob | null> {
     if (
       limits.gapMaxRounds <= plan.gapRounds ||
@@ -55,7 +63,7 @@ export class DeepJobGapsManager {
       return null;
     }
     try {
-      return await this.search(job, leaseToken, plan, limits);
+      return await this.search(job, leaseToken, plan, limits, keepLease);
     } catch (error) {
       this.logger.warn(`research.deep gaps failed job=${job.id}: ${describeErrorForLog(error)}`);
       return null;
@@ -67,9 +75,19 @@ export class DeepJobGapsManager {
     leaseToken: string,
     plan: DeepResearchPlanDocument,
     limits: DeepPlannerLimits,
+    keepLease: () => Promise<boolean>,
   ): Promise<ResearchJob | null> {
-    const texts = await this.evidence.evidenceTexts(job.id, JUDGE_CHARS);
-    const weak = weakSubQuestions(plan.subQuestions, texts, limits.gapMinNotes);
+    const pages = await this.evidence.evidenceTexts(job.id, JUDGE_CHARS);
+    const weak = weakSubQuestions(
+      plan.subQuestions,
+      pages.map((page) => page.text),
+      limits.gapMinNotes,
+    );
+    const record = roundRecordOf(pages, weak.length);
+    if (isPlateau(plan.rounds?.at(-1), record, limits.minNewSitesPerRound)) {
+      this.logger.log(`research.deep gaps job=${job.id} stopped: the last round added nothing`);
+      return null;
+    }
     const state = planStateOf(job.planState);
     const room = Math.min(limits.gapQueriesPerRound, job.maxQueries - job.queriesUsed);
     const added =
@@ -77,7 +95,7 @@ export class DeepJobGapsManager {
         ? []
         : freshQueries(
             [
-              ...(await this.modelQueries(job, plan, weak, limits)),
+              ...(await this.modelQueries(job, plan, weak, limits, keepLease)),
               ...codeGapQueries(plan, state, weak, limits),
             ],
             state,
@@ -88,6 +106,7 @@ export class DeepJobGapsManager {
     const document: DeepResearchPlanDocument = {
       ...plan,
       gapRounds: plan.gapRounds + 1,
+      rounds: [...(plan.rounds ?? []), record],
       queries: [...plan.queries, ...added],
       reserve: plan.reserve.filter((entry) => !askedKeys.has(queryKeyOf(entry.query))),
       scheduled: plan.queries.length + added.length,
@@ -98,7 +117,10 @@ export class DeepJobGapsManager {
       document,
       stage: 'GAPS',
       // New queries mean the job is searching again: the "nothing new" counter starts over.
-      planState: { ...state, dryQueries: added.length === 0 ? state.dryQueries : 0 },
+      planState: {
+        ...state,
+        ...(added.length === 0 ? {} : { dryQueries: 0, drySiteQueries: 0 }),
+      },
     });
     this.logger.log(
       `research.deep gaps job=${job.id} weak=${String(weak.length)} added=${String(added.length)}`,
@@ -111,12 +133,13 @@ export class DeepJobGapsManager {
     plan: DeepResearchPlanDocument,
     weak: readonly number[],
     limits: DeepPlannerLimits,
+    keepLease: () => Promise<boolean>,
   ): Promise<DeepPlanQuery[]> {
     if (!limits.plannerEnabled) {
       return [];
     }
     const session = await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs);
-    if (session === null) {
+    if (session === null || !(await keepLease())) {
       return [];
     }
     const prompt = gapPrompt(

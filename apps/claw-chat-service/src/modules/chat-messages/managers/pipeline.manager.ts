@@ -5,6 +5,7 @@ import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import type { AssembledContext } from '../types/context.types';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 import { ProgressActorType, StreamEventType } from '../../../common/enums';
@@ -240,7 +241,7 @@ export class PipelineManager {
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? content,
+      content: linkableAnswer(final?.content ?? content, metadata),
       provider,
       model,
       latencyMs,
@@ -275,13 +276,17 @@ export class PipelineManager {
     stageResults: Array<{ output: string }>,
     researchTranscript: ResearchTranscript | null,
   ): Record<string, unknown> {
+    const research = surfaceResearchMetaPart(researchTranscript);
     return {
       pipeline: true,
       template: dto.template,
-      stages: stageResults,
+      stages: stageResults.map((part) => ({
+        ...part,
+        output: linkableAnswer(part.output, research),
+      })),
       stageCount: stageResults.length,
       modelSelection: resolvedSelection,
-      ...(researchTranscript === null ? {} : { researchTranscript }),
+      ...research,
       routeRoadmap: {
         routingMode: resolvedSelection.modelSelectionMode,
         routerModel: null,

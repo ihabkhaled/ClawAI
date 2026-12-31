@@ -6,6 +6,7 @@ import { DEEP_JOB_LABEL_MAX_CHARS } from '../constants/deep-discovery.constants'
 import { isWebUrl } from './deep-job-sources.utility';
 import { queryKeyOf } from './deep-job-query-planner.utility';
 import type { DeepJobQueryMeta, DeepJobQuerySpec } from '../types/deep-discovery.types';
+import type { DeepDateWindow } from '../types/deep-research-scope.types';
 import type { DeepJobPlanState } from '../types/deep-research.types';
 
 /** The most planner queries one plan may hold; the plan is model output and hostile input. */
@@ -77,8 +78,13 @@ export const metaOfSpec = (spec: DeepJobQuerySpec): DeepJobQueryMeta => ({
 });
 
 /** The filters an engine row receives for a query: only the language and country the plan named. */
-export function engineFiltersOf(meta: DeepJobQueryMeta | undefined): Record<string, unknown> {
+export function engineFiltersOf(
+  meta: DeepJobQueryMeta | undefined,
+  window?: DeepDateWindow | null,
+): Record<string, unknown> {
   return {
+    ...(typeof window?.from === 'string' ? { publishedFrom: window.from } : {}),
+    ...(typeof window?.to === 'string' ? { publishedTo: window.to } : {}),
     ...(meta?.language === null || meta?.language === undefined
       ? {}
       : { language: meta.language.split('-')[0] }),

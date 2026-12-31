@@ -2,12 +2,22 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanHi: DeepResearchPlanTranslation = {
   line: {
+    credit: 'गहन शोध: आपके क्रेडिट से उपयोग के अनुसार भुगतान',
+    creditKept: 'गहन शोध: आपके क्रेडिट से उपयोग के अनुसार भुगतान। रिपोर्ट इतने दिन रखी जाती हैं: {days}',
+    creditKeptForever: 'गहन शोध: आपके क्रेडिट से उपयोग के अनुसार भुगतान। कोई स्वचालित समाप्ति नहीं',
     limited: 'हर महीने गहन शोध कार्य: {count}',
     limitedWithPrice: 'हर महीने गहन शोध कार्य: {count}, फिर हर एक का {price}',
-    perJobCap: 'प्रति कार्य {amount} तक का शोध',
     unlimited: 'असीमित गहन शोध',
   },
   admin: {
+    startAllowed: 'गहन शोध शुरू कर सकता है (क्रेडिट से भुगतान)',
+    startAllowedHelp:
+      'गहन शोध का भुगतान क्रेडिट से होने पर लागू। मुफ़्त और ट्रायल प्लान इसे कभी शुरू नहीं कर सकते।',
+    retentionDays: 'रिपोर्ट रखने के दिन',
+    retentionHelp:
+      'खाली छोड़ने पर इस प्लान का डिफ़ॉल्ट; 0 का अर्थ कोई स्वचालित समाप्ति नहीं। बदलाव केवल बाद के कार्यों पर लागू होता है।',
+    retentionForever: 'कोई स्वचालित समाप्ति नहीं।',
+    retentionInvalid: '0 से 3650 तक पूर्ण संख्या लिखें, या खाली छोड़ें।',
     jobsPerMonth: 'हर महीने गहन शोध कार्य',
     maxCostPerJob: 'प्रति कार्य शोध बजट (USD)',
     maxCostHelp:

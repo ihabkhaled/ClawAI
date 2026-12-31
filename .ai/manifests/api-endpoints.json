@@ -862,6 +862,16 @@
       },
       {
         "method": "GET",
+        "route": "/admin/plan-model-affordability",
+        "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/admin/plan-model-affordability/:planId/overrides",
+        "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/plans",
         "source": "apps/claw-auth-service/src/modules/plans/controllers/plans.controller.ts"
       },
@@ -1262,12 +1272,22 @@
       },
       {
         "method": "GET",
+        "route": "/credit/pricing-stage",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/pricing-stage.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/health",
         "source": "apps/claw-auth-service/src/modules/health/controllers/health.controller.ts"
       },
       {
         "method": "POST",
         "route": "/internal/abuse/attack-block",
+        "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/abuse/attack-unblock",
         "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
       },
       {
@@ -1343,6 +1363,21 @@
       {
         "method": "GET",
         "route": "/internal/deep-research/allowance/:userId",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/deep-research/extend",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/deep-research/money",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/deep-research/quote",
         "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
       },
       {
@@ -1739,6 +1774,11 @@
       },
       {
         "method": "GET",
+        "route": "/chat-messages/:id",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/chat-messages/:id/context-receipt",
         "source": "apps/claw-chat-service/src/modules/context-receipts/controllers/context-receipt.controller.ts"
       },
@@ -1803,6 +1843,11 @@
         "source": "apps/claw-chat-service/src/modules/file-turn/controllers/file-turn.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/chat-messages/:messageId/pictures",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/chat-messages/admin/provider-breakers",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/provider-breaker-admin.controller.ts"
@@ -1833,6 +1878,11 @@
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/chat-messages/effort-options",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/chat-messages/escalation-chain",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -1851,6 +1901,11 @@
         "method": "POST",
         "route": "/chat-messages/parallel",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/chat-messages/pictures/settings",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
       },
       {
         "method": "POST",
@@ -1906,6 +1961,11 @@
         "method": "GET",
         "route": "/chat-messages/thread/:threadId",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/chat-messages/thread/:threadId/reply-choice",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/reply-choice.controller.ts"
       },
       {
         "method": "GET",
@@ -2061,6 +2121,11 @@
         "method": "POST",
         "route": "/deep-research/surfaces/preflight",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research-surface.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/deep-research/threads/:threadId/jobs/:jobId",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research.controller.ts"
       },
       {
         "method": "GET",
@@ -2612,6 +2677,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/files/read-web-picture",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/files/scan",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
@@ -2639,6 +2709,11 @@
         "method": "POST",
         "route": "/internal/files/store-image",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/store-web-picture",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
       },
       {
         "method": "POST",
@@ -4882,8 +4957,33 @@
       },
       {
         "method": "POST",
+        "route": "/internal/research/deep/jobs/:id/report-calls",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/research/deep/jobs/:id/report-calls/result",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/research/deep/jobs/:id/report-funding",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/research/deep/jobs/:id/writing",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/research/fetch",
         "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/research/page-pictures",
+        "source": "apps/claw-research-service/src/modules/fetch/controllers/page-pictures-internal.controller.ts"
       },
       {
         "method": "POST",
@@ -4937,6 +5037,11 @@
       },
       {
         "method": "DELETE",
+        "route": "/research/deep/admin/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share-admin.controller.ts"
+      },
+      {
+        "method": "DELETE",
         "route": "/research/deep/admin/plans/:planSlug",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
       },
@@ -4944,6 +5049,16 @@
         "method": "PUT",
         "route": "/research/deep/admin/plans/:planSlug",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/admin/shares/takedown",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/disclosure-check",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
       },
       {
         "method": "GET",
@@ -4979,6 +5094,91 @@
         "method": "POST",
         "route": "/research/deep/jobs/:id/chat",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/consent/withdraw",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/finish",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/pause",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/report",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/research/deep/jobs/:id/report",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/report/revisions/:revision",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/report/translations",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/report/translations/:locale",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/resume",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/research/deep/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/share",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/jobs/:id/top-up",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/quote",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/shared",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/public-deep-share.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/shared/translations",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/shared-report-translation.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/shared/translations/status",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/shared-report-translation.controller.ts"
       },
       {
         "method": "POST",
@@ -5235,6 +5435,11 @@
       {
         "method": "POST",
         "route": "/internal/router-models/costs/snapshots",
+        "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/router-models/costs/token-prices",
         "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
       },
       {
@@ -5638,6 +5843,11 @@
         "method": "GET",
         "route": "/health",
         "source": "apps/claw-server-logs-service/src/modules/health/controllers/health.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/server-logs/window",
+        "source": "apps/claw-server-logs-service/src/modules/server-logs/controllers/server-logs-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -6553,5 +6763,5 @@
     ]
   },
   "generated": true,
-  "total": 1301
+  "total": 1343
 }

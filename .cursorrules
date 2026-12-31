@@ -1,5 +1,11 @@
 # ClawAI — Cursor rules (pointer)
 
+Akinator is always on, no command needed: run the full pass on every change before calling it done
+(rules/65-akinator-runs-on-every-change.md).
+
+Every chat opens with the progress board, re-sent every 2 minutes while work runs
+(npm run progress:board; rules/79-every-progress-answer-shows-the-board.md).
+
 Read AGENTS.md first: it is the canonical router for every agent (identity,
 authority order, first command, landing a change, prohibitions, where everything
 lives). Cursor-specific notes: cursor.md.
@@ -27,6 +33,7 @@ Blockers: rules/00-non-negotiable-rules.md. Testing is 15 QA lanes with a
 docs/qa-evidence record (QA-WORKFLOW.md, rules/60). User-facing text needs i18n in
 all 13 locales (rules/20).
 
-Delegated agents and models (rule 64): smallest fast model only for read-only audit/context
-agents; strong model for code and QA; never a flagship or max effort; ask the owner when
-unsure. See rules/64-subagent-model-selection.md.
+Every big task runs as parallel slices, with no reminder (rules/48, Parallel slices).
+Delegated agents and models (rule 64): smallest fast model for read-only (never QA) agents;
+strong model for code and QA; medium effort; never a flagship or max effort; ask the owner
+when unsure. See rules/64-subagent-model-selection.md.

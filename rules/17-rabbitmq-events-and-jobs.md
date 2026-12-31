@@ -76,6 +76,8 @@ await this.events.publish(CONNECTOR_SYNCED, { connectorId: id, requestId }); // 
   release behavior asserted for every scheduled-job foundation.
 - **Review checklist** — new events confirmed wired to their consumers.
 
+- Mechanism: `tools/knowledge/verify.mjs` - event manifests stay current.
+
 ## Related skills
 
 - [08-event-bus-toolkit](../skills/08-event-bus-toolkit.md)

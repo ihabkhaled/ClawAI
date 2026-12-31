@@ -1,3 +1,5 @@
+import { instructsAModel } from '@claw/shared-utilities';
+
 import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import { firstToLastBraceSpan } from '../../../common/utilities/brace-span.utility';
 import { MEDIA_WATCH_SYSTEM_PROMPT } from '../constants/media-link.constants';
@@ -11,7 +13,10 @@ export function buildMediaWatchPrompt(
   candidates: readonly MediaWatchCandidate[],
 ): string {
   const facts = candidates.map((candidate, index) => {
-    const title = sanitizeUntrustedText(candidate.title, 200)
+    const title = sanitizeUntrustedText(
+      instructsAModel(candidate.title) ? '' : candidate.title,
+      200,
+    )
       .replaceAll(/[\r\n<>]+/gu, ' ')
       .trim();
     const kind =

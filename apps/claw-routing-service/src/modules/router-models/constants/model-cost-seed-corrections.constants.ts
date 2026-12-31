@@ -1260,3 +1260,29 @@ export const MODEL_COST_CACHE_WRITE_FILLS_V21: readonly ModelCostSeedCacheWriteF
       cacheWritePerMillionMicroUsd: 10_000_000,
     },
   ]);
+
+// invariant(provider-limit): OpenAI's published long-prompt tier, seed data rather than a policy of ours.
+const GPT6_ASTRA_LONG_TIER = Object.freeze({
+  thresholdTokens: 272_000,
+  inputPerMillionMicroUsd: 16_000_000,
+  cachedInputPerMillionMicroUsd: 800_000,
+  outputPerMillionMicroUsd: 60_000_000,
+});
+
+/**
+ * Seed v25: three direct OpenAI rows entered by an administrator had no cache-write rate and no
+ * long-prompt tier, so both were billed at the short input and output rates, and GPT-6.3 Astra
+ * Healthcare was filed STANDARD beside an ULTRA twin at the same price. Standard tier of
+ * https://developers.openai.com/api/docs/pricing, read 2026-12-30: $8 in, $0.40 cached, $10 write,
+ * $40 out; above 272K input $16 / $0.80 / $60.
+ */
+export const MODEL_COST_ROW_FILLS_V25: readonly ModelCostSeedCacheWriteFill[] = Object.freeze(
+  ['gpt-6.3-astra', 'gpt-6.3-astra-healthcare', 'gpt-6.2-astra-healthcare'].map((modelKey) => ({
+    provider: 'OPENAI',
+    modelKey,
+    inputPerMillionMicroUsd: 8_000_000,
+    cacheWritePerMillionMicroUsd: 10_000_000,
+    longContext: GPT6_ASTRA_LONG_TIER,
+    minimumCostClass: CostClass.ULTRA,
+  })),
+);

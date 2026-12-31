@@ -1,5 +1,7 @@
 # Live Service
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 Owns Live Intelligence: shared analysis of a live stream (captions, summaries, highlights, translations), the per-viewer
 sessions and coverage, the hybrid usage billing and the versioned admin policy. Port 4022, database `claw_live`, route
 `/api/v1/live`. It does not own chat, auth or payment data; it calls those services over HTTP and never crosses a
@@ -176,7 +178,7 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
     `selection/__tests__/highlight-pick-fallback-chain.spec.ts`.
   - **Highlight jobs use the user's daily token allowance ([ADR-257](../../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md), 2026-12-02).**
     The counter is auth's quota window and live adds none. The rule is chat's: the user's judge and copy picks count
-    the provider-reported input plus output, usable replies only (an unusable one counts 0), hidden thinking not added;
+    the provider-reported input plus output, thinking included (ADR-357), usable replies only (an unusable one counts 0);
     platform calls (research, sheets, speech) never. A **billed** pick is checked and counted by chat (`HIGHLIGHT_MODELS` is
     a plan-gated surface, counted at CHARGE): live adds nothing there or it counts twice. A **Free** pick goes through
     `HIGHLIGHT_TOKEN_METER_PORT` (`highlights/tokens`, API role only): hold the call's largest size before each dial
@@ -187,7 +189,8 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
     window pauses with `TOKENS`; a new job on an empty window and a resume of a `TOKENS` pause answer 409
     `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED` (administrators and unlimited plans never; `highlightTokenGateError`). The estimate
     carries `dailyTokensEstimate`. A sweep (60 s) settles or gives back abandoned holds; deleting a job gives its holds
-    back. Never hold for a billed pick, never add a counter, never bill hidden thinking.
+    back. Never hold for a billed pick, never add a counter. Size every hold and quote of a
+    pick with `highlightPickMaxOutputTokens`: the user pays for thinking (ADR-357).
     **Billed picks of one user run one at a time** (ADR-257 amendment, 2026-12-03): `HIGHLIGHT_PICK_LEASE_PORT`
     (`highlights/tokens`, Redis `highlight:pick-lease:<userId>`, TTL 12 min, wait at most 10 min) is held by
     `HighlightPickedCallManager` around each billed dial and around the charge of a replayed pending reply, so chat's

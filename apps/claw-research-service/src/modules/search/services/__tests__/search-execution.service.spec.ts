@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { type BusinessException } from '../../../../common/errors/business.exception';
@@ -16,6 +17,7 @@ import type { SearchProviderRepository } from '../../repositories/search-provide
 import type { SearchRunRepository } from '../../repositories/search-run.repository';
 import type { SearchProviderService } from '../search-provider.service';
 import type { SearchAdapterContext, SearchResult } from '../../types/search.types';
+import { UNLIMITED_DAILY_BUDGET } from './support/unlimited-daily-budget';
 
 type Behaviour = {
   delayMs?: number;
@@ -127,6 +129,11 @@ describe('SearchExecutionService', () => {
       { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
       health,
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      UNLIMITED_DAILY_BUDGET,
     );
   });
 
@@ -232,6 +239,25 @@ describe('SearchExecutionService', () => {
 
     expect(finalRunUpdate()?.errorMessage).toMatch(/ failed: It could not be processed\.$/u);
     expect(finalRunUpdate()?.errorMessage).not.toContain(raw);
+  });
+
+  it('never logs the raw error text of a provider either: a header error quotes the key', async () => {
+    providerRepository.findEnabled.mockResolvedValue(providersOf(1));
+    installAdapters({
+      [kinds[0] as SearchProviderKind]: {
+        fail: 'Headers.append: "pasted wrongly" is an invalid header value.',
+      },
+    });
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+
+    await expect(service.execute('user-1', { query: 'q' })).rejects.toMatchObject({
+      code: ResearchErrorCode.SEARCH_FAILED,
+    });
+
+    const logged = warn.mock.calls.flat().join(' ');
+    warn.mockRestore();
+    expect(logged).toContain('search.provider_error');
+    expect(logged).not.toContain('pasted wrongly');
   });
 
   it('maps an HTTP 429 to PROVIDER_RATE_LIMITED', async () => {

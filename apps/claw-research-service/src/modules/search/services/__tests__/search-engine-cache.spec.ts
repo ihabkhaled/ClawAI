@@ -21,6 +21,7 @@ import { SearchProviderHealthService } from '../search-provider-health.service';
 import { SearchResultCacheService } from '../search-result-cache.service';
 import type { SearchAdapterContext } from '../../types/search.types';
 import type { SearchExecutionResult } from '../../types/search-execution-result.types';
+import { UNLIMITED_DAILY_BUDGET } from './support/unlimited-daily-budget';
 
 const provider = (kind: SearchProviderKind, publicConfig: unknown = {}, id = `p-${kind}`) => ({
   id,
@@ -308,6 +309,11 @@ describe('SearchExecutionService research-engine entry points', () => {
       { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
       new SearchProviderHealthService(),
       cache as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      UNLIMITED_DAILY_BUDGET,
     );
     return { service, adapterSearch, recordUsage, cache, findEnabled };
   };

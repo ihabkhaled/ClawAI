@@ -120,5 +120,4 @@ settlement), `services/{chat-stream,stream-cancellation,stream-control}.service.
 
 Frontend (`apps/claw-frontend/src/`):
 `hooks/chat/{use-chat-stream,use-cancel-stream}.ts`,
-`components/chat/stream/*`, `components/chat/thinking-indicator.tsx`,
-`repositories/chat/chat.repository.ts` (`cancelStream`).
+`components/chat/stream/*`, `repositories/chat/chat.repository.ts` (`cancelStream`).

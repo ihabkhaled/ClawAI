@@ -384,3 +384,51 @@ longest legal values, and log a reply that fails the check as a contract error, 
   run `node tools/qa/start-service-image.mjs <service>` before the push (rule 44 section 7). While writing that script:
   `rabbitmq-diagnostics` run as root before the broker is up breaks its cookie, so probe the port instead.
 - **Related.** `tools/qa/start-service-image.mjs`, `apps/claw-agent-service/src/app/__tests__/app-di.spec.ts`.
+
+## A response cleaner drops the field you just added (2026-12-28)
+
+- **What happened.** The alert detail never showed the caught query or the source timeline: the client's cleaner kept neither field.
+- **Lesson.** After adding a response field, follow it through every normaliser to the screen, with a test on the normaliser.
+- **Related.** [watchdog explorer UI](../docs/05-frontend/watchdog-explorer-ui.md).
+
+## A commit can carry the docs and leave the code behind (2026-12-28)
+
+- **What happened.** A device-block commit held only the migration and the QA record; the next commit added the code.
+- **Lesson.** Read `git show --stat HEAD` after every commit. No gate notices code that was never staged.
+- **Related.** [rule 23](../rules/23-git-commits-hooks-and-release-gates.md).
+
+## CI exports other service URLs, so a host allowlist test fails only there (2026-12-29)
+
+- **What happened.** Six client tests answered "service-unreachable" in CI only: exported `*_SERVICE_URL` variables made the allowlist non-empty.
+- **Lesson.** A test of an allowlisted internal call stubs the same environment variable production sets.
+- **Related.** `apps/claw-security-watchdog/src/evidence/__tests__/server-logs-window.client.spec.ts`.
+
+## A shared row limit lets one noisy source push out the others (2026-12-28)
+
+- **What happened.** A burst from one service could fill the log window and drop the other services' evidence.
+- **Lesson.** A limit shared by several sources is split fairly between them.
+- **Related.** [server logs guide](../docs/04-backend/service-guide-server-logs.md).
+
+## A helper given the composed prompt reads the wrong end of it (2026-12-29)
+
+- **What happened.** The request helper got the composed prompt cut from the start, so the user's request was cut away; its call also ran on after the wait.
+- **Lesson.** A helper gets what the user typed, or the end of the prompt, and its call is aborted when the wait ends.
+- **Related.** [ADR-334](../docs/13-adr/adr-334-a-coding-runs-first-turn-gets-request-notes.md).
+
+## An answer stopped by the length limit is not finished (2026-12-29)
+
+- **What happened.** A cut answer was saved as complete, and cut-off tool arguments failed the whole run.
+- **Lesson.** Check the stop reason: continue within a fixed number of rounds, repair truncated arguments, and mark what stays cut.
+- **Related.** [chat service guide](../docs/04-backend/service-guide-chat.md).
+
+## A developer disk fills from leftovers, and Docker never gives space back (2026-12-30)
+
+- **What happened.** The Docker disk file was 511 GB for 297 GB of data; a push container held 100 GB of old copies.
+- **Lesson.** Remove temp copies in the task that made them; space returns to Windows only by compacting the disk file.
+- **Related.** [rules/81](../rules/81-the-developer-disk-is-kept-clean.md).
+
+## A step that grew longer than its lease paid twice (2026-12-31)
+
+- **What happened.** Planning in every language became a chain of calls of about 150 s under a 122 s worker lease nobody renewed.
+- **Lesson.** When a step gains a loop of slow calls, renew the lease before each one and stop paying when it is refused.
+- **Related.** [change record](../docs/changes/2026-12-31-deep-research-lease-and-report-length.md).

@@ -67,6 +67,16 @@ export type SettingDefinitionCore<T extends SettingType> = {
   ttlSeconds?: number;
   /** Permission an admin needs to edit it; without one, the caller's general edit right decides. */
   editPermission?: string;
+  /**
+   * The value is private to those who may change it: `toSettingView` and `redactHistory` hide it from any
+   * other viewer. The owning service must also keep it out of its audit line and never log it.
+   */
+  confidential?: boolean;
+  /**
+   * `int` and `duration_s` only: a value that is not a multiple of this is refused. `step` is only the
+   * editor's increment and refuses nothing.
+   */
+  multipleOf?: number;
 } & RangeFields<T> &
   EnumFields<T> &
   ModelFields<T>;
@@ -116,6 +126,7 @@ export type SettingValueSpec = {
   readonly min?: SettingWireBound | bigint | null;
   readonly max?: SettingWireBound | bigint | null;
   readonly options?: readonly string[] | null;
+  readonly multipleOf?: number;
 };
 
 export type SettingValidationFailure = {
@@ -155,4 +166,6 @@ export type LooseSettingDefinition = {
   failMode?: unknown;
   ttlSeconds?: unknown;
   editPermission?: unknown;
+  confidential?: unknown;
+  multipleOf?: unknown;
 };

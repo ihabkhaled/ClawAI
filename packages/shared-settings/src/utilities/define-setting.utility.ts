@@ -50,6 +50,11 @@ function isAbove(left: unknown, right: unknown): boolean {
   );
 }
 
+/** A usable multipleOf; anything else is reported by the flag checks and never divides. */
+function isDivisor(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
 function rangedProblems(definition: LooseSettingDefinition, type: SettingType): string[] {
   const problems: string[] = [];
   const kind = BIGINT_SETTING_TYPES.has(type) ? 'bigint' : 'number';
@@ -74,9 +79,10 @@ function rangedProblems(definition: LooseSettingDefinition, type: SettingType): 
     type,
     min: definition.min as SettingBoundInput,
     max: definition.max as SettingBoundInput,
+    ...(isDivisor(definition.multipleOf) ? { multipleOf: definition.multipleOf } : {}),
   };
   if (!validateValue(spec, definition.default).ok) {
-    problems.push('default is outside its own min and max');
+    problems.push('default is outside its own min and max, or not a multiple of multipleOf');
   }
   if (
     definition.step !== undefined &&
@@ -157,6 +163,21 @@ function commonProblems(definition: LooseSettingDefinition): string[] {
   }
   if (definition.editPermission !== undefined && !isNonEmptyText(definition.editPermission)) {
     problems.push('editPermission must be a non-empty string when given');
+  }
+  return [...problems, ...optionalFlagProblems(definition)];
+}
+
+function optionalFlagProblems(definition: LooseSettingDefinition): string[] {
+  const problems: string[] = [];
+  const { confidential, multipleOf, type } = definition;
+  if (confidential !== undefined && typeof confidential !== 'boolean') {
+    problems.push('confidential must be true or false');
+  }
+  if (
+    multipleOf !== undefined &&
+    !(isDivisor(multipleOf) && WHOLE_NUMBER_SETTING_TYPES.has(type as SettingType))
+  ) {
+    problems.push('multipleOf must be a positive whole number on an int or duration_s setting');
   }
   return problems;
 }

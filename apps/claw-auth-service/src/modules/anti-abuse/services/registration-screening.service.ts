@@ -62,8 +62,13 @@ export class RegistrationScreeningService {
     }
     // A device of a permanently banned account cannot open a NEW account (ADR-233). After the bot
     // check, so a script cannot probe devices cheaply; before everything that costs DNS or a counter.
-    // The answer depends on the device alone, never on the address, so it is no enumeration oracle.
-    if (await this.bannedDevices.isMarked(device)) {
+    // The answer depends on the device (or the network address) alone, never on the email, so it is no enumeration oracle.
+    // Without a device, an attack-blocked one on the same address stands in for it.
+    const refused =
+      device === null
+        ? await this.bannedDevices.isAttackBlockedWithoutDevice({ userId: null, ip: origin.ip })
+        : await this.bannedDevices.isMarked(device);
+    if (refused) {
       const refusal = bannedDeviceRefusal();
       this.refuse(SecurityEventAction.SIGNUP_REFUSED_BANNED_DEVICE, event, refusal.code);
       throw refusal;

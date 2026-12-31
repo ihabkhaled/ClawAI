@@ -9,6 +9,7 @@ import { DeepResearchClient } from '../clients/deep-research.client';
 import { DeepResearchFallbackModelClient } from '../clients/deep-research-fallback-model.client';
 import {
   DEEP_RESEARCH_CONSENT_REQUIRED_CODE,
+  DEEP_RESEARCH_DISCLOSURE_REFUSALS,
   DEEP_RESEARCH_MESSAGE_KEYS,
   DEEP_RESEARCH_MODEL_REQUIRED_CODE,
   DEEP_RESEARCH_NO_CREDIT_OR_LIMIT_CODE,
@@ -164,12 +165,19 @@ export class DeepResearchStartManager {
           ...(summary === undefined ? {} : { contextSummary: summary }),
           ...(ids.language === undefined ? {} : { language: ids.language }),
           ...(input.focus === undefined ? {} : { focus: input.focus }),
+          ...input.scope,
           model: { provider: ids.provider, model: ids.model },
           confirmedPaid: input.confirmedPaid,
           ...(input.confirmedPaid && input.confirmedPriceMicroUsd !== undefined
             ? { confirmedPriceMicroUsd: input.confirmedPriceMicroUsd }
             : {}),
           ...(input.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: input.budgetMicroUsd }),
+          ...(input.budgetMicroUsd === undefined || input.options === undefined
+            ? {}
+            : { options: input.options }),
+          ...(input.disclosureConsent === undefined
+            ? {}
+            : { disclosureConsent: input.disclosureConsent }),
         },
         timeoutMs,
       );
@@ -235,6 +243,15 @@ export class DeepResearchStartManager {
         DEEP_RESEARCH_NO_CREDIT_OR_LIMIT_CODE,
         HttpStatus.PAYMENT_REQUIRED,
         DEEP_RESEARCH_MESSAGE_KEYS.noCredit,
+      );
+    }
+    const privacy = DEEP_RESEARCH_DISCLOSURE_REFUSALS.get(code);
+    if (privacy !== undefined) {
+      return new BusinessException(
+        privacy.message,
+        privacy.code,
+        HttpStatus.CONFLICT,
+        privacy.messageKey,
       );
     }
     return new BusinessException(

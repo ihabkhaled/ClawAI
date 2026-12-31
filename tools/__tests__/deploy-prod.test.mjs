@@ -212,8 +212,9 @@ test('deploy-prod.sh never lets a child process inherit the deploy lock', () => 
   // Two of the twelve are the rollback's: the image a container runs, and the
   // new containers' logs it reads for applied migrations. Two are the cache
   // bound's: the `--help` probe for the flag and the prune itself. Two are the stale-database
-  // warning's: the compose definition hashes and the running container's label.
-  assert.equal(dockerLines.length, 14, dockerLines.join('\n'));
+  // warning's: the compose definition hashes and the running container's label. One is the price floor's:
+  // the image a running container was made from.
+  assert.equal(dockerLines.length, 15, dockerLines.join('\n'));
   assert.match(script, /docker inspect --format '\{\{\.Image\}\}' "\$cid" 2>\/dev\/null 200>&-/u);
   assert.match(script, /docker logs "\$cid" 2>&1 200>&-/u);
   assert.match(script, /docker image inspect[^\n]*200>&-/u);

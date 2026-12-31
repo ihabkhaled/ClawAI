@@ -11,6 +11,8 @@ import type { ResearchMode } from '../../../common/enums/research-mode.enum';
 export type ResearchTranscriptSource = {
   title: string;
   url: string;
+  /** The number the model was shown, only when it is not the source's place in the list. */
+  number?: number;
   snippet?: string;
   extracted?: string;
   score?: number;

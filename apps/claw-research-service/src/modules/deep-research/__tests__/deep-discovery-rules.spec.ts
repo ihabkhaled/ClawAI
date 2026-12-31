@@ -83,6 +83,7 @@ describe('job size bounds', () => {
       maxPages: 500,
       maxLinks: 3000,
       maxCostMicroUsd: 750_000,
+      maxDrySiteQueries: tunables.maxQueriesWithoutNewSite,
     });
     const large = deepJobBoundsOf(largeJob, tunables);
     expect(large.maxPages).toBe(1500);
@@ -496,5 +497,43 @@ describe('news redirect ids', () => {
     expect(
       embeddedArticleUrl(`https://news.google.com/rss/articles/${'A'.repeat(3000)}`),
     ).toBeNull();
+  });
+});
+
+describe('what a source is (2026-12-30: unrelated local news, a newspaper called official)', () => {
+  const hitsFor = (
+    query: string,
+    titles: readonly string[],
+    sourceType: ResearchSourceType | null,
+  ) =>
+    hitsOfPage({
+      query,
+      results: titles.map((title, index) => ({
+        url: `https://usatoday.com/${String(index)}`,
+        title,
+        providerKind: 'x',
+      })) as never,
+      weight: 1,
+      engine: 'e',
+      page: 1,
+      perPage: 10,
+      meta: { sourceType } as never,
+    });
+
+  it('never calls a site official because the query asked for official statements', () => {
+    const [hit] = hitsFor('US government statements', ['A story'], ResearchSourceType.OFFICIAL);
+    expect(hit?.sourceType).not.toBe(ResearchSourceType.OFFICIAL);
+  });
+
+  it('drops what a site search returns about something else, and keeps the subject', () => {
+    const titles = ['Cuba condemns United States airstrikes', 'Coffee shop opens in December'];
+    const kept = hitsFor('site:usatoday.com United States strikes on Cuba December', titles, null);
+    expect(kept.map((hit) => hit.title)).toEqual([titles[0]]);
+    expect(hitsFor('United States strikes on Cuba', titles, null)).toHaveLength(2);
+  });
+
+  it('shows entities as characters', () => {
+    const [hit] = hitsFor('topic', ['Cuba&#039;s answer &amp; more'], null);
+    expect(hit?.title).toBe("Cuba's answer & more");
   });
 });

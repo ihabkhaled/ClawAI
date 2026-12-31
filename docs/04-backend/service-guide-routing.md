@@ -56,15 +56,15 @@ The service now also owns router education artifacts: execution outcomes, thumbs
 
 ## 7 Routing Modes
 
-| Mode           | Logic                                                                                                             |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| AUTO           | Dynamic prompt + category keywords + Ollama router + heuristic fallback                                           |
-| MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                                             |
-| LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b               |
-| PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model |
-| LOW_LATENCY    | Routes to OpenAI gpt-4o-mini for fastest responses                                                                |
-| HIGH_REASONING | Routes to Anthropic claude-opus-4 for deep analysis                                                               |
-| COST_SAVER     | Local if healthy; else cheapest cloud model                                                                       |
+| Mode           | Logic                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| AUTO           | Dynamic prompt + category keywords + Ollama router + heuristic fallback                                                  |
+| MANUAL_MODEL   | User explicitly selects provider + model (forcedProvider/forcedModel)                                                    |
+| LOCAL_ONLY     | Category-aware: coding tasks go to LOCAL_CODING model, reasoning to LOCAL_REASONING, else gemma3:4b                      |
+| PRIVACY_FIRST  | Local only; with no local model the turn is refused (`PRIVACY_FIRST_NO_LOCAL_MODEL`), never sent to a cloud model        |
+| LOW_LATENCY    | Cheapest priced text chat model the plan, exposure and health allow (catalog price); AUTO if none                        |
+| HIGH_REASONING | Dearest priced text chat model the plan, exposure and health allow under the Thorough output-price ceiling; AUTO if none |
+| COST_SAVER     | Local if healthy; else cheapest cloud model                                                                              |
 
 ## AUTO Mode Deep Dive
 
@@ -183,6 +183,20 @@ provider price sync follows the same rule for a first dated or prefixed row, and
 when that row is priced per unit. `currency`, `localComputeOwnership` and `notes` still describe the new version only.
 Never add `.default(...)` to a rate in `publishModelCostSchema`: it turns "not mentioned" into "clear it". Rows
 published before this fix are not repaired by it.
+A model's **first** price with no class takes the class of the price ([ADR-344](../13-adr/adr-344-model-access-follows-the-price.md),
+2026-12-30). The lines are registry settings `routing.access*`:
+
+| Price (the dearest one counts)         | STANDARD from | PREMIUM from | ULTRA from |
+| -------------------------------------- | ------------- | ------------ | ---------- |
+| Tokens, USD per million (input/output) | 1             | 6            | 40         |
+| Picture, micro-USD each                | floor         | 150,000      | 500,000    |
+| Video, micro-USD per second            | floor         | 300,000      | 1,000,000  |
+| Audio, micro-USD per second            | floor         | 200          | 1,000      |
+| Speech, micro-USD per character        | floor         | 150          | 500        |
+
+Below STANDARD a token price is CHEAP (FREE when both rates are 0). The first row of a model billed until then from an
+alias or dated-family row takes the dearer of that row's class and its price class. A picked class wins, and an existing
+class is never moved by a price. No missing token rate or unit price lowers or raises anything: it stays STANDARD.
 
 `ModelCostSeedService` seeds public LIST prices on first boot from
 `router-models/constants/model-cost-seed.constants.ts` — the original 16
@@ -604,7 +618,17 @@ Image and file intent detection run on `generationRequestText()` from `@claw/sha
 
 For a `MANUAL_MODEL` chat decision `PickedModelSubstituteManager` adds `pickedModelSubstitutes` (up to 5) to
 `message.routed`: `rankPickedModelSubstitutes` over the AUTO eligible set (pool 200), same provider first, other
-providers next, pricier models last and marked `costlier`. Never throws; a failure means no substitutes.
+providers next, pricier models last and marked `costlier`. Never throws; a failure means no substitutes. An
+`OLLAMA` pick's class is read from the `OLLAMA_CLOUD` price list (2026-12-30; before, every Ollama pick looked unpriced
+and every substitute was called costlier).
+
+## The picker's cost mark (2026-12-30)
+
+`POST internal/router-models/costs/classes` answers `costClass` (what plan gates read) and `priceBand` (what the picker
+shows). `priceBand` comes from the row's own token rates (`costClassForRates`: under $1 Low, under $6 Mid, under $40
+High, else Top), keeps the stored class for per-unit media rows, and is null for an unpriced model or a stand-in
+(fallback) rate. So a row's stored class can differ from its mark; Admin, Model Prices edits the stored class, which
+still decides plan access.
 
 ## A model named in the prompt (2026-10-03)
 
@@ -708,6 +732,15 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
 | `fileFallbackMaxWords`           | 14      | 1 to 40         | The same, in words                        |
 | `fileFallbackMaxCreateWords`     | 30      | 3 to 200        | The same, for "write me a ..."            |
 
+Speed modes (`LOW_LATENCY`, `HIGH_REASONING`) leave out models that are not text chat models (speech, video, image,
+embeddings), by the same id pattern that substitutes a picked model, and their fallback list alternates providers.
+Thorough also leaves out a model whose output price per million tokens is above
+`routing.speedThoroughMaxOutputUsdPerMillion` (default 75 USD); a model exactly at the ceiling stays.
+
+| Setting (`routing.`)                  | Default          | Bounds     | What                                        |
+| ------------------------------------- | ---------------- | ---------- | ------------------------------------------- |
+| `speedThoroughMaxOutputUsdPerMillion` | 75 (USD/million) | 1 to 1,000 | Thorough leaves out a model priced above it |
+
 Code: `settings/file-understanding.settings.ts`, `constants/file-format-aliases.constants.ts`, module notes in
 [`modules/routing/CLAUDE.md`](../../apps/claw-routing-service/src/modules/routing/CLAUDE.md).
 
@@ -774,12 +807,12 @@ invisible to routing.
 
 ## Price correctness (2026-11-30)
 
-| Path                                                                     | Before                                                                                           | Now                                                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `POST /router-models/costs` with `""`, blanks, `false` or `[]` as a rate | coerced to 0 and published                                                                       | 400; free is written `0`                                              |
-| First price from a provider listing                                      | always `STANDARD`                                                                                | raised to `PREMIUM` or `ULTRA` by rate, never lowered                 |
-| Listing price for an image or video model (`google/gemini-3-pro-image`)  | text `completion` rate used for image output                                                     | `NOT_A_TOKEN_MODEL`, so the model stays unpriced and refused          |
-| Cached audio tokens                                                      | text cache rate, and the same count of fresh text tokens could be billed at the fresh audio rate | own bucket; `cachedAudioInputPerMillionMicroUsd`, else the cache rate |
+| Path                                                                     | Before                                                                                           | Now                                                                    |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `POST /router-models/costs` with `""`, blanks, `false` or `[]` as a rate | coerced to 0 and published                                                                       | 400; free is written `0`                                               |
+| First price from a provider listing                                      | always `STANDARD`                                                                                | takes the class of its price, by the `routing.access*` lines (ADR-344) |
+| Listing price for an image or video model (`google/gemini-3-pro-image`)  | text `completion` rate used for image output                                                     | `NOT_A_TOKEN_MODEL`, so the model stays unpriced and refused           |
+| Cached audio tokens                                                      | text cache rate, and the same count of fresh text tokens could be billed at the fresh audio rate | own bucket; `cachedAudioInputPerMillionMicroUsd`, else the cache rate  |
 
 **Deploy order** for the cached audio rate: routing-service (migration `20261130120000_add_cached_audio_input_rate`,
 additive and nullable) and auth-service in either order; both default the field to null or 0. A caller's tokens are
@@ -1005,3 +1038,24 @@ as unknown, never given another model's price. Local models have no price. Price
 `POST /api/v1/internal/router-models/costs/snapshots` (service token) takes up to 300
 `{provider, model}` pairs and answers what `GET .../costs/:provider/:model` answers for each, in
 the same order. Each provider's price rows are read once per request (`ModelCostSnapshotsService`).
+
+## Completing an administrator's price row (seed v25, 2026-12-30)
+
+`MODEL_COST_ROW_FILLS_V25` adds only what a row is missing (cache-write rate, long-prompt tier) and only raises its
+class; see [the price change record](../changes/2026-12-30-gpt6-astra-row-completion.md).
+
+## Ollama retirements of 2027-01-07
+
+The seeds, the router chain seed and the `OLLAMA_ROUTER_MODEL` default name the successor models, and a data
+migration moves admin role lists and the published router chain
+([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).
+
+## Token price list and denied models (2026-12-30)
+
+`GET /api/v1/internal/router-models/costs/token-prices` (service token) lists every active token-priced model for
+auth ([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). A `message.created` may carry `deniedModels`: the plan gate and the candidate filter drop them in every
+access mode, the unrestricted ones included. `*` in the list denies every model. `creditUnlockedModels` lets the plan
+gate accept a model the user picked by name although its class is off the plan. A listed model is refused for every
+fallback and every non-manual decision, unrestricted plans included, and router candidates never include one.
+
+The plan gate honours a bought-credit model only for the hand-picked model of a `MANUAL_MODEL` message (ADR-350).

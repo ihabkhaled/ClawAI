@@ -205,10 +205,11 @@ export class ModelCostSeedRepository {
       const active = await transaction.modelCostVersion.findUnique({
         where: { activeKey: `${provider}:${modelKey}` },
       });
-      if (
-        active?.cacheWritePerMillionMicroUsd !== null ||
-        active.inputPerMillionMicroUsd !== BigInt(fill.inputPerMillionMicroUsd)
-      ) {
+      if (active?.inputPerMillionMicroUsd !== BigInt(fill.inputPerMillionMicroUsd)) {
+        continue;
+      }
+      const changes = ModelCostSeedRepository.missingFromRow(active, fill);
+      if (Object.keys(changes).length === 0) {
         continue;
       }
       const latest = await transaction.modelCostVersion.findFirst({
@@ -223,15 +224,31 @@ export class ModelCostSeedRepository {
       });
       const { id: _id, createdAt: _createdAt, effectiveFrom: _effectiveFrom, ...kept } = active;
       await transaction.modelCostVersion.create({
-        data: {
-          ...kept,
-          version,
-          cacheWritePerMillionMicroUsd: BigInt(fill.cacheWritePerMillionMicroUsd),
-        },
+        data: { ...kept, ...changes, version },
       });
       repriced.push({ provider, modelKey, version });
     }
     return repriced;
+  }
+
+  /** What a fill would add to a row: only empty rates, and a class only ever raised. */
+  private static missingFromRow(
+    active: ModelCostVersion,
+    fill: ModelCostSeedCacheWriteFill,
+  ): Partial<Prisma.ModelCostVersionCreateManyInput> {
+    const costClass =
+      fill.minimumCostClass === undefined
+        ? active.costClass
+        : ModelCostSeedRepository.keptCostClass(active.costClass, fill.minimumCostClass);
+    return {
+      ...(active.cacheWritePerMillionMicroUsd === null
+        ? { cacheWritePerMillionMicroUsd: BigInt(fill.cacheWritePerMillionMicroUsd) }
+        : {}),
+      ...(fill.longContext !== undefined && active.longContextThresholdTokens === null
+        ? ModelCostSeedRepository.longContextInput(fill)
+        : {}),
+      ...(costClass === active.costClass ? {} : { costClass }),
+    };
   }
 
   /**
@@ -326,7 +343,9 @@ export class ModelCostSeedRepository {
     };
   }
 
-  private static longContextInput(entry: ModelCostSeedEntry): ModelCostLongContextInput {
+  private static longContextInput(
+    entry: Pick<ModelCostSeedEntry, 'longContext'>,
+  ): ModelCostLongContextInput {
     const tier = entry.longContext;
     return {
       longContextThresholdTokens: toBigInt(tier?.thresholdTokens ?? null),

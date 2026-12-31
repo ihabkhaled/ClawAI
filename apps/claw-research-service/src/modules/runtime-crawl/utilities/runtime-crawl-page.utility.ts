@@ -1,3 +1,4 @@
+import { WITHHELD_PAGE_NOTICE } from '../../../common/constants/content-safety.constants';
 import { sanitizeForLlm } from '../../../common/utilities/content-safety.utility';
 import {
   RUNTIME_CRAWL_MAX_WARNING_LENGTH,
@@ -14,7 +15,8 @@ import type {
 
 /**
  * Bounds one page for storage and the wire: secrets redacted, prompt-injection
- * patterns flagged (the text is kept, never rewritten), text and links capped.
+ * patterns flagged, text and links capped. A page that instructs a model keeps its address and flags, and none of
+ * its text or links (the crawl is read by an agent).
  * The title is read from the page as-is, never invented.
  */
 export function toPageRow(
@@ -24,6 +26,20 @@ export function toPageRow(
 ): RuntimeCrawlPageRow {
   const safety = sanitizeForLlm(page.text);
   const truncated = safety.text.length > bounds.maxTextChars;
+  const titleFlags = sanitizeForLlm(page.title ?? '').detected;
+  const flags = [...new Set([...safety.detected, ...titleFlags])];
+  if (flags.length > 0) {
+    return {
+      ordinal,
+      url: page.url,
+      title: titleFlags.length > 0 ? null : page.title,
+      text: WITHHELD_PAGE_NOTICE,
+      textTruncated: false,
+      links: [],
+      discoveryMethod: page.discoveryMethod,
+      injectionFlags: flags,
+    };
+  }
   return {
     ordinal,
     url: page.url,
@@ -32,7 +48,7 @@ export function toPageRow(
     textTruncated: truncated,
     links: boundLinks(page.links, bounds.maxLinks),
     discoveryMethod: page.discoveryMethod,
-    injectionFlags: safety.detected,
+    injectionFlags: flags,
   };
 }
 

@@ -12,6 +12,12 @@ and to leave the repo cheaper to work on than you found it.
   platform quirk. Write it down while you still understand it.
 - When you catch yourself re-deriving something you already worked out once.
 
+## Is it documented?
+
+`npm run record -- --find=<words>` answers from git; [`docs/changes/shipped-record.md`](../docs/changes/shipped-record.md)
+is the committed copy the release regenerates ([rules/63](../rules/63-docs-move-with-code.md#the-shipped-record)).
+Never edit it by hand, and never work the answer out from commit messages.
+
 ## Step 1 — let the tooling tell you what governs the change
 
 ```bash

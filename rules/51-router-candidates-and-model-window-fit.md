@@ -196,3 +196,8 @@ model was sent a 16.7k-token prompt.
 
 Do not run the routing registry Sync in the admin pages without the owner's yes: it adds many models to the AUTO candidates and publishes
 provider prices, so it changes routing and money.
+
+## Enforcement
+
+- Mechanism: `apps/claw-routing-service/src/modules/routing/utilities/__tests__/cloud-router-candidates.utility.spec.ts` - which models the router may choose.
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/context-assembly-window-fit.spec.ts` - the context fits the model window.

@@ -39,7 +39,7 @@ export type HighlightProviderAnswer = {
   content: string;
   inputTokens: number | null;
   outputTokens: number | null;
-  /** Output tokens the provider billed and did not report as output (hidden thinking). */
+  /** Output tokens the provider billed and did not report as output; chat already adds proven thinking to it. */
   unreportedOutputTokens?: number;
 };
 

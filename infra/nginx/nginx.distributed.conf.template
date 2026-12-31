@@ -129,6 +129,9 @@ http {
         POST    $binary_remote_addr;
     }
     limit_req_zone $research_deep_start_key zone=research_deep_jobs:10m rate=10r/m;
+    # The anonymous read of a shared Deep research link: a live page asks every 12 s. Keyed on the address,
+    # like the zones above, so a private hop in front never exempts it.
+    limit_req_zone $binary_remote_addr zone=research_deep_share:10m rate=60r/m;
     limit_conn_zone $binary_remote_addr zone=per_ip_conn:10m;
     limit_conn_status 429;
     limit_conn per_ip_conn 100;
@@ -608,7 +611,7 @@ http {
 
         # Security-watchdog admin dashboard API (ADR-274 amendment): the listed endpoints only. The origin is host:port
         # of the watchdog (plain http, no TLS; it is not a Vercel function). It checks the admin JWT itself.
-        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|own-pass|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
+        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|own-pass|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|tunable-settings|tunable-settings/watchdog[A-Za-z0-9_.]+|tunable-settings/watchdog[A-Za-z0-9_.]+/history|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
             set $backend http://$origin_watchdog;
             rewrite ^/api/v1/admin/watchdog/(.*)$ /api/admin/watchdog/$1 break;
             proxy_pass $backend;
@@ -1101,6 +1104,15 @@ http {
         }
 
         # --- File Service ---
+        # Completing a chunked upload assembles, scans and stores the file in one request and the client waits
+        # 180 s for the id. This edge already read for 300 s, which is kept: 210 s here would be a cut, not a gain.
+        location ~ ^/api/v1/files/upload/chunked/[^/]+/complete/?$ {
+            set $backend https://$origin_file;
+            proxy_pass $backend;
+            proxy_send_timeout 300s;
+            proxy_read_timeout 300s;
+        }
+
         location /api/v1/files {
             # An upload waits up to 90 s for a restarting ClamAV (file-service
             # CLAMAV_SCAN_DEADLINE_MS) before failing closed; the default 60 s read
@@ -1358,6 +1370,28 @@ http {
         }
 
         # --- Research Service ---
+        # A shared Deep research link: the anonymous read, and its signed-in translation. The token is in the POST body,
+        # never in the URL, so this access log line holds no secret. A regex, not `=`: the service's router ignores
+        # letter case and a trailing slash. A backslash spelling misses this block: the service's own 60 a minute holds there.
+        location ~* ^/api/v1/research/deep/shared(/translations(/status)?)?/?$ {
+            set $backend https://$origin_research;
+            proxy_pass $backend;
+            client_max_body_size 4k;
+            limit_req zone=research_deep_share burst=20 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
+        }
+
+        # The Deep research admin routes (settings, dashboard, link take-down): small JSON only, not the 75m
+        # default. A regex for the same reason as above: the service's router ignores letter case.
+        location ~* ^/api/v1/research/deep/admin(/|$) {
+            set $backend https://$origin_research;
+            proxy_pass $backend;
+            client_max_body_size 64k;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
+        }
+
         # The AI-backed deep-research job queue gets its own edge budget (local pentest 2026-12-05,
         # docs/11-runbooks/dos-resilience-controls.md §1): an exact match
         # wins over the plain prefix below regardless of block order.

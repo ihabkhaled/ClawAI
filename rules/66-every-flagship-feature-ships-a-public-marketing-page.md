@@ -52,6 +52,12 @@ All of it, in the same change:
 10. **Docs and QA**: the flagship list is updated, the screenshot and video retake instructions exist, and the QA evidence record has
     the marketing checklist below.
 
+## While prices are being tuned
+
+A page or screen that states a price or a plan limit draws `PricingStageNotice` (in the app,
+`PortalPricingStageNotice`), never its own wording. The setting `auth.billing.pricingStageNotice.enabled` decides whether
+it shows ([ADR-342](../docs/13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md), owner order 2026-12-30).
+
 ## What a reviewer must verify
 
 | Check            | How                                                                                                                                      |
@@ -87,6 +93,9 @@ QA evidence checklist (paste into the record): `route`, `registries`, `footer an
 - Review checklist (the table above): the only check for "this feature is big enough to need a page".
 - Follow-up (not built yet): a check that a new entry in the flagship list has a matching `PUBLISHED` registry slug and a
   footer path. Owner: the tooling owner of `tools/`.
+
+- Mechanism: `apps/claw-frontend/src/app/__tests__/sitemap-coverage.test.ts` - a public page is in the sitemap.
+- Mechanism: `apps/claw-frontend/src/app/__tests__/lighthouse-coverage.test.ts` - a public page is measured.
 
 ## Definition of done
 

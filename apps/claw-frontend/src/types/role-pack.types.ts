@@ -1,4 +1,5 @@
 import type { RolePackName } from '@/enums/role-pack.enum';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
@@ -29,6 +30,7 @@ export type RolePackMetadata = {
 export type RolePackResult = {
   content: string;
   metadata: RolePackMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type SendRolePackPayload = AdvancedModelSelectionPayload &

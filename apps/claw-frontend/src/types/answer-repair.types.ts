@@ -3,6 +3,7 @@ import type {
   AdvancedModuleModelSelection,
   AdvancedModelSelectionPayload,
 } from '@/types/advanced-model-selection.types';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
@@ -36,6 +37,7 @@ export type RepairMetadata = {
 export type RepairResultState = {
   content: string;
   metadata: RepairMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type UseRepairSendResult = {

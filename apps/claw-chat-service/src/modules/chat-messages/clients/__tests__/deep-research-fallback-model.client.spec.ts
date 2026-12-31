@@ -49,6 +49,19 @@ describe('DeepResearchFallbackModelClient', () => {
     );
   });
 
+  it('chooses without bought credit; the usual model the user named keeps it', async () => {
+    const t = build();
+    await t.client.resolve('u', null);
+    expect(t.access.assertRoutedAgentModel).toHaveBeenLastCalledWith('u', 'OLLAMA', 'one', {});
+    await t.client.isUsable('u', { provider: 'GEMINI', model: 'two' });
+    expect(t.access.assertRoutedAgentModel).toHaveBeenLastCalledWith(
+      'u',
+      'GEMINI',
+      'two',
+      undefined,
+    );
+  });
+
   it('skips the model that already failed', async () => {
     await expect(
       build().client.resolve('u', { provider: 'OLLAMA', model: 'one' }),

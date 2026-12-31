@@ -10,6 +10,8 @@ import { AbuseSignalsInternalController } from '../controllers/abuse-signals-int
 import { AdminAbuseController } from '../controllers/admin-abuse.controller';
 import { abuseSignalBodySchema } from '../dto/abuse-signal.dto';
 import { AbuseSignalCode } from '../enums/abuse-signal-code.enum';
+import { attackUnblockBodySchema } from '../dto/attack-block.dto';
+import type { AttackBlockService } from '../services/attack-block.service';
 import type { AbuseSignalService } from '../services/abuse-signal.service';
 import type { AbuseAdminService } from '../services/abuse-admin.service';
 
@@ -51,6 +53,32 @@ describe('AbuseSignalsInternalController', () => {
     expect(Reflect.getMetadata('__guards__', AbuseSignalsInternalController)).toContain(
       ServiceTokenGuard,
     );
+  });
+
+  it('hands an unblock to the service and returns what was freed', async () => {
+    const unblock = vi.fn().mockResolvedValue({ unblockedUserIds: ['u1'], liftedDevices: 1 });
+    const controller = new AbuseSignalsInternalController(
+      {} as never,
+      { unblock } as unknown as AttackBlockService,
+    );
+    const body = { ip: '203.0.113.7', blockedAt: '2026-12-30T10:00:00.000Z', actorUserId: 'a1' };
+    await expect(controller.attackUnblock(body)).resolves.toEqual({
+      unblockedUserIds: ['u1'],
+      liftedDevices: 1,
+    });
+    expect(unblock).toHaveBeenCalledWith(body);
+  });
+
+  it.each([
+    ['no actor', { actorUserId: undefined }],
+    ['an address range', { ip: '203.0.113.0/24' }],
+    ['a time that is not one', { blockedAt: 'yesterday' }],
+    ['too many accounts', { accountIds: Array.from({ length: 201 }, (_, i) => `u${String(i)}`) }],
+    ['an unknown field', { all: true }],
+  ])('refuses an unblock with %s', (_name, change) => {
+    const body = { ip: '203.0.113.7', blockedAt: '2026-12-30T10:00:00.000Z', actorUserId: 'a1' };
+    expect(attackUnblockBodySchema.safeParse(body).success).toBe(true);
+    expect(attackUnblockBodySchema.safeParse({ ...body, ...change }).success).toBe(false);
   });
 
   it('records the signal and always answers the same 202, whatever the outcome', async () => {

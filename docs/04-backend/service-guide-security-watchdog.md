@@ -16,12 +16,50 @@ and safely verify suspicious events, and alerts an admin through a dashboard and
 contract, env vars and the "adding a new watcher" steps: [`README.md`](../../apps/claw-security-watchdog/README.md).
 Why this service exists as its own isolated service, and why remediation defaults off: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
 
+## Incident evidence (log lines on an alert)
+
+Off by default. When `watchdog.evidence.enabled` is on, a new or reopened **high threat** alert gets
+one snapshot (`src/evidence/`), taken after the window plus a delay, from
+`GET /api/v1/internal/server-logs/window` (service token, `SERVER_LOGS_SERVICE_URL`). Not taken for
+noise campaigns, own work, suppressed alerts or analysis findings without an event. A plain
+duplicate of an alert that is still open asks for nothing.
+
+- **Kept:** time, service, level, status, method, route, request id, user id, username, email, IP,
+  error code, statement verb and tables. Each row is rebuilt from that list; line text is never
+  stored and credential shapes are redacted.
+- **Reads:** the request id across all services, then nginx, the alert's database and any service
+  seen for that request, each on its own. Kept rows share the request id or the source IP, or are
+  WARN/ERROR/FATAL.
+- **States:** `pending`, `collecting`, `collected` (may be empty, which does not prove nothing
+  happened), `partial`, `unavailable`, `skipped` (`too-old` over 10 minutes, `hourly-cap`).
+- **Where it shows:** `logEvidence` on `GET alerts/:id` only, added in the route handler, so AI
+  analysis, export and e-mail never read it.
+- **Storage:** `watchdog_alert_evidence`, one row per alert, in normal backups, under the same
+  90-day retention and archive as the other collections. A reopen replaces the row with a fresh
+  `pending` snapshot (`claimedAt` null, `attempts` 0) even while a run is collecting it; that run no
+  longer matches `finish` and its late result is dropped. When no row exists the reopen upserts one.
+- **Hourly cap:** `maxPerHour` is global across alerts and counts takes, not rows. Each row keeps
+  its take times (`takenAt`, pruned to the last hour; a reopen carries the earlier ones over) and
+  `countSince` sums the times since one hour before the alert was created. A retake counts again; a
+  refused request adds no take and keeps the earlier ones. A refused reopen (`hourly-cap` or
+  `too-old`) writes nothing over a taken or queued snapshot, so its rows and times stay; only a
+  `skipped` row is replaced. Rows written before `takenAt` existed
+  count once by `createdAt`, unless they are `skipped`.
+- **Settings** (`GET/PUT/DELETE /api/v1/admin/watchdog/tunable-settings[/:key[/history]]`, ADMIN):
+  `watchdog.evidence.` `enabled` (false), `delaySeconds` (60), `windowSeconds` (60), `maxRows`
+  (100), `maxKilobytes` (64), `maxPerHour` (20), `timeoutSeconds` (5), `maxAttempts` (3). The admin
+  web screen lists them at `/admin/settings/watchdog`. No Mongo transactions: a version check stops
+  two writers, and the history row is written just after the value.
+- **Limits:** one answer holds at most 200 rows, so a busy minute gives `partial`. An intruder who
+  owns a service can forge or silence its lines.
+
 ## Watchdog documents
 
 | Question                            | Document                                                                                                                                                                                                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | What do the pages and numbers mean? | [Dashboard guide](../05-frontend/watchdog-dashboard-guide.md), [glossary](watchdog-glossary.md), [FAQ](watchdog-faq.md)                                                                                                                                          |
 | I got an alert. What now?           | [Alert triage](../11-runbooks/runbook-watchdog-alert-triage.md), [served attack](../11-runbooks/runbook-watchdog-served-attack.md)                                                                                                                               |
+| A metric alert (Deep research)      | [Deep research alerts](../11-runbooks/runbook-deep-research-alerts.md): the `metric-alerts` job reads Prometheus ([ADR-353](../13-adr/adr-353-firing-metric-alerts-reach-the-operator-through-the-watchdog.md))                                                  |
 | What can it detect?                 | [Detector catalog](watchdog-detector-catalog.md), [signature reference](watchdog-signature-reference.md), [outcome coverage](watchdog-outcome-coverage.md)                                                                                                       |
 | How does data flow and where is it? | [Data flow](../03-architecture/watchdog-data-flow.md), [data dictionary](../06-data/watchdog-data-dictionary.md)                                                                                                                                                 |
 | API and UI                          | [API](watchdog-explorer-api.md), [UI](../05-frontend/watchdog-explorer-ui.md)                                                                                                                                                                                    |
@@ -76,14 +114,17 @@ Shipped watcher domains: `log`, `network`, `nginx`, `container`, `mcp`, `db-post
 
 `db-postgres` does not run the injection rules on our own backup: a `pg_dump` session on the database's local socket (`client_port = -1`). The name alone is not enough, because a network client may set it; an injection that arrives through a service connects over TCP.
 
-**Signed own-work pass.** `src/own-pass` verifies an Ed25519 pass that says who is doing what: actor, scopes (`database`, `container`, `auth`, `web`, `server`), at most two hours, one-time nonce. `scripts/watchdog/own-pass.mjs keygen|sign` makes it; the private key stays in `~/.clawai` on the signer's machine and the watchdog holds public keys only. A pass labels an alert as ours and never hides it. `ownWorkLabel` decides which: the event must fall inside the pass window and scope, anything seen from an IP address must come from the pass's own address, and only these evidence kinds are labelled: `container-missing`, `not-running`, `unhealthy` (deploy or restart) and `long-running-query` (backup or migration). Every other kind, an unknown one or none at all is alerted as usual. `acceptOwnPass` records an accepted pass once in `watchdog_own_passes`, keyed by its nonce, so a second submission is refused as replayed. A signed-in admin submits it to `POST /api/admin/watchdog/own-pass`; `src/own-pass/public-keys.ts` is still empty, so every pass is refused until a key is added.
+**Signed own-work pass.** `src/own-pass` verifies an Ed25519 pass that says who is doing what: actor, scopes (`database`, `container`, `auth`, `web`, `server`), at most two hours, one-time nonce. `scripts/watchdog/own-pass.mjs keygen|sign|send` makes it; the private key stays on the signer's machine and the watchdog holds public keys only, each with a `validUntil` at most 180 days ahead ([ADR-336](../13-adr/adr-336-unattended-work-signs-on-the-server-and-admins-can-block-by-hand.md)). A pass labels an alert as ours and never hides it. `ownWorkLabel` decides which: the event must fall inside the pass window and scope, anything seen from an IP address must come from the pass's own address, and only these evidence kinds are labelled: `container-missing`, `not-running`, `unhealthy` (deploy or restart) and `long-running-query` (backup or migration). Every other kind, an unknown one or none at all is alerted as usual. `acceptOwnPass` records an accepted pass once in `watchdog_own_passes`, keyed by its nonce, so a second submission is refused as replayed. A signed-in admin submits it to `POST /api/admin/watchdog/own-pass`; Deploys and backups use `scripts/watchdog/announce-own-work.sh`, which hands a `deploy` pass to `node dist/own-pass/host-submit-cli.js` with `docker exec` (database, container and server scopes only). `src/own-pass/public-keys.ts` lists `owner`, `claude`, `clawai-agent` and `codex`; `deploy` is not listed yet, so deploys and backups are still alerted until the server key is made ([runbook](../11-runbooks/runbook-watchdog-own-work-pass.md)).
+
+Listed public keys (`public-keys.ts`, valid to 2027-06-26): `owner`, `claude`, `clawai-agent`, `codex` and, since
+2026-12-30, the server's `deploy` key.
 
 How the label is applied (`src/own-pass/own-work-labeller.ts` reads the accepted passes whose window covers the event's time):
 
 - Alerting: the alert is stored with `ownWorkActor` and status `stored`, so it is listed and counted but gets no immediate e-mail, digest, summary or reminder. Severity is unchanged. It has its own dedupe key and joins no campaign, so an event no pass covers can never fold into it.
 - Automatic block: an address is left alone only when every finding waiting on it is labelled (at most 200; more counts as not ours). No block record is written; the decision is logged.
 - Fails toward alarming: if the passes cannot be read, nothing is labelled.
-- Not covered: alerts made from `watchdog_findings` (AI analysis) are never labelled, because a finding has no evidence kind to check. The admin UI does not show the label yet.
+- Not covered: alerts made from `watchdog_findings` (AI analysis) are never labelled, because a finding has no evidence kind to check.
 
 Cross-cutting jobs that are **not** per-domain watchers, started directly by `src/main.ts`
 alongside the watcher loop:
@@ -158,6 +199,8 @@ attack. The switch is a database row, on by default. The container only writes
 `/block-outbox/requests.json`; `claw-watchdog-blocker.service` on the host applies it through the `claw-watchdog`
 fail2ban jail. It never blocks private, own, search-crawler or recent-admin addresses, and never signs anyone out.
 
+An admin can also block one address by hand: `POST /api/admin/watchdog/response/blocks` with `address` and `reason` (`scripts/watchdog/block-ip.mjs`). Every never-block rule and cap applies, the caller's own address is refused, it lasts 24 hours and touches no account ([ADR-336](../13-adr/adr-336-unattended-work-signs-on-the-server-and-admins-can-block-by-hand.md)).
+
 `src/ai-alerts/` asks a model to explain alerts. Off until an admin switches it on, redacted input. It uses no credit
 or quota: only the watchdog's own code can run it, at most 3 calls a minute and 30 an hour
 ([ADR-290](../13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md)). Nothing it says can cause a block. The immediate alert e-mail and its reminder print the explanation when there is one
@@ -229,6 +272,10 @@ Before writing an address block, `response/account-block.client.ts` asks auth-se
 admins excluded). The counts are appended to the block reason; a failed call never stops the address
 block. Details: ADR-282 update of 2026-12-28.
 
+Unblock calls `internal/abuse/attack-unblock` first, for every block of that address in the last 7 days, and lifts the
+address only if that worked (503 `UNBLOCK_FAILED` otherwise). Hand-made blocks touch no accounts. Details: ADR-282 update
+of 2026-12-30.
+
 ## The query behind a database alert
 
 The alert detail returns `query` (database, statement with literals removed, matched patterns) for alerts whose evidence holds `normalizedQuery`; the admin screen shows it as plain text. It does not prove the statement succeeded.
@@ -236,3 +283,9 @@ The alert detail returns `query` (database, statement with literals removed, mat
 ## The timeline behind an alert
 
 The alert detail returns `timeline`: the newest 50 events from the same source in the 24 h context window, each with time, domain, severity, summary and the request line or caught query, redacted on the way out. It holds what watchers recorded, not every raw log line.
+
+## Rate-limit budgets and new nginx zones
+
+Every `limit_req` zone in `infra/nginx/locations.conf` has an entry in
+`src/signals/traffic/rate-limit-budget.ts`; `traffic.spec.ts` fails when one is missing. A change that adds a
+zone runs the watchdog tests too.

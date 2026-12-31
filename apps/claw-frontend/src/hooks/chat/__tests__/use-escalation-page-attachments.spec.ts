@@ -172,3 +172,44 @@ describe('useEscalationPage — fileIds round-trip', () => {
     });
   });
 });
+
+describe('useEscalationPage — a repeated step', () => {
+  beforeEach(() => {
+    sendMock.mockReset();
+    sendMock.mockResolvedValue({ messageId: 'm1', threadId: 't1', prompt: '' });
+  });
+
+  it('leaves out a step that repeats the primary model', async () => {
+    const { result } = renderHook(() => useEscalationPage(), { wrapper });
+
+    act(() => {
+      result.current.setPrompt('explain this');
+      result.current.setSelectedModel(MODEL);
+      result.current.handleAddModel(MODEL.provider, MODEL.model);
+      result.current.handleAddModel('OPENAI', 'gpt-4o');
+    });
+
+    act(() => {
+      result.current.handleSend();
+    });
+
+    await waitFor(() => {
+      expect(sendMock).toHaveBeenCalledTimes(1);
+    });
+    const payload = sendMock.mock.calls[0]?.[0] as EscalationChainRequest;
+    expect(payload.chain.map((step) => step.model)).toEqual([MODEL.model, 'gpt-4o']);
+  });
+
+  it('does not count a repeat towards the two steps a chain needs', () => {
+    const { result } = renderHook(() => useEscalationPage(), { wrapper });
+
+    act(() => {
+      result.current.setPrompt('explain this');
+      result.current.setSelectedModel(MODEL);
+      result.current.handleAddModel(MODEL.provider, MODEL.model);
+    });
+
+    expect(result.current.canSubmit).toBe(false);
+    expect(result.current.selectionError).toBe('escalation.minSteps');
+  });
+});

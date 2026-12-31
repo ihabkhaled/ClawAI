@@ -509,3 +509,60 @@ it('builds on the same service in the loop and the end manager', () => {
   const t = makeAdmission();
   expect(t.settlement).toBeInstanceOf(DeepJobSettlementService);
 });
+
+// Every status a stored row can have, for both ways a job is paid for, and exactly what auth-service is told.
+describe('rows as they are stored today settle the same, queued to finished (DR-102)', () => {
+  const { QUEUED, RUNNING, WRITING, COMPLETED, COMPLETED_PARTIAL, CANCELLED, FAILED } =
+    ResearchJobStatus;
+  const nothingSearched = {
+    queriesUsed: 0,
+    searchCalls: 0,
+    sourcesFound: 0,
+    reportMarkdown: null,
+  };
+
+  describe.each([ResearchJobBilling.INCLUDED, ResearchJobBilling.PAID])('a %s row', (billing) => {
+    it.each([
+      ['queued', QUEUED, {}, null],
+      ['running', RUNNING, {}, null],
+      ['having its report written', WRITING, {}, null],
+      ['completed with a report', COMPLETED, {}, CONSUME],
+      ['partial with a report', COMPLETED_PARTIAL, {}, CONSUME],
+      ['completed without a report', COMPLETED, { reportMarkdown: null }, RELEASE],
+      ['cancelled before any search', CANCELLED, nothingSearched, RELEASE],
+      ['cancelled after a search, no report', CANCELLED, { reportMarkdown: null }, CONSUME],
+      ['failed', FAILED, {}, RELEASE],
+    ])('%s', async (_name, status, overrides, expected) => {
+      const t = makeAdmission();
+      const job = t.store.addFinished({
+        userId: 'user-1',
+        requestKey: 'chat:m1',
+        billing,
+        status,
+        sourcesFound: 10,
+        queriesUsed: 20,
+        searchCalls: 20,
+        searchesAnswered: 20,
+        failedQueries: 0,
+        costMicroUsd: 700_000n,
+        reportMarkdown: 'the report',
+        ...overrides,
+      });
+
+      await expect(t.settlement.settle(job.id)).resolves.toBe(expected !== null);
+
+      expect(t.allowance.settleCalls).toEqual(
+        expected === null
+          ? []
+          : [
+              {
+                userId: 'user-1',
+                requestId: 'chat:m1',
+                settlement: expected,
+                ...(expected === CONSUME ? { spentMicroUsd: 700_000 } : {}),
+              },
+            ],
+      );
+    });
+  });
+});

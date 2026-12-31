@@ -47,23 +47,29 @@ describe('a price synced from OpenRouter', () => {
       expect(repository.publish).toHaveBeenCalledWith(
         expect.objectContaining({ costClass: expected }),
         null,
+        expect.anything(),
       );
     },
   );
 
-  // Only ever raised: a cheap first price keeps STANDARD, so no plan gains a model.
+  // The class follows the price downwards too (owner, 2026-12-30): a cheap model is not held at STANDARD.
   it.each([
-    ['google/gemini-3.5-flash-lite', 300_000, 2_500_000],
-    ['vendor/tiny', 10_000, 20_000],
-    ['vendor/just-under-premium', 1_000_000, 5_999_999],
-  ])('keeps %s STANDARD', async (modelKey, input, output) => {
-    await service.applyPublishedPrices(listed(modelKey, input, output), MAX_CHANGE_FACTOR);
+    ['google/gemini-3.5-flash-lite', 300_000, 2_500_000, 'STANDARD'],
+    ['vendor/tiny', 10_000, 20_000, 'CHEAP'],
+    ['vendor/just-under-a-dollar', 100_000, 999_999, 'CHEAP'],
+    ['vendor/just-under-premium', 1_000_000, 5_999_999, 'STANDARD'],
+  ])(
+    'classes the first price of the cheaper %s as its price says',
+    async (modelKey, input, output, expected) => {
+      await service.applyPublishedPrices(listed(modelKey, input, output), MAX_CHANGE_FACTOR);
 
-    expect(repository.publish).toHaveBeenCalledWith(
-      expect.objectContaining({ costClass: 'STANDARD' }),
-      null,
-    );
-  });
+      expect(repository.publish).toHaveBeenCalledWith(
+        expect.objectContaining({ costClass: expected }),
+        null,
+        expect.anything(),
+      );
+    },
+  );
 
   // The list's `completion` is the TEXT output price. These models bill their
   // media output apart (`image_output` $30 to $120 per million against a

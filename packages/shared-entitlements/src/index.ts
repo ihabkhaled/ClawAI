@@ -39,13 +39,18 @@ export {
   allowedModelKeys,
   hasPermission,
   hasPlanFeature,
+  isCostClassOpen,
+  isModelUnlockedByCredit,
   isModelAllowedForUsage,
+  isModelHiddenByPlan,
+  planModelKey,
   resolveEntitlementFeatureAccess,
   resolvePlanLimit,
 } from './helpers';
 export {
   ModelUsageType,
   type AllowedModel,
+  type BoughtCreditOptions,
   type PlanFeature,
   type PlanFeatureGates,
   type QuotaWindowUsage,

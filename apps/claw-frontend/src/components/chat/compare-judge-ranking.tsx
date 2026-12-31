@@ -5,6 +5,7 @@ import { AlertTriangle, Scale, Trophy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useCompareJudgeRanking } from '@/hooks/chat/use-compare-judge-ranking';
 import type { CompareJudgeRankingProps } from '@/types';
+import { displayModelName } from '@/utilities/lane-live-text.utility';
 
 /**
  * The comparative judge's verdict for a whole Compare run (ADR-114): one
@@ -65,7 +66,9 @@ export function CompareJudgeRanking({ verdict, t }: CompareJudgeRankingProps): R
                   >
                     {row.label}
                   </span>
-                  <span className="min-w-0 truncate text-sm font-medium">{row.model}</span>
+                  <span className="min-w-0 text-sm font-medium break-all">
+                    {displayModelName(row.model)}
+                  </span>
                   <Badge variant="outline" className="text-xs">
                     {row.provider}
                   </Badge>

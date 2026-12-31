@@ -14,10 +14,13 @@ import { DeepJobSocialManager } from '../managers/deep-job-social.manager';
 import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { DeepJobOptionsManager } from '../managers/deep-job-options.manager';
+import type { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import { DeepJobPagesManager } from '../managers/deep-job-pages.manager';
 import { DeepJobSearchManager } from '../managers/deep-job-search.manager';
 import { DeepJobSliceManager } from '../managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from '../managers/deep-job-worker.manager';
+import { DeepJobLedgerService } from '../services/deep-job-ledger.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
@@ -53,6 +56,7 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
     status: ResearchJobStatus.QUEUED,
     stopReason: null,
     planSlug: 'pro',
+    openTier: false,
     maxQueries: 20,
     maxPages: 8,
     maxMinutes: 30,
@@ -69,6 +73,7 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
     pageFetches: 0,
     costMicroUsd: 0n,
     activeMs: 0,
+    optionCaps: null,
     planState: initialPlanState({ topic, questions }),
     report: null,
     cancelRequested: false,
@@ -129,7 +134,9 @@ export class FakeJobStore {
     ).length;
     const next = all.find(
       (job) =>
-        isActive(job) && (job.nextRunAt <= now || job.cancelRequested) && isUnowned(job, now),
+        isActive(job) &&
+        (job.nextRunAt <= now || job.cancelRequested || job.finishReason !== null) &&
+        isUnowned(job, now),
     );
     if (held >= maxConcurrent || next === undefined) {
       return null;
@@ -158,12 +165,17 @@ export class FakeJobStore {
     id: string,
     leaseToken: string,
     leaseUntil: Date,
-  ): Promise<{ cancelRequested: boolean } | null> => {
+  ): Promise<{ cancelRequested: boolean; finishing: boolean } | null> => {
     const job = this.job(id);
     return job.leaseToken !== leaseToken || job.status !== ResearchJobStatus.RUNNING
       ? null
-      : { cancelRequested: this.patch(id, { leaseUntil }).cancelRequested };
+      : this.held(this.patch(id, { leaseUntil }));
   };
+
+  private held = (job: ResearchJob): { cancelRequested: boolean; finishing: boolean } => ({
+    cancelRequested: job.cancelRequested,
+    finishing: job.finishReason !== null,
+  });
 
   checkpoint = async (input: DeepJobCheckpoint): Promise<ResearchJob | null> => {
     const job = this.job(input.jobId);
@@ -177,8 +189,9 @@ export class FakeJobStore {
     const rows = this.sources.get(job.id) ?? [];
     this.writeHits(rows, input);
     const tried = new Set(input.triedSourceIds ?? []);
+    const untried = new Set(input.untriedSourceIds ?? []);
     for (const row of rows) {
-      row.fetchTried = row.fetchTried || tried.has(row.id);
+      row.fetchTried = !untried.has(row.id) && (row.fetchTried || tried.has(row.id));
       const failed = input.failedPages?.find((entry) => entry.id === row.id);
       if (failed !== undefined) {
         row.failureCode = failed.failureCode;
@@ -353,12 +366,15 @@ const FACTS: DeepJobUserFacts = {
   readable: true,
   isAdmin: false,
   planSlug: 'pro',
+  openTier: false,
   researchAllowed: true,
 };
 
 type SearchAnswer = {
   providers: Array<{ name: string; resultCount: number; errorCode: null }>;
   results: Array<Record<string, unknown>>;
+  /** How many requests the answer took; a cached answer takes none. */
+  searchRequestCount: number;
 };
 
 /**
@@ -367,6 +383,7 @@ type SearchAnswer = {
  */
 export const searchAnswer = (query: string, index: number): SearchAnswer => ({
   providers: [{ name: 'Free Search', resultCount: 3, errorCode: null }],
+  searchRequestCount: 1,
   results: [
     {
       url: `https://alpha-${String(index)}.example/page`,
@@ -379,7 +396,7 @@ export const searchAnswer = (query: string, index: number): SearchAnswer => ({
     {
       url: `https://beta-${String(index)}.example/page`,
       title: `Silicon recovery policy ${String(index)}marker`,
-      snippet: 'Policy',
+      snippet: `Policy on ${query}`,
       score: 0.9,
       providerKind: 'OLLAMA_WEB',
       publishedAt: null,
@@ -396,6 +413,7 @@ export const searchAnswer = (query: string, index: number): SearchAnswer => ({
 });
 
 export type DeepHarness = {
+  gapRound: Mock<(job: ResearchJob) => Promise<ResearchJob | null>>;
   store: FakeJobStore;
   worker: DeepJobWorkerManager;
   slices: DeepJobSliceManager;
@@ -426,6 +444,20 @@ export type DeepHarness = {
 export type HarnessOptions = {
   /** When given, every end path settles through it (the real end manager and settlement service). */
   allowance?: { settle: Mock };
+  /** When given, the job asks it for the addresses an equal job left (public research reuse). */
+  reuse?: { find: Mock };
+  /** When given, paid calls are held on these charge rows and the options of a job run. */
+  money?: { charges: object; models: object };
+  /** When given, the video option of the slices. */
+  video?: { turn: Mock };
+  /** When given, a job at its accepted limit pauses through it. */
+  pauses?: (parts: {
+    store: FakeJobStore;
+    finalizer: DeepJobFinalizeManager;
+    settings: object;
+    reader: object;
+    events: object;
+  }) => DeepJobPauseManager;
 };
 
 export function makeHarness(options: HarnessOptions = {}): DeepHarness {
@@ -462,11 +494,24 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     { addDirect: vi.fn(async () => {}) } as never,
   );
   let searches = 0;
-  const executeExpansion = vi.fn(async (userId: string, dto: { query: string }) => {
-    searches += 1;
-    spend.record(userId, ResearchSpendKind.SEARCH, 1, 'OLLAMA_WEB');
-    return searchAnswer(dto.query, searches);
-  });
+  const executeExpansion = vi.fn(
+    async (
+      userId: string,
+      dto: { query: string },
+      row?: { costMicroUsdPerCall: number | null },
+    ) => {
+      searches += 1;
+      // As the real search service does: the row's own price wins over the kind's.
+      spend.record(
+        userId,
+        ResearchSpendKind.SEARCH,
+        1,
+        'OLLAMA_WEB',
+        row?.costMicroUsdPerCall ?? null,
+      );
+      return searchAnswer(dto.query, searches);
+    },
+  );
   const fetchPage = vi.fn(async (userId: string, { url }: { url: string }) => {
     spend.record(userId, ResearchSpendKind.FETCH, 1);
     return { content: `Full text of ${url}. Recycling reached 85 percent.`, title: null };
@@ -476,6 +521,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
   const handOver = vi.fn(async () => true);
   const planEnsure = vi.fn(async (context: { job: ResearchJob }) => context.job);
   const notify = vi.fn();
+  const gapRound = vi.fn(async (_job: ResearchJob): Promise<ResearchJob | null> => null);
   const runApiPlatforms = vi.fn(
     async (userId: string, platforms: ReadonlyArray<{ slug: string; name: string }>) => {
       spend.record(userId, ResearchSpendKind.PLATFORM, platforms.length);
@@ -513,19 +559,47 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     { notifyInBackground: notify } as never,
     ends,
   );
-  const pacer = { wait: vi.fn(async () => {}), penalize: vi.fn() };
+  const pacer = { wait: vi.fn(async () => 0), penalize: vi.fn() };
+  const ledger =
+    options.money === undefined
+      ? undefined
+      : new DeepJobLedgerService(options.money.charges as never);
   const engines = new DeepJobEnginesManager(
     { executeEnginePage: executeExpansion, engineIsOpen: async () => false } as never,
     { findForDeepResearch: async () => state.engines } as never,
     spend,
+    ledger,
   );
   const social = { search: vi.fn(async () => ({ results: [], costMicroUsd: 0 })) };
+  const searchManager = new DeepJobSearchManager(
+    engines,
+    { fetchPage } as never,
+    store as never,
+    pacer as never,
+    undefined,
+    ledger,
+  );
+  const optionsManager =
+    ledger === undefined
+      ? undefined
+      : new DeepJobOptionsManager(
+          options.money?.charges as never,
+          ledger,
+          store as never,
+          store as never,
+          { findEnabled: async () => state.platforms } as never,
+          engines,
+          searchManager,
+          options.money?.models as never,
+          new DeepPlannerLimitsService(reader as never),
+          spend,
+        );
   const slices = new DeepJobSliceManager(
     store as never,
     store as never,
     { findEnabled: async () => state.platforms } as never,
     { of: async () => state.facts } as never,
-    new DeepJobSearchManager(engines, { fetchPage } as never, store as never, pacer as never),
+    searchManager,
     new DeepJobPagesManager({ fetchPage } as never, store as never, store as never, spend),
     spend,
     new DeepJobAcademicManager({ runApiPlatforms } as never),
@@ -533,10 +607,16 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     new DeepJobSocialManager(social as never, spend),
     { ensure: planEnsure } as never,
     { run: vi.fn(async () => ({ lost: false, written: 0 })) } as never,
-    { round: vi.fn(async () => null) } as never,
+    { round: gapRound } as never,
     { saveStage: vi.fn(async () => true) } as never,
     new DeepPlannerLimitsService(),
     reader as never,
+    undefined,
+    undefined,
+    optionsManager,
+    undefined,
+    options.reuse as never,
+    options.video as never,
   );
   const worker = new DeepJobWorkerManager(
     store as never,
@@ -545,6 +625,11 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     slices,
     finalizer,
     { sweep: vi.fn(async () => {}) } as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    options.pauses?.({ store, finalizer, settings, reader, events }),
   );
   return {
     store,
@@ -559,6 +644,7 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     persist,
     handOver,
     planEnsure,
+    gapRound,
     notify,
     events,
     state,

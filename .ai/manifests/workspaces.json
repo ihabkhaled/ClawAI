@@ -718,6 +718,7 @@
       "dir": "apps/claw-security-watchdog",
       "internalDeps": [
         "@claw/shared-constants",
+        "@claw/shared-settings",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],

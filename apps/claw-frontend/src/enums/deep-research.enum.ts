@@ -4,11 +4,26 @@ export enum DeepResearchJobStatus {
   RUNNING = 'RUNNING',
   /** Sources are ready and the owner's chat model is writing the report. */
   WRITING = 'WRITING',
+  /** More budget is being taken for the job. */
+  EXTENDING = 'EXTENDING',
+  /** The job waits for its owner: the spending limit was reached. */
+  PAUSED_BUDGET = 'PAUSED_BUDGET',
+  PAUSED_OWNER = 'PAUSED_OWNER',
+  WAITING_REMOTE = 'WAITING_REMOTE',
   COMPLETED = 'COMPLETED',
   /** Delivered with gaps. */
   COMPLETED_PARTIAL = 'COMPLETED_PARTIAL',
   CANCELLED = 'CANCELLED',
   FAILED = 'FAILED',
+}
+
+/** Why a job waits (`pause.reason`). */
+export enum DeepResearchPauseReason {
+  BUDGET_REACHED = 'BUDGET_REACHED',
+  OWNER = 'OWNER',
+  CONSENT = 'CONSENT',
+  PROVIDER_OUTAGE = 'PROVIDER_OUTAGE',
+  BUSY = 'BUSY',
 }
 
 export enum DeepResearchReportStatus {
@@ -32,6 +47,7 @@ export enum DeepResearchStopReason {
   PLAN_NO_LONGER_ALLOWS = 'PLAN_NO_LONGER_ALLOWS',
   TOO_MANY_RESTARTS = 'TOO_MANY_RESTARTS',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
+  CONSENT_MISSING = 'CONSENT_MISSING',
 }
 
 export enum DeepResearchRefusal {
@@ -99,4 +115,12 @@ export enum DeepResearchHubLinkId {
   CATALOGUE = 'catalogue',
   DASHBOARD = 'dashboard',
   PLANS = 'plans',
+}
+
+/** What the privacy check found in a question. */
+export enum DeepResearchDisclosureCategory {
+  CREDENTIAL = 'CREDENTIAL',
+  PERSONAL = 'PERSONAL',
+  HEALTH_MONEY = 'HEALTH_MONEY',
+  CONFIDENTIAL = 'CONFIDENTIAL',
 }

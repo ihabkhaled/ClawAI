@@ -35,6 +35,31 @@ evidence that counts is a server-side capture read or a verified webhook.
 
 ## 2. Attacks and controls
 
+### Deep research options (2026-12-30, not switched on)
+
+- **Attack:** start a job with an option at a made-up or older, cheaper price, or one nobody sells. **Control:** auth-service compares
+  every chosen option with what is on sale at that moment and refuses before anything is taken; the margin and caps come from the
+  terms it freezes, never from the request.
+- **Attack:** buy a cheap option and let it (or the job) spend money given to another part. **Control:** research-service holds each
+  call under the job's row lock against its own line's cap, and the job's own work stops at the maximum less the options' money.
+- **Residual:** no option can be bought today (none is implemented); the quote has no rate limit of its own beyond the edge's.
+
+### Topping up a running Deep research job (2026-12-30, not switched on)
+
+- **Attack:** repeat, double-click or replay an approval to be charged twice, or use it for another amount, pause, job or person.
+  **Control:** the key is unique per job and attempt and bound to the pause, the amount and the total; other figures are refused, equal ones
+  get the stored answer; only the call that wrote the row can charge.
+- **Attack:** approve as the job ends, or stop the service in the middle, to get work free or to lose the money. **Control:** a top-up
+  joins only a job found running under its row lock, which every settlement also writes; otherwise its charge goes back. One left
+  undecided is closed at the settlement from what the ledger shows.
+- **Attack:** pass the daily limit with top-ups, or with starts and top-ups at once. **Control:** both count under one per-user lock, and a
+  top-up counts from before its charge, on its own day.
+- **Attack:** top up from a suspended account or a plan without Deep research, or with a dust or a huge amount. **Control:** the account and
+  the plan are read again for every top-up; an admin-set least amount and the largest budget of a start bound it, the second limit too.
+- **Attack:** none needed: a charge that stalls can land after its refusal and after the job was closed. **Control:** a sweep looks at every
+  refused top-up once no hold can be open any more, and gives such a charge back, once.
+- **Residual:** a hold left open by a crash inside the charge returns only when the credit sweeper frees it; the job stays owed until then.
+
 ### Price and plan tampering
 
 | Attack                          | Control                                                                                                    |
@@ -50,7 +75,7 @@ Model price book (2026-11-30):
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | A blank rate in a publish call becomes 0, so a model or token kind is free | No numeric coercion: only a number or digit string is a rate; free is written `0`    |
 | An administrator saves another model's stand-in price as this model's      | The form never fills stand-in rates in, and needs both rates typed                   |
-| A dear model first priced by sync is open to STANDARD plans                | A first synced price is raised to PREMIUM or ULTRA by rate                           |
+| A dear new model (text or media) is open to lower plans                    | A first price sets the class by admin lines; never below its alias row (ADR-344)     |
 | An image model priced at its text output rate                              | A listing price is refused for media model ids, so the model stays unpriced, refused |
 
 ### Payment forgery
@@ -344,6 +369,64 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - Credit plus limit share above the whole price is refused by the service and by a database check.
 - Open: a sale at loss is still possible when an administrator sets a fixed money limit far above the price.
 
+### Deep research report paid by the job (2026-12-30, not switched on)
+
+| Threat                                            | Answer                                                                                                                                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A made-up grant to skip the allowance and credit  | The chokepoint accepts only the object chat itself issued from research-service's answer; a copy or JSON is refused                                                                                                       |
+| One grant used twice, late, or for a dearer model | One call per grant, checked end time, provider and model; one ledger row per operation                                                                                                                                    |
+| A grant for another person's job                  | Service token plus owner check: 404                                                                                                                                                                                       |
+| Chat, or someone in its place, names a lower cost | Only tokens are taken; research-service prices them at the prices the grant was given at                                                                                                                                  |
+| Searching eats the money the report needs         | Every other hold sees the maximum less the reserve                                                                                                                                                                        |
+| A call that was made is never booked              | Its hold stays, its end is kept in Redis and sent again, settlement waits; after the wait the platform carries it                                                                                                         |
+| The answer with the grant is lost                 | Asked again under the same operation it is the same grant and hold; one that never arrives is given back by that name, also by the next run. A request that arrives after chat gave up keeps its hold until the wait ends |
+| A cancel during a call to get its text for free   | The owner's own stop is told apart from ours; the tokens the provider reported are charged to the job                                                                                                                     |
+| Reports asked for, then the refund too            | A job given back is never charged again; the writer's last call comes before the end, and no call is granted after it                                                                                                     |
+| A refused grant turns into a bill for the user    | The writer ends or shortens the report; it never falls back to the user's allowance                                                                                                                                       |
+
+### Deep research pause and top-up, research side (2026-12-30, not switched on)
+
+| Threat                                           | Answer                                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Approve, finish, cancel and the deadline at once | One conditional update on (status, pause id, revision) wins; 50 random orders on PostgreSQL give one result, one settlement |
+| A lost answer charges a top-up twice             | Key and amount are saved before the ask; no answer = unknown, asked again with the same key                                 |
+| A double click or a replayed approval            | The same pause, amount and total is a repeat and asks nothing; any other is a 409                                           |
+| Money taken while the owner is silent            | Only an approval, or the second limit accepted at the start, asks for money; the deadline finishes the job                  |
+| Calls that go on after a cancel or a finish      | The charge hold refuses a row with a cancel or a finish on it                                                               |
+| Another person's job                             | 404 before anything is read or asked                                                                                        |
+| An owner's money lifting a platform limit        | Checked in the transaction that accepts the top-up, under the lock starts and claims take; a top-up being asked for counts  |
+| A job kept waiting for ever                      | At the deadline it is asked once more, then ends with its report; a charge that lands later goes back at the settlement     |
+
+### Deep research video option and second review (2026-12-31, not switched on)
+
+- **Attack:** make an option spend more than was sold, or spend the report's money. **Control:** each call is held on its
+  option's line under the job's row lock and within its cap; neither draws on the report reserve.
+- **Attack:** get charged for a video or review that delivered nothing. **Control:** only a read with words is settled and
+  counted; a review without a usable answer is not counted.
+- **Attack:** hide instructions in a transcript. **Control:** transcripts are fenced, cleaned evidence; the reviewer is told
+  the report is text to check, and citation numbers it invents are removed.
+- **Attack:** top up from a stale or forged screen. **Control:** the screen's range is a hint; the server checks pause id,
+  revision, expected total and every limit again.
+
+### Deep research planning and the worker lease (2026-12-31)
+
+- **Gap closed:** planning in every language outlasted the worker's lease, so a second worker could take the job and pay
+  for the same plan again. **Control:** the lease is renewed before every lookup and paid planning call, and a worker that
+  lost the job, or whose owner cancelled, makes no further call (`deep-planning-lease.spec.ts`).
+- **Residual:** a worker that dies while planning leaves its calls paid, and the next worker plans again.
+
+### Deep research pause by the owner (2026-12-31, switch off)
+
+| Threat                                        | Answer                                                                                                    |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Pause to avoid paying for work done           | No amount changes; in-flight calls are booked first; every end uses the existing settlement               |
+| Pause, wait, and get a refund a cancel denies | A lapsed pause ends exactly as the owner's own Finish now; a cancel while paused is charged as any cancel |
+| Holding jobs open for ever                    | Bounded by two registry numbers (length and count); a paused job counts against the owner's active jobs   |
+| Pause and resume to move up the queue         | A resumed job keeps its `createdAt`; it gains no place it did not have                                    |
+| Resume, finish, cancel and deadline at once   | One conditional update on (status, pause id, revision) wins; 50 random orders on PostgreSQL               |
+| Another person's job                          | 404 before anything is read or written                                                                    |
+| Money added to an owner-paused job            | A top-up answers only a money pause (409 here), nothing is charged                                        |
+
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 
 **Paid months (2026-12-25, REQ-PLAN-CREDIT-003).** Credit and the money limit of a paying user count from the payment.
@@ -381,6 +464,28 @@ choice, never refused). A failed quota record is only logged, as in chat.
   its slot and dollar are given back by their derived keys whatever its billing says, so a crash after the charge loses nothing;
   a younger claim answers 409. A slow owner whose claim was taken over fails the `(attempt, claimedAt)` fence, refunds its own
   charge and answers 409, so it cannot overwrite the new owner or leave a charge behind.
+- **Attack:** read or export the report, then delete the job before its settlement is sent, so it looks like a job with no report and
+  is refunded. **Control:** the delete keeps a mark that a report existed and the settlement reads it, so the job is charged
+  once; a late report cannot write itself back; a job with charges cannot be deleted
+  (`deep-money-outlives-report.postgres.spec.ts`, 2026-12-30).
+- **Attack or failure:** calls in flight together pass a job's money cap, or a restarted worker pays a call twice.
+  **Control (price rules above 1, none started yet):** one statement holds the call's most against spent + held + report
+  reserve before it is sent, one row per operation id; an unknown call stays held and is never booked to the owner
+  (`deep-job-ledger.postgres.spec.ts`, 2026-12-30). Plain page fetches and media are not held yet.
+- **Attack:** cancel a paid job late to read it for free, or ask for the money back after a cancel. **Control (price rules above 1,
+  none started yet):** a cancel is charged what was used, zero included, and the whole price of the job itself or of an option
+  once more than the full-price share of it was used; the first settlement wins, so a later RELEASE
+  returns nothing (`deep-research-wallet.postgres.spec.ts`, 2026-12-30).
+- **Failure:** our own outage makes a job look mostly used, so the user pays its full price. **Control (price rules above 1):** only answered
+  requests reach the used cost, a failed or free request inside an answered page is named and left out, and with too few answers no
+  part pays more than its use on a cancel (`deep-research-wallet.spec.ts`, `deep-job-ledger.spec.ts`, 2026-12-31).
+- **Attack:** many starts at once to pass the daily charge limit, or options that hide the job's own price. **Control:** the limit is
+  counted again under a per-user lock when the job starts, and a start over it is refunded; options must fit inside the
+  accepted budget and leave something for the job itself.
+- **Attack or failure:** a caller settles with missing or made-up facts, or a settings change moves a running job. **Control:** facts that
+  do not add up are a 409 before any write and the job stays owed; the terms are frozen on the row.
+- **Attack:** read another person's money, or learn the margin. **Control:** the job is read by its owner's id first (404 otherwise), the
+  money route needs the service token and matches user and request, and its answer is parsed to the customer fields only.
 - **Attack:** a RELEASE for a request is delivered before its admit, then the admit takes a hold no job will settle. **Control:** the
   RELEASE stores a tombstone for `(userId, requestId)`; the late admit is refused (409 `DEEP_RESEARCH_REQUEST_RELEASED`) and holds
   nothing. A real admit that wins the race is released by the repeated RELEASE.
@@ -457,6 +562,10 @@ choice, never refused). A failed quota record is only logged, as in chat.
   `auth.deepResearchBudgetMinMicroUsd..MaxMicroUsd` (`BUDGET_OUT_OF_RANGE`, 400) before any claim, so nothing is held. The browser's range is a convenience only.
 - **Attack:** replay or double-click a buy to be charged twice, or to get one refund twice. **Control:** the same `(userId, requestId)` row; a replay of an ACTIVE or CONSUMED id answers the stored budget and holds nothing; the refund of the unused part is recorded
   on the row and keyed `job-refund:<reservationId>`, so a second CONSUME returns the first refund. Concurrent settles race on the row, not on the wallet.
+- **Attack:** settle a job that has top-ups twice at once, or again with a smaller spend, so that each settlement returns the unused part from a
+  different charge. **Control:** the kept amount is stored in the transaction that ends the job and never recomputed; all charges are refunded in one
+  batch under one unique key (`job-refund:dr-settle:<admission>:<attempt>`), planned in a sorted order, so a second batch is refused whole. While a
+  top-up is undecided nothing is returned. Proof: 20 parallel settlements on a real Postgres (`deep-research-topup-refund.postgres.spec.ts`).
 - **Attack:** change the margin after the purchase to be refunded more, or charged more. **Control:** the margin in force is frozen on the row at purchase (`budgetMarginBps`); settle and replay read the row, never the live setting.
 - **Attack:** overspend the budget. **Control:** the job's cost cap is `floor(budget * 10000 / (10000 + bps))`, taken from the admission; the user never pays more than the budget (`min(budget, ceil(spent * (10000 + bps) / 10000))`).
 - **Attack:** claim a spend of 0 to get a full refund of a delivered report. **Control:** the spend comes from research-service's own cost ledger on its CONSUME (the server-to-server token only); the browser never sends it.

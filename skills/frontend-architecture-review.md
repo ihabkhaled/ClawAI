@@ -32,7 +32,7 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 **When NOT to use**
 
 - Backend DTO/endpoint changes → use `./backend-architecture-review.md`.
-- New event contracts → use `./event-contract-review.md`.
+- New event contracts → use `./add-rabbitmq-event.md`.
 
 **Read first**
 

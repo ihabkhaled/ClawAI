@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   applySettingUpdate,
   CachedSettingsReader,
+  redactHistory,
   resetSetting,
   type SettingActor,
   SettingChangeAction,
@@ -91,8 +92,13 @@ export class TunableSettingsService {
     return view;
   }
 
-  async history(key: string, limit: number): Promise<SettingHistoryEntry[]> {
-    return this.repository.history(key, limit);
+  /** A confidential key's history reaches a viewer without its values or written reasons. */
+  async history(userId: string, key: string, limit: number): Promise<SettingHistoryEntry[]> {
+    const [actor, entries] = await Promise.all([
+      this.actorFor(userId),
+      this.repository.history(key, limit),
+    ]);
+    return redactHistory(authSettingsRegistry.get(key), entries, actor);
   }
 
   /** The viewer's real permissions: the guard proves the right to call, this decides `canEdit` per key. */

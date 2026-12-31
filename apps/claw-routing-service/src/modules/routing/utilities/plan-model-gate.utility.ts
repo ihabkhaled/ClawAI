@@ -1,3 +1,4 @@
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { modelMatchKey } from '@claw/shared-utilities';
 import { RoutingMode } from '../../../generated/prisma';
 import {
@@ -5,7 +6,11 @@ import {
   UNRESTRICTED_PLAN_ACCESS_MODES,
 } from '../constants/plan-gate.constants';
 import { FILE_GENERATION_PROVIDER, UNAVAILABLE_PROVIDER } from '../constants/routing.constants';
-import { type RoutingDecisionResult } from '../types/routing.types';
+import {
+  type PlanGateFields,
+  type RoutingContext,
+  type RoutingDecisionResult,
+} from '../types/routing.types';
 import { type PlanModelGateResult } from '../types/plan-model-gate.types';
 import { catalogMatchKey } from './cloud-router-candidates.utility';
 
@@ -29,12 +34,14 @@ export function applyPlanModelGate(
   unrestricted = false,
   allowedCostClasses?: string[],
   costClassOf?: (provider: string, model: string) => string | undefined,
+  deniedModels: readonly string[] = [],
+  creditUnlockedModels: readonly string[] = [],
 ): PlanModelGateResult {
-  if (unrestricted) {
+  if (unrestricted && deniedModels.length === 0 && creditUnlockedModels.length === 0) {
     return { decision, outcome: 'unrestricted', excludedCandidates: 0 };
   }
   const totalCandidates = 1 + (decision.fallbackChain ?? []).length;
-  if (allowedModels.length === 0 && allowedCostClasses === undefined) {
+  if (!unrestricted && allowedModels.length === 0 && allowedCostClasses === undefined) {
     // A restricted plan with nothing on its list authorizes nothing.
     return { decision, outcome: 'unsatisfiable', excludedCandidates: totalCandidates };
   }
@@ -42,10 +49,32 @@ export function applyPlanModelGate(
   // are one model, and a `local-ollama` pick is the catalog's `OLLAMA` row.
   const allowed = new Set(allowedModels.map(planEntryMatchKey));
   const classes = new Set(allowedCostClasses ?? []);
-  const isAllowed = (provider: string, model: string): boolean => {
+  const denied = new Set(deniedModels);
+  // Open only because of bought credit: allowed for the model the user picked by hand, in every access mode, and
+  // never for a fallback or for a choice routing made.
+  const unlocked = new Set(creditUnlockedModels);
+  const byHand = decision.routingMode === RoutingMode.MANUAL_MODEL;
+  const isAllowed = (provider: string, model: string, isPick = false): boolean => {
+    if (
+      denied.has(ALL_MODELS_HIDDEN_KEY) ||
+      denied.has(modelMatchKey(provider, model)) ||
+      denied.has(catalogMatchKey({ provider, model }))
+    ) {
+      return false;
+    }
+    const opened =
+      unlocked.has(modelMatchKey(provider, model)) ||
+      unlocked.has(catalogMatchKey({ provider, model }));
+    if (opened && !(isPick && byHand)) {
+      return false;
+    }
+    if (unrestricted) {
+      return true;
+    }
     if (allowedCostClasses !== undefined) {
       const costClass = costClassOf?.(provider, model);
-      return costClass !== undefined && classes.has(costClass);
+      // `opened` is left here only for the model picked by hand, which may be outside the classes.
+      return costClass !== undefined && (opened || classes.has(costClass));
     }
     return (
       allowed.has(modelMatchKey(provider, model)) ||
@@ -58,7 +87,7 @@ export function applyPlanModelGate(
 
   const excludedFallbacks = (decision.fallbackChain ?? []).length - filteredChain.length;
 
-  if (isAllowed(decision.selectedProvider, decision.selectedModel)) {
+  if (isAllowed(decision.selectedProvider, decision.selectedModel, true)) {
     return {
       decision: { ...decision, fallbackChain: filteredChain },
       outcome: 'allowed',
@@ -94,6 +123,28 @@ export function isUnrestrictedPlanMode(modelAccessMode: string | undefined): boo
   return modelAccessMode !== undefined && UNRESTRICTED_PLAN_ACCESS_MODES.has(modelAccessMode);
 }
 
+/** The sender's plan as the router context carries it, so a choice is made inside it. */
+export function planContextOf(
+  plan: PlanGateFields,
+): Pick<
+  RoutingContext,
+  | 'allowedModels'
+  | 'allowedCostClasses'
+  | 'modelAccessAllowAll'
+  | 'deniedModels'
+  | 'creditUnlockedModels'
+> {
+  const { modelAccessMode, allowedModels, deniedModels, creditUnlockedModels } = plan;
+  return {
+    allowedModels,
+    allowedCostClasses:
+      modelAccessMode === 'ALLOW_COST_CLASSES' ? plan.allowedCostClasses : undefined,
+    modelAccessAllowAll: isUnrestrictedPlanMode(modelAccessMode),
+    deniedModels,
+    creditUnlockedModels,
+  };
+}
+
 /** An image, video or file route, or no route at all: a plan's model list never names it. */
 export function isCapabilityRoute(provider: string): boolean {
   return (
@@ -114,8 +165,11 @@ export function mustHonourPlan(
   decision: RoutingDecisionResult,
   modelAccessMode: string | undefined,
   allowedModels: readonly string[],
+  deniedModels: readonly string[] = [],
+  creditUnlockedModels: readonly string[] = [],
 ): boolean {
   if (decision.routingMode === RoutingMode.MANUAL_MODEL) return false;
+  if (deniedModels.length > 0 || creditUnlockedModels.length > 0) return true;
   return modelAccessMode === undefined
     ? allowedModels.length > 0
     : !isUnrestrictedPlanMode(modelAccessMode);

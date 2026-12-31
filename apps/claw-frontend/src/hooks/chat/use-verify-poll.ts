@@ -64,6 +64,7 @@ export function useVerifyPoll(threadId: string | null): UseVerifyPollResult {
     const state: UseVerifyResultState = {
       content: found.content,
       metadata: found.metadata as VerifyMetadata,
+      message: found,
     };
     return state;
   })();

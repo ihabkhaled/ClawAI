@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { isMediaOutputModel, NON_CHAT_TOOL_MODEL_PATTERN } from '@claw/shared-utilities';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { CostClass, type ModelCostVersion } from '../../../generated/prisma';
+import { type ModelCostVersion } from '../../../generated/prisma';
 import { type ModelCostPublishRequest } from '../types/model-cost.types';
-import { carryOverRates } from '../utilities/model-cost-record.utility';
+import { readAccessClassEdges } from '../utilities/access-class-edges.utility';
+import {
+  carryOverRates,
+  dearerCostClass,
+  firstCostClass,
+} from '../utilities/model-cost-record.utility';
+import { type AccessClassEdges } from '../types/access-class.types';
 
 @Injectable()
 export class ModelCostRepository {
@@ -97,6 +103,7 @@ export class ModelCostRepository {
   async publish(
     input: ModelCostPublishRequest,
     billedFrom: ModelCostVersion | null = null,
+    edges: AccessClassEdges = readAccessClassEdges(),
   ): Promise<ModelCostVersion> {
     const activeKey = `${input.provider}:${input.modelKey}`;
     return this.prisma.$transaction(async (tx) => {
@@ -108,14 +115,20 @@ export class ModelCostRepository {
         });
       }
       const replaced = previous ?? billedFrom;
+      const rates = carryOverRates(input, replaced);
       return tx.modelCostVersion.create({
         data: {
           provider: input.provider,
           modelKey: input.modelKey,
           version: (previous?.version ?? 0) + 1,
           currency: input.currency,
-          ...carryOverRates(input, replaced),
-          costClass: input.costClass ?? replaced?.costClass ?? CostClass.STANDARD,
+          ...rates,
+          // The operator's pick, else this model's own class, else its price: a first row
+          // never gets less than the class of the spelling it was billed from.
+          costClass:
+            input.costClass ??
+            previous?.costClass ??
+            dearerCostClass(billedFrom?.costClass, firstCostClass(rates, edges)),
           confidence: input.confidence,
           source: input.source,
           isAdminOverride: input.isAdminOverride,

@@ -63,6 +63,7 @@ describe('UserAdminActionsService', () => {
   let markForLifetimeBan: Mock;
   let liftDevices: Mock;
   let liftSuspension: Mock;
+  let publishCutOff: Mock;
   let service: UserAdminActionsService;
 
   beforeEach(() => {
@@ -92,6 +93,7 @@ describe('UserAdminActionsService', () => {
     markForLifetimeBan = vi.fn().mockResolvedValue(2);
     liftDevices = vi.fn().mockResolvedValue(2);
     liftSuspension = vi.fn().mockResolvedValue(1);
+    publishCutOff = vi.fn().mockResolvedValue(undefined);
     const rabbit = { publish };
     const usersService = new UsersService(
       repo as unknown as UsersRepository,
@@ -109,7 +111,7 @@ describe('UserAdminActionsService', () => {
       { revoke, requirePasswordChange } as unknown as SessionRevocationCacheService,
       rabbit as never,
       { markForLifetimeBan, liftForUser: liftDevices } as unknown as BannedDeviceService,
-      { liftForUser: liftSuspension } as unknown as AbuseSuspensionService,
+      { liftForUser: liftSuspension, publishCutOff } as unknown as AbuseSuspensionService,
     );
   });
 
@@ -130,6 +132,8 @@ describe('UserAdminActionsService', () => {
         expect.objectContaining({ userId: 'user-1' }),
       );
       expect(result).toMatchObject({ isBanned: true, banPermanent: false });
+      // Research removes the account's public share links on this (ADR-355).
+      expect(publishCutOff).toHaveBeenCalledWith('user-1', ADMIN);
     });
 
     it('bans for lifetime with a null end', async () => {

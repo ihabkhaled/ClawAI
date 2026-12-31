@@ -1,3 +1,18 @@
+import { ModelCapabilityClient } from '../clients/model-capability.client';
+import { DEFAULT_TURN_EFFORT, OLLAMA_EFFORT_PROVIDERS } from '../constants/turn-effort.constants';
+import {
+  currentTurnEffort,
+  defaultEffortWord,
+  effortParameterName,
+  effortValuesBelow,
+  isFixedLowEffortCall,
+  noteEffort,
+  pickedEffortOf,
+  withoutEffortOptions,
+  withResolvedEffort,
+} from '../utilities/turn-effort.utility';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { HttpStatus, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { CachedSettingsReader } from '@claw/shared-settings';
@@ -36,6 +51,7 @@ import { VendorToolsManager } from './vendor-tools.manager';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
 import {
+  ANTHROPIC_PROVIDER,
   FILE_GENERATION_PROVIDER,
   GEMINI_PROVIDER,
   IMAGE_PROVIDER_PREFIX,
@@ -104,6 +120,10 @@ import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { PluginToolLoopManager } from './plugin-tool-loop.manager';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
+import {
+  isRedeemedJobFunding,
+  redeemJobFunding,
+} from '../utilities/deep-research-job-funding.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
 import { hasPluginRefs, needsPluginLoop } from '../utilities/plugin-refs.utility';
 import { paygForPluginRound } from '../utilities/plugin-payg-round.utility';
@@ -164,9 +184,13 @@ import {
   normalizeCloudOllamaModel,
   resolveOllamaConnectorBaseUrl,
 } from '../utilities/ollama-connector-url.utility';
-import { hasNativeToolCatalog } from '../utilities/provider-request-shape.utility';
+import {
+  hasNativeToolCatalog,
+  usesAnthropicNativeTransport,
+} from '../utilities/provider-request-shape.utility';
 import { isGenerationResponse } from '../utilities/candidate-attempt.utility';
 import { cancelledCall, estimatePromptTokens } from '../utilities/prompt-estimate.utility';
+import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { isPaygRefusal } from '../utilities/payg-refusal.utility';
 import { chargeIdOf } from '../utilities/file-try-charge.utility';
 import { ProviderRequestBodyManager } from './provider-request-body.manager';
@@ -207,12 +231,16 @@ export class ChatExecutionManager implements OnModuleInit {
   // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
   private readonly takenCallerHolds = new WeakSet<PaygHold>();
 
+  // Calls a Deep research job pays for: its ledger holds and books them, so nothing of the user's is touched.
+  private readonly jobFundedHolds = new WeakSet<PaygHold>();
+
   // Hidden thinking a failed stream had already reported, keyed by the error it ended with (ADR-267).
   private readonly thinkingOfFailedStreams = new WeakMap<Error, UnbilledThinkingSpend>();
 
   private readonly logger = new Logger(ChatExecutionManager.name);
 
   private readonly modelExposure = new ModelExposureClient();
+  private readonly modelCapability = new ModelCapabilityClient();
 
   private readonly authorizationMetrics = new ModelAuthorizationMetricsService();
 
@@ -299,7 +327,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // (the pre-fix behaviour); Nest always supplies it.
     @Optional() private readonly generationConcurrency?: GenerationConcurrencyService,
     // Optional for the same reason. Without it the registry defaults apply (rule 76); Nest always supplies it.
-    @Optional() settings?: CachedSettingsReader,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {
     const lanes = this.buildLanes({
       geminiFilesApiManager,
@@ -332,6 +360,26 @@ export class ChatExecutionManager implements OnModuleInit {
         this.internalSettlement,
       ),
       this.internalSettlement,
+      {
+        resolve: (provider, model) => this.internalDefaultEffort(provider, model),
+        refused: (provider, model, value) =>
+          this.samplingSupport.record(`${provider}/${model}`, effortParameterName(value)),
+      },
+    );
+  }
+
+  /** The lowest level an internal helper call sends, as a chat call with no pick would (ADR-358). */
+  private async internalDefaultEffort(
+    provider: string,
+    model: string,
+  ): Promise<string | undefined> {
+    if (!readChatSetting(this.settings, chatSettingsRegistry.settings.lowestEffortByDefault)) {
+      return undefined;
+    }
+    const listed = await this.modelCapability.resolveEffortValues(provider, model);
+    return defaultEffortWord(
+      provider,
+      this.recovery.withoutRefusedEfforts({ provider, model }, listed),
     );
   }
 
@@ -1005,7 +1053,11 @@ export class ChatExecutionManager implements OnModuleInit {
       paygCall,
       { requested: limitedOptions },
     );
-    const executionOptions = this.withLabCeiling(lab, candidate.provider, context, limitedOptions);
+    const executionOptions = await this.withTurnEffortOptions(
+      candidate,
+      this.withLabCeiling(lab, candidate.provider, context, limitedOptions),
+      isFixedLowEffortCall(ledgerContext, paygCall?.workflow),
+    );
     try {
       return await this.reserveStreamSettle(
         candidate,
@@ -1061,7 +1113,7 @@ export class ChatExecutionManager implements OnModuleInit {
         startTime,
         usedFallback,
         threadSettings,
-        this.applyPaygCeiling(hold, requestedMax, executionOptions),
+        this.applyPaygCeiling(hold, requestedMax, executionOptions, threadSettings),
         streamContext,
       );
     } catch (error: unknown) {
@@ -1136,7 +1188,10 @@ export class ChatExecutionManager implements OnModuleInit {
       `runJudgeRefereePipeline: activated for ${payload.messageId} category=${config.category ?? 'none'}`,
     );
 
-    return this.judgeRefereeManager.evaluate(response, context, config, payload, threadSettings);
+    // One Stop for the whole review: a Stop during the critic must not leave the judge or a revision to run.
+    return this.underTurnStop(response.provider, context, payload.threadId, (reviewContext) =>
+      this.judgeRefereeManager.evaluate(response, reviewContext, config, payload, threadSettings),
+    );
   }
 
   /**
@@ -1165,6 +1220,8 @@ export class ChatExecutionManager implements OnModuleInit {
         laneInput.callAbortSignal?.throwIfAborted();
         // Before any hold or dial: a local-only turn reaches no cloud model it does not answer with.
         assertLocalOnlyAllows(provider, model);
+        // Used up here, so the same grant can never carry a second call (the one credit retry keeps it).
+        redeemJobFunding(paygCall?.jobFunding, provider, model);
         return this.routeProviderCall(
           provider,
           model,
@@ -1173,7 +1230,15 @@ export class ChatExecutionManager implements OnModuleInit {
           usedFallback,
           threadSettings,
           routingMode,
-          executionOptions,
+          // The grant covers a plain text call: no vendor search, whose fee it does not hold.
+          paygCall?.jobFunding === undefined
+            ? executionOptions
+            : {
+                fastPathEnabled: false,
+                applyShortResponseConstraint: false,
+                ...executionOptions,
+                vendorToolsOff: true,
+              },
           tokenContext,
           paygCall,
         );
@@ -1196,7 +1261,8 @@ export class ChatExecutionManager implements OnModuleInit {
   ): Promise<LlmResponse> {
     // @mentioned plugins (rule 59): the one place every surface's model call passes.
     // Each tool round re-enters here without `pluginRefs`, as its own metered call.
-    if (this.pluginToolLoop !== undefined && needsPluginLoop(laneInput)) {
+    const jobFunded = paygCall?.jobFunding !== undefined;
+    if (!jobFunded && this.pluginToolLoop !== undefined && needsPluginLoop(laneInput)) {
       const loop = this.pluginToolLoop;
       const run = (context: AssembledContext): Promise<LlmResponse> =>
         loop.run({
@@ -1228,6 +1294,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // The same chokepoint as plugins, so every surface listed in MEDIA_TOOL_SURFACES behaves alike.
     // Each round re-enters here with `mediaToolsHandled`, as its own metered call.
     if (
+      !jobFunded &&
       !hasPluginRefs(laneInput) &&
       this.offersMediaTools(laneInput, provider, model, executionOptions)
     ) {
@@ -1312,13 +1379,64 @@ export class ChatExecutionManager implements OnModuleInit {
     const lab = await this.admitIfLabCall(provider, model, context, ledgerContext, paygCall, {
       requested: limitedOptions,
     });
-    const executionOptions = this.withLabCeiling(lab, provider, context, limitedOptions);
+    const executionOptions = await this.withTurnEffortOptions(
+      { provider, model },
+      this.withLabCeiling(lab, provider, context, limitedOptions),
+      isFixedLowEffortCall(ledgerContext, paygCall?.workflow),
+    );
     try {
       return await this.reserveDispatchSettle(call, executionOptions, ledgerContext, paygCall, lab);
     } finally {
       // A call that never produced usage frees its quota and run hold (no-op once settled).
       lab?.settle(0);
     }
+  }
+
+  /**
+   * The effort of one call, as far as this model and this request shape can carry it: the user's pick, else the
+   * lowest level the model takes (`chat.lowestEffortByDefault`), because a provider's own default may think at
+   * length and the user pays for it (ADR-358). Graders and input readers, and every call while `chat.effortEnabled`
+   * is off, ignore the pick. Anthropic outside the Messages API has no effort field, so it counts as a model with no
+   * level.
+   */
+  private async withTurnEffortOptions(
+    target: { provider: string; model: string },
+    options: ExecutionOptions | undefined,
+    isFixedLow: boolean,
+  ): Promise<ExecutionOptions | undefined> {
+    const settings = chatSettingsRegistry.settings;
+    const picked =
+      isFixedLow || !readChatSetting(this.settings, settings.effortEnabled)
+        ? undefined
+        : (pickedEffortOf(options?.effortProfile) ?? currentTurnEffort());
+    if (picked === undefined && !readChatSetting(this.settings, settings.lowestEffortByDefault)) {
+      return withoutEffortOptions(options);
+    }
+    if (options?.effortOff === true) {
+      if (picked !== undefined) noteEffort(target, picked, null);
+      return withoutEffortOptions(options);
+    }
+    // An Ollama lane does not think unless a level is sent, so its default needs no lookup.
+    const needsLevels = picked !== undefined || !OLLAMA_EFFORT_PROVIDERS.includes(target.provider);
+    const known =
+      needsLevels && this.carriesEffort(target.provider, options)
+        ? await this.modelCapability.resolveEffortValues(target.provider, target.model)
+        : [];
+    const listed = effortValuesBelow(known, options?.effortBelow);
+    return picked === undefined
+      ? withResolvedEffort(
+          target,
+          DEFAULT_TURN_EFFORT,
+          this.recovery.withoutRefusedEfforts(target, listed),
+          options,
+          true,
+        )
+      : withResolvedEffort(target, picked, listed, options, false);
+  }
+
+  /** Whether the request shape of this call has an effort field at all. */
+  private carriesEffort(provider: string, options: ExecutionOptions | undefined): boolean {
+    return provider !== ANTHROPIC_PROVIDER || usesAnthropicNativeTransport(provider, options);
   }
 
   /** The paid part of one buffered pass: hold, provider call, usage record and settlement. */
@@ -1537,7 +1655,7 @@ export class ChatExecutionManager implements OnModuleInit {
         usedFallback,
         threadSettings,
         routingMode,
-        this.applyPaygCeiling(hold, requestedMax, executionOptions),
+        this.applyPaygCeiling(hold, requestedMax, executionOptions, threadSettings),
       );
       return { hold, response };
     } catch (error: unknown) {
@@ -1579,8 +1697,9 @@ export class ChatExecutionManager implements OnModuleInit {
 
   /**
    * Stop on a coding agent's call that the provider already had: billed by the web Stop's rule for a cancelled run
-   * (the prompt estimate plus what reached us, never zero). This transport is buffered, so none of the answer reached
-   * us. Settles the hold once, counts the tokens on the quota, then ends the call.
+   * (the prompt estimate, never zero). The output charged is the estimate of the words the live preview had already
+   * shown the owner (ADR-337): none on a buffered call. Settles the hold once, counts the tokens on the quota, then
+   * ends the call.
    */
   private async settleStoppedAgentCall(
     call: ChokepointCall,
@@ -1590,12 +1709,13 @@ export class ChatExecutionManager implements OnModuleInit {
     lab: LabCallAdmission | undefined,
   ): Promise<never> {
     const { provider, model, context, startTime, usedFallback } = call;
+    const shown = (await context.answerPreview?.shown()) ?? '';
     const billed: LlmResponse = {
       content: '',
       provider,
       model,
       inputTokens: estimatePromptTokens(this.contextAssembly, context),
-      outputTokens: 0,
+      outputTokens: shown === '' ? 0 : estimateTokensFromText(shown),
       latencyMs: Date.now() - startTime,
       finishReason: 'cancelled',
       usedFallback,
@@ -1922,7 +2042,9 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall: PaygCallOptions | undefined;
     executionOptions?: ExecutionOptions;
   }): Promise<PaygHold> {
-    const supplied = this.takeCallerHold(args.paygCall?.hold);
+    const supplied =
+      this.takeCallerHold(args.paygCall?.hold) ??
+      this.jobFundedHold(args.paygCall, args.requestedMax);
     if (supplied !== undefined) {
       return supplied;
     }
@@ -1960,18 +2082,27 @@ export class ChatExecutionManager implements OnModuleInit {
           ...heldVendorToolCost(args.executionOptions),
           promptTokens: textAndCatalogTokens + heldVendorToolTokens(args.executionOptions),
           cachedPromptTokens: 0,
-          // Native audio is held at the model's audio rate when it has one.
-          ...(nativeAudioTokenEstimate(args.context) > 0
-            ? { audioPromptTokens: nativeAudioTokenEstimate(args.context) }
-            : {}),
-          // F093: a call that asks Anthropic to cache could be billed the whole
-          // prompt as a cache WRITE. Settlement is capped at the hold, so the
-          // hold must already cover that premium or it is silently absorbed.
-          ...(args.executionOptions?.anthropicPromptCache === true
-            ? { cacheWritePromptTokens: textAndCatalogTokens }
-            : {}),
+          ...this.optionalHoldFields(args.context, args.executionOptions, textAndCatalogTokens),
           requestedMaxOutputTokens: args.requestedMax,
         });
+  }
+
+  /** Hold fields only some calls have. */
+  private optionalHoldFields(
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+    textAndCatalogTokens: number,
+  ): { audioPromptTokens?: number; cacheWritePromptTokens?: number } {
+    const audioPromptTokens = nativeAudioTokenEstimate(context);
+    return {
+      // Native audio is held at the model's audio rate when it has one.
+      ...(audioPromptTokens > 0 ? { audioPromptTokens } : {}),
+      // F093: a call that asks Anthropic to cache could be billed the whole prompt as a cache WRITE.
+      // Settlement is capped at the hold, so the hold must already cover that premium.
+      ...(options?.anthropicPromptCache === true
+        ? { cacheWritePromptTokens: textAndCatalogTokens }
+        : {}),
+    };
   }
 
   /**
@@ -1995,6 +2126,23 @@ export class ChatExecutionManager implements OnModuleInit {
       estimatePromptTokens(this.contextAssembly, context) +
       this.requestBodies.anthropic.cachedToolCatalogTokens(provider, options, context)
     );
+  }
+
+  /** The job's ledger already holds this call's cost; the provider may answer only as long as it granted. */
+  private jobFundedHold(
+    paygCall: PaygCallOptions | undefined,
+    requestedMax: number,
+  ): PaygHold | undefined {
+    const funding = paygCall?.jobFunding;
+    if (funding === undefined) {
+      return undefined;
+    }
+    if (!isRedeemedJobFunding(funding)) {
+      throw new Error('job funding was not accepted for this call');
+    }
+    const hold = paygUnmeteredHold(Math.min(requestedMax, funding.maxOutputTokens));
+    this.jobFundedHolds.add(hold);
+    return hold;
   }
 
   /** That service bills on its own, so a turn run again must not ask it twice (ADR-286). */
@@ -2046,7 +2194,8 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions: ExecutionOptions | undefined,
     paygCall: PaygCallOptions | undefined,
   ): Promise<ExecutionOptions | undefined> {
-    if (this.promptCachePolicy === undefined) {
+    // A job's grant is sized without the cache-write premium.
+    if (this.promptCachePolicy === undefined || paygCall?.jobFunding !== undefined) {
       return executionOptions;
     }
     try {
@@ -2131,23 +2280,28 @@ export class ChatExecutionManager implements OnModuleInit {
   /**
    * Sends the provider the ceiling the hold paid for, never the one we asked for.
    *
-   * Only rewrites the options when the meter actually took something away. An
-   * unmetered hold returns the requested ceiling unchanged, and forcing it into
-   * `executionOptions` would start sending an explicit `max_tokens` on paths
-   * that deliberately let the model pick its own stop token.
+   * A metered call always carries a limit, because thinking is output the user
+   * pays for and settlement is capped at the hold: without one a model could
+   * think past the money held (ADR-357). An unmetered hold leaves the options
+   * alone, so the paths that deliberately let the model pick its own stop token
+   * still do.
    */
   private applyPaygCeiling(
     hold: PaygHold,
     requestedMax: number,
     executionOptions: ExecutionOptions | undefined,
+    threadSettings: ThreadSettings | undefined,
   ): ExecutionOptions | undefined {
-    return hold.maxOutputTokens >= requestedMax
+    const held = Math.min(hold.maxOutputTokens, requestedMax);
+    const sent = executionOptions?.maxOutputTokens ?? threadSettings?.maxTokens ?? undefined;
+    const couldPassHold = hold.metered && (sent === undefined || sent > held);
+    return hold.maxOutputTokens >= requestedMax && !couldPassHold
       ? executionOptions
       : {
           fastPathEnabled: false,
           applyShortResponseConstraint: false,
           ...executionOptions,
-          maxOutputTokens: hold.maxOutputTokens,
+          maxOutputTokens: Math.min(held, sent ?? held),
         };
   }
 
@@ -2169,6 +2323,10 @@ export class ChatExecutionManager implements OnModuleInit {
     threadId?: string,
     chargeId?: string,
   ): Promise<{ settledCost: number | undefined; recorded: Promise<void> }> {
+    if (this.jobFundedHolds.has(hold)) {
+      // The report writer books the call's tokens on the job (`DeepResearchReportFundingManager`).
+      return { settledCost: undefined, recorded: Promise.resolve() };
+    }
     let outcome: PaygFinalizeOutcome | undefined;
     let recorded: Promise<void> = Promise.resolve();
     try {
@@ -2195,15 +2353,14 @@ export class ChatExecutionManager implements OnModuleInit {
   }
 
   /**
-   * Gemini's hidden thinking (ADR-267): the provider bills it, no user does. Written to its own
-   * record and nowhere else, so no hold, counter, price or invoice can read it. Native
-   * `generateContent` already reports thinking inside the completion, so it has none left to record.
+   * Gemini's hidden thinking when the call gave no answer: the provider bills it, no user does (ADR-250).
+   * Written to its own record and nowhere else, so no hold, counter, price or invoice can read it. The
+   * thinking of an answered call is in its output and is charged there (ADR-357), so none is left here.
    */
   private recordUnbilledThinking(
     userId: string,
     response: UnbilledThinkingSpend,
     context: string,
-    answered = true,
   ): void {
     const thinkingTokens = response.unreportedOutputTokens ?? 0;
     if (!userId || response.provider !== GEMINI_PROVIDER || thinkingTokens <= 0) {
@@ -2216,7 +2373,7 @@ export class ChatExecutionManager implements OnModuleInit {
       thinkingTokens,
       promptTokens: response.inputTokens ?? 0,
       context,
-      answered,
+      answered: false,
     });
   }
 
@@ -2224,7 +2381,7 @@ export class ChatExecutionManager implements OnModuleInit {
   private recordFailedStreamThinking(error: unknown, userId: string, context: string): void {
     const spent = error instanceof Error ? this.thinkingOfFailedStreams.get(error) : undefined;
     if (spent !== undefined) {
-      this.recordUnbilledThinking(userId, spent, context, false);
+      this.recordUnbilledThinking(userId, spent, context);
     }
   }
 

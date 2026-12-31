@@ -136,7 +136,6 @@ write_status() { # $1 = true|false, $2 = error text, $3 = bytes
 
 on_exit() {
   local code=$?
-  docker rm -f "claw-backup-helper-$$" >/dev/null 2>&1 || true
   [ -z "$TMP_DIR" ] || rm -rf "$TMP_DIR"
   if [ "$STATUS_WRITTEN" -eq 0 ] && [ "$code" -ne 0 ]; then
     write_status false "the run stopped early with exit code $code ${ERRORS[*]:-}" 0 || true
@@ -259,30 +258,33 @@ host_tar() {
   [ "$code" -le 1 ]
 }
 
-# On the server root reads the volume's folder directly: the security watchdog reports any unknown container as a
-# threat, so a nightly helper container would email the owner every night. The helper is only for a machine where
-# the folder is not reachable (Docker Desktop). Writes a plain tar; capture compresses it.
-tar_volume() { # $1 = volume name, $2 = helper image (may be empty)
-  local dir
+# Never through a container of our own: the security watchdog reports any container it does not know as a high alert.
+# On the server root reads the volume's folder directly. Where that folder is out of reach (Docker Desktop), the bytes
+# come out of a container that already has the volume. Writes a plain tar; capture compresses it.
+tar_volume() { # $1 = volume name
+  local dir user path
   dir="$(docker volume inspect -f '{{.Mountpoint}}' "$1")" || return 1
   if [ -d "$dir" ]; then
     log "reading volume $1 from $dir" >&2
     host_tar "$dir"
     return
   fi
-  [ -n "$2" ] || return 1
-  log "reading volume $1 through a helper container" >&2
-  docker run --rm --name "claw-backup-helper-$$" --network none --memory 256m --cpu-shares 128 --user 0 \
-    -v "$1:/data:ro" --entrypoint sh "$2" -c \
-    'nice -n 19 tar -C /data --numeric-owner -cf - .; code=$?; [ "$code" -le 1 ]'
+  user="$(docker ps -aq --filter "volume=$1" | head -n 1)"
+  [ -n "$user" ] || { log "no container has volume $1 and its folder cannot be reached" >&2; return 1; }
+  path="$(docker inspect -f "{{range .Mounts}}{{if eq .Name \"$1\"}}{{.Destination}}{{end}}{{end}}" "$user")" || return 1
+  [ -n "$path" ] || return 1
+  log "reading volume $1 through container $user" >&2
+  docker cp "$user:$path/." -
 }
 
 # --------------------------------------------------------------------------- databases (discovered, never a fixed list)
 
 read -r -a SKIP <<<"$CLAW_BACKUP_SKIP_CONTAINERS"
+# Tells the security watchdog the long queries that follow are this backup (ADR-336). Best effort.
+[ ! -f "$SCRIPT_DIR/../watchdog/announce-own-work.sh" ] || bash "$SCRIPT_DIR/../watchdog/announce-own-work.sh" database 30 || true
+
 containers="$(list_containers)" || die "cannot list containers (is docker running?)"
 declare -A KIND_COUNT=()
-HELPER_IMAGE="${CLAW_BACKUP_HELPER_IMAGE:-}"
 
 while IFS= read -r container; do
   [ -n "$container" ] || continue
@@ -304,10 +306,7 @@ while IFS= read -r container; do
   fi
   KIND_COUNT["$kind"]=$((${KIND_COUNT[$kind]:-0} + 1))
   case "$kind" in
-    postgres)
-      [ -n "$HELPER_IMAGE" ] || HELPER_IMAGE="$(docker inspect -f '{{.Image}}' "$container")"
-      backup_postgres "$container"
-      ;;
+    postgres) backup_postgres "$container" ;;
     mongo) backup_mongo "$container" ;;
     redis) backup_redis "$container" ;;
     rabbitmq) backup_rabbitmq "$container" ;;
@@ -338,7 +337,7 @@ for key in "${VOLUME_KEYS[@]}"; do
     fail_target "volume $key of compose project $CLAW_BACKUP_COMPOSE_PROJECT was not found exactly once; NOT backed up"
     continue
   fi
-  capture "volume:$key" "volume__${key}.tar.zst.age" tar_volume "$volume" "$HELPER_IMAGE"
+  capture "volume:$key" "volume__${key}.tar.zst.age" tar_volume "$volume"
 done
 
 if [ -r "$CLAW_BACKUP_ENV_FILE" ]; then

@@ -108,7 +108,8 @@ export class AuthService {
   }
 
   // After repeated failures for the IP or the address, the bot checks are
-  // required before the password is even looked at (LoginScreeningService).
+  // required before the password is even looked at (LoginScreeningService). The attack block on a
+  // device is checked after it, because an administrator is never blocked.
   async login(
     email: string,
     password: string,
@@ -119,7 +120,9 @@ export class AuthService {
     const origin = screeningOriginOf(client.origin);
     await this.loginScreening.assertAllowed(email, screening, origin);
     try {
-      const result = await this.authManager.login(email, password, client);
+      const result = await this.authManager.login(email, password, client, (user) =>
+        this.loginScreening.assertDeviceAllowed(user, screening, origin),
+      );
       await this.loginScreening.recordSuccess(result.user.id, email, screening, origin);
 
       this.structuredLogger.logAction({

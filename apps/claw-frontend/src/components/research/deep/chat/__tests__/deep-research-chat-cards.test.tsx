@@ -58,6 +58,18 @@ const job: DeepResearchChatJob = {
       ownershipLabel: DeepResearchSourceOwnership.UNKNOWN,
       readRoute: DeepResearchReadRoute.SNIPPET,
       read: false,
+      openFailed: true,
+    },
+    {
+      index: 3,
+      url: 'https://c.example/z',
+      host: 'c.example',
+      title: null,
+      sourceType: 'NEWS',
+      language: null,
+      ownershipLabel: DeepResearchSourceOwnership.UNKNOWN,
+      readRoute: DeepResearchReadRoute.SNIPPET,
+      read: false,
     },
   ],
 };
@@ -73,7 +85,8 @@ describe('the chat report card, honest about what was read', () => {
     expect(section.textContent).toContain('Official sites');
     expect(section.textContent).toContain('State-run');
     expect(section.textContent).toContain('wikidata');
-    expect(section.textContent).toContain('Could not be opened');
+    // Only the page that was tried and failed, not the link nobody tried.
+    expect(section.textContent?.match(/Could not be opened/gu)).toHaveLength(1);
   });
 
   it('leaves the "read another way" line out when nothing was replaced', () => {
@@ -113,6 +126,7 @@ describe('what chat-service stored for the card', () => {
         isError={false}
         onCancel={vi.fn()}
         cancelOpen={false}
+        cancelBody="The job stops now."
         onCancelOpenChange={vi.fn()}
         isCancelling={false}
         onStop={vi.fn()}

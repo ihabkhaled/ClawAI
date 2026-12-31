@@ -200,6 +200,7 @@ ClawAI follows a **database-per-service** pattern. Each microservice owns its da
 | `supports_audio`             | Boolean                  | Not null          | `false`  |                                   |
 | `supports_structured_output` | Boolean                  | Not null          | `false`  |                                   |
 | `max_context_tokens`         | Int?                     | Nullable          | --       |                                   |
+| `effort_values`              | String[]                 | Not null          | `{}`     | Effort levels the model accepts   |
 | `synced_at`                  | DateTime                 | Not null          | `now()`  |                                   |
 
 **Unique constraint:** `(connector_id, model_key)`
@@ -328,26 +329,27 @@ ClawAI follows a **database-per-service** pattern. Each microservice owns its da
 
 #### `files`
 
-| Column             | Type                       | Constraints | Default      | Notes                       |
-| ------------------ | -------------------------- | ----------- | ------------ | --------------------------- |
-| `id`               | String (CUID)              | PK          | `cuid()`     |                             |
-| `user_id`          | String                     | Indexed     | --           | Owner                       |
-| `filename`         | String                     | Not null    | --           | Original filename           |
-| `mime_type`        | String                     | Not null    | --           | e.g., "application/pdf"     |
-| `size_bytes`       | Int                        | Not null    | --           |                             |
-| `storage_path`     | String                     | Not null    | --           | Path on disk                |
-| `content`          | String?                    | Nullable    | --           | Extracted full-text content |
-| `ingestion_status` | Enum `FileIngestionStatus` | Indexed     | `COMPLETED`  |                             |
-| `purpose`          | Enum `FilePurpose`         | Not null    | `LIBRARY`    | `IMAGE_MASK` is not listed  |
-| `created_at`       | DateTime                   | Not null    | `now()`      |                             |
-| `updated_at`       | DateTime                   | Not null    | Auto-updated |                             |
+| Column             | Type                       | Constraints | Default      | Notes                                         |
+| ------------------ | -------------------------- | ----------- | ------------ | --------------------------------------------- |
+| `id`               | String (CUID)              | PK          | `cuid()`     |                                               |
+| `user_id`          | String                     | Indexed     | --           | Owner                                         |
+| `filename`         | String                     | Not null    | --           | Original filename                             |
+| `mime_type`        | String                     | Not null    | --           | e.g., "application/pdf"                       |
+| `size_bytes`       | Int                        | Not null    | --           |                                               |
+| `storage_path`     | String                     | Not null    | --           | Path on disk                                  |
+| `content`          | String?                    | Nullable    | --           | Extracted full-text content                   |
+| `ingestion_status` | Enum `FileIngestionStatus` | Indexed     | `COMPLETED`  |                                               |
+| `purpose`          | Enum `FilePurpose`         | Not null    | `LIBRARY`    | `IMAGE_MASK` and `WEB_PICTURE` are not listed |
+| `created_at`       | DateTime                   | Not null    | `now()`      |                                               |
+| `updated_at`       | DateTime                   | Not null    | Auto-updated |                                               |
 
 **Relations:** `File` 1--\* `FileChunk`
 
 **Enums:**
 
 - `FileIngestionStatus`: `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`
-- `FilePurpose`: `LIBRARY`, `IMAGE_MASK` (migration `20261211120000_add_file_purpose`)
+- `FilePurpose`: `LIBRARY`, `IMAGE_MASK` (migration `20261211120000_add_file_purpose`), `WEB_PICTURE` (migration
+  `20261231040000_add_web_picture_purpose`, ADR-359)
 
 #### `file_chunks`
 

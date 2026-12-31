@@ -111,6 +111,10 @@ export type ModelCostSeedCacheWriteFill = {
   modelKey: string;
   inputPerMillionMicroUsd: number;
   cacheWritePerMillionMicroUsd: number;
+  /** Long-prompt tier to add where the row has none (seed v25). */
+  longContext?: ModelCostSeedEntry['longContext'];
+  /** The row is raised to this class, never lowered (seed v25). */
+  minimumCostClass?: ModelCostSeedEntry['costClass'];
 };
 
 /** One model the seed re-priced, so the caller can bust downstream rate caches. */

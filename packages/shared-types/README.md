@@ -172,6 +172,10 @@ All additive.
 
 `DeepResearchPlanLimits` carries `deepResearchMaxCostMicroUsdPerJob`; the admission request takes `budgetMicroUsd`, the result and snapshot carry `maxCostMicroUsd` and the picker's `DeepResearchBudgetTerms`, the settle request takes `spentMicroUsd`, and `DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE` names the refusal. All new fields are optional so an older service keeps working.
 
+`DeepResearchBudgetTerms.marginBps` is optional too (2026-12-30): screens no longer read the fee percentage, so a later release can stop sending it.
+
+`deep-research-pricing` enums and types (2026-12-30) are the contracts of the coming price rule: policy version, eligibility reasons, quote lines, public and frozen terms, money view and pause states. Nothing sends them yet.
+
 ## Archive operations (ADR-312, 2026-12-22)
 
 `ArchiveOperation*` enums describe what chat asks file-service to do with an archive and why it refused.
@@ -238,3 +242,8 @@ it may have happened. `REFUND_IN_PROGRESS`: another refund of the payment has a 
 `REFUND_NOT_UNKNOWN` and `REFUND_REFERENCE_IN_USE`: refusals of the admin action that records what became of an
 unanswered refund.
 `UserNotificationKind.HIGHLIGHT_SOURCE_FETCH_LIMITED`: to every admin, when the paid fetch service refuses the plan.
+
+## Deep research price rule fence (2026-12-30)
+
+`research.deep_job.priced_sources_ready` is the sources-ready event of a job under a price rule above 1. A service that
+does not run that rule has no queue for it. The deep research job types carry the price rule number as an optional field.

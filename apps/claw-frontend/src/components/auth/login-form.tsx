@@ -1,9 +1,10 @@
 'use client';
 
-import { Eye, EyeOff, Zap } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 
 import { BotCheckNotice } from '@/components/auth/bot-check-notice';
+import { BrandMark } from '@/components/common/brand-mark';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,9 +36,7 @@ export function LoginForm(): React.ReactElement {
   return (
     <div className="flex w-full max-w-sm flex-col">
       <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-        <div className="bg-primary flex h-12 w-12 items-center justify-center rounded-xl">
-          <Zap className="text-primary-foreground h-6 w-6" aria-hidden="true" />
-        </div>
+        <BrandMark size={48} className="shrink-0 rounded-xl" />
         <h1 className="mt-4 text-2xl font-bold">{t('auth.welcomeTitle')}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{t('auth.welcomeSubtitle')}</p>
       </div>

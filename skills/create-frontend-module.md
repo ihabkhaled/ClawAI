@@ -35,7 +35,7 @@ i18n contracts. Backend must already expose the endpoints (behind nginx `/api/v1
 
 ## When NOT to use
 
-- Single isolated piece: use `./add-app-route.md`, `./create-view-model-hook.md`, `./create-query.md`, `./create-mutation.md`, or `./create-presentational-component.md` instead.
+- Single isolated piece: use `./add-app-route.md`, `./create-view-model-hook.md`, `./create-query.md`, or `./create-presentational-component.md` instead.
 - Backend work — that is `./03-feature-scaffold.md` (backend half).
 
 ## Read first
@@ -54,7 +54,7 @@ i18n contracts. Backend must already expose the endpoints (behind nginx `/api/v1
 
 - Vitest `*.test.ts` for every utility, hook, and component (happy + empty + error + boundary).
 - Mutation hooks: assert `onSuccess` invalidation and `onError` toast path.
-- Accessibility check for any dialog/form (see `./add-accessible-dialog.md`).
+- Accessibility check for any dialog/form (see [rule 03](../rules/03-frontend-rules.md)).
 
 ## Implementation steps (strict order — skipping causes forward-reference errors)
 
@@ -64,10 +64,10 @@ i18n contracts. Backend must already expose the endpoints (behind nginx `/api/v1
 4. **Zod schemas** (if forms) → `src/lib/validation/<domain>.schema.ts`.
 5. **Repository** → `src/repositories/<domain>/<domain>.repository.ts` (one function per endpoint via `apiClient`).
 6. **Query keys** → add a factory to `src/repositories/shared/query-keys.ts`.
-7. **Hooks** → `src/hooks/<domain>/use-<name>.ts`, one responsibility, ≤50 lines. Query hooks (`./create-query.md`) + mutation hooks (`./create-mutation.md`) + the controller hook (`./create-view-model-hook.md`).
+7. **Hooks** → `src/hooks/<domain>/use-<name>.ts`, one responsibility, ≤50 lines. Query hooks (`./create-query.md`) + mutation hooks ([rule 06](../rules/06-frontend-queries-and-cache.md)) + the controller hook (`./create-view-model-hook.md`).
 8. **Components** → `src/components/<domain>/*.tsx`, props-only render (`./create-presentational-component.md`). No inline sub-components.
 9. **Page** → `src/app/(portal)/<route>/page.tsx`, ONE controller hook, loading/empty/error/success, `React.ReactElement` return (`./add-app-route.md`).
-10. **i18n** → all 13 locales + `src/types/i18n.types.ts`, atomically (`./add-i18n-key.md`).
+10. **i18n** → all 13 locales + `src/types/i18n.types.ts`, atomically ([rule 20](../rules/20-i18n-and-user-facing-messages.md)).
 11. **Navigation** → `src/constants/sidebar.constants.ts` + `src/constants/routes.constants.ts`.
 
 ## Security considerations
@@ -78,7 +78,7 @@ i18n contracts. Backend must already expose the endpoints (behind nginx `/api/v1
 ## Failure modes
 
 - FE type renamed a BE field → runtime "Invalid Date"/undefined, typecheck stays green. Mirror names.
-- English leaked into non-EN locales (see `./add-i18n-key.md`).
+- English leaked into non-EN locales (see [rule 20](../rules/20-i18n-and-user-facing-messages.md)).
 - `useQuery`/`useMutation` called in a `.tsx` — always wrap in a hook.
 
 ## Validation commands

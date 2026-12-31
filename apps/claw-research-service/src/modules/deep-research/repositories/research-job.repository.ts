@@ -1,5 +1,7 @@
+import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import { Injectable } from '@nestjs/common';
 
+import { contentHashOf } from '../../../common/utilities/content-hash.utility';
 import { withoutNul, withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { ResearchRunStatus } from '../../../common/enums/research-run-status.enum';
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
@@ -9,32 +11,40 @@ import {
   ResearchCostOrigin,
   ResearchCostStatus,
   type ResearchJob,
+  ResearchJobRemoval,
   ResearchJobStatus,
+  ResearchReadRoute,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
+import { sourceColumnsOf } from '../utilities/deep-job-sources.utility';
 import {
   DEEP_JOB_ADMITTING_STAGE,
   DEEP_JOB_NOT_YET_DUE,
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
-import { DEEP_JOB_BIGINT_COUNTERS, DEEP_JOB_LOCK_KEY } from '../constants/deep-research.constants';
-import {
-  freeWaitCutoff,
-  inClaimOrder,
-  paidOrWaitedWhere,
-} from '../utilities/deep-job-order.utility';
+import { DEEP_JOB_BIGINT_COUNTERS, DEEP_QUEUE_ORDER } from '../constants/deep-research.constants';
 import {
   ACTIVE_JOB_STATUSES as ACTIVE,
   dueJob,
   FINISHED_JOB_STATUSES as FINISHED,
   NEVER_RAN_JOB as NEVER_RAN,
   PENDING_ADMISSION_STAGES as PENDING,
+  readableJob,
   RUNNABLE_JOB_STATUSES as RUNNABLE,
   DEEP_JOB_TX_OPTIONS as TX_OPTIONS,
   unownedJob as unowned,
   VISIBLE_JOB as VISIBLE,
 } from '../utilities/deep-job-queries.utility';
+import {
+  REMOVED_JOB_TEXTS,
+  REMOVED_REPORT,
+  writtenReport,
+} from '../utilities/deep-job-removal.utility';
+import { stripPlanStates } from '../utilities/deep-job-removal-write.utility';
+import { atLimitColumnsOf } from '../utilities/deep-job-pause.utility';
+import { lockPlatformMoney, platformCommittedOf } from '../utilities/deep-platform-money.utility';
+import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type {
   DeepJobActivation,
   DeepJobAdminUsage,
@@ -69,7 +79,7 @@ export class ResearchJobRepository {
     decide: (usage: DeepJobUsage) => DeepJobOpenDecision,
   ): Promise<DeepJobOpenResult> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lock(tx);
+      await lockPlatformMoney(tx);
       const existing = await tx.researchJob.findUnique({ where: { requestKey } });
       if (existing !== null) {
         return { refusal: null, job: existing, existing: true };
@@ -105,6 +115,16 @@ export class ResearchJobRepository {
           maxCostMicroUsd: caps.maxCostMicroUsd === null ? null : BigInt(caps.maxCostMicroUsd),
           reservedMicroUsd: BigInt(input.reserveMicroUsd),
           planSlug: input.planSlug,
+          openTier: input.openTier,
+          pricePolicyVersion: input.pricePolicyVersion,
+          ...(input.optionCaps === undefined ? {} : { optionCaps: input.optionCaps }),
+          ...(input.finalizationReserveMicroUsd === undefined
+            ? {}
+            : { finalizationReserveMicroUsd: BigInt(input.finalizationReserveMicroUsd) }),
+          ...atLimitColumnsOf(input.atLimit),
+          ...(input.reportRetentionDays === undefined
+            ? {}
+            : { reportRetentionDays: input.reportRetentionDays }),
           nextRunAt: input.now,
           expiresAt: input.expiresAt,
         },
@@ -115,7 +135,10 @@ export class ResearchJobRepository {
       const job = await tx.researchJob.findUniqueOrThrow({ where: { id: input.jobId } });
       await tx.researchCostEntry.updateMany({
         where: { ledgerKey: runLedgerKey(job.runId) },
-        data: { heldMicroUsd: BigInt(input.reserveMicroUsd), planSlug: input.planSlug },
+        data: {
+          heldMicroUsd: BigInt(input.reserveMicroUsd),
+          planSlug: input.planSlug,
+        },
       });
       return true;
     }, TX_OPTIONS);
@@ -141,7 +164,7 @@ export class ResearchJobRepository {
    */
   async claimStalePending(before: Date, take: number): Promise<ResearchJob[]> {
     const rows = await this.prisma.researchJob.findMany({
-      where: { stage: { in: PENDING }, createdAt: { lt: before } },
+      where: { stage: { in: PENDING }, createdAt: { lt: before }, AND: [knownPricePolicy()] },
       orderBy: { createdAt: 'asc' },
       take,
     });
@@ -163,10 +186,10 @@ export class ResearchJobRepository {
     return claimed;
   }
 
-  /** Ended jobs that still owe auth-service a settlement, oldest first. */
+  /** Ended jobs that still owe auth-service a settlement and that this image can settle, oldest first. */
   async unsettled(take: number): Promise<ResearchJob[]> {
     return this.prisma.researchJob.findMany({
-      where: { status: { in: FINISHED }, settledAt: null },
+      where: { status: { in: FINISHED }, settledAt: null, AND: [knownPricePolicy()] },
       // `leaseUntil` of an ended job is free: it holds the time of the last failed settlement try, so jobs
       // never tried come first and a job auth-service keeps refusing cannot fill every round.
       orderBy: [{ leaseUntil: { sort: 'asc', nulls: 'first' } }, { finishedAt: 'asc' }],
@@ -182,10 +205,10 @@ export class ResearchJobRepository {
     });
   }
 
-  /** When the oldest job still owed a settlement ended; null when nothing is owed. */
+  /** When the oldest job this image still owes a settlement ended; null when nothing is owed. */
   async oldestUnsettledSince(): Promise<Date | null> {
     const row = await this.prisma.researchJob.findFirst({
-      where: { status: { in: FINISHED }, settledAt: null },
+      where: { status: { in: FINISHED }, settledAt: null, AND: [knownPricePolicy()] },
       orderBy: { finishedAt: 'asc' },
       select: { finishedAt: true },
     });
@@ -201,18 +224,14 @@ export class ResearchJobRepository {
     return done.count === 1;
   }
 
-  /** Waiting jobs in the order the worker will claim them (paid first, a long-waiting Free job counts as paid). */
-  async queuedOrder(
-    freeJobPriorityAfterMinutes: number,
-    now: Date = new Date(),
-  ): Promise<string[]> {
+  /** Waiting jobs in the order the worker claims them: first come, first served, whatever the plan. */
+  async queuedOrder(): Promise<string[]> {
     const rows = await this.prisma.researchJob.findMany({
-      where: { status: ResearchJobStatus.QUEUED, ...VISIBLE },
-      select: { id: true, planSlug: true, createdAt: true },
+      where: { status: ResearchJobStatus.QUEUED, ...VISIBLE, AND: [knownPricePolicy()] },
+      orderBy: DEEP_QUEUE_ORDER,
+      select: { id: true },
     });
-    return inClaimOrder(rows, freeWaitCutoff(now, freeJobPriorityAfterMinutes)).map(
-      (row) => row.id,
-    );
+    return rows.map((row) => row.id);
   }
 
   async runningCount(): Promise<number> {
@@ -221,43 +240,27 @@ export class ResearchJobRepository {
 
   /**
    * An owner's delete of a FINISHED job: its texts are wiped, its counters stay (they feed the daily start
-   * limit), `deletedAt` hides it. False when it is not finished, is not theirs or is already deleted.
+   * limit), `deletedAt` hides it. False when it is not finished, is not theirs or is already deleted. The fact that a
+   * report existed always stays, settled or not: a job still owed is charged for it, and the refund figures count it right.
    */
   async softDelete(id: string, userId: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const job = await tx.researchJob.findFirst({
-        where: { id, userId, status: { in: FINISHED }, ...VISIBLE },
-      });
-      if (job === null) {
-        return false;
-      }
-      await tx.researchJobSource.deleteMany({ where: { jobId: id } });
-      await tx.researchRun.updateMany({
-        where: { id: job.runId },
-        data: { intent: '', bundle: {}, errorMessage: null },
-      });
-      await tx.researchJob.update({
-        where: { id },
-        data: {
-          deletedAt: now,
-          topic: '',
-          questions: [],
-          title: null,
-          focus: null,
-          report: Prisma.DbNull,
-          reportMarkdown: null,
-          researchPlan: Prisma.DbNull,
-          planState: {},
-        },
-      });
-      return true;
+      const owned = { id, userId, status: { in: FINISHED }, ...readableJob(now) };
+      const job = await tx.researchJob.findFirst({ where: owned, select: { runId: true } });
+      // Hiding comes first: it locks the row, so a late report cannot slip in between the two writes.
+      const hidden =
+        job === null
+          ? 0
+          : await this.hide(tx, owned, { deletedAt: now, removal: ResearchJobRemoval.OWNER }, [id]);
+      return job !== null && hidden > 0;
     }, TX_OPTIONS);
   }
 
-  /** A WRITING job cancelled by its owner: no worker holds it, so it ends here. False when it was not WRITING. */
+  /** A WRITING job cancelled by its owner: no worker holds it, so it ends here. False when it was not WRITING
+   *  or follows a price rule this image does not run. */
   async cancelWriting(id: string, userId: string, stopReason: string, now: Date): Promise<boolean> {
     const done = await this.prisma.researchJob.updateMany({
-      where: { id, userId, status: ResearchJobStatus.WRITING },
+      where: { id, userId, status: ResearchJobStatus.WRITING, AND: [knownPricePolicy()] },
       data: {
         status: ResearchJobStatus.CANCELLED,
         stopReason,
@@ -278,25 +281,54 @@ export class ResearchJobRepository {
   }
 
   async findOwned(id: string, userId: string): Promise<ResearchJob | null> {
-    return this.prisma.researchJob.findFirst({ where: { id, userId, ...VISIBLE } });
+    return this.prisma.researchJob.findFirst({ where: { id, userId, ...readableJob(new Date()) } });
   }
 
   async listOwned(userId: string, take: number): Promise<ResearchJob[]> {
     return this.prisma.researchJob.findMany({
-      where: { userId, ...VISIBLE },
+      where: { userId, ...readableJob(new Date()) },
       orderBy: { createdAt: 'desc' },
       take,
     });
   }
 
+  /** Whether this person still has a job to open: their history stays reachable when they may start no new one. */
+  async hasOwned(userId: string): Promise<boolean> {
+    const found = await this.prisma.researchJob.findFirst({
+      where: { userId, ...readableJob(new Date()) },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  /** Writes the owner's wish down on any job that has not ended, also one that only a newer image can end. */
   async requestCancel(id: string, userId: string): Promise<void> {
     await this.prisma.researchJob.updateMany({
-      where: { id, userId, status: { in: ACTIVE } },
+      where: { id, userId, status: { notIn: FINISHED } },
       data: { cancelRequested: true },
     });
   }
 
-  /** Takes one named job when nobody holds it (an immediate cancel). */
+  /**
+   * Writes "finish now" down on a job that searches or waits to. Once, and never over a cancel. From then on no paid
+   * call starts and the job goes to its report.
+   */
+  async requestFinish(id: string, userId: string, stopReason: string): Promise<boolean> {
+    const asked = await this.prisma.researchJob.updateMany({
+      where: {
+        id,
+        userId,
+        status: { in: RUNNABLE },
+        cancelRequested: false,
+        finishReason: null,
+        AND: [knownPricePolicy()],
+      },
+      data: { finishReason: stopReason },
+    });
+    return asked.count === 1;
+  }
+
+  /** Takes one named job when nobody holds it (an immediate cancel or finish). */
   async claimById(
     id: string,
     leaseToken: string,
@@ -304,14 +336,14 @@ export class ResearchJobRepository {
     leaseUntil: Date,
   ): Promise<ResearchJob | null> {
     const taken = await this.prisma.researchJob.updateMany({
-      where: { id, status: { in: RUNNABLE }, ...unowned(now) },
+      where: { id, status: { in: RUNNABLE }, AND: [unowned(now), knownPricePolicy()] },
       data: { leaseToken, leaseUntil, status: ResearchJobStatus.RUNNING },
     });
     return taken.count === 1 ? this.findById(id) : null;
   }
 
   /**
-   * The oldest job that is due, when the platform still has a slot. Taking over
+   * The oldest accepted job that is due (`DEEP_QUEUE_ORDER`), when the platform still has a slot. Taking over
    * a job its owner never gave back (a crash) counts a restart.
    */
   async claimNext(
@@ -319,24 +351,19 @@ export class ResearchJobRepository {
     now: Date,
     leaseUntil: Date,
     maxConcurrent: number,
-    freeJobPriorityAfterMinutes: number,
   ): Promise<ResearchJob | null> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lock(tx);
+      await lockPlatformMoney(tx);
       const held = await tx.researchJob.count({
         where: { status: ResearchJobStatus.RUNNING, leaseUntil: { gte: now } },
       });
       if (held >= maxConcurrent) {
         return null;
       }
-      // Paid (or long-waiting Free) first, oldest first; otherwise the oldest Free job. Same order as `queuedOrder`.
-      const cutoff = freeWaitCutoff(now, freeJobPriorityAfterMinutes);
-      const next =
-        (await tx.researchJob.findFirst({
-          where: { AND: [dueJob(now), paidOrWaitedWhere(cutoff)] },
-          orderBy: { createdAt: 'asc' },
-        })) ??
-        (await tx.researchJob.findFirst({ where: dueJob(now), orderBy: { createdAt: 'asc' } }));
+      const next = await tx.researchJob.findFirst({
+        where: dueJob(now),
+        orderBy: DEEP_QUEUE_ORDER,
+      });
       return next === null
         ? null
         : tx.researchJob.update({
@@ -357,14 +384,21 @@ export class ResearchJobRepository {
     id: string,
     leaseToken: string,
     leaseUntil: Date,
-  ): Promise<{ cancelRequested: boolean } | null> {
+  ): Promise<{ cancelRequested: boolean; finishing: boolean } | null> {
     const kept = await this.prisma.researchJob.updateMany({
       where: { id, leaseToken, status: ResearchJobStatus.RUNNING },
       data: { leaseUntil },
     });
-    return kept.count === 1
-      ? this.prisma.researchJob.findUnique({ where: { id }, select: { cancelRequested: true } })
-      : null;
+    const job =
+      kept.count === 1
+        ? await this.prisma.researchJob.findUnique({
+            where: { id },
+            select: { cancelRequested: true, finishReason: true },
+          })
+        : null;
+    return job === null
+      ? null
+      : { cancelRequested: job.cancelRequested, finishing: job.finishReason !== null };
   }
 
   /** Counters, sources and the cost row in one transaction. Null when the lease is lost. */
@@ -381,11 +415,20 @@ export class ResearchJobRepository {
       if (fenced.count !== 1) {
         return null;
       }
-      await this.writeSources(tx, input);
+      const providerRead = await this.writeSources(tx, input);
       const sourcesFound = await tx.researchJobSource.count({ where: { jobId: input.jobId } });
       const job = await tx.researchJob.update({
         where: { id: input.jobId },
-        data: { sourcesFound },
+        data: {
+          sourcesFound,
+          // Read from the provider's own text: a page read, with no fetch and no page budget spent.
+          ...(providerRead === 0
+            ? {}
+            : {
+                pagesRead: { increment: providerRead },
+                pagesAttempted: { increment: providerRead },
+              }),
+        },
       });
       await this.writeLedger(tx, job);
       return job;
@@ -447,7 +490,7 @@ export class ResearchJobRepository {
   /** The report of a finished job and what writing it cost. The job's result is not touched. */
   async saveReport(id: string, report: DeepJobReport, costMicroUsd: number): Promise<void> {
     await this.prisma.researchJob.updateMany({
-      where: { id },
+      where: { id, deletedAt: null },
       data: {
         report: toInputJson(withoutNulDeep(report)),
         costMicroUsd: { increment: costMicroUsd },
@@ -455,12 +498,80 @@ export class ResearchJobRepository {
     });
   }
 
-  async deleteFinishedBefore(before: Date): Promise<number> {
-    // A job still owed a settlement is never deleted: the count and the price would be lost with it.
-    const removed = await this.prisma.researchJob.deleteMany({
-      where: { finishedAt: { lt: before }, settledAt: { not: null } },
-    });
-    return removed.count;
+  /**
+   * Gives finished jobs that have none their expiry date: their own days, else the platform number in force now, so a
+   * later change of that number moves no date. 0 own days means never. One bounded, restartable step; returns how
+   * many it dated.
+   */
+  async stampReportExpiry(platformDays: number, take: number): Promise<number> {
+    return this.prisma.$executeRaw(Prisma.sql`
+      WITH due AS MATERIALIZED (
+        SELECT "id" FROM "research_jobs"
+        WHERE "reportExpiresAt" IS NULL AND "finishedAt" IS NOT NULL AND "deletedAt" IS NULL
+          AND ("reportRetentionDays" IS NULL OR "reportRetentionDays" > 0)
+        ORDER BY "finishedAt"
+        LIMIT ${take}
+        FOR UPDATE SKIP LOCKED
+      )
+      UPDATE "research_jobs" AS job
+      SET "reportExpiresAt" = job."finishedAt" + make_interval(days => COALESCE(job."reportRetentionDays", ${platformDays}::int))
+      FROM due
+      WHERE job."id" = due."id"`);
+  }
+
+  /**
+   * One bounded step of retention: settled jobs past their expiry date (one not dated yet and carrying no days of its
+   * own: ended before the cutoff) lose their texts and sources and are hidden, oldest first. The row and its charges STAY: the money record outlives the report. A job still owed a
+   * settlement is not touched. One transaction, so a crash leaves a job whole or emptied. Returns how many it emptied.
+   */
+  async emptyExpired(before: Date, now: Date, take: number): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      // A row another removal already marked keeps its mark: the account erasure's decides when the row is deleted.
+      const expired: Prisma.ResearchJobWhereInput = {
+        settledAt: { not: null },
+        deletedAt: null,
+        removal: null,
+        OR: [
+          { reportExpiresAt: { lte: now } },
+          { reportExpiresAt: null, reportRetentionDays: null, finishedAt: { lt: before } },
+        ],
+      };
+      const rows = await tx.researchJob.findMany({
+        where: expired,
+        select: { id: true },
+        orderBy: { finishedAt: 'asc' },
+        take,
+      });
+      const ids = rows.map((row) => row.id);
+      return ids.length === 0
+        ? 0
+        : this.hide(
+            tx,
+            { id: { in: ids }, ...expired },
+            { deletedAt: now, removal: ResearchJobRemoval.RETENTION },
+            ids,
+          );
+    }, TX_OPTIONS);
+  }
+
+  /**
+   * One bounded step: jobs of a deleted account that were kept only until they were settled. They name a person who
+   * is gone, so once settled the row goes too, with its charges; the platform's own cost row stays without a name.
+   */
+  async deleteSettledOfGoneAccounts(take: number): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.researchJob.findMany({
+        where: { removal: ResearchJobRemoval.ACCOUNT, settledAt: { not: null } },
+        select: { id: true },
+        take,
+      });
+      const ids = rows.map((row) => row.id);
+      if (ids.length === 0) {
+        return 0;
+      }
+      await tx.researchJobCharge.deleteMany({ where: { jobId: { in: ids } } });
+      return (await tx.researchJob.deleteMany({ where: { id: { in: ids } } })).count;
+    }, TX_OPTIONS);
   }
 
   /** How many `research_sources` rows this run already has in this chat. */
@@ -469,7 +580,10 @@ export class ResearchJobRepository {
   }
 
   async setThread(id: string, userId: string, threadId: string): Promise<void> {
-    await this.prisma.researchJob.updateMany({ where: { id, userId }, data: { threadId } });
+    await this.prisma.researchJob.updateMany({
+      where: { id, userId, deletedAt: null },
+      data: { threadId },
+    });
   }
 
   async adminUsage(dayStart: Date, monthStart: Date): Promise<DeepJobAdminUsage> {
@@ -492,8 +606,38 @@ export class ResearchJobRepository {
     };
   }
 
-  private async lock(tx: Prisma.TransactionClient): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${DEEP_JOB_LOCK_KEY}, 0))`;
+  /**
+   * Empties and hides the jobs `where` still matches, keeps the fact of a report, drops the sources of `ids` and
+   * wipes the texts of their research runs.
+   */
+  private async hide(
+    tx: Prisma.TransactionClient,
+    where: Prisma.ResearchJobWhereInput,
+    stamp: { deletedAt: Date; removal: ResearchJobRemoval },
+    ids: string[],
+  ): Promise<number> {
+    const hidden = await tx.researchJob.updateMany({
+      where,
+      data: { ...REMOVED_JOB_TEXTS, ...stamp },
+    });
+    if (hidden.count > 0) {
+      // Only rows hidden here or earlier: a job another request just changed keeps its report and sources.
+      const gone = { id: { in: ids }, deletedAt: { not: null } };
+      await tx.researchJob.updateMany({
+        where: { ...gone, ...writtenReport() },
+        data: REMOVED_REPORT,
+      });
+      await stripPlanStates(tx, gone);
+      await tx.researchJobSource.deleteMany({ where: { job: gone } });
+      await tx.researchReportRevision.deleteMany({ where: { job: gone } });
+      await tx.researchReportTranslation.deleteMany({ where: { job: gone } });
+      const runs = await tx.researchJob.findMany({ where: gone, select: { runId: true } });
+      await tx.researchRun.updateMany({
+        where: { id: { in: runs.map((run) => run.runId) } },
+        data: { intent: '', bundle: {}, errorMessage: null },
+      });
+    }
+    return hidden.count;
   }
 
   private async usageOf(
@@ -503,6 +647,16 @@ export class ResearchJobRepository {
     const { userId, dayStart, monthStart } = window;
     const userActive = await tx.researchJob.count({ where: { userId, status: { in: ACTIVE } } });
     const queued = await tx.researchJob.count({ where: { status: ResearchJobStatus.QUEUED } });
+    const queuedFree = await tx.researchJob.count({
+      where: {
+        status: ResearchJobStatus.QUEUED,
+        OR: [
+          { openTier: true },
+          { planSlug: PLAN_SLUG_FREE },
+          { planSlug: null, startedByAdmin: false },
+        ],
+      },
+    });
     const jobsToday = await tx.researchJob.count({
       where: { createdAt: { gte: dayStart }, NOT: NEVER_RAN },
     });
@@ -512,29 +666,12 @@ export class ResearchJobRepository {
     return {
       userActive,
       queued,
+      queuedFree,
       jobsToday,
       userStartsToday,
-      platformCommittedMicroUsd: await this.committedOf(tx, monthStart),
+      platformCommittedMicroUsd: await platformCommittedOf(tx, monthStart),
       userMonthSpentMicroUsd: await this.userSpentOf(tx, userId, monthStart),
     };
-  }
-
-  /** Finished jobs of the month at what they cost, active ones at what they may still cost. */
-  private async committedOf(tx: Prisma.TransactionClient, monthStart: Date): Promise<number> {
-    const finished = await tx.researchJob.aggregate({
-      where: { createdAt: { gte: monthStart }, status: { notIn: ACTIVE } },
-      _sum: { costMicroUsd: true },
-    });
-    const active = await tx.researchJob.findMany({
-      where: { status: { in: ACTIVE } },
-      select: { costMicroUsd: true, reservedMicroUsd: true },
-    });
-    return active.reduce(
-      (total, job) =>
-        total +
-        Number(job.costMicroUsd > job.reservedMicroUsd ? job.costMicroUsd : job.reservedMicroUsd),
-      Number(finished._sum.costMicroUsd ?? 0),
-    );
   }
 
   private async userSpentOf(
@@ -598,6 +735,7 @@ export class ResearchJobRepository {
       chatUserMessageId: input.chatUserMessageId,
       chatAssistantMessageId: input.chatAssistantMessageId,
       planSlug: input.planSlug,
+      openTier: input.openTier,
       startedByAdmin: input.startedByAdmin,
       maxQueries: caps.maxQueries,
       maxPages: caps.maxPages,
@@ -630,22 +768,44 @@ export class ResearchJobRepository {
     };
   }
 
+  /** Writes the round's sources and page results; returns how many pages the provider's text newly read. */
   private async writeSources(
     tx: Prisma.TransactionClient,
     input: DeepJobCheckpoint,
-  ): Promise<void> {
+  ): Promise<number> {
     const { jobId } = input;
+    let providerRead = 0;
     for (const hit of input.hits ?? []) {
       await tx.researchJobSource.upsert({
         where: { jobId_canonicalKey: { jobId, canonicalKey: hit.canonicalKey } },
-        create: withoutNulDeep({ ...hit, jobId }),
+        create: withoutNulDeep({ ...sourceColumnsOf(hit), jobId }),
         update: { score: { increment: hit.score } },
       });
+      if (hit.providerRead === true && hit.providerText !== undefined) {
+        // Only a page nobody tried yet, so a later query finding it again never counts it twice.
+        const read = await tx.researchJobSource.updateMany({
+          where: { jobId, canonicalKey: hit.canonicalKey, fetched: false, fetchTried: false },
+          data: withoutNulDeep({
+            fetched: true,
+            fetchTried: true,
+            readRoute: ResearchReadRoute.VENDOR,
+            contentHash: contentHashOf(hit.providerText),
+            snippet: hit.providerText,
+          }),
+        });
+        providerRead += read.count;
+      }
     }
     if ((input.triedSourceIds?.length ?? 0) > 0) {
       await tx.researchJobSource.updateMany({
         where: { jobId, id: { in: [...(input.triedSourceIds ?? [])] } },
         data: { fetchTried: true },
+      });
+    }
+    if ((input.untriedSourceIds?.length ?? 0) > 0) {
+      await tx.researchJobSource.updateMany({
+        where: { jobId, id: { in: [...(input.untriedSourceIds ?? [])] } },
+        data: { fetchTried: false },
       });
     }
     for (const { id, failureCode } of input.failedPages ?? []) {
@@ -658,6 +818,7 @@ export class ResearchJobRepository {
         data: withoutNulDeep({ ...page, ...(title === null ? {} : { title }), fetched: true }),
       });
     }
+    return providerRead;
   }
 
   /** The cost row follows the job, so the admin report and money budgets see it while it runs. */
@@ -677,6 +838,11 @@ export class ResearchJobRepository {
 
   private async closeRun(tx: Prisma.TransactionClient, final: DeepJobFinal): Promise<void> {
     const completed = final.bundle !== null;
+    // Read under the job's row lock: a call booked since the worker read its copy is in here, later ones add to it.
+    const { costMicroUsd } = await tx.researchJob.findUniqueOrThrow({
+      where: { id: final.job.id },
+      select: { costMicroUsd: true },
+    });
     await tx.researchRun.updateMany({
       where: { id: final.job.runId },
       data: {
@@ -693,7 +859,7 @@ export class ResearchJobRepository {
         searchCalls: final.job.searchCalls,
         platformCalls: final.job.platformCalls,
         pageFetches: final.job.pageFetches,
-        costMicroUsd: final.job.costMicroUsd,
+        costMicroUsd,
         heldMicroUsd: 0n,
         completedAt: final.now,
       },

@@ -1,5 +1,7 @@
 # Claw Security Watchdog — Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service overview
 
 Watches the production host (server logs, network, nginx, containers, MCP, Postgres/Redis/Mongo,
@@ -45,6 +47,14 @@ is that wrapper for `pino`; add one the same way for any new library).
   3-a-minute / 30-an-hour throttle configurable; never send the key to anything but `https`. A guard test checks the
   callers.
 
+- Own-work passes ([ADR-332](../../docs/13-adr/adr-332-our-own-work-is-named-by-a-signed-short-lived-pass.md),
+  [ADR-336](../../docs/13-adr/adr-336-unattended-work-signs-on-the-server-and-admins-can-block-by-hand.md)): a pass
+  labels, it never hides. Never add an evidence kind that means harm or access to the allow-list, never give the
+  host-submit door another actor or an address scope, never trust a key without an end date.
+- Whatever a block does elsewhere, Unblock must undo: `BlockService.unblock` frees accounts and devices first and fails
+  loudly. A new side effect of a block ships with its undo.
+- No script of ours may start an unknown container on the server; it raises a high alert here.
+- A hand-made block goes through `BlockService.blockByAdmin`, never around it. No override for the never-block rules.
 - `WATCHDOG_AUTO_ACTION_ENABLED` (`src/shared/feature-flags.ts`) is hard-defaulted to `false`.
   Every watcher that can take a remediation action (stop a container, ban an IP, rotate a
   credential, …) MUST check this flag immediately before acting and treat anything other than the

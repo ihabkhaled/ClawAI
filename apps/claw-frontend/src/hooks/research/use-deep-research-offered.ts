@@ -34,7 +34,8 @@ export function useDeepResearchEntry(): DeepResearchEntry {
   const availability = !isAdmin
     ? null
     : (eligibility?.availability ?? (adminSeesItOff ? DeepResearchAvailability.OFF : null));
-  return { offered, availability, eligibility };
+  const hasHistory = allowed && eligibility?.hasHistory === true;
+  return { offered, hasHistory, availability, eligibility };
 }
 
 /** True when Deep research is shown to this person (see {@link useDeepResearchEntry}). */

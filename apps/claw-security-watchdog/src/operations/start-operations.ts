@@ -17,6 +17,11 @@ import { mongoExposureStore, runExposureJob } from './exposure/exposure-job';
 import { loadExposureTarget } from './exposure/exposure-target';
 import { networkProbes } from './exposure/network-probes';
 import { OPERATION_JOB_INTERVAL_MS, reportJobActive, reportJobIdle } from './job-status';
+import {
+  mongoMetricAlertsStore,
+  readPrometheusAlerts,
+  runMetricAlertsJob,
+} from './metric-alerts/metric-alerts-job';
 import { defaultOperationsDeps, postureDeps } from './operations-deps';
 import { recordCurrentMonth } from './posture/posture-month';
 
@@ -67,6 +72,25 @@ async function exposurePass(): Promise<void> {
   reportJobActive('exposure-check', `Checking ${hostname} from outside every 6 hours.`);
 }
 
+async function metricAlertsPass(): Promise<void> {
+  const url = process.env['WATCHDOG_PROMETHEUS_URL'];
+  if (!url) {
+    reportJobIdle(
+      'metric-alerts',
+      'source-not-configured',
+      'No Prometheus address is configured, so no metric alert can reach anyone.',
+    );
+    return;
+  }
+  await runMetricAlertsJob({
+    read: () => readPrometheusAlerts(url),
+    store: mongoMetricAlertsStore,
+    emit: emitWatchdogEvent,
+    now: () => new Date(),
+  });
+  reportJobActive('metric-alerts', 'Passing firing metric alerts on to the operator.');
+}
+
 /** Starts every job; returns the function that stops them all. */
 export function startOperations(): () => void {
   const deps = postureDeps(defaultOperationsDeps());
@@ -96,6 +120,12 @@ export function startOperations(): () => void {
         emit: emitWatchdogEvent,
         now: () => new Date(),
       }),
+    ),
+    schedule(
+      'metric alerts',
+      FIRST_PASS_DELAY_MS,
+      OPERATION_JOB_INTERVAL_MS['metric-alerts'],
+      metricAlertsPass,
     ),
     // After the first exposure check, so the month is not first recorded as "never checked".
     schedule('posture record', EXPOSURE_FIRST_CHECK_DELAY_MS * 3, POSTURE_INTERVAL_MS, () =>

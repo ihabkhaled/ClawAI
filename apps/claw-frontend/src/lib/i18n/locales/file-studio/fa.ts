@@ -127,7 +127,7 @@ export const fileStudioFa: FileStudioLocaleTranslation = {
     watermark_unusable: 'این متن را نمی‌توان به‌عنوان واترمارک به کار برد. یک خط کوتاه وارد کنید.',
     barcodeInvalid:
       'بارکد نمی‌تواند این متن را در خود جای دهد، یا یک رقم شمارهٔ محصول اشتباه است. آن را بررسی کنید یا کد QR بخواهید.',
-    password_unusable: 'این گذرواژه قابل استفاده نیست. یک خط با حداکثر ۱۲۷ بایت وارد کنید.',
+    password_unusable: 'این گذرواژه قابل استفاده نیست. یک خط با حداکثر 127 بایت وارد کنید.',
     one_file_only: 'این کار هر بار روی یک PDF انجام می‌شود. ابتدا بخواهید آن‌ها ادغام شوند.',
     two_files: 'برای مقایسه دقیقاً دو پرونده لازم است.',
     BAD_LANGUAGE: 'به کدام زبان ترجمه کنم؟',
@@ -195,7 +195,7 @@ export const fileStudioFa: FileStudioLocaleTranslation = {
     notebookNotRun: 'کد اجرا نشده است.',
     texNotCompiled: 'این منبع LaTeX است و کامپایل نشده.',
     stlUnitsMm: 'اندازه‌ها بر حسب میلی‌متر است.',
-    subtitleStartClamped: 'نخستین زیرنویس اکنون از ۰ شروع می‌شود.',
+    subtitleStartClamped: 'نخستین زیرنویس اکنون از 0 شروع می‌شود.',
     verified: 'فایل‌ها تجزیه و پیوندها بررسی شدند؛ نصب یا اجرا نشده است.',
     notChecked: 'نحو بررسی نشد: {files}',
     scripts: 'دارای اسکریپت: {files}',

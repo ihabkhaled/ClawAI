@@ -1,11 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import {
+  describeFetchFailure,
+  describeSecretBearingFailureForLog,
+} from '../../../common/utilities/describe-fetch-failure.utility';
 import {
   HEALTH_CHECK_TIMEOUT_MS,
   OLLAMA_WEB_SEARCH_DEFAULT_BASE,
   OLLAMA_WEB_SEARCH_PATH,
+  PROVIDER_PAGE_TEXT_MAX_CHARS,
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
@@ -119,7 +123,9 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Ollama web health check failed: ${message}`);
+      this.logger.warn(
+        `Ollama web health check failed: ${describeSecretBearingFailureForLog(error)}`,
+      );
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }
@@ -148,6 +154,10 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
             title: item.title ?? item.url,
             url: item.url,
             snippet: item.content ?? null,
+            // Ollama's `content` is the page's own text, so it can stand in for opening the page.
+            ...(item.content === undefined || item.content === ''
+              ? {}
+              : { pageText: item.content.slice(0, PROVIDER_PAGE_TEXT_MAX_CHARS) }),
             raw: { ...item },
           })),
           request.maxResults,
@@ -165,6 +175,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     }
 
     if (response.status === 401 || response.status === 403 || response.status === 429) {
+      context.onNetworkCallUnpaid?.();
       return this.resolveLowRelevanceFallback(request, context, start, []);
     }
 
@@ -236,6 +247,12 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     }
   }
 
+  /** A keyless engine costs nothing: the request is counted like any other, and never paid. */
+  private async announceFree(context: SearchAdapterContext): Promise<void> {
+    await context.onNetworkCall?.();
+    context.onNetworkCallUnpaid?.();
+  }
+
   private async searchBingRss(
     request: SearchRequest,
     context: SearchAdapterContext,
@@ -244,7 +261,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       q: request.query,
       format: 'rss',
     });
-    await context.onNetworkCall?.();
+    await this.announceFree(context);
     const response = await fetch(this.bingUrl(params), {
       method: 'GET',
       headers: {
@@ -310,6 +327,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       title: string;
       url: string;
       snippet: string | null;
+      pageText?: string;
       raw: Record<string, unknown>;
     }>,
     maxResults: number,
@@ -320,6 +338,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       title: item.title,
       url: item.url,
       snippet: item.snippet,
+      ...(item.pageText === undefined ? {} : { pageText: item.pageText }),
       publishedAt: null,
       freshness: null,
       score: rank(index),
@@ -499,7 +518,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
     context: SearchAdapterContext,
   ): Promise<SearchResponse> {
     const params = new URLSearchParams({ q: request.query });
-    await context.onNetworkCall?.();
+    await this.announceFree(context);
     const response = await fetch(this.duckDuckGoUrl(params), {
       method: 'GET',
       headers: {

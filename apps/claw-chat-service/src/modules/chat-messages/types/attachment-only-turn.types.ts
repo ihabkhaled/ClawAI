@@ -39,10 +39,12 @@ export type AttachmentUserTurnContext = AttachmentPointerContext & {
   saveTurnNote?: string;
 };
 
-/** The two fields every send schema's content-or-attachments rule reads. */
+/** The fields every send schema's content-or-attachments rule reads. */
 export type ContentOrAttachmentsInput = {
   content?: string;
   fileIds?: string[];
   /** A quoted selection is something to talk about, like a file. */
   quotes?: readonly unknown[];
+  /** Picked answers to a question set: the server writes the content from them. */
+  questionAnswers?: unknown;
 };

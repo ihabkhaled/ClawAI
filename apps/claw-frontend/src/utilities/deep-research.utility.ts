@@ -1,3 +1,5 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
+
 import { DEEP_RESEARCH_ERROR_KEYS } from '@/constants/deep-research-chat.constants';
 import {
   DEEP_RESEARCH_ACTIVE_STATUSES,
@@ -25,6 +27,8 @@ import type {
   DeepResearchJobDetail,
   DeepResearchPlanDraft,
   DeepResearchPlanLimit,
+  DeepResearchScopeDraft,
+  DeepResearchScopeWire,
   DeepResearchSettings,
   DeepResearchSettingsDraft,
   StartDeepResearchRequest,
@@ -57,6 +61,46 @@ export function questionsOf(text: string): string[] {
     .slice(0, DEEP_RESEARCH_MAX_QUESTIONS);
 }
 
+/** The searches the job about to start may run: the typed number when it is one the server takes, else the default. */
+export function plannedQueriesOf(
+  typed: string,
+  startMaxQueries: number,
+  maxQueriesAllowed: number,
+): number {
+  const asked = Number(typed.trim());
+  return Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed
+    ? asked
+    : startMaxQueries;
+}
+
+/** The language and date part of a start; automatic sends nothing. Null while a choice is incomplete. */
+export function scopeFieldsOf(draft: DeepResearchScopeDraft): DeepResearchScopeWire | null {
+  const chosen = draft.languageScope === DeepResearchLanguageScope.CHOSEN;
+  const custom = draft.dateScope === DeepResearchDateScope.CUSTOM;
+  const { dateFrom, dateTo } = draft;
+  const noDate = dateFrom === '' && dateTo === '';
+  const backwards = dateFrom !== '' && dateTo !== '' && dateFrom > dateTo;
+  if ((chosen && draft.researchLanguages.length === 0) || (custom && (noDate || backwards))) {
+    return null;
+  }
+  return {
+    ...(draft.languageScope === DeepResearchLanguageScope.AUTOMATIC
+      ? {}
+      : { languageScope: draft.languageScope }),
+    ...(chosen ? { researchLanguages: draft.researchLanguages } : {}),
+    ...(draft.dateScope === DeepResearchDateScope.AUTO ? {} : { dateScope: draft.dateScope }),
+    ...(custom && dateFrom !== '' ? { dateFrom } : {}),
+    ...(custom && dateTo !== '' ? { dateTo } : {}),
+  };
+}
+
+/** The language and date part of a chat or surface send; nothing when unpicked or incomplete. */
+export function researchScopeOf(research: {
+  scope?: DeepResearchScopeDraft;
+}): DeepResearchScopeWire {
+  return research.scope === undefined ? {} : (scopeFieldsOf(research.scope) ?? {});
+}
+
 /** The request the form stands for; null while it is not complete. */
 export function startRequestOf(
   draft: DeepResearchFormDraft,
@@ -67,7 +111,8 @@ export function startRequestOf(
   const askedValid =
     asked === null ||
     (Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed);
-  if (topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid) {
+  const scope = scopeFieldsOf(draft);
+  if (topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid || scope === null) {
     return null;
   }
   const questions = questionsOf(draft.questions);
@@ -78,6 +123,7 @@ export function startRequestOf(
     ...(focus === '' ? {} : { focus }),
     ...(questions.length > 0 ? { questions } : {}),
     ...(asked === null ? {} : { maxQueries: asked }),
+    ...scope,
   };
 }
 

@@ -2,8 +2,8 @@
 
 CI/CD, release, observability, operational readiness.
 
-- [pipeline-quality-review](pipeline-quality-review.md)
+- pipeline-quality-review (not written yet)
 - [release-checklist](release-checklist.md)
 - [rollback-planning](rollback-planning.md)
-- [observability-planning](observability-planning.md)
-- [health-endpoint-quality](health-endpoint-quality.md)
+- observability-planning (not written yet)
+- health-endpoint-quality (not written yet)

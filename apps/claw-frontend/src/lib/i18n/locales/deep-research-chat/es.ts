@@ -73,7 +73,7 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'Cancelar',
     title: '¿Cancelar este trabajo?',
-    body: 'El trabajo se detiene ahora. Si aún no ha buscado, no se usa nada.',
+    body: 'El trabajo se detiene ahora. Si ya ha hecho búsquedas, cancelar no anula el cobro: un trabajo de pago se cobra y uno incluido se descuenta de tu cupo. No compensamos un trabajo que decidas detener. Si aún no ha buscado, no se consume nada.',
     confirm: 'Cancelar trabajo',
     keep: 'Seguir ejecutando',
     failed: 'No se pudo cancelar el trabajo.',
@@ -109,6 +109,10 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
     snippet: 'Solo un fragmento',
   },
   errors: {
+    disclosureConsent:
+      'Esta pregunta contiene datos sensibles. Envíala de nuevo y confirma que se pueden enviar.',
+    disclosureCredential:
+      'Esta pregunta contiene una contraseña o una clave. Quítala y vuelve a enviar.',
     consentRequired:
       'Cambió el precio o tu contador mensual. Elige investigación profunda y envía de nuevo.',
     refused: 'La investigación profunda no pudo iniciar este trabajo.',

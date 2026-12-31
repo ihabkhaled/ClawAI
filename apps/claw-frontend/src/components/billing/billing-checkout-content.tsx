@@ -3,6 +3,7 @@
 import { BillingErrorBanner } from '@/components/billing/billing-error-banner';
 import { GatewayCheckoutDialog } from '@/components/billing/gateway-checkout-dialog';
 import { GatewaySelect } from '@/components/billing/gateway-select';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +20,7 @@ export function BillingCheckoutContent(): React.ReactElement {
         title={t('billing.gatewayDialog.title')}
         description={t('billing.planChange.description')}
       />
+      <PortalPricingStageNotice />
       {controller.isLoading ? <Skeleton className="h-64 w-full" /> : null}
       {checkout.error !== null ? (
         <BillingErrorBanner message={checkout.error} onDismiss={checkout.clearError} t={t} />

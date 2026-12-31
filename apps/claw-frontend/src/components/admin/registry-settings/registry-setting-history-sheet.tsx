@@ -46,10 +46,12 @@ export function RegistrySettingHistorySheet({
               </span>
             </div>
             <p className="mt-2 break-all">
-              {t('registrySettings.history.change', {
-                from: entry.oldValue ?? t('registrySettings.history.none'),
-                to: entry.newValue ?? t('registrySettings.history.none'),
-              })}
+              {entry.redacted === true
+                ? t('registrySettings.fact.hidden')
+                : t('registrySettings.history.change', {
+                    from: entry.oldValue ?? t('registrySettings.history.none'),
+                    to: entry.newValue ?? t('registrySettings.history.none'),
+                  })}
             </p>
             <p className="text-muted-foreground mt-1 text-xs">
               {t('registrySettings.history.by', { actor: entry.actor, version: entry.version })}

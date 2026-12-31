@@ -6,6 +6,7 @@ import {
   PLAN_SHARE_SUM_INVALID_KEY,
 } from '@/constants/plan-share.constants';
 import {
+  PLAN_DEEP_RESEARCH_RETENTION_LIMIT,
   PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CALL_TOKEN_LIMIT,
   PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD,
@@ -193,6 +194,19 @@ const deepResearchCostField = z
   })
   .transform((value): number | null => parseDeepResearchCost(value) ?? null);
 
+const DEEP_RESEARCH_RETENTION_INVALID_KEY = 'deepResearchPlan.admin.retentionInvalid';
+
+/** Blank = null (the plan's default); else whole days from 0 (never deleted) to the server's bound. */
+const deepResearchRetentionField = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      value === '' || (/^\d+$/u.test(value) && Number(value) <= PLAN_DEEP_RESEARCH_RETENTION_LIMIT),
+    { message: DEEP_RESEARCH_RETENTION_INVALID_KEY },
+  )
+  .transform((value): number | null => (value === '' ? null : Number(value)));
+
 const filesPerDayError = { error: 'adminPlans.form.filesPerDayInvalid' };
 /** Blank = left out, so the platform default stays; `unlimited` = null; else a whole number up to the bound. */
 const filesPerDayField = z.preprocess(
@@ -228,6 +242,12 @@ const planObjectSchema = z.object({
   maxThreadGenerationsLifetime: threadAllowanceField,
   deepResearchJobsPerMonth: deepResearchJobsField,
   deepResearchMaxCostMicroUsdPerJob: deepResearchCostField,
+  // Never set stays unsent, so saving a plan cannot invent an answer.
+  deepResearchStartAllowed: z
+    .boolean()
+    .nullable()
+    .transform((value) => value ?? undefined),
+  deepResearchRetentionDays: deepResearchRetentionField,
   deepResearchJobSize: z.nativeEnum(DeepResearchJobSize),
   deepResearchOveragePriceMicroUsd: deepResearchPriceField,
   name: z

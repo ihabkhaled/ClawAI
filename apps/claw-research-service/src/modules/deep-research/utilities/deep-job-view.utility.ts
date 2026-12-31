@@ -1,4 +1,5 @@
 import type {
+  DeepResearchAllowanceSnapshot,
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
@@ -13,8 +14,18 @@ import {
 import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import { deepJobBoundsOf } from './deep-job-bounds.utility';
+import { pauseOf } from './deep-job-money.utility';
+import { ACTIVE_JOB_STATUSES } from './deep-job-queries.utility';
+import { implementsPricePolicy } from './deep-price-policy.utility';
 import type { DeepDiscoveryTunables } from '../types/deep-discovery.types';
-import type { DeepJobPlan, DeepJobSettings, DeepJobView } from '../types/deep-research.types';
+import type {
+  DeepJobCaps,
+  DeepJobPlan,
+  DeepJobSettings,
+  DeepJobShownAllowance,
+  DeepJobShownCaps,
+  DeepJobView,
+} from '../types/deep-research.types';
 
 const MS_PER_SECOND = 1000;
 
@@ -23,11 +34,9 @@ const numberOrNull = (value: bigint | null): number | null =>
 
 const isoOrNull = (value: Date | null): string | null => value?.toISOString() ?? null;
 
-/** A job that is not over: waiting, running or having its report written (WRITING counts, ADR-307). */
+/** A job that is not over: waiting, running, paused or having its report written (WRITING counts, ADR-307). */
 export const isActiveStatus = (status: ResearchJobStatus): boolean =>
-  status === ResearchJobStatus.QUEUED ||
-  status === ResearchJobStatus.RUNNING ||
-  status === ResearchJobStatus.WRITING;
+  ACTIVE_JOB_STATUSES.includes(status);
 
 /** A written report exists: the Markdown from the owner's chat model, or the older stored summary. */
 export const hasWrittenReport = (job: ResearchJob): boolean =>
@@ -43,20 +52,31 @@ export function queuePositionOf(queuedInOrder: readonly string[], jobId: string)
   return index < 0 ? null : index + 1;
 }
 
+/** The limits as a customer is shown them: what the job may spend stays inside the services. */
+export function shownCapsOf(caps: DeepJobCaps): DeepJobShownCaps {
+  return { maxQueries: caps.maxQueries, maxPages: caps.maxPages, maxMinutes: caps.maxMinutes };
+}
+
+/** auth-service's snapshot as a customer is shown it: without the per-job spending cap, which stays internal. */
+export function shownAllowanceOf(snapshot: DeepResearchAllowanceSnapshot): DeepJobShownAllowance {
+  const { maxCostMicroUsdPerJob: _internalCap, ...shown } = snapshot;
+  return shown;
+}
+
 /**
  * The caps the job REALLY runs under: with the registry numbers at hand, the lower of what was saved on the job and
  * what its size allows now (the very bound the worker enforces); without them, what was saved on the job.
  */
+/** A job of a price rule this image does not run shows the limits it was started with, never recomputed ones. */
 function capsOf(
   job: ResearchJob,
   tunables: DeepDiscoveryTunables | undefined,
 ): DeepJobView['caps'] {
-  if (tunables === undefined) {
+  if (tunables === undefined || !implementsPricePolicy(job.pricePolicyVersion)) {
     return {
       maxQueries: job.maxQueries,
       maxPages: job.maxPages,
       maxMinutes: job.maxMinutes,
-      maxCostMicroUsd: numberOrNull(job.maxCostMicroUsd),
     };
   }
   const bounds = deepJobBoundsOf(job, tunables);
@@ -64,11 +84,23 @@ function capsOf(
     maxQueries: bounds.maxQueries,
     maxPages: bounds.maxPages,
     maxMinutes: bounds.maxMinutes,
-    maxCostMicroUsd: bounds.maxCostMicroUsd,
   };
 }
 
-/** What the owner sees: no lease and no query queue. `queuePosition` is 1 for the next job to run. */
+/** How long a finished job's report stays; nothing while it runs, or before the date is given. */
+function expiryOf(job: ResearchJob): Pick<DeepJobView, 'reportExpiresAt' | 'reportNeverExpires'> {
+  if (job.finishedAt === null) {
+    return {};
+  }
+  if (job.reportRetentionDays === 0) {
+    return { reportNeverExpires: true };
+  }
+  return job.reportExpiresAt instanceof Date
+    ? { reportExpiresAt: job.reportExpiresAt.toISOString() }
+    : {};
+}
+
+/** What the owner sees: no lease, no query queue and no spending cap. `queuePosition` is 1 for the next job to run. */
 export function toJobView(
   job: ResearchJob,
   now: Date,
@@ -76,6 +108,7 @@ export function toJobView(
   tunables?: DeepDiscoveryTunables,
 ): DeepJobView {
   const waiting = isActiveStatus(job.status) && job.leaseToken === null && job.nextRunAt > now;
+  const pause = pauseOf(job);
   return {
     id: job.id,
     status: job.status,
@@ -115,6 +148,8 @@ export function toJobView(
     createdAt: job.createdAt.toISOString(),
     startedAt: isoOrNull(job.startedAt),
     finishedAt: isoOrNull(job.finishedAt),
+    ...(pause === null ? {} : { pause }),
+    ...expiryOf(job),
   };
 }
 

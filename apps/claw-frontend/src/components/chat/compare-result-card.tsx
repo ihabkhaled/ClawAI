@@ -2,38 +2,41 @@
 
 import { CheckCircle, Clock, Trophy, XCircle, Zap } from 'lucide-react';
 
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AnswerSegments } from '@/components/chat/answer-segments';
+import { AnswerStoppedLine } from '@/components/chat/answer-stopped-line';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
-import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
-import { ResearchTranscriptPanel } from '@/components/chat/research-transcript-panel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CompareJudgeState, CompareResultViewMode, ParallelModelStatus } from '@/enums';
 import { useCompareResultCard } from '@/hooks/chat/use-compare-result-card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
-import { MarkdownRenderer } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
 import type { CompareResultCardProps } from '@/types';
-import { formatLatency, getLaneRanking } from '@/utilities';
+import { formatCount, formatLatency, getLaneRanking } from '@/utilities';
+import { laneAnswerMetadata } from '@/utilities/answer-body.utility';
 import { readLaneAnswerSegments } from '@/utilities/answer-segments.utility';
 import {
   readImageMaskRefusal,
   readImageRefusalMax,
   readRefusalAfterResult,
 } from '@/utilities/image-mask-refusal.utility';
+import { displayModelName } from '@/utilities/lane-live-text.utility';
 import { readLaneMediaGenerations } from '@/utilities/media-generation.utility';
-import { readLaneVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
+import { citationsOfMessage } from '@/utilities/message-citation.utility';
 
 export function CompareResultCard({
   response,
   isFastest,
   isBest,
+  replyChoice,
   t,
 }: CompareResultCardProps): React.ReactElement {
   const locale = useDisplayLocale();
@@ -58,7 +61,8 @@ export function CompareResultCard({
   const hasJudgeDetails =
     response.judgeReview?.judgeDialogAvailable === true && judgeMessage !== undefined;
   const isMarkdown = viewMode === CompareResultViewMode.MARKDOWN;
-  const vendorTranscript = readLaneVendorToolTranscript(response);
+  const answerMetadata = laneAnswerMetadata(response);
+  const citations = citationsOfMessage(answerMetadata);
 
   return (
     <Card
@@ -73,7 +77,7 @@ export function CompareResultCard({
       <CardHeader className="shrink-0 pb-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{response.model}</p>
+            <p className="text-sm font-medium break-all">{displayModelName(response.model)}</p>
             <Badge variant="outline" className="mt-1 text-xs">
               {response.provider}
             </Badge>
@@ -107,7 +111,7 @@ export function CompareResultCard({
           {isTimeout ? <span className="text-warning">{t('compare.timeout')}</span> : null}
           {totalTokens > 0 ? (
             <span>
-              {t('compare.tokens')}: {totalTokens.toLocaleString()}
+              {t('compare.tokens')}: {formatCount(totalTokens, locale)}
             </span>
           ) : null}
           <CompareJudgeBadges
@@ -160,23 +164,19 @@ export function CompareResultCard({
             afterResult={readRefusalAfterResult(laneMetadata)}
           />
         )}
-        {hasContent ? (
-          <div className="max-h-96 overflow-y-auto">
-            {isMarkdown ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                <MarkdownRenderer content={response.content} />
-              </div>
-            ) : (
-              <BidiPlainText content={response.content} className="font-mono text-sm" />
-            )}
-          </div>
-        ) : null}
-        {/* Media this lane's model made with a media tool: image, video cards under its text. */}
-        {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
-        {/* Pages this lane's provider cited with its own search or fetch tool: the same badge as normal chat. */}
-        {vendorTranscript === null ? null : (
-          <ResearchTranscriptPanel transcript={vendorTranscript} />
-        )}
+        {/* The lane's answer, the same body normal chat draws (rules/59): files, text with citation
+            links, media cards, then the sources it used. */}
+        <AnswerBody
+          content={hasContent ? response.content : ''}
+          metadata={answerMetadata}
+          message={response.message}
+          isRaw={!isMarkdown}
+          textClassName="max-h-96 overflow-y-auto"
+          markdownClassName="prose prose-sm dark:prose-invert max-w-none"
+          rawClassName="font-mono text-sm"
+        />
+        <EffortNoticeLine metadata={laneMetadata} />
+        <AnswerStoppedLine metadata={laneMetadata} />
         {hasJudgeDetails && judgeMessage ? (
           <div className="border-border/60 mt-4 border-t pt-3">
             <JudgeRefereeDetails message={judgeMessage} />
@@ -198,13 +198,15 @@ export function CompareResultCard({
         </CardFooter>
       ) : null}
 
+      {replyChoice}
+
       <Dialog open={expanded} onOpenChange={setExpanded}>
         {/* DialogContent ships with flex flex-col + max-h-[90vh] + overflow-hidden
             defaults; body needs min-h-0 + flex-1 + overflow-y-auto to scroll. */}
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
-              <span>{response.model}</span>
+              <span>{displayModelName(response.model)}</span>
               <Badge variant="outline" className="text-xs">
                 {response.provider}
               </Badge>
@@ -213,14 +215,14 @@ export function CompareResultCard({
               </span>
             </DialogTitle>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {isMarkdown ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                <MarkdownRenderer content={response.content} />
-              </div>
-            ) : (
-              <BidiPlainText content={response.content} className="font-mono text-sm" />
-            )}
+          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            <AnswerText
+              content={response.content}
+              citations={citations}
+              isRaw={!isMarkdown}
+              markdownClassName="prose prose-sm dark:prose-invert max-w-none"
+              rawClassName="font-mono text-sm"
+            />
           </div>
         </DialogContent>
       </Dialog>

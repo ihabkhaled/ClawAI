@@ -76,7 +76,11 @@ function review(
   routed: MessageRoutedData,
   settings: ThreadSettings,
 ): Promise<JudgeRefereeResult | null> {
-  const execution = { judgeRefereeManager: referee, logger: { log: vi.fn(), debug: vi.fn() } };
+  // On the real prototype, so the pipeline reaches its own helpers (the turn-wide Stop).
+  const execution = Object.assign(Object.create(ChatExecutionManager.prototype), {
+    judgeRefereeManager: referee,
+    logger: { log: vi.fn(), debug: vi.fn() },
+  }) as object;
   const pipeline = (
     ChatExecutionManager.prototype as unknown as Record<
       string,

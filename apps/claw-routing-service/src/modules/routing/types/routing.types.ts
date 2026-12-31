@@ -56,6 +56,10 @@ export interface RoutingContext {
   allowedModels?: string[];
   allowedCostClasses?: string[];
   modelAccessAllowAll?: boolean;
+  /** `PROVIDER/bare-model` keys the sender's plan cannot afford (ADR-350). Applies in every access mode. */
+  deniedModels?: string[];
+  /** Keys open only because of bought credit (ADR-350): AUTO never offers one. */
+  creditUnlockedModels?: string[];
   /**
    * The dearest model, as its OUTPUT price in micro-USD per million tokens, that the plan's free
    * credit requests cover (ADR-162). AUTO leaves out anything dearer. Absent or null = no limit.
@@ -325,6 +329,9 @@ export interface PlanGateFields {
   modelAccessMode: string | undefined;
   allowedCostClasses: string[] | undefined;
   allowedModels: string[];
+  deniedModels?: string[];
+  /** Models that are open only because of the sender's bought credit (ADR-350). */
+  creditUnlockedModels?: string[];
 }
 
 /** What a `message.created` says about a manual pick. */

@@ -228,6 +228,10 @@ export interface CreateSyncRunData {
 
 export interface ModelCapabilities {
   supportsStreaming: boolean;
+  /** Effort values the listing reported; absent keeps the stored (or documented) ones. */
+  effortValues?: string[];
+  /** The listing says the model thinks but not at which levels, so `/api/show` is asked. */
+  effortUnreported?: true;
   supportsTools: boolean;
   supportsVision: boolean;
   /**
@@ -331,6 +335,8 @@ export interface UpstreamModelSnapshotEntry {
    * `cache_control`). chat-service reads it from here; absent means off.
    */
   promptCaching?: boolean;
+  /** Reasoning-effort values the model accepts; absent or empty = none known. */
+  effortValues?: string[];
   /** The vendor reports that this model takes function tools. chat-service offers them natively on it. */
   supportsTools?: boolean;
   /** Provider-published prices, integer micro-USD per million tokens; absent = unpublished. */

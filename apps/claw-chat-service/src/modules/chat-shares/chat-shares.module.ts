@@ -6,6 +6,7 @@ import { ChatSharesController } from './controllers/chat-shares.controller';
 import { ChatSharesInternalController } from './controllers/chat-shares-internal.controller';
 import { PublicChatSharesController } from './controllers/public-chat-shares.controller';
 import { ShareAssetAdapter } from './adapters/share-asset.adapter';
+import { ShareOwnerClient } from './clients/share-owner.client';
 import { CloudVisionClient } from './clients/cloud-vision.client';
 import { ChatShareManager } from './managers/chat-share.manager';
 import { ChatSharesRepository } from './repositories/chat-shares.repository';
@@ -21,6 +22,7 @@ import { ShareAssetPublisherService } from './services/share-asset-publisher.ser
   providers: [
     ChatShareManager,
     PublicChatShareService,
+    ShareOwnerClient,
     ChatShareMapperService,
     ChatShareEventsService,
     ChatSharesRepository,

@@ -20,3 +20,5 @@ This is the owner's vocabulary; read it that way in every request.
 
 Incident that created this entry: 2026-10-03, a test of "ollama connector" models was run
 against the local group by mistake.
+
+Review when: the owner changes what "connector" means.

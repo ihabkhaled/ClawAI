@@ -2,9 +2,7 @@ import {
   DEEP_RESEARCH_CANCELLABLE_STATUSES,
   DEEP_RESEARCH_DEFAULT_PAGE_SIZE,
   DEEP_RESEARCH_EMPTY_FILTERS,
-  DEEP_RESEARCH_LIVE_STATUSES,
   DEEP_RESEARCH_PAGE_SIZES,
-  DEEP_RESEARCH_POLL_MAX_AGE_MS,
   DEEP_RESEARCH_SEARCH_MAX,
   DEEP_RESEARCH_SORTS,
   DEEP_RESEARCH_URL_FILTERS,
@@ -13,6 +11,7 @@ import type {
   DeepResearchJobSourceType,
   DeepResearchListSort,
 } from '@/enums/deep-research-jobs.enum';
+import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
 import type {
   DeepResearchJobSourceView,
   DeepResearchListFilters,
@@ -20,21 +19,39 @@ import type {
   DeepResearchSourceGroup,
 } from '@/types/deep-research-jobs.types';
 import type { DeepResearchJob } from '@/types/deep-research.types';
+import {
+  deepJobPollDelayMs,
+  deepStatusLabelKey,
+  isDeepJobOver,
+} from '@/utilities/deep-research-status.utility';
 import { readPage, readPositiveInt, readSortOrder } from '@/utilities/observability-url.utility';
 
-export const isLiveDeepJob = (job: Pick<DeepResearchJob, 'status'>): boolean =>
-  DEEP_RESEARCH_LIVE_STATUSES.has(job.status);
+/**
+ * What stands where the report will be. "No report was written" is true only of a finished job: a
+ * queued or running one showed it too (2026-12-30).
+ */
+export function deepJobEmptyReportKey(
+  status: DeepResearchJobStatus,
+  finishedAt: string | null = null,
+): string {
+  if (status === DeepResearchJobStatus.WRITING) {
+    return 'deepResearchJobs.detail.writing';
+  }
+  return isDeepJobOver({ status, finishedAt })
+    ? 'deepResearchJobs.detail.noReport'
+    : deepStatusLabelKey(status);
+}
 
 export const isCancellableDeepJob = (job: Pick<DeepResearchJob, 'status'>): boolean =>
   DEEP_RESEARCH_CANCELLABLE_STATUSES.has(job.status);
 
-/** Still worth asking about: live, and started within the day every job ends in. */
-export const isPollableDeepJob = (job: DeepResearchJob, now: number): boolean =>
-  isLiveDeepJob(job) && now - Date.parse(job.createdAt) < DEEP_RESEARCH_POLL_MAX_AGE_MS;
-
-/** The list is asked again only while a row on screen could still change. */
-export const shouldPollDeepJobs = (jobs: readonly DeepResearchJob[], now: number): boolean =>
-  jobs.some((job) => isPollableDeepJob(job, now));
+/** The list is asked again only while a row on screen could still change, as often as the busiest row needs. */
+export function deepJobsPollDelayMs(jobs: readonly DeepResearchJob[], now: number): number | false {
+  const delays = jobs
+    .map((job) => deepJobPollDelayMs(job, now))
+    .filter((delay): delay is number => delay !== false);
+  return delays.length === 0 ? false : Math.min(...delays);
+}
 
 /** The time a job worked, in milliseconds. */
 export const deepJobDurationMs = (job: Pick<DeepResearchJob, 'activeSeconds'>): number =>
@@ -116,6 +133,14 @@ export function groupDeepSources(
   return [...byType.values()];
 }
 
+/** Pages that were tried and gave no text. A link nobody tried was not refused to anyone. */
 export const deepSourcesNotOpened = (
   sources: readonly DeepResearchJobSourceView[],
-): DeepResearchJobSourceView[] => sources.filter((source) => !source.read);
+): DeepResearchJobSourceView[] =>
+  sources.filter((source) => !source.read && source.failureCode !== null);
+
+/** Every other source: read, or found and never tried (shown with how it is known, the search snippet). */
+export const deepSourcesListed = (
+  sources: readonly DeepResearchJobSourceView[],
+): DeepResearchJobSourceView[] =>
+  sources.filter((source) => source.read || source.failureCode === null);

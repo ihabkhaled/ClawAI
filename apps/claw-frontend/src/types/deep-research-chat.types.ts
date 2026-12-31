@@ -1,4 +1,11 @@
 import type {
+  DeepResearchMoneyView,
+  DeepResearchQuote,
+  DeepResearchQuoteAnswer,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
+
+import type {
   DeepResearchPreflightWarning,
   DeepResearchBlockReason,
   DeepResearchChatStatus,
@@ -8,7 +15,13 @@ import type {
   DeepResearchStage,
 } from '@/enums/deep-research-chat.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
-import type { ChatMessage, ModelSelection, ResearchOptions } from '@/types';
+import type { ChatLimitNotice, ChatMessage, ModelSelection, ResearchOptions } from '@/types';
+import type {
+  DeepResearchDisclosureDecision,
+  DeepResearchDisclosureText,
+  UseDeepResearchDisclosureReturn,
+} from '@/types/deep-research-disclosure.types';
+import type { DeepResearchPause, DeepResearchScopeDraft } from '@/types/deep-research.types';
 
 /** One model of a surface run (Compare, a chain, a pipeline, a lab) and what it needs. */
 export type DeepResearchSurfaceModelCheck = {
@@ -32,8 +45,6 @@ export type DeepResearchBudgetTerms = {
   minMicroUsd: number;
   maxMicroUsd: number;
   defaultMicroUsd: number;
-  /** The platform fee on what is spent, in basis points (1060 is 10.6%). */
-  marginBps: number;
 };
 
 /** The picker's range after the credit the person has is taken into account. */
@@ -41,7 +52,6 @@ export type DeepResearchBudgetChoice = {
   minMicroUsd: number;
   maxMicroUsd: number;
   initialMicroUsd: number;
-  marginBps: number;
 };
 
 /** What a user has left this month (auth-service `DeepResearchAllowanceSnapshot`). */
@@ -56,8 +66,6 @@ export type DeepResearchAllowance = {
   /** Administrators are never counted or charged. */
   exempt: boolean;
   blockedBy: DeepResearchBlockReason | null;
-  /** What one included job may spend (micro-USD), from the plan. */
-  maxCostMicroUsdPerJob?: number | null;
   /** The budget picker's terms; absent from an older server, which keeps the flat price. */
   budget?: DeepResearchBudgetTerms | null;
 };
@@ -102,6 +110,8 @@ export type DeepResearchChatSource = {
   readRoute: DeepResearchReadRoute;
   /** False: only a snippet or nothing of the page was read. Absent counts as read. */
   read?: boolean;
+  /** The page was tried and gave no text. Absent or false: read, or never tried. */
+  openFailed?: boolean;
 };
 
 export type DeepResearchChatCoverage = {
@@ -119,6 +129,8 @@ export interface DeepResearchJobProgress {
   status: DeepResearchChatStatus;
   createdAt: string;
   finishedAt: string | null;
+  pause?: DeepResearchPause | null;
+  expiresAt?: string;
 }
 
 /** One source as research-service `DeepJobSourceView` sends it. */
@@ -145,6 +157,7 @@ export type DeepResearchWireSource = {
  * from the jobs-page slice; there is no coverage object, the card builds it from the counters.
  */
 export type DeepResearchWireJob = {
+  consentActive?: boolean;
   id: string;
   status: DeepResearchChatStatus;
   /** A free-form stage name; unknown names show as the first stage. */
@@ -165,10 +178,19 @@ export type DeepResearchWireJob = {
   finishedAt: string | null;
   threadId: string | null;
   sources?: DeepResearchWireSource[];
+  pause?: DeepResearchPause | null;
+  money?: DeepResearchMoneyView | null;
+  /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  /** When the job ends at the latest; sent only after a pause moved it. */
+  expiresAt?: string;
 };
 
 /** `GET /research/deep/jobs/:id`, the fields the chat card reads. */
 export type DeepResearchChatJob = {
+  /** True while the privacy consent can still be withdrawn. */
+  consentActive?: boolean;
   id: string;
   status: DeepResearchChatStatus;
   stage: DeepResearchStage | null;
@@ -181,6 +203,13 @@ export type DeepResearchChatJob = {
   threadId: string | null;
   sources?: DeepResearchChatSource[];
   coverage?: DeepResearchChatCoverage;
+  pause?: DeepResearchPause | null;
+  money?: DeepResearchMoneyView | null;
+  /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  /** When the job ends at the latest; sent only after a pause moved it. */
+  expiresAt?: string;
 };
 
 /** How the "Deep research" entry reads in the dropdown. */
@@ -216,6 +245,8 @@ export type DeepResearchGateView = {
   smallerReportWords?: number;
   /** One-click other writers whose full report fits; empty or absent: none to offer. */
   otherModels?: DeepResearchOtherModel[];
+  /** The server's quote, when this person pays under it: the range, the options and the retention. */
+  quote?: DeepResearchQuote;
 };
 
 export type DeepResearchGateInput = {
@@ -224,6 +255,8 @@ export type DeepResearchGateInput = {
   preflight: DeepResearchPreflight | null;
   /** Set on a surface with several models: every weak model is named, and the allowance is the sum of all runs. */
   surfacePreflight?: DeepResearchSurfacePreflight | null;
+  /** The quote answer; absent or null (an older server, a failed read) keeps the allowance's answer. */
+  quoteAnswer?: DeepResearchQuoteAnswer | null;
   locale: string;
 };
 
@@ -234,7 +267,13 @@ export type DeepResearchSendGuard = {
    * Returns true when it took over a Deep research send (it asks the server, then opens the box or
    * calls `send`); false: not Deep research, send now.
    */
-  intercept: (research: ResearchOptions, send: DeepResearchSendCallback) => boolean;
+  intercept: (
+    research: ResearchOptions,
+    send: DeepResearchSendCallback,
+    subject: DeepResearchSendSubject,
+  ) => boolean;
+  /** The privacy warning in front of the box (ADR-352). */
+  disclosure: UseDeepResearchDisclosureReturn;
   confirm: (choice?: DeepResearchSendChoice) => void;
   close: () => void;
 };
@@ -249,9 +288,21 @@ export type DeepResearchSendCallback = (
 export type DeepResearchSendChoice = {
   /** The budget picked (micro-USD) when the job is bought with a budget; it is also the price agreed to. */
   budgetMicroUsd?: number;
+  /** The options ticked, at the quoted prices; paid inside the budget. */
+  deepResearchOptions?: DeepResearchQuoteLine[];
   smallerReport?: boolean;
   /** Write the report with this model instead of the picked one. */
   model?: { provider: string; model: string };
+  /** The answer to the privacy warning, bound to the exact text. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
+};
+
+/** The words a send is about to research. */
+export type DeepResearchSendSubject = {
+  topic: string;
+  focus?: string;
+  /** Puts the redacted words back in the box. Absent when the words are not the person's draft. */
+  onRedacted?: (redacted: DeepResearchDisclosureText) => void;
 };
 
 export type DeepResearchSendGuardParams = {
@@ -267,6 +318,7 @@ export type DeepResearchGateDialogProps = {
   open: boolean;
   onConfirm: (choice?: DeepResearchSendChoice) => void;
   onClose: () => void;
+  disclosure?: UseDeepResearchDisclosureReturn;
 };
 
 export type DeepResearchBubbleProps = {
@@ -282,6 +334,7 @@ export type DeepResearchProgressCardProps = {
   isError: boolean;
   onCancel: () => void;
   cancelOpen: boolean;
+  cancelBody: string;
   onCancelOpenChange: (open: boolean) => void;
   isCancelling: boolean;
   onStop: () => void;
@@ -324,6 +377,8 @@ export type DeepResearchSuggestionCardProps = {
 };
 
 export type UseDeepResearchCancelReturn = {
+  /** The text of the confirmation box. */
+  body: string;
   open: boolean;
   setOpen: (open: boolean) => void;
   cancel: () => void;
@@ -335,6 +390,10 @@ export type UseDeepResearchSuggestionReturn = {
   isBusy: boolean;
   guard: DeepResearchSendGuard;
   caption: DeepResearchModeEntry | null;
+  scope: DeepResearchScopeDraft;
+  changeScope: (patch: Partial<DeepResearchScopeDraft>) => void;
+  /** Why the server refused the send as a plan or credit limit, else null (other errors are toasts). */
+  limitNotice: ChatLimitNotice | null;
 };
 
 export type UseDeepResearchStopReturn = {
@@ -371,4 +430,10 @@ export type DeepResearchSourceRowProps = { source: DeepResearchChatSource };
 export type DeepResearchPendingSend = {
   send: DeepResearchSendCallback;
   priceMicroUsd: number | null;
+};
+
+/** A send held while the privacy warning is answered. */
+export type DeepResearchFlaggedSend = {
+  send: DeepResearchSendCallback;
+  subject: DeepResearchSendSubject;
 };

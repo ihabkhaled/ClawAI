@@ -99,14 +99,14 @@ export const GEMINI_SKIP_THOUGHT_SIGNATURE_VALIDATOR = 'skip_thought_signature_v
 // proven effort parameter, so effort resolves to ClawAI-side orchestration
 // instead of an invented request field.
 //
-// Native Ollama is deliberately absent from the *path* map even though it has
-// `think`: on that lane the control is frequently a boolean rather than a
-// level, so it goes through resolveBooleanEffort, which reports the coarseness
-// rather than pretending MEDIUM and HIGH are distinguishable.
-export const EFFORT_PATH_BY_DIALECT: Readonly<Partial<Record<ProviderToolDialect, string>>> = {
-  [ProviderToolDialect.OPENAI]: 'reasoning.effort',
-  [ProviderToolDialect.ANTHROPIC]: 'output_config.effort',
-};
+// Native Ollama takes a level on `think` only for a model with proven level values;
+// with none, `think` is on or off, so it goes through resolveBooleanEffort, which
+// reports the coarseness rather than pretending MEDIUM and HIGH are distinguishable.
+export const EFFORT_PATH_BY_DIALECT: ReadonlyMap<ProviderToolDialect, string> = new Map([
+  [ProviderToolDialect.OPENAI, 'reasoning.effort'],
+  [ProviderToolDialect.ANTHROPIC, 'output_config.effort'],
+  [ProviderToolDialect.OLLAMA, 'think'],
+]);
 
 export const OLLAMA_THINK_FIELD = 'think';
 

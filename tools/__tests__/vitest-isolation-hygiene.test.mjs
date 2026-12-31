@@ -13,7 +13,8 @@ const require = createRequire(import.meta.url);
 const SETUP = fileURLToPath(new URL('../vitest/isolation-hygiene.setup.mjs', import.meta.url));
 const VITEST = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
 const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
-after(() => rmSync(root, { recursive: true, force: true }));
+// Windows can still hold the folder for a moment after the child exits.
+after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 const put = (name, text) => writeFileSync(join(root, name), text);
 

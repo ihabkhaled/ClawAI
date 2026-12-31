@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardJa } from './deep-research-dashboard/ja';
 import { deepResearchHubJa } from './deep-research-hub/ja';
 import { deepResearchJobsJa } from './deep-research-jobs/ja';
 import { deepResearchPlanJa } from './deep-research-plan/ja';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareJa } from './deep-research-share/ja';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessJa } from './feature-access/ja';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityJa } from './plan-affordability/ja';
 import { platformModelsJa } from './platform-models/ja';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceJa } from './research-governance/ja';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsJa } from './speech-costs/ja';
@@ -89,6 +99,11 @@ export const ja: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.ja,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ja,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ja,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.ja,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.ja,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.ja,
+  answerChart: ANSWER_CHART_TRANSLATIONS.ja,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.ja,
   codeLabels: CODE_LABELS_TRANSLATIONS.ja,
   uiText: UI_TEXT_TRANSLATIONS.ja,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ja,
@@ -101,6 +116,7 @@ export const ja: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ja,
   featureAccess: featureAccessJa,
   deepResearchPlan: deepResearchPlanJa,
+  planAffordability: planAffordabilityJa,
   platformModels: platformModelsJa,
   workspace: {
     ai_action: {
@@ -1344,6 +1360,7 @@ export const ja: TranslationDictionary = {
     imageGeneration: '画像の生成',
     generatedImage: '生成されたイメージ',
     downloadImage: '画像をダウンロード',
+    externalImageNotShown: '外部の画像は読み込まれていません',
     fileGeneration: 'ファイルの生成',
     generatingFile: 'ファイルを生成しています...',
     fileGenerationFailed: 'ファイルの生成に失敗しました',
@@ -1690,6 +1707,7 @@ export const ja: TranslationDictionary = {
       imagesDropped:
         '画像が削除されました: ローカル専用モードにはビジョン対応モデルがインストールされていません。有効にするには、モデル カタログから llava または Moondream を取得します。',
     },
+    stoppedNotice: 'この回答は完了前に停止されました。',
     truncated: {
       title: '応答が切り詰められました',
       body: '回答が長さの上限に達したため途中で切れました。完全な回答を得るには再生成してください。',
@@ -3052,7 +3070,6 @@ export const ja: TranslationDictionary = {
 
     judgeRanked: '順位 {rank} · {score}/{max}',
     modelsProcessing: 'モデルを処理しています...',
-    processingMessage: 'メッセージを処理しています...',
     viewRaw: '生',
     viewMarkdown: 'マークダウン',
     copy: 'コピー',
@@ -5185,6 +5202,7 @@ export const ja: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ja,
   deepResearch: deepResearchJa,
   deepResearchJobs: deepResearchJobsJa,
+  deepResearchShare: deepResearchShareJa,
   deepResearchChat: deepResearchChatJa,
   deepResearchDashboard: deepResearchDashboardJa,
   deepResearchHub: deepResearchHubJa,
@@ -5817,13 +5835,13 @@ export const ja: TranslationDictionary = {
       genericDescription: 'ClawAI から一般に共有された会話。',
       published: '公開済み {date}',
       updated: '{date} を更新しました',
-      messageCount: '{count} メッセージ',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.ja,
       snapshotDisclaimer:
         'これは、チャットの所有者によって公開された読み取り専用のコピーです。生の会話ではありません。',
       roleUser: 'ユーザー',
       roleAssistant: 'アシスタント',
       truncated: 'このメッセージは異常に長いため、短縮されました。',
-      advertisement: '',
+      advertisement: '広告',
       sharedImage: 'この会話で共有された画像',
       backToHome: 'ClawAI に移動',
       report: 'このページについて報告する',
@@ -5832,6 +5850,8 @@ export const ja: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.ja,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.ja,
     creditNotice: {
       title: 'Freeプランのクレジット',
       soon: 'まもなくクレジット課金が始まると、Freeプランでは画像、音声、歌、料金の高いモデルの利用に購入クレジットが必要になります。',
@@ -6266,7 +6286,7 @@ export const ja: TranslationDictionary = {
       paygCreditNone: 'コネクタークレジットなし',
       sectionTitle: 'お客様に合わせて拡張するプラン',
       sectionSubtitle:
-        'Free では Free、Cheap、Standard クラスを利用できます。有料プランでは Premium と Ultra も利用できます。各プランカードに利用可能なクラスが表示されます。',
+        'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。各プランカードにモデルクラスが表示されます。',
       monthly: '毎月',
       yearly: '毎年',
       perMonth: '/月',
@@ -6311,7 +6331,7 @@ export const ja: TranslationDictionary = {
       teamHighlight3: '15 ワークスペース接続',
       scaleName: 'スケール',
       scaleTagline: '重くて持続的なワークロード向け。',
-      scaleHighlight1: '最高のスループットを備えたすべてのモデル',
+      scaleHighlight1: '最高のスループット',
       scaleHighlight2: '50 のワークスペース接続と 1,000 のコンテキスト パック',
       scaleHighlight3: '1 日あたり 1,000 のチャットと 10,000 のメッセージ',
       unlimitedName: '無制限',
@@ -6421,7 +6441,7 @@ export const ja: TranslationDictionary = {
       pricing: {
         title: 'プランと料金',
         intro:
-          'すべての有料プランでは、すべてのモデルのロックが解除されます。唯一の違いは、毎日と毎月使用できる量です。',
+          '有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。1日と1か月の利用量も異なります。',
         toggleLabel: '請求期間',
         toggleMonthly: '毎月',
         toggleYearly: '毎年',
@@ -6896,7 +6916,7 @@ export const ja: TranslationDictionary = {
           '必要なのはメールアドレスとパスワードだけです。プロバイダー アカウントを作成したり、API キーを貼り付けたり、インストールしたりする必要はありません。ClawAI がユーザーに代わってプロバイダー関係を保持します。',
         plansHeading: '計画',
         plansBody:
-          '無料から無制限まで 7 段階あります。すべての有料プランはすべてのモデルに適用されます。変更されるのは、使用できる量と、どのマルチモデル モードがロック解除されるかです。',
+          'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。利用枠とマルチモデル機能はプランごとに異なります。',
         bullet1: '無料。少額の日当とエントリー層モデル。',
         bullet2:
           'スターター、プラス、プロ。プレミアム モデルと、ランクが上がるにつれて比較および判断の割り当てが増加し、手当が増加します。',
@@ -6925,7 +6945,7 @@ export const ja: TranslationDictionary = {
         bedrockStrength:
           'AWS でホストされるチーム向けのモデルは、すでに Amazon で標準化されています。',
         outro:
-          'プランが到達できるモデルはレベルによって異なります。Free のエントリー モデル、Pro 以上の最大のフロンティア モデルを含むすべて。プロバイダーがリリースすると新しいモデルが追加されます。',
+          'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。新しいモデルはプロバイダーの公開に合わせて追加されます。',
       },
       routing: {
         title: 'ClawAI がどのモデルが応答するかを決定する方法',
@@ -7454,7 +7474,7 @@ export const ja: TranslationDictionary = {
         description: '階層の料金と請求の仕組み。',
         plansQ: 'どのようなプランが利用可能ですか?',
         plansA:
-          '7 プラン: 無料、スターター、プラス、プロ、チーム、スケール、無制限。すべての有料プランはすべてのモデルに適用されます。異なるのは、許容量、1 日のメッセージ制限、および取得できる比較、判定、および調査の実行数です。',
+          'FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。1日と1か月の利用量も異なります。',
         paymentQ: '支払い方法を教えてください。',
         paymentA:
           'カードによるお支払い (毎月または毎年)。3 か月、6 か月、12 か月と長い期間分をまとめて支払うと、1 か月あたりの料金が下がります。割引額は各プランに表示されます。',
@@ -7476,7 +7496,7 @@ export const ja: TranslationDictionary = {
         description: 'どのモデルが入手できるか、またその選択方法。',
         availableModelsQ: 'どのモデルが使用できますか?',
         availableModelsA:
-          'Claude Opus 5、Sonnet 5、Haiku 5、GPT-5とGPT-5 mini、Gemini 3 ProとFlash、Kimi K2、GLM-5.1、Qwen3、DeepSeek V3.2、Grok 4、Amazon Bedrockでホストされるモデルに対応しています。FreeではFree、Cheap、Standardクラスを利用できます。すべての有料プランにPremiumとUltraも含まれ、各プランカードに利用可能なモデルが表示されます。',
+          'Claude Opus 5、Sonnet 5、Haiku 5、GPT-5とGPT-5 mini、Gemini 3 ProとFlash、Kimi K2、GLM-5.1、Qwen3、DeepSeek V3.2、Grok 4、Amazon Bedrockでホストされるモデルに対応しています。FreeではFree、Cheap、Standardのモデルを利用できます。有料プランは月間モデルクレジットで賄える範囲でPremiumとUltraのモデルが追加され、最上位プランはすべてのモデルを利用できます。各プランカードにモデルクラスが表示されます。',
         autoRoutingQ: '自動ルーティングは実際に何をするのですか?',
         autoRoutingA:
           '各メッセージ (コード、推論、分析、創造的な文章、画像、日常の質問) を分類し、そのクラスに強く、現時点で健全なモデルにメッセージを送信します。答えにより、どのモデルが選択されたか、分類にどの程度自信があるか、およびその理由がわかります。',

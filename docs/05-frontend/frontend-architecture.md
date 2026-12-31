@@ -177,7 +177,7 @@ The application uses Next.js 16 App Router with route groups for layout separati
 (portal)/  -- Authenticated layout (sidebar, header, full application shell)
 ```
 
-**Middleware** (`src/middleware.ts`):
+**Middleware** (`src/proxy.ts`):
 
 - Checks for auth tokens on every request.
 - Redirects unauthenticated users to `/login`.
@@ -250,6 +250,15 @@ shadcn/ui files in `src/components/ui/` are auto-generated and must not be manua
 Lucide React icons are used exclusively. No other icon libraries.
 
 ---
+
+### Brand mark
+
+The brand is the painted cat: the coding agent icon art without its `</>` badge. Show it with `BrandMark`
+(`components/common/brand-mark.tsx`), never a Lucide glyph; the lightning icon keeps its other meanings.
+All rasters (favicon, app, Apple and maskable icons, `claw-logo.png`, `claw-hero.png`) come from
+`node brand/generate-brand-assets.mjs`: small marks from `brand/claw-icon-source.png`, the home hero from
+`brand/claw-mark-source.png`. The service worker cache name carries the app version, so a release refreshes
+the precached icons.
 
 ## 6. Internationalization (i18n)
 

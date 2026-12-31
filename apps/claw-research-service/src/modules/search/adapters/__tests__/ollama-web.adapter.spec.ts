@@ -54,6 +54,22 @@ describe('OllamaWebSearchAdapter', () => {
     expect(scores[1]).toBeGreaterThan(scores[2] ?? 0);
   });
 
+  it('hands on the page text of a hit, so the page need not be opened', async () => {
+    (global.fetch as Mock).mockResolvedValue(
+      jsonReply({
+        results: [
+          { title: 'q', url: 'https://x.com/a', content: `q ${'long '.repeat(5_000)}` },
+          { title: 'q empty', url: 'https://x.com/b' },
+        ],
+      }),
+    );
+
+    const response = await adapter.search({ query: 'q', maxResults: 2 }, context);
+
+    expect(response.results[0]?.pageText).toHaveLength(12_000);
+    expect(response.results[1]).not.toHaveProperty('pageText');
+  });
+
   it('search falls back to DuckDuckGo HTML when Ollama Web is unauthorized', async () => {
     (global.fetch as Mock).mockResolvedValueOnce({ ok: false, status: 401 }).mockResolvedValueOnce(
       textReply(`
@@ -110,6 +126,7 @@ describe('OllamaWebSearchAdapter', () => {
 
   it('withholds evidence when both providers return weakly matched results', async () => {
     const onNetworkCall = vi.fn(async () => {});
+    const onNetworkCallUnpaid = vi.fn();
     (global.fetch as Mock)
       .mockResolvedValueOnce(
         jsonReply({
@@ -146,16 +163,19 @@ describe('OllamaWebSearchAdapter', () => {
 
     const response = await adapter.search(
       { query: 'Windows 11 24H2 known issues', maxResults: 5 },
-      { ...context, onNetworkCall },
+      { ...context, onNetworkCall, onNetworkCallUnpaid },
     );
 
     expect(response.results).toHaveLength(0);
     expect(response.warnings?.[0]).toMatch(/withheld/i);
     expect(onNetworkCall).toHaveBeenCalledTimes(3);
+    // The two keyless engines cost nothing; only the vendor that answered is paid.
+    expect(onNetworkCallUnpaid).toHaveBeenCalledTimes(2);
   });
 
   it('counts a failed primary request and both fallback dispatches', async () => {
     const onNetworkCall = vi.fn(async () => {});
+    const onNetworkCallUnpaid = vi.fn();
     (global.fetch as Mock)
       .mockResolvedValueOnce({ ok: false, status: 429 })
       .mockResolvedValueOnce({ ok: false, status: 503 })
@@ -163,10 +183,11 @@ describe('OllamaWebSearchAdapter', () => {
 
     await adapter.search(
       { query: 'latest platform release', maxResults: 5 },
-      { ...context, onNetworkCall },
+      { ...context, onNetworkCall, onNetworkCallUnpaid },
     );
 
     expect(onNetworkCall).toHaveBeenCalledTimes(3);
+    expect(onNetworkCallUnpaid).toHaveBeenCalledTimes(3);
   });
 
   it('reads the Bing RSS fallback items, CDATA and entities included', async () => {

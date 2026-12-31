@@ -26,7 +26,13 @@ import { RUNTIME_V2_NO_TOOLS_REPAIR_INSTRUCTION } from '../constants/runtime-v2-
 import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
 import { RUN_INTERRUPTED_MESSAGE } from '../constants/background-run.constants';
 import { TURN_INTERRUPTED_CODE } from '../constants/turn-charge.constants';
+import type { RuntimeV2Preview } from '../types/runtime-v2-preview.types';
+import { RuntimeV2PreviewManager } from './runtime-v2-preview.manager';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { isTrivialUserText } from '../utilities/attachment-only-turn.utility';
+import { redactArchivePasswords } from '../utilities/archive-password.utility';
+import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
+import { RuntimeV2RequestHelperManager } from './runtime-v2-request-helper.manager';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   PAYG_WORKFLOW_CODING_AGENT,
@@ -54,6 +60,7 @@ import {
   buildRuntimeV2ToolResultRecord,
 } from '../utilities/runtime-v2-transcript.utility';
 import {
+  assertRuntimeV2CallNotCut,
   assertRuntimeV2TurnAnswered,
   excerpt,
   isRuntimeV2AccessRefusal,
@@ -64,7 +71,9 @@ import {
   runtimeV2TerminalStatus,
 } from '../utilities/runtime-v2-failure.utility';
 import {
+  asksToContinue,
   buildRuntimeV2ModelInstruction,
+  isAutoContinueRead,
   isCapabilityDenial,
   isHollowCompletion,
   isUnfulfilledIntent,
@@ -72,8 +81,10 @@ import {
   parseRuntimeV2ModelOutput,
   reportsFinishedWork,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
+  RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
+  waitsForTheUser,
 } from '../utilities/runtime-v2-model-output.utility';
 import { runtimeV2Narration } from '../utilities/runtime-v2-model-events.utility';
 import {
@@ -88,9 +99,17 @@ import {
   withRunReadOnly,
   workspaceContextPart,
 } from '../utilities/runtime-v2-run-carriers.utility';
+import {
+  runtimeLinkText,
+  runtimeOutsideMetaPart,
+  withRuntimeFileNotes,
+} from '../utilities/runtime-v2-outside-reading.utility';
+import { runWithTurnEffort } from '../utilities/turn-effort.utility';
 import { withResearchNote } from '../utilities/runtime-v2-research.utility';
+import { normaliseCitationMarkers, toStoredCitations } from '../utilities/stored-citations.utility';
 import { RuntimeV2ChatTurnManager } from './runtime-v2-chat-turn.manager';
 import type { RuntimeV2FirstTurn } from '../types/runtime-v2-chat-turn.types';
+import { RuntimeV2OutsideReadingManager } from './runtime-v2-outside-reading.manager';
 import { RuntimeV2ResearchManager } from './runtime-v2-research.manager';
 import {
   runtimeV2OutputFromNativeCalls,
@@ -100,6 +119,11 @@ import {
 import { RUNTIME_V2_FIRST_TURN_STEP_KEY } from '../constants/runtime-v2-run-totals.constants';
 import { RuntimeV2StepUsageStore } from '../repositories/runtime-v2-step-usage.store';
 import { RuntimeV2InputLimitService } from '../services/runtime-v2-input-limit.service';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
+import { classifyModelTurn } from '../utilities/model-turn.utility';
+import { LONG_OUTPUT_MAX_ROUNDS } from '../constants/long-input.constants';
+import { buildTruncationMetaPart } from '../utilities/answer-outcome-metadata.utility';
+import { continuationOf, isCutFile, joinWritten } from '../utilities/written-content.utility';
 import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
@@ -131,6 +155,7 @@ export class RuntimeV2LoopManager {
 
   /** Decides nothing of its own: asks what the request builders will do with this run's tools. */
   private readonly toolCatalogs = new NativeToolCatalogManager();
+  private previews?: RuntimeV2PreviewManager;
 
   constructor(
     private readonly messages: ChatMessagesRepository,
@@ -155,6 +180,10 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly inputLimit?: RuntimeV2InputLimitService,
     // Optional for the same reason. Absent: a chat question is answered as any other run.
     @Optional() private readonly chatTurn?: RuntimeV2ChatTurnManager,
+    // Optional for the same reason. Absent: the first turn carries the user's words alone.
+    @Optional() private readonly requestHelper?: RuntimeV2RequestHelperManager,
+    // Optional for the same reason. Absent: no link and no large file is read for a run.
+    @Optional() private readonly outsideReading?: RuntimeV2OutsideReadingManager,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
@@ -174,14 +203,25 @@ export class RuntimeV2LoopManager {
     }
 
     try {
-      await runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
-        this.executeClaimedRun(binding, payload, live),
+      await this.atRunEffort(binding, () =>
+        runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
+          this.executeClaimedRun(binding, payload, live),
+        ),
       );
     } catch (error: unknown) {
       // Stop can end the run before the claim does: there is nothing to answer.
       if (!(await this.endedByStop(binding, error))) throw error;
     }
     return true;
+  }
+
+  /** Runs a turn at the effort the run was started with; an unreadable first message means the default. */
+  private async atRunEffort<T>(binding: RuntimeV2BoundInput, work: () => Promise<T>): Promise<T> {
+    const effort = await this.runCarriers(binding).then(
+      (carriers) => carriers.effortProfile,
+      () => undefined,
+    );
+    return runWithTurnEffort(effort, work);
   }
 
   /**
@@ -220,8 +260,10 @@ export class RuntimeV2LoopManager {
     }
     const claimId = binding.claimId;
     try {
-      await runWithStepScope(command.idempotencyKey, () =>
-        this.continueClaimedRun(binding, command, thread, claimId),
+      await this.atRunEffort(binding, () =>
+        runWithStepScope(command.idempotencyKey, () =>
+          this.continueClaimedRun(binding, command, thread, claimId),
+        ),
       );
     } catch (error: unknown) {
       // Stop already ended the run with `run.cancelled`: the result was accepted,
@@ -288,15 +330,21 @@ export class RuntimeV2LoopManager {
       return;
     }
     const chat = (await this.chatTurn?.open(binding)) ?? null;
+    const answer = await this.completeAnswer(
+      binding,
+      runtimeContext,
+      RoutingMode.MANUAL_MODEL,
+      response,
+      output.content,
+      chat !== null,
+    );
     await this.finishContinuation(
       binding,
       command,
-      output.content,
-      response,
+      answer.content,
+      answer.response,
       claimId,
-      chat === null
-        ? undefined
-        : await this.chatTurn?.metadataOf(binding.threadId, response, runtimeContext),
+      answer.metadata,
     );
   }
 
@@ -361,6 +409,7 @@ export class RuntimeV2LoopManager {
       ...runtimeV2ContinuationFileIds(history, command.result.fileIds),
       ...workspaceContextPart(carriers),
     });
+    const noted = withRuntimeFileNotes(context, carriers.fileNotes);
     const resultDocument = JSON.stringify({
       status: command.result.status,
       structured: command.result.structured ?? null,
@@ -368,9 +417,9 @@ export class RuntimeV2LoopManager {
       error: command.result.error ?? null,
     });
     return {
-      ...withRunReadOnly(context, carriers),
+      ...withRunReadOnly(noted, carriers),
       systemPrompt: [
-        withResearchNote(context, carriers).systemPrompt,
+        withResearchNote(noted, carriers).systemPrompt,
         await this.modelInstruction(binding),
       ]
         .filter((value): value is string => value !== null)
@@ -383,6 +432,96 @@ export class RuntimeV2LoopManager {
         .filter((value): value is string => value !== null)
         .join('\n\n'),
     };
+  }
+
+  /** The final answer made whole, with the metadata it is stored under. */
+  private async completeAnswer(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+    routingMode: string,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    content: string,
+    isChat: boolean,
+  ): Promise<{
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>;
+    content: string;
+    metadata: Record<string, unknown>;
+  }> {
+    const answer = await this.continueCutAnswer(
+      binding,
+      runtimeContext,
+      routingMode,
+      response,
+      content,
+    );
+    // The numbered sources this context showed the model, as chat stores them: a client links `[n]` through them.
+    const citations = toStoredCitations(runtimeContext.researchEvidence);
+    return {
+      ...answer,
+      content: normaliseCitationMarkers(answer.content, citations.length),
+      metadata: {
+        ...(citations.length > 0 ? { citations } : {}),
+        ...buildTruncationMetaPart(answer.response),
+        ...runtimeOutsideMetaPart(runtimeContext),
+        ...(isChat
+          ? await this.chatTurn?.metadataOf(binding.threadId, answer.response, runtimeContext)
+          : {}),
+      },
+    };
+  }
+
+  /**
+   * A final answer stopped by the output limit is asked to go on, at most
+   * LONG_OUTPUT_MAX_ROUNDS times, and the parts are published as one text.
+   * Every round is an ordinary paid call: billed, usage reported, one step.
+   * When a round fails or is refused, says nothing, is stopped or calls tools,
+   * what was written is kept. The returned finish reason then still says
+   * `length`, and `buildTruncationMetaPart` flags the stored answer from it.
+   */
+  private async continueCutAnswer(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+    routingMode: string,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    content: string,
+  ): Promise<{
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>;
+    content: string;
+  }> {
+    let answer = { response, content };
+    for (let round = 0; round < LONG_OUTPUT_MAX_ROUNDS && isCutFile(answer.response); round += 1) {
+      const anchor = runtimeContext.threadMessages.at(-1);
+      if (anchor === undefined) break;
+      let next: Awaited<ReturnType<ChatExecutionManager['callProvider']>>;
+      try {
+        next = await this.callRuntimeProvider(
+          binding,
+          continuationOf(runtimeContext, anchor, answer.content),
+          routingMode,
+        );
+      } catch (error: unknown) {
+        // A Stop ends the run elsewhere; anything else keeps the part we have.
+        if (error instanceof RuntimeRunStoppedException) throw error;
+        this.logger.warn(
+          `continueCutAnswer: run ${binding.runId} kept a cut answer: ${error instanceof Error ? error.name : 'UnknownError'}`,
+        );
+        break;
+      }
+      // The model went back to the tools instead of going on: the cut text is
+      // what it meant to say, and a tool round from here would lose the answer.
+      // An empty or stopped round adds nothing and must not clear the cut flag.
+      const turn = classifyModelTurn(next);
+      if (turn.kind === ModelTurnKind.CANCELLED || turn.toolCalls.length > 0 || !turn.hasText)
+        break;
+      const joined: typeof next = {
+        ...joinWritten(answer.response, next),
+        // The stored input count is the size of the model's window, so the last call's.
+        inputTokens: next.inputTokens,
+        ...(next.paygClamped === true ? { paygClamped: true } : {}),
+      };
+      answer = { response: joined, content: joined.content };
+    }
+    return answer;
   }
 
   /** Publishes the answer to the journal, stores it, then ends the run. */
@@ -509,7 +648,10 @@ export class RuntimeV2LoopManager {
     await this.messages.create({
       threadId: binding.threadId,
       role: MessageRole.TOOL,
-      content: buildRuntimeV2ToolResultRecord(command.result),
+      content: buildRuntimeV2ToolResultRecord(
+        command.result,
+        readChatSetting(this.settings, chatSettingsRegistry.settings.agentToolResultMaxChars),
+      ),
       provider: binding.provider,
       model: binding.model,
       usedFallback: false,
@@ -638,12 +780,21 @@ export class RuntimeV2LoopManager {
         // every turn, so the later ones are the expensive ones; a single
         // up-front hold would have to cover a length nobody can predict. The
         // chokepoint gates each of these calls on the token quota too.
-        return await this.paidCall(binding, runtimeContext, routingMode, {
+        const response = await this.paidCall(binding, runtimeContext, routingMode, {
           surface: PaygSurface.CODING_AGENT,
           workflow: PAYG_WORKFLOW_CODING_AGENT,
           requestId: `${binding.runId}:turn:${binding.generation}:${createRuntimeV2PaidCallId()}`,
           threadId: binding.threadId,
         });
+        // Not every provider reader throws on an empty reply: the OpenAI-compatible one returns it. A run died
+        // mid-task on exactly that (2026-12-30: thinking only, no text, no tool request), so it is asked again
+        // on the same setting as a thrown empty reply.
+        const { kind } = classifyModelTurn(response);
+        const silent = kind === ModelTurnKind.EMPTY || kind === ModelTurnKind.REASONING_ONLY;
+        if (!silent || attempt >= emptyRetries) return response;
+        this.logger.warn(
+          `Runtime V2 empty turn, retry ${String(attempt + 1)}/${String(emptyRetries)}`,
+        );
       } catch (error: unknown) {
         const empty =
           error instanceof BusinessException && error.code === RUNTIME_V2_EMPTY_RESPONSE_CODE;
@@ -722,6 +873,14 @@ export class RuntimeV2LoopManager {
     if (!reported && isCapabilityDenial(turn.output.content)) {
       return this.correctCapabilityDrift(binding, runtimeContext, routingMode);
     }
+    // A read-only (Plan) run is right to ask before it goes further: it cannot do the work itself.
+    if (runtimeContext.runReadOnly !== true && asksToContinue(turn.output.content)) {
+      // Fail closed: without a read-only next step the question itself is the answer, and no later correction
+      // may push the model into the change it asked about.
+      return (await this.tellToGoOn(binding, runtimeContext, routingMode)) ?? turn;
+    }
+    // A question only the user may answer ends the run: no correction below may push the model past it.
+    if (waitsForTheUser(turn.output.content)) return turn;
     const announces = firstTurn ? isUnfulfilledIntent : isUnfulfilledIntentAfterTools;
     if (announces(turn.output.content)) {
       return this.nudgeIntoActing(
@@ -741,6 +900,35 @@ export class RuntimeV2LoopManager {
     return firstTurn && isHollowCompletion(turn.output.content)
       ? this.nudgeIntoActing(binding, runtimeContext, routingMode, turn, isHollowCompletion)
       : turn;
+  }
+
+  /**
+   * One extra turn for a reply that asked "shall I continue?". Best effort: the
+   * question is still a readable answer, so a failed or repeated one is kept
+   * and never fails the run. Null means "keep the first reply".
+   */
+  private async tellToGoOn(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+    routingMode: string,
+  ): Promise<RuntimeV2ModelTurn | null> {
+    try {
+      const next = await this.correctDrift(
+        binding,
+        runtimeContext,
+        routingMode,
+        RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
+      );
+      return next.output.kind === 'tool' && isAutoContinueRead(next.output) ? next : null;
+    } catch (error: unknown) {
+      if (error instanceof RuntimeRunStoppedException || isRuntimeV2AccessRefusal(error)) {
+        throw error;
+      }
+      this.logger.warn(
+        `Runtime V2 run ${binding.runId}: could not ask the model to go on: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+      return null;
+    }
   }
 
   /**
@@ -788,7 +976,12 @@ export class RuntimeV2LoopManager {
         );
         continue;
       }
-      if (corrected.output.kind !== 'final' || !stillUnfulfilled(corrected.output.content)) {
+      // A corrected reply that asks the user to confirm is returned as it is, before it is judged as narration.
+      if (
+        corrected.output.kind !== 'final' ||
+        waitsForTheUser(corrected.output.content) ||
+        !stillUnfulfilled(corrected.output.content)
+      ) {
         return corrected;
       }
       announcement = corrected.output.content;
@@ -859,18 +1052,24 @@ export class RuntimeV2LoopManager {
   private async buildFirstTurnContext(
     binding: RuntimeV2BoundInput,
     payload: MessageRoutedData,
-    _thread: RuntimeThreadContext,
+    thread: RuntimeThreadContext & { routingMode?: string | null },
     fileIds?: string[],
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
-    const carriers = await this.runCarriers(binding);
+    const message = await this.messages.findById(binding.messageId);
+    const carriers = readRunCarriers(message);
     // Through the shared gateway, like every other surface. The tool catalogue
     // is a PERSONA — appended to the user's system prompt, never substituted
     // for it, so the agent still knows what the user asked it to be.
-    const { context } = await this.chatContextGateway.build({
+    const { context, threadSettings } = await this.chatContextGateway.build({
       userId: binding.ownerId,
       threadId: binding.threadId,
       surface: ChatSurface.AGENT,
       historyLimit: this.agentHistoryMessages(),
+      ...this.outsideReading?.linkRequest(
+        runtimeLinkText(message?.metadata, carriers),
+        payload.routingMode,
+        thread.routingMode,
+      ),
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
@@ -883,7 +1082,20 @@ export class RuntimeV2LoopManager {
       ...(fileIds === undefined ? {} : { fileIds }),
       ...workspaceContextPart(carriers),
     });
-    return withResearchNote(withRunReadOnly(context, carriers), carriers);
+    const notes =
+      carriers.outsideReading === true && message !== null
+        ? await this.outsideReading?.readFiles(binding, context, {
+            words: this.requestWords(message),
+            routingMode: payload.routingMode,
+            threadRoutingMode: thread.routingMode,
+            threadSettings,
+            onReply: (reply) => this.reportPaidCall(binding, reply, payload.routingMode),
+          })
+        : undefined;
+    return withResearchNote(
+      withRunReadOnly(withRuntimeFileNotes(context, notes), carriers),
+      carriers,
+    );
   }
 
   /** The first message of the run holds what the start promised: read-only and the workspace context. */
@@ -925,6 +1137,7 @@ export class RuntimeV2LoopManager {
         if (turn.response === undefined) throw turn.error;
         const response = turn.response;
         lastContent = response.content;
+        assertRuntimeV2CallNotCut(response);
         // A native call is the provider's own structured answer; only without
         // one is the text searched for a request the model wrote by hand.
         const output =
@@ -1066,13 +1279,15 @@ export class RuntimeV2LoopManager {
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
     const laned = this.promptForLane(binding, runtimeContext, options);
     const context = (await this.inputLimit?.fit(binding, laned, options)) ?? laned;
+    const preview = this.previewFor(binding, options);
+    const shown = preview === undefined ? context : { ...context, answerPreview: preview.sink };
     const call = (
       signal: AbortSignal | undefined,
     ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> =>
       this.execution.callProvider(
         binding.provider,
         binding.model,
-        withCallDeadline(context, signal),
+        withCallDeadline(shown, signal),
         Date.now(),
         false,
         undefined,
@@ -1082,12 +1297,10 @@ export class RuntimeV2LoopManager {
         paygCall,
       );
     try {
-      const response = await (this.runStop === undefined
-        ? call(undefined)
-        : this.runStop.guard(binding, call));
-      void this.publishUsage(binding, response, routingMode);
-      await this.reportUsage(binding, response);
-      await this.recordStep(binding, response);
+      const response = await (
+        this.runStop === undefined ? call(undefined) : this.runStop.guard(binding, call)
+      ).finally(() => preview?.close());
+      await this.reportPaidCall(binding, response, routingMode);
       return response;
     } catch (error: unknown) {
       // No cost event: `run.cancelled` closed the journal. Audit still counts it.
@@ -1096,6 +1309,35 @@ export class RuntimeV2LoopManager {
       }
       throw error;
     }
+  }
+
+  /** Tells audit, the client's run totals and the step record about one paid call of the run. */
+  private async reportPaidCall(
+    binding: RuntimeV2BoundInput,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+    routingMode: string,
+  ): Promise<void> {
+    void this.publishUsage(binding, response, routingMode);
+    await this.reportUsage(binding, response);
+    await this.recordStep(binding, response);
+  }
+
+  /**
+   * A live preview of this call, or none. Only when the tools travel natively (or there are none): a tool request
+   * written as text carries its arguments, which can be a file's content.
+   */
+  private previewFor(
+    binding: RuntimeV2BoundInput,
+    options: ExecutionOptions,
+  ): RuntimeV2Preview | undefined {
+    this.previews ??= new RuntimeV2PreviewManager(this.store, this.settings);
+    // The switch is read first: with the preview off nothing else is asked about the call.
+    const preview = this.previews.open(binding);
+    const written =
+      preview !== undefined &&
+      binding.toolDefinitions.length > 0 &&
+      !this.toolCatalogs.carriesToolsNatively(binding.provider, binding.model, options);
+    return written ? undefined : preview;
   }
 
   /**
@@ -1329,7 +1571,11 @@ export class RuntimeV2LoopManager {
       files?.step.fileIds,
     );
     const claimed: RuntimeV2BoundInput = { ...binding, claimId };
-    if (chat === null || files === undefined || this.chatTurn === undefined) {
+    if (chat === null) {
+      const briefed = await this.withRequestNotes(binding, payload, thread, runtimeContext);
+      return { runtimeContext: briefed, claimed, isChat: false };
+    }
+    if (files === undefined || this.chatTurn === undefined) {
       return { runtimeContext, claimed, isChat: false };
     }
     if (files.step.work !== undefined) {
@@ -1359,6 +1605,55 @@ export class RuntimeV2LoopManager {
       claimed: { ...claimed, toolDefinitions: tools.toolDefinitions },
       isChat: true,
     };
+  }
+
+  /**
+   * The request helper's notes for a coding-agent run's first turn, added after the cached prefix. Asked under the
+   * turn's privacy scope, so a local-only run never sends the request to a cloud model. Any failure leaves the
+   * context as it was.
+   */
+  private async withRequestNotes(
+    binding: RuntimeV2BoundInput,
+    payload: MessageRoutedData,
+    thread: { routingMode?: string | null },
+    context: Awaited<ReturnType<ContextAssemblyManager['assemble']>>,
+  ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
+    const helper = this.requestHelper;
+    if (helper === undefined) return context;
+    try {
+      const message = await this.messages.findById(binding.messageId);
+      if (message === null) return context;
+      const words = this.requestWords(message);
+      if (isTrivialUserText(words)) return context;
+      const notes = await runInLocalOnlyScope(
+        localOnlyTurnOf(payload.routingMode, thread.routingMode, []),
+        () => helper.brief(words),
+      );
+      if (notes === null) return context;
+      return {
+        ...context,
+        systemPromptTail: [context.systemPromptTail, notes].filter(Boolean).join('\n\n'),
+      };
+    } catch {
+      this.logger.warn('withRequestNotes: skipped, the run continues without them');
+      return context;
+    }
+  }
+
+  /**
+   * What the user typed (`clientIntent`). A client that sends none leaves only the composed prompt, whose request
+   * sits at its end, so the end is what is kept. Passwords are redacted before the cut, so a cut cannot split one.
+   */
+  private requestWords(message: { content: string; metadata?: unknown }): string {
+    const typed = (message.metadata as { clientIntent?: unknown } | null | undefined)?.clientIntent;
+    return typeof typed === 'string' && typed.trim() !== ''
+      ? redactArchivePasswords(typed)
+      : redactArchivePasswords(message.content).slice(
+          -readChatSetting(
+            this.settings,
+            chatSettingsRegistry.settings.agentRequestHelperMaxInputChars,
+          ),
+        );
   }
 
   private async executeClaimedRun(
@@ -1394,7 +1689,13 @@ export class RuntimeV2LoopManager {
       // A model ROUTING chose is checked against the plan before it is called;
       // a model the user named was checked when the run was admitted.
       if (payload.routingMode !== RoutingMode.MANUAL_MODEL) {
-        await this.access.assertRoutedAgentModel(binding.ownerId, binding.provider, binding.model);
+        // Never a model only bought credit opens: that one is the user's own pick (ADR-350).
+        await this.access.assertRoutedAgentModel(
+          binding.ownerId,
+          binding.provider,
+          binding.model,
+          {},
+        );
       }
       const prepared = await this.prepareFirstTurn(binding, payload, thread, claim.claimId);
       if (prepared === null) return;
@@ -1416,15 +1717,16 @@ export class RuntimeV2LoopManager {
         });
         return;
       }
-      await this.finishFirstTurn(
-        binding,
-        output.content,
+      const answer = await this.completeAnswer(
+        claimed,
+        runtimeContext,
+        payload.routingMode,
         response,
-        claim.claimId,
-        isChat
-          ? await this.chatTurn?.metadataOf(binding.threadId, response, runtimeContext)
-          : undefined,
+        output.content,
+        isChat,
       );
+      const { content, metadata } = answer;
+      await this.finishFirstTurn(binding, content, answer.response, claim.claimId, metadata);
     } catch (error: unknown) {
       if (await this.endedByStop(binding, error)) return;
       await this.store.terminalize({

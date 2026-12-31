@@ -1,7 +1,7 @@
 # ADR-293: Deleting an account wipes every service and keeps only the money trail
 
 - Status: Accepted (2026-12-12, owner decision: all of a deleted user's files and data are removed and wiped). Not deployed.
-- Related: [ADR-266](adr-266-deleting-an-account-deletes-its-files.md) (files, the first consumer), [ADR-160](adr-160-threads-account-deletion-propagation.md) (Threads, partly superseded here), [ADR-269](adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md), [ADR-112](adr-112-session-revocation-cache.md) (closed sessions), [event map](../../context/event-flow-map.md)
+- Related: [ADR-266](adr-266-deleting-an-account-deletes-its-files.md) (files, the first consumer), [ADR-160](adr-160-threads-account-deletion-propagation.md) (Threads, partly superseded here), [ADR-269](adr-269-agent-credentials-stay-in-agent-service-and-end-with-the-account.md), [ADR-112](adr-112-revoked-sessions-stop-at-the-guard.md) (closed sessions), [event map](../../context/event-flow-map.md)
 
 ## Context
 

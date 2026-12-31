@@ -42,6 +42,8 @@ describe('every message.created publisher carries the plan access mode', () => {
     '$name publishes modelAccessMode with message.created',
     ({ window }) => {
       expect(window).toMatch(/modelAccessMode/);
+      // ADR-350: what the user's credit hides and opens, or routing swaps a model they picked.
+      expect(window).toMatch(/creditAccess|creditModelAccessFields/);
     },
   );
 

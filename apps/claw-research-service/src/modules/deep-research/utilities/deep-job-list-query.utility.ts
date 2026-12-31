@@ -1,6 +1,7 @@
 import { Prisma } from '../../../generated/prisma';
 import { withoutNul } from '../../../common/utilities/without-nul.utility';
 import { DEEP_JOB_SORT_COLUMNS } from '../constants/deep-job-list.constants';
+import { DB_NOW_SQL } from '../constants/deep-job-pause.constants';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
 
 const DEFAULT_SORT_FRAGMENT = DEEP_JOB_SORT_COLUMNS.createdAt;
@@ -32,9 +33,13 @@ const searchMatch = (text: string): Prisma.Sql =>
 
 const reportExists = Prisma.sql`COALESCE("reportMarkdown" IS NOT NULL OR "report"->>'status' = 'READY', false)`;
 
-/** Always the owner's, never a deleted job; then each filter that was sent. */
+/** Always the owner's, never a deleted job or an expired report; then each filter that was sent. */
 export function jobListConditions(userId: string, query: ListDeepJobsDto): Prisma.Sql {
-  const parts: Prisma.Sql[] = [Prisma.sql`"userId" = ${userId}`, Prisma.sql`"deletedAt" IS NULL`];
+  const parts: Prisma.Sql[] = [
+    Prisma.sql`"userId" = ${userId}`,
+    Prisma.sql`"deletedAt" IS NULL`,
+    Prisma.sql`("reportExpiresAt" IS NULL OR "reportExpiresAt" > ${DB_NOW_SQL})`,
+  ];
   const text = query.q === undefined ? '' : cleanSearchText(query.q);
   if (text !== '') {
     parts.push(searchMatch(text));

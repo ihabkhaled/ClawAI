@@ -223,7 +223,12 @@ export {
   buildCompareRunMarkdown,
   downloadMarkdownFile,
 } from './markdown-export.utility';
-export { formatTokensPerSecond, formatStreamTokens, formatCostUsd } from './stream-format.utility';
+export {
+  formatTokensPerSecond,
+  formatCount,
+  formatStreamTokens,
+  formatCostUsd,
+} from './stream-format.utility';
 export { serializeRuntimeEvent } from './runtime-event-serializer.utility';
 export {
   resolveRouterTraceLabel,
@@ -275,7 +280,7 @@ export {
   resolveChatLimitNotice,
   resolveChatLimitNoticeFromCode,
 } from './chat-limit-notice.utility';
-export { getStoredReasoning } from './message-reasoning.utility';
+export { getStoredReasoning, getStoredReasoningSeconds } from './message-reasoning.utility';
 export { resolveThreadSearchState } from './thread-search-state.utility';
 export { buildThreadExportFilename, buildThreadMarkdown } from './thread-markdown.utility';
 export {

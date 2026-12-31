@@ -23,6 +23,4 @@ Overview + delivered/tracked status: [`docs/features/ai-native-engineering-os/`]
 
 ## Sub-agents: how many
 
-At least **4 to 5 running, never idle**: one big task in 4 to 5 parts, 3 to 4 tasks in about 3 parts each, the next part
-starting as one ends. Canonical wording and safety limits:
-[rules/48 item 10](../../rules/48-lint-and-test-only-what-changed.md).
+[rules/48, Parallel slices](../../rules/48-lint-and-test-only-what-changed.md#parallel-slices).

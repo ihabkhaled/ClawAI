@@ -64,6 +64,8 @@ const model = this.config.memoryExtractionModel; // Zod-validated at boot
   tunable-looking constant that is not a registry key or an `invariant(...)` note. It is
   not yet a CI step (owner approval pending); a tunable env var is caught in review.
 
+- Mechanism: `tools/lint/architecture/rules/no-process-env-outside-config.mjs` - env is read in the config module only.
+
 ## Related skills
 
 - [06-docker-toolkit](../skills/06-docker-toolkit.md)

@@ -22,3 +22,9 @@ models and `xhigh`/`max` effort are never used for subagents. When unsure, ask t
 - Reading work costs a fraction; code and QA keep full strength.
 - A failed gate climbs a fixed, visible ladder instead of jumping to the dearest model or looping on one.
 - The owner stays in the loop at the one point a guess would be expensive.
+
+## Amendment, 2026-12-30 (owner)
+
+Default effort is medium. Parallel slicing is mandatory for every big task. QA stays on the strong model, as above.
+Current text: [rule 64](../../rules/64-subagent-model-selection.md) and
+[rule 48](../../rules/48-lint-and-test-only-what-changed.md#parallel-slices).

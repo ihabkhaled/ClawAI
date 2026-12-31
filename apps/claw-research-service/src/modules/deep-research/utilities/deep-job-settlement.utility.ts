@@ -1,8 +1,11 @@
-import { DeepResearchSettlement } from '@claw/shared-types';
+import { DeepResearchSettleCause, DeepResearchSettlement } from '@claw/shared-types';
 
 import { type ResearchJob, ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
 
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import type { DeepJobSettleDecision, DeepJobSettleRow } from '../types/deep-job-money.types';
 import { nothingWasSearched } from './deep-job-coverage.utility';
+import { hasNewerPricePolicy } from './deep-price-policy.utility';
 
 /**
  * What an ended job does to its owner's count and price: the count and the dollar go back unless the owner
@@ -45,6 +48,35 @@ export function settlementOf(
     default:
       return null;
   }
+}
+
+/**
+ * What an ended job tells auth-service, or null while it has not ended. A job of the older rules answers as
+ * `settlementOf` does. Under the rule with an accepted limit the owner's own cancel always CONSUMES: it is charged for
+ * what was used, zero included, and is never compensated. A stop by the platform, a failure and a job without
+ * a report give everything back. auth-service computes every amount.
+ */
+export function settleDecisionOf(job: DeepJobSettleRow): DeepJobSettleDecision | null {
+  const settlement = settlementOf(job);
+  if (settlement === null || !hasNewerPricePolicy(job.pricePolicyVersion)) {
+    return settlement === null ? null : { settlement, cause: null };
+  }
+  if (job.status === ResearchJobStatus.CANCELLED) {
+    return job.stopReason === DeepJobStopReason.CANCELLED_BY_USER
+      ? {
+          settlement: DeepResearchSettlement.CONSUME,
+          cause: DeepResearchSettleCause.CANCELLED_BY_OWNER,
+        }
+      : { settlement: DeepResearchSettlement.RELEASE, cause: null };
+  }
+  // The job was given up without a report and its owner was told so. A late report is a gift: `stopReason` never
+  // changes after the end, so every retry answers the same, whether the text arrived before or after the refund.
+  if (job.stopReason === DeepJobStopReason.REPORT_NOT_WRITTEN) {
+    return { settlement: DeepResearchSettlement.RELEASE, cause: null };
+  }
+  return settlement === DeepResearchSettlement.CONSUME
+    ? { settlement, cause: DeepResearchSettleCause.DELIVERED }
+    : { settlement, cause: null };
 }
 
 /** An administrator's job and a row from before the hold existed owe auth-service nothing. */

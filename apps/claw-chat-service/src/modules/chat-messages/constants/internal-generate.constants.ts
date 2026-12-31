@@ -84,6 +84,8 @@ export const INTERNAL_GENERATE_UNREACHABLE_MESSAGE = 'The model provider could n
  * - LIVE_ENHANCE, HIGHLIGHT_MODELS: the user's per-token pick. Model and quota checked, counted.
  * - WORKSPACE_ACTION (owner decision 2026-11-30): quota checked and counted; the model is checked
  *   by workspace-service.
+ * - VISION_HELPER (the check of web pictures, ADR-359, called in this process): quota checked and
+ *   counted like helper vision in a turn; the model is the admin's, not the user's pick.
  * - THREADS (the plan's Threads allowance and the job's spend cap limit it): billed per token in
  *   credit, not checked, not counted.
  * - Fixed-price surfaces (HIGHLIGHT_STUDIO, LIVE_INTELLIGENCE) are not model tokens: auth refuses
@@ -96,9 +98,10 @@ export const INTERNAL_GENERATE_PLAN_GATED_SURFACES: readonly PaygSurface[] = Obj
   PaygSurface.HIGHLIGHT_MODELS,
 ]);
 
-/** Surfaces whose token quota chat checks and counts, but whose model another service checks. */
+/** Surfaces whose token quota chat checks and counts, but whose model somebody else chose and checked. */
 export const INTERNAL_GENERATE_QUOTA_ONLY_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.WORKSPACE_ACTION,
+  PaygSurface.VISION_HELPER,
 ]);
 
 /**

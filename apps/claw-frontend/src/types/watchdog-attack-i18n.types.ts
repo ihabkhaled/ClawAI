@@ -29,6 +29,36 @@ export type WatchdogAttackTranslation = {
     referer: string;
     userAgent: string;
   };
+  logs: {
+    title: string;
+    truncated: string;
+    forged: string;
+    code: string;
+    statement: string;
+    state: {
+      notTaken: string;
+      collecting: string;
+      collected: string;
+      empty: string;
+      partial: string;
+      unavailable: string;
+      skipped: string;
+    };
+    reason: {
+      notConfigured: string;
+      serviceUnreachable: string;
+      timeout: string;
+      badResponse: string;
+      hourlyCap: string;
+      tooOld: string;
+      storeError: string;
+    };
+    match: {
+      requestId: string;
+      sourceAddress: string;
+      serviceError: string;
+    };
+  };
   detail: {
     who: string;
     what: string;

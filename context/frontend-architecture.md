@@ -89,3 +89,5 @@ cd apps/claw-frontend && npm run test:e2e   # playwright, by hand, when journeys
 Pages must be visually spot-checked in a real browser (loading/empty/error/
 success, dark mode, Arabic RTL, mobile 375×812). Real URL is
 `https://claw.local`.
+
+Review when: the App Router layout, the state libraries or the i18n structure changes.

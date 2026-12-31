@@ -118,6 +118,10 @@ export type DeepResearchPlanLineInput = {
   /** Price of one job past the count, micro-USD, when the catalogue serves it. */
   overagePriceMicroUsd?: number | null;
   formatPrice: (microUsd: number) => string;
+  /** Set only once Deep research is paid from credit: may this plan start a job. */
+  payAsYouGo?: boolean;
+  /** Days a report is kept: 0 = never deleted. */
+  retentionDays?: number | null;
 };
 
 export type DeepResearchPlanLine = {
@@ -127,9 +131,11 @@ export type DeepResearchPlanLine = {
 
 export type PlanDeepResearchLineProps = {
   jobsPerMonth: number | null | undefined;
-  /** What one included job may spend, micro-USD, from the catalogue. */
-  maxCostMicroUsdPerJob?: number | null;
   overagePriceMicroUsd?: number | null;
+  /** Set only once Deep research is paid from credit: may this plan start a job. */
+  payAsYouGo?: boolean;
+  /** Days a report is kept: 0 = never deleted. */
+  retentionDays?: number | null;
 };
 
 export type PlanVideoLineProps = {

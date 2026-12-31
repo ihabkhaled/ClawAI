@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { EventPattern } from '@claw/shared-types';
+import { EventPattern, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { type Mock, vi } from 'vitest';
 
@@ -11,6 +11,7 @@ import {
 } from '../../../common/constants';
 import { EntityNotFoundException } from '../../../common/errors';
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
+import { LongInputReaderManager } from '../managers/long-input-reader.manager';
 import { ProviderCircuitBreakerManager } from '../managers/provider-circuit-breaker.manager';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 import { SamplingParameterSupportManager } from '../managers/sampling-parameter-support.manager';
@@ -351,6 +352,7 @@ describe('Stop on a coding agent run (Runtime V2)', () => {
       access,
       accessPort,
       commands: commandsOn(receiving),
+      execution,
       gateway,
       journal,
       messages,
@@ -448,6 +450,46 @@ describe('Stop on a coding agent run (Runtime V2)', () => {
     const [pattern, event] = run.rabbit.publish.mock.calls[0] as [string, Record<string, unknown>];
     expect(pattern).toBe(EventPattern.MESSAGE_COMPLETED);
     expect(event).not.toHaveProperty('content');
+  });
+
+  it('a nearly empty token window refuses every part of an outside file reading', async () => {
+    const run = await arrange();
+    run.accessPort.admitAgentCall.mockRejectedValue(new Error('token window reached'));
+    const reader = new LongInputReaderManager(
+      run.execution,
+      { append: vi.fn() } as never,
+      {} as never,
+      {} as never,
+    );
+    const context = {
+      ...makeContext(),
+      userId: OWNER,
+      fileContents: [{ id: 'f1', filename: 'big.txt', extractedText: 'cut' }],
+      oversizedFiles: [{ fileId: 'f1', filename: 'big.txt', text: 'word '.repeat(2_000) }],
+    } as unknown as AssembledContext;
+    const onReply = vi.fn();
+
+    const read = await reader.readFor({
+      context,
+      request: 'sum it',
+      allowEachPart: false,
+      target: {
+        provider: 'OPENROUTER',
+        model: 'some/model',
+        threadId: THREAD,
+        requestKey: MESSAGE,
+        threadSettings: undefined,
+        ledgerContext: TokenLedgerContext.CHAT,
+        surface: PaygSurface.CODING_AGENT,
+        onReply,
+      },
+    });
+
+    expect(run.accessPort.admitAgentCall).toHaveBeenCalled();
+    expect(run.access.reserveCredit).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(0);
+    expect(onReply).not.toHaveBeenCalled();
+    expect(read.context.fileContents[0]?.extractedText).toContain('could not be read');
   });
 
   it('while the hold is being taken: gives it back and never calls the provider', async () => {

@@ -39,6 +39,9 @@ vi.mock('next/image', () => ({
     <img alt={alt} {...props} />
   ),
 }));
+vi.mock('@/components/billing/pricing-stage-notice', () => ({
+  PricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
 vi.mock('@/lib/highlights/public-highlight-plans-api', () => ({
   fetchPublicHighlightPlanLimits: fetchers.limits,
 }));
@@ -152,6 +155,7 @@ describe('the public Highlight Studio page and the live limits', () => {
         ),
     ).toBe(true);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
   });
 
   it('renders the page WITHOUT the numbers section when the route is unreachable or 503', async () => {
@@ -164,6 +168,8 @@ describe('the public Highlight Studio page and the live limits', () => {
     // The rest of the page is all there, and the catalog is not even asked.
     expect(screen.getByRole('heading', { level: 2, name: 'Good to know' })).toBeInTheDocument();
     expect(fetchers.catalog).not.toHaveBeenCalled();
+    // No numbers on the page, so nothing to qualify.
+    expect(screen.queryByTestId('pricing-stage-notice')).not.toBeInTheDocument();
   });
 
   it('shows what the policy says now: a changed number is a changed page', async () => {

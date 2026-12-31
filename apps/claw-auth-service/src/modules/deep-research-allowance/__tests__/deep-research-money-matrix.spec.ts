@@ -34,6 +34,7 @@ import {
 } from './deep-research-money.harness';
 
 const PRICE_KEY = authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd.key;
+const MARGIN_KEY = authSettingsRegistry.settings.deepResearchBudgetMarginBps.key;
 const GIVEN = process.env['DEEP_RESEARCH_MATRIX_PG_URL'] !== undefined;
 const ENABLED =
   (GIVEN && process.env['DEEP_RESEARCH_MATRIX_REDIS_URL'] !== undefined) ||
@@ -702,6 +703,69 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
     },
     (s) => s.kind !== 'admin',
   );
+
+  cell('a bought budget (DR-101)', async (subject) => {
+    const p = await person(subject);
+    const budget = 3n * DOLLAR;
+    const buy = (requestId: string, confirmedPaid: boolean) =>
+      p.svc.admit({
+        userId: p.userId,
+        requestId,
+        confirmedPaid,
+        budgetMicroUsd: Number(budget),
+      });
+    if (subject.kind === 'admin') {
+      expect((await buy('b', true)).outcome).toBe(Outcome.EXEMPT);
+      await balanced(p.userId, 0n);
+      return { detail: 'the budget is ignored: EXEMPT, no money moved' };
+    }
+    settings[MARGIN_KEY] = 2_500;
+    try {
+      await topUp(stack, p.userId, 10n * DOLLAR);
+      const before = await available(stack, p.userId);
+      const quote = await buy('used', false);
+      expect(quote).toMatchObject({ outcome: Outcome.NEEDS_CONSENT, used: 0 });
+      expect(await available(stack, p.userId), 'a quote moves nothing').toBe(before);
+      const paid = await buy('used', true);
+      expect(paid).toMatchObject({
+        outcome: Outcome.PAID,
+        used: 0,
+        budgetMicroUsd: Number(budget),
+        maxCostMicroUsd: 2_400_000,
+      });
+      expect(await available(stack, p.userId)).toBe(before - budget);
+      const end = {
+        userId: p.userId,
+        requestId: 'used',
+        settlement: Settle.CONSUME,
+        spentMicroUsd: 1_000_000,
+      };
+      expect(await p.svc.settle(end)).toMatchObject({
+        applied: true,
+        refundedMicroUsd: 1_750_000,
+      });
+      expect(await p.svc.settle(end)).toMatchObject({
+        applied: false,
+        refundedMicroUsd: 1_750_000,
+      });
+      expect((await buy('undelivered', true)).outcome).toBe(Outcome.PAID);
+      expect(
+        await p.svc.settle({
+          userId: p.userId,
+          requestId: 'undelivered',
+          settlement: Settle.RELEASE,
+        }),
+      ).toMatchObject({ applied: true, refundedMicroUsd: Number(budget) });
+      expect(await available(stack, p.userId)).toBe(before - 1_250_000n);
+      await balanced(p.userId, 1_250_000n);
+    } finally {
+      Reflect.deleteProperty(settings, MARGIN_KEY);
+    }
+    return {
+      detail:
+        'quoted, then the whole budget charged, no included slot used; spend plus margin kept and the rest returned once; an undelivered job returned in full',
+    };
+  });
 
   cell('replayed request', async (subject) => {
     const paid = limited(subject) !== null;

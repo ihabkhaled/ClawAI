@@ -2,6 +2,7 @@ import { ModelCostClass } from '@claw/shared-types';
 
 import { OLLAMA_CONNECTOR_PROVIDER } from '../../../common/constants/execution.constants';
 import { OLLAMA_CLOUD_PROVIDER } from '../../../common/constants/research-gate.constants';
+import { priceProviderOf } from './media-pick-access.utility';
 import { costClassKey } from './model-cost-class-key.utility';
 
 /**
@@ -20,16 +21,24 @@ export function ollamaCloudPricePairs(
 
 /**
  * The band the picker SHOWS. Display only: the plan gate keeps reading `gateClass`.
- * A connector model nobody has priced shows no band rather than FREE.
+ * `bands` holds the mark routing derived from each model's own price; a model it did not mark
+ * (null = stand-in price) shows none. A connector model nobody has priced shows no band
+ * rather than FREE.
  */
 export function shownCostClass(
   provider: string,
   model: string,
   gateClass: ModelCostClass | null | undefined,
   classes: ReadonlyMap<string, ModelCostClass | null>,
+  bands: ReadonlyMap<string, ModelCostClass | null> = new Map(),
 ): ModelCostClass | undefined {
-  if (provider !== OLLAMA_CONNECTOR_PROVIDER) return gateClass ?? undefined;
-  const listed = classes.get(costClassKey(OLLAMA_CLOUD_PROVIDER, model));
+  const band = (key: string): ModelCostClass | null | undefined =>
+    bands.has(key) ? bands.get(key) : classes.get(key);
+  if (provider !== OLLAMA_CONNECTOR_PROVIDER) {
+    const own = bands.get(costClassKey(priceProviderOf(provider), model));
+    return own === null ? undefined : (own ?? gateClass ?? undefined);
+  }
+  const listed = band(costClassKey(OLLAMA_CLOUD_PROVIDER, model));
   if (listed) return listed;
   return gateClass === ModelCostClass.FREE ? undefined : (gateClass ?? undefined);
 }

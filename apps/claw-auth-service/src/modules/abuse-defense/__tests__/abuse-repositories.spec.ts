@@ -75,6 +75,55 @@ describe('AbuseSuspensionRepository', () => {
     });
   });
 
+  it.each([
+    [1, true],
+    [0, false],
+  ])('lifts the ban one attack block started (%i row)', async (count, expected) => {
+    const suspensions = vi.fn().mockResolvedValue({ count });
+    const users = vi.fn().mockResolvedValue({ count: 1 });
+    const tx = { user: { updateMany: users }, abuseSuspension: { updateMany: suspensions } };
+    const repository = new AbuseSuspensionRepository({
+      $transaction: vi.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    } as unknown as PrismaService);
+    const ban = { userId: 'user-1', startedFrom: NOW, startedTo: endsAt };
+
+    await expect(repository.liftAttackBan(ban, 'admin-1', NOW)).resolves.toBe(expected);
+
+    expect(suspensions).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        reasonCode: 'ATTACK_BLOCK',
+        liftedAt: null,
+        endsAt: { gt: NOW },
+        startedAt: { gte: NOW, lte: endsAt },
+      },
+      data: { liftedAt: NOW, liftedByUserId: 'admin-1' },
+    });
+    expect(users).toHaveBeenCalledTimes(expected ? 1 : 0);
+    if (expected) {
+      // Only its own automatic ban: one an administrator set later stays.
+      expect(users.mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 'user-1', bannedByUserId: null, banReason: 'AUTO_ABUSE:ATTACK_BLOCK' },
+      });
+    }
+  });
+
+  it('knows whether any attack ban still runs', async () => {
+    const count = vi.fn().mockResolvedValue(1);
+    const repository = new AbuseSuspensionRepository({
+      abuseSuspension: { count },
+    } as unknown as PrismaService);
+    await expect(repository.hasLiveAttackBan('user-1', NOW)).resolves.toBe(true);
+    expect(count).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        reasonCode: 'ATTACK_BLOCK',
+        liftedAt: null,
+        endsAt: { gt: NOW },
+      },
+    });
+  });
+
   it('lifts only what is still running, naming the administrator', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const repository = new AbuseSuspensionRepository({
@@ -144,6 +193,35 @@ describe('BannedDeviceRepository', () => {
         AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] }],
       },
     });
+  });
+
+  it('lifts attack marks only, never a lifetime mark', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 2 });
+    const repository = new BannedDeviceRepository({
+      bannedDeviceMark: { updateMany },
+    } as unknown as PrismaService);
+    await expect(repository.liftAttackMarks('user-9', NOW)).resolves.toBe(2);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { sourceUserId: 'user-9', reasonCode: 'ATTACK_BLOCK', liftedAt: null },
+      data: { liftedAt: NOW },
+    });
+  });
+
+  it.each([
+    [[{ blocked: true }], true],
+    [[{ blocked: false }], false],
+    [[], false],
+  ])('reads the device-less answer %j as %s', async (rows, expected) => {
+    const queryRaw = vi.fn().mockResolvedValue(rows);
+    const repository = new BannedDeviceRepository({
+      $queryRaw: queryRaw,
+    } as unknown as PrismaService);
+    const origin = { userId: 'user-9', ip: '198.51.100.4' };
+    await expect(repository.hasAttackBlockBehind(origin, NOW)).resolves.toBe(expected);
+    // Bound parameters, never text in the statement.
+    expect(queryRaw.mock.calls[0]?.slice(1)).toEqual(
+      expect.arrayContaining(['user-9', '198.51.100.4', NOW]),
+    );
   });
 
   it('writes nothing for an empty list', async () => {

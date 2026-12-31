@@ -28,6 +28,7 @@ export function useDeepResearchPage(): UseDeepResearchPageReturn {
       eligibility.data?.caps?.maxQueries ?? 0,
       allowance,
       budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY)) !== null,
+      eligibility.data?.disclosureCheck === true,
     ),
     list,
     rowActions: useDeepResearchRowActions(),

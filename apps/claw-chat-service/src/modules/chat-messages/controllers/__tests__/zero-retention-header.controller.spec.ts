@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runtimeV2Sha256 } from '../../utilities/runtime-v2-identity.utility';
 import { ChatMessagesService } from '../../services/chat-messages.service';
 import { FileDeliveryRecordService } from '../../services/file-delivery-record.service';
+import { EffortOptionsService } from '../../services/effort-options.service';
 import { RuntimeV2RunService } from '../../services/runtime-v2-run.service';
 import { ChatMessagesController } from '../chat-messages.controller';
 import { RuntimeV2RunController } from '../runtime-v2-run.controller';
@@ -64,6 +65,7 @@ describe('zero-retention header on content-creating routes', () => {
       providers: [
         { provide: ChatMessagesService, useValue: { createMessage } },
         { provide: FileDeliveryRecordService, useValue: {} },
+        { provide: EffortOptionsService, useValue: {} },
         { provide: RuntimeV2RunService, useValue: { start: startRun } },
       ],
     }).compile();

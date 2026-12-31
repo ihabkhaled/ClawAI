@@ -1,5 +1,7 @@
 # Monorepo Architect
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Guardian of the npm-workspace topology: <!-- count:services -->23<!-- /count --> NestJS services + the
 Next.js frontend + <!-- count:sharedPackages -->10<!-- /count --> shared packages, and the dependency direction between them.
 

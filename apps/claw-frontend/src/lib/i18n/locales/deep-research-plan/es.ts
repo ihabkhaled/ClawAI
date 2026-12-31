@@ -2,12 +2,24 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanEs: DeepResearchPlanTranslation = {
   line: {
+    credit: 'Investigación profunda: pago por uso con tu crédito',
+    creditKept:
+      'Investigación profunda: pago por uso con tu crédito. Días que se conservan los informes: {days}',
+    creditKeptForever:
+      'Investigación profunda: pago por uso con tu crédito. Sin caducidad automática',
     limited: 'Trabajos de investigación profunda al mes: {count}',
     limitedWithPrice: 'Trabajos de investigación profunda al mes: {count}, luego {price} cada uno',
-    perJobCap: 'Hasta {amount} de investigación por trabajo',
     unlimited: 'Investigación profunda ilimitada',
   },
   admin: {
+    startAllowed: 'Puede iniciar investigación profunda (pagada con crédito)',
+    startAllowedHelp:
+      'Se usa cuando la investigación profunda se paga con crédito. Los planes gratuitos y de prueba nunca pueden iniciarla.',
+    retentionDays: 'Días que se conserva un informe',
+    retentionHelp:
+      'Vacío usa el valor predeterminado de este plan; 0 significa sin caducidad automática. Un cambio solo afecta a trabajos posteriores.',
+    retentionForever: 'Sin caducidad automática.',
+    retentionInvalid: 'Introduce un número entero de 0 a 3650 o déjalo vacío.',
     jobsPerMonth: 'Trabajos de investigación profunda al mes',
     maxCostPerJob: 'Presupuesto de investigación por trabajo (USD)',
     maxCostHelp:

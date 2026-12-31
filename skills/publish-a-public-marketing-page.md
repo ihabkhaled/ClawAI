@@ -233,7 +233,7 @@ found during the SEO expansion (`docs/05-frontend/seo-content-architecture.md`
 
 - **Every fact traces to something verifiable in the code**, not to trained
   knowledge or plausible-sounding numbers. For models specifically, ground
-  claims in `MODEL_FACTS` (`constants/model-facts.constants.ts`) — sourced from
+  claims in what the platform serves (`MODEL_FACTS` was removed on 2026-09-12, commit `ecc8c65202`) — sourced from
   `apps/claw-routing-service/.../model-cost-seed.constants.ts` and
   `ConnectorProvider`, never from `cloud-model-intelligence.constants.ts`, which
   carries unsourced internal routing heuristics and disparaging claims about

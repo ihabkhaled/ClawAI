@@ -107,7 +107,6 @@ export const PT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansIntro:
     'Quantas pesquisas cada plano inclui por mês, atualizado ao vivo a partir dos nossos planos.',
   plansJobs: '{count} por mês',
-  plansPerJobCap: 'Até {amount} de pesquisa por trabalho',
   plansUnlimited: 'Sem limite mensal',
   plansNone: 'Não incluída',
   plansOverage:
@@ -145,6 +144,8 @@ export const PT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'Cada plano inclui um número de pesquisas por mês, exibido ao vivo na seção de planos desta página e na página de preços. Você é informado do preço antes de qualquer pesquisa que não esteja incluída.',
     },
   ],
+  costAnswerPaid:
+    'Cada relatório é pago com o seu crédito num plano pago, até um limite que você aceita antes de começar. Os valores atuais e o custo de um cancelamento aparecem nesta página.',
   closingTitle: 'Faça a pergunta que precisa de mais de uma busca',
   closingBody:
     'Comece uma pesquisa aprofundada por um chat ou pela página própria e siga com o seu dia.',

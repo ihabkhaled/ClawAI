@@ -2,6 +2,7 @@ import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import {
   MENTAL_HEALTH_TERMS,
+  PLATFORM_CHART_LINE,
   PLATFORM_IDENTITY_AGENT_LINES,
   PLATFORM_IDENTITY_LINES,
   PLATFORM_ORIGIN_LINE_PREFIX,
@@ -18,6 +19,7 @@ import {
 export function buildPlatformIdentityBlock(
   origin: string | undefined,
   surface?: ChatSurface,
+  offerCharts = false,
 ): string {
   const lines = [...PLATFORM_IDENTITY_LINES];
   // A coding-agent turn is not in the web app: swap the two lines that say so.
@@ -25,6 +27,7 @@ export function buildPlatformIdentityBlock(
   if (origin !== undefined && origin.trim().length > 0) {
     lines.splice(3, 0, `${PLATFORM_ORIGIN_LINE_PREFIX}${trimTrailingSlashes(origin.trim())}`);
   }
+  if (offerCharts) lines.push(PLATFORM_CHART_LINE);
   return lines.join('\n');
 }
 

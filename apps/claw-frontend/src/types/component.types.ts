@@ -51,6 +51,7 @@ import type {
   RequestEmailChangeFormValues,
 } from '@/lib/validation/email-change.schema';
 import type { VirtuosoHandle, FollowOutputCallback } from '@/lib/virtuoso';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type {
   OwnerChatShare,
   PublicChatShareAsset,
@@ -58,7 +59,9 @@ import type {
 } from '@/types/chat-share.types';
 import type { FeatureUpgradeDialogProps } from '@/types/feature-access.types';
 import type { TranslationDictionary, TranslateFunction } from '@/types/i18n.types';
+import type { MathPlugins } from '@/types/markdown-math.types';
 import type { ShortenedTableLabels } from '@/types/markdown-table.types';
+import type { QuestionPanelProps } from '@/types/question-set.types';
 import type {
   ResearchProviderKind,
   ResearchProviderKindSummary,
@@ -95,20 +98,21 @@ import type {
   AgentRunTotals,
   ChatMessage,
   ChatThread,
+  ComposerQuote,
+  ContextSaveRecord,
   FallbackAttemptInfo,
   JudgeModelOption,
+  MessageCitation,
+  MessageQuote,
   MessageRenderItem,
+  QuotableSelection,
+  RegenerateMessageRequest,
   StreamLiveState,
   StreamMetrics,
   StreamStageTimings,
   StreamUsage,
-  UseEditableTitleReturn,
   ThreadLineageLink,
-  ComposerQuote,
-  ContextSaveRecord,
-  MessageQuote,
-  QuotableSelection,
-  RegenerateMessageRequest,
+  UseEditableTitleReturn,
   VisibleProgressStage,
 } from './chat.types';
 import type { CompareJudgeLaneResult } from './compare-judge.types';
@@ -166,11 +170,7 @@ import type {
 } from './memory.types';
 import type { ModelScaleText } from './model-scale.types';
 import type { NarrationEntry } from './narration.types';
-import type {
-  ParallelModelResponse,
-  ParallelModelTarget,
-  ParallelResponse,
-} from './parallel.types';
+import type { ParallelModelResponse, ParallelModelTarget } from './parallel.types';
 import type { PasswordStrengthResult } from './password-strength.types';
 import type { PipelineResult, PipelineStageResult } from './pipeline.types';
 import type { PlanView } from './plan.types';
@@ -2177,6 +2177,8 @@ export type CompareResultCardProps = {
   response: ParallelModelResponse;
   isFastest: boolean;
   isBest: boolean;
+  /** The "Use this reply" row, on a comparison inside a chat only. */
+  replyChoice?: React.ReactNode;
   t: TranslateFunction;
 };
 
@@ -2207,6 +2209,9 @@ export type ConsensusSynthesisFinalAnswer = {
 };
 
 export type ConsensusSynthesisCardProps = {
+  /** The stored synthesis message metadata: media, files and sources are read from it. */
+  metadata?: unknown;
+  message?: AnswerMessageRef;
   synthesis: ConsensusSynthesisFinalAnswer;
   onViewInThread: () => void;
   t: TranslateFunction;
@@ -2237,7 +2242,6 @@ export type InThreadComparePanelProps = {
   prompt: string;
   onPromptChange: (value: string) => void;
   onSend: () => void;
-  result: ParallelResponse | undefined;
   isPending: boolean;
   canSend: boolean;
   judgeEnabled: boolean;
@@ -2374,6 +2378,7 @@ export type ChatThreadShellProps = {
   // Composer. It has no height prop: the textarea sizes itself to its content
   // between COMPOSER_MIN_ROWS and COMPOSER_MAX_ROWS, so nothing above it needs
   // to know or persist a pixel height. See ADR-088.
+  questionPanelProps: QuestionPanelProps;
   composerProps: MessageComposerProps;
 };
 
@@ -2455,6 +2460,8 @@ export type DecompositionResultCardProps = {
 };
 
 export type SubTaskResultCardProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   subTask: SubTaskResult;
   index: number;
   t: TranslateFunction;
@@ -2469,6 +2476,8 @@ export type BestOfNResultCardProps = {
 };
 
 export type CandidateCardProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   candidate: CandidateResult;
   t: TranslateFunction;
 };
@@ -2518,6 +2527,8 @@ export type PipelineResultCardProps = {
 };
 
 export type PipelineStageItemProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   stage: PipelineStageResult;
   stageNumber: number;
   t: TranslateFunction;
@@ -2545,6 +2556,8 @@ export type RolePackResultCardProps = {
 };
 
 export type RolePackMemberCardProps = {
+  /** The answer's sources: an inline `[n]` in this part links to the same list. */
+  citations?: readonly MessageCitation[];
   member: RoleMemberResult;
   t: TranslateFunction;
 };
@@ -3053,6 +3066,8 @@ export type PublicMarkdownRendererProps = {
   content: string;
   truncatedLabel: string;
   tableLabels: ShortenedTableLabels;
+  /** Draws maths when given; absent or null leaves it as written. */
+  mathPlugins?: MathPlugins | null;
 };
 
 export type PhoneInputProps = {
@@ -3089,6 +3104,8 @@ export type ThreadSearchPanelProps = {
 export type MessageReasoningPanelProps = {
   /** Already trimmed and known non-empty by getStoredReasoning. */
   reasoning: string;
+  /** Measured thinking time in whole seconds; null when it was not measured. */
+  durationSeconds?: number | null;
 };
 
 export type ChatLimitNoticeCardProps = {
@@ -3331,4 +3348,9 @@ export type CopyrightNoticeProps = {
 export type CopyrightNoticeLinkProps = CopyrightNoticeProps & {
   rightsLabel: string;
   versionTitle?: string;
+};
+
+export type BrandMarkProps = {
+  size: number;
+  className?: string;
 };

@@ -17,3 +17,7 @@ at its first insert. See
    the run.
 4. **To verify a service in production:** run `\dt` on its database. Only
    `_prisma_migrations` means this failure.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/prisma-migrations-present.test.mjs` - every schema ships its migrations.

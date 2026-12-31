@@ -71,6 +71,8 @@ const block = {
   endedByUserId: null,
   skipReason: null,
   enforcement: 'waiting',
+  canUnblock: true,
+  accountsBlockedUntil: '2026-12-18T08:00:00.000Z',
 };
 
 const settings = {
@@ -169,6 +171,30 @@ describe('watchdog blocks page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'adminWatchdog.response.unblock' }));
 
     await waitFor(() => expect(repo.unblockWatchdogAddress).toHaveBeenCalledWith('block-1'));
+  });
+
+  it('offers Unblock on an ended block while its accounts are still blocked, and not after', async () => {
+    const ended = { ...block, status: 'expired', enforcement: null };
+    repo.listWatchdogBlocks.mockResolvedValue({
+      active: [],
+      history: [
+        ended,
+        {
+          ...ended,
+          id: 'block-2',
+          address: '203.0.113.8',
+          canUnblock: false,
+          accountsBlockedUntil: null,
+        },
+      ],
+    });
+    show(<AdminSecurityWatchdogBlocksPage />);
+
+    expect(
+      await screen.findByRole('button', { name: 'adminWatchdog.response.unblock: 203.0.113.7' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('adminWatchdog.response.accountsUntil')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /203\.0\.113\.8/ })).toBeNull();
   });
 
   it('switches automatic blocking off', async () => {

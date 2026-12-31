@@ -84,3 +84,5 @@ imports.
 FE type field names MUST mirror BE DTO/Prisma field names **verbatim**. A rename
 that keeps the FE type internally consistent (e.g. `createdAt`→`receivedAt`)
 passes typecheck but breaks at runtime. Rename only the UI label, never the type.
+
+Review when: rule 12 changes or a kind of declaration gets a new home.

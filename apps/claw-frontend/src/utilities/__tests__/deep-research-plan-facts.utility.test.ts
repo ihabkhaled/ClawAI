@@ -35,18 +35,15 @@ describe('buildDeepResearchPlanFacts', () => {
     expect(facts?.overagePriceMicroUsd).toBeNull();
   });
 
-  it('carries the money cap per job of each plan, null when the catalogue has none', () => {
+  it('carries no spending cap, even when an older catalogue still sends one', () => {
     const facts = buildDeepResearchPlanFacts([
-      plan({
-        slug: 'free',
-        displayOrder: 0,
-        deepResearchJobsPerMonth: 2,
-        deepResearchMaxCostMicroUsdPerJob: 1_000_000,
-      }),
-      plan({ slug: 'pro', displayOrder: 1, deepResearchJobsPerMonth: 20 }),
+      {
+        ...plan({ slug: 'free', displayOrder: 0, deepResearchJobsPerMonth: 2 }),
+        ...{ deepResearchMaxCostMicroUsdPerJob: 1_234_567 },
+      },
     ]);
 
-    expect(facts?.plans.map((p) => p.maxCostMicroUsdPerJob)).toEqual([1_000_000, null]);
+    expect(JSON.stringify(facts)).not.toMatch(/maxCost|1234567/iu);
   });
 
   it('reads the price above the allowance from the catalogue, and ignores a zero or missing one', () => {

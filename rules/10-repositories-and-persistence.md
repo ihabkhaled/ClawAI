@@ -54,6 +54,8 @@ async findById(id: string): Promise<ConnectorWithProviderDefinition | null> {
   no raw-SQL calls.
 - **CI job** — Prisma generate/migrate step validates schema + migration presence.
 
+- Mechanism: `tools/lint/architecture/rules/repository-no-throw.mjs` - repositories do not throw.
+
 ## Related skills
 
 - [07-database-toolkit](../skills/07-database-toolkit.md)

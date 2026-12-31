@@ -8,6 +8,7 @@ import { LiveStatusCode } from '../../../common/enums/live-status-code.enum';
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
 import { LiveRunStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { LiveFailedRunRefundManager } from '../../billing/managers/live-failed-run-refund.manager';
 import type { LiveStreamEvent } from '../../realtime/types/live-stream-event.types';
 import { FencedRunWriter } from '../services/fenced-run-writer.service';
 import { RunEventEmitter } from '../services/run-event-emitter.service';
@@ -26,6 +27,7 @@ export class RunLifecycleManager {
     private readonly writer: FencedRunWriter,
     private readonly events: RunEventEmitter,
     private readonly rabbit: RabbitMQService,
+    private readonly refunds: LiveFailedRunRefundManager,
   ) {}
 
   /** PENDING → ACTIVE on first claim (a resumed ACTIVE/DELAYED run keeps its status). */
@@ -97,12 +99,23 @@ export class RunLifecycleManager {
         },
       });
     });
+    // Before the viewers hear of it, so the usage they re-read already has their seconds back.
+    if (status === LiveRunStatus.FAILED) await this.refundViewers(context.lease.runId);
     if (status === LiveRunStatus.ENDED)
       await this.events.emit([this.statusEvent(context, LiveStatusCode.ENDED)]);
     if (status === LiveRunStatus.FAILED) {
       await this.events.emit([this.statusEvent(context, LiveStatusCode.FAILED, { failureCode })]);
     }
     await this.announce(context, reason, endedAt, processedMs);
+  }
+
+  private async refundViewers(runId: string): Promise<void> {
+    try {
+      await this.refunds.refund(runId);
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message.slice(0, 160) : 'unknown';
+      this.logger.error(`run ${runId} failed and its free seconds were not given back: ${reason}`);
+    }
   }
 
   private async announce(

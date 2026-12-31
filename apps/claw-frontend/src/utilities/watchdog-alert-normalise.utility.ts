@@ -1,3 +1,6 @@
+import { WatchdogEvidenceMatchReason } from '@/enums/watchdog-evidence-match.enum';
+import { WatchdogEvidenceReason } from '@/enums/watchdog-evidence-reason.enum';
+import { WatchdogEvidenceState } from '@/enums/watchdog-evidence-state.enum';
 import type { WatchdogAlert } from '@/types/security-watchdog.types';
 import type {
   WatchdogAlertContext,
@@ -8,6 +11,8 @@ import type {
   WatchdogAlertTimelineEntry,
   WatchdogBan,
   WatchdogEvidenceMatch,
+  WatchdogLogEvidence,
+  WatchdogLogRow,
 } from '@/types/watchdog-attack.types';
 import { toWatchdogCampaign, toWatchdogProbeFamily } from '@/utilities/watchdog-campaign.utility';
 import { toWatchdogEnumValue, withWatchdogDomain } from '@/utilities/watchdog-wire.utility';
@@ -145,6 +150,63 @@ function toTimeline(raw: unknown): WatchdogAlertTimelineEntry[] {
   }));
 }
 
+function toMember<T extends string>(values: Record<string, T>, raw: unknown): T | null {
+  return Object.values(values).find((value) => value === raw) ?? null;
+}
+
+function toStatement(raw: unknown): string | null {
+  const record = toRecord(raw);
+  const verb = toText(record?.['verb']);
+  if (record === null || verb === null) {
+    return null;
+  }
+  const tables = Array.isArray(record['tables'])
+    ? record['tables'].filter((table): table is string => typeof table === 'string')
+    : [];
+  return `${verb} ${tables.join(', ')}`.trim();
+}
+
+function toLogRow(record: Record<string, unknown>): WatchdogLogRow | null {
+  const time = toText(record['time']);
+  const service = toText(record['service']);
+  if (time === null || service === null) {
+    return null;
+  }
+  return {
+    time,
+    service,
+    level: toText(record['level']) ?? '',
+    match: toMember(WatchdogEvidenceMatchReason, record['match']),
+    status: toCount(record['status']),
+    method: toText(record['method']),
+    route: toText(record['route']),
+    requestId: toText(record['requestId']),
+    userId: toText(record['userId']),
+    username: toText(record['username']),
+    email: toText(record['email']),
+    ip: toText(record['ip']),
+    code: toText(record['code']),
+    statement: toStatement(record['statement']),
+  };
+}
+
+/** Null when the service sent no log evidence. A state this page does not know reads as unavailable. */
+function toLogEvidence(raw: unknown): WatchdogLogEvidence | null {
+  const record = toRecord(raw);
+  if (record === null) {
+    return null;
+  }
+  return {
+    state: toMember(WatchdogEvidenceState, record['state']) ?? WatchdogEvidenceState.UNAVAILABLE,
+    reason: toMember(WatchdogEvidenceReason, record['reason']),
+    collectedAt: toText(record['collectedAt']),
+    truncated: record['truncated'] === true,
+    rows: toRecords(record['rows'])
+      .map(toLogRow)
+      .filter((row): row is WatchdogLogRow => row !== null),
+  };
+}
+
 /** A detail answer with every missing part as null, so a thin or old alert never crashes the panel. */
 export function normaliseWatchdogAlertDetail(raw: unknown): WatchdogAlertDetailData {
   const record = toRecord(raw);
@@ -162,5 +224,6 @@ export function normaliseWatchdogAlertDetail(raw: unknown): WatchdogAlertDetailD
     context: toContext(record['context']),
     query: toQuery(record['query']),
     timeline: toTimeline(record['timeline']),
+    logEvidence: toLogEvidence(record['logEvidence']),
   };
 }

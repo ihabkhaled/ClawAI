@@ -215,16 +215,17 @@ export class ChatContextGatewayManager {
       this.mediaLinks === undefined ||
       request.threadId === null ||
       latest === undefined ||
-      !MEDIA_LINK_SURFACES.has(request.surface) ||
+      !(MEDIA_LINK_SURFACES.has(request.surface) || request.linkText !== undefined) ||
       hasPreparedMediaLinks(latest.metadata)
     ) {
       return unchanged;
     }
+    const words = request.linkText ?? latest.content;
     const searchUrls = urlsOfEvidenceBlock(request.researchEvidenceInstruction ?? '');
     const known = threadMediaLinks(windowed);
     // A follow-up with no link may still need to see one the thread only read.
     if (
-      pastedMediaCandidates(latest.content).length === 0 &&
+      pastedMediaCandidates(words).length === 0 &&
       searchUrls.length === 0 &&
       !known.some(isFollowUpCandidate)
     ) {
@@ -233,7 +234,7 @@ export class ChatContextGatewayManager {
     const turn = await this.mediaLinks.prepare({
       userId: request.userId,
       threadId: request.threadId,
-      text: latest.content,
+      text: words,
       searchUrls,
       known,
     });

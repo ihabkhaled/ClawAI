@@ -9,7 +9,12 @@ export type WatchdogOperationsTranslation = {
     someMissing: string;
     silent: string;
     blind: string;
-    jobs: { 'exposure-check': string; 'deployment-markers': string; 'exploit-watch': string };
+    jobs: {
+      'exposure-check': string;
+      'deployment-markers': string;
+      'exploit-watch': string;
+      'metric-alerts': string;
+    };
   };
   onCall: {
     heading: string;

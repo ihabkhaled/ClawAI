@@ -13,12 +13,18 @@ import {
   DEEP_NOT_DELETABLE_MESSAGE_KEY,
 } from '../constants/deep-admission.constants';
 import {
+  DEEP_DISCLOSURE_WITHDRAW_LATE_CODE,
+  DEEP_DISCLOSURE_WITHDRAW_LATE_MESSAGE_KEY,
+} from '../constants/deep-disclosure.constants';
+import {
   DEEP_JOB_NOT_READY_CODE,
   DEEP_JOB_NOT_READY_MESSAGE_KEY,
 } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
+import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -26,15 +32,26 @@ import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
-import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
-import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
+import { DeepDisclosureService } from './deep-disclosure.service';
+import { DeepJobMoneyService } from './deep-job-money.service';
 import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
+import { FINISHED_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
+import { hasAcceptedLimit } from '../utilities/deep-job-pause.utility';
+import { ownerPauseViewOf, readDeepOwnerPauseRules } from '../utilities/deep-owner-pause.utility';
+import { wordCountOf } from '../utilities/deep-evidence.utility';
+import { fallbackReportOf, needsFallbackReport } from '../utilities/deep-fallback-report.utility';
+import { readDeepPlannerLimits } from '../utilities/deep-planner-limits.utility';
 import { isActiveStatus, queuePositionOf, toJobView } from '../utilities/deep-job-view.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
-import type { DeepJobDetail, DeepJobListResult, DeepJobView } from '../types/deep-research.types';
+import type {
+  DeepJobDetail,
+  DeepJobListResult,
+  DeepJobReportView,
+  DeepJobView,
+} from '../types/deep-research.types';
 
 /** An owner's jobs: list, read, cancel and use the result in a chat. Another user's job is a 404. */
 @Injectable()
@@ -48,13 +65,35 @@ export class DeepResearchJobsService {
     private readonly evidence: ResearchEvidenceStoreService,
     private readonly ends: DeepJobEndManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
-    @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
     @Optional() private readonly reader?: CachedSettingsReader,
+    // Absent: an ended job without a report shows none, only its sources.
+    @Optional() private readonly fallbackSources?: ResearchJobEvidenceRepository,
+    @Optional() private readonly money?: DeepJobMoneyService,
+    @Optional() private readonly pauses?: DeepJobPauseManager,
+    @Optional() private readonly disclosure?: DeepDisclosureService,
   ) {}
 
-  private freeWaitMinutes(): number {
-    return (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
-      .freeJobPriorityAfterMinutes;
+  /**
+   * Takes back the consent of one of the owner's jobs. A job still researching then ends before it sends anything
+   * more. Once the report is being written, or the job is over, there is nothing left to stop.
+   */
+  async withdrawConsent(userId: string, id: string): Promise<DeepJobDetail> {
+    const job = await this.owned(userId, id);
+    if (job.status === ResearchJobStatus.WRITING || !isActiveStatus(job.status)) {
+      throw new BusinessException(
+        DEEP_DISCLOSURE_WITHDRAW_LATE_MESSAGE_KEY,
+        DEEP_DISCLOSURE_WITHDRAW_LATE_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    await this.disclosure?.withdraw(job, new Date());
+    return this.get(userId, id);
+  }
+
+  private async consentActiveOf(job: ResearchJob): Promise<boolean> {
+    return job.status === ResearchJobStatus.WRITING || !isActiveStatus(job.status)
+      ? false
+      : ((await this.disclosure?.hasActiveConsent(job)) ?? false);
   }
 
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
@@ -63,7 +102,7 @@ export class DeepResearchJobsService {
     const tunables = readDeepDiscoveryTunables(this.reader);
     const { rows, total } = await this.lists.listPage(userId, query);
     const queued = rows.some((job) => job.status === ResearchJobStatus.QUEUED)
-      ? await this.jobs.queuedOrder(this.freeWaitMinutes())
+      ? await this.jobs.queuedOrder()
       : [];
     return {
       data: rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id), tunables)),
@@ -81,10 +120,15 @@ export class DeepResearchJobsService {
     const now = new Date();
     const [rows, queued] = await Promise.all([
       this.jobs.listOwned(userId, readDeepJobRunLimits(this.reader).jobListLimit),
-      this.jobs.queuedOrder(this.freeWaitMinutes()),
+      this.jobs.queuedOrder(),
     ]);
     const tunables = readDeepDiscoveryTunables(this.reader);
     return rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id), tunables));
+  }
+
+  /** Whether this person still has a job of their own to open. */
+  hasHistory(userId: string): Promise<boolean> {
+    return this.jobs.hasOwned(userId);
   }
 
   async get(userId: string, id: string): Promise<DeepJobDetail> {
@@ -97,16 +141,39 @@ export class DeepResearchJobsService {
     const now = new Date();
     const position =
       job.status === ResearchJobStatus.QUEUED
-        ? queuePositionOf(await this.jobs.queuedOrder(this.freeWaitMinutes()), id)
+        ? queuePositionOf(await this.jobs.queuedOrder(), id)
         : null;
+    const money = await this.money?.viewOf(job);
+    const view = toJobView(job, now, position, readDeepDiscoveryTunables(this.reader));
     return {
-      ...toJobView(job, now, position, readDeepDiscoveryTunables(this.reader)),
+      ...view,
+      // The pause asks for money, so it says how much can be added now.
+      ...(view.pause === undefined || view.pause === null
+        ? {}
+        : { pause: { ...view.pause, topUp: money?.topUp ?? null } }),
+      ...(money === undefined ? {} : { money }),
+      consentActive: await this.consentActiveOf(job),
+      ...ownerPauseViewOf(job, readDeepOwnerPauseRules(this.reader), now.getTime()),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
-      reportMarkdown: job.reportMarkdown,
-      reportWordCount: job.reportWordCount,
+      ...(await this.reportOf(job)),
       sources: sources.map(toSourceView),
     };
+  }
+
+  /** The stored report; for an ended job with sources and none, the source-list report built from its rows. */
+  private async reportOf(job: ResearchJob): Promise<DeepJobReportView> {
+    const fallback =
+      needsFallbackReport(job) && this.fallbackSources !== undefined
+        ? fallbackReportOf(
+            job,
+            await this.fallbackSources.sourcesForEvidence(job.id),
+            readDeepPlannerLimits(this.reader).evidenceMaxSources,
+          )
+        : null;
+    return fallback === null
+      ? { reportMarkdown: job.reportMarkdown, reportWordCount: job.reportWordCount }
+      : { reportMarkdown: fallback, reportWordCount: wordCountOf(fallback) };
   }
 
   /**
@@ -122,6 +189,9 @@ export class DeepResearchJobsService {
         await this.jobs.cancelWriting(id, userId, DeepJobStopReason.CANCELLED_BY_USER, new Date())
       ) {
         await this.ends.ended(id);
+      } else {
+        // The report arrived first (nothing is changed) or only a newer image may end this job: the wish is kept for it.
+        await this.jobs.requestCancel(id, userId);
       }
       return this.get(userId, id);
     }
@@ -138,8 +208,30 @@ export class DeepResearchJobsService {
     );
     if (free !== null) {
       await this.finalizer.finalize(free, leaseToken, DeepJobStopReason.CANCELLED_BY_USER);
+    } else {
+      await this.cancelPaused(userId, id);
     }
     return this.get(userId, id);
+  }
+
+  /**
+   * A job waiting for a decision has no worker either. The wish is already on the row, so a pause that changes hands
+   * right now is still cancelled by the next sweep; one that just went to its report ends here.
+   */
+  private async cancelPaused(userId: string, id: string): Promise<void> {
+    const job = await this.jobs.findById(id);
+    if (job === null || !hasAcceptedLimit(job)) {
+      return;
+    }
+    if (job.status !== ResearchJobStatus.WRITING) {
+      await this.pauses?.cancel(job);
+      return;
+    }
+    if (
+      await this.jobs.cancelWriting(id, userId, DeepJobStopReason.CANCELLED_BY_USER, new Date())
+    ) {
+      await this.ends.ended(id);
+    }
   }
 
   /**
@@ -148,7 +240,7 @@ export class DeepResearchJobsService {
    */
   async remove(userId: string, id: string): Promise<void> {
     const job = await this.owned(userId, id);
-    if (isActiveStatus(job.status)) {
+    if (!FINISHED_JOB_STATUSES.includes(job.status)) {
       throw new BusinessException(
         DEEP_NOT_DELETABLE_MESSAGE_KEY,
         DEEP_NOT_DELETABLE_CODE,

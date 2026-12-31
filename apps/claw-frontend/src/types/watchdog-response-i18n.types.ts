@@ -16,6 +16,7 @@ export type WatchdogResponseTranslation = {
   historyEmpty: string;
   decidedAt: string;
   expiresAt: string;
+  accountsUntil: string;
   unblockedBy: string;
   unblock: string;
   confirmTitle: string;

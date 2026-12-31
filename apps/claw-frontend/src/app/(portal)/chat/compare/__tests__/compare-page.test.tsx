@@ -1,14 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type * as NavigationModule from 'next/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import ComparePage from '@/app/(portal)/chat/compare/page';
 import { ResearchMode } from '@/enums';
 import { ComposerAttachmentState } from '@/enums/composer-attachment-state.enum';
+import { useSurfaceLimitNoticeStore } from '@/stores/surface-limit-notice.store';
 import type {
   ComposerAttachmentChip,
   PendingComposerUpload,
 } from '@/types/composer-attachment.types';
+import { resolveChatLimitNoticeFromCode } from '@/utilities/chat-limit-notice.utility';
 
 // Compare is the one chat mode that does NOT compose OrchestrationPageShell,
 // so the recorder and the shared research control had to be wired by hand.
@@ -90,6 +92,9 @@ vi.mock('@/hooks/auth/use-plan-features', () => ({
   usePlanFeatures: () => ({ has: () => true, isAdmin: false, isLoading: false }),
 }));
 
+vi.mock('@/components/chat/chat-limit-notice-card', () => ({
+  ChatLimitNoticeCard: () => <div data-testid="limit-card" />,
+}));
 vi.mock('@/components/chat/plugin-prompts-host', () => ({
   PluginPromptsHost: ({ conversationId }: { conversationId?: string | null }) => (
     <div data-testid="plugin-prompts-host" data-conversation={conversationId ?? ''} />
@@ -287,5 +292,27 @@ describe('ComparePage — per-attachment status (same as chat)', () => {
     expect(cancel).toHaveAccessibleName('chat.attachment.cancelUpload:talk.mp4');
     fireEvent.click(cancel);
     expect(mockCancelUpload).toHaveBeenCalledWith('upload-2');
+  });
+});
+
+// Live check 2026-12-31: at 1366x900 the card was drawn below the visible screen.
+describe('ComparePage — limit card is brought into view', () => {
+  it('scrolls to the card and focuses it when a refusal arrives, without smooth motion', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<ComparePage />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    act(() =>
+      useSurfaceLimitNoticeStore
+        .getState()
+        .setNotice(resolveChatLimitNoticeFromCode('QUOTA_DAILY_EXCEEDED')),
+    );
+
+    const region = screen.getByRole('group', { name: 'chat.limits.dailyTokensTitle' });
+    // No `behavior`: the jump is instant, so reduced motion is respected.
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrollIntoView.mock.contexts[0]).toBe(region);
+    expect(region).toHaveFocus();
   });
 });

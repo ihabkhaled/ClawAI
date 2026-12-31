@@ -1,7 +1,13 @@
+import type { DeepResearchPriceLineKey } from '@claw/shared-types';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
+import { DeepResearchDisclosureDialog } from '@/components/research/deep/deep-research-disclosure-dialog';
+import { DeepResearchOptionList } from '@/components/research/deep/deep-research-option-list';
+import { DeepResearchRetentionLine } from '@/components/research/deep/deep-research-retention-line';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,7 +27,11 @@ import { ROUTES } from '@/constants/routes.constants';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import { useTranslation } from '@/lib/i18n';
 import type { DeepResearchGateDialogProps } from '@/types/deep-research-chat.types';
-import { feePercentText, pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
+import {
+  clampBudget,
+  optionsChoiceOf,
+  pickedBudgetOf,
+} from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 /**
@@ -33,15 +43,37 @@ export function DeepResearchGateDialog({
   open,
   onConfirm,
   onClose,
+  disclosure,
 }: DeepResearchGateDialogProps): React.ReactElement | null {
   const { t, locale } = useTranslation();
   // The budget the person drags to; it resets whenever the box opens on a new start value.
   const [picked, setPicked] = useState<{ start: number; value: number } | null>(null);
+  // Ticked extras belong to the box they were ticked in.
+  const [ticked, setTicked] = useState<{
+    gate: DeepResearchGateDialogProps['gate'];
+    keys: DeepResearchPriceLineKey[];
+  }>({ gate: null, keys: [] });
+  if (disclosure !== undefined && disclosure.check !== null) {
+    return <DeepResearchDisclosureDialog t={t} locale={locale} disclosure={disclosure} />;
+  }
   if (gate === null) {
     return null;
   }
-  const budget = gate.budget;
-  const budgetValue = pickedBudgetOf(picked, budget);
+  const keys = ticked.gate === gate ? ticked.keys : [];
+  const extras = optionsChoiceOf(gate.quote, keys);
+  // Each ticked extra raises the smallest budget by its price.
+  const budget =
+    gate.budget === undefined || extras === null
+      ? gate.budget
+      : { ...gate.budget, minMicroUsd: extras.minMicroUsd };
+  const dragged = pickedBudgetOf(picked, gate.budget);
+  const budgetValue = budget === undefined ? dragged : clampBudget(budget, dragged);
+  const money = {
+    ...(budget === undefined ? {} : { budgetMicroUsd: budgetValue }),
+    ...(extras === null || extras.chosen.length === 0
+      ? {}
+      : { deepResearchOptions: extras.chosen }),
+  };
   const price = budget === undefined ? (gate.price ?? '') : formatEstimatedUsd(budgetValue, locale);
   const isPaid = gate.kind === DeepResearchGateKind.PAID;
   const canStart = isPaid || gate.kind === DeepResearchGateKind.WARN;
@@ -58,18 +90,38 @@ export function DeepResearchGateDialog({
           <DialogTitle>
             {budget === undefined
               ? t(DEEP_RESEARCH_GATE_TITLE_KEYS[gate.kind], { price })
-              : t('deepResearchJobs.budget.title')}
+              : t(
+                  gate.quote === undefined
+                    ? 'deepResearchJobs.budget.title'
+                    : 'deepResearchJobs.quote.title',
+                )}
           </DialogTitle>
           {gate.kind === DeepResearchGateKind.BLOCKED ? null : (
             <DialogDescription>
               {budget === undefined
                 ? t(DEEP_RESEARCH_GATE_BODY_KEYS[gate.kind], { price })
-                : t('deepResearchJobs.budget.body', {
-                    fee: feePercentText(budget.marginBps, locale),
-                  })}
+                : t(
+                    gate.quote === undefined
+                      ? 'deepResearchJobs.budget.body'
+                      : 'deepResearchJobs.quote.body',
+                  )}
             </DialogDescription>
           )}
         </DialogHeader>
+        {extras === null ? null : (
+          <DeepResearchOptionList
+            t={t}
+            locale={locale}
+            options={{
+              ...extras,
+              toggle: (key) =>
+                setTicked({
+                  gate,
+                  keys: keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
+                }),
+            }}
+          />
+        )}
         {budget === undefined ? null : (
           <DeepResearchBudgetPicker
             t={t}
@@ -79,6 +131,7 @@ export function DeepResearchGateDialog({
             onChange={(next) => setPicked({ start: budget.initialMicroUsd, value: next })}
           />
         )}
+        <DeepResearchRetentionLine t={t} days={gate.quote?.retentionDays} />
         {gate.reportWords === undefined ? null : (
           <p className="text-muted-foreground text-xs" data-testid="deep-research-gate-words">
             {t('deepResearchChat.gate.reportWords', {
@@ -98,6 +151,12 @@ export function DeepResearchGateDialog({
             ))}
           </ul>
         ) : null}
+        {canStart ? (
+          <>
+            <PortalPricingStageNotice />
+            <PortalDeepResearchPriceRules />
+          </>
+        ) : null}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>
             {canStart ? t('common.cancel') : t('common.close')}
@@ -115,7 +174,7 @@ export function DeepResearchGateDialog({
               onClick={() =>
                 onConfirm({
                   smallerReport: true,
-                  ...(budget === undefined ? {} : { budgetMicroUsd: budgetValue }),
+                  ...money,
                 })
               }
               data-testid="deep-research-gate-smaller"
@@ -135,7 +194,7 @@ export function DeepResearchGateDialog({
                   onClick={() =>
                     onConfirm({
                       model: { provider: other.provider, model: other.model },
-                      ...(budget === undefined ? {} : { budgetMicroUsd: budgetValue }),
+                      ...money,
                     })
                   }
                   data-testid="deep-research-gate-other-model"
@@ -146,9 +205,7 @@ export function DeepResearchGateDialog({
             : null}
           {canStart ? (
             <Button
-              onClick={() =>
-                budget === undefined ? onConfirm() : onConfirm({ budgetMicroUsd: budgetValue })
-              }
+              onClick={() => (budget === undefined ? onConfirm() : onConfirm(money))}
               data-testid="deep-research-gate-confirm"
             >
               {confirmLabel}

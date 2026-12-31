@@ -126,7 +126,7 @@ that percent is.
 | `samplingMs`                                    | Image: time spent in sampler stage (k-diffusion, Euler, etc.).                       |
 | `saveMs`                                        | Image: encode+disk save time.                                                        |
 | `promptTokens` / `outputTokens` / `totalTokens` | When the runtime reports them.                                                       |
-| `tokensPerSecond`                               | Computed by the adapter, NOT the FE.                                                 |
+| `tokensPerSecond`                               | Computed by the adapter, NOT the FE. Chat streams leave it out under 500 ms of text. |
 | `currentStep` / `totalSteps`                    | Image runtimes — sampler step counter.                                               |
 | `stepsPerSecond`                                | Image runtimes — sampler throughput.                                                 |
 | `queuePosition`                                 | When the runtime queues (ComfyUI, llama.cpp single-slot).                            |
@@ -622,6 +622,15 @@ music, shots, assemble, check; there is no pictures step; a voice or music that 
 written by the image-service worker, which holds a lease on the project (`media.video.leaseSeconds`) and ticks every
 `media.video.workerTickSeconds`. Live since 2026-12-24 (a filmed and a drawn video passed); the polling numbers should be rechecked against the
 frontend constant when the card changes. Flow: [end-to-end-data-flow](end-to-end-data-flow.md#media-flows-voice-clip-video-project-vendor-tools-2026-12-24).
+
+---
+
+## 13. A coding agent's answer preview (2026-12-30)
+
+The coding agent's run does not use the SSE envelope above; it reads the run journal. With
+`chat.agentPreviewEnabled` on, the journal also carries `model.preview` `{turnId, text, hidden?}` while the model
+writes. It is display only and is replaced by `model.delta`. Off by default. See
+[ADR-337](../13-adr/adr-337-a-coding-answer-is-previewed-while-it-is-written.md).
 
 ---
 

@@ -1,5 +1,7 @@
 # Claw Connector Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 Connector microservice for the Claw platform. Manages AI provider connectors, models, health events, and sync runs. Runs on port 4003 with its own PostgreSQL database (claw_connectors).
@@ -453,3 +455,8 @@ A new field a caller reads goes into its view in the same change. A cut Ollama c
 `modules/tunable-settings` (rule 76, ADR-300), API `/api/v1/connectors/admin/tunable-settings`, admin page
 `/admin/settings/connector`. `connector.ollamaCatalogMaxModels` (250, 50 to 3000) is the most models an Ollama sync keeps;
 what is left out is logged as a warning. `GET /api/v1/metrics` serves the registry's counters inside the network.
+
+## Effort values include "off" (ADR-358, 2026-12-31)
+
+- `effort_values` must list `none` or `minimal` when the model takes it: chat sends the lowest value by default, so a
+  missing `none` switches thinking on for a model that is off by default. Check the vendor's model page for each new row.

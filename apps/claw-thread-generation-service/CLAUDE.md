@@ -1,5 +1,7 @@
 # Thread Generation Service
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 Owns isolated generation jobs, durable checkpoints, attempts, cancellation,
 progress, and the dedicated queue. Chat snapshots and research evidence come
 from their owning services; never read another service's database.

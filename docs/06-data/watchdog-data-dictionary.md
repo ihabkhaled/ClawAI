@@ -8,24 +8,27 @@ Database: `claw_security_watchdog` (`WATCHDOG_MONGO_DB`), on the watchdog's own 
 
 ## Collections
 
-| Collection                   | One row is                                  | Written by                       | Expires                           |
-| ---------------------------- | ------------------------------------------- | -------------------------------- | --------------------------------- |
-| `watchdog_events`            | One thing a watcher saw                     | every watcher                    | 90 days, archived first           |
-| `watchdog_alerts`            | One thing an admin should look at           | alerting                         | Never                             |
-| `watchdog_actions`           | One action taken (today: by fail2ban)       | fail2ban watcher                 | 90 days, archived first           |
-| `watchdog_findings`          | A remembered baseline entry (or AI verdict) | log, host and cert-vuln watchers | Verdicts 90 days; baselines never |
-| `watchdog_heartbeat_history` | A watcher's state at one moment             | HTTP server                      | 90 days (TTL index)               |
-| `watchdog_alert_triage`      | Notes, snooze and resolution of one alert   | triage                           | Never                             |
-| `watchdog_suppressions`      | One "do not tell me about this" rule        | triage                           | Rules expire; rows stay           |
-| `watchdog_triage_audit`      | Who changed what in triage                  | triage                           | Never                             |
-| `watchdog_notify_state`      | When each scheduled message last went       | notifications                    | A few documents                   |
-| `watchdog_send_outbox`       | One failed message waiting for a retry      | notifications                    | Until sent or given up            |
-| `watchdog_log_chain`         | One link of the tamper-evident hash chain   | self-protection                  | About the newest 200,000          |
-| `watchdog_log_chain_marks`   | Where the chain starts and how far it got   | self-protection                  | Single document                   |
-| `watchdog_mcp_feed_cursor`   | Where the MCP feed was read up to           | MCP watcher                      | Single document                   |
-| `watchdog_settings`          | The two admin switches                      | admin settings                   | Single document                   |
-| `watchdog_poller_state`      | Alert poller position; backfill done mark   | alerting, explorer               | Two documents                     |
-| `watchdog_model_config`      | The model choice for one AI role            | admin settings                   | Never                             |
+| Collection                         | One row is                                  | Written by                       | Expires                           |
+| ---------------------------------- | ------------------------------------------- | -------------------------------- | --------------------------------- |
+| `watchdog_events`                  | One thing a watcher saw                     | every watcher                    | 90 days, archived first           |
+| `watchdog_alerts`                  | One thing an admin should look at           | alerting                         | Never                             |
+| `watchdog_actions`                 | One action taken (today: by fail2ban)       | fail2ban watcher                 | 90 days, archived first           |
+| `watchdog_findings`                | A remembered baseline entry (or AI verdict) | log, host and cert-vuln watchers | Verdicts 90 days; baselines never |
+| `watchdog_heartbeat_history`       | A watcher's state at one moment             | HTTP server                      | 90 days (TTL index)               |
+| `watchdog_alert_triage`            | Notes, snooze and resolution of one alert   | triage                           | Never                             |
+| `watchdog_suppressions`            | One "do not tell me about this" rule        | triage                           | Rules expire; rows stay           |
+| `watchdog_triage_audit`            | Who changed what in triage                  | triage                           | Never                             |
+| `watchdog_notify_state`            | When each scheduled message last went       | notifications                    | A few documents                   |
+| `watchdog_send_outbox`             | One failed message waiting for a retry      | notifications                    | Until sent or given up            |
+| `watchdog_log_chain`               | One link of the tamper-evident hash chain   | self-protection                  | About the newest 200,000          |
+| `watchdog_log_chain_marks`         | Where the chain starts and how far it got   | self-protection                  | Single document                   |
+| `watchdog_mcp_feed_cursor`         | Where the MCP feed was read up to           | MCP watcher                      | Single document                   |
+| `watchdog_settings`                | The two admin switches                      | admin settings                   | Single document                   |
+| `watchdog_poller_state`            | Alert poller position; backfill done mark   | alerting, explorer               | Two documents                     |
+| `watchdog_model_config`            | The model choice for one AI role            | admin settings                   | Never                             |
+| `watchdog_alert_evidence`          | The log lines saved around one alert        | evidence collector               | 90 days, archived first           |
+| `watchdog_tunable_settings`        | One adjustable watchdog cap                 | admin settings                   | Never                             |
+| `watchdog_tunable_setting_history` | One past value of a cap                     | admin settings                   | Never                             |
 
 ## `watchdog_events`
 
@@ -309,14 +312,14 @@ One entry per stored event. See the [data flow](../03-architecture/watchdog-data
 
 ## Auto-block and AI collections (ADR-282)
 
-| Collection                   | One document is               | Fields                                                                                                                                                                    | Kept                    |
-| ---------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `watchdog_blocks`            | one decision about an address | `id`, `address`, `status` (active, lifted, expired, skipped), `kind`, `reason`, `eventId`, `requests`, `createdAt`, `expiresAt`, `endedAt`, `endedByUserId`, `skipReason` | not archived or deleted |
-| `watchdog_admin_addresses`   | an address an admin used      | address and last time seen                                                                                                                                                | expires by TTL index    |
-| `watchdog_response_settings` | the auto-block switch         | `_id: "auto-block"`, `enabled`, who and when. No document means on                                                                                                        | one                     |
-| `watchdog_ai_settings`       | the AI settings               | `_id: "alert-analysis"`, `enabled`, provider, model, who and when. No document means off. Old rows also hold an unused cap and prices                                     | one                     |
-| `watchdog_ai_usage`          | the AI call throttle          | `_id: "model-calls"`, `recentCalls`: start times of the last 30 calls. Older per-day spend rows are no longer read                                                        | not deleted             |
-| `watchdog_ai_analyses`       | the analysis of one alert     | `alertId`, status, verdict or failure, model, time. `requestedByUserId` is null; old rows may name an admin and hold a cost                                               | not deleted             |
+| Collection                   | One document is               | Fields                                                                                                                                                                                                                                                    | Kept                    |
+| ---------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `watchdog_blocks`            | one decision about an address | `id`, `address`, `status` (active, lifted, expired, skipped), `kind`, `reason`, `eventId`, `requests`, `createdAt`, `expiresAt`, `endedAt`, `endedByUserId`, `skipReason`, `accountIds` (accounts auth-service blocked with it; absent before 2026-12-30) | not archived or deleted |
+| `watchdog_admin_addresses`   | an address an admin used      | address and last time seen                                                                                                                                                                                                                                | expires by TTL index    |
+| `watchdog_response_settings` | the auto-block switch         | `_id: "auto-block"`, `enabled`, who and when. No document means on                                                                                                                                                                                        | one                     |
+| `watchdog_ai_settings`       | the AI settings               | `_id: "alert-analysis"`, `enabled`, provider, model, who and when. No document means off. Old rows also hold an unused cap and prices                                                                                                                     | one                     |
+| `watchdog_ai_usage`          | the AI call throttle          | `_id: "model-calls"`, `recentCalls`: start times of the last 30 calls. Older per-day spend rows are no longer read                                                                                                                                        | not deleted             |
+| `watchdog_ai_analyses`       | the analysis of one alert     | `alertId`, status, verdict or failure, model, time. `requestedByUserId` is null; old rows may name an admin and hold a cost                                                                                                                               | not deleted             |
 
 ## `watchdog_settings`
 
@@ -343,3 +346,57 @@ One entry per stored event. See the [data flow](../03-architecture/watchdog-data
 | `createdAt`, `updatedAt` | Dates                              |
 
 The AI pipeline's reader expects `provider` instead of `connector`. Reconcile that before starting the pipeline.
+
+## `watchdog_alert_evidence` (ADR-333)
+
+One document per alert, written once: a second write for the same alert changes nothing. Names from
+`src/evidence/evidence.constants.ts`, fields from `AlertEvidenceDocument` in `evidence.types.ts`.
+
+| Field         | Meaning                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `_id`         | The alert id. One snapshot per alert                                                                                |
+| `state`       | `pending`, `collecting`, `collected`, `partial`, `unavailable` or `skipped`                                         |
+| `reason`      | Null, or `not-configured`, `service-unreachable`, `timeout`, `bad-response`, `hourly-cap`, `too-old`, `store-error` |
+| `eventAt`     | When the alert's event happened; the window is read around it                                                       |
+| `dueAt`       | When the snapshot may be collected (the event plus the delay)                                                       |
+| `createdAt`   | When the row was written; the hourly cap counts rows newer than an hour before now with state not `skipped`         |
+| `claimedAt`   | When a collector took it; null while `pending`. A claim older than 5 minutes is stale                               |
+| `collectedAt` | When the read finished; null before that                                                                            |
+| `requestId`   | The request id searched for, when the alert had one                                                                 |
+| `source`      | The address searched for                                                                                            |
+| `database`    | The database whose error was searched for, when kept as `service-error`                                             |
+| `attempts`    | How often it was claimed; at the cap it becomes `unavailable`                                                       |
+| `rows`        | The kept log rows. A `LogRow` plus `match` (`request-id`, `source-address`, `service-error`)                        |
+| `truncated`   | True when the size or row cap cut the answer (`partial`)                                                            |
+
+A `LogRow` holds `time`, `service`, `level` and, when the line had them, `status`, `method`, `route`,
+`requestId`, `userId`, `username`, `email`, `ip`, `code` and `statement` (`{ verb, tables }`). Each text field is cut
+at 256 characters, at most 8 table names are kept, and only allowlisted fields are stored: never a raw line.
+
+## `watchdog_tunable_settings`
+
+One document per key, keyed by the setting name. The watchdog's Mongo is a single node, so there are no transactions:
+a version check keeps two writers apart and the history row is written just after the value
+(`evidence-settings.store.ts`). Eight keys, all `watchdog.evidence.`:
+`enabled`, `delaySeconds`, `windowSeconds`, `maxRows`, `maxKilobytes`, `maxPerHour`, `timeoutSeconds`, `maxAttempts`.
+
+| Field         | Meaning                                                            |
+| ------------- | ------------------------------------------------------------------ |
+| `_id`         | The setting key, e.g. `watchdog.evidence.maxRows`. One row per key |
+| `value`       | The current value; a number, or true/false for `enabled`           |
+| `version`     | Counts the writes. A write must name the version it saw            |
+| `updatedAt`   | When it was last written                                           |
+| `updatedBy`   | Which admin wrote it                                               |
+| `defaultHash` | Hash of the default, so a return to the default can be recognised  |
+
+## `watchdog_tunable_setting_history`
+
+One document per change of a cap. Read newest first, the API returns the newest 50 per key.
+
+| Field       | Meaning                               |
+| ----------- | ------------------------------------- |
+| `key`       | The setting key the row is about      |
+| `value`     | The value written, or the one removed |
+| `version`   | The version that write produced       |
+| `updatedBy` | Which admin made the change           |
+| `createdAt` | When, as an ISO 8601 string           |

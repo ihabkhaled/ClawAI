@@ -1,5 +1,7 @@
 # file-manage: search and delete my files from chat
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Service-token routes under `internal/file-manage` (chat-service only): `search`, `delete-preview`, `delete-confirm`.
 
 - **Owner-checked.** `userId` is the authenticated turn's. One id that is not theirs makes the whole request 404.

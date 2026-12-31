@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardFa } from './deep-research-dashboard/fa';
 import { deepResearchHubFa } from './deep-research-hub/fa';
 import { deepResearchJobsFa } from './deep-research-jobs/fa';
 import { deepResearchPlanFa } from './deep-research-plan/fa';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareFa } from './deep-research-share/fa';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityFa } from './plan-affordability/fa';
 import { platformModelsFa } from './platform-models/fa';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceFa } from './research-governance/fa';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsFa } from './speech-costs/fa';
@@ -89,6 +99,11 @@ export const fa: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.fa,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fa,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fa,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.fa,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.fa,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.fa,
+  answerChart: ANSWER_CHART_TRANSLATIONS.fa,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.fa,
   codeLabels: CODE_LABELS_TRANSLATIONS.fa,
   uiText: UI_TEXT_TRANSLATIONS.fa,
   threadReview: THREAD_REVIEW_TRANSLATIONS.fa,
@@ -101,6 +116,7 @@ export const fa: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.fa,
   featureAccess: featureAccessFa,
   deepResearchPlan: deepResearchPlanFa,
+  planAffordability: planAffordabilityFa,
   platformModels: platformModelsFa,
   workspace: {
     ai_action: {
@@ -1341,6 +1357,7 @@ export const fa: TranslationDictionary = {
     imageGeneration: 'تولید تصویر',
     generatedImage: 'تصویر تولید شده',
     downloadImage: 'دانلود تصویر',
+    externalImageNotShown: 'تصویر خارجی بارگیری نشد',
     fileGeneration: 'تولید فایل',
     generatingFile: 'در حال تولید فایل...',
     fileGenerationFailed: 'تولید فایل انجام نشد',
@@ -1687,6 +1704,7 @@ export const fa: TranslationDictionary = {
       imagesDropped:
         'تصاویر حذف شدند: حالت فقط محلی هیچ مدلی با قابلیت دید نصب نشده است.برای فعال کردن، لاوا یا رویای ماه را از کاتالوگ مدل بکشید.',
     },
+    stoppedNotice: 'این پاسخ پیش از تمام شدن متوقف شد.',
     truncated: {
       title: 'پاسخ کوتاه شد',
       body: 'پاسخ به سقف طول خود رسید و قطع شد. برای دریافت پاسخ کامل، دوباره تولید کنید.',
@@ -3048,7 +3066,6 @@ export const fa: TranslationDictionary = {
 
     judgeRanked: 'رتبه {rank} · {score}/{max}',
     modelsProcessing: 'پردازش مدل ...',
-    processingMessage: 'در حال پردازش پیام شما...',
     viewRaw: 'خام',
     viewMarkdown: 'مارک داون',
     copy: 'کپی کنید',
@@ -5176,6 +5193,7 @@ export const fa: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fa,
   deepResearch: deepResearchFa,
   deepResearchJobs: deepResearchJobsFa,
+  deepResearchShare: deepResearchShareFa,
   deepResearchChat: deepResearchChatFa,
   deepResearchDashboard: deepResearchDashboardFa,
   deepResearchHub: deepResearchHubFa,
@@ -5808,7 +5826,7 @@ export const fa: TranslationDictionary = {
       genericDescription: 'مکالمه ای که به صورت عمومی از ClawAI به اشتراک گذاشته شده است.',
       published: '{date} منتشر شد',
       updated: '{date} به روز شد',
-      messageCount: 'پیام های {count}',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.fa,
       snapshotDisclaimer:
         'این یک کپی فقط خواندنی است که توسط صاحب گپ منتشر شده است.گفتگوی زنده نیست.',
       roleUser: 'کاربر',
@@ -5823,6 +5841,8 @@ export const fa: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.fa,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.fa,
     creditNotice: {
       title: 'اعتبار در طرح رایگان',
       soon: 'به‌زودی، با آغاز کسر اعتبار، در طرح رایگان تصویر، صدا، آهنگ و مدل‌های گران‌تر به اعتبار خریداری‌شده نیاز خواهند داشت.',
@@ -6257,7 +6277,7 @@ export const fa: TranslationDictionary = {
       paygCreditNone: 'بدون اعتبار رابط',
       sectionTitle: 'برنامه هایی که با شما مقیاس می شوند',
       sectionSubtitle:
-        'طرح Free شامل رده‌های Free، Cheap و Standard است. همه طرح‌های پولی Premium و Ultra را نیز دارند. رده‌های هر طرح روی کارت آن نمایش داده می‌شود.',
+        'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. کارت هر طرح کلاس‌های مدل آن را نشان می‌دهد.',
       monthly: 'ماهانه',
       yearly: 'سالانه',
       perMonth: '/ماه',
@@ -6302,7 +6322,7 @@ export const fa: TranslationDictionary = {
       teamHighlight3: '15 اتصال فضای کاری',
       scaleName: 'مقیاس',
       scaleTagline: 'برای بارهای سنگین و پایدار.',
-      scaleHighlight1: 'همه مدل ها با بالاترین توان عملیاتی',
+      scaleHighlight1: 'بالاترین توان عملیاتی',
       scaleHighlight2: '50 اتصال فضای کاری و 1000 بسته زمینه',
       scaleHighlight3: '1000 چت و 10000 پیام در روز',
       unlimitedName: 'نامحدود',
@@ -6413,7 +6433,7 @@ export const fa: TranslationDictionary = {
       pricing: {
         title: 'طرح ها و قیمت گذاری',
         intro:
-          'هر طرح پولی قفل هر مدل را باز می کند.تنها تفاوت این است که چقدر می توانید در هر روز و هر ماه استفاده کنید.',
+          'طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. میزان استفادهٔ روزانه و ماهانه هم متفاوت است.',
         toggleLabel: 'دوره صورتحساب',
         toggleMonthly: 'ماهانه',
         toggleYearly: 'سالانه',
@@ -6884,7 +6904,7 @@ export const fa: TranslationDictionary = {
           'یک آدرس ایمیل و یک رمز عبور تمام چیزی است که لازم است.هیچ حساب ارائه دهنده ای برای ایجاد، هیچ کلید API برای چسباندن و هیچ چیز برای نصب وجود ندارد - ClawAI روابط ارائه دهنده را از طرف شما نگه می دارد.',
         plansHeading: 'طرح ها',
         plansBody:
-          'هفت طبقه، از رایگان تا نامحدود. هر طرح پولی به هر مدلی دسترسی دارد. آنچه تغییر می‌کند این است که چقدر می‌توانید استفاده کنید و کدام حالت‌های چندمدلی باز هستند.',
+          'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. سهمیه‌ها و حالت‌های چندمدلی بسته به طرح فرق می‌کند.',
         bullet1: 'رایگان. کمک هزینه روزانه کوچک و مدل‌های سطح ورودی.',
         bullet2:
           'Starter، Plus و Pro. کمک هزینه‌های فزاینده، با مدل‌های ممتاز و سهمیه‌های بزرگ‌تر مقایسه و قضاوت هرچه بالاتر بروید.',
@@ -6909,7 +6929,7 @@ export const fa: TranslationDictionary = {
         grokStrength: 'پاسخ های مکالمه سریع با آگاهی از رویدادهای اخیر.',
         bedrockStrength: 'مدل‌های میزبان AWS برای تیم‌هایی که قبلاً در آمازون استاندارد شده‌اند.',
         outro:
-          'طرح Free شامل کلاس‌های Free، Cheap و Standard است. همه طرح‌های پولی Premium و Ultra را نیز شامل می‌شوند؛ مدل‌های در دسترس در کارت هر طرح نمایش داده می‌شوند. با انتشار ارائه‌دهندگان، مدل‌های جدید اضافه می‌شوند.',
+          'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. مدل‌های جدید با انتشار توسط ارائه‌دهندگان اضافه می‌شوند.',
       },
       routing: {
         title: 'چگونه ClawAI تصمیم می گیرد که کدام مدل پاسخ دهد',
@@ -7430,7 +7450,7 @@ export const fa: TranslationDictionary = {
         description: 'هزینه ردیف ها چقدر است و صورتحساب چگونه کار می کند.',
         plansQ: 'چه طرح هایی در دسترس است؟',
         plansA:
-          'هفت: رایگان، Starter، Plus، Pro، Team، Scale و نامحدود. هر طرح پولی به هر مدلی می‌رسد - چیزی که متفاوت است میزان کمک هزینه شما، محدودیت‌های پیام روزانه‌تان، و تعداد دفعات مقایسه، قضاوت و تحقیق است.',
+          'طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. میزان استفادهٔ روزانه و ماهانه هم متفاوت است.',
         paymentQ: 'چگونه پرداخت کنم؟',
         paymentA:
           'با کارت، ماهانه یا سالانه. برای مدت طولانی‌تر — سه، شش یا دوازده ماه — پرداخت کنید تا در هر ماه کمتر بپردازید؛ صرفه‌جویی روی هر طرح نشان داده می‌شود.',
@@ -7452,7 +7472,7 @@ export const fa: TranslationDictionary = {
         description: 'کدام مدل ها را دریافت می کنید، و چگونه یکی انتخاب می شود.',
         availableModelsQ: 'از کدام مدل ها می توانم استفاده کنم؟',
         availableModelsA:
-          'Claude Opus 5، Sonnet 5 و Fable 5;GPT-5 و GPT-5 مینی؛Gemini 3 Pro و Flash;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;و مدل های میزبانی شده در Amazon Bedrock.طرح Free شامل کلاس‌های Free، Cheap و Standard است. همه طرح‌های پولی Premium و Ultra را نیز دارند؛ مدل‌های در دسترس در کارت هر طرح نمایش داده می‌شوند.',
+          'Claude Opus 5، Sonnet 5 و Fable 5;GPT-5 و GPT-5 مینی؛Gemini 3 Pro و Flash;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;و مدل های میزبانی شده در Amazon Bedrock. طرح Free شامل مدل‌های Free، Cheap و Standard است. طرح‌های پولی تا جایی که اعتبار ماهانهٔ مدل آن‌ها کفایت کند مدل‌های Premium و Ultra را اضافه می‌کنند و بالاترین طرح همهٔ مدل‌ها را دارد. کارت هر طرح کلاس‌های مدل آن را نشان می‌دهد.',
         autoRoutingQ: 'مسیریابی خودکار در واقع چه کاری انجام می دهد؟',
         autoRoutingA:
           'هر پیام را طبقه بندی می کند - کد، استدلال، تجزیه و تحلیل، نوشتن خلاقانه، تصویر، سؤال روزمره - و آن را به مدلی می فرستد که در آن کلاس قوی و در حال حاضر سالم است.سپس پاسخ به شما می گوید که کدام مدل انتخاب شده است، طبقه بندی چقدر مطمئن بوده و چرا.',

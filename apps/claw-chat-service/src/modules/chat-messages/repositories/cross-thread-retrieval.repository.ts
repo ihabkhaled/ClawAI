@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   CROSS_THREAD_MESSAGE_SCAN_LIMIT,
@@ -11,6 +12,7 @@ import {
   type CrossThreadMessageRow,
   type TermHit,
 } from '../types/cross-thread-retrieval.types';
+import { withoutUnusedReplies } from '../utilities/reply-choice.utility';
 
 /**
  * Reads a user's OTHER conversations.
@@ -26,7 +28,10 @@ import {
 export class CrossThreadRetrievalRepository {
   private readonly logger = new Logger(CrossThreadRetrievalRepository.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings?: CachedSettingsReader,
+  ) {}
 
   /**
    * The root of the branch family `threadId` belongs to — its own id when it is
@@ -172,10 +177,14 @@ export class CrossThreadRetrievalRepository {
       CROSS_THREAD_MIN_MESSAGES_PER_THREAD,
       Math.floor(CROSS_THREAD_MESSAGE_SCAN_LIMIT / threadIds.length),
     );
+    const used = await withoutUnusedReplies(this.prisma, this.settings, {
+      threadId: { in: [...threadIds] },
+      thread: { userId },
+    });
     const slices = await Promise.all(
       threadIds.map(async (threadId) =>
         this.prisma.chatMessage.findMany({
-          where: { threadId, thread: { userId }, role: { in: ['USER', 'ASSISTANT'] } },
+          where: { threadId, thread: { userId }, role: { in: ['USER', 'ASSISTANT'] }, ...used },
           orderBy: { createdAt: 'desc' },
           take: perThread,
           include: { thread: { select: { title: true } } },

@@ -114,25 +114,15 @@ export const deepAdmissionSettings = {
     description:
       'How many Deep research jobs one user may start in a UTC day, cancelled and never-run ones included, so start-and-cancel is not free. A start that was refused does not count. Lowering it blocks heavy users sooner.',
   }),
-  queuePlacesReservedForPaid: admissionSetting({
-    key: 'research.deepAdmission.queuePlacesReservedForPaid',
-    default: 3,
-    min: 0,
+  maxQueuedFreeJobs: admissionSetting({
+    key: 'research.deepAdmission.maxQueuedFreeJobs',
+    default: 7,
+    min: 1,
     max: 100,
     unit: 'count',
     danger: SettingDanger.Caution,
     description:
-      'How many of the Deep research queue places are kept for paid plans. A Free or trial start is refused once the queue holds the queue cap minus this many; paid plans may use every place. It is always kept below the queue cap, so a Free start can use at least one place.',
-  }),
-  freeJobPriorityAfterMinutes: admissionSetting({
-    key: 'research.deepAdmission.freeJobPriorityAfterMinutes',
-    default: 30,
-    min: 1,
-    max: 1440,
-    unit: 'minutes',
-    danger: SettingDanger.Caution,
-    description:
-      'Paid-plan Deep research jobs run before Free ones. A Free job that has waited longer than this many minutes counts as paid and takes its turn by age, so it can never wait forever. The place in line shown to the person follows the same order.',
+      'Most queued Deep research jobs that Free, trial and no-plan accounts may hold together. It is always kept below the queue cap, so they can never fill the whole queue.',
   }),
   retentionDays: admissionSetting({
     key: 'research.deepAdmission.retentionDays',
@@ -142,7 +132,7 @@ export const deepAdmissionSettings = {
     unit: 'days',
     danger: SettingDanger.Dangerous,
     description:
-      'How long a finished Deep research job, its sources and its report are kept before they are deleted for good. A job that is still owed a settlement with the billing service is never deleted. The job text is personal data: raise this only with a privacy reason.',
+      'How long the text, sources and report of a finished Deep research job are kept before they are deleted for good. The cost record stays, without text. A job still owed a billing settlement is not touched. A job with its own days (set by its plan under the newer price rule) uses those. The delete date is set once after the job finishes, so a change moves no date already given. Job text is personal data: raise this only with a privacy reason.',
   }),
   allowanceTimeoutMs: admissionSetting({
     key: 'research.deepAdmission.allowanceTimeoutMs',

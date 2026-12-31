@@ -33,6 +33,10 @@ or when a job that applies to the change was skipped. It lists every failed job,
 `continue-on-error: true` and excluded from the aggregate. `ai-native-os.yml`
 runs independently, so its failures cannot change the `CI` workflow conclusion.
 
+`release.yml` also regenerates [`docs/changes/shipped-record.md`](../changes/shipped-record.md) from both repositories
+and puts it in the release commit; a failure there is a warning, never a stopped release
+([rules/63](../../rules/63-docs-move-with-code.md#the-shipped-record)).
+
 ## How jobs are cut
 
 [`ci-job-boundaries.test.mjs`](../../tools/__tests__/ci-job-boundaries.test.mjs) enforces these:

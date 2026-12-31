@@ -1,6 +1,8 @@
 import type { RouteResult } from '../alerting/http/admin-watchdog-alerts.routes';
 import { authenticateLiveAdmin } from '../alerting/http/authenticate-admin-request';
 import { HttpError } from '../alerting/http/http-error';
+import { viewLogEvidence } from '../evidence';
+import type { LogEvidenceView } from '../evidence/evidence.types';
 import { lookupSessionState, type SessionStateLookup } from '../alerting/http/session-state-lookup';
 import type { AlertDetailReaderPort } from './alert-detail';
 import type { SearchReaderPort } from './explorer.types';
@@ -35,11 +37,13 @@ export async function handleAlertDetail(
   reader: AlertDetailReaderPort,
   sessions: SessionStateLookup = lookupSessionState,
   now: () => Date = () => new Date(),
+  logEvidence: (alertId: string) => Promise<LogEvidenceView> = viewLogEvidence,
 ): Promise<RouteResult> {
   await authenticateLiveAdmin(authorizationHeader, sessions);
   const detail = await reader.alertDetail(id, now());
   if (detail === null) {
     throw new HttpError(404, 'WATCHDOG_ALERT_NOT_FOUND', 'Alert not found');
   }
-  return { statusCode: 200, body: detail };
+  // Added here only: the AI, export and e-mail paths read the detail without log rows.
+  return { statusCode: 200, body: { ...detail, logEvidence: await logEvidence(id) } };
 }

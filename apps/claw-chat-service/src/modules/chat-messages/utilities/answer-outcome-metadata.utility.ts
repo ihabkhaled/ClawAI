@@ -1,10 +1,12 @@
 import { TokenLedgerContext } from '@claw/shared-types';
 import { PLAN_FEATURE_REFUSAL_METADATA_TYPE } from '../constants/plan-feature-refusal.constants';
+import { MODEL_TURN_CANCELLED_FINISH_REASON } from '../constants/model-turn.constants';
 import { MAX_STORED_REASONING_CHARS } from '../constants/stored-reasoning.constants';
 import type { LlmResponse } from '../types/execution.types';
 import { responseAttachmentMemory } from './attachment-memory.utility';
 import { classifyModelTurn } from './model-turn.utility';
 import { imageMaskRefusalMetaPart } from './image-mask-refusal.utility';
+import { reasoningDurationOf } from './reasoning-duration.utility';
 
 // The parts of an assistant message's metadata that come from the model response alone.
 
@@ -31,6 +33,7 @@ export function buildReasoningMetaPart(llmResponse: LlmResponse): Record<string,
             : `${reasoning.slice(0, MAX_STORED_REASONING_CHARS)}
 
 …`,
+        ...reasoningDurationOf(llmResponse),
       };
 }
 
@@ -79,6 +82,16 @@ export function buildToolTranscriptMetaPart(llmResponse: LlmResponse): Record<st
 // that don't know about it ignore unknown metadata keys.
 export function buildTruncationMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
   return classifyModelTurn(llmResponse).cutOff ? { truncatedAtContextLimit: true } : {};
+}
+
+// A Stop (or a run cut short by a deadline) keeps the words produced; without this
+// the half answer reads as a finished one after a refresh.
+export function buildStoppedMetaPart(
+  llmResponse: Pick<LlmResponse, 'finishReason'>,
+): Record<string, unknown> {
+  return llmResponse.finishReason === MODEL_TURN_CANCELLED_FINISH_REASON
+    ? { answerStopped: true }
+    : {};
 }
 
 // Feature 2 — persists token usage transparency on the assistant message so

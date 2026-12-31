@@ -14,6 +14,7 @@ import {
   redactProviderText,
   toProviderHttpFailure,
 } from '../utilities/provider-http-failure.utility';
+import { measuredReasoningSpan } from '../utilities/reasoning-duration.utility';
 import {
   METRICS_THROTTLE_MS,
   SIMULATED_CHUNK_DELAY_MS,
@@ -235,6 +236,10 @@ export class ProviderStreamExecutor {
     tracker: StreamProgressTracker,
     state: LoopState,
   ): void {
+    if (fragment.kind === 'content' || fragment.kind === 'reasoning') {
+      // Text held for the tag splitter may turn out to be thinking, so the span starts at its arrival.
+      state.firstTextAtMs ??= Date.now();
+    }
     if (fragment.kind === 'content') {
       const scanned = scanner.push(fragment.text);
       this.applyReasoning(scanned.reasoning, AiReasoningVisibility.MODEL_EMITTED, ctx, state);
@@ -300,6 +305,9 @@ export class ProviderStreamExecutor {
     }
     if (!state.sawContent) {
       state.sawContent = true;
+      if (state.reasoningStartedAtMs !== undefined) {
+        state.reasoningEndedAtMs = Date.now();
+      }
       tracker.recordFirstToken(Date.now());
       this.transitionStage(ctx, state, AiStreamStage.GENERATING, 'Generating response');
     }
@@ -327,6 +335,8 @@ export class ProviderStreamExecutor {
       return;
     }
     if (!state.sawContent && state.reasoning.length === 0) {
+      // Unset on a simulated replay (no provider fragments), so a replay is never timed.
+      state.reasoningStartedAtMs = state.firstTextAtMs;
       this.transitionStage(ctx, state, AiStreamStage.THINKING, 'Thinking');
     }
     state.reasoning += text;
@@ -373,6 +383,9 @@ export class ProviderStreamExecutor {
   private finalize(ctx: EmitCtx, tracker: StreamProgressTracker, state: LoopState): void {
     const stage = state.cancelled ? AiStreamStage.CANCELLED : AiStreamStage.FINALIZING;
     this.closeStageIfActive(state, Date.now());
+    if (state.reasoningStartedAtMs !== undefined) {
+      state.reasoningEndedAtMs ??= Date.now();
+    }
     const baseMetrics = tracker.snapshot(stage, Date.now());
     const enriched = this.buildFinalMetrics(baseMetrics, state);
     // Stashed so the caller can report MEASURED speed rather than inferring it
@@ -481,6 +494,7 @@ export class ProviderStreamExecutor {
     return {
       content: state.content,
       reasoning: state.reasoning,
+      ...measuredReasoningSpan(state),
       inputTokens: state.inputTokens,
       outputTokens: state.outputTokens,
       cachedPromptTokens: state.cachedPromptTokens,

@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { DeepResearchAdminNotice } from '@/components/research/deep/deep-research-admin-notice';
@@ -27,6 +29,8 @@ export default function DeepResearchPage(): React.ReactElement {
         </p>
       ) : null}
       <DeepResearchAdminNotice t={t} availability={eligibility?.availability} />
+      <PortalPricingStageNotice />
+      <PortalDeepResearchPriceRules />
       {eligibility === null ||
       eligibility.reason === null ||
       eligibility.availability === DeepResearchAvailability.OFF ? null : (

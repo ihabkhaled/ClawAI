@@ -6,6 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 import type { ChatMessage, UseExportThreadReturn } from '@/types';
 import { logger, showToast } from '@/utilities';
 import { downloadMarkdownFile } from '@/utilities/markdown-export.utility';
+import { isUsedReply } from '@/utilities/reply-choice.utility';
 import {
   buildThreadExportFilename,
   buildThreadMarkdown,
@@ -46,7 +47,8 @@ export function useExportThread(
         // Recorded in the file so a transcript pasted somewhere months later
         // still says when it was taken.
         exportedAt: new Date().toISOString(),
-        messages,
+        // The file is the conversation as it went on: without the replies the user did not pick.
+        messages: messages.filter(isUsedReply),
       }),
     );
   }, [messages, t, threadId, title]);

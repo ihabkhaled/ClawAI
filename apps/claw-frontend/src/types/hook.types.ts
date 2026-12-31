@@ -38,10 +38,13 @@ import type {
   ComposerAttachmentTrayProps,
   PendingComposerUpload,
 } from '@/types/composer-attachment.types';
+import type { DeepResearchSendSubject } from '@/types/deep-research-chat.types';
+import type { UseDeepResearchDisclosureReturn } from '@/types/deep-research-disclosure.types';
 import type {
   MaskEditDialogProps,
   UseComposerMaskEditReturn,
 } from '@/types/image-mask-editor.types';
+import type { QuestionAnswersRequest } from '@/types/question-set.types';
 import type {
   RoleOption,
   RoleSelection,
@@ -344,6 +347,8 @@ export type UseMessageEditReturn = {
   /** Keeps this conversation and asks the edited question in a new branch. */
   saveAsBranch: () => void;
   isBranching: boolean;
+  /** The privacy warning of an edited Deep research question. */
+  disclosure: UseDeepResearchDisclosureReturn;
 };
 
 export type UseEditInBranchReturn = {
@@ -907,6 +912,8 @@ export type UseThreadDataControllerReturn = {
     maskFileId?: string,
     pluginRefs?: PluginRefPayload[],
   ) => void;
+  /** Sends the choices made in the questions panel as the next message. */
+  handleAnswerQuestions: (questionAnswers: QuestionAnswersRequest) => void;
   handleDelete: () => void;
   handleFeedback: (messageId: string, feedback: MessageFeedback | null) => void;
   handleRegenerate: (messageId: string) => void;
@@ -1447,7 +1454,7 @@ export type UseOrchestrationComposerReturn = {
   /** The box before a Deep research send; the shell renders it once (rules/59). */
   deepResearchGate: DeepResearchGateDialogProps;
   /** Runs the send now, or after the Deep research guard; `run` gets the request id and the paid confirmation. */
-  guardedSend: (run: DeepResearchSurfaceRun) => boolean;
+  guardedSend: (run: DeepResearchSurfaceRun, subject: DeepResearchSendSubject) => boolean;
   /** Called after a successful send; a lab run is one question. */
   clear: () => void;
 };

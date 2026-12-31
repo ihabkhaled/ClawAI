@@ -15,6 +15,11 @@ import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { FeatureUsageRepository } from '../../quota/repositories/feature-usage.repository';
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+import { DeepResearchPricePolicyService } from '../services/deep-research-price-policy.service';
+import { DeepResearchSubjectService } from '../services/deep-research-subject.service';
+import { DeepResearchWalletService } from '../services/deep-research-wallet.service';
+import { SystemSettingRepository } from '../../system-settings/repositories/system-setting.repository';
+import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 
 const URL = process.env['DEEP_RESEARCH_PG_URL'];
 const NOW = new Date('2026-12-20T12:00:00.000Z');
@@ -64,14 +69,23 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
       ),
       findDefault: vi.fn(),
     };
+    const admissions = new DeepResearchAdmissionRepository(prisma as never);
+    const tunables = { get: (setting: { default: number }) => setting.default } as never;
+    const users = new AuthRepository(prisma as never);
     return new DeepResearchAllowanceService(
-      new AuthRepository(prisma as never),
-      plans as never,
+      users,
+      new DeepResearchSubjectService(users, plans as never),
       new FeatureUsageRepository(prisma as never),
-      new DeepResearchAdmissionRepository(prisma as never),
+      admissions,
       credit as never,
       { getBalances: async () => Promise.resolve({ availableMicroUsd: wallet }) } as never,
-      { get: (setting: { default: number }) => setting.default } as never,
+      tunables,
+      new DeepResearchPricePolicyService(
+        new SystemSettingService(new SystemSettingRepository(prisma as never)),
+        tunables,
+      ),
+      new DeepResearchWalletService(tunables, credit as never, admissions),
+      { closeLeftovers: async () => Promise.resolve(false) } as never,
     );
   };
 

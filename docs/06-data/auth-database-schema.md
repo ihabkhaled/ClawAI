@@ -300,6 +300,8 @@ The column is a label for statistics only. Rollback: an older auth image cannot 
 
 ## Unbilled thinking records (2026-12-03, ADR-267)
 
+Since [ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)
+new rows hold only the thinking of calls that gave no answer, and the research gate's calls.
 Migration `20261203120000_add_unbilled_thinking_records` (additive and idempotent, no backfill). Written only by
 `UnbilledThinkingRepository`; never read by quota, credit, billing or statistics code. No foreign key to `users`.
 
@@ -376,8 +378,12 @@ claimed try. Retry spacing and the age of a stuck row are measured from it.
 
 A nullable `expires_at` column is added to `banned_device_marks`, plus a new value in the reason set: `ATTACK_BLOCK`.
 A mark with `expires_at` in the past is spent and no longer refuses anything; `NULL` keeps the old meaning, a mark
-that never expires. The new reason refuses sign-in (before the password check) and sign-up while unexpired, with the
+that never expires. The new reason refuses sign-in (after the password check, never for an administrator) and sign-up while unexpired, with the
 same generic refusal as a lifetime ban; lifetime-ban marks still only flag existing accounts, never refuse sign-in.
 Unbanning the source account lifts its marks (`lifted_at`), as before. The unique key now includes `reason_code`,
-so an attack block and a lifetime ban of one device are separate rows and neither overwrites the other. Nothing writes `ATTACK_BLOCK` yet — the watchdog caller
-is the next change. The migration adds a column and swaps the unique index; an older auth image ignores the column and the reason value.
+so an attack block and a lifetime ban of one device are separate rows and neither overwrites the other. The security watchdog writes `ATTACK_BLOCK` through `internal/abuse/attack-block` and lifts it through `attack-unblock`. The migration adds a column and swaps the unique index; an older auth image ignores the column and the reason value.
+
+## Plan affordability overrides (2026-12-30)
+
+`plans.affordability_show` and `plans.affordability_hide` (`TEXT[]`, default empty, additive): a cost class name or
+`PROVIDER/bare-model` an administrator forces to show or hide (ADR-350).

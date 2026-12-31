@@ -1,5 +1,7 @@
 # Claw Audit Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 This is the Audit microservice for the Claw platform. It owns audit logs and usage ledger entries. Uses MongoDB via Mongoose (NOT Prisma).

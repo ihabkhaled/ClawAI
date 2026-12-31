@@ -82,6 +82,12 @@ code. Tear down: `frontend-rig.mjs stop`, `register-fake-vendor.mjs --remove`, `
 - `@playwright/test` lives in `apps/claw-frontend/node_modules`; a config outside that app needs `NODE_PATH` set to it.
 - Starter, Pro and the others get a monthly credit grant; a "zero credit" user needs an admin adjustment down to zero (`starter-zero` does).
 
+## Heavy load and crash lane (real auth-service ledger)
+
+`bash scripts/qa/deep-research-load/run.sh all` runs the real auth-service and research-service against fakes on
+`--internal` networks; see its [README](../scripts/qa/deep-research-load/README.md). Use it for money under load: the
+chaos lanes below fake auth-service.
+
 ## Chaos, load and abuse lanes (own throwaway stack)
 
 `scripts/qa/deep-research-chaos/` runs the REAL research-service code (an API process and worker processes made from one

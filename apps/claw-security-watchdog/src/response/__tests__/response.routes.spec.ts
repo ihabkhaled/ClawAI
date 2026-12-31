@@ -30,6 +30,7 @@ describe('auto-block routes', () => {
   let clock: number;
   let revoked: boolean;
   let runtime: ResponseRuntime;
+  let authDown: boolean;
 
   const call = async (
     method: string,
@@ -48,6 +49,7 @@ describe('auto-block routes', () => {
   beforeEach(async () => {
     process.env['JWT_SECRET'] = TEST_JWT_SECRET;
     revoked = false;
+    authDown = false;
     clock = Date.now() - 10_000;
     store = new FakeBlockStore();
     settings = new FakeSettingsStore();
@@ -60,6 +62,14 @@ describe('auto-block routes', () => {
       crawlerRanges: async () => [],
       ownAddresses: async () => new Set(),
       publish: async () => {},
+      blockAccounts: async () => ({
+        blockedUserIds: ['u1'],
+        accountIds: ['u1'],
+        markedDevices: 1,
+      }),
+      unblockAccounts: async () => {
+        if (authDown) throw new Error('auth-service down');
+      },
       now: () => clock,
     });
     service.observe(webEvent());
@@ -109,6 +119,7 @@ describe('auto-block routes', () => {
     ['GET', 'response/blocks'],
     ['POST', 'response/settings'],
     ['POST', 'response/blocks/abc/unblock'],
+    ['POST', 'response/blocks'],
   ];
 
   it.each(ROUTES)('%s %s refuses everyone but a live admin', async (method, path) => {
@@ -142,6 +153,49 @@ describe('auto-block routes', () => {
     expect((await call('POST', `response/blocks/${String(block?.['id'])}/unblock`)).status).toBe(
       404,
     );
+  });
+
+  it('tells the page a block can be undone and until when its accounts stay blocked', async () => {
+    const listed = await call('GET', 'response/blocks');
+    const [block] = listed.body['active'] as Record<string, string>[];
+    expect(block).toMatchObject({ canUnblock: true });
+    const days =
+      Date.parse(block?.['accountsBlockedUntil'] ?? '') - Date.parse(block?.['createdAt'] ?? '');
+    expect(days).toBe(7 * 24 * 3_600_000);
+    // Account ids are for the undo, not for the page.
+    expect(JSON.stringify(listed.body)).not.toContain('u1');
+    await call('POST', `response/blocks/${String(block?.['id'])}/unblock`);
+    const after = await call('GET', 'response/blocks');
+    expect((after.body['history'] as unknown[])[0]).toMatchObject({
+      canUnblock: false,
+      accountsBlockedUntil: null,
+    });
+  });
+
+  it('answers 503 and keeps the block when the accounts cannot be freed', async () => {
+    authDown = true;
+    const id = store.active()[0]?.id ?? '';
+    expect((await call('POST', `response/blocks/${id}/unblock`)).status).toBe(503);
+    expect(store.active()).toHaveLength(1);
+  });
+
+  it('blocks by hand, and says why when it will not', async () => {
+    const made = await call('POST', 'response/blocks', '{"address":"11.9.9.9","reason":"scanner"}');
+    expect(made.status).toBe(200);
+    expect(made.body).toMatchObject({ address: '11.9.9.9', status: 'active' });
+    const local = await call('POST', 'response/blocks', '{"address":"10.1.1.1","reason":"nope"}');
+    expect(local.status).toBe(409);
+    expect(store.active()).toHaveLength(2);
+  });
+
+  it.each([
+    '{}',
+    '{"address":"11.9.9.9"}',
+    '{"address":"11.9.9.9","reason":"  "}',
+    `{"address":"11.9.9.9","reason":"${'a'.repeat(201)}"}`,
+  ])('refuses a bad block body %#', async (body) => {
+    expect((await call('POST', 'response/blocks', body)).status).toBe(400);
+    expect(store.active()).toHaveLength(1);
   });
 
   it('turns the switch off and records who did it', async () => {

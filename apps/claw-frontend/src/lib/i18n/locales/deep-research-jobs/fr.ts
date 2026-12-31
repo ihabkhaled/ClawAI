@@ -23,10 +23,74 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     queued: 'En attente',
     running: 'Recherche en cours',
     writing: 'Rédaction du rapport',
+    extending: 'Ajout de budget',
+    pausedBudget: 'En attente de votre décision',
+    pausedOwner: 'Mise en pause par vous',
+    waitingRemote: 'En attente d’une source',
+    working: 'En cours',
     completed: 'Terminée',
     completedPartial: 'Terminée avec des lacunes',
     cancelled: 'Annulée',
     failed: 'Échouée',
+  },
+  pause: {
+    budget: 'La limite de dépense est atteinte.',
+    owner: 'Vous avez mis cette tâche en pause.',
+    consent: 'Elle attend votre autorisation.',
+    outage: 'Un service nécessaire ne répond pas.',
+    busy: 'Le système est occupé.',
+    deadline:
+      'Sans réponse de votre part avant le {deadline}, nous terminons avec ce que nous avons.',
+    extending: 'Ajout de l’argent à la tâche.',
+    noTopUp:
+      'Aucun argent ne peut être ajouté pour le moment. Terminez maintenant ou attendez l’échéance.',
+    amountLabel: 'Montant à ajouter (USD)',
+    add: 'Ajouter et continuer',
+    addAmount: 'Ajouter {amount} et continuer',
+    range: 'De {min} à {max}.',
+    finish: 'Terminer maintenant',
+    finishTitle: 'Terminer avec ce qui a été trouvé ?',
+    finishBody:
+      'Aucune nouvelle recherche n’est lancée et le rapport est rédigé à partir de ce qui a été trouvé. Le travail déjà fait est facturé ; l’encadré indique les montants.',
+    keep: 'Continuer',
+    failed: 'Cela n’a pas fonctionné. Vérifiez la tâche et réessayez.',
+  },
+  money: {
+    title: 'Argent de cette tâche',
+    limit: 'Votre limite',
+    used: "Dépensé jusqu'ici",
+    held: 'Mis de côté',
+    left: 'Restant',
+    charged: 'Facturé',
+    returned: 'Rendu à votre crédit',
+    lineBase: 'Recherche et rapport',
+    lineVideo: 'Transcriptions de vidéos',
+    lineLanguages: 'Langues supplémentaires',
+    lineExhaustive: 'Recherche exhaustive',
+    lineReview: 'Seconde relecture',
+    lineUsed: '{used} sur {price} consommés',
+    chargedInFull: 'Le prix entier de cette option est facturé, même si vous annulez.',
+    jobChargedInFull: 'Le prix entier de la tâche elle-même est facturé, même si vous annulez.',
+  },
+  consequence: {
+    cancelNow:
+      'Si vous annulez maintenant, vous payez {charged} et {returned} reviennent sur votre crédit. Le travail en cours peut s’y ajouter.',
+    finishNow:
+      'Utilisé jusqu’ici : {used}. Si vous terminez maintenant, vous payez au plus {limit}.',
+  },
+  ownerPause: {
+    pause: 'Mettre en pause',
+    resume: 'Reprendre',
+    pausing: 'Pause après l’étape en cours. Le travail déjà fait est conservé.',
+    until:
+      'Si vous ne reprenez pas avant {deadline}, nous rédigeons le rapport à partir de ce qui a été trouvé.',
+    finish: 'Terminer maintenant',
+    finishTitle: 'Terminer maintenant ?',
+    finishBody:
+      'Nous arrêtons la recherche et rédigeons le rapport à partir de ce qui a été trouvé. Les règles habituelles de fin anticipée s’appliquent au montant facturé.',
+    confirm: 'Rédiger le rapport',
+    keep: 'Laisser en pause',
+    failed: 'Cela n’a pas fonctionné. Rechargez pour voir où en est la tâche.',
   },
   origin: {
     page: 'Cette page',
@@ -115,6 +179,11 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     delete: 'Impossible de supprimer la tâche.',
     export: 'L’export a échoué. Réessayez.',
     noReport: 'Cette tâche n’a pas de rapport à exporter.',
+    pauseDecided:
+      'Cette question a déjà reçu une réponse. Rechargez pour voir où en est le rapport.',
+    nothingToFinish: 'Il n’y a encore rien à partir de quoi rédiger un rapport.',
+    pauseUnavailable: 'Cette tâche ne peut pas être mise en pause maintenant.',
+    reportFundsSpent: 'L’argent réservé à ce rapport a été épuisé pendant sa rédaction.',
   },
   form: {
     model: 'Modèle du rapport',
@@ -144,19 +213,30 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Acheter une recherche approfondie',
-    body: "Vos tâches incluses de ce mois sont utilisées. Choisissez un budget : il est retenu sur votre crédit, la tâche s'arrête à ce montant et écrit quand même son rapport à partir de ce qu'elle a trouvé, et la part non utilisée est remboursée. Des frais de service de {fee} s'appliquent à ce qui est dépensé.",
+    body: "Vos tâches incluses de ce mois sont utilisées. Choisissez un budget : il est retenu sur votre crédit, la tâche s'arrête à ce montant et écrit quand même son rapport à partir de ce qu'elle a trouvé, et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s'appliquent à ce qui est dépensé.",
     bodyExtra:
-      'Achetez une recherche approfondie supplémentaire avec son propre budget ; elle n’utilise pas une de vos tâches incluses. Choisissez un budget : il est retenu sur votre crédit, la tâche s’arrête à ce montant et rédige tout de même son rapport avec ce qu’elle a trouvé, et la part inutilisée est remboursée. Des frais de service de {fee} s’appliquent à ce qui est dépensé.',
-    who: 'Vous payez cette tâche avec un budget de votre choix : il est retenu sur votre crédit quand vous appuyez sur Démarrer, la tâche s’arrête à ce montant et la part inutilisée est restituée. Les recherches et lectures de pages comptent toujours dans le quota de recherche web et de lecture de pages de votre offre, comme la recherche dans le chat.',
+      'Achetez une recherche approfondie supplémentaire avec son propre budget ; elle n’utilise pas une de vos tâches incluses. Choisissez un budget : il est retenu sur votre crédit, la tâche s’arrête à ce montant et rédige tout de même son rapport avec ce qu’elle a trouvé, et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s’appliquent à ce qui est dépensé.',
+    who: 'Vous payez cette tâche avec un budget de votre choix : il est retenu sur votre crédit quand vous appuyez sur Démarrer, la tâche s’arrête à ce montant et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Les recherches et lectures de pages comptent toujours dans le quota de recherche web et de lecture de pages de votre offre, comme la recherche dans le chat.',
     label: 'Budget',
     range: 'De {min} à {max}',
-    fee: 'Comprend des frais de service de {fee} sur ce qui est dépensé.',
+    options: 'Ajouter à cette tâche',
+    fee: 'Comprend des frais de service sur ce qui est dépensé.',
     confirm: 'Retenir {price} et démarrer',
     buyTitle: 'Acheter une recherche approfondie',
     buyBody:
-      "Lancez une recherche approfondie supplémentaire avec le budget de votre choix. Le budget est retenu sur votre crédit au démarrage de la tâche et la part non utilisée est remboursée. Des frais de service de {fee} s'appliquent à ce qui est dépensé.",
+      "Lancez une recherche approfondie supplémentaire avec le budget de votre choix. Le budget est retenu sur votre crédit au démarrage de la tâche et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s'appliquent à ce qui est dépensé.",
     buyCta: 'Choisir un sujet et démarrer',
     buyNoCredit: 'Ajoutez du crédit pour acheter une recherche approfondie.',
+  },
+  quote: {
+    title: 'Lancer la recherche approfondie',
+    body: "Choisissez un plafond de dépense : il est réservé sur votre crédit, la tâche s'arrête à ce montant et rédige quand même son rapport avec ce qu'elle a trouvé, et ce qui revient sur votre crédit suit les règles d’annulation et de remboursement de la recherche approfondie. Des frais de service s'appliquent au montant dépensé.",
+    kept: 'Nombre de jours de conservation de votre rapport : {days}',
+    keptForever: "Votre rapport n'expire pas automatiquement.",
+    dailyLimit:
+      'Vous avez atteint le plafond de dépense du jour pour la recherche approfondie. Réessayez demain.',
+    unavailable:
+      "La recherche approfondie ne peut pas démarrer pour le moment. Rien n'a été prélevé.",
   },
   refusal: {
     noCreditOrLimit:
@@ -165,6 +245,21 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     budgetOutOfRange: 'Ce budget est hors de la plage autorisée. Choisissez un autre montant.',
     accountTooNew:
       'Votre compte est trop récent pour la recherche approfondie. Réessayez plus tard.',
+  },
+  report: {
+    versionLabel: 'Version du rapport',
+    written: 'Texte d’origine',
+    version: 'Version {number}',
+    languageLabel: 'Langue du rapport',
+    original: 'Original',
+    translating: 'Traduction en cours…',
+    edit: 'Modifier',
+    editLabel: 'Texte du rapport',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
+    translateFailed: 'La traduction a échoué. L’original est affiché.',
+    saveFailed:
+      'Votre modification n’a pas pu être enregistrée. Le rapport a peut-être changé ailleurs ; rechargez puis réessayez.',
   },
   detail: {
     back: 'Toutes les tâches',
@@ -182,5 +277,7 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     counters: '{searches} recherches · {read} pages lues · {found} trouvées · {duration}',
     notFoundTitle: 'Tâche introuvable',
     notFoundDescription: 'Elle a peut-être été supprimée.',
+    keptUntil: 'Le rapport est conservé jusqu’au {date}, puis supprimé.',
+    noExpiry: 'Le rapport n’expire pas automatiquement.',
   },
 };

@@ -45,7 +45,7 @@ const mutation = useMutation({
 
 - `src/stores/auth.store.ts` — current user, JWT tokens, auth status
 - `src/stores/sidebar.store.ts` — sidebar open/closed state
-- `src/stores/log-filters.store.ts` — observability page filter state
+- `src/stores/log.store.ts` — observability page filter state
   **Rule**: DO NOT put server data in Zustand. If it comes from an API, use TanStack Query.
 
 ---

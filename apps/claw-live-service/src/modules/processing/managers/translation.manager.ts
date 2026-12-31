@@ -263,6 +263,7 @@ export class TranslationManager {
     const parsed = cardTranslationReplySchema.safeParse(extractJsonObject(reply.content));
     const ok =
       parsed.success &&
+      (card.title === '' || parsed.data.title !== '') &&
       !introducesLinksOrMarkup(`${parsed.data.title}\n${parsed.data.text}`, source) &&
       isInLanguage(`${parsed.data.title} ${parsed.data.text}`, language);
     await this.writer.commit(context.lease, async (tx) => {
@@ -275,13 +276,15 @@ export class TranslationManager {
           card.id,
           language,
           card.version,
-          parsed.data.title,
+          card.title === '' ? '' : parsed.data.title,
           parsed.data.text,
           reply.model,
         );
       }
     });
-    return parsed.success && ok ? { done: true, value: parsed.data } : { done: false, value: null };
+    if (!parsed.success || !ok) return { done: false, value: null };
+    const title = card.title === '' ? '' : parsed.data.title;
+    return { done: true, value: { title, text: parsed.data.text } };
   }
 
   private async store(

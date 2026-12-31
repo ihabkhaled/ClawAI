@@ -16,7 +16,7 @@ import { PaygBillingMode, UserRole } from '@claw/shared-types';
 import { Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 
-import { CreditLedgerKind, PrismaClient } from '../../../generated/prisma';
+import { CreditLedgerKind, PrismaClient, UserStatus } from '../../../generated/prisma';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { CreditReservationManager } from '../../credit/managers/credit-reservation.manager';
@@ -33,8 +33,13 @@ import { WeightedUsageRepository } from '../../quota/repositories/weighted-usage
 import { SystemSettingRepository } from '../../system-settings/repositories/system-setting.repository';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
+import { DeepResearchExtensionRepository } from '../repositories/deep-research-extension.repository';
 import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
 import { DeepResearchCreditService } from '../services/deep-research-credit.service';
+import { DeepResearchExtensionService } from '../services/deep-research-extension.service';
+import { DeepResearchSubjectService } from '../services/deep-research-subject.service';
+import { DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES } from '../constants/deep-research-price-policy.constants';
+import { PolicyServiceWith, WalletServiceWith } from './deep-research-allowance.fixture';
 
 const run = promisify(execFile);
 const AUTH_ROOT = join(__dirname, '..', '..', '..', '..');
@@ -47,10 +52,29 @@ export type MoneyStack = {
   prisma: PrismaClient;
   redis: Redis;
   /** Builds a service whose price setting is `settings` (live: change the object between calls). */
-  build: (settings?: Record<string, number>) => DeepResearchAllowanceService;
+  build: (
+    settings?: Record<string, number | boolean>,
+    /** The price rules the image has; default = the real list. */
+    implemented?: readonly number[],
+  ) => DeepResearchAllowanceService;
+  /** The top-ups of the same rules; `build` gives the allowance service that settles them. */
+  buildExtensions: (
+    settings?: Record<string, number | boolean>,
+    implemented?: readonly number[],
+  ) => DeepResearchExtensionService;
   wallets: CreditWalletService;
   grants: CreditGrantService;
+  /** Takes a charge the way an admission or a top-up does. */
+  credit: DeepResearchCreditService;
   stop: () => Promise<void>;
+};
+
+type Parts = {
+  tunables: { get: (setting: { key: string; default: number }) => unknown };
+  admissions: DeepResearchAdmissionRepository;
+  policies: PolicyServiceWith;
+  walletRule: WalletServiceWith;
+  extensions: DeepResearchExtensionService;
 };
 
 export type StackUrls = { pg: string; redis: string; owned: string[] };
@@ -214,25 +238,58 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     new CreditDebitLookupService(ledger),
     settingService,
   );
-  const build = (settings: Record<string, number> = {}): DeepResearchAllowanceService =>
-    new DeepResearchAllowanceService(
+  const subjects = new DeepResearchSubjectService(users, plans);
+  const parts = (
+    settings: Record<string, number | boolean>,
+    implemented: readonly number[],
+  ): Parts => {
+    const tunables = {
+      get: (setting: { key: string; default: number }) => settings[setting.key] ?? setting.default,
+    };
+    const admissions = new DeepResearchAdmissionRepository(p);
+    const policies = new PolicyServiceWith(settingService, tunables, implemented);
+    const walletRule = new WalletServiceWith(tunables as never, credit, admissions);
+    const extensions = new DeepResearchExtensionService(
+      admissions,
+      new DeepResearchExtensionRepository(p, admissions),
+      credit,
+      policies,
+      walletRule,
+      tunables as never,
+      subjects,
+    );
+    return { tunables, admissions, policies, walletRule, extensions };
+  };
+  const buildExtensions: MoneyStack['buildExtensions'] = (
+    settings = {},
+    implemented = DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES,
+  ) => parts(settings, implemented).extensions;
+  const build: MoneyStack['build'] = (
+    settings = {},
+    implemented = DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES,
+  ) => {
+    const { tunables, admissions, policies, walletRule, extensions } = parts(settings, implemented);
+    return new DeepResearchAllowanceService(
       users,
-      plans,
+      subjects,
       new FeatureUsageRepository(p),
-      new DeepResearchAdmissionRepository(p),
+      admissions,
       credit,
       wallets,
-      {
-        get: (setting: { key: string; default: number }) =>
-          settings[setting.key] ?? setting.default,
-      } as never,
+      tunables as never,
+      policies,
+      walletRule,
+      extensions,
     );
+  };
   return {
     prisma,
     redis,
     build,
+    buildExtensions,
     wallets,
     grants,
+    credit,
     stop: async () => {
       await prisma.$disconnect();
       redis.disconnect();
@@ -262,6 +319,7 @@ export async function createUser(stack: MoneyStack, options: NewUser = {}): Prom
       username: id,
       passwordHash: 'x',
       role: options.admin === true ? UserRole.ADMIN : UserRole.USER,
+      status: UserStatus.ACTIVE,
       emailVerifiedAt: options.verified === false ? null : new Date(),
       createdAt: new Date(Date.now() - (options.ageDays ?? 3) * DAY_MS),
     },

@@ -7,12 +7,23 @@ import { RoutingMode } from '../../../generated/prisma';
 import { RUNTIME_V2_ROUTING_MODE_CONFLICT_CODE } from '../constants/runtime-v2-admission.constants';
 import { RUNTIME_V2_AUTO_ROUTE_SENTINEL } from '../constants/runtime-v2-routing.constants';
 import {
+  type CreditModelAccessFields,
   type RuntimeV2AutoPlanFields,
   type RuntimeV2RoutingSelection,
 } from '../types/runtime-v2-routing.types';
 
 export function isAutoRouteSentinel(value: string): boolean {
   return value.trim().toUpperCase() === RUNTIME_V2_AUTO_ROUTE_SENTINEL;
+}
+
+/** Every `message.created` carries these, or routing swaps a model the user's bought credit opened (ADR-350). */
+export function creditModelAccessFields(
+  entitlements: UserEntitlements | null,
+): CreditModelAccessFields {
+  return {
+    deniedModels: entitlements?.hiddenModels ?? [],
+    creditUnlockedModels: entitlements?.creditUnlockedModels ?? [],
+  };
 }
 
 /**
@@ -24,6 +35,7 @@ export function runtimeV2AutoPlanFields(entitlements: UserEntitlements): Runtime
     allowedModels: allowedModelKeys(entitlements),
     modelAccessMode: entitlements.modelAccessMode,
     allowedCostClasses: entitlements.allowedCostClasses ?? [],
+    ...creditModelAccessFields(entitlements),
     // ADR-162: the dearest model the free requests cover. null = no limit.
     freeModelPriceCap: entitlements.freeCreditMaxModelOutputMicroUsd ?? null,
   };

@@ -1,7 +1,21 @@
 import { Injectable } from '@nestjs/common';
 
-import { ResearchCostOrigin } from '../../../generated/prisma';
+import { ResearchCostOrigin, ResearchJobRemoval } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import {
+  DEEP_JOB_TX_OPTIONS,
+  FINISHED_JOB_STATUSES,
+} from '../../deep-research/utilities/deep-job-queries.utility';
+import {
+  REMOVED_JOB_TEXTS,
+  REMOVED_REPORT,
+  writtenReport,
+} from '../../deep-research/utilities/deep-job-removal.utility';
+import { stripPlanStates } from '../../deep-research/utilities/deep-job-removal-write.utility';
+import {
+  knownPricePolicy,
+  unsettledUnknownPolicy,
+} from '../../deep-research/utilities/deep-price-policy.utility';
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../constants/account-deletion.constants';
 import { type AccountDeletionCounts } from '../types/account-deletion.types';
 import { anonymousPlaceholder } from '../utilities/anonymous-placeholder.utility';
@@ -13,11 +27,13 @@ export class AccountDeletionRepository {
 
   /**
    * Hard-deletes everything the research service holds for one user: claim evidence, claims,
-   * sources and runs, background jobs with their sources, runtime crawls with their pages,
+   * sources and runs, background jobs with their sources and charges, runtime crawls with their pages,
    * search runs and fetch jobs. Every lookup and every delete carries the user id from the event
    * and nothing else, in bounded batches, children before parents. The shared page cache has no
    * user and stays. The spend ledger and the speech-to-text ledger feed the platform's budget
    * sums, so those rows stay with every personal identifier replaced. A second run finds nothing.
+   * One exception: a job that still owes its settlement under a price rule this image does not run is
+   * emptied and kept (see `emptyJobsKeptForSettlement`); a later round or the retention sweep removes it once settled.
    */
   async deleteAllForUser(userId: string): Promise<AccountDeletionCounts> {
     const claimEvidence = { count: 0 };
@@ -40,16 +56,28 @@ export class AccountDeletionRepository {
       (ids) => this.prisma.researchRun.deleteMany({ where: { id: { in: ids }, userId } }),
     );
     const jobSources = { count: 0 };
+    const jobCharges = { count: 0 };
     const jobs = await drainInBatches(
-      () => this.ids(this.prisma.researchJob.findMany({ where: { userId }, ...this.page() })),
+      () =>
+        this.ids(
+          this.prisma.researchJob.findMany({
+            where: { userId, OR: [knownPricePolicy(), { settledAt: { not: null } }] },
+            ...this.page(),
+          }),
+        ),
       async (ids) => {
         const removed = await this.prisma.researchJobSource.deleteMany({
           where: { jobId: { in: ids } },
         });
         jobSources.count += removed.count;
+        const charges = await this.prisma.researchJobCharge.deleteMany({
+          where: { jobId: { in: ids } },
+        });
+        jobCharges.count += charges.count;
         return this.prisma.researchJob.deleteMany({ where: { id: { in: ids }, userId } });
       },
     );
+    const jobsKeptForSettlement = await this.emptyJobsKeptForSettlement(userId);
     const crawlPages = { count: 0 };
     const crawlRuns = await drainInBatches(
       () => this.ids(this.prisma.runtimeCrawlRun.findMany({ where: { userId }, ...this.page() })),
@@ -69,6 +97,10 @@ export class AccountDeletionRepository {
       () => this.ids(this.prisma.fetchJob.findMany({ where: { userId }, ...this.page() })),
       (ids) => this.prisma.fetchJob.deleteMany({ where: { id: { in: ids }, userId } }),
     );
+    await this.prisma.researchTranslationSpend.updateMany({
+      where: { userId },
+      data: { userId: anonymousPlaceholder(), jobId: '' },
+    });
     const costEntriesAnonymised = await this.anonymiseCostEntries(userId);
     const mediaTranscriptionsAnonymised = await this.anonymiseMediaTranscriptions(userId);
     const settingStamps = await this.clearSettingStamps(userId);
@@ -78,7 +110,9 @@ export class AccountDeletionRepository {
       sources,
       runs,
       jobSources: jobSources.count,
+      jobCharges: jobCharges.count,
       jobs,
+      jobsKeptForSettlement,
       crawlPages: crawlPages.count,
       crawlRuns,
       searchRuns,
@@ -87,6 +121,40 @@ export class AccountDeletionRepository {
       mediaTranscriptionsAnonymised,
       settingStamps,
     };
+  }
+
+  /**
+   * Jobs whose price only a newer image can settle. Deleting one would lose what the owner is owed, so its sources
+   * and texts go and the bare row stays: a job still running is asked to stop, an ended one is hidden, and the mark
+   * keeps the fact that a report existed. No text of the person is left on it.
+   */
+  private async emptyJobsKeptForSettlement(userId: string): Promise<number> {
+    const kept = { userId, ...unsettledUnknownPolicy() };
+    // The reason lets the retention sweep delete the row once it is settled, whenever that is.
+    const noText = { ...REMOVED_JOB_TEXTS, removal: ResearchJobRemoval.ACCOUNT };
+    return this.prisma.$transaction(async (tx) => {
+      await tx.researchJobSource.deleteMany({ where: { job: kept } });
+      await tx.researchReportRevision.deleteMany({ where: { job: kept } });
+      await tx.researchReportTranslation.deleteMany({ where: { job: kept } });
+      await tx.researchJob.updateMany({
+        where: { AND: [kept, writtenReport()] },
+        data: REMOVED_REPORT,
+      });
+      await tx.researchJob.updateMany({
+        where: { ...kept, deletedAt: null, status: { in: FINISHED_JOB_STATUSES } },
+        data: { deletedAt: new Date() },
+      });
+      const active = await tx.researchJob.updateMany({
+        where: { ...kept, status: { notIn: FINISHED_JOB_STATUSES } },
+        data: { ...noText, cancelRequested: true },
+      });
+      const ended = await tx.researchJob.updateMany({
+        where: { ...kept, status: { in: FINISHED_JOB_STATUSES } },
+        data: noText,
+      });
+      await stripPlanStates(tx, kept);
+      return active.count + ended.count;
+    }, DEEP_JOB_TX_OPTIONS);
   }
 
   /**

@@ -50,6 +50,12 @@ describe('the Deep research entry in the side menu', () => {
     expect(deepItem()).toBeUndefined();
   });
 
+  it('stays for a person who may start nothing but still has old reports', () => {
+    entry.value = { offered: false, hasHistory: true, availability: null, eligibility: null };
+    expect(deepItem()).toBeDefined();
+    expect(deepItem()?.badge).toBeUndefined();
+  });
+
   it('stays for an administrator while it is off, marked Off', () => {
     entry.value = { offered: true, availability: DeepResearchAvailability.OFF, eligibility: null };
     expect(deepItem()?.badge).toBe('Off');

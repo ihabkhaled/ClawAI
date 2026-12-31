@@ -34,8 +34,8 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 
 **When NOT to use**
 
-- Pure RBAC/permission/ownership questions → use `./authorization-review.md`.
-- Event payload validation focus → use `./event-contract-review.md`.
+- Pure RBAC/permission/ownership questions → use [rule 16](../rules/16-authentication-and-authorization.md).
+- Event payload validation focus → use `./add-rabbitmq-event.md`.
 
 **Read first**
 

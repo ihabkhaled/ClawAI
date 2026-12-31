@@ -273,6 +273,10 @@ paid model, rule 1 applies to it like anything else.
     shown, and a price that rose since the quote asks again. One job is paid by exactly one of the plan's
     monthly count, the credit or nothing (administrator), never two. A RELEASED request id is decided afresh as a new attempt (new usage record, new credit request id), so a replay
     can never hand out a free job; a stale unfinished claim is given back on RELEASE.
+    **A refund that keeps a part of several charges is one batch with one key.** Never spread a kept amount charge by
+    charge under separate keys: two callers that read the charges in another order both land, and the user is paid
+    twice. Store the kept amount when the job ends, pass it with a `batchKey` to `CreditJobRefundService`, and test it with
+    parallel settlements on a real database (`deep-research-topup-refund.postgres.spec.ts`).
 26. **A hold prices a prompt the way settlement will.** A model with a long-prompt tier bills the whole request at the
     tier above a prompt size. Price both sides through `@claw/shared-utilities` (`calculateCostMicroUsd`,
     `clampOutputTokensToBalance`, `estimateInputCostMicroUsd`), which holds at the tier from 80% of the size, and pass
@@ -289,8 +293,11 @@ paid model, rule 1 applies to it like anything else.
     `unreportedOutputTokens` (Gemini states its hidden thinking only in `total_tokens`). Any hop between the provider
     and the ledger carries that number, and a reply that was all thinking is priced, never "unknown". Send Gemini
     calls the shared `geminiThinkingSetting` (`@claw/shared-utilities`), never a second table; probe a new model
-    before it gets a setting. This is platform accounting: it never raises a user's hold or charge
-    (`gemini-thinking.utility.spec.ts`, `highlight-thinking-cost.spec.ts`, `live-model-thinking-cost.spec.ts`,
+    before it gets a setting. **The user pays for the thinking of an answer, on every provider, exactly once**
+    ([ADR-357](../docs/13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)): only
+    chat's `withHiddenThinkingBilled` adds it to the output, only on proof from the provider's own totals, and the hold
+    covers it before the call. A failed or unanswered call and a platform helper stay ClawAI's cost
+    (`hidden-thinking-usage.utility.spec.ts`, `hidden-thinking.chokepoint.spec.ts`, `gemini-thinking.utility.spec.ts`, `highlight-thinking-cost.spec.ts`, `live-model-thinking-cost.spec.ts`,
     `internal-generate-caller-settlement.spec.ts`, ADR-250 amendment 2026-12-01).
 29. **A sent call with no outcome is accounted once too.** A caller never gives up before the service that talks to
     the provider: it states its patience, and that service ends the provider call inside it. Whoever can read the
@@ -299,6 +306,14 @@ paid model, rule 1 applies to it like anything else.
     counted in platform budgets and never charged to a user; an error status or a failed connect records nothing
     (`transcription-unusable-cost.spec.ts`, `transcribe-caller.utility.spec.ts`,
     `highlight-speech-unanswered.spec.ts`, `transcript.manager.spec.ts`).
+
+30. **Bought credit counts in what a user may pick, and only through one answer.** auth adds unspent bought credit to
+    the plan's monthly credit and sends the result as `hiddenModels` and `creditUnlockedModels`; no service reads a
+    balance to decide access. An unreadable wallet counts as $0, unknown prices hide every model a plan's credit would
+    decide, an administrator's force-off always wins, and administrators are never limited. `creditUnlockedModels` is
+    every model open only because of bought credit: nothing the platform chooses (AUTO, a fallback, a reviewer, an agent
+    route, a platform-paid pick) may use one
+    ([ADR-350](../docs/13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), amendment).
 
 ## Prohibited patterns
 
@@ -394,6 +409,10 @@ rather than claiming a check that is not there.
 | 20 — cancel releases, never finalizes  | **Unit tests** — chat `message-speech.service.spec.ts` "MessageSpeechService.cancel" (a late answer is stored and charged once; no audio → RELEASE `CANCELLED`; watcher stop across replicas), image-service cancel specs (mid-flight → hold released, asset not stored, no successor), file-service video cancellation specs (transcription hold released, no next provider).                                                                                                                                                                                                                                                                                  |
 | 17 — units, not zero tokens            | **Unit tests** — `credit-unit-metering.spec.ts` (auth: RESERVATION then non-zero CONSUMPTION for an OpenAI image), `unit-metering.spec.ts` (shared-utilities: BigInt sums), `image-execution.manager.payg.spec.ts` (image: `imageUnits` on reserve and finalize), `model-cost-seed.spec.ts` (routing: per-image seed prices). **Review checklist** for new per-unit surfaces.                                                                                                                                                                                                                                                                                   |
 | 22 — free allowance is bounded         | **Unit tests** — `credit-reservation.manager.spec.ts` "the free allowance fallback" (credit first, 402 when spent, give-back once, finalize moves no money), `credit-free-allowance.service.spec.ts` (null/0 semantics, one total key and per-month keys, N = 5 and N = 15, per-unit exclusion, ceiling clamp), `credit-reservation.manager.spec.ts` "the capped free allowance" (grant-funded counted, purchased bypass, kill switch off), `credit-free-allowance.utility.spec.ts`, `credit-free-allowance.repository.spec.ts` (guarded single-statement upsert, N of a parallel burst). **Live**: 16 parallel upserts on Postgres admitted exactly the limit. |
+
+Rule 30 is enforced by the **unit tests** `plan-affordability.service.spec.ts`, `plan-affordability.utility.spec.ts`,
+`entitlements.service.spec.ts` (auth), `hidden-models.spec.ts` (shared-entitlements) and
+`plan-model-gate.denied.spec.ts` (routing).
 
 Rule 27 is enforced for speech-to-text by `transcription-unusable-cost.spec.ts` (file-service) and
 `highlight-speech-cost.spec.ts`, `transcript.manager.spec.ts` (live-service); for any other surface it is

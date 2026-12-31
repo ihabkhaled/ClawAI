@@ -3,12 +3,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
+import { DeepResearchApiCode } from '@/enums/deep-research-chat.enum';
+import { useDeepResearchDisclosure } from '@/hooks/research/use-deep-research-disclosure';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseMessageEditReturn } from '@/types';
+import type { MessageEditRequest } from '@/types/deep-research-disclosure.types';
 import { showToast } from '@/utilities';
 import { readContextSaveMode } from '@/utilities/context-save-mode.utility';
+import { readDeepResearchApiCode } from '@/utilities/deep-research-chat.utility';
 
 import { useEditInBranch } from './use-edit-in-branch';
 
@@ -36,8 +40,10 @@ export function useMessageEdit(
   const branch = useEditInBranch(threadId, messageId);
 
   const { mutate, isPending } = useMutation({
-    mutationFn: (next: string) =>
-      chatRepository.editMessage(messageId, next, readContextSaveMode()),
+    mutationFn: ({ next, consent }: MessageEditRequest) =>
+      consent === undefined
+        ? chatRepository.editMessage(messageId, next, readContextSaveMode())
+        : chatRepository.editMessage(messageId, next, readContextSaveMode(), consent),
     onSuccess: () => {
       setOpen(false);
       // Both lists: the thread's messages changed, and the thread row's
@@ -50,7 +56,28 @@ export function useMessageEdit(
       onRerunStarted?.();
       showToast.success({ description: t('chat.edit.succeeded') });
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, { next, consent }: MessageEditRequest) => {
+      // A Deep research question with sensitive details: ask, then save the same words again.
+      if (
+        consent === undefined &&
+        readDeepResearchApiCode(error) === DeepResearchApiCode.DISCLOSURE_CONSENT
+      ) {
+        privacy.gate({ topic: next });
+        return;
+      }
+      showToast.apiError(error, t('chat.edit.failed'));
+    },
+  });
+
+  const privacy = useDeepResearchDisclosure({
+    enabled: true,
+    onCleared: ({ topic, disclosureConsent }) => {
+      if (disclosureConsent !== undefined) {
+        mutate({ next: topic, consent: disclosureConsent });
+      }
+    },
+    onRedacted: (text) => setDraft(text.topic),
+    onFailed: (error: unknown) => {
       showToast.apiError(error, t('chat.edit.failed'));
     },
   });
@@ -66,7 +93,7 @@ export function useMessageEdit(
       setOpen(false);
       return;
     }
-    mutate(trimmed);
+    mutate({ next: trimmed });
   }, [content, draft, mutate]);
 
   return {
@@ -77,6 +104,7 @@ export function useMessageEdit(
     setDraft,
     save,
     isPending,
+    disclosure: privacy.disclosure,
     // An unchanged or empty draft is a no-op, and the server refuses it anyway.
     canSave: draft.trim().length > 0 && draft.trim() !== content.trim(),
     // An unchanged draft is still a useful branch: "ask this again, elsewhere".

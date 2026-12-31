@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import type { TokenUsage, TokenUsageSource } from '@claw/shared-types';
 import {
+  asRecord,
   extractAnthropicUsage,
   extractGeminiUsage,
   extractOllamaUsage,
   extractOpenAiCompatibleUsage,
+  readStatedReasoning,
   unreportedOutputTokens,
 } from '@claw/shared-utilities';
 import { OLLAMA_PROVIDER } from '../../../common/constants';
@@ -25,13 +27,17 @@ import type { VendorServerToolUsage } from '../types/vendor-server-tools.types';
 import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
 import { extractGeminiToolEvidence } from '../utilities/gemini-server-tools.utility';
 import { parseServerToolUsage } from '../utilities/vendor-server-tools.utility';
-import { readAnthropicMessageContent } from '../utilities/anthropic-messages-response.utility';
+import {
+  isCutToolCall,
+  readAnthropicMessageContent,
+} from '../utilities/anthropic-messages-response.utility';
 import {
   collectAnthropicVendorSources,
   readAnthropicVendorToolUnits,
 } from '../utilities/anthropic-vendor-tools.utility';
 import { audioUsageOf } from '../utilities/audio-usage.utility';
 import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
+import { withHiddenThinkingBilled } from '../utilities/hidden-thinking-usage.utility';
 import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
 import type { NativeToolCatalogManager } from './native-tool-catalog.manager';
 
@@ -107,14 +113,18 @@ export class ProviderReplyManager {
     this.logger.debug(
       `parseAnthropicMessagesResponse: inputTokens=${String(usage.promptTokens)} cacheRead=${String(usage.cachedPromptTokens)} cacheWrite=${String(usage.cacheCreationPromptTokens ?? 0)} outputTokens=${String(usage.completionTokens)}`,
     );
+    // A call the output limit cut arrives with an empty or partial input, so it is not read at all: it must never run.
+    const toolCallCut = isCutToolCall(data.content, message.finishReason);
     // The content blocks go through as they came: normalizeToolCalls keeps the
     // `tool_use` ones and reverse-maps them onto Runtime tool identity.
-    const toolCalls = this.toolCatalogs.extractNativeToolCalls(
-      data.content,
-      provider,
-      ProviderToolDialect.ANTHROPIC,
-      executionOptions,
-    );
+    const toolCalls = toolCallCut
+      ? []
+      : this.toolCatalogs.extractNativeToolCalls(
+          data.content,
+          provider,
+          ProviderToolDialect.ANTHROPIC,
+          executionOptions,
+        );
     // Units are read whatever the policy says: what the vendor ran is what the vendor bills.
     const vendorToolUnits = readAnthropicVendorToolUnits(data);
     const vendorToolSources = collectAnthropicVendorSources(
@@ -132,6 +142,7 @@ export class ProviderReplyManager {
       ...(vendorToolUnits === undefined ? {} : { vendorToolUnits }),
       ...(vendorToolSources.length > 0 ? { vendorToolSources } : {}),
       ...(message.reasoning.trim().length > 0 ? { reasoning: message.reasoning } : {}),
+      ...(toolCallCut ? { toolCallCut } : {}),
       ...(toolCalls.length > 0
         ? { toolCalls, finishedForTools: message.finishReason === OPENAI_TOOL_CALLS_FINISH_REASON }
         : {}),
@@ -243,8 +254,7 @@ export class ProviderReplyManager {
     );
 
     const hidden = unreportedOutputTokens(data);
-
-    return {
+    const reply: LlmResponse = {
       content: responseContent,
       provider,
       model,
@@ -261,6 +271,10 @@ export class ProviderReplyManager {
           }
         : {}),
     };
+    // Thinking that led to no answer stays apart: it is the platform's cost, not the user's (ADR-250).
+    return isUnansweredTurn(classifyModelTurn({ content: responseContent, toolCalls }))
+      ? reply
+      : withHiddenThinkingBilled(reply, readStatedReasoning(asRecord(data.usage)));
   }
 
   // OpenAI's and xAI's own tools: the Responses translation puts their calls and cited pages on the reply.
@@ -331,7 +345,10 @@ export class ProviderReplyManager {
 
     // Feature 2 — native Ollama chat reports prompt_eval_count / eval_count;
     // estimate the missing side from text when either is absent.
-    const usage = extractOllamaUsage(data, { promptText, completionText: responseContent });
+    const usage = extractOllamaUsage(data, {
+      promptText,
+      completionText: `${responseContent}${reasoning}`,
+    });
 
     return {
       content: responseContent,

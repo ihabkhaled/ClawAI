@@ -31,6 +31,7 @@ import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.util
 import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service';
 import { DeepJobFinalizeManager } from './deep-job-finalize.manager';
 import { DeepJobHandoverManager } from './deep-job-handover.manager';
+import { DeepJobPauseManager } from './deep-job-pause.manager';
 import { DeepJobSliceManager } from './deep-job-slice.manager';
 import { type ResearchJob, ResearchJobBilling } from '../../../generated/prisma';
 import type { DeepJobSliceContext, DeepWorkerLimits } from '../types/deep-research.types';
@@ -63,6 +64,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly catalogProbeRuns?: CatalogProbeRunService,
+    @Optional() private readonly pauses?: DeepJobPauseManager,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -220,17 +222,40 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
 
   async sweep(): Promise<void> {
     try {
-      const retentionDays = (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
-        .retentionDays;
-      const removed = await this.jobs.deleteFinishedBefore(
-        new Date(Date.now() - retentionDays * MS_PER_DAY),
+      const { retentionDays, settlementBatch } =
+        this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS;
+      const now = new Date();
+      const before = new Date(now.getTime() - retentionDays * MS_PER_DAY);
+      // A gone account's rows are deleted first, so retention never gets to them.
+      const deleted = await this.inBatches(settlementBatch, () =>
+        this.jobs.deleteSettledOfGoneAccounts(settlementBatch),
       );
-      if (removed > 0) {
-        this.logger.log(`research.deep swept jobs=${String(removed)}`);
+      // Dated first, so every report is emptied by its own date; this also dates the jobs finished before dates existed.
+      await this.inBatches(settlementBatch, () =>
+        this.jobs.stampReportExpiry(retentionDays, settlementBatch),
+      );
+      const emptied = await this.inBatches(settlementBatch, () =>
+        this.jobs.emptyExpired(before, now, settlementBatch),
+      );
+      if (emptied + deleted > 0) {
+        this.logger.log(
+          `research.deep swept emptied=${String(emptied)} deleted=${String(deleted)}`,
+        );
       }
     } catch (error) {
       this.logger.warn(`research.deep sweep failed: ${describeErrorForLog(error)}`);
     }
+  }
+
+  /** Repeats a step until it handles less than a full batch. Every handled row stops matching, so it always ends. */
+  private async inBatches(size: number, step: () => Promise<number>): Promise<number> {
+    let total = 0;
+    let handled = size;
+    while (handled >= size && !this.stopping) {
+      handled = await step();
+      total += handled;
+    }
+    return total;
   }
 
   private async claim(): Promise<{ job: ResearchJob; leaseToken: string } | null> {
@@ -242,8 +267,6 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       now,
       leaseUntilFor(settings.searchIntervalMs, now, this.limits()),
       settings.maxConcurrentJobs,
-      (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
-        .freeJobPriorityAfterMinutes,
     );
     if (job === null) {
       return null;
@@ -312,6 +335,16 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       }
       if (result.step === DeepJobStep.STOP) {
         await this.finalizer.finalize(result.job, leaseToken, result.reason);
+        return;
+      }
+      if (result.step === DeepJobStep.PAUSE) {
+        await (this.pauses === undefined
+          ? this.finalizer.finalize(result.job, leaseToken, DeepJobStopReason.COST_CAP)
+          : this.pauses.atLimit(result.job, leaseToken));
+        return;
+      }
+      if (result.step === DeepJobStep.PAUSE_FOR_OWNER) {
+        await this.pauses?.stopForOwner(result.job, leaseToken);
         return;
       }
       if (result.step === DeepJobStep.BACKOFF) {

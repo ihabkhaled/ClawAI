@@ -8,7 +8,7 @@ import {
 
 /**
  * Where each service serves its registry settings: `GET {base}`, `PUT|DELETE {base}/:key`, `GET {base}/:key/history`.
- * Auth, payment, routing, chat, threads, thread-generation, file, research, media and agent so far (a scope may hold a hyphen, `thread-generation`; the key prefix and the settings file carry the same name). routing-service lives under its own `/routing` prefix, which nginx already sends to it. payment-service sits under `/admin/billing` because nginx sends that prefix to it and the
+ * Auth, payment, routing, chat, threads, thread-generation, file, research, media, agent and watchdog so far (a scope may hold a hyphen, `thread-generation`; the key prefix and the settings file carry the same name). routing-service lives under its own `/routing` prefix, which nginx already sends to it. payment-service sits under `/admin/billing` because nginx sends that prefix to it and the
  * bare `/admin` prefix to auth-service (ADR-297). A service may serve more key prefixes than its scope name:
  * `media` is image-service, under `/admin/media` (its own nginx location on both edges). `file` also returns the convert worker's `convert.*`, `office-edit.*` and `output.verify.*`, `filegen` every
  * file-generation-service key, `delivery` is workspace-service and `platform-media` live-service.
@@ -29,6 +29,7 @@ export const REGISTRY_SETTINGS_API_BASES: Readonly<Record<string, string>> = {
   media: '/admin/media/tunable-settings',
   agent: '/agent/admin/tunable-settings',
   connector: '/connectors/admin/tunable-settings',
+  watchdog: '/admin/watchdog/tunable-settings',
 };
 
 /** A scope is the first part of a setting key, a service name (`auth`). Same shape the server accepts. */

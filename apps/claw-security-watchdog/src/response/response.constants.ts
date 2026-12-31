@@ -3,6 +3,8 @@
  * same duration and caps on its side; a test compares the two, so change them together.
  */
 export const BLOCK_DURATION_MS = 24 * 60 * 60_000;
+// invariant(security): the owner-set length of the account and device block behind an address (ADR-282).
+export const ACCOUNT_BLOCK_DAYS = 7;
 export const MAX_ACTIVE_BLOCKS = 100;
 export const MAX_BLOCKS_PER_HOUR = 20;
 export const HOUR_MS = 60 * 60_000;
@@ -32,6 +34,12 @@ export const RESPONSE_SETTINGS_COLLECTION = 'watchdog_response_settings';
 export const RESPONSE_SETTINGS_ID = 'auto-block';
 export const BLOCK_LIST_MAX = 200;
 export const MAX_REASON_LENGTH = 400;
+
+/** The kind stored on a block an admin asked for by hand (ADR-336). */
+export const MANUAL_BLOCK_KIND = 'manual-block';
+// invariant(security): a hand block must say why, briefly; the same bounds the route documents.
+export const MIN_MANUAL_REASON_LENGTH = 3;
+export const MAX_MANUAL_REASON_LENGTH = 200; // invariant(security): the same bound the route documents
 
 /** The one directory the container may write for the host helper. */
 export const BLOCK_OUTBOX_DIR = '/block-outbox';

@@ -10,6 +10,8 @@ export type ModelAccessRequestEntry = {
 export type ModelAccessEntry = ModelAccessRequestEntry & {
   /** May the signed-in user choose this model as the primary? */
   allowed: boolean;
+  /** true: the plan's credit cannot pay for it (ADR-350), so it is not listed. */
+  hidden?: boolean;
   /** Price band. Absent: show no mark. */
   costClass?: CostClass;
   /** false: spends PAYG credit or exceeds the free-allowance price limit. Absent: do not dim. */

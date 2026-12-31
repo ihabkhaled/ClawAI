@@ -21,6 +21,7 @@ import type { SearchProviderRepository } from '../../repositories/search-provide
 import type { SearchRunRepository } from '../../repositories/search-run.repository';
 import type { SearchProviderService } from '../search-provider.service';
 import type { SearchAdapterContext } from '../../types/search.types';
+import { UNLIMITED_DAILY_BUDGET } from './support/unlimited-daily-budget';
 
 // The generic adapter reaches the network through the shared pinned client; here that is the spec's fetch.
 vi.mock('@claw/shared-utilities', async (importOriginal) => {
@@ -106,6 +107,11 @@ describe('a custom (GENERIC_HTTP) provider that is out of credit, inside a searc
       { reserve: vi.fn(async () => {}), settle: vi.fn(async () => {}) } as never,
       health,
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      UNLIMITED_DAILY_BUDGET,
     );
   });
 

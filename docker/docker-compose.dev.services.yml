@@ -545,6 +545,8 @@ services:
       AUTH_SERVICE_URL: https://auth-service:4001
       # AI analysis of alerts (off until an admin turns it on) asks this service for the provider key.
       CONNECTOR_SERVICE_URL: https://connector-service:4003
+      # Log lines saved on a high alert (off until an admin turns it on).
+      SERVER_LOGS_SERVICE_URL: https://server-logs-service:4011
       # Verifies auth-service's TLS certificate for the entitlements and session-state calls (the root CA
       # is in the ../certs mount below). Without it every dashboard request would answer 503.
       NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
@@ -572,6 +574,8 @@ services:
       WATCHDOG_MONGO_TARGETS_URL: ${WATCHDOG_MONGO_TARGETS_URL:-}
       # MCP activity feed: plugin-service's metadata-only internal endpoint (the service token is already set above).
       WATCHDOG_MCP_FEED_URL: ${WATCHDOG_MCP_FEED_URL:-https://plugin-service:4021/api/v1/internal/plugins/activity-feed}
+      # Firing Prometheus alerts are read here and mailed by the watchdog; empty turns that off.
+      WATCHDOG_PROMETHEUS_URL: ${WATCHDOG_PROMETHEUS_URL-http://prometheus:9090}
       # Notifications and grouping (ADR-278). An empty webhook URL keeps that channel off.
       WATCHDOG_WEBHOOK_URL: ${WATCHDOG_WEBHOOK_URL:-}
       WATCHDOG_WEBHOOK_SECRET: ${WATCHDOG_WEBHOOK_SECRET:-}

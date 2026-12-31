@@ -41,6 +41,8 @@ function resolveKind(turn: ModelTurnInput): ModelTurnKind {
     return ModelTurnKind.CANCELLED;
   }
   if ((turn.toolCalls?.length ?? 0) > 0) return ModelTurnKind.TOOL_REQUEST;
+  // Not an empty turn: the model did answer, and asking again the same way would be cut the same way.
+  if (turn.toolCallCut === true) return ModelTurnKind.CUT_OFF;
   return turn.content.trim().length === 0 ? silentKind(turn) : textKind(turn);
 }
 

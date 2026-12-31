@@ -29,7 +29,6 @@ export function buildDeepResearchPlanFacts(
         slug: plan.slug,
         name: plan.name,
         jobsPerMonth: plan.deepResearchJobsPerMonth ?? null,
-        maxCostMicroUsdPerJob: plan.deepResearchMaxCostMicroUsdPerJob ?? null,
       })),
     overagePriceMicroUsd: price ?? null,
   };

@@ -26,7 +26,6 @@ const eligible = (over: Partial<DeepResearchEligibility> = {}): DeepResearchElig
   caps: null,
   monthlyJobs: 5,
   jobsUsedThisMonth: 2,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: true,
   allowance: {
     size: 'STANDARD',
@@ -173,5 +172,37 @@ describe('the optional focus box', () => {
   it('is absent when the surface does not take the mode', () => {
     withMode(ResearchMode.DEEP, false);
     expect(screen.queryByTestId('deep-research-focus')).toBeNull();
+  });
+});
+
+describe('the language and date choices', () => {
+  beforeEach(() => repository.eligibility.mockReset().mockResolvedValue(eligible()));
+
+  const withMode = (mode: ResearchMode, onChange = vi.fn()) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ComposerResearchPanel
+          value={{ mode }}
+          providers={[]}
+          isProvidersLoading={false}
+          onChange={onChange}
+          disabled={false}
+          deepResearch
+        />
+      </QueryClientProvider>,
+    );
+
+  it('are the start card fields, shown once Deep research is picked', () => {
+    const onChange = vi.fn();
+    withMode(ResearchMode.DEEP, onChange);
+    expect(screen.getByTestId('deep-scope')).toBeTruthy();
+    expect(screen.getByTestId('deep-language-scope')).toBeTruthy();
+    expect(screen.getByTestId('deep-date-scope')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('are absent on any other mode', () => {
+    withMode(ResearchMode.AUTO);
+    expect(screen.queryByTestId('deep-scope')).toBeNull();
   });
 });

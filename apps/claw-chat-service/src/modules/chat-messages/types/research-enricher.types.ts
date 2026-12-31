@@ -92,6 +92,8 @@ export type ResearchOrchestrationResult = {
 export type ResearchSource = {
   title: string;
   url: string;
+  /** The number the model was shown, only when it is not the source's place in the list. */
+  number?: number;
   snippet?: string;
   extracted?: string;
   /** Provenance: the search providers that returned this page, when research-service said. */

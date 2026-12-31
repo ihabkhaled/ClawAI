@@ -3,6 +3,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import { LiveSourceErrorCode } from '../../../common/enums/live-source-error-code.enum';
 import {
   LiveCapability,
+  LiveRunStatus,
   type LiveSessionState,
   type LiveViewerSession,
 } from '../../../generated/prisma';
@@ -25,14 +26,15 @@ export function summaryResolution(resolution: SourceResolution, userId: string):
 /**
  * What a summary session's heartbeat accrues: the media seconds its run transcribed since the last
  * accrual (owner decision: the video's length counts as Live minutes). Null for every other session,
- * and while the session is not billable (waiting for credits: its run does not advance either).
+ * for a run that FAILED (no report, so nothing is owed), and while the session is not billable (waiting for credits: its run does not advance either).
  */
 export function summaryMediaAccrual(
   session: Pick<LiveViewerSession, 'summary' | 'accruedMediaSeconds'>,
-  run: Pick<LiveRunAccrualView, 'processedMediaSeconds'> | null,
+  run: Pick<LiveRunAccrualView, 'processedMediaSeconds' | 'status'> | null,
   state: LiveSessionState,
 ): { from: number; to: number } | null {
   if (!session.summary || run === null || !LIVE_ACCRUING_STATES.includes(state)) return null;
+  if (run.status === LiveRunStatus.FAILED) return null;
   const to = Math.max(session.accruedMediaSeconds, run.processedMediaSeconds);
   return to > session.accruedMediaSeconds ? { from: session.accruedMediaSeconds, to } : null;
 }

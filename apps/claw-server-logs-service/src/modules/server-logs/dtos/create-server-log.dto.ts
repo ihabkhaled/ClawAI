@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export const createServerLogSchema = z.object({
   level: z.string().min(1).max(10),

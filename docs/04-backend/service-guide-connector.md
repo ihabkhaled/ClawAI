@@ -111,8 +111,23 @@ inference running on their own hardware. The toggle is the lever.
 | supportsVideoInput       | Boolean           | Native video input (migration `20260925120000_add_connector_model_video_input`)                                                   |
 | supportsStructuredOutput | Boolean           | JSON mode support                                                                                                                 |
 | maxContextTokens         | Int?              | Context window size                                                                                                               |
+| effortValues             | String[]          | Effort levels the model accepts (`effort_values`, ADR-340). Empty means no effort setting; chat never sends one then.             |
 | kind                     | ModelKind         | CHAT, TOOL, EMBEDDING, AUDIO, RERANKER. Only CHAT (and audio-output AUDIO) reaches the picker                                     |
 | kindReason               | String?           | Why a sync said non-CHAT ("Google lists only: createDecision"). Migration `20261122120000_connector_model_kind_reason_and_events` |
+
+`effortValues` comes from the provider listing where it says (Anthropic `capabilities.effort`, Ollama `/api/show`
+`thinking.values`, OpenRouter `reasoning.supported_efforts`), else from the exact-id table in
+`constants/model-effort.constants.ts` (OpenAI, Gemini, Grok, DeepSeek; taken from public documentation, not live-proven).
+
+`none` and `minimal` belong in the list: chat sends the lowest value when nobody picked a level
+([ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)), and a model that does not think unless
+asked (GPT-5.1, 5.2, 5.4, Gemini 2.5 Flash-Lite) would otherwise be switched on. OpenRouter never lists `none`, so the
+parser adds it unless `reasoning.mandatory` is true. Migration `20261231120000_effort_values_thinking_off` fills stored rows.
+
+Gemini lists its models as `models/<id>` and the table holds the plain id, so until 2026-12-30 no Gemini model ever got a
+level and the user was told it was not applied. The prefix is now ignored for the lookup; a sync fills the column. Live
+on a local stack, same question to `models/gemini-3.5-flash-lite`: Low 1,941 and High 3,503 thinking tokens. The user
+pays for those tokens ([ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)).
 
 ### ConnectorHealthEvent
 
@@ -530,3 +545,9 @@ Models above it are left out and `syncModels` logs how many. Admins change it on
 `GET /api/v1/metrics` (internal only, no nginx route) serves the settings registry series `claw_connector_settings_*`.
 Prometheus scrapes it as `claw-connector-settings` (`connector-service:4003`); alerts are in
 `infra/prometheus/rules/connector-settings.rules.yml` ([metrics](../08-runtime-devops/metrics-and-dashboards.md)).
+
+## Ollama cloud context windows of the successor models (2026-12-30)
+
+`ollama-cloud-models.constants.ts` lists `glm-5.3`, `glm-5.4`, `deepseek-v4.1-flash` and `mistral-large-4`, the
+models that replace the ones Ollama retires on 2027-01-07
+([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).

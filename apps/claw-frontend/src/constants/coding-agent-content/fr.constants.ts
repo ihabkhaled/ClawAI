@@ -35,7 +35,7 @@ export const FR_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: 'Aperçu avant application',
-        body: 'Les modifications arrivent sous forme de diff à relire, pas d’écriture surprise. Rien ne touche votre copie de travail tant que vous ne l’avez pas acceptée.',
+        body: 'En mode Demander, le mode par défaut, les modifications arrivent sous forme de diff à relire et ne sont appliquées qu’après votre accord. Les modes Auto Edit et Ignorer les autorisations les appliquent sans cette étape.',
       },
       {
         title: 'Un contexte inspectable',
@@ -46,9 +46,35 @@ export const FR_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Plusieurs onglets de discussion nommés à la fois, dont deux qui tournent en parallèle sur des modèles différents, avec l’historique du backend restauré à sa place.',
       },
     ],
+    highlightsTitle: 'Nouveautés du panneau de discussion',
+    highlights: [
+      {
+        title: 'Une discussion plus sobre',
+        body: 'Un en-tête sur une seule ligne et une seule zone de saisie. Les messages ne sont plus des cartes, les réponses affichent titres, listes et code, et les commandes supplémentaires sont dans le menu d’ajout (+) de la zone de saisie.',
+      },
+      {
+        title: 'Une chronologie d’activité facile à suivre',
+        body: 'Les appels d’outils consécutifs sont regroupés sous « Exploré » ou « Travail effectué » avec leurs compteurs. Une ligne de commande peut afficher sa sortie, une ligne de modification ses changements, et la liste de tâches de l’agent apparaît comme une liste à cocher en direct.',
+      },
+      {
+        title: 'Mode Ignorer les autorisations',
+        body: 'Les commandes, les modifications (fichiers protégés compris) et les outils s’exécutent sans demander. Un avertissement s’affiche à l’activation et un badge reste dans l’en-tête. Une limite d’organisation retire ce mode, et un réglage d’espace de travail ou de dossier ne peut pas l’activer. Les chemins de secrets, Workspace Trust et les refus de politique s’appliquent toujours. Les questions exigées par une politique, le consentement des applications connectées, les approbations de contrôle à distance et de tâches planifiées, ainsi que le démarrage du contrôle du bureau, l’envoi de captures et chaque action de bureau, sont toujours demandés.',
+      },
+    ],
+    videosTitle: 'Voyez-le à l’œuvre',
+    videos: [
+      {
+        title: 'Une exécution, de la tâche aux fichiers modifiés',
+        body: 'Une tâche est saisie, le plan se coche, des lignes d’outils et un diff apparaissent, puis la réponse et les fichiers modifiés. Démo enregistrée avec des données inventées, sans son.',
+      },
+      {
+        title: 'Approuver une commande',
+        body: 'L’agent demande avant d’exécuter une commande ; on clique sur « Approuver » et le résultat apparaît. Démo enregistrée avec des données inventées, sans son.',
+      },
+    ],
     requirementsTitle: 'Ce qu’il vous faut',
     requirementsBody:
-      'VS Code 1.98 ou une version ultérieure, et un compte ClawAI. L’extension se connecte à la plateforme hébergée par ClawAI ou à votre propre déploiement auto-hébergé — vous choisissez à la connexion.',
+      'VS Code 1.106 ou une version ultérieure, et un compte ClawAI. L’extension se connecte à la plateforme hébergée par ClawAI ou à votre propre déploiement auto-hébergé — vous choisissez à la connexion.',
     faqTitle: 'Les questions que l’on nous pose',
     faq: [
       {
@@ -99,12 +125,17 @@ export const FR_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'La connexion',
     signInBody:
       'La connexion se fait dans votre navigateur et renvoie à l’éditeur un jeton à portée limitée. L’extension ne conserve jamais votre mot de passe et ne détient jamais la clé API d’un fournisseur de modèles — celles-ci restent sur la plateforme.',
+    tourTitle: 'Une courte visite du panneau',
+    tour: {
+      title: 'Menus, historique et modèles',
+      body: 'Le menu d’ajout, l’historique des conversations, la liste des modèles et le menu d’en-tête, l’un après l’autre. Démo scénarisée avec des données inventées, sans son.',
+    },
     troubleshootingTitle: 'Si quelque chose ne va pas',
     troubleshooting: [
       {
         question: 'L’extension n’apparaît pas dans la recherche',
         answer:
-          'Vérifiez votre version de VS Code : l’extension exige la 1.98 ou une version ultérieure. Sur les versions plus anciennes, la Marketplace la masque plutôt que de proposer une installation incompatible.',
+          'Vérifiez votre version de VS Code : l’extension exige la 1.106 ou une version ultérieure. Sur les versions plus anciennes, la Marketplace la masque plutôt que de proposer une installation incompatible.',
       },
       {
         question: 'Le lien d’installation ne fait rien',

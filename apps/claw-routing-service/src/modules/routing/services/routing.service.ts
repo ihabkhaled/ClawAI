@@ -36,6 +36,7 @@ import {
   isCapabilityRoute,
   isUnrestrictedPlanMode,
   mustHonourPlan,
+  planContextOf,
 } from '../utilities/plan-model-gate.utility';
 import { buildPlanRefusalDecision } from '../utilities/plan-unsatisfied-decision.utility';
 import { PlanUnsatisfiedDecisionManager } from '../managers/plan-unsatisfied-decision.manager';
@@ -498,6 +499,8 @@ export class RoutingService implements OnModuleInit {
       modelAccessMode,
       allowedCostClasses: parsed.allowedCostClasses,
       allowedModels,
+      deniedModels: parsed.deniedModels,
+      creditUnlockedModels: parsed.creditUnlockedModels,
     });
 
     // ADR-162: an AUTO choice for a free plan leaves out models above its price limit.
@@ -545,12 +548,9 @@ export class RoutingService implements OnModuleInit {
       forcedProvider,
       forcedModel,
       userId,
-      allowedModels,
-      modelAccessMode,
       freeModelPriceCap,
       runtimeV2,
     } = parsed;
-    // Multimodal attachments contribute model-fit signals when present.
     const attachments = parseAttachmentModality(payload);
     const context: RoutingContext = {
       ...this.buildRoutingContext(
@@ -561,10 +561,7 @@ export class RoutingService implements OnModuleInit {
         forcedModel,
         userId,
       ),
-      allowedModels,
-      allowedCostClasses:
-        modelAccessMode === 'ALLOW_COST_CLASSES' ? parsed.allowedCostClasses : undefined,
-      modelAccessAllowAll: isUnrestrictedPlanMode(modelAccessMode),
+      ...planContextOf(parsed),
       freeModelPriceCap,
       runtimeV2,
       // ADR-218: what the previous assistant turn produced, so "regenerate"
@@ -611,7 +608,13 @@ export class RoutingService implements OnModuleInit {
   private async applyPlanAccessGate(
     decision: RoutingDecisionResult,
     context: RoutingContext,
-    { modelAccessMode, allowedCostClasses, allowedModels }: PlanGateFields,
+    {
+      modelAccessMode,
+      allowedCostClasses,
+      allowedModels,
+      deniedModels,
+      creditUnlockedModels,
+    }: PlanGateFields,
   ): Promise<RoutingDecisionResult> {
     // An image or file route is gated by plan feature where the work is done.
     if (isCapabilityRoute(decision.selectedProvider)) return decision;
@@ -632,6 +635,8 @@ export class RoutingService implements OnModuleInit {
       isUnrestrictedPlanMode(modelAccessMode),
       modelAccessMode === 'ALLOW_COST_CLASSES' ? allowedCostClasses : undefined,
       (provider, model) => costClasses.get(`${provider}/${model}`),
+      deniedModels,
+      creditUnlockedModels,
     );
     if (gate.excludedCandidates > 0) {
       this.logger.log(
@@ -645,7 +650,8 @@ export class RoutingService implements OnModuleInit {
     }
 
     const offPlan =
-      gate.outcome === 'unsatisfiable' && mustHonourPlan(decision, modelAccessMode, allowedModels);
+      gate.outcome === 'unsatisfiable' &&
+      mustHonourPlan(decision, modelAccessMode, allowedModels, deniedModels, creditUnlockedModels);
     return offPlan ? this.replaceOffPlanDecision(gate.decision, context) : gate.decision;
   }
 
@@ -692,6 +698,8 @@ export class RoutingService implements OnModuleInit {
     forcedModel: string | undefined;
     allowedModels: string[];
     allowedCostClasses: string[];
+    deniedModels: string[];
+    creditUnlockedModels: string[];
     modelAccessMode: string | undefined;
     freeModelPriceCap: number | null;
     runtimeV2: boolean;
@@ -730,6 +738,8 @@ export class RoutingService implements OnModuleInit {
       forcedModel: payload['forcedModel'] as string | undefined,
       allowedModels,
       allowedCostClasses,
+      deniedModels: readTextList(payload['deniedModels']),
+      creditUnlockedModels: readTextList(payload['creditUnlockedModels']),
       modelAccessMode,
       freeModelPriceCap: readPriceCap(payload['freeModelPriceCap']),
       runtimeV2: payload['runtimeV2'] === true,

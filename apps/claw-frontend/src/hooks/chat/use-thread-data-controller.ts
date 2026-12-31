@@ -13,6 +13,7 @@ import type {
   UseVirtualizedMessagesControllerParams,
 } from '@/types';
 import type { PluginRefPayload } from '@/types/plugin-mention.types';
+import type { QuestionAnswersRequest } from '@/types/question-set.types';
 import { logger, toQuoteRequest } from '@/utilities';
 import {
   resolveChatLimitNotice,
@@ -20,6 +21,7 @@ import {
   resolveExhaustedQuotaNotice,
 } from '@/utilities/chat-limit-notice.utility';
 import { deepFocusOf } from '@/utilities/deep-research-chat.utility';
+import { researchScopeOf } from '@/utilities/deep-research.utility';
 
 import { useCancelStream } from './use-cancel-stream';
 import { useDeleteThread } from './use-delete-thread';
@@ -120,6 +122,9 @@ export const useThreadDataController = ({
                     ...(research.budgetMicroUsd !== undefined
                       ? { budgetMicroUsd: research.budgetMicroUsd }
                       : {}),
+                    ...(research.deepResearchOptions !== undefined
+                      ? { deepResearchOptions: research.deepResearchOptions }
+                      : {}),
                   }
                 : {}),
               ...(research.clientRequestId !== undefined
@@ -128,14 +133,41 @@ export const useThreadDataController = ({
               ...(research.mode === ResearchMode.DEEP && deepFocusOf(research) !== undefined
                 ? { focus: deepFocusOf(research) }
                 : {}),
+              ...(research.mode === ResearchMode.DEEP ? researchScopeOf(research) : {}),
               ...(research.mode === ResearchMode.DEEP && research.smallerReport === true
                 ? { smallerReport: true }
                 : {}),
+              ...(research.disclosureConsent === undefined
+                ? {}
+                : { disclosureConsent: research.disclosureConsent }),
             }
           : {}),
       });
     },
     [threadId, sendMessage, detail],
+  );
+
+  // The answers of the questions panel go out as the next message, on the model the composer shows.
+  const handleAnswerQuestions = useCallback(
+    (questionAnswers: QuestionAnswersRequest): void => {
+      const selected = threadSettings.selectedModel;
+      detail.startWaitingForResponse();
+      sendMessage({
+        threadId,
+        content: '',
+        questionAnswers,
+        ...(selected
+          ? {
+              routingMode: RoutingMode.MANUAL_MODEL,
+              provider: selected.provider,
+              model: selected.model,
+              modelDisplayName: selected.displayName,
+            }
+          : {}),
+        ...toQuoteRequest(useQuoteDraftStore.getState().byThread[threadId]),
+      });
+    },
+    [threadId, sendMessage, detail, threadSettings.selectedModel],
   );
 
   const handleRegenerate = useCallback(
@@ -231,6 +263,7 @@ export const useThreadDataController = ({
     virtualizedMessagesProps,
     threadSettings,
     handleSend,
+    handleAnswerQuestions,
     handleDelete,
     handleFeedback,
     handleRegenerate,

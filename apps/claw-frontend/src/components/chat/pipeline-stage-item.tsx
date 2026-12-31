@@ -1,17 +1,14 @@
 'use client';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { PipelineStageItemProps } from '@/types';
 import { formatStageDuration } from '@/utilities/format-duration.utility';
 
-export function PipelineStageItem({ stage, stageNumber, t }: PipelineStageItemProps) {
+export function PipelineStageItem({ stage, stageNumber, citations, t }: PipelineStageItemProps) {
   const locale = useDisplayLocale();
-  const outputPreview =
-    stage.output.length > 200 ? `${stage.output.slice(0, 200)}...` : stage.output;
-
   return (
     <Card className="border-muted">
       <CardContent className="pt-3">
@@ -27,7 +24,11 @@ export function PipelineStageItem({ stage, stageNumber, t }: PipelineStageItemPr
             {t('pipeline.latency')}: {formatStageDuration(stage.latencyMs, locale)}
           </span>
         </div>
-        <BidiPlainText content={outputPreview} className="text-muted-foreground text-xs" />
+        <AnswerText
+          content={stage.output}
+          citations={citations}
+          markdownClassName="text-muted-foreground max-h-32 min-w-0 overflow-y-auto text-xs"
+        />
       </CardContent>
     </Card>
   );

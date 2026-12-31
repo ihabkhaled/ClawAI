@@ -3,6 +3,8 @@ import {
   DEEP_ADMIN_LIST_DEFAULT_WINDOW_DAYS,
   DEEP_DASHBOARD_MS_PER_DAY,
 } from '../constants/deep-dashboard.constants';
+import { DEEP_BASE_PRICE_POLICY } from '../constants/deep-price-policy.constants';
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepAdminJobsQueryDto } from '../dto/deep-dashboard.dto';
 
 /**
@@ -30,6 +32,7 @@ export const adminJobSelect = {
   vendorCostMicroUsd: true,
   priceMicroUsd: true,
   deletedAt: true,
+  removal: true,
   createdAt: true,
   finishedAt: true,
 } satisfies Prisma.ResearchJobSelect;
@@ -59,9 +62,35 @@ export function adminJobWhere(
   };
 }
 
+/** Ended jobs that delivered nothing on the platform's side: failed, no report, or no search answered. */
+function undeliveredJobs(): Prisma.ResearchJobWhereInput[] {
+  return [
+    { status: ResearchJobStatus.FAILED },
+    {
+      status: { in: [ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL] },
+      OR: [
+        { reportMarkdown: null },
+        { reportMarkdown: '' },
+        // every search it sent failed: no research happened, so the count and the dollar went back
+        { searchesAnswered: 0, failedQueries: { gt: 0 } },
+      ],
+    },
+  ];
+}
+
+/** Jobs ended since `since` that gave their owner the count and the price back because of us. A cancel is not one. */
+export function platformFaultRefundWhere(since: Date): Prisma.ResearchJobWhereInput {
+  return {
+    finishedAt: { gte: since },
+    requestKey: { not: null },
+    billing: { not: ResearchJobBilling.EXEMPT },
+    OR: undeliveredJobs(),
+  };
+}
+
 /**
- * Jobs whose count (and price) went back to their owner: the rule of `settlementOf` (no report delivered, a failed
- * job, a cancel before an answered search), for jobs that ever held something (not EXEMPT, with a key). The
+ * Jobs whose count (and price) went back to their owner: the rule of `settleDecisionOf` (no report delivered, a failed
+ * job, a cancel before an answered search; under a newer price rule, a stop that was not the owner's), for jobs that ever held something (not EXEMPT, with a key). The
  * report text is only filtered on, never selected.
  */
 export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
@@ -70,19 +99,18 @@ export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
     requestKey: { not: null },
     billing: { not: ResearchJobBilling.EXEMPT },
     OR: [
-      { status: ResearchJobStatus.FAILED },
+      ...undeliveredJobs(),
       {
-        status: { in: [ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL] },
-        OR: [
-          { reportMarkdown: null },
-          { reportMarkdown: '' },
-          // every search it sent failed: no research happened, so the count and the dollar went back
-          { searchesAnswered: 0, failedQueries: { gt: 0 } },
+        status: ResearchJobStatus.CANCELLED,
+        AND: [
+          { OR: [{ pricePolicyVersion: null }, { pricePolicyVersion: DEEP_BASE_PRICE_POLICY }] },
+          { OR: [{ queriesUsed: 0 }, { AND: [{ searchCalls: 0 }, { sourcesFound: 0 }] }] },
         ],
       },
       {
         status: ResearchJobStatus.CANCELLED,
-        OR: [{ queriesUsed: 0 }, { AND: [{ searchCalls: 0 }, { sourcesFound: 0 }] }],
+        pricePolicyVersion: { gt: DEEP_BASE_PRICE_POLICY },
+        OR: [{ stopReason: null }, { stopReason: { not: DeepJobStopReason.CANCELLED_BY_USER } }],
       },
     ],
   };

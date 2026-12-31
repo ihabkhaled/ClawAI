@@ -41,6 +41,20 @@ platform's own hardware and Threads jobs are not refused at this limit.
 
 Details: [plan allowances](https://github.com/ihabkhaled/ClawAI/blob/main/docs/business/plan-allowances.md).
 
+## The testing phase notice
+
+While prices and limits are being tuned, the public pricing, Deep research, terms and refund pages and the in-app plan
+screens say none of them is final and any may rise or fall. It is a stage of the product, not the Free trial. An administrator
+hides it everywhere with one setting. Details:
+[ADR-342](https://github.com/ihabkhaled/ClawAI/blob/main/docs/13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md).
+
+## Deep research cancel and refund rules
+
+Readable on the terms, refund policy, Deep research pages and the paid start screens. Today: a cancel after searching
+started does not undo the charge and is not compensated. After the price switch the pages add the percentages from the
+admin settings: success share, good-result share and full-price share. Once more than the full-price share of the job
+itself, or of an option, is used, its full price is charged, finished or cancelled; work that failed on our side never counts as used.
+
 ## Integrity rules
 
 - [rules/28-billing-integrity-and-api-contracts.md](https://github.com/ihabkhaled/ClawAI/blob/main/rules/28-billing-integrity-and-api-contracts.md)

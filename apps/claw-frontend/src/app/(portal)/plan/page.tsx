@@ -9,6 +9,7 @@ import { CreditBalanceCard } from '@/components/billing/credit-balance-card';
 import { CreditTopupDialog } from '@/components/billing/credit-topup-dialog';
 import { DeepResearchBuyCard } from '@/components/billing/deep-research-buy-card';
 import { GatewayCheckoutDialog } from '@/components/billing/gateway-checkout-dialog';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,6 +32,7 @@ export default function PlanPage(): ReactElement {
   return (
     <div className="flex flex-col gap-6 p-6">
       <PageHeader title={t('userPlan.title')} description={t('userPlan.description')} />
+      <PortalPricingStageNotice />
 
       {isLoading ? <p className="text-muted-foreground text-sm">{t('userPlan.loading')}</p> : null}
 

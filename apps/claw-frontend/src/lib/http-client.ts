@@ -4,8 +4,10 @@ import type { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axio
 import { API_BASE_URL } from '@/constants';
 import { answerPasswordChangeRefusal } from '@/lib/password-change-gate';
 import { bearerTokenOf, ensureAccessToken, refreshSession } from '@/lib/session-refresh';
+import { useComposerEffortStore } from '@/stores/composer-effort.store';
 import { clearAuthStorage, getAccessToken, isAuthRefreshExemptPath } from '@/utilities';
 import { readActiveAppLocale } from '@/utilities/app-language.utility';
+import { effortHeaderFor } from '@/utilities/composer-effort.utility';
 import { isPasswordChangeRefusal } from '@/utilities/password-change.utility';
 import { redirectToLoginUnlessPublicPage } from '@/utilities/redirect-to-login.utility';
 
@@ -32,6 +34,11 @@ function createHttpClient(): AxiosInstance {
     if (appLocale !== null) {
       config.headers['Accept-Language'] = appLocale;
     }
+    // The picked effort, on chat requests only and only once picked: without it the server uses the lowest.
+    Object.assign(
+      config.headers,
+      effortHeaderFor(config.url ?? '', useComposerEffortStore.getState().effort),
+    );
     return config;
   });
 

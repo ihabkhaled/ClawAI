@@ -73,6 +73,8 @@ export type EvidenceItem = {
   platform?: string;
   /** Research engine (B3), additive: that platform's category. */
   platformCategory?: PlatformCategory;
+  /** Additive: the page instructs a model, so its text was not passed on. The link stays. */
+  instructionsWithheld?: true;
   /** Research validation (B5), additive: what kind of publisher this is and how credible. */
   credibility?: { sourceClass: SourceClass; level: CredibilityLevel };
   /** B5, additive: id of the item whose text this one copies; the two count once. */

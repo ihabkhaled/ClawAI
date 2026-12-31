@@ -19,6 +19,7 @@ export const queryKeys = {
     ledger: () => [...queryKeys.credit.all, 'ledger'] as const,
     packages: () => [...queryKeys.credit.all, 'packages'] as const,
     notice: () => [...queryKeys.credit.all, 'notice'] as const,
+    pricingStage: () => [...queryKeys.credit.all, 'pricing-stage'] as const,
   },
   notifications: {
     all: ['notifications'] as const,
@@ -92,6 +93,11 @@ export const queryKeys = {
     lineage: (threadId: string) => [...queryKeys.threads.all, 'lineage', threadId] as const,
     listInfinite: (filters: Record<string, unknown>) =>
       [...queryKeys.threads.lists(), 'infinite', filters] as const,
+  },
+  answerPictures: {
+    all: ['answer-pictures'] as const,
+    settings: () => [...queryKeys.answerPictures.all, 'settings'] as const,
+    answer: (messageId: string) => [...queryKeys.answerPictures.all, 'answer', messageId] as const,
   },
   connectors: {
     all: ['connectors'] as const,
@@ -234,6 +240,7 @@ export const queryKeys = {
     all: ['adminPlans'] as const,
     lists: () => [...queryKeys.adminPlans.all, 'list'] as const,
     priceNotice: () => [...queryKeys.adminPlans.all, 'price-notice'] as const,
+    affordability: (rule: string) => [...queryKeys.adminPlans.all, 'affordability', rule] as const,
     detail: (id: string) => [...queryKeys.adminPlans.all, 'detail', id] as const,
     users: (id: string) => [...queryKeys.adminPlans.all, 'users', id] as const,
     prices: (id: string) => [...queryKeys.adminPlans.all, 'prices', id] as const,
@@ -317,6 +324,8 @@ export const queryKeys = {
       [...queryKeys.chat.all, 'model-access', catalogueKey] as const,
     modelAccessAll: () => [...queryKeys.chat.all, 'model-access'] as const,
     localModelAccess: () => [...queryKeys.chat.all, 'local-model-access'] as const,
+    effortOptions: (provider: string, model: string) =>
+      [...queryKeys.chat.all, 'effort-options', provider, model] as const,
   },
   // Read aloud (text-to-speech, multimodal batch 9). `availability` is ONE
   // query for the whole page — every bubble reads the same entry. `synthesize`
@@ -672,7 +681,17 @@ export const queryKeys = {
     jobs: () => ['deepResearch', 'jobs'] as const,
     jobsPage: (query: object) => ['deepResearch', 'jobs', 'page', query] as const,
     job: (id: string) => ['deepResearch', 'job', id] as const,
+    share: (id: string) => ['deepResearch', 'share', id] as const,
+    shared: (token: string) => ['deepResearch', 'shared', token] as const,
+    sharedTranslation: (token: string, revision: number, locale: string) =>
+      ['deepResearch', 'shared', token, 'translation', revision, locale] as const,
     admin: () => ['deepResearch', 'admin'] as const,
+    quote: () => ['deepResearch', 'quote'] as const,
+    report: (id: string) => ['deepResearch', 'report', id] as const,
+    reportVersion: (id: string, revision: number) =>
+      ['deepResearch', 'report', id, 'version', revision] as const,
+    reportTranslation: (id: string, revision: number, locale: string) =>
+      ['deepResearch', 'report', id, 'translation', revision, locale] as const,
   },
   deepResearchDashboard: {
     all: ['deepResearchDashboard'] as const,

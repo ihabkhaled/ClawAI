@@ -45,3 +45,7 @@ trivy config --severity HIGH,CRITICAL --exit-code 1 apps/claw-<name>/Dockerfile
 
 CI runs the last two (job `image-scan`, Trivy action pinned by commit) for every changed production Dockerfile.
 A local build proves only that the image builds: also start it, with throw-away settings, and see `/health`.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/dockerfile-locked-install.test.mjs` - images install from the lockfile.

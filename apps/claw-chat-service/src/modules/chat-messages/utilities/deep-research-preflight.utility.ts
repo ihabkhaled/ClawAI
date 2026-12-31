@@ -75,6 +75,16 @@ export function sectionsForWords(
     : Math.max(2, Math.ceil((estimatedSections * words) / Math.max(1, fullWords)));
 }
 
+/** The words an answer of this many tokens has room for, with a tenth of it kept free. */
+export function wordsIn(outputTokens: number): number {
+  return Math.floor((outputTokens * 0.9) / DEEP_RESEARCH_TOKENS_PER_WORD);
+}
+
+/** The answer length that has room for these words: the other way round of `wordsIn`. */
+export function tokensFor(words: number): number {
+  return Math.ceil((words * DEEP_RESEARCH_TOKENS_PER_WORD) / 0.9);
+}
+
 /** The middle output speed of the samples, in tokens per second; null for none. A sample is tokens over wall time. */
 export function medianTokensPerSecond(
   samples: ReadonlyArray<{ outputTokens: number; latencyMs: number }>,

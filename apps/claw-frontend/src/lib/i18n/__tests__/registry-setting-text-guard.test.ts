@@ -66,6 +66,8 @@ const SCOPES: readonly ScopeRow[] = [
     declared: [
       'apps/claw-auth-service/src/modules/price-change-notice/settings/price-change-notice.settings.ts',
       'apps/claw-auth-service/src/modules/quota/settings/file-quota.settings.ts',
+      'apps/claw-auth-service/src/modules/deep-research-allowance/settings/deep-research-retention.settings.ts',
+      'apps/claw-auth-service/src/modules/deep-research-allowance/settings/deep-research-option.settings.ts',
     ],
   },
   { scope: 'payment', service: 'claw-payment-service', files: ['payment.settings.ts'] },
@@ -75,6 +77,7 @@ const SCOPES: readonly ScopeRow[] = [
     files: ['routing.settings.ts'],
     declared: [
       'apps/claw-routing-service/src/modules/routing/settings/file-understanding.settings.ts',
+      'apps/claw-routing-service/src/modules/router-models/settings/access-class.settings.ts',
     ],
   },
   { scope: 'chat', service: 'claw-chat-service', files: ['chat.settings.ts'] },
@@ -143,6 +146,12 @@ const SCOPES: readonly ScopeRow[] = [
   },
   { scope: 'agent', service: 'claw-agent-service', files: ['agent.settings.ts'] },
   {
+    scope: 'watchdog',
+    service: 'claw-security-watchdog',
+    files: [],
+    declared: ['apps/claw-security-watchdog/src/evidence/evidence.settings.ts'],
+  },
+  {
     scope: 'research',
     service: 'claw-research-service',
     files: [
@@ -154,6 +163,11 @@ const SCOPES: readonly ScopeRow[] = [
       'vendor-read.settings.ts',
       'deep-admission.settings.ts',
       'deep-planner.settings.ts',
+      'deep-alerts.settings.ts',
+      'deep-disclosure.settings.ts',
+      'deep-reuse.settings.ts',
+      'deep-report.settings.ts',
+      'deep-share.settings.ts',
     ],
   },
 ];
@@ -255,6 +269,14 @@ const SAME_AS_ENGLISH = new Set([
   'unit:min:pt',
   'unit:triangles:fr',
   'unit:segments:fr',
+  'unit:KiB:de',
+  'unit:KiB:es',
+  'unit:KiB:hi',
+  'unit:KiB:it',
+  'unit:KiB:ja',
+  'unit:KiB:pt',
+  'unit:KiB:th',
+  'unit:KiB:zh',
   'group:Sessions:fr',
   'group:Notifications:fr',
   'group:Plugins:de',
@@ -506,6 +528,8 @@ describe('registry setting scopes are wired end to end', () => {
     () => {
       const found = [
         ...readdirSync(APPS).flatMap((name) => settingsFilesUnder(`apps/${name}/src/modules`)),
+        // The watchdog keeps its registry beside the feature, not under src/modules.
+        ...settingsFilesUnder('apps/claw-security-watchdog/src/evidence'),
         ...settingsFilesUnder('packages/shared-convert/src'),
         ...settingsFilesUnder('packages/shared-output-verify/src'),
       ];

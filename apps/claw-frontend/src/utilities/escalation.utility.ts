@@ -1,5 +1,5 @@
 import { EscalationChainStatus } from '@/enums';
-import type { EscalationChainStep } from '@/types';
+import type { AdvancedModuleModelSelection, EscalationChainStep } from '@/types';
 import type { ModelPickerGroup } from '@/types/component.types';
 import { decodeModelValue } from '@/utilities/model-selector.utility';
 
@@ -53,4 +53,17 @@ export function getEscalationStatusLabel(
     return t('escalation.statusResolved');
   }
   return t('escalation.statusExhausted');
+}
+
+/** The chain a send carries: the primary model first, then each further step that repeats none before it. */
+export function uniqueChainSteps(
+  primary: AdvancedModuleModelSelection,
+  additional: ReadonlyArray<EscalationChainStep>,
+): EscalationChainStep[] {
+  const steps = primary === null ? [] : [{ provider: primary.provider, model: primary.model }];
+  return [...steps, ...additional].filter(
+    (step, index, all) =>
+      all.findIndex((other) => other.provider === step.provider && other.model === step.model) ===
+      index,
+  );
 }

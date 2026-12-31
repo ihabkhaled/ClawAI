@@ -1,4 +1,5 @@
 import { MediaLinkFailureCode } from '@claw/shared-types';
+import { instructsAModel } from '@claw/shared-utilities';
 
 import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import {
@@ -38,6 +39,7 @@ import {
   LINKED_MEDIA_TURN_LANGUAGE_WORDS,
   LINKED_MEDIA_TURN_WORDS_MAX_CHARS,
   LINKED_MEDIA_WATCHED,
+  LINKED_MEDIA_WITHHELD_LINE,
   MEDIA_LINK_BLOCK_MIN_CAPTION_CHARS,
   MEDIA_LINK_CUES_PER_PARAGRAPH,
   PLATFORM_CONTENT_BLOCKED_LINE,
@@ -63,6 +65,7 @@ import { currentAppLanguage } from './app-language.utility';
 import { DEEP_RESEARCH_LATIN_WORDS } from '../constants/deep-research-language.constants';
 import { earlierLanguageOf, languageOfText, namesLanguage } from './deep-research-language.utility';
 import { languageNameOf } from './harness-language.utility';
+import { screenLinkedText } from './linked-text-safety.utility';
 import { mediaLinkAddress, mediaLinkSiteName } from './media-link.utility';
 import { fitTextsByRelevance } from './relevant-chunks.utility';
 import {
@@ -250,11 +253,12 @@ function timeLines(link: StoredMediaLink): string[] {
     : [LINKED_MEDIA_NO_TIMES_LINE];
 }
 
-function linkBody(link: StoredMediaLink, captions: string): string {
+function linkBody(link: StoredMediaLink, captions: string, withheld: boolean): string {
   const description = defangLinkedText(link.description).trim();
   if (link.content !== undefined) {
     return [
       ...headerLines(link),
+      ...(withheld ? [LINKED_MEDIA_WITHHELD_LINE] : []),
       ...(description.length > 0 ? [PLATFORM_CONTENT_TEXT_LABEL, description] : []),
       ...statusLines(link),
       ...(captions.length > 0 ? [PLATFORM_CONTENT_TRANSCRIPT_LABEL, captions] : []),
@@ -269,6 +273,7 @@ function linkBody(link: StoredMediaLink, captions: string): string {
   }
   return [
     ...headerLines(link),
+    ...(withheld ? [LINKED_MEDIA_WITHHELD_LINE] : []),
     ...(description.length > 0 ? [LINKED_MEDIA_DESCRIPTION_LABEL, description] : []),
     ...statusLines(link),
     ...timeLines(link),
@@ -276,7 +281,7 @@ function linkBody(link: StoredMediaLink, captions: string): string {
   ].join('\n');
 }
 
-function fenceLink(link: StoredMediaLink, captions: string): string {
+function fenceLink(link: StoredMediaLink, captions: string, withheld: boolean): string {
   return fenceUntrusted({
     tag: LINKED_MEDIA_TAG,
     attributes: [
@@ -286,7 +291,7 @@ function fenceLink(link: StoredMediaLink, captions: string): string {
         sanitizeFenceAttribute(mediaLinkSiteName(mediaLinkAddress(link)), /["'<>`\\\s]/gu),
       ],
     ],
-    body: linkBody(link, captions),
+    body: linkBody(link, captions, withheld),
   });
 }
 
@@ -295,13 +300,16 @@ function fenceLink(link: StoredMediaLink, captions: string): string {
  * captions fitted by relevance to the question, so a follow-up about one moment still gets that moment. '' for no link.
  */
 export function formatMediaLinkBlock(
-  links: readonly StoredMediaLink[],
+  stored: readonly StoredMediaLink[],
   maxChars: number,
   question: string,
 ): string {
-  if (links.length === 0) {
+  if (stored.length === 0) {
     return '';
   }
+  const screened = stored.map(screenLinkedText);
+  const links = screened.map(({ link }) => link);
+  const withheldAt = (index: number): boolean => screened.at(index)?.withheld === true;
   const captions = links.map((link) => {
     if (link.content !== undefined) {
       return platformTranscriptText(link);
@@ -317,12 +325,13 @@ export function formatMediaLinkBlock(
     ? `${withTimes}\n${PLATFORM_CONTENT_INSTRUCTIONS}`
     : withTimes;
   const frame =
-    instructions.length + links.reduce((sum, link) => sum + fenceLink(link, '').length, 0);
+    instructions.length +
+    links.reduce((sum, link, index) => sum + fenceLink(link, '', withheldAt(index)).length, 0);
   const room = Math.max(MEDIA_LINK_BLOCK_MIN_CAPTION_CHARS * links.length, maxChars - frame);
   const fitted = fitTextsByRelevance(captions, room, question).texts;
   return [
     instructions,
-    ...links.map((link, index) => fenceLink(link, fitted.at(index) ?? '')),
+    ...links.map((link, index) => fenceLink(link, fitted.at(index) ?? '', withheldAt(index))),
   ].join('\n');
 }
 
@@ -451,6 +460,8 @@ export function fenceLinkedFileText(text: string): string {
   return fenceUntrusted({
     tag: LINKED_MEDIA_TAG,
     attributes: [['kind', 'downloaded-media']],
-    body: `${LINKED_MEDIA_FILE_NOTE}\n${defangLinkedText(text)}`,
+    body: `${LINKED_MEDIA_FILE_NOTE}\n${
+      instructsAModel(text) ? LINKED_MEDIA_WITHHELD_LINE : defangLinkedText(text)
+    }`,
   });
 }

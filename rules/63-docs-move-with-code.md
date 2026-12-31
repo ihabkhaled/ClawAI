@@ -46,6 +46,19 @@ never silently ignored.
 "I'll update the docs in a follow-up" is prohibited, except through a
 [rules/25](25-exceptions-and-waivers.md) waiver with an owner and a date.
 
+## The shipped record
+
+One standing answer to "was it built, and is it documented?" for both repositories, since 2026-12-20:
+[`docs/changes/shipped-record.md`](../docs/changes/shipped-record.md), one row per commit (date, what, document paths,
+yes or no). Nobody writes it: `release.yml` regenerates it from git with every release commit, and it never blocks one.
+
+- Asked whether something is documented: `npm run record -- --find=<words>` (live, so it includes unreleased commits).
+  Read the record; do not re-read commits.
+- A row is "yes" only when the commit itself changed a written document. QA evidence and generated files do not count.
+- A "NO" row for behaviour a reader needs is stale-docs work: document it in the change you are making.
+- Procedure: [`skills/grow-the-knowledge-layer.md`](../skills/grow-the-knowledge-layer.md#is-it-documented). Test:
+  `tools/__tests__/shipped-record.test.mjs`.
+
 ## Living, historical and generated docs
 
 - **Living** docs describe the repository as it is now. Every check below applies.
@@ -68,6 +81,7 @@ The list is code: [`tools/knowledge/docs-policy.mjs`](../tools/knowledge/docs-po
 | `docs:refs`   | `knowledge:verify` (pre-commit, pre-push, CI)           | a living doc links to a file that does not exist, names a missing repo path in code, an `npm run` script nobody defines, or an `npx` command not in the lockfile |
 | counts        | `knowledge:verify`                                      | a living doc hand-writes a total of services, workspaces, spec files, Prisma clients or shared packages outside a generated `<!-- count:… -->` fragment          |
 | duplication   | `knowledge:verify`                                      | ten or more identical lines appear in two living docs — one of them must link to the other                                                                       |
+| Akinator line | `knowledge:verify` (pre-commit, pre-push, CI)           | a router, agent definition or workspace `CLAUDE.md`/`AGENTS.md` does not link [rule 65](65-akinator-runs-on-every-change.md)                                     |
 
 The code-to-docs map is [`tools/knowledge/docs-impact.mjs`](../tools/knowledge/docs-impact.mjs):
 each workspace's `src/` maps to its `CLAUDE.md`, `README.md` and service guide; the
@@ -121,3 +135,7 @@ builds and security checks still judge the submitted tree.
 The Commit quality job in CI checks that declaration on every submitted non-merge
 commit. Its verdict feeds CI success even when the separate AI workflow is advisory.
 A failed installation cannot suppress this check.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/docs-checks.test.mjs` - the dead link, path, count and duplication checks.

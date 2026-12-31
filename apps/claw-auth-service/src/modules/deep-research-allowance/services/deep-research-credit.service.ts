@@ -42,6 +42,20 @@ export class DeepResearchCreditService {
     return balances.availableMicroUsd > 0n ? balances.availableMicroUsd : 0n;
   }
 
+  /** True when the ledger shows a settled charge under this id that was not given back. */
+  async isCharged(input: {
+    userId: string;
+    creditRequestId: string;
+    since: Date;
+  }): Promise<boolean> {
+    const paid = await this.debits.debits({
+      userId: input.userId,
+      since: input.since,
+      groups: [{ key: 'job', requestIds: [input.creditRequestId] }],
+    });
+    return (paid.items[0]?.debitedMicroUsd ?? 0) > 0;
+  }
+
   /**
    * Takes exactly `priceMicroUsd` from the wallet. Returns the amount charged, or null when the wallet
    * could not pay (a concurrent spend took the credit, or metering is off). Repeating it with the same
@@ -54,12 +68,7 @@ export class DeepResearchCreditService {
     priceMicroUsd: bigint;
     since: Date;
   }): Promise<bigint | null> {
-    const paid = await this.debits.debits({
-      userId: input.userId,
-      since: input.since,
-      groups: [{ key: 'job', requestIds: [input.creditRequestId] }],
-    });
-    if ((paid.items[0]?.debitedMicroUsd ?? 0) > 0) return input.priceMicroUsd;
+    if (await this.isCharged(input)) return input.priceMicroUsd;
     const fixedCostMicroUsd = Number(input.priceMicroUsd);
     try {
       const hold = await this.reservations.reserve({
@@ -96,13 +105,14 @@ export class DeepResearchCreditService {
   }
 
   /**
-   * Gives back what a bought budget did not use (ADR-311): the charge minus `keepMicroUsd`, once. The ledger's
-   * unique key per hold makes a repeat, or two settlements at the same moment, move nothing twice: the loser
-   * of the race asks again and is answered with the total already returned.
+   * Gives back what a bought budget did not use (ADR-311): all its charges minus `keepMicroUsd`, once. The budget
+   * and its top-ups are one batch under `batchKey`, so a repeat, or two settlements at the same moment, move
+   * nothing twice: the loser of the race asks again and is answered with the total already returned.
    */
   async refundUnused(input: {
     userId: string;
-    creditRequestId: string;
+    creditRequestIds: readonly string[];
+    batchKey: string;
     since: Date;
     keepMicroUsd: bigint;
   }): Promise<{ pending: boolean; refundedMicroUsd: bigint }> {
@@ -110,15 +120,14 @@ export class DeepResearchCreditService {
       this.refunds.refund({
         userId: input.userId,
         since: input.since,
-        requestIds: [input.creditRequestId],
+        requestIds: input.creditRequestIds,
         keepMicroUsd: input.keepMicroUsd,
+        batchKey: input.batchKey,
         kind: CreditLedgerKind.BUDGET_REFUND,
       });
     const result = await ask().catch(async (error: unknown) => {
       if (!isUniqueViolation(error)) throw error;
-      this.logger.warn(
-        `refundUnused: a parallel settlement landed first request=${input.creditRequestId}`,
-      );
+      this.logger.warn(`refundUnused: a parallel settlement landed first batch=${input.batchKey}`);
       return ask();
     });
     return { pending: result.pending, refundedMicroUsd: BigInt(result.refundedMicroUsd) };

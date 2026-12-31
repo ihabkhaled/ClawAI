@@ -34,6 +34,19 @@ export const FIRECRAWL_SEARCH_PATH = '/v2/search';
 /** Brave Search API. */
 export const BRAVE_SEARCH_API_DEFAULT_BASE = 'https://api.search.brave.com';
 export const BRAVE_SEARCH_PATH = '/res/v1/web/search';
+/** Brave LLM Context: the same index, but each hit carries passages of the page itself (same plan, same price). */
+export const BRAVE_LLM_CONTEXT_PATH = '/res/v1/llm/context';
+/** The `publicConfig` flag of a Brave row: `false` keeps the old web search (titles and short descriptions). */
+export const BRAVE_LLM_CONTEXT_CONFIG_KEY = 'llmContext';
+/** invariant(provider-limit): the smallest whole-search budget Brave's LLM Context accepts, so a connection test stays small. */
+export const BRAVE_CONTEXT_HEALTH_MAX_TOKENS = 1_024;
+/** invariant(provider-limit): the smallest per-result budget Brave's LLM Context accepts. */
+export const BRAVE_CONTEXT_HEALTH_MAX_TOKENS_PER_URL = 512;
+/** invariant(wire): the start of a hit's passages kept as its snippet; the whole text travels as `pageText`. */
+export const BRAVE_CONTEXT_SNIPPET_MAX_CHARS = 1_200;
+/** The entries of a source's `age` array: its ISO date or date-time, and its "N days ago" wording. */
+export const BRAVE_SOURCE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(?:$|T)/u;
+export const BRAVE_SOURCE_AGE_SUFFIX = ' ago';
 /** Brave's `country` when the caller names no country Brave lists. */
 export const BRAVE_DEFAULT_COUNTRY = 'us';
 /**
@@ -82,8 +95,10 @@ export const BRAVE_SEARCH_COUNTRIES: ReadonlySet<string> = new Set([
 ]);
 /** The Redis counter of SerpAPI searches sent in one UTC day (the date is appended). */
 export const SERPAPI_DAILY_KEY_PREFIX = 'research:serpapi:calls:';
-// invariant(unit): two days in seconds; the counter only has to outlive its own day.
-export const SERPAPI_DAILY_KEY_TTL_SECONDS = 172_800;
+/** The same counter for every other paid search vendor: the vendor and the date are appended. */
+export const SEARCH_DAILY_KEY_PREFIX = 'research:search:calls:';
+// invariant(unit): two days in seconds; a counter only has to outlive its own day.
+export const SEARCH_DAILY_KEY_TTL_SECONDS = 172_800;
 /** SerpApi Google Search API. */
 export const SERPAPI_DEFAULT_BASE = 'https://serpapi.com';
 export const SERPAPI_SEARCH_PATH = '/search.json';

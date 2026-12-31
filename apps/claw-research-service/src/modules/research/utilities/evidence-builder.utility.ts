@@ -5,7 +5,10 @@ import {
   EVIDENCE_MAX_ITEMS,
 } from '../../../common/constants/evidence.constants';
 import { allocateCharBudget } from './fetch-targets.utility';
-import { sanitizeForLlm } from '../../../common/utilities/content-safety.utility';
+import {
+  filterPromptInjection,
+  sanitizeForLlm,
+} from '../../../common/utilities/content-safety.utility';
 import type { FetchStrategyKind } from '../../../generated/prisma';
 import type { FetchAttemptSummary, FetchResult } from '../../fetch/types/fetch.types';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
@@ -43,6 +46,17 @@ export function buildEvidenceBundle(input: BuildEvidenceInput): EvidenceBundle {
       );
     }
     const safeSnippet = safety.text;
+    const titleInstructs = filterPromptInjection(item.title ?? '').detected.length > 0;
+    // As deep research: the link stays, none of the page's text reaches a model.
+    if (safety.detected.length > 0 || titleInstructs) {
+      return {
+        ...item,
+        title: titleInstructs ? null : item.title,
+        snippet: '',
+        ...(item.structured === undefined ? {} : { structured: undefined }),
+        instructionsWithheld: true as const,
+      };
+    }
     return {
       ...item,
       snippet: safeSnippet.length > itemLimit ? `${safeSnippet.slice(0, itemLimit)}…` : safeSnippet,

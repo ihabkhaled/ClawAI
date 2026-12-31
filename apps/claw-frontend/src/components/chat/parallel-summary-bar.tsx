@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useParallelSummaryBar } from '@/hooks/chat/use-parallel-summary-bar';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { ParallelSummaryBarProps } from '@/types';
-import { formatLatency } from '@/utilities';
+import { formatCount, formatLatency } from '@/utilities';
 
 export function ParallelSummaryBar({ messages, t }: ParallelSummaryBarProps): React.ReactElement {
   const locale = useDisplayLocale();
@@ -82,7 +82,7 @@ export function ParallelSummaryBar({ messages, t }: ParallelSummaryBarProps): Re
 
         {totalTokens > 0 ? (
           <div className="text-muted-foreground text-sm">
-            {t('compare.totalTokens')}: {totalTokens.toLocaleString()}
+            {t('compare.totalTokens')}: {formatCount(totalTokens, locale)}
           </div>
         ) : null}
       </CardContent>

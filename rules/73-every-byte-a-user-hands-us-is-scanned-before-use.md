@@ -106,3 +106,7 @@ npm run knowledge:test                       # upload-entry-points-scanned.test.
 [skills/add-an-upload-path.md](../skills/add-an-upload-path.md) · [skills/secure-every-change.md](../skills/secure-every-change.md) ·
 [skills/security-review.md](../skills/security-review.md) · [rules/08](08-security-rules.md) · [rules/21](21-security-and-secrets.md) ·
 [rules/42](42-attachment-understanding.md) · [rules/68](68-internal-surfaces-stay-internal.md) · [rules/69](69-security-pass-on-every-change.md)
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/upload-entry-points-scanned.test.mjs` - every entry point is listed with its scan site.

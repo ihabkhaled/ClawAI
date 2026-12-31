@@ -99,8 +99,8 @@ describe('OllamaAdapter vision capability', () => {
     expect(capabilitiesOf(models, 'gemma4:31b').supportsVision).toBe(true);
     expect(capabilitiesOf(models, 'gpt-oss:120b').supportsVision).toBe(false);
     expect(capabilitiesOf(models, 'gemma4:31b').visionUnreported).toBeUndefined();
-    // The list already answered and the table sizes both: no /api/show call at all.
-    expect(httpPost).not.toHaveBeenCalled();
+    // Vision and window are known; a model listed as thinking is still asked for its effort levels.
+    expect(httpPost).toHaveBeenCalledTimes(2);
   });
 
   it('asks /api/show when the list reports no capabilities (local Ollama 0.20)', async () => {

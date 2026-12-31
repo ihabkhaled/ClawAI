@@ -1,6 +1,7 @@
 import { PublicMarkdownRenderer } from '@/components/chat-shares/public-markdown-renderer';
 import { PublicSharedAssets } from '@/components/chat-shares/public-shared-assets';
 import { MessageRole } from '@/enums/message-role.enum';
+import { mathPlugins } from '@/lib/markdown/math-plugins';
 import { cn } from '@/lib/utils';
 import type { PublicSharedMessageProps } from '@/types';
 
@@ -57,6 +58,7 @@ export function PublicSharedMessage({
       <div className="prose-sm max-w-none min-w-0 text-sm leading-relaxed break-words">
         <PublicMarkdownRenderer
           content={message.content}
+          mathPlugins={mathPlugins}
           truncatedLabel={truncatedLabel}
           tableLabels={tableLabels}
         />

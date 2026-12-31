@@ -62,20 +62,23 @@ export function useBestOfNPage(): UseBestOfNPageReturn {
       return;
     }
     // Deep research asks first (warnings, the price); the draft stays until the send goes out.
-    composer.guardedSend((deepResearchExtra) => {
-      send({
-        content: content.trim(),
-        n,
-        ...buildAdvancedModelSelectionPayload(selectedModel),
-        // Omitted entirely when nothing is picked so the BE DTO stays clean.
-        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-        // Web research. Empty object when the mode is NONE, so "no research"
-        // reaches the DTO as an absent field, exactly like `fileIds`.
-        ...composer.sharedPayload,
-        ...deepResearchExtra,
-      });
-      composer.clear();
-    });
+    composer.guardedSend(
+      (deepResearchExtra) => {
+        send({
+          content: content.trim(),
+          n,
+          ...buildAdvancedModelSelectionPayload(selectedModel),
+          // Omitted entirely when nothing is picked so the BE DTO stays clean.
+          ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+          // Web research. Empty object when the mode is NONE, so "no research"
+          // reaches the DTO as an absent field, exactly like `fileIds`.
+          ...composer.sharedPayload,
+          ...deepResearchExtra,
+        });
+        composer.clear();
+      },
+      { topic: content.trim(), onRedacted: (text) => setContent(text.topic) },
+    );
   }, [canSubmit, isPending, isPolling, send, content, n, selectedModel, composer]);
 
   // Adapter so the page's `setSelectedModel` matches the shell's

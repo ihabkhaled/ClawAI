@@ -25,12 +25,13 @@ import {
   OG_PREFIX,
   TWITTER_PREFIX,
 } from '../constants/html-extract.constants';
+import { decodeEntities } from './html-entities.utility';
 import { elementBlocks, openTags, removeBlocks, stripTags } from './html-scan.utility';
 import type { ExtractedHtml, HtmlMetadata } from '../types/html-extract.types';
 
 export function extractHtml(html: string, baseUrl: string | null = null): ExtractedHtml {
   const titleBlock = elementBlocks(html, HTML_TITLE_OPENER_RE, HTML_TITLE_CLOSERS, 1).at(0);
-  const title = titleBlock?.inner.trim() ?? null;
+  const title = titleBlock === undefined ? null : decodeEntities(titleBlock.inner.trim());
 
   const stripped = stripTags(
     removeBlocks(html, HTML_REMOVED_BLOCK_OPENER_RE, HTML_REMOVED_BLOCK_CLOSERS, ' '),

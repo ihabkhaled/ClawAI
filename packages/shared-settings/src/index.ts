@@ -100,6 +100,8 @@ export {
 } from './utilities/setting-value.utility';
 export {
   canEditSetting,
+  isHiddenFrom,
+  redactHistory,
   toOrphanSettingView,
   toSettingView,
 } from './utilities/setting-view.utility';

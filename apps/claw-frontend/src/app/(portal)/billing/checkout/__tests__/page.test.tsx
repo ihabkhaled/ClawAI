@@ -26,6 +26,11 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 
+// The notice has its own tests; here only its place on the screen matters.
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
+
 vi.mock('@/hooks/billing/use-billing-plans', () => ({
   useBillingPlans: () => ({
     plans: [

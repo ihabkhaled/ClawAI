@@ -1,7 +1,15 @@
 import type {
+  DeepResearchPriceLineKey,
+  DeepResearchQuote,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
+
+import { DEEP_RESEARCH_PRICE_LINE_KEYS } from '@/constants/deep-research-money.constants';
+import type {
   DeepResearchBudgetChoice,
   DeepResearchBudgetTerms,
 } from '@/types/deep-research-chat.types';
+import type { DeepResearchOptionsChoice } from '@/types/deep-research-jobs.types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -17,17 +25,15 @@ export function budgetTermsOf(raw: unknown): DeepResearchBudgetTerms | null {
   const minMicroUsd = wholeNumber(raw['minMicroUsd']);
   const maxMicroUsd = wholeNumber(raw['maxMicroUsd']);
   const defaultMicroUsd = wholeNumber(raw['defaultMicroUsd']);
-  const marginBps = typeof raw['marginBps'] === 'number' ? raw['marginBps'] : null;
   if (
     minMicroUsd === null ||
     maxMicroUsd === null ||
     defaultMicroUsd === null ||
-    marginBps === null ||
     minMicroUsd > maxMicroUsd
   ) {
     return null;
   }
-  return { minMicroUsd, maxMicroUsd, defaultMicroUsd, marginBps };
+  return { minMicroUsd, maxMicroUsd, defaultMicroUsd };
 }
 
 /** Keeps a budget inside the picker's range. */
@@ -51,12 +57,7 @@ export function budgetChoiceOf(
   if (maxMicroUsd < terms.minMicroUsd) {
     return null;
   }
-  const choice = {
-    minMicroUsd: terms.minMicroUsd,
-    maxMicroUsd,
-    initialMicroUsd: 0,
-    marginBps: terms.marginBps,
-  };
+  const choice = { minMicroUsd: terms.minMicroUsd, maxMicroUsd, initialMicroUsd: 0 };
   return { ...choice, initialMicroUsd: clampBudget(choice, wanted ?? terms.defaultMicroUsd) };
 }
 
@@ -73,16 +74,45 @@ export function pickedBudgetOf(
     : choice.initialMicroUsd;
 }
 
-/** The service fee as a percent, for example 1060 becomes "10.6%". */
-export const feePercentText = (marginBps: number, locale: string): string =>
-  new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
-    marginBps / 10_000,
-  );
-
 /** A `?budget=` value from the billing card: a whole number of micro-USD, or null. */
 export function budgetFromQuery(value: string | null): number | null {
   if (value === null || !/^\d{1,9}$/u.test(value)) {
     return null;
   }
   return wholeNumber(Number(value));
+}
+
+/**
+ * What can be ticked. Extras are paid inside the budget, so each one raises the smallest budget by its
+ * price; one that would pass the largest budget is disabled. Null when there is nothing to offer.
+ */
+export function optionsChoiceOf(
+  quote: DeepResearchQuote | null | undefined,
+  picked: readonly DeepResearchPriceLineKey[],
+): Omit<DeepResearchOptionsChoice, 'toggle'> | null {
+  if (!quote || quote.limit.minMicroUsd > quote.limit.maxMicroUsd) {
+    return null;
+  }
+  const { maxMicroUsd } = quote.limit;
+  const offered = quote.options.filter((line) => line.key in DEEP_RESEARCH_PRICE_LINE_KEYS);
+  if (offered.length === 0) {
+    return null;
+  }
+  let minMicroUsd = quote.limit.minMicroUsd;
+  const chosen: DeepResearchQuoteLine[] = [];
+  for (const line of offered) {
+    if (picked.includes(line.key) && minMicroUsd + line.priceMicroUsd <= maxMicroUsd) {
+      chosen.push(line);
+      minMicroUsd += line.priceMicroUsd;
+    }
+  }
+  const rows = offered.map((line) => {
+    const checked = chosen.includes(line);
+    return {
+      ...line,
+      checked,
+      disabled: !checked && minMicroUsd + line.priceMicroUsd > maxMicroUsd,
+    };
+  });
+  return { rows, chosen, minMicroUsd, maxMicroUsd };
 }

@@ -440,10 +440,34 @@ describe('GenericHttpAdapter', () => {
         .mockImplementation(() => Promise.resolve(jsonResponse({}, { status: 402 })));
       const mapping = paged({ style: 'PAGE', param: 'page', perPage: 10, maxPages: 5 });
 
-      const response = await adapter.search({ query: 'q', maxResults: 30 }, contextOf(mapping));
+      const onNetworkCallUnpaid = vi.fn();
+
+      const response = await adapter.search(
+        { query: 'q', maxResults: 30 },
+        { ...contextOf(mapping), onNetworkCallUnpaid },
+      );
 
       expect(response.results).toHaveLength(10);
       expect(response.warnings).toEqual([expect.stringContaining('stopped early')]);
+      expect(onNetworkCallUnpaid).toHaveBeenCalledTimes(1);
+    });
+
+    it('a later page that was never sent leaves the answered one paid', async () => {
+      answer({ results: { organic: organic(10) } });
+      const mapping = paged({ style: 'PAGE', param: 'page', perPage: 10, maxPages: 5 });
+      const onNetworkCallUnpaid = vi.fn();
+      const onNetworkCall = vi
+        .fn(async () => {})
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValue(new Error('no money left'));
+
+      const response = await adapter.search(
+        { query: 'q', maxResults: 30 },
+        { ...contextOf(mapping), onNetworkCall, onNetworkCallUnpaid },
+      );
+
+      expect(response.results).toHaveLength(10);
+      expect(onNetworkCallUnpaid).not.toHaveBeenCalled();
     });
 
     it('the first page that fails fails the call', async () => {

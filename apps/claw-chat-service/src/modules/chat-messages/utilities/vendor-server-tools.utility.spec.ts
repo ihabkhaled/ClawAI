@@ -107,7 +107,7 @@ describe('vendor server tools in the Responses request', () => {
     expect(request.tool_choice).toBe('auto');
   });
 
-  it('shapes the xAI request: five domains, no exclude with allow, no cap, no reasoning', () => {
+  it('shapes the xAI request: five domains, no exclude with allow, no cap, effort kept', () => {
     const request = toOpenAiResponsesRequest(body, grokTools);
     expect(request.tools).toEqual([
       {
@@ -117,7 +117,7 @@ describe('vendor server tools in the Responses request', () => {
       { type: 'code_interpreter' },
     ]);
     expect(request.max_tool_calls).toBeUndefined();
-    expect(request.reasoning).toBeUndefined();
+    expect(request.reasoning).toEqual({ effort: 'low' });
     expect(request.service_tier).toBeUndefined();
   });
 

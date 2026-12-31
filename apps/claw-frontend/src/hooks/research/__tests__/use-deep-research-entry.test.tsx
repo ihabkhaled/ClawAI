@@ -34,7 +34,6 @@ const base: DeepResearchEligibility = {
   caps: null,
   monthlyJobs: null,
   jobsUsedThisMonth: 0,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: false,
 };
 
@@ -75,6 +74,13 @@ describe('who finds Deep research in the menu', () => {
     await waitFor(() => expect(result.current.eligibility).not.toBeNull());
     expect(result.current.offered).toBe(false);
     expect(result.current.availability).toBeNull();
+  });
+
+  it('tells the menu about old reports of a person who may start nothing', async () => {
+    answer({ available: false, reason: DeepResearchRefusal.NOT_ON_PLAN, hasHistory: true });
+    const { result } = renderHook(() => useDeepResearchEntry(), { wrapper });
+    await waitFor(() => expect(result.current.hasHistory).toBe(true));
+    expect(result.current.offered).toBe(false);
   });
 
   it('never tells a non-admin the state, even if a server sent it', async () => {

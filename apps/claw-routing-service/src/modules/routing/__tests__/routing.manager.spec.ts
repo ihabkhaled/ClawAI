@@ -1134,32 +1134,35 @@ describe('RoutingManager', () => {
     });
   });
 
-  describe('evaluateRoute - LOW_LATENCY', () => {
-    it('should select fastest model', async () => {
-      const context: RoutingContext = {
-        ...baseContext,
-        userMode: RoutingMode.LOW_LATENCY,
-      };
+  describe.each([
+    [RoutingMode.LOW_LATENCY, 'fastest_model', 'low'],
+    [RoutingMode.HIGH_REASONING, 'strongest_model', 'high'],
+  ])('evaluateRoute - %s', (userMode, tag, costClass) => {
+    const ranked = [
+      { provider: 'GEMINI', model: 'first-ranked' },
+      { provider: 'OPENAI', model: 'second-ranked' },
+    ];
 
-      const result = await manager.evaluateRoute(context);
+    it('takes the head of the price ranking and keeps the rest as fallbacks', async () => {
+      const rank = vi.fn().mockResolvedValue(ranked);
+      Reflect.set(manager, 'speedRouter', { rank });
 
-      expect(result.selectedProvider).toBe('OPENAI');
-      expect(result.reasonTags).toContain('fastest_model');
+      const result = await manager.evaluateRoute({ ...baseContext, userMode });
+
+      expect(result.selectedModel).toBe('first-ranked');
+      expect(result.fallbackChain[0]).toEqual(ranked[1]);
+      expect(result.reasonTags).toContain(tag);
+      expect(result.costClass).toBe(costClass);
+      expect(rank).toHaveBeenCalledWith(expect.objectContaining({ userMode }), userMode);
     });
-  });
 
-  describe('evaluateRoute - HIGH_REASONING', () => {
-    it('should select strongest reasoning model', async () => {
-      const context: RoutingContext = {
-        ...baseContext,
-        userMode: RoutingMode.HIGH_REASONING,
-      };
+    it('decides as AUTO, keeping the mode, when nothing is priced', async () => {
+      Reflect.set(manager, 'speedRouter', { rank: vi.fn().mockResolvedValue([]) });
 
-      const result = await manager.evaluateRoute(context);
+      const result = await manager.evaluateRoute({ ...baseContext, userMode });
 
-      expect(result.selectedProvider).toBe('ANTHROPIC');
-      expect(result.selectedModel).toBe('claude-opus-4');
-      expect(result.reasonTags).toContain('strongest_model');
+      expect(result.routingMode).toBe(userMode);
+      expect(result.reasonTags).toContain('speed_mode_unpriced_fallback');
     });
   });
 

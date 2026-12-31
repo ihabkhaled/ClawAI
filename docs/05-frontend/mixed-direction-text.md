@@ -23,10 +23,11 @@ Unicode script property, so presentation forms are included.
 | ------------------------------------------------------------- | ------------------------------------------ |
 | Every rendered answer (bubble, compare, parallel, judge, ...) | `MarkdownRenderer` + `rehypeTextDirection` |
 | Public share pages and the board reader                       | `PublicMarkdownRenderer` + same plugin     |
-| User bubble, streaming answer, reasoning panels               | `BidiPlainText` (one direction per line)   |
+| User bubble, reasoning panels                                 | `BidiPlainText` (one direction per line)   |
+| Streaming answer                                              | `StreamLiveAnswer`: `AnswerText` per block |
 | Quoted text above a user turn                                 | `resolveTextDirection` per quote           |
 | Composer and edit-message field                               | `textFieldDirection` (`auto` once typed)   |
-| Lab result cards (see below)                                  | `BidiPlainText` per card text              |
+| Lab result cards (see below)                                  | `AnswerBody` / `AnswerText`                |
 | Compare and expanded-answer raw view                          | `BidiPlainText` (monospace, per line)      |
 | Work log (`NarrationLog`)                                     | `BidiPlainText` per line                   |
 | Thread article body                                           | `rehypeTextDirection` per block            |
@@ -38,10 +39,11 @@ Best of N (answer and candidates), Consensus (final answer, agreements,
 disagreements, contradictions, rationale), Cost ensemble (answer and classifier
 reasoning), Decomposition (answer, sub-task title and result), Pipeline (answer
 and stage previews), Repair, Role pack (answer and member outputs) and Verify
-(answer and each issue) render model text through `BidiPlainText`. A title or a
+(answer and each issue) render answer text through
+`AnswerBody` or `AnswerText` (ADR-349): markdown, one direction per block. The consensus lists, the consensus
+rationale and the classifier reasoning stay in `BidiPlainText`. A title or a
 list item that is not a block of lines (`CardTitle`, a `li`) takes
-`dir={resolveTextDirection(text)}` directly. The Escalation card already used
-`MarkdownRenderer`. A line with no letters inherits the direction of its block.
+`dir={resolveTextDirection(text)}` directly. A line with no letters inherits the direction of its block.
 
 ### Thread article (2026-11-29)
 
@@ -119,3 +121,11 @@ Lists inside a sentence use the language's own separators (`formatLocalList`, `I
   dashboard formatter go through it. A new money formatter must too. The display-currency formatter
   (`useMoneyFormatter`, unsigned prices) is not covered.
 - `components/ui/progress.tsx` mirrors itself in RTL (`rtl:-scale-x-100`). A caller must not add its own flip.
+
+## Rich answers (2026-12-31)
+
+- Question, option, chart label and note text use `resolveTextDirection`, not `dir="auto"`: an Arabic line that opens
+  with "Python" must still read right to left. Text fields people type in keep `dir="auto"`.
+- A chart value is a `<bdi>` with no forced side, so a Latin unit stays after its number and an Arabic one too.
+- `lib/markdown/remark-cjk.ts` draws bold beside Chinese and Japanese punctuation and ends a bare address at
+  `。、，،؟` and the like. Tests: `markdown-renderer-cjk`, `rich-answers-mixed-direction`, `rich-answers-languages`.

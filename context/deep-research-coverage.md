@@ -11,6 +11,7 @@ What a Deep research job counts, where, and how the end status follows from it. 
 | `pagesAttempted`                               | pages tried; robots and domain refusals are taken back out (never attempted) |
 | `pagesRead` / `pagesReplaced` / `pagesBlocked` | read with text / replaced by another candidate / refused by robots or policy |
 
+- A platform link answered only by a search snippet or a bare title is NOT read: it counts as tried and failed (`NOT_READABLE`), the source keeps its snippet, and a paid read that ended there is not charged to the owner.
 - **K1** pages read / attempted. **K2** answered / sent. **K3** job outcome. Service metrics `claw_research_deep_pages_total`,
   `_searches_total`, `_jobs_total`, admin-only, never in a user reply.
 - **End status** (`endStatusOf`): cancelled stays cancelled; nothing collected is FAILED; collected is COMPLETED, or COMPLETED_PARTIAL
@@ -54,3 +55,9 @@ What the numbers do not say: forums, blogs and local community platforms per cou
 Probe result for the 3,529 sites added or never probed (this PC, Egypt home connection; production can differ): READ_LIVE 3,035 (86%), READ_FEED 80, READ_API 60, METADATA_ONLY 268, BLOCKED 38, DEAD 48. All 48 DEAD names still resolve at two DNS services (timeouts from here), so none was switched off. Report: `scripts/qa/deep-research-catalog/reports/2026-12-18-probe-wave-countries.md`.
 
 Second vantage point (2026-12-18): the 48 DEAD, 38 BLOCKED and 892 doubtful rows were re-probed from the production host. 47 of the 48 DEAD answered there (the home connection had timed out), 427 of the 892 doubtful rows were readable and 384 refuse a bot but are alive; 9 domains were switched off (1 no DNS, 4 for sale, 2 hijacked, 2 parked), the rest stay enabled. 20 names SERVFAIL at both resolvers and stay doubtful.
+
+Review when: the source catalog changes or the site probe is run again.
+
+## Public research reuse (2026-12-31, off)
+
+`research.deepReuse.enabled` is off. When on, an equal research-page job also reads the public pages an earlier one opened ([ADR-354](../docs/13-adr/adr-354-deep-research-reuse-keeps-public-addresses-only.md)). It does not skip searches.

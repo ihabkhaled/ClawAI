@@ -1,4 +1,4 @@
-import { MarkdownRenderer } from '@/lib/markdown';
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { cn } from '@/lib/utils';
 import type { AnswerSegmentsProps } from '@/types/answer-segment.types';
 
@@ -20,7 +20,7 @@ export function AnswerSegments({
           // shrink-0: a height-capped list must scroll, not squash its bubbles.
           className="bg-muted text-foreground max-w-full min-w-0 shrink-0 overflow-hidden rounded-lg px-4 py-2.5 text-sm"
         >
-          <MarkdownRenderer content={segment.text} />
+          <AnswerText content={segment.text} />
         </div>
       ))}
     </div>

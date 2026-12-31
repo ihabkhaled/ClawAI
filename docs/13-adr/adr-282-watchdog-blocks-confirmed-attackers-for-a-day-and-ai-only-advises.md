@@ -113,3 +113,18 @@ stops the address block. This replaces the earlier rule that the watchdog never 
 The owner chose to ban every match, accepting that a shared address can ban an innocent account;
 an administrator unban reverses it. The address block itself stays 24 hours: the root host helper
 enforces that limit and is not restarted by a deployment.
+
+## Update 2026-12-30: Unblock undoes the accounts and devices too
+
+Unblock used to lift only the address, so the accounts and devices stayed blocked for the rest of the 7 days.
+
+- The block row stores the accounts auth-service acted on (`accountIds`), never shown by the API. Unblock sends them to
+  `internal/abuse/attack-unblock` for every block of that address in the last 7 days, then lifts the address.
+- Accounts first: if auth-service fails, nothing changes, the page says so and the button can be pressed again.
+- An address block ends after a day and the account block after 7, so Unblock stays on an ended block until day 7.
+- Rows from before this change have no `accountIds`; auth-service then finds the accounts by address.
+- An account another attacking address also blocked stays blocked until that block is undone too.
+- Administrators are never blocked, by account or by device (ADR-233, same date).
+
+The nightly backup and the RabbitMQ rollback no longer start a helper container on the server: the watchdog reports a
+container it does not know as a high alert. They read and write the volume folder directly.

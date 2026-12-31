@@ -4,9 +4,9 @@ Discipline around style, lint, commits, and self-review.
 
 - [lint compliance (Oxlint)](eslint-compliance.md)
 - [typescript-strictness](typescript-strictness.md)
-- [naming-conventions](naming-conventions.md)
-- [file-organization](file-organization.md)
-- [no-dead-code](no-dead-code.md)
+- naming-conventions (not written yet)
+- file-organization (not written yet)
+- no-dead-code (not written yet)
 - [commitlint-quality](commitlint-quality.md)
-- [pr-diff-quality](pr-diff-quality.md)
+- pr-diff-quality (not written yet)
 - [code-self-review](code-self-review.md)

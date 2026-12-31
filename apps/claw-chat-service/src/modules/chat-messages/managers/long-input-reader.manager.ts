@@ -15,6 +15,7 @@ import {
   LONG_INPUT_STOPPED_PART_NOTE,
   LONG_OUTPUT_CONTINUE_NOTE,
 } from '../constants/long-input.constants';
+import { RuntimeRunStoppedException } from '../../../common/errors';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { NarrationService } from '../services/narration.service';
 import type {
@@ -504,7 +505,7 @@ export class LongInputReaderManager {
     if (anchor === undefined || this.isStopped(target)) {
       return null;
     }
-    const context = readingContext(
+    const reading = readingContext(
       base,
       turns.map((content, index) => ({
         ...anchor,
@@ -514,8 +515,10 @@ export class LongInputReaderManager {
         metadata: null,
       })),
     );
+    const context =
+      target.signal === undefined ? reading : { ...reading, callAbortSignal: target.signal };
     try {
-      return await this.execution.callProvider(
+      const reply = await this.execution.callProvider(
         target.provider,
         target.model,
         context,
@@ -525,9 +528,19 @@ export class LongInputReaderManager {
         target.routingMode,
         undefined,
         target.ledgerContext,
-        { requestId, threadId: target.threadId, workflow: LONG_INPUT_READ_WORKFLOW },
+        {
+          requestId,
+          threadId: target.threadId,
+          workflow: LONG_INPUT_READ_WORKFLOW,
+          ...(target.surface === undefined ? {} : { surface: target.surface }),
+        },
       );
+      await target.onReply?.(reply);
+      return reply;
     } catch (error: unknown) {
+      if (error instanceof RuntimeRunStoppedException && error.billed !== undefined) {
+        await target.onReply?.(error.billed);
+      }
       this.logger.warn(
         `ask: ${requestId} failed - ${error instanceof Error ? error.message : 'unknown'}`,
       );

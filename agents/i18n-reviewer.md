@@ -1,5 +1,7 @@
 # i18n Reviewer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Localization gate for all user-facing text across 9 locales
 (en, ar, de, es, fr, hi, it, pt, ru — Arabic is RTL).
 

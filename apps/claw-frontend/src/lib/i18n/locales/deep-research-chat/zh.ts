@@ -68,7 +68,7 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: '取消',
     title: '取消此任务？',
-    body: '任务会立即停止。如果尚未搜索，不会消耗任何额度。',
+    body: '任务现在停止。如果已经开始搜索，取消不会撤销扣费：付费任务照常收费，套餐内任务计入次数。您自行停止的任务，我们不予补偿。如果尚未搜索，则不消耗任何额度。',
     confirm: '取消任务',
     keep: '继续运行',
     failed: '无法取消任务。',
@@ -103,6 +103,8 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
     snippet: '仅摘要',
   },
   errors: {
+    disclosureConsent: '此问题包含敏感信息。请重新发送并确认可以发送这些信息。',
+    disclosureCredential: '此问题包含密码或密钥。请删除后重新发送。',
     consentRequired: '价格或你的月度次数已变化。请重新选择深度研究并再次发送。',
     refused: '深度研究无法启动此任务。',
     unavailable: '我们无法确认任务是否已开始。请再按一次：同一个请求绝不会被重复扣费。',

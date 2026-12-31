@@ -50,3 +50,6 @@ export const STREAM_CANCEL_CARRY_TTL_SECONDS = (FILE_WORK_LOOK_MAX_MS / 1000) * 
 
 /** Abort message when `register` replaces a run on the same key: not a user Stop, so never carried. */
 export const STREAM_RUN_REPLACED_MESSAGE = 'Replaced by a newer run on the same thread';
+
+/** Abort message when a report writer finds its lock taken by another replica: not a user Stop either. */
+export const STREAM_RUN_LOCK_LOST_MESSAGE = 'Another replica writes this report now';

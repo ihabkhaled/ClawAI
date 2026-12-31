@@ -8,11 +8,13 @@ export function formatTokensPerSecond(tps: number | undefined): string | null {
   return `${tps.toFixed(1)} tok/s`;
 }
 
-export function formatStreamTokens(count: number | undefined): string | null {
-  if (count === undefined) {
-    return null;
-  }
-  return count.toLocaleString();
+/** A count in the app language's grouping and Latin digits, never the browser's language. */
+export function formatCount(count: number, locale: string): string {
+  return count.toLocaleString(`${locale}-u-nu-latn`);
+}
+
+export function formatStreamTokens(count: number | undefined, locale: string): string | null {
+  return count === undefined ? null : formatCount(count, locale);
 }
 
 // Returns a formatted cost string, or null when cost is genuinely unavailable

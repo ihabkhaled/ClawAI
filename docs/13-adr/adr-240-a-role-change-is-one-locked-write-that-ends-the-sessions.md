@@ -4,7 +4,7 @@
 - Reason: a read of the code before the feature-access program found five role defects. A read-only production
   check the same day found no account with disagreeing role columns and no custom role with users.
 - QA: [rbac-role-sync](../qa-evidence/2026-11-30-rbac-role-sync.md).
-- Amends [ADR-073](adr-073-super-administrator-authority.md); uses [ADR-112](adr-112-session-revocation-reaches-every-service.md).
+- Amends [ADR-073](adr-073-super-administrator-authority.md); uses [ADR-112](adr-112-revoked-sessions-stop-at-the-guard.md).
 
 ## Context
 

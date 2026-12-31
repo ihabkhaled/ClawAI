@@ -31,6 +31,7 @@ import type {
   SearchResponse,
   SearchResult,
 } from '../types/search.types';
+import { describeSecretBearingFailureForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 
 @Injectable()
 export class SerpApiAdapter implements SearchAdapter {
@@ -60,7 +61,7 @@ export class SerpApiAdapter implements SearchAdapter {
         : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`SerpApi health check failed: ${message}`);
+      this.logger.warn(`SerpApi health check failed: ${describeSecretBearingFailureForLog(error)}`);
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }

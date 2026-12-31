@@ -115,3 +115,8 @@ shows and edits it:
 - New field "Cached audio input" (`cachedAudioInputPerMillionMicroUsd`), sent with every publish; empty is `null`.
   The table has no column for it.
 - Copy: `adminModelCosts.form.{noOwnPrice,standInRates,cachedAudioInputRate,cachedAudioInputHelp}` (13 locales).
+
+## Class of a first price (2026-12-30, ADR-344)
+
+An unpriced model's class field reads "From the price". The lines it uses are on the settings page, routing service,
+group "Access by price". Picking a class in the dialog overrides them for that model.

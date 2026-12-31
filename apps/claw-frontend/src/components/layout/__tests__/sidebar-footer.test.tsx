@@ -51,3 +51,11 @@ describe('Sidebar footer (mobile bottom-nav overlap)', () => {
     expect(screen.getAllByTestId('app-version')).toHaveLength(1);
   });
 });
+
+describe('Sidebar brand', () => {
+  it('shows the painted cat mark beside the brand name', () => {
+    render(<Sidebar />);
+
+    expect(screen.getByTestId('brand-mark').getAttribute('src')).toContain('claw-logo.png');
+  });
+});

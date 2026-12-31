@@ -40,6 +40,10 @@ function build(seed: Record<string, Row[]> = {}) {
     researchRun: table(seed['researchRun']),
     researchJob: table(seed['researchJob']),
     researchJobSource: table(),
+    researchJobCharge: table(),
+    researchReportRevision: table(),
+    researchReportTranslation: table(),
+    researchTranslationSpend: table(),
     runtimeCrawlRun: table(seed['runtimeCrawlRun']),
     runtimeCrawlPage: table(),
     searchRun: table(seed['searchRun']),
@@ -54,9 +58,13 @@ function build(seed: Record<string, Row[]> = {}) {
     tunableSetting: table(),
     tunableSettingHistory: table(),
   };
-  const prisma = {
+  const prisma: Record<string, unknown> = {
     ...tables,
-    $transaction: vi.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
+    // Both forms Prisma offers: a list of operations, or a callback given the client.
+    $transaction: vi.fn(
+      async (work: Array<Promise<unknown>> | ((tx: unknown) => Promise<unknown>)) =>
+        Array.isArray(work) ? Promise.all(work) : work(prisma),
+    ),
   };
   return { tables, prisma, repository: new AccountDeletionRepository(prisma as never) };
 }
@@ -79,7 +87,7 @@ describe('Research AccountDeletionRepository', () => {
       'researchMediaTranscription',
     ] as const) {
       expect(tables[name].findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: 'user-1' } }),
+        expect.objectContaining({ where: expect.objectContaining({ userId: 'user-1' }) }),
       );
     }
   });
@@ -103,6 +111,12 @@ describe('Research AccountDeletionRepository', () => {
     expect(tables.researchJobSource.deleteMany).toHaveBeenCalledWith({
       where: { jobId: { in: ['j1'] } },
     });
+    expect(tables.researchJobCharge.deleteMany).toHaveBeenCalledWith({
+      where: { jobId: { in: ['j1'] } },
+    });
+    expect(tables.researchJobCharge.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tables.researchJob.deleteMany.mock.invocationCallOrder[0] ?? 0,
+    );
     expect(tables.researchJob.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['j1'] }, userId: 'user-1' },
     });

@@ -43,7 +43,7 @@ Background: [ADR-089](../13-adr/adr-089-client-telemetry-batch-endpoint.md).
 ### `api.utility.ts`
 
 **Purpose**: Central API call wrapper with auth token injection and error handling.  
-**Note**: Most code should use repositories (which use `apiClient` from `src/repositories/shared/api-client.ts`) rather than this utility directly.
+**Note**: Most code should use repositories (which use `apiClient` from `src/services/shared/api-client.ts`) rather than this utility directly.
 
 ---
 

@@ -18,6 +18,7 @@ import { hashModelCatalogue } from '@/utilities/model-plan-access.utility';
 // one that does not dim.
 export function useModelPlanAccess(models: ReadonlyArray<PlanAccessPair>): {
   isLocked: (provider: string, model: string) => boolean;
+  isHidden: (provider: string, model: string) => boolean;
   getCostInfo: (provider: string, model: string) => ModelCostInfo;
 } {
   const pairs = useMemo(
@@ -47,6 +48,19 @@ export function useModelPlanAccess(models: ReadonlyArray<PlanAccessPair>): {
     (provider: string, model: string): boolean => lockedKeys.has(`${provider}/${model}`),
     [lockedKeys],
   );
+  const hiddenKeys = useMemo(
+    () =>
+      new Set(
+        (data ?? [])
+          .filter((entry) => entry.hidden === true)
+          .map((entry) => `${entry.provider}/${entry.model}`),
+      ),
+    [data],
+  );
+  const isHidden = useCallback(
+    (provider: string, model: string): boolean => hiddenKeys.has(`${provider}/${model}`),
+    [hiddenKeys],
+  );
   // Cost band + allowance cover are optional on every entry: absent means no mark and no dimming.
   const costByKey = useMemo(() => {
     const map = new Map<string, ModelCostInfo>();
@@ -65,5 +79,5 @@ export function useModelPlanAccess(models: ReadonlyArray<PlanAccessPair>): {
     (provider: string, model: string): ModelCostInfo => costByKey.get(`${provider}/${model}`) ?? {},
     [costByKey],
   );
-  return { isLocked, getCostInfo };
+  return { isLocked, isHidden, getCostInfo };
 }

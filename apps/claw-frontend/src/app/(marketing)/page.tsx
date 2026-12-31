@@ -29,6 +29,7 @@ import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum'
 import { getAdSenseSlots } from '@/lib/adsense/adsense-config';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchPublicModelCatalog } from '@/lib/models/public-models-api';
+import { fetchPricingStageNotice } from '@/lib/pricing/pricing-stage-api';
 import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { buildRequestPublicPageMetadata } from '@/lib/seo/public-page-metadata';
 import { getSiteUrl } from '@/lib/site/site-config';
@@ -62,6 +63,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
   const siteUrl = getSiteUrl();
   const lastReviewed = entry?.lastReviewed ?? '';
   const plans = await fetchPublicPricingCatalog();
+  const showStageNotice = await fetchPricingStageNotice();
   const modelCatalog = await fetchPublicModelCatalog();
   const slots = getAdSenseSlots();
   const requestedLocale = (await headers()).get(LOCALE_REQUEST_HEADER);
@@ -89,7 +91,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
         serverEligibility={isAdEligiblePath('/')}
         className="my-8 px-4 sm:px-6"
       />
-      <PricingSection initialPlans={plans} />
+      <PricingSection initialPlans={plans} showStageNotice={showStageNotice} />
       <HomeValueBandSection band={MARKETING_HOME_PAYG_BAND} />
       <HowItWorksSection />
       <FeaturesSection />

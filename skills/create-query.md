@@ -31,7 +31,7 @@ called directly in a `.tsx`. The hook pairs a repository function with a query-k
 
 ## When NOT to use
 
-- Writes → `./create-mutation.md`. Client-only UI state → Zustand/`useState` in a hook.
+- Writes → [rule 06](../rules/06-frontend-queries-and-cache.md). Client-only UI state → Zustand/`useState` in a hook.
 
 ## Read first
 

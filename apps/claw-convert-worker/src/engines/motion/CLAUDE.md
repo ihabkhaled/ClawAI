@@ -1,5 +1,7 @@
 # motion engine (drawn video)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 A MotionSpec (JSON, input 0) plus its pictures, clips and sound (later inputs, found by `FileJobInput.name` = asset id) becomes
 one MP4. The engine id is `motion` (heavy: its own one-at-a-time line, `convert.heavy.*` limits; see the worker's CLAUDE.md). The scene
 drawers (`scenes/`) and the table of looks (`styles/`) feed this folder, which lays their layers on a frame and runs ffmpeg.

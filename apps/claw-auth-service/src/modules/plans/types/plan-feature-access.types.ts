@@ -13,4 +13,6 @@ export type PlanFeatureAccessSnapshot = {
   deepResearchJobSize: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd: number | null;
   deepResearchMaxCostMicroUsdPerJob: number | null;
+  deepResearchStartAllowed: boolean | null;
+  deepResearchRetentionDays: number | null;
 };

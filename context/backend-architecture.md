@@ -102,3 +102,5 @@ git push origin <branch>                                              # pre-push
 
 Coverage bar: **≥92%** on all four vitest coverage metrics (`test.coverage.thresholds` in each
 `vitest.config.ts`); ratcheted, never lowered. See [testing-map.md](testing-map.md).
+
+Review when: a backend layering rule (rules 07 to 11), a shared guard or the error model changes.

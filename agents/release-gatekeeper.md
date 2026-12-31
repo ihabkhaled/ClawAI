@@ -1,5 +1,7 @@
 # Release Gatekeeper
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — The final, aggregating gate before a change is declared "done".
 
 **Mission** — Confirm every upstream reviewer passed, all quality gates are

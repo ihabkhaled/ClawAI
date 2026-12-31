@@ -1,4 +1,10 @@
 import type {
+  DeepResearchPriceLineKey,
+  DeepResearchQuote,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
+
+import type {
   DeepResearchExportFormat,
   DeepResearchJobBilling,
   DeepResearchJobOrigin,
@@ -82,6 +88,7 @@ export type DeepResearchJobFullDetail = DeepResearchJobDetail &
     reportMarkdown?: string | null;
     reportWordCount?: number | null;
     sources?: DeepResearchJobSourceView[];
+    consentActive?: boolean;
   };
 
 /** Sources of one type, then of one language, in the order the server sent them. */
@@ -148,7 +155,39 @@ export type DeepResearchJobRowActionsProps = {
   actions: UseDeepResearchRowActionsReturn;
 };
 
+/** The extras the server quoted, what is ticked, and the budget range that follows from it. */
+export type DeepResearchOptionsChoice = {
+  rows: (DeepResearchQuoteLine & { checked: boolean; disabled: boolean })[];
+  chosen: DeepResearchQuoteLine[];
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  toggle: (key: DeepResearchPriceLineKey) => void;
+};
+
+export type UseDeepResearchOptionsReturn = {
+  /** Set when the server quotes this person: they pay under it. */
+  quote: DeepResearchQuote | null;
+  choice: DeepResearchOptionsChoice | null;
+  reset: () => void;
+};
+
+export type DeepResearchOptionListProps = {
+  t: TranslateFunction;
+  locale: string;
+  options: DeepResearchOptionsChoice;
+};
+
+export type DeepResearchRetentionLineProps = {
+  t: TranslateFunction;
+  /** Days a report is kept: 0 = never deleted; null or absent: the server did not say. */
+  days: number | null | undefined;
+};
+
 export type DeepResearchConsentDialogProps = {
+  /** Set when the server quoted this job: the box no longer speaks of included jobs. */
+  quote?: DeepResearchQuote | null;
+  /** Extras offered for this job; absent or null shows none. */
+  options?: DeepResearchOptionsChoice | null;
   t: TranslateFunction;
   locale: string;
   open: boolean;
@@ -183,6 +222,13 @@ export type DeepResearchJobDetailProps = {
   onCancel: (jobId: string) => void;
 };
 
+export type DeepResearchReportExpiryProps = {
+  t: TranslateFunction;
+  locale: string;
+  reportExpiresAt: string | undefined;
+  reportNeverExpires: boolean | undefined;
+};
+
 export type DeepResearchSourceGroupsProps = {
   t: TranslateFunction;
   sources: DeepResearchJobSourceView[];
@@ -213,8 +259,6 @@ export type DeepResearchJobsAllowance = {
   exempt: boolean;
   /** The budget picker's terms; null from an older server, which keeps the flat price. */
   budget: DeepResearchBudgetTerms | null;
-  /** What one included job may spend (micro-USD), from the plan. */
-  maxCostMicroUsdPerJob: number | null;
 };
 
 export type UseDeepResearchModelChoiceReturn = {

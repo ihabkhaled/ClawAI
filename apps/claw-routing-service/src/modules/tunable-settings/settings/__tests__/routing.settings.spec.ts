@@ -30,6 +30,8 @@ describe('routing settings registry', () => {
     ['cloudRouterMaxCandidates', 30],
     // SYNCED_PRICE_MAX_CHANGE_FACTOR = 20 (and 20 is also the highest the setting allows)
     ['syncedPriceMaxChangeFactor', 20],
+    // The Thorough cap: 75 is the output price the mode ran with before it became a setting
+    ['speedThoroughMaxOutputUsdPerMillion', 75],
     // File requests: new keys, the default is what the reader falls back to
     ['turnIntentTimeoutMs', 5_000],
     ['turnIntentAttemptTimeoutMs', 3_500],
@@ -39,12 +41,24 @@ describe('routing settings registry', () => {
     ['fileFallbackMaxChars', 160],
     ['fileFallbackMaxWords', 14],
     ['fileFallbackMaxCreateWords', 30],
+    // The token lines routing classified with: $1, $6, $40 per million
+    ['accessStandardFromUsdPerMillion', 1],
+    ['accessPremiumFromUsdPerMillion', 6],
+    ['accessUltraFromUsdPerMillion', 40],
+    ['accessImagePremiumFromMicroUsd', 150_000],
+    ['accessImageUltraFromMicroUsd', 500_000],
+    ['accessVideoPremiumFromMicroUsd', 300_000],
+    ['accessVideoUltraFromMicroUsd', 1_000_000],
+    ['accessAudioPremiumFromMicroUsd', 200],
+    ['accessAudioUltraFromMicroUsd', 1_000],
+    ['accessSpeechPremiumFromMicroUsd', 150],
+    ['accessSpeechUltraFromMicroUsd', 500],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
-    expect(routingSettingsRegistry.definitions).toHaveLength(18);
+    expect(routingSettingsRegistry.definitions).toHaveLength(30);
     for (const definition of routingSettingsRegistry.definitions) {
       expect(definition.key.startsWith('routing.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -74,6 +88,18 @@ describe('routing settings registry', () => {
       'routing.cloudRouterMaxCandidates': [5, 100],
       // The default IS the maximum: the setting can only make the price guard stricter (ADR-299).
       'routing.syncedPriceMaxChangeFactor': [2, 20],
+      'routing.speedThoroughMaxOutputUsdPerMillion': [1, 1_000],
+      'routing.accessStandardFromUsdPerMillion': [1, 10_000],
+      'routing.accessPremiumFromUsdPerMillion': [1, 10_000],
+      'routing.accessUltraFromUsdPerMillion': [1, 10_000],
+      'routing.accessImagePremiumFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessImageUltraFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessVideoPremiumFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessVideoUltraFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessAudioPremiumFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessAudioUltraFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessSpeechPremiumFromMicroUsd': [1, 1_000_000_000],
+      'routing.accessSpeechUltraFromMicroUsd': [1, 1_000_000_000],
       'routing.fileIntentEnabled': [undefined, undefined],
       'routing.turnIntentTimeoutMs': [1_000, 15_000],
       'routing.turnIntentAttemptTimeoutMs': [500, 15_000],
@@ -211,6 +237,17 @@ describe('routing settings registry', () => {
 
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...routingSettingsRegistry.keys()].sort()).toEqual([
+      'routing.accessAudioPremiumFromMicroUsd',
+      'routing.accessAudioUltraFromMicroUsd',
+      'routing.accessImagePremiumFromMicroUsd',
+      'routing.accessImageUltraFromMicroUsd',
+      'routing.accessPremiumFromUsdPerMillion',
+      'routing.accessSpeechPremiumFromMicroUsd',
+      'routing.accessSpeechUltraFromMicroUsd',
+      'routing.accessStandardFromUsdPerMillion',
+      'routing.accessUltraFromUsdPerMillion',
+      'routing.accessVideoPremiumFromMicroUsd',
+      'routing.accessVideoUltraFromMicroUsd',
       'routing.cbFailureThreshold',
       'routing.cbFailureWindowMs',
       'routing.cbOpenDurationMs',
@@ -226,6 +263,7 @@ describe('routing settings registry', () => {
       'routing.plannerTimeoutMs',
       'routing.semanticAnalyzerMaxAttempts',
       'routing.semanticAnalyzerTimeoutMs',
+      'routing.speedThoroughMaxOutputUsdPerMillion',
       'routing.syncedPriceMaxChangeFactor',
       'routing.turnIntentAttemptTimeoutMs',
       'routing.turnIntentTimeoutMs',

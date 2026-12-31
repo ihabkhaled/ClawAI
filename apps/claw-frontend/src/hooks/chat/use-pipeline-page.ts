@@ -88,19 +88,22 @@ export function usePipelinePage(): UsePipelinePageReturn {
       return;
     }
     // Deep research asks first (warnings, the price); the draft stays until the send goes out.
-    composer.guardedSend((deepResearchExtra) => {
-      mutate({
-        content: trimmedContent,
-        template,
-        ...buildAdvancedModelSelectionPayload(selectedModel),
-        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-        // Web research. Empty object when the mode is NONE, so "no research"
-        // reaches the DTO as an absent field, exactly like `fileIds`.
-        ...composer.sharedPayload,
-        ...deepResearchExtra,
-      });
-      composer.clear();
-    });
+    composer.guardedSend(
+      (deepResearchExtra) => {
+        mutate({
+          content: trimmedContent,
+          template,
+          ...buildAdvancedModelSelectionPayload(selectedModel),
+          ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+          // Web research. Empty object when the mode is NONE, so "no research"
+          // reaches the DTO as an absent field, exactly like `fileIds`.
+          ...composer.sharedPayload,
+          ...deepResearchExtra,
+        });
+        composer.clear();
+      },
+      { topic: trimmedContent, onRedacted: (text) => setContent(text.topic) },
+    );
   }, [canSubmit, mutate, trimmedContent, template, selectedModel, composer]);
 
   return {

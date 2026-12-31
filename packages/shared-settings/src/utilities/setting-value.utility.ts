@@ -124,9 +124,13 @@ function validateWholeNumber(spec: SettingValueSpec, raw: unknown): SettingValid
   }
   const min = bigintBound(spec.min, SETTING_MIN_SAFE_BIGINT);
   const max = bigintBound(spec.max, SETTING_MAX_SAFE_BIGINT);
-  return parsed.value < min || parsed.value > max
-    ? outOfBounds(spec)
-    : { ok: true, value: Number(parsed.value) };
+  if (parsed.value < min || parsed.value > max) {
+    return outOfBounds(spec);
+  }
+  if (spec.multipleOf !== undefined && parsed.value % BigInt(spec.multipleOf) !== 0n) {
+    return failure(spec, SettingErrorCode.OutOfBounds, `must be a multiple of ${spec.multipleOf}`);
+  }
+  return { ok: true, value: Number(parsed.value) };
 }
 
 function floatInput(raw: unknown): number | null {

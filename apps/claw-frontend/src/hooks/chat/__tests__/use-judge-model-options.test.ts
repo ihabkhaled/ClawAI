@@ -35,6 +35,7 @@ vi.mock('@/hooks/chat/use-model-sizes', () => ({
 vi.mock('@/hooks/chat/use-model-plan-access', () => ({
   useModelPlanAccess: () => ({
     isLocked: (_provider: string, model: string) => model === 'grok-4.7',
+    isHidden: (_provider: string, model: string) => model === 'grok-hidden',
   }),
 }));
 

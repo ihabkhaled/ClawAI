@@ -136,3 +136,7 @@ over a user.
   — ownership is checked in the service, RBAC only says who may call the endpoint.
 - [`rules/09-backend-services.md`](09-backend-services.md) — ownership and
   permission checks live in the service layer.
+
+## Enforcement
+
+- Mechanism: `apps/claw-auth-service/src/modules/users/service.utilities/__tests__/super-admin-mutability.utility.spec.ts` - who may change the super administrator.

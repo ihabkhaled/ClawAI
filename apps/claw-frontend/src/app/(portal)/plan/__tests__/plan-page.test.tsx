@@ -14,6 +14,11 @@ const mockHook = vi.fn();
 // The buy card has its own tests; the page tests do not provide a query client for it.
 vi.mock('@/components/billing/deep-research-buy-card', () => ({ DeepResearchBuyCard: () => null }));
 
+// The notice has its own tests; here only its place on the screen matters.
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
+
 vi.mock('@/hooks/plans/use-plan-page', () => ({
   usePlanPage: () => mockHook(),
 }));
@@ -73,6 +78,12 @@ function baseHook(overrides: Partial<HookShape> = {}): HookShape {
 describe('PlanPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('says prices and limits are still being tuned', () => {
+    mockHook.mockReturnValue(baseHook());
+    render(<PlanPage />);
+    expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
   });
 
   it('renders the loading state', () => {

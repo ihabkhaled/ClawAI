@@ -34,7 +34,7 @@ export const DE_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: 'Vorschau vor dem Übernehmen',
-        body: 'Änderungen kommen als prüfbares Diff an, nicht als überraschender Schreibvorgang. Nichts berührt Ihr Arbeitsverzeichnis, bevor Sie es annehmen.',
+        body: 'Im Standardmodus „Nachfragen“ kommen Änderungen als prüfbares Diff an und werden erst nach Ihrer Zustimmung angewendet. Die Modi Auto Edit und „Berechtigungen umgehen“ wenden Änderungen ohne diesen Schritt an.',
       },
       {
         title: 'Kontext, den Sie einsehen können',
@@ -45,9 +45,35 @@ export const DE_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Mehrere benannte Chat-Tabs auf einmal, zwei davon gleichzeitig gegen verschiedene Modelle laufend, mit an Ort und Stelle wiederhergestelltem Verlauf aus dem Backend.',
       },
     ],
+    highlightsTitle: 'Neu im Chat-Bereich',
+    highlights: [
+      {
+        title: 'Ein ruhigerer Chat',
+        body: 'Eine einzeilige Kopfleiste und ein einziges Eingabefeld. Nachrichten sind keine Karten mehr, Antworten zeigen Überschriften, Listen und Code, und die zusätzlichen Bedienelemente liegen im Hinzufügen-Menü (+) des Eingabefelds.',
+      },
+      {
+        title: 'Eine nachvollziehbare Aktivitäts-Zeitleiste',
+        body: 'Aufeinanderfolgende Werkzeugaufrufe werden unter „Erkundet“ oder „Gearbeitet“ mit Anzahlen gruppiert. Eine Befehlszeile kann ihre Ausgabe zeigen, eine Änderungszeile ihre Änderungen, und die Aufgabenliste des Agenten erscheint als laufend aktualisierte Checkliste.',
+      },
+      {
+        title: 'Modus „Berechtigungen umgehen“',
+        body: 'Befehle, Änderungen (auch an geschützten Dateien) und Werkzeuge laufen ohne Rückfrage. Beim Einschalten erscheint eine Warnung, und ein Hinweis bleibt in der Kopfleiste. Eine Organisationsvorgabe entfernt den Modus, und eine Arbeitsbereichs- oder Ordnereinstellung kann ihn nicht einschalten. Geheimnispfade, Workspace Trust und Richtlinienverbote gelten weiter. Von Richtlinien verlangte Fragen, die Zustimmung für verbundene Apps, Freigaben für Fernsteuerung und geplante Aufgaben sowie der Start der Desktopsteuerung, das Senden von Screenshots und jede einzelne Desktopaktion werden weiterhin abgefragt.',
+      },
+    ],
+    videosTitle: 'Bei der Arbeit zusehen',
+    videos: [
+      {
+        title: 'Ein Durchlauf von der Aufgabe zu geänderten Dateien',
+        body: 'Eine Aufgabe wird eingegeben, der Plan wird abgehakt, Werkzeugzeilen und ein Diff erscheinen, dann die Antwort und die geänderten Dateien. Aufgezeichnete Demo mit erfundenen Daten, ohne Ton.',
+      },
+      {
+        title: 'Einen Befehl bestätigen',
+        body: 'Der Agent fragt nach, bevor er einen Befehl ausführt; „Bestätigen“ wird angeklickt und das Ergebnis erscheint. Aufgezeichnete Demo mit erfundenen Daten, ohne Ton.',
+      },
+    ],
     requirementsTitle: 'Was Sie brauchen',
     requirementsBody:
-      'VS Code 1.98 oder neuer und ein ClawAI-Konto. Die Erweiterung verbindet sich mit ClawAIs gehosteter Plattform oder mit Ihrer eigenen selbst betriebenen Installation — Sie entscheiden das bei der Anmeldung.',
+      'VS Code 1.106 oder neuer und ein ClawAI-Konto. Die Erweiterung verbindet sich mit ClawAIs gehosteter Plattform oder mit Ihrer eigenen selbst betriebenen Installation — Sie entscheiden das bei der Anmeldung.',
     faqTitle: 'Häufige Fragen',
     faq: [
       {
@@ -98,12 +124,17 @@ export const DE_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'Die Anmeldung',
     signInBody:
       'Die Anmeldung läuft in Ihrem Browser und gibt ein eng begrenztes Token an den Editor zurück. Die Erweiterung speichert nie Ihr Passwort und hält nie den API-Schlüssel eines Modellanbieters — diese bleiben auf der Plattform.',
+    tourTitle: 'Ein kurzer Rundgang durch das Panel',
+    tour: {
+      title: 'Menüs, Verlauf und Modelle',
+      body: 'Das Hinzufügen-Menü, der Chat-Verlauf, die Modellliste und das Kopfmenü, eines nach dem anderen. Aufgezeichnete Demo mit erfundenen Daten, ohne Ton.',
+    },
     troubleshootingTitle: 'Wenn etwas nicht klappt',
     troubleshooting: [
       {
         question: 'Die Erweiterung taucht in der Suche nicht auf',
         answer:
-          'Prüfen Sie Ihre VS-Code-Version — die Erweiterung setzt 1.98 oder neuer voraus. Auf älteren Builds blendet der Marketplace sie aus, statt eine inkompatible Installation anzubieten.',
+          'Prüfen Sie Ihre VS-Code-Version — die Erweiterung setzt 1.106 oder neuer voraus. Auf älteren Builds blendet der Marketplace sie aus, statt eine inkompatible Installation anzubieten.',
       },
       {
         question: 'Der Installationslink tut nichts',

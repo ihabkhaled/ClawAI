@@ -12,6 +12,7 @@ import {
 } from '../constants/message-citations.constants';
 import type { StoredCitation } from '../types/message-citation.types';
 import type { ResearchEvidenceCitation } from '../types/context.types';
+import type { ResearchTranscript } from '../types/research-transcript.types';
 
 /**
  * `【n】` marks and `[2, 4]` lists rewritten as `[n]`, the only form the UI links. A mark is rewritten only when every
@@ -65,4 +66,44 @@ export function toStoredCitations(
     url: item.url,
     snippet: item.snippet.slice(0, CITATION_MAX_SNIPPET_CHARS),
   }));
+}
+
+/**
+ * The sources of a Compare or lab run as its models were shown them. A source keeps the number its fence carried
+ * (`number`, set when that is not its place in the list: a Deep research job or a follow-up search).
+ */
+function transcriptCitations(transcript: ResearchTranscript): StoredCitation[] {
+  return transcript.sources.slice(0, CITATION_MAX_COUNT).map((source, position) => ({
+    index: source.number ?? position + 1,
+    title: source.title.slice(0, CITATION_MAX_TITLE_CHARS),
+    url: source.url,
+    snippet: (source.snippet ?? source.extracted ?? '').slice(0, CITATION_MAX_SNIPPET_CHARS),
+  }));
+}
+
+/**
+ * The research fields a Compare or lab answer is stored with (ADR-348): the transcript behind the sources panel,
+ * and the numbered list its `[n]` marks link through. Every surface spreads this, never `researchTranscript` alone.
+ */
+export function surfaceResearchMetaPart(
+  transcript: ResearchTranscript | null | undefined,
+): Record<string, unknown> {
+  if (transcript === null || transcript === undefined) {
+    return {};
+  }
+  const citations = transcriptCitations(transcript);
+  return {
+    researchTranscript: transcript,
+    ...(citations.length > 0 ? { citations } : {}),
+  };
+}
+
+/** A surface's text with its `【n】` marks as `[n]`, judged by the citations stored beside it. */
+export function linkableAnswer(content: string, metadata: Record<string, unknown>): string {
+  const stored = metadata['citations'];
+  const citations = Array.isArray(stored) ? (stored as StoredCitation[]) : [];
+  return normaliseCitationMarkers(
+    content,
+    citations.reduce((highest, citation) => Math.max(highest, citation.index), 0),
+  );
 }

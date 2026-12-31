@@ -82,6 +82,11 @@ export type SearchAdapterContext = {
   /** Fail-soft accounting hook invoked once immediately before each search network request. */
   onNetworkCall?: () => Promise<void>;
   /**
+   * Called once for each announced request that is not to be paid although the page is answered: it failed and the
+   * adapter goes on with what it has, or it went to a free engine in place of the vendor.
+   */
+  onNetworkCallUnpaid?: () => void;
+  /**
    * Set only by the Deep research job path: the job a paid vendor call is counted against. An ACTOR_RUN provider
    * refuses any call without it, so chat research can never reach one.
    */

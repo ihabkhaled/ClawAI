@@ -268,3 +268,5 @@ and a priced model (the Free plan is off by default).
 ## Who may change settings
 
 `ADMIN_SETTINGS_MANAGE` is ADMIN-only (in the admin catalogue, in no default user grant). A key may name a stricter `editPermission`.
+
+Review when: a permission or a role grant changes.

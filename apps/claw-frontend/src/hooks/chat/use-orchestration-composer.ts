@@ -65,6 +65,7 @@ export function useOrchestrationComposer(
     selectedModel,
     moreModels,
     research,
+    onFocusRedacted: (focus) => setResearch((current) => ({ ...current, focus })),
   });
   const mentions = usePluginMentionSelection({
     value: prompt?.value ?? '',

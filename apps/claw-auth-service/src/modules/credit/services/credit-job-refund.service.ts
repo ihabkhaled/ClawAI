@@ -17,7 +17,8 @@ import { CreditWalletService } from './credit-wallet.service';
 /**
  * Gives a user back everything their wallet paid for named holds, for a piece of work that delivered
  * nothing (a Highlight Studio job with no clips, a file try that failed on our side). Repeating it moves
- * no money: each hold has one refund row, enforced by the ledger's unique key.
+ * no money: each hold has one refund row, enforced by the ledger's unique key. A job that keeps a part of what it
+ * was paid names its batch, and all its holds are returned in that one batch.
  */
 @Injectable()
 export class CreditJobRefundService {
@@ -50,7 +51,13 @@ export class CreditJobRefundService {
       ),
     );
     if (reservationIds.some((id) => !closed.has(id))) return { pending: true, refundedMicroUsd: 0 };
-    const refunds = planCreditHoldRefunds(reservationIds, rows, input.keepMicroUsd);
+    const refunds = planCreditHoldRefunds(
+      reservationIds,
+      rows,
+      input.batchKey === undefined
+        ? undefined
+        : { keepMicroUsd: input.keepMicroUsd, batchKey: input.batchKey },
+    );
     if (refunds.length > 0) {
       const wallet = await this.wallets.ensure(input.userId);
       await this.wallets.applyJobRefunds({

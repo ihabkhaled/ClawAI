@@ -341,6 +341,24 @@ ${refreshKeys}
 return {'OK', ackJson}
 `;
 
+// A temporary answer preview (ADR-337). Text events are counted per run so they stay a small part of the bounded
+// journal; a withdrawal is not counted, so what was shown can always be taken off the screen.
+export const RUNTIME_V2_PREVIEW_SCRIPT = `-- runtime-v2:preview
+${loadBinding}
+if bound.lifecycle ~= 'active' then return {'DENIED', 'RUN_TERMINAL'} end
+if not bound.claimId or bound.claimId ~= ARGV[2] then return {'MISSING', 'STALE_CLAIM'} end
+if ARGV[6] ~= '1' then
+  if tonumber(bound.previewEvents or '0') >= tonumber(ARGV[5]) then return {'OK', ARGV[3]} end
+  redis.call('HINCRBY', KEYS[1], 'previewEvents', 1)
+end
+local sequence = redis.call('HINCRBY', KEYS[1], 'sequence', 1)
+local event = cjson.decode(ARGV[4]); event.sequence = sequence
+${appendBoundedEvent}
+local ack = cjson.decode(ARGV[3]); ack.sequence = sequence
+${refreshKeys}
+return {'OK', cjson.encode(ack)}
+`;
+
 export const RUNTIME_V2_BINDING_SCRIPT = `-- runtime-v2:binding
 if redis.call('EXISTS', unpack(KEYS)) ~= #KEYS then return {'MISSING', 'STALE_RUN'} end
 local ownerId = redis.call('HGET', KEYS[1], 'ownerId')
@@ -402,6 +420,7 @@ export const RUNTIME_V2_REDIS_SCRIPTS: Readonly<Record<RuntimeV2RedisOperation, 
   [RuntimeV2RedisOperation.CLAIM_ROUTED]: RUNTIME_V2_CLAIM_SCRIPT,
   [RuntimeV2RedisOperation.MARK_DISPATCHED]: RUNTIME_V2_DISPATCH_SCRIPT,
   [RuntimeV2RedisOperation.APPEND_MODEL_OUTPUT]: RUNTIME_V2_MODEL_OUTPUT_SCRIPT,
+  [RuntimeV2RedisOperation.APPEND_PREVIEW]: RUNTIME_V2_PREVIEW_SCRIPT,
   [RuntimeV2RedisOperation.TERMINAL]: RUNTIME_V2_TERMINAL_SCRIPT,
   [RuntimeV2RedisOperation.READ_EVENTS]: RUNTIME_V2_READ_SCRIPT,
   [RuntimeV2RedisOperation.READ_BINDING]: RUNTIME_V2_BINDING_SCRIPT,

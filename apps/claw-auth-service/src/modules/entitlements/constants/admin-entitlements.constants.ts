@@ -40,7 +40,6 @@ export const ADMIN_ENTITLEMENT_PLAN: NonNullable<UserEntitlements['plan']> = {
     maxThreadGenerationsLifetime: null,
     deepResearchJobsPerMonth: null,
     deepResearchJobSize: DeepResearchJobSize.LARGE,
-    deepResearchMaxCostMicroUsdPerJob: null,
   },
   featureGates: {
     allowCompareMode: true,

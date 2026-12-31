@@ -4,7 +4,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { BannedDeviceHashKind } from '../enums/banned-device-hash-kind.enum';
 import { DeviceMarkReason } from '../enums/device-mark-reason.enum';
 import { unexpired } from '../utilities/unexpired-mark.utility';
-import type { DeviceMarkInput } from '../types/abuse-defense.types';
+import type { DevicelessOrigin, DeviceMarkInput } from '../types/abuse-defense.types';
 import type { HashedDevice } from '../../anti-abuse/types/device.types';
 
 /**
@@ -58,6 +58,35 @@ export class BannedDeviceRepository {
       data: { liftedAt: now },
     });
     return result.count;
+  }
+
+  /** Lifts only the ATTACK_BLOCK marks of one source account; a lifetime ban's marks stay. */
+  async liftAttackMarks(sourceUserId: string, now: Date): Promise<number> {
+    const result = await this.prisma.bannedDeviceMark.updateMany({
+      where: { sourceUserId, reasonCode: DeviceMarkReason.ATTACK_BLOCK, liftedAt: null },
+      data: { liftedAt: now },
+    });
+    return result.count;
+  }
+
+  /**
+   * Whether an attack-blocked device is behind a request that named no device: a device this account
+   * used, or one last seen on this address. A join, so no list of marks is ever cut short.
+   */
+  async hasAttackBlockBehind(origin: DevicelessOrigin, now: Date): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ blocked: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1
+        FROM "banned_device_marks" m
+        JOIN "user_devices" d
+          ON (m."hash_kind" = ${BannedDeviceHashKind.FINGERPRINT} AND d."fingerprint_hash" = m."hash_value")
+          OR (m."hash_kind" = ${BannedDeviceHashKind.DEVICE_ID} AND d."device_id_hash" = m."hash_value")
+        WHERE m."reason_code" = ${DeviceMarkReason.ATTACK_BLOCK}
+          AND m."lifted_at" IS NULL
+          AND (m."expires_at" IS NULL OR m."expires_at" > ${now})
+          AND (d."user_id" = ${origin.userId} OR d."last_ip" = ${origin.ip})
+      ) AS "blocked"`;
+    return rows[0]?.blocked === true;
   }
 
   /**

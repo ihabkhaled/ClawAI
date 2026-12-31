@@ -1,3 +1,5 @@
+import { ClawEffortProfile } from '@claw/shared-types';
+
 import type { RuntimeV2RunCarriers } from '../types/runtime-v2-run-carriers.types';
 import { hasNoWebResults, isResearchWithheld } from './runtime-v2-research.utility';
 
@@ -34,6 +36,9 @@ export function readRunCarriers(
   }
   const stored = metadata as Record<string, unknown>;
   const context = stored['workspaceContext'];
+  const effort = Object.values(ClawEffortProfile).find(
+    (value) => value === stored['effortProfile'],
+  );
   const readOnly = stored['readOnly'] !== undefined && stored['readOnly'] !== false;
   return {
     readOnly,
@@ -44,5 +49,16 @@ export function readRunCarriers(
     ...(typeof context === 'string' && context.length > 0 ? { workspaceContext: context } : {}),
     ...(hasNoWebResults(metadata) ? { noWebResults: true as const } : {}),
     ...(isResearchWithheld(metadata) ? { webResearchWithheld: true as const } : {}),
+    ...(effort === undefined ? {} : { effortProfile: effort }),
+    ...(stored['outsideReading'] === true ? { outsideReading: true as const } : {}),
+    ...fileNotesPart(stored['runtimeFileNotes']),
   };
+}
+
+function fileNotesPart(value: unknown): { fileNotes?: Record<string, string> } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const notes = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  );
+  return notes.length === 0 ? {} : { fileNotes: Object.fromEntries(notes) };
 }

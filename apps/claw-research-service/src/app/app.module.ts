@@ -17,6 +17,7 @@ import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
+import { DeepReportModule } from '../modules/deep-report/deep-report.module';
 import { DeepResearchModule } from '../modules/deep-research/deep-research.module';
 import { FetchModule } from '../modules/fetch/fetch.module';
 import { ResearchGovernanceAdminModule } from '../modules/governance/governance-admin.module';
@@ -57,6 +58,7 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
         redact: {
           paths: [
             'req.headers.authorization',
+            'req.body.token',
             'req.body.password',
             'req.body.apiKey',
             'req.body.secret',
@@ -105,6 +107,7 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
     ResearchGovernanceAdminModule,
     ResearchModule,
     DeepResearchModule,
+    DeepReportModule,
     RuntimeCrawlModule,
     TunableSettingsModule,
     AccountDeletionModule,

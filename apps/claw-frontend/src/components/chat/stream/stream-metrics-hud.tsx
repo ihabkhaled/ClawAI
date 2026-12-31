@@ -21,17 +21,21 @@ export function StreamMetricsHud({
   }
 
   const tps = formatTokensPerSecond(metrics?.tokensPerSecond);
-  const tokens = formatStreamTokens(usage?.totalTokens ?? metrics?.generatedTokens);
+  // Before anything is written, "0 tokens" and "cost unavailable" are not facts yet.
+  const tokens = formatStreamTokens(
+    usage?.totalTokens ?? (metrics?.generatedTokens || undefined),
+    locale,
+  );
   const ttft =
     metrics?.timeToFirstTokenMs !== undefined
       ? formatElapsed(metrics.timeToFirstTokenMs, locale)
       : null;
   const elapsed =
     metrics?.elapsedMs !== undefined ? formatElapsed(metrics.elapsedMs, locale) : null;
-  const cost = formatCostUsd(
-    usage?.finalCostUsd ?? metrics?.estimatedCostUsd,
-    usage?.costAvailable ?? metrics?.estimatedCostUsd !== undefined,
-  );
+  // A usage frame without a price must not hide the estimate; with neither there is no cost line.
+  const cost =
+    formatCostUsd(usage?.finalCostUsd, usage?.costAvailable === true) ??
+    formatCostUsd(metrics?.estimatedCostUsd, true);
 
   return (
     <div
@@ -47,12 +51,12 @@ export function StreamMetricsHud({
       ) : null}
       {ttft !== null ? (
         <span className="inline-flex items-center gap-1" title={t('chat.stream.timeToFirstToken')}>
-          <Timer className="h-3 w-3" /> {t('chat.stream.ttft')} {ttft}
+          <Timer className="h-3 w-3" /> {t('chat.stream.ttft')} <bdi>{ttft}</bdi>
         </span>
       ) : null}
       {tps !== null ? (
         <span className="inline-flex items-center gap-1" title={t('chat.stream.throughput')}>
-          <Gauge className="h-3 w-3" /> {tps}
+          <Gauge className="h-3 w-3" /> <bdi dir="ltr">{tps}</bdi>
         </span>
       ) : null}
       {tokens !== null ? (
@@ -60,9 +64,11 @@ export function StreamMetricsHud({
           <Hash className="h-3 w-3" /> {tokens} {t('chat.stream.tokens')}
         </span>
       ) : null}
-      <span className="inline-flex items-center gap-1" title={t('chat.stream.cost')}>
-        <Coins className="h-3 w-3" /> {cost ?? t('chat.stream.costUnavailable')}
-      </span>
+      {cost !== null ? (
+        <span className="inline-flex items-center gap-1" title={t('chat.stream.cost')}>
+          <Coins className="h-3 w-3" /> {cost}
+        </span>
+      ) : null}
     </div>
   );
 }

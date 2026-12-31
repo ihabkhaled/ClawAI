@@ -1,5 +1,6 @@
 import { type Prisma, ResearchJobStatus } from '../../../generated/prisma';
 import { DEEP_DASHBOARD_MS_PER_SECOND } from '../constants/deep-dashboard.constants';
+import { removedByOwner } from './deep-job-removal.utility';
 import { availabilityOf } from './deep-research-availability.utility';
 import type {
   DeepAdminJobRow,
@@ -18,6 +19,11 @@ export const emptyStatusCounts = (): Record<ResearchJobStatus, number> => ({
   [ResearchJobStatus.COMPLETED_PARTIAL]: 0,
   [ResearchJobStatus.CANCELLED]: 0,
   [ResearchJobStatus.FAILED]: 0,
+  // Only a job with an accepted limit is ever paused; the dashboard page shows none of these yet.
+  [ResearchJobStatus.PAUSED_BUDGET]: 0,
+  [ResearchJobStatus.EXTENDING]: 0,
+  [ResearchJobStatus.PAUSED_OWNER]: 0,
+  [ResearchJobStatus.WAITING_REMOTE]: 0,
 });
 
 /** part / whole, or null when the whole is 0 (no data is not 0%). */
@@ -94,7 +100,7 @@ export function toAdminJobRow(job: SelectedJob): DeepAdminJobRow {
     costMicroUsd: Number(job.costMicroUsd),
     vendorCostMicroUsd: Number(job.vendorCostMicroUsd),
     priceMicroUsd: Number(job.priceMicroUsd),
-    removedByOwner: job.deletedAt !== null,
+    removedByOwner: removedByOwner(job),
     createdAt: job.createdAt.toISOString(),
     finishedAt: job.finishedAt === null ? null : job.finishedAt.toISOString(),
   };

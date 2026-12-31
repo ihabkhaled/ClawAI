@@ -2,6 +2,12 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/c
 import { type Request } from 'express';
 import { ChatMessagesService } from '../services/chat-messages.service';
 import { FileDeliveryRecordService } from '../services/file-delivery-record.service';
+import { EffortOptionsService } from '../services/effort-options.service';
+import {
+  type EffortOptionsQueryDto,
+  effortOptionsQuerySchema,
+} from '../dto/effort-options-query.dto';
+import { type EffortOptions } from '../types/effort-options.types';
 import { extractBearer } from '../../../common/utilities';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type ConsensusMessageDto, consensusMessageSchema } from '../dto/consensus-message.dto';
@@ -51,7 +57,16 @@ export class ChatMessagesController {
   constructor(
     private readonly chatMessagesService: ChatMessagesService,
     private readonly fileDeliveryRecordService: FileDeliveryRecordService,
+    private readonly effortOptionsService: EffortOptionsService,
   ) {}
+
+  // Declared before `@Get(':id')`, which would otherwise take this path as a message id.
+  @Get('effort-options')
+  async effortOptions(
+    @Query(new ZodValidationPipe(effortOptionsQuerySchema)) query: EffortOptionsQueryDto,
+  ): Promise<EffortOptions> {
+    return this.effortOptionsService.resolve(query.provider, query.model);
+  }
 
   @Post()
   async create(
@@ -205,6 +220,7 @@ export class ChatMessagesController {
       user.id,
       dto.content,
       dto.contextSaveMode,
+      dto.disclosureConsent,
     );
   }
 

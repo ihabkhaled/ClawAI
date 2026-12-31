@@ -7,6 +7,7 @@ import { HighlightAuthDebitClient } from '../highlights/billing/clients/highligh
 import { RealtimeModule } from '../realtime/realtime.module';
 import { LiveStartGateManager } from './managers/live-start-gate.manager';
 import { LiveBlockSettlementManager } from './managers/live-block-settlement.manager';
+import { LiveFailedRunRefundManager } from './managers/live-failed-run-refund.manager';
 import { LiveOwedCollectManager } from './managers/live-owed-collect.manager';
 import { LiveOwedPricingManager } from './managers/live-owed-pricing.manager';
 import { LivePaidBlockManager } from './managers/live-paid-block.manager';
@@ -38,6 +39,7 @@ import { LiveOwedCollectorService } from './services/live-owed-collector.service
     LivePaidBlockManager,
     LiveBlockSettlementManager,
     BillingService,
+    LiveFailedRunRefundManager,
     LiveStartGateManager,
     HighlightAuthDebitClient,
     LiveOwedChargeRepository,
@@ -45,6 +47,6 @@ import { LiveOwedCollectorService } from './services/live-owed-collector.service
     LiveOwedCollectManager,
     LiveOwedCollectorService,
   ],
-  exports: [BillingService, LiveStartGateManager],
+  exports: [BillingService, LiveStartGateManager, LiveFailedRunRefundManager],
 })
 export class BillingModule {}

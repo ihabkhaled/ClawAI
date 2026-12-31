@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CostClass, ModelCostSource } from '../../../generated/prisma';
 import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { MODEL_COST_CACHE_WRITE_FILLS_V21 } from '../constants/model-cost-seed-corrections.constants';
+import {
+  MODEL_COST_CACHE_WRITE_FILLS_V21,
+  MODEL_COST_ROW_FILLS_V25,
+} from '../constants/model-cost-seed-corrections.constants';
 import { ModelCostSeedRepository } from '../repositories/model-cost-seed.repository';
 import { ModelCostSeedService } from '../services/model-cost-seed.service';
 import { type ModelCostSeedInput } from '../types/model-cost-seed.types';
@@ -40,7 +43,7 @@ const overrideRow = (overrides: Record<string, unknown> = {}): Record<string, un
   ...overrides,
 });
 
-const run = async (current: Record<string, unknown> | null) => {
+const run = async (current: Record<string, unknown> | null, applied = fill) => {
   const create = vi.fn().mockResolvedValue(undefined);
   const update = vi.fn().mockResolvedValue(undefined);
   const transaction = {
@@ -67,7 +70,7 @@ const run = async (current: Record<string, unknown> | null) => {
     version: 21,
     checksum: 'c',
     entries: [],
-    cacheWriteFills: [fill],
+    cacheWriteFills: [applied],
   });
   return { result, create, update };
 };
@@ -126,6 +129,51 @@ describe('cache-write rate fill', () => {
     await new ModelCostSeedService({ applyOnce } as unknown as ModelCostSeedRepository).seed();
 
     const [input] = applyOnce.mock.calls[0] as [ModelCostSeedInput];
-    expect(input.cacheWriteFills).toBe(MODEL_COST_CACHE_WRITE_FILLS_V21);
+    expect(input.cacheWriteFills).toEqual([
+      ...MODEL_COST_CACHE_WRITE_FILLS_V21,
+      ...MODEL_COST_ROW_FILLS_V25,
+    ]);
+  });
+});
+
+describe('GPT-6 Astra row completion (v25)', () => {
+  const astra = MODEL_COST_ROW_FILLS_V25[1];
+  const incomplete = overrideRow({
+    modelKey: 'gpt-6.3-astra-healthcare',
+    inputPerMillionMicroUsd: 8_000_000n,
+    longContextThresholdTokens: null,
+    longContextInputPerMillionMicroUsd: null,
+    longContextCachedInputPerMillionMicroUsd: null,
+    longContextOutputPerMillionMicroUsd: null,
+    costClass: CostClass.STANDARD,
+  });
+
+  it('adds the write rate and the long tier and raises the class, keeping the rest', async () => {
+    const { create } = await run(incomplete, astra);
+
+    const [{ data }] = create.mock.calls[0] as [{ data: Record<string, unknown> }];
+    expect(data).toMatchObject({
+      inputPerMillionMicroUsd: 8_000_000n,
+      outputPerMillionMicroUsd: 10_000_000n,
+      cacheWritePerMillionMicroUsd: 10_000_000n,
+      longContextThresholdTokens: 272_000n,
+      longContextInputPerMillionMicroUsd: 16_000_000n,
+      longContextCachedInputPerMillionMicroUsd: 800_000n,
+      longContextOutputPerMillionMicroUsd: 60_000_000n,
+      costClass: CostClass.ULTRA,
+      source: ModelCostSource.ADMIN_OVERRIDE,
+    });
+  });
+
+  it('does nothing to a row that is already complete', async () => {
+    const complete = overrideRow({
+      inputPerMillionMicroUsd: 8_000_000n,
+      cacheWritePerMillionMicroUsd: 10_000_000n,
+      costClass: CostClass.ULTRA,
+    });
+
+    const { create } = await run(complete, astra);
+
+    expect(create).not.toHaveBeenCalled();
   });
 });

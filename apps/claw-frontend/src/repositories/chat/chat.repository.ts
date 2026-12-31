@@ -38,11 +38,23 @@ import type {
   SendVerifyResult,
   ThreadsListResponse,
 } from '@/types';
+import type { AnswerPicturesResponse, AnswerPicturesSettings } from '@/types/answer-pictures.types';
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
+import type { EffortModel, EffortOptions } from '@/types/composer-effort.types';
+import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
 import type { LocalModelsAvailability } from '@/types/local-model-availability.types';
+import type { ReplyChoiceResult } from '@/types/reply-choice.types';
 import { withPlatformCards } from '@/utilities/platform-cards.utility';
 
 export const chatRepository = {
+  async getEffortOptions(target: EffortModel | null): Promise<EffortOptions> {
+    const response = await apiClient.get<EffortOptions>(
+      '/chat-messages/effort-options',
+      target === null ? undefined : { provider: target.provider, model: target.model },
+    );
+    return response.data;
+  },
+
   async createThread(data: CreateThreadRequest): Promise<ChatThread> {
     const response = await apiClient.post<ChatThread>('/chat-threads', data);
     return response.data;
@@ -212,10 +224,12 @@ export const chatRepository = {
     messageId: string,
     content: string,
     contextSaveMode?: ContextSaveMode,
+    disclosureConsent?: DeepResearchDisclosureDecision,
   ): Promise<ChatMessage> {
     const response = await apiClient.post<ChatMessage>(`/chat-messages/${messageId}/edit`, {
       content,
       ...(contextSaveMode === undefined ? {} : { contextSaveMode }),
+      ...(disclosureConsent === undefined ? {} : { disclosureConsent }),
     });
     return response.data;
   },
@@ -242,6 +256,30 @@ export const chatRepository = {
     const response = await apiClient.patch<ChatMessage>(`/chat-messages/${messageId}/feedback`, {
       feedback,
     });
+    return response.data;
+  },
+
+  /** The answer of a comparison this chat goes on with. */
+  async chooseReply(threadId: string, messageId: string): Promise<ReplyChoiceResult> {
+    const response = await apiClient.post<ReplyChoiceResult>(
+      `/chat-messages/thread/${threadId}/reply-choice`,
+      { messageId },
+    );
+    return response.data;
+  },
+
+  async getAnswerPicturesSettings(): Promise<AnswerPicturesSettings> {
+    const response = await apiClient.get<AnswerPicturesSettings>(
+      '/chat-messages/pictures/settings',
+    );
+    return response.data;
+  },
+
+  /** The picture cards of an answer; the first ask of a fresh one starts making them. */
+  async openAnswerPictures(messageId: string): Promise<AnswerPicturesResponse> {
+    const response = await apiClient.post<AnswerPicturesResponse>(
+      `/chat-messages/${messageId}/pictures`,
+    );
     return response.data;
   },
 

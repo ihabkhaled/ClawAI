@@ -78,3 +78,8 @@ quote and the charge, and every screen or tool that starts one.
 [skills/add-a-motion-scene-or-style.md](../skills/add-a-motion-scene-or-style.md) ·
 [skills/add-a-media-generation-provider.md](../skills/add-a-media-generation-provider.md) ·
 [skills/verify-video-generation-live.md](../skills/verify-video-generation-live.md)
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/video-director/__tests__/director-parse.spec.ts` - a storyboard is parsed and checked.
+- Mechanism: `apps/claw-chat-service/src/modules/video-director/__tests__/director-motion.spec.ts` - the director's motion scenes.

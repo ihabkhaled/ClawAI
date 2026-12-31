@@ -78,3 +78,7 @@ gateway request body byte-identical
 ```
 
 If that test is deleted, this rule has no teeth.
+
+## Enforcement
+
+- Mechanism: `apps/claw-frontend/src/utilities/__tests__/display-currency-invariants.test.ts` - switching display currency changes nothing financial.

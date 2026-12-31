@@ -13,6 +13,7 @@ import { createPublicKey, verify as verifySignature } from 'node:crypto';
 import {
   OWN_PASS_ACTORS,
   OWN_PASS_CLOCK_SKEW_MS,
+  OWN_PASS_MAX_KEY_LIFETIME_MS,
   OWN_PASS_MAX_LIFETIME_MS,
   OWN_PASS_MAX_TOKEN_CHARS,
   OWN_PASS_MIN_NONCE_CHARS,
@@ -24,6 +25,7 @@ import {
 } from './own-pass.constants';
 import {
   type OwnPassPayload,
+  type OwnPassPublicKey,
   OwnPassRejectionReason,
   type OwnPassScope,
   type OwnPassVerificationFailure,
@@ -91,12 +93,19 @@ function parsePayload(bytes: Buffer): OwnPassPayload | undefined {
   return { v, actor, scopes: typedScopes, issuedAt, expiresAt, nonce };
 }
 
+/** False for a key past its end date, dated too far ahead, or with a date that cannot be read. */
+function isKeyInDate(key: OwnPassPublicKey, pass: OwnPassPayload): boolean {
+  const until = Date.parse(key.validUntil);
+  if (Number.isNaN(until)) return false;
+  return pass.expiresAt <= until && until - pass.issuedAt <= OWN_PASS_MAX_KEY_LIFETIME_MS;
+}
+
 /**
  * Verifies one pass.
  *
  * Returns `{ ok: true, pass }` or `{ ok: false, reason }`; it never throws, whatever the caller
  * passes in. Checks run in a fixed order and the first failure wins: malformed -> bad-signature
- * -> too-long -> not-yet-valid -> expired -> replayed.
+ * -> too-long -> not-yet-valid -> expired -> key-retired -> replayed.
  */
 export function verifyOwnPass(input: VerifyOwnPassInput): OwnPassVerificationResult {
   const token = typeof input.token === 'string' ? input.token : '';
@@ -119,9 +128,7 @@ export function verifyOwnPass(input: VerifyOwnPassInput): OwnPassVerificationRes
   // both sides can reproduce byte-for-byte regardless of JSON whitespace or key order.
   const signedMessage = Buffer.from(encodedPayload, 'utf8');
 
-  const isSignatureValid = (actor: string): boolean => {
-    const publicKeyPem = Object.entries(input.publicKeys).find(([name]) => name === actor)?.[1];
-    if (typeof publicKeyPem !== 'string' || publicKeyPem.length === 0) return false;
+  const isSignedWith = (publicKeyPem: string): boolean => {
     try {
       const keyObject = createPublicKey(publicKeyPem);
       return verifySignature(null, signedMessage, keyObject, signatureBytes);
@@ -131,7 +138,15 @@ export function verifyOwnPass(input: VerifyOwnPassInput): OwnPassVerificationRes
     }
   };
 
-  const anyValidSignature = OWN_PASS_ACTORS.some((actor) => isSignatureValid(actor));
+  /** The listed keys of one actor that really signed these bytes. */
+  const signingKeys = (actor: string): OwnPassPublicKey[] => {
+    const listed = Object.entries(input.publicKeys).find(([name]) => name === actor)?.[1];
+    return Array.isArray(listed)
+      ? (listed as OwnPassPublicKey[]).filter((key) => isSignedWith(key.publicKey))
+      : [];
+  };
+
+  const anyValidSignature = OWN_PASS_ACTORS.some((actor) => signingKeys(actor).length > 0);
   if (!anyValidSignature) return reject(OwnPassRejectionReason.BadSignature);
 
   const pass = parsePayload(payloadBytes);
@@ -139,7 +154,8 @@ export function verifyOwnPass(input: VerifyOwnPassInput): OwnPassVerificationRes
 
   // The pass must be signed by the key of the actor it names: a signature from some other actor's
   // key proves nothing about this actor, and would let one holder write passes for everyone.
-  if (!isSignatureValid(pass.actor)) return reject(OwnPassRejectionReason.BadSignature);
+  const actorKeys = signingKeys(pass.actor);
+  if (actorKeys.length === 0) return reject(OwnPassRejectionReason.BadSignature);
 
   const nowMs = typeof input.nowMs === 'number' && Number.isFinite(input.nowMs) ? input.nowMs : NaN;
   if (Number.isNaN(nowMs)) return reject(OwnPassRejectionReason.Malformed);
@@ -152,6 +168,9 @@ export function verifyOwnPass(input: VerifyOwnPassInput): OwnPassVerificationRes
   }
   if (nowMs - OWN_PASS_CLOCK_SKEW_MS >= pass.expiresAt) {
     return reject(OwnPassRejectionReason.Expired);
+  }
+  if (!actorKeys.some((key) => isKeyInDate(key, pass))) {
+    return reject(OwnPassRejectionReason.KeyRetired);
   }
   if (input.isNonceUsed(pass.nonce)) return reject(OwnPassRejectionReason.Replayed);
 

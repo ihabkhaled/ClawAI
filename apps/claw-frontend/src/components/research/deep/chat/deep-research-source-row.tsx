@@ -40,7 +40,7 @@ export function DeepResearchSourceRow({ source }: DeepResearchSourceRowProps): R
             )}
           </span>
         ) : null}
-        {source.read === false ? (
+        {source.openFailed === true ? (
           <span className="text-destructive">{t('deepResearchChat.report.notOpened')}</span>
         ) : null}
         {showRoute ? <span>{t(DEEP_RESEARCH_ROUTE_KEYS[source.readRoute])}</span> : null}

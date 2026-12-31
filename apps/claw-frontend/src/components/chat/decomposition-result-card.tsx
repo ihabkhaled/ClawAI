@@ -1,16 +1,19 @@
 import { ExternalLink } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { SubTaskResultCard } from '@/components/chat/sub-task-result-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { DecompositionResultCardProps } from '@/types';
+import { readAnswerBodyView } from '@/utilities/answer-body.utility';
 
 export function DecompositionResultCard({
   result,
   onViewInThread,
   t,
 }: DecompositionResultCardProps) {
+  const { citations } = readAnswerBodyView(result.metadata);
   return (
     <div className="space-y-4">
       <Card>
@@ -24,7 +27,13 @@ export function DecompositionResultCard({
           </div>
         </CardHeader>
         <CardContent>
-          <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <AnswerBody
+            content={result.content}
+            metadata={result.metadata}
+            message={result.message}
+            textClassName="text-foreground min-w-0 text-sm"
+          />
+          <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
 
@@ -34,7 +43,13 @@ export function DecompositionResultCard({
             {t('decompose.subTasksHeader')}
           </h3>
           {result.metadata.subTasks.map((subTask, i) => (
-            <SubTaskResultCard key={subTask.title} subTask={subTask} index={i} t={t} />
+            <SubTaskResultCard
+              citations={citations}
+              key={subTask.title}
+              subTask={subTask}
+              index={i}
+              t={t}
+            />
           ))}
         </div>
       ) : null}

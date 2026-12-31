@@ -49,13 +49,13 @@ working in Claude Code, plus a compact index
 > `npm run slice:status` exits 1. **Nobody waits idle for a deployment** (item 19).
 > **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
 
-> **Progress is always the board with bars ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).** Every task, sub-task and agent,
-> drawn by `npm run progress:board`, never by hand; checked every 30 seconds while the owner follows it. Runbook:
+> **Every new chat opens with the progress board, re-sent every 2 minutes while work runs ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).**
+> Every task, sub-task and agent, drawn by `npm run progress:board`, never by hand. Runbook:
 > [`skills/show-the-progress-board.md`](skills/show-the-progress-board.md).
 
-> **At least 4 to 5 sub-agents running, never idle ([rule 48](rules/48-lint-and-test-only-what-changed.md) item 10).**
-> One big task: 4 to 5 parts. 3 to 4 tasks: about 3 parts each. One ends, the next starts; own files, no git, no edits
-> under a running gate, one driver for the single agent window.
+> **Big tasks and test rounds run as parallel slices, unasked ([rule 48](rules/48-lint-and-test-only-what-changed.md#parallel-slices)).**
+> One orchestrator commits; 3 to 4+ sub-agents per big feature; test rounds 5-10 per agent, mock first. Haiku
+> reads, never QA. See [slices](skills/run-parallel-slices.md), [test rounds](skills/run-parallel-test-rounds.md).
 
 ## Read order for a task
 
@@ -79,17 +79,13 @@ working in Claude Code, plus a compact index
   code and `git log origin/<branch>..HEAD`, never a summary.
 - **Background only long jobs**, announce them in one line, and read their real
   exit code. Never edit files that a running hook or test run is reading.
-- **Subagents**: foreground by default, each with a stated scope and owned files
-  ([rules/48](rules/48-lint-and-test-only-what-changed.md) item 10). One small change: two at most.
-  Otherwise the 4-to-5 standing order at the top applies.
+- **Subagents**: in parallel, each with a stated scope and owned files
+  ([parallel slices](rules/48-lint-and-test-only-what-changed.md#parallel-slices)).
 - **Subagent models, every agent and tool** ([rules/64](rules/64-subagent-model-selection.md),
-  [skill](skills/choose-the-subagent-model.md)): **Haiku 5.5** for read-only work
-  (audit, read, gain context); the main model (or `sonnet`/`opus`) for writing code
-  and for Playwright, manual, API and automation QA, never Haiku there; gates climb
-  Haiku 5.5 → Sonnet 5.5 → Sonnet 5.5 high effort → Opus 5.5 low/medium effort, only on
-  a real failure; never Fable-class models or `xhigh`/`max` effort as subagents;
-  unsure or confused: ask the owner (`<Model X> at <effort> failed on <gate>: <error>.
-Try <Model Y> at <effort Z>?`).
+  [skill](skills/choose-the-subagent-model.md)): **Haiku 5.5** for read-only work; the main model (or
+  `sonnet`/`opus`) for writing code and for Playwright, manual, API and automation QA, never Haiku there; medium effort; gates climb Haiku → Sonnet → Sonnet high effort → Opus low/medium,
+  only on a real failure; never Fable-class or `xhigh`/`max` as subagents; unsure: ask the owner
+  (`<Model X> at <effort> failed on <gate>: <error>. Try <Model Y> at <effort Z>?`).
 - **Fresh worktree**: `npm ci`, then `npm run affected:shared-build` and
   `npm run prisma:generate --workspaces --if-present` before trusting a gate.
   Never commit while a background agent writes in the same tree.
@@ -112,6 +108,7 @@ for the workspace you touch.
 - **Blockers:** [rules/00-non-negotiable-rules.md](rules/00-non-negotiable-rules.md) ·
   rule index [rules/README.md](rules/README.md) ·
   [engineering mindsets](rules/27-engineering-mindsets.md)
+- **Parallel slices:** [rules/48](rules/48-lint-and-test-only-what-changed.md#parallel-slices)
 - **Subagent models:** [rules/64](rules/64-subagent-model-selection.md) ·
   [skills/choose-the-subagent-model.md](skills/choose-the-subagent-model.md) ·
   [context/subagent-model-ladder.md](context/subagent-model-ladder.md)
@@ -129,7 +126,7 @@ for the workspace you touch.
 - **Docs and knowledge:** [rules/63](rules/63-docs-move-with-code.md) ·
   [rules/33](rules/33-knowledge-compounding-and-context-velocity.md) ·
   [rules/24](rules/24-generated-files-and-knowledge-freshness.md) ·
-  [skills/grow-the-knowledge-layer.md](skills/grow-the-knowledge-layer.md)
+  [skills/grow-the-knowledge-layer.md](skills/grow-the-knowledge-layer.md) · `npm run record`
 - **QA and testing:** [QA-WORKFLOW.md](QA-WORKFLOW.md) ·
   [rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md) ·
   [rules/49](rules/49-qa-team-discipline-and-test-evidence.md) ·

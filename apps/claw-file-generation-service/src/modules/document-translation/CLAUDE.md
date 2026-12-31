@@ -1,5 +1,7 @@
 # Document translation
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 `new DocumentTranslator(modelPort, createQuotaTokenMeter()).translate(request)` translates a whole DOCX, XLSX, PPTX,
 SRT, VTT, TXT or MD file and returns the same format. `FileRenderManager` calls it for a
 `TRANSLATION` job; the model is chat-service's internal generate (`TranslationModelClient`).

@@ -17,6 +17,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Outside-in check',
         'deployment-markers': 'Deployment markers',
         'exploit-watch': 'Exploit watch',
+        'metric-alerts': 'Metric alerts',
       },
     },
     onCall: {
@@ -94,6 +95,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'الفحص من الخارج',
         'deployment-markers': 'علامات النشر',
         'exploit-watch': 'مراقبة الاستغلال',
+        'metric-alerts': 'تنبيهات المقاييس',
       },
     },
     onCall: {
@@ -171,6 +173,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Contrôle depuis l’extérieur',
         'deployment-markers': 'Repères de déploiement',
         'exploit-watch': 'Veille d’exploitation',
+        'metric-alerts': 'Alertes de métriques',
       },
     },
     onCall: {
@@ -249,6 +252,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Controllo dall’esterno',
         'deployment-markers': 'Segnali di rilascio',
         'exploit-watch': 'Sorveglianza exploit',
+        'metric-alerts': 'Avvisi sulle metriche',
       },
     },
     onCall: {
@@ -327,6 +331,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Prüfung von außen',
         'deployment-markers': 'Deployment-Markierungen',
         'exploit-watch': 'Exploit-Überwachung',
+        'metric-alerts': 'Metrik-Warnungen',
       },
     },
     onCall: {
@@ -405,6 +410,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Revisión desde fuera',
         'deployment-markers': 'Marcas de despliegue',
         'exploit-watch': 'Vigilancia de explotación',
+        'metric-alerts': 'Alertas de métricas',
       },
     },
     onCall: {
@@ -484,6 +490,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Проверка снаружи',
         'deployment-markers': 'Отметки развёртываний',
         'exploit-watch': 'Слежение за эксплуатацией',
+        'metric-alerts': 'Оповещения по метрикам',
       },
     },
     onCall: {
@@ -562,6 +569,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'Verificação externa',
         'deployment-markers': 'Marcas de implantação',
         'exploit-watch': 'Vigia de exploração',
+        'metric-alerts': 'Alertas de métricas',
       },
     },
     onCall: {
@@ -640,6 +648,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'बाहर से जाँच',
         'deployment-markers': 'डिप्लॉयमेंट चिह्न',
         'exploit-watch': 'एक्सप्लॉइट निगरानी',
+        'metric-alerts': 'मेट्रिक अलर्ट',
       },
     },
     onCall: {
@@ -717,6 +726,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': '外部からの点検',
         'deployment-markers': 'デプロイの記録',
         'exploit-watch': '悪用の監視',
+        'metric-alerts': 'メトリクスの警告',
       },
     },
     onCall: {
@@ -794,6 +804,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'การตรวจจากภายนอก',
         'deployment-markers': 'เครื่องหมายการติดตั้ง',
         'exploit-watch': 'การเฝ้าระวังการโจมตีช่องโหว่',
+        'metric-alerts': 'การแจ้งเตือนจากตัวชี้วัด',
       },
     },
     onCall: {
@@ -871,6 +882,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': 'بررسی از بیرون',
         'deployment-markers': 'نشان‌های استقرار',
         'exploit-watch': 'پایش سوءاستفاده',
+        'metric-alerts': 'هشدارهای سنجه',
       },
     },
     onCall: {
@@ -948,6 +960,7 @@ export const WATCHDOG_OPERATIONS_TRANSLATIONS: Record<Locale, WatchdogOperations
         'exposure-check': '外部检查',
         'deployment-markers': '部署标记',
         'exploit-watch': '漏洞利用监控',
+        'metric-alerts': '指标告警',
       },
     },
     onCall: {

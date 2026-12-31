@@ -21,6 +21,9 @@ import type {
   SearchResult,
 } from '../types/search.types';
 
+import { publishedRangeOf } from '../utilities/search-date-filter.utility';
+import { describeSecretBearingFailureForLog } from '../../../common/utilities/describe-fetch-failure.utility';
+
 @Injectable()
 export class TavilyAdapter implements SearchAdapter {
   readonly kind = SearchProviderKind.TAVILY;
@@ -55,7 +58,7 @@ export class TavilyAdapter implements SearchAdapter {
           };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Tavily health check failed: ${message}`);
+      this.logger.warn(`Tavily health check failed: ${describeSecretBearingFailureForLog(error)}`);
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }
@@ -65,7 +68,10 @@ export class TavilyAdapter implements SearchAdapter {
       throw new Error('Tavily requires apiKey in provider credentials');
     }
     const start = Date.now();
+    const range = publishedRangeOf(request.filters);
     const body = JSON.stringify({
+      ...(range.from === null ? {} : { start_date: range.from }),
+      ...(range.to === null ? {} : { end_date: range.to }),
       api_key: context.credentials.apiKey,
       query: request.query,
       max_results: request.maxResults,

@@ -10,7 +10,7 @@ import {
 import { type ResolveSnapshotsDto, resolveSnapshotsSchema } from '../dto/resolve-snapshots.dto';
 import { ModelCostSnapshotsService } from '../services/model-cost-snapshots.service';
 import { ModelCostService } from '../services/model-cost.service';
-import { type ResolvedCostClass } from '../types/model-cost-quote.types';
+import { type ModelTokenPrice, type ResolvedCostClass } from '../types/model-cost-quote.types';
 import { type ModelCostSnapshot } from '../types/model-cost.types';
 
 /**
@@ -52,6 +52,12 @@ export class ModelCostInternalController {
     @Body(new ZodValidationPipe(resolveSnapshotsSchema)) dto: ResolveSnapshotsDto,
   ): Promise<ModelCostSnapshot[]> {
     return this.snapshots.getSnapshots(dto.models);
+  }
+
+  // Token rates of every priced model, for auth-service's plan affordability rule (ADR-350).
+  @Get('token-prices')
+  async tokenPrices(): Promise<ModelTokenPrice[]> {
+    return this.service.listTokenPrices();
   }
 
   @Get(':provider/:model')

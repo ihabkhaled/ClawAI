@@ -44,6 +44,11 @@ export function toFeatureRuleView(rule: PlanFeatureRule): PlanFeatureRuleView {
  *
  * The Deep research fields and the overage price (the plan's own, else the global one) are published only when `deepResearchPublic` is true (the
  * `deep_research.public` setting): until the feature launches no plan card may mention it.
+ * After the Deep research price cutover (`olderRuleOver`) the plan's count is served as 0 and no flat
+ * price is served, so no card or page keeps promising included jobs.
+ * Once the newer price rule is in force (`wallet` set) the catalogue says who pays as they go and how long
+ * reports are kept.
+ * The plan's per-job spending cap is never published: it is our own cost limit, not a customer promise.
  */
 export function toCatalogEntry(
   plan: Plan,
@@ -51,12 +56,16 @@ export function toCatalogEntry(
   features: PlanFeatureRuleView[],
   deepResearchPublic = false,
   deepResearchOveragePriceMicroUsd = 0,
+  olderRuleOver = false,
+  wallet: { retentionDays: number | null } | null = null,
 ): PlanCatalogEntry {
   const {
     deepResearchJobsPerMonth,
     deepResearchJobSize,
     deepResearchOveragePriceMicroUsd: planPriceMicroUsd,
-    deepResearchMaxCostMicroUsdPerJob,
+    deepResearchMaxCostMicroUsdPerJob: _internalCap,
+    deepResearchStartAllowed: startAllowed,
+    deepResearchRetentionDays: _ownRetention,
     ...featureFields
   } = toPlanFeatureFields(plan);
   return {
@@ -89,11 +98,19 @@ export function toCatalogEntry(
     ...featureFields,
     ...(deepResearchPublic
       ? {
-          deepResearchJobsPerMonth,
+          deepResearchJobsPerMonth: olderRuleOver ? 0 : deepResearchJobsPerMonth,
           deepResearchJobSize,
-          deepResearchMaxCostMicroUsdPerJob,
           // The price this plan pays: its own when set, else the one global price.
-          deepResearchOveragePriceMicroUsd: planPriceMicroUsd ?? deepResearchOveragePriceMicroUsd,
+          deepResearchOveragePriceMicroUsd: olderRuleOver
+            ? 0
+            : (planPriceMicroUsd ?? deepResearchOveragePriceMicroUsd),
+        }
+      : {}),
+    ...(deepResearchPublic && wallet !== null
+      ? {
+          // The plan switch never opens Free or a trial (the start policy says the same).
+          deepResearchPayAsYouGo: startAllowed === true && !plan.isDefault && !plan.isTrial,
+          deepResearchRetentionDays: wallet.retentionDays,
         }
       : {}),
     creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,

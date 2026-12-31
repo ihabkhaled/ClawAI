@@ -1,5 +1,7 @@
 # Project bundles (S26)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Websites and code projects as one ZIP: complete and checked, or nothing. **Nothing is ever installed or run**,
 and the file card says so (`chat.fileCard.notes.verified` in claw-frontend).
 

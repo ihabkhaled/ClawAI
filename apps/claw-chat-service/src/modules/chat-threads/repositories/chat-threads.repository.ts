@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ChatDailyUsageKind, type ChatThread, Prisma } from '../../../generated/prisma';
 import { threadOriginCondition } from '../utilities/thread-origin.utility';
 import { type SortOrder } from '../../../common/enums';
+import { withCurrentThreadModels } from '../../../common/utilities/model-retirement.utility';
 import {
   THREAD_LINEAGE_BRANCH_LIMIT,
   THREAD_LINEAGE_SELECT,
@@ -15,10 +17,14 @@ import {
   type UpdateThreadData,
 } from '../types/chat-threads.types';
 import { readDailyUsage, takeDailyUsage } from '../../chat-messages/utilities/daily-usage.utility';
+import { withoutUnusedReplies } from '../../chat-messages/utilities/reply-choice.utility';
 
 @Injectable()
 export class ChatThreadsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings?: CachedSettingsReader,
+  ) {}
 
   /** A thread no limit check precedes (labs, seeded threads). It still counts toward the day. */
   async create(data: CreateThreadData): Promise<ChatThread> {
@@ -121,8 +127,10 @@ export class ChatThreadsRepository {
     });
   }
 
+  /** A stored pick of a retired model reads as its successor. */
   async findById(id: string): Promise<ChatThread | null> {
-    return this.prisma.chatThread.findUnique({ where: { id } });
+    const thread = await this.prisma.chatThread.findUnique({ where: { id } });
+    return thread ? withCurrentThreadModels(thread) : thread;
   }
 
   async findOwnedSnapshotThread(
@@ -146,8 +154,9 @@ export class ChatThreadsRepository {
           select: { id: true, title: true, createdAt: true },
         });
         if (!thread) return null;
+        const used = await withoutUnusedReplies(transaction, this.settings, { threadId });
         const messages = await transaction.chatMessage.findMany({
-          where: { threadId },
+          where: { threadId, ...used },
           select: { id: true, role: true, content: true, createdAt: true, metadata: true },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           take,
@@ -186,13 +195,14 @@ export class ChatThreadsRepository {
     const where = this.buildWhereClause(filters);
     const skip = (page - 1) * limit;
 
-    return this.prisma.chatThread.findMany({
+    const threads = (await this.prisma.chatThread.findMany({
       where,
       skip,
       take: limit,
       orderBy: { [sortBy]: sortOrder },
       include: { _count: { select: { messages: true } } },
-    }) as Promise<ThreadWithMessageCount[]>;
+    })) as ThreadWithMessageCount[];
+    return threads.map((thread) => withCurrentThreadModels(thread));
   }
 
   async update(id: string, data: UpdateThreadData): Promise<ChatThread> {

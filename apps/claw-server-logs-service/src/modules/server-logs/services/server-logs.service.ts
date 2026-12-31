@@ -12,6 +12,8 @@ import type {
 } from '../types/server-logs.types';
 import type { PaginatedResult } from '@common/types';
 import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@common/constants';
+import type { LogWindowFilters, LogWindowResponse } from '../types/log-window.types';
+import { toLogWindowResponse } from '../utilities/log-window.utility';
 
 @Injectable()
 export class ServerLogsService {
@@ -63,6 +65,16 @@ export class ServerLogsService {
       };
     } catch (error) {
       this.logger.error(`getLogs: failed — ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async getWindow(filters: LogWindowFilters): Promise<LogWindowResponse> {
+    this.logger.debug(`getWindow: services=${String(filters.services.length)}`);
+    try {
+      return toLogWindowResponse(await this.serverLogsRepository.findWindow(filters));
+    } catch (error) {
+      this.logger.error(`getWindow: failed — ${(error as Error).message}`);
       throw error;
     }
   }

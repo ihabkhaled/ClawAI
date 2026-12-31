@@ -20,6 +20,15 @@ export const DEEP_JOB_MINUTES_MIN = 1;
 export const DEEP_JOB_MINUTES_CEILING = 180;
 // invariant(capacity): what one 2 GB worker container can hold; the admin job limit and `research.deepWorker.jobsAtOnce` stay under it.
 export const DEEP_JOB_CONCURRENCY_CEILING = 5;
+
+// invariant(structural): the page phase stops NEW fetches; one already running has one more phase length to finish.
+export const DEEP_PAGES_FINISH_FACTOR = 2;
+
+/** First come, first served by the moment a job was accepted; the id breaks a tie the same way every time. */
+export const DEEP_QUEUE_ORDER: Array<{ createdAt: 'asc' } | { id: 'asc' }> = [
+  { createdAt: 'asc' },
+  { id: 'asc' },
+];
 // invariant(security): absolute ceilings of the admin job-limits row; a saved value above them is refused.
 export const DEEP_JOB_PER_USER_CEILING = 3;
 // invariant(security): same ceiling family, for the queue length.
@@ -108,6 +117,8 @@ export const DEEP_JOB_HEAD_END_MARKS: ReadonlySet<string> = new Set([
 
 // Slice size, the detail-page source cap, the pages-phase deadline and the follow-up counts are registry keys `research.deepJob.*`.
 export const DEEP_JOB_SNIPPET_MAX_CHARS = 6000;
+/** invariant(wire): the excerpt kept of a hit whose page text we hold apart and have not yet been allowed to use. */
+export const DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS = 1_200;
 /** One search can be several metered network calls; used for the upper cost estimate. */
 export const DEEP_JOB_CALLS_PER_QUERY = 3;
 /** The topic itself ranks its pages twice as high as a follow-up query does. */
@@ -158,6 +169,7 @@ export const DEEP_JOB_CANCEL_REASONS: ReadonlySet<DeepJobStopReason> = new Set([
 export const DEEP_JOB_FAILURE_REASONS: ReadonlySet<DeepJobStopReason> = new Set([
   DeepJobStopReason.TOO_MANY_RESTARTS,
   DeepJobStopReason.INTERNAL_ERROR,
+  DeepJobStopReason.CONSENT_MISSING,
 ]);
 
 /** Fixed text for the bundle warning: numbers are added, never page text. */
@@ -172,11 +184,13 @@ export const DEEP_JOB_STOP_TEXT: Readonly<Record<DeepJobStopReason, string>> = {
   [DeepJobStopReason.NO_SEARCH_PROVIDER]: 'no search provider is available for background research',
   [DeepJobStopReason.ALLOWANCE_USED]: 'the web search or page read allowance ran out',
   [DeepJobStopReason.CANCELLED_BY_USER]: 'it was cancelled',
+  [DeepJobStopReason.FINISHED_BY_USER]: 'its owner asked for the report early',
   [DeepJobStopReason.FEATURE_SWITCHED_OFF]: 'background research was switched off',
   [DeepJobStopReason.PLAN_NO_LONGER_ALLOWS]: 'the plan no longer allows background research',
   [DeepJobStopReason.TOO_MANY_RESTARTS]: 'it was interrupted too many times',
   [DeepJobStopReason.INTERNAL_ERROR]: 'an internal error stopped it',
   [DeepJobStopReason.REPORT_NOT_WRITTEN]: 'the report could not be written in time',
+  [DeepJobStopReason.CONSENT_MISSING]: 'its privacy approval was missing',
 };
 
 /** Checkpoint counters that are 64-bit money columns (the rest are plain integers). */

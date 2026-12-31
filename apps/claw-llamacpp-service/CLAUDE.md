@@ -1,5 +1,7 @@
 # claw-llamacpp-service — Service-Specific Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 **Port:** 4017
 **Database:** `claw_llamacpp` (PostgreSQL, prefix `LLAMACPP_*`)
 **Codename:** "Local Frontier" — runs frontier open-weight LLMs (Kimi K2.6, GLM-5.1, DeepSeek V3.2/V4) via vanilla `llama.cpp` binary.

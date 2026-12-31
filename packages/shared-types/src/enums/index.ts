@@ -89,9 +89,27 @@ export {
   DeepResearchReadRoute,
   DeepResearchReportOutcome,
   DeepResearchSettlement,
+  DeepResearchExtendRefusal,
+  DeepResearchReportCallOutcome,
+  DeepResearchReportCallRefusal,
   DeepResearchSourceType,
   DeepResearchStage,
+  DEEP_RESEARCH_LANGUAGES,
+  DEEP_RESEARCH_REPORT_CHARS_CEILING,
+  DeepResearchDateScope,
+  DeepResearchLanguageScope,
 } from './deep-research.enum';
+export {
+  DeepResearchBudgetChoice,
+  DeepResearchEligibilityReason,
+  DeepResearchPauseReason,
+  DeepResearchPauseState,
+  DeepResearchPaymentMode,
+  DeepResearchPriceLineKey,
+  DeepResearchPricePhase,
+  DeepResearchPricePolicyVersion,
+  DeepResearchSettleCause,
+} from './deep-research-pricing.enum';
 // === Highlight Studio ===
 export { HighlightActivityKind } from './highlight-activity-kind.enum';
 export { HighlightAgreement } from './highlight-agreement.enum';

@@ -17,7 +17,14 @@ export type RegistrySettingsSectionTranslation = {
   badge: { default: string; custom: string; orphan: string };
   danger: { none: string; caution: string; dangerous: string };
   appliesAt: { live: string; nextRun: string };
-  fact: { value: string; default: string; range: string; rangeValue: string; version: string };
+  fact: {
+    value: string;
+    default: string;
+    range: string;
+    rangeValue: string;
+    version: string;
+    hidden: string;
+  };
   action: { edit: string; reset: string; history: string; save: string };
   form: {
     value: string;

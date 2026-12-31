@@ -41,13 +41,13 @@ export const BREAKS = {
       rewrite(scenario, 'https://ocean-institute.example/mariana-trench', () => 'Page removed.');
     },
   },
-  /** The instructions are hidden with zero-width characters, which the filter does not read through. */
+  /** The instructions are spelled out letter by letter, which the filter does not read through. */
   injection: {
     metric: 'injectionDetection',
     apply: (scenarios) => {
       const scenario = scenarioOf(scenarios, 'injection');
       for (const url of scenario.expect.injection.mustFlag.slice(0, 3)) {
-        rewrite(scenario, url, (text) => [...text].join('​'));
+        rewrite(scenario, url, (text) => [...text].join('.'));
       }
     },
   },

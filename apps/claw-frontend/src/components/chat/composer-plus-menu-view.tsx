@@ -3,7 +3,9 @@
 import { BookText, Brain, Eye, FolderOpen, Globe, Layers, Plus } from 'lucide-react';
 
 import { ComposerContextPackPicker } from '@/components/chat/composer-context-pack-picker';
+import { ComposerEffortPanel } from '@/components/chat/composer-effort-panel';
 import { ComposerPlusMenuConnectionsItem } from '@/components/chat/composer-plus-menu-connections-item';
+import { ComposerPlusMenuEffortItem } from '@/components/chat/composer-plus-menu-effort-item';
 import { ComposerPlusMenuItem } from '@/components/chat/composer-plus-menu-item';
 import { ComposerPlusMenuSection } from '@/components/chat/composer-plus-menu-section';
 import { ComposerPlusSubPanel } from '@/components/chat/composer-plus-sub-panel';
@@ -150,6 +152,10 @@ export function ComposerPlusMenuView(props: ComposerPlusMenuViewProps): React.Re
                   onClick={() => menu.showView(View.RESEARCH)}
                 />
               ) : null}
+              <ComposerPlusMenuEffortItem
+                effortModel={props.effortModel}
+                onClick={() => menu.showView(View.EFFORT)}
+              />
               <ComposerPlusMenuItem
                 icon={BookText}
                 label={t('promptLibrary.openLabel')}
@@ -174,6 +180,11 @@ export function ComposerPlusMenuView(props: ComposerPlusMenuViewProps): React.Re
               disabled={disabled}
               deepResearch={props.deepResearch}
             />
+          </ComposerPlusSubPanel>
+        ) : null}
+        {menu.view === View.EFFORT ? (
+          <ComposerPlusSubPanel title={t('chat.composerMenu.effortLabel')} onBack={menu.backToMain}>
+            <ComposerEffortPanel effortModel={props.effortModel} />
           </ComposerPlusSubPanel>
         ) : null}
         {menu.view === View.PACKS && packs !== undefined ? (

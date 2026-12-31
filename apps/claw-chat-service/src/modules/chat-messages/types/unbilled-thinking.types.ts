@@ -6,7 +6,7 @@ export type UnbilledThinkingSpend = Pick<
   'provider' | 'model' | 'inputTokens' | 'unreportedOutputTokens'
 >;
 
-/** One provider call whose hidden thinking the platform paid for and billed to nobody (ADR-267). */
+/** One provider call whose hidden thinking the platform paid for: it gave no user an answer (ADR-357). */
 export type UnbilledThinkingCall = {
   userId: string;
   provider: string;

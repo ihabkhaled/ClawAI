@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 
-import { UserRole } from '../../../common/enums';
 import { SessionRevocationCacheService } from '../../auth/services/session-revocation-cache.service';
 import { SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
 import { UsersRepository } from '../../users/repositories/users.repository';
@@ -17,6 +16,7 @@ import type {
 } from '../types/abuse-defense.types';
 import { suspensionDurationMs, suspensionLevelFor } from '../utilities/abuse-escalation.utility';
 import { autoSuspensionReason } from '../utilities/auto-suspension.utility';
+import { isAdministrator } from '../utilities/is-administrator.utility';
 import { AbuseAuditService } from './abuse-audit.service';
 
 /**
@@ -52,7 +52,7 @@ export class AbuseSuspensionService {
     if (user === null) {
       return { outcome: AbuseSignalOutcome.IGNORED };
     }
-    if (user.role === UserRole.ADMIN || user.isSuperAdmin) {
+    if (isAdministrator(user)) {
       return { outcome: AbuseSignalOutcome.PROTECTED_ACCOUNT };
     }
     if (
@@ -105,6 +105,25 @@ export class AbuseSuspensionService {
       now,
     );
     await this.revocationCache.revoke(closed);
+    await this.publishCutOff(userId, ABUSE_SYSTEM_ACTOR);
+  }
+
+  /**
+   * A banned account keeps no public page: the same event a suspension by status sends, on which
+   * research-service removes the account's share links (ADR-355). Never throws: the ban holds.
+   */
+  async publishCutOff(userId: string, actorId: string): Promise<void> {
+    try {
+      await this.rabbitMQService.publish(EventPattern.USER_DEACTIVATED, {
+        userId,
+        deactivatedBy: actorId,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `publishCutOff: user ${userId} cut-off event not published: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
   }
 
   /**

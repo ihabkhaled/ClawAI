@@ -6,10 +6,12 @@ import {
   OwnPassActor,
   OwnPassRejectionReason,
   OwnPassScope,
+  type OwnPassPublicKey,
   type OwnPassPublicKeys,
 } from '../own-pass.types';
 
 const NOW = 1_800_000_000_000;
+const DAY_MS = 86_400_000;
 
 interface KeyPair {
   privateKeyPem: string;
@@ -26,9 +28,14 @@ function generateKeyPair(): KeyPair {
 
 const ownerKeys = generateKeyPair();
 const claudeKeys = generateKeyPair();
+
+function trusted(publicKey: string, validUntilMs: number = NOW + 90 * DAY_MS): OwnPassPublicKey {
+  return { publicKey, validUntil: new Date(validUntilMs).toISOString() };
+}
+
 const publicKeys: OwnPassPublicKeys = {
-  [OwnPassActor.Owner]: ownerKeys.publicKeyPem,
-  [OwnPassActor.Claude]: claudeKeys.publicKeyPem,
+  [OwnPassActor.Owner]: [trusted(ownerKeys.publicKeyPem)],
+  [OwnPassActor.Claude]: [trusted(claudeKeys.publicKeyPem)],
 };
 
 interface PassOverrides {
@@ -221,10 +228,58 @@ describe('verifyOwnPass', () => {
     const token = buildToken();
     const result = verifyOwnPass({
       token,
-      publicKeys: { [OwnPassActor.Owner]: 'not a pem' },
+      publicKeys: { [OwnPassActor.Owner]: [trusted('not a pem')] },
       nowMs: NOW + 1_000,
       isNonceUsed: () => false,
     });
     expect(result).toEqual({ ok: false, reason: OwnPassRejectionReason.BadSignature });
+  });
+});
+
+describe('verifyOwnPass key rotation', () => {
+  const nextKeys = generateKeyPair();
+
+  function verifyWith(keys: readonly OwnPassPublicKey[], signer: KeyPair = ownerKeys) {
+    return verifyOwnPass({
+      token: buildToken({}, signer),
+      publicKeys: { [OwnPassActor.Owner]: keys },
+      nowMs: NOW + 1_000,
+      isNonceUsed: () => false,
+    });
+  }
+
+  it('accepts either key while the old and the new one are both listed', () => {
+    const both = [trusted(ownerKeys.publicKeyPem), trusted(nextKeys.publicKeyPem)];
+    expect(verifyWith(both, ownerKeys).ok).toBe(true);
+    expect(verifyWith(both, nextKeys).ok).toBe(true);
+  });
+
+  it('rejects the old key once it is removed', () => {
+    expect(verifyWith([trusted(nextKeys.publicKeyPem)], ownerKeys)).toEqual({
+      ok: false,
+      reason: OwnPassRejectionReason.BadSignature,
+    });
+  });
+
+  it.each([
+    ['past its end date', NOW - DAY_MS],
+    ['ending before the pass ends', NOW + 60_000],
+    ['dated more than 180 days ahead', NOW + 181 * DAY_MS],
+  ])('rejects a key %s', (_name, validUntilMs) => {
+    expect(verifyWith([trusted(ownerKeys.publicKeyPem, validUntilMs)])).toEqual({
+      ok: false,
+      reason: OwnPassRejectionReason.KeyRetired,
+    });
+  });
+
+  it('rejects a key whose end date cannot be read', () => {
+    expect(verifyWith([{ publicKey: ownerKeys.publicKeyPem, validUntil: 'never' }])).toEqual({
+      ok: false,
+      reason: OwnPassRejectionReason.KeyRetired,
+    });
+  });
+
+  it('trusts nobody for an actor with an empty key list', () => {
+    expect(verifyWith([])).toEqual({ ok: false, reason: OwnPassRejectionReason.BadSignature });
   });
 });

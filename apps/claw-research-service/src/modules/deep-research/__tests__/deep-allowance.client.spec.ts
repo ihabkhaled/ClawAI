@@ -79,6 +79,36 @@ describe('the typed client of auth-service allowance (against a local fake)', ()
     });
   });
 
+  it.each([
+    ['with marginBps', { marginBps: 2500 }],
+    ['without marginBps', {}],
+  ])(
+    'reads admit, its refusal and the snapshot %s, keeping the budget range and dropping the margin',
+    async (_name, extra) => {
+      const budget = {
+        minMicroUsd: 1_000_000,
+        maxMicroUsd: 20_000_000,
+        defaultMicroUsd: 2_000_000,
+      };
+      const sent = { ...budget, ...extra };
+      const request = { userId: 'u1', requestId: 'chat:m1', confirmedPaid: true };
+      reply = { status: 200, body: { ...admitted, maxCostMicroUsd: 700_000, budget: sent } };
+      await expect(client.admit(request)).resolves.toMatchObject({
+        outcome: 'INCLUDED',
+        maxCostMicroUsd: 700_000,
+        budget,
+      });
+      reply = {
+        status: 200,
+        body: { ...admitted, outcome: 'REFUSED', reason: 'NO_CREDIT_OR_LIMIT', budget: sent },
+      };
+      await expect(client.admit(request)).resolves.toMatchObject({ outcome: 'REFUSED', budget });
+      reply = { status: 200, body: { ...admitted, exempt: false, blockedBy: null, budget: sent } };
+      const snapshot = await client.allowance('u1');
+      expect(snapshot.budget).toStrictEqual(budget);
+    },
+  );
+
   it('posts a settlement and reads the snapshot by user', async () => {
     await client.settle({
       userId: 'u1',
@@ -238,5 +268,91 @@ describe('the typed client of auth-service allowance (against a local fake)', ()
     } finally {
       config.AUTH_SERVICE_URL = saved;
     }
+  });
+
+  describe('more budget for a paused job', () => {
+    const ask = {
+      userId: 'user-1',
+      requestId: 'page:1',
+      pauseId: 'pause-1',
+      approvalKey: 'pause-1',
+      addMicroUsd: 400,
+      expectedTotalMicroUsd: 1_400,
+    };
+
+    it('is asked for as it was approved, and a decision is an answer either way', async () => {
+      const yes = { applied: true, totalBudgetMicroUsd: 1_400, maxCostMicroUsd: 700 };
+      reply = { status: 200, body: { ...yes, grossMarginBps: 1 } };
+      await expect(client.extend(ask)).resolves.toEqual(yes);
+      expect(seen.at(-1)).toMatchObject({
+        method: 'POST',
+        url: '/api/v1/internal/deep-research/extend',
+        body: ask,
+      });
+      const no = { applied: false, refusal: 'NO_CREDIT' };
+      reply = { status: 200, body: no };
+      await expect(client.extend(ask)).resolves.toEqual(no);
+    });
+
+    it.each([
+      [500, {}],
+      [503, { code: 'X' }],
+      [404, {}],
+      [200, { applied: true }],
+      [200, { applied: false, refusal: 'SOMETHING_NEW' }],
+    ])('is unknown, never a no, on %i %j', async (status, body) => {
+      reply = { status, body };
+      await expect(client.extend(ask)).rejects.toBeInstanceOf(DeepAllowanceUnavailableError);
+    });
+  });
+
+  describe('the money of a job', () => {
+    const line = {
+      key: 'BASE',
+      priceMicroUsd: 5_000_000,
+      usedMicroUsd: 1_000_000,
+      plannedUnits: 0,
+      doneUnits: 3,
+      chargedInFull: false,
+    };
+    const money = {
+      limitMicroUsd: 5_000_000,
+      usedMicroUsd: 1_000_000,
+      heldMicroUsd: 0,
+      leftMicroUsd: 4_000_000,
+      lines: [line],
+      final: null,
+    };
+    const ask = {
+      userId: 'user-1',
+      requestId: 'page:1',
+      pricePolicyVersion: 2,
+      heldCostMicroUsd: 0,
+      lines: [],
+    };
+
+    it('is asked for with the facts and read without anything internal', async () => {
+      reply = {
+        status: 200,
+        body: {
+          money: { ...money, grossMarginBps: 1, lines: [{ ...line, usedCostMicroUsd: 1 }] },
+        },
+      };
+
+      await expect(client.money(ask)).resolves.toEqual(money);
+
+      expect(seen.at(-1)).toMatchObject({
+        method: 'POST',
+        url: '/api/v1/internal/deep-research/money',
+        body: ask,
+      });
+    });
+
+    it('may be unknown, and is refused when unreadable', async () => {
+      reply = { status: 200, body: { money: null } };
+      await expect(client.money(ask)).resolves.toBeNull();
+      reply = { status: 200, body: { money: { ...money, leftMicroUsd: -1 } } };
+      await expect(client.money(ask)).rejects.toBeInstanceOf(DeepAllowanceUnavailableError);
+    });
   });
 });

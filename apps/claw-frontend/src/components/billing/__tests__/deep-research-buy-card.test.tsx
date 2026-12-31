@@ -7,6 +7,10 @@ import type { DeepResearchBuyState } from '@/types/deep-research-jobs.types';
 
 const buyMock = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/research/use-deep-research-buy', () => ({ useDeepResearchBuy: buyMock }));
+const ruleMock = vi.hoisted(() => vi.fn((): unknown => null));
+vi.mock('@/hooks/billing/use-pricing-stage-notice', () => ({
+  useDeepResearchPublicRule: ruleMock,
+}));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ locale: 'en', dir: 'ltr', t: translateDeepChat }),
 }));
@@ -22,7 +26,6 @@ const state = (over: Partial<DeepResearchBuyState> = {}): DeepResearchBuyState =
     minMicroUsd: 1_000_000,
     maxMicroUsd: 20_000_000,
     initialMicroUsd: 2_000_000,
-    marginBps: 1060,
   },
   value: 2_000_000,
   onChange: vi.fn(),
@@ -35,6 +38,25 @@ describe('the Buy Deep research card', () => {
     buyMock.mockReturnValue(state({ offered: false, choice: null }));
     const { container } = render(<DeepResearchBuyCard />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('says a service fee applies without naming a percent', () => {
+    buyMock.mockReturnValue(state());
+    render(<DeepResearchBuyCard />);
+    const card = screen.getByTestId('deep-research-buy').textContent;
+    expect(card).toContain('A service fee applies to what is spent.');
+    expect(card).not.toMatch(/%|\{fee\}/);
+  });
+
+  it('says the cancel and option rule only once it is in force', () => {
+    buyMock.mockReturnValue(state());
+    ruleMock.mockReturnValue(null);
+    const { rerender } = render(<DeepResearchBuyCard />);
+    const before = screen.getByTestId('deep-research-price-rules').textContent;
+
+    ruleMock.mockReturnValue({ goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 });
+    rerender(<DeepResearchBuyCard />);
+    expect(screen.getByTestId('deep-research-price-rules').textContent).not.toBe(before);
   });
 
   it('hands the picked budget to the Deep research page', () => {

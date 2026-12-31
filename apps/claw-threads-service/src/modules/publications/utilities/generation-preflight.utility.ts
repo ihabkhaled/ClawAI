@@ -109,7 +109,9 @@ export function isFallbackOnPlan(
   const unpriced = needsCostClasses(entitlements) && costClass === undefined;
   return (
     !unpriced &&
-    isModelAllowedForUsage(entitlements, provider, model, ModelUsageType.FALLBACK, costClass)
+    isModelAllowedForUsage(entitlements, provider, model, ModelUsageType.FALLBACK, costClass, {
+      honourBoughtCredit: true,
+    })
   );
 }
 
@@ -173,6 +175,7 @@ export function assertModelsOnPlan(
         role.model,
         role.isFallback ? ModelUsageType.FALLBACK : ModelUsageType.PRIMARY,
         costClassOf(costClasses, role.provider, role.model),
+        { honourBoughtCredit: true },
       ),
   );
   if (!denied) return;

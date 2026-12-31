@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardHi } from './deep-research-dashboard/hi';
 import { deepResearchHubHi } from './deep-research-hub/hi';
 import { deepResearchJobsHi } from './deep-research-jobs/hi';
 import { deepResearchPlanHi } from './deep-research-plan/hi';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareHi } from './deep-research-share/hi';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessHi } from './feature-access/hi';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityHi } from './plan-affordability/hi';
 import { platformModelsHi } from './platform-models/hi';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceHi } from './research-governance/hi';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsHi } from './speech-costs/hi';
@@ -89,6 +99,11 @@ export const hi: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.hi,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.hi,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.hi,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.hi,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.hi,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.hi,
+  answerChart: ANSWER_CHART_TRANSLATIONS.hi,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.hi,
   codeLabels: CODE_LABELS_TRANSLATIONS.hi,
   uiText: UI_TEXT_TRANSLATIONS.hi,
   threadReview: THREAD_REVIEW_TRANSLATIONS.hi,
@@ -101,6 +116,7 @@ export const hi: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.hi,
   featureAccess: featureAccessHi,
   deepResearchPlan: deepResearchPlanHi,
+  planAffordability: planAffordabilityHi,
   platformModels: platformModelsHi,
   workspace: {
     ai_action: {
@@ -1299,6 +1315,7 @@ export const hi: TranslationDictionary = {
     imageGeneration: 'छवि जनरेशन',
     generatedImage: 'जनरेट की गई छवि',
     downloadImage: 'छवि डाउनलोड करें',
+    externalImageNotShown: 'बाहरी चित्र लोड नहीं किया गया',
     fileGeneration: 'फ़ाइल जनरेशन',
     generatingFile: 'फ़ाइल बना रहा है...',
     fileGenerationFailed: 'फ़ाइल जनरेशन विफल',
@@ -1638,6 +1655,7 @@ export const hi: TranslationDictionary = {
       imagesDropped:
         'चित्र हटा दिए गए: केवल-स्थानीय मोड में कोई दृष्टि-सक्षम मॉडल स्थापित नहीं है। सक्षम करने के लिए मॉडल कैटलॉग से llava या moondream खींचें।',
     },
+    stoppedNotice: 'यह जवाब पूरा होने से पहले रोक दिया गया।',
     truncated: {
       title: 'उत्तर काट दिया गया',
       body: 'उत्तर अपनी लंबाई की सीमा तक पहुँच गया और बीच में कट गया। पूरा उत्तर पाने के लिए फिर से जनरेट करें।',
@@ -2978,7 +2996,6 @@ export const hi: TranslationDictionary = {
 
     judgeRanked: 'रैंक {rank} · {score}/{max}',
     modelsProcessing: 'मॉडल प्रसंस्करण कर रहे हैं...',
-    processingMessage: 'आपके संदेश को संसाधित किया जा रहा है...',
     viewRaw: 'कच्चा पाठ',
     viewMarkdown: 'मार्कडाउन',
     copy: 'कॉपी करें',
@@ -5062,6 +5079,7 @@ export const hi: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.hi,
   deepResearch: deepResearchHi,
   deepResearchJobs: deepResearchJobsHi,
+  deepResearchShare: deepResearchShareHi,
   deepResearchChat: deepResearchChatHi,
   deepResearchDashboard: deepResearchDashboardHi,
   deepResearchHub: deepResearchHubHi,
@@ -5689,7 +5707,7 @@ export const hi: TranslationDictionary = {
       genericDescription: 'ClawAI से सार्वजनिक रूप से साझा की गई एक बातचीत।',
       published: '{date} को प्रकाशित',
       updated: '{date} को अद्यतन',
-      messageCount: '{count} संदेश',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.hi,
       snapshotDisclaimer: 'यह चैट के स्वामी द्वारा प्रकाशित केवल-पढ़ने योग्य प्रति है। यह चालू बातचीत नहीं है।',
       roleUser: 'उपयोगकर्ता',
       roleAssistant: 'सहायक',
@@ -5703,6 +5721,8 @@ export const hi: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.hi,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.hi,
     creditNotice: {
       title: 'Free प्लान में क्रेडिट',
       soon: 'जल्द ही, क्रेडिट शुल्क शुरू होने से, Free प्लान में चित्र, आवाज़, गाने और महंगे मॉडल के लिए खरीदा हुआ क्रेडिट चाहिए होगा।',
@@ -6130,7 +6150,7 @@ export const hi: TranslationDictionary = {
       paygCreditNone: 'कोई कनेक्टर क्रेडिट नहीं',
       sectionTitle: 'आपके साथ बढ़ने वाले प्लान',
       sectionSubtitle:
-        'Free में Free, Cheap और Standard श्रेणियाँ शामिल हैं। हर सशुल्क प्लान में Premium और Ultra भी शामिल हैं। हर प्लान कार्ड उपलब्ध श्रेणियाँ दिखाता है।',
+        'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। हर प्लान कार्ड अपनी मॉडल क्लास बताता है।',
       monthly: 'मासिक',
       yearly: 'वार्षिक',
       perMonth: '/माह',
@@ -6175,7 +6195,7 @@ export const hi: TranslationDictionary = {
       teamHighlight3: '15 वर्कस्पेस कनेक्शन',
       scaleName: 'Scale',
       scaleTagline: 'भारी, निरंतर वर्कलोड के लिए।',
-      scaleHighlight1: 'सबसे उच्च थ्रूपुट के साथ सभी मॉडल',
+      scaleHighlight1: 'सबसे अधिक थ्रूपुट',
       scaleHighlight2: '50 वर्कस्पेस कनेक्शन और 1,000 कॉन्टेक्स्ट पैक',
       scaleHighlight3: 'प्रतिदिन 1,000 चैट और 10,000 संदेश',
       unlimitedName: 'Unlimited',
@@ -6282,7 +6302,7 @@ export const hi: TranslationDictionary = {
       pricing: {
         title: 'प्लान और मूल्य निर्धारण',
         intro:
-          'हर पेड प्लान हर मॉडल अनलॉक करता है। फ़र्क सिर्फ़ इतना है कि आप हर दिन और हर महीने कितना इस्तेमाल कर सकते हैं।',
+          'पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। रोज़ और महीने का उपयोग भी अलग होता है।',
         toggleLabel: 'बिलिंग अवधि',
         toggleMonthly: 'मासिक',
         toggleYearly: 'वार्षिक',
@@ -6739,7 +6759,7 @@ export const hi: TranslationDictionary = {
           'बस एक ईमेल पता और एक पासवर्ड चाहिए। कोई प्रोवाइडर खाता नहीं बनाना, कोई एपीआई की पेस्ट नहीं करनी और कुछ इंस्टॉल नहीं करना — ClawAI आपकी ओर से प्रोवाइडर संबंध खुद संभालता है।',
         plansHeading: 'प्लान',
         plansBody:
-          'सात श्रेणियाँ, निःशुल्क से लेकर Unlimited तक। हर पेड प्लान हर मॉडल तक पहुँचता है; जो बदलता है वह है आप कितना इस्तेमाल कर सकते हैं और कौन-से मल्टी-मॉडल मोड अनलॉक होते हैं।',
+          'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। कोटा और मल्टी-मॉडल मोड प्लान के अनुसार बदलते हैं।',
         bullet1: 'Free। एक छोटी दैनिक टोकन सीमा और एंट्री-स्तरीय मॉडल।',
         bullet2:
           'Starter, Plus और Pro। बढ़ती टोकन सीमाएँ, ऊपर जाने पर प्रीमियम मॉडल और बड़े Compare व Judge कोटा के साथ।',
@@ -6764,7 +6784,7 @@ export const hi: TranslationDictionary = {
         grokStrength: 'हाल की घटनाओं की जानकारी के साथ तेज़ बातचीत-शैली के उत्तर।',
         bedrockStrength: 'उन टीमों के लिए AWS-होस्टेड मॉडल जो पहले से Amazon पर मानकीकृत हैं।',
         outro:
-          'कोई प्लान किन मॉडलों तक पहुँच सकता है यह श्रेणी पर निर्भर करता है: Free पर एंट्री मॉडल, Pro और उससे ऊपर सबसे बड़े अग्रणी मॉडल सहित सब कुछ। प्रोवाइडरों के रिलीज़ करते ही नए मॉडल जोड़ दिए जाते हैं।',
+          'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। प्रोवाइडर के जारी करते ही नए मॉडल जोड़े जाते हैं।',
       },
       routing: {
         title: 'ClawAI कैसे तय करता है कि कौन-सा मॉडल जवाब दे',
@@ -7274,7 +7294,7 @@ export const hi: TranslationDictionary = {
         description: 'श्रेणियों की कीमत क्या है, और बिलिंग कैसे काम करती है।',
         plansQ: 'कौन-से प्लान उपलब्ध हैं?',
         plansA:
-          'सात: Free, Starter, Plus, Pro, Team, Scale और Unlimited। हर पेड प्लान हर मॉडल तक पहुँचता है — जो अलग होता है वह है आपकी टोकन सीमा, आपकी दैनिक संदेश सीमाएँ, और आपको कितने Compare, Judge व Research रन मिलते हैं।',
+          'Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। रोज़ और महीने का उपयोग भी अलग होता है।',
         paymentQ: 'मैं भुगतान कैसे करूँ?',
         paymentA:
           'कार्ड से, मासिक या वार्षिक। लंबी अवधि — तीन, छह या बारह महीने — के लिए भुगतान करें तो प्रति माह आप कम देते हैं; बचत हर प्लान पर दिखाई जाती है।',
@@ -7296,7 +7316,7 @@ export const hi: TranslationDictionary = {
         description: 'आपको कौन-से मॉडल मिलते हैं, और एक कैसे चुना जाता है।',
         availableModelsQ: 'मैं कौन-से मॉडल इस्तेमाल कर सकता हूँ?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 और Fable 5; GPT-5 और GPT-5 mini; Gemini 3 Pro और Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; और Amazon Bedrock पर होस्ट किए गए मॉडल। Free में Free, Cheap और Standard क्लास शामिल हैं। हर पेड प्लान में Premium और Ultra भी शामिल हैं; हर प्लान कार्ड उपलब्ध मॉडल दिखाता है।',
+          'Claude Opus 5, Sonnet 5 और Fable 5; GPT-5 और GPT-5 mini; Gemini 3 Pro और Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; और Amazon Bedrock पर होस्ट किए गए मॉडल। Free में Free, Cheap और Standard मॉडल शामिल हैं। पेड प्लान उतने Premium और Ultra मॉडल जोड़ते हैं जितने उनका मासिक मॉडल क्रेडिट वहन करता है, और सबसे ऊँचे प्लान में सभी मॉडल हैं। हर प्लान कार्ड अपनी मॉडल क्लास बताता है।',
         autoRoutingQ: 'Auto राउटिंग असल में क्या करती है?',
         autoRoutingA:
           'यह हर संदेश को वर्गीकृत करती है — कोड, तर्क, विश्लेषण, रचनात्मक लेखन, इमेज, रोज़मर्रा का सवाल — और उसे उस श्रेणी में मज़बूत और अभी स्वस्थ मॉडल के पास भेजती है। फिर उत्तर आपको बताता है कि कौन-सा मॉडल चुना गया, वर्गीकरण कितना भरोसेमंद था, और क्यों।',

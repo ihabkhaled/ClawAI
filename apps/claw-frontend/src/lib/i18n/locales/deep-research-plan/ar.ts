@@ -2,12 +2,22 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanAr: DeepResearchPlanTranslation = {
   line: {
+    credit: 'البحث المتعمق: الدفع حسب الاستخدام من رصيدك',
+    creditKept: 'البحث المتعمق: الدفع حسب الاستخدام من رصيدك. عدد أيام الاحتفاظ بالتقارير: {days}',
+    creditKeptForever: 'البحث المتعمق: الدفع حسب الاستخدام من رصيدك. لا انتهاء صلاحية تلقائي',
     limited: 'مهام البحث المعمّق في الشهر: {count}',
     limitedWithPrice: 'مهام البحث المعمّق في الشهر: {count}، ثم {price} لكل مهمة',
-    perJobCap: 'حتى {amount} من البحث لكل مهمة',
     unlimited: 'بحث معمّق غير محدود',
   },
   admin: {
+    startAllowed: 'يمكنها بدء البحث المتعمق (يُدفع من الرصيد)',
+    startAllowedHelp:
+      'يُستخدم عندما يصبح البحث المتعمق مدفوعًا من الرصيد. لا يمكن للخطط المجانية والتجريبية بدء أي مهمة.',
+    retentionDays: 'عدد أيام الاحتفاظ بالتقرير',
+    retentionHelp:
+      'اتركه فارغًا لاستخدام القيمة الافتراضية لهذه الخطة، و0 يعني بلا انتهاء تلقائي. يسري التغيير على المهام اللاحقة فقط.',
+    retentionForever: 'لا انتهاء صلاحية تلقائي.',
+    retentionInvalid: 'أدخل عددًا صحيحًا من 0 إلى 3650، أو اتركه فارغًا.',
     jobsPerMonth: 'مهام البحث المعمّق في الشهر',
     maxCostPerJob: 'ميزانية البحث لكل مهمة (دولار)',
     maxCostHelp:

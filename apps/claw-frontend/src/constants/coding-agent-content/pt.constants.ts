@@ -34,7 +34,7 @@ export const PT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
       },
       {
         title: 'Pré-visualizar antes de aplicar',
-        body: 'As edições chegam como um diff que pode rever, não como uma escrita inesperada. Nada toca na sua árvore de trabalho até que a aceite.',
+        body: 'No modo predefinido Perguntar, as edições chegam como um diff que pode rever e só são aplicadas depois de as aceitar. Os modos Auto Edit e Ignorar permissões aplicam-nas sem esse passo.',
       },
       {
         title: 'Contexto que pode inspecionar',
@@ -45,9 +45,35 @@ export const PT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
         body: 'Vários separadores de conversa com título ao mesmo tempo, dois a correr em paralelo contra modelos diferentes, com o histórico do backend reposto no lugar.',
       },
     ],
+    highlightsTitle: 'Novidades no painel de chat',
+    highlights: [
+      {
+        title: 'Um chat mais limpo',
+        body: 'Um cabeçalho numa só linha e uma única caixa de mensagem. As mensagens já não são cartões, as respostas mostram títulos, listas e código, e os controlos extra estão no menu adicionar (+) da caixa de mensagem.',
+      },
+      {
+        title: 'Uma cronologia de atividade fácil de seguir',
+        body: 'As chamadas de ferramentas consecutivas são agrupadas sob “Explorado” ou “Trabalho feito”, com contagens. Uma linha de comando pode mostrar a saída, uma linha de edição as alterações, e a lista de tarefas do agente aparece como lista de verificação em direto.',
+      },
+      {
+        title: 'Modo Ignorar permissões',
+        body: 'Comandos, edições (incluindo ficheiros protegidos) e ferramentas são executados sem perguntar. É mostrado um aviso ao ativar e fica um distintivo no cabeçalho. Um limite da organização remove o modo, e uma definição de área de trabalho ou de pasta não o pode ativar. Os caminhos de segredos, o Workspace Trust e as recusas de política continuam a aplicar-se. Continuam a perguntar as questões exigidas por política, o consentimento de apps ligadas, as aprovações de controlo remoto e tarefas agendadas, e o início do controlo do ambiente de trabalho, o envio de capturas e cada ação no ambiente de trabalho.',
+      },
+    ],
+    videosTitle: 'Veja-o a trabalhar',
+    videos: [
+      {
+        title: 'Uma execução da tarefa aos ficheiros alterados',
+        body: 'Escreve-se uma tarefa, o plano vai sendo assinalado, aparecem linhas de ferramentas e um diff, e por fim a resposta e os ficheiros alterados. Demonstração gravada com dados inventados, sem som.',
+      },
+      {
+        title: 'Aprovar um comando',
+        body: 'O agente pergunta antes de executar um comando; clica-se em «Aprovar» e o resultado aparece. Demonstração gravada com dados inventados, sem som.',
+      },
+    ],
     requirementsTitle: 'O que é preciso',
     requirementsBody:
-      'VS Code 1.98 ou posterior, e uma conta ClawAI. A extensão liga-se à plataforma alojada da ClawAI ou à sua própria instalação self-hosted — escolhe qual no início de sessão.',
+      'VS Code 1.106 ou posterior, e uma conta ClawAI. A extensão liga-se à plataforma alojada da ClawAI ou à sua própria instalação self-hosted — escolhe qual no início de sessão.',
     faqTitle: 'Perguntas que nos fazem',
     faq: [
       {
@@ -98,12 +124,17 @@ export const PT_CODING_AGENT_CONTENT: CodingAgentDictionary = {
     signInTitle: 'Início de sessão',
     signInBody:
       'O início de sessão acontece no seu navegador e devolve ao editor um token de âmbito limitado. A extensão nunca guarda a sua palavra-passe, nem detém a chave de API de um fornecedor de modelos — essas ficam na plataforma.',
+    tourTitle: 'Uma visita breve ao painel',
+    tour: {
+      title: 'Menus, histórico e modelos',
+      body: 'O menu de adicionar, o histórico de conversas, a lista de modelos e o menu do cabeçalho, um a seguir ao outro. Demonstração guionizada com dados inventados, sem som.',
+    },
     troubleshootingTitle: 'Se algo correr mal',
     troubleshooting: [
       {
         question: 'A extensão não aparece na pesquisa',
         answer:
-          'Verifique a sua versão do VS Code — a extensão exige a 1.98 ou posterior. Em versões mais antigas, o Marketplace esconde-a em vez de oferecer uma instalação incompatível.',
+          'Verifique a sua versão do VS Code — a extensão exige a 1.106 ou posterior. Em versões mais antigas, o Marketplace esconde-a em vez de oferecer uma instalação incompatível.',
       },
       {
         question: 'O link de instalação não faz nada',

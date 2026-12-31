@@ -1,6 +1,6 @@
 import { access, constants } from 'node:fs/promises';
 
-import { canonicalAddress, parseAddress } from '../ip-intel/ip-address';
+import { canonicalHostAddress, parseAddress } from '../ip-intel/ip-address';
 import { logger } from '../shared/logger';
 import { setBounded } from '../watchers/bounded-map';
 import { detectAttackSignatures } from '../watchers/log/detectors/attack-signature.detector';
@@ -162,7 +162,7 @@ export class AdminAddressTracker {
 
   private remember(rawAddress: string, atMs: number): void {
     if (parseAddress(rawAddress) === null || this.now() - atMs > ADMIN_PROTECTION_MS) return;
-    const address = canonicalAddress(rawAddress);
+    const address = canonicalHostAddress(rawAddress);
     const last = this.written.get(address);
     if (last !== undefined && atMs - last < REWRITE_AFTER_MS) return;
     setBounded(this.written, address, atMs, MAX_TRACKED_ADDRESSES);

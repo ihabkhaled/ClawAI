@@ -24,6 +24,8 @@ export type AnthropicModelEntry = {
   id: string;
   display_name: string;
   created_at: string;
+  /** Third-party JSON, checked before use. */
+  capabilities?: unknown;
 };
 
 /** Grok/xAI OpenAI-compatible /v1/models response */
@@ -77,6 +79,8 @@ export type OllamaModelEntry = {
 export type OllamaShownFacts = {
   tokens: number | undefined;
   capabilities: readonly string[] | undefined;
+  /** `thinking.values` of `/api/show`; undefined when it reports none. */
+  effortValues?: string[];
 };
 
 export type OllamaShowCacheEntry = OllamaShownFacts & {
@@ -111,6 +115,8 @@ export type PresetModelListEntry = {
   inputModalities: string[];
   outputModalities: string[];
   supportedParameters: string[];
+  /** OpenRouter `reasoning.supported_efforts`; absent when the listing says nothing. */
+  effortValues?: string[];
   completionChat?: boolean;
   functionCalling?: boolean;
   vision?: boolean;

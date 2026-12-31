@@ -6,10 +6,22 @@ import { DEEP_RESEARCH_MARKETING_CONTENT_BY_LOCALE } from '@/constants/deep-rese
 import { Locale } from '@/enums/locale.enum';
 import type { DeepResearchPlanFacts } from '@/types/deep-research-marketing.types';
 
+vi.mock('@/components/billing/deep-research-price-rules', () => ({
+  DeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+
 const state = vi.hoisted(() => ({
   locale: 'en',
   launched: true,
   facts: null as DeepResearchPlanFacts | null,
+  stageNotice: true,
+  paidRule: null as { goodResultBps: number; fullPriceBps: number; deliveredBps: number } | null,
+}));
+vi.mock('@/components/billing/pricing-stage-notice', () => ({
+  PricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
+vi.mock('@/lib/pricing/pricing-stage-api', () => ({
+  fetchPricingStage: async () => ({ notice: state.stageNotice, deepResearchRule: state.paidRule }),
 }));
 
 vi.mock('next/headers', () => ({
@@ -46,6 +58,8 @@ beforeEach(() => {
   state.locale = 'en';
   state.launched = true;
   state.facts = null;
+  state.stageNotice = true;
+  state.paidRule = null;
 });
 
 describe('DeepResearchOverviewPage, not launched', () => {
@@ -75,6 +89,22 @@ describe('DeepResearchOverviewPage, launched', () => {
     expect(screen.queryByRole('heading', { name: english.plansTitle })).toBeNull();
   });
 
+  it('says prices and limits are still being tuned, until an administrator hides it', async () => {
+    const { unmount } = render(await DeepResearchOverviewPage());
+    expect(screen.getByTestId('pricing-stage-notice')).toBeInTheDocument();
+    unmount();
+
+    state.stageNotice = false;
+    render(await DeepResearchOverviewPage());
+    expect(screen.queryByTestId('pricing-stage-notice')).toBeNull();
+  });
+
+  it('states the cancel rule also before the newer price rule is in force', async () => {
+    render(await DeepResearchOverviewPage());
+
+    expect(screen.getByTestId('deep-research-price-rules')).toBeInTheDocument();
+  });
+
   it('marks the outline as an example and shows it in the visitor’s language', async () => {
     state.locale = 'de';
     render(await DeepResearchOverviewPage());
@@ -89,9 +119,9 @@ describe('DeepResearchOverviewPage, launched', () => {
   it('draws the live allowance and the price above it from the catalogue, never from the copy', async () => {
     state.facts = {
       plans: [
-        { slug: 'free', name: 'Free', jobsPerMonth: 7, maxCostMicroUsdPerJob: 1_500_000 },
-        { slug: 'pro', name: 'Pro', jobsPerMonth: null, maxCostMicroUsdPerJob: null },
-        { slug: 'off', name: 'Off', jobsPerMonth: 0, maxCostMicroUsdPerJob: null },
+        { slug: 'free', name: 'Free', jobsPerMonth: 7 },
+        { slug: 'pro', name: 'Pro', jobsPerMonth: null },
+        { slug: 'off', name: 'Off', jobsPerMonth: 0 },
       ],
       overagePriceMicroUsd: 2_000_000,
     };
@@ -99,8 +129,8 @@ describe('DeepResearchOverviewPage, launched', () => {
 
     const cards = screen.getByTestId('deep-research-plan-limits');
     expect(cards).toHaveTextContent('7 a month');
-    expect(screen.getAllByTestId('deep-research-plan-cap')).toHaveLength(1);
-    expect(cards).toHaveTextContent('Up to $1.50 of research per job');
+    expect(screen.queryByTestId('deep-research-plan-cap')).toBeNull();
+    expect(cards).not.toHaveTextContent('of research per job');
     expect(cards).toHaveTextContent(english.plansUnlimited);
     expect(cards).toHaveTextContent(english.plansNone);
     expect(
@@ -108,6 +138,20 @@ describe('DeepResearchOverviewPage, launched', () => {
         'After the included runs, buy a further run with a budget you choose; the listed price is $2.00, and what it does not spend comes back.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('promises no included run or flat price once jobs are paid from credit', async () => {
+    state.paidRule = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
+    state.facts = {
+      plans: [{ slug: 'pro', name: 'Pro', jobsPerMonth: 7 }],
+      overagePriceMicroUsd: 2_000_000,
+    };
+    const { container } = render(await DeepResearchOverviewPage());
+
+    expect(screen.queryByTestId('deep-research-plan-limits')).toBeNull();
+    expect(screen.queryByRole('heading', { name: english.plansTitle })).toBeNull();
+    expect(screen.getByText(english.costAnswerPaid)).toBeInTheDocument();
+    expect(container.textContent).not.toContain('includes a number of runs');
   });
 
   it('emits FAQ structured data built from the registry helper, with the visible questions', async () => {

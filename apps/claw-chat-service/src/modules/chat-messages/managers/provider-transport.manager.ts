@@ -42,6 +42,12 @@ import {
   resolveCloudProviderUrl,
 } from '../utilities/cloud-provider-request.utility';
 import { type ProviderRequestBodyManager } from './provider-request-body.manager';
+import { ANSWER_PREVIEW_PROVIDERS } from '../constants/answer-preview.constants';
+import { StreamedReplyShape } from '../enums/streamed-reply-shape.enum';
+import type { StreamedReplyShapeSink } from '../types/answer-preview.types';
+import { streamedProviderRequest } from '../utilities/streamed-provider-request.utility';
+import { cloudStreamShape } from '../utilities/cloud-stream-shape.utility';
+import type { CloudProviderReply } from '../types/cloud-provider-reply.types';
 import type { ProviderDispatchMarker } from '../types/chat-execution-collaborators.types';
 import { type ProviderConnectorConfigManager } from './provider-connector-config.manager';
 
@@ -194,14 +200,18 @@ export class ProviderTransportManager {
     const url = `${config.LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions`;
     this.logger.debug(`callLlamacpp: POST ${url}`);
     this.markProviderDispatch(context, context.callAbortSignal);
-    const response = await httpRequest<OpenAiChatResponse>({
+    const request = {
       url,
-      method: 'POST',
       headers: { Authorization: buildInterServiceAuthHeader() },
       body: requestBody,
       timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
       ...(context.callAbortSignal === undefined ? {} : { signal: context.callAbortSignal }),
-    });
+    };
+    const preview = this.previewOf(context, provider, StreamedReplyShape.OPENAI_CHAT);
+    const response =
+      preview === undefined
+        ? await httpRequest<OpenAiChatResponse>({ ...request, method: 'POST' })
+        : await streamedProviderRequest<OpenAiChatResponse>(request, preview);
 
     if (!response.ok) {
       this.logger.error(
@@ -301,6 +311,7 @@ export class ProviderTransportManager {
       abortSignal,
       gatewayHeaders,
       isNativeAnthropic,
+      context,
     );
     this.logger.debug('callCloudProvider: parsing cloud response');
     const promptText = this.requestBodies.buildPromptTextForEstimate(context);
@@ -331,27 +342,32 @@ export class ProviderTransportManager {
     abortSignal?: AbortSignal,
     gatewayHeaders?: Record<string, string>,
     isNativeAnthropic = false,
-  ): Promise<
-    | OpenAiChatResponse
-    | OllamaChatResponse
-    | GeminiGenerateContentResponse
-    | AnthropicMessagesResponse
-  > {
+    context?: AssembledContext,
+  ): Promise<CloudProviderReply> {
     const providerHeaders = cloudAuthHeaders(apiKey, isNativeGemini, isNativeAnthropic);
-    const response = await httpRequest<
-      | OpenAiChatResponse
-      | OllamaChatResponse
-      | GeminiGenerateContentResponse
-      | AnthropicMessagesResponse
-    >({
+    const request = {
       url,
       allowedHosts,
-      method: 'POST',
       headers: withConnectorGatewayHeaders(providerHeaders, gatewayHeaders),
       body: requestBody,
       timeoutMs,
       signal: abortSignal,
-    });
+    };
+    const preview =
+      context &&
+      this.previewOf(
+        context,
+        provider,
+        cloudStreamShape(
+          isNativeAnthropic,
+          url.endsWith(OPENAI_RESPONSES_PATH),
+          isNativeGemini || provider === OLLAMA_CONNECTOR_PROVIDER,
+        ),
+      );
+    const response =
+      preview === undefined
+        ? await httpRequest<CloudProviderReply>({ ...request, method: 'POST' })
+        : await streamedProviderRequest<CloudProviderReply>(request, preview);
     if (!response.ok) {
       this.logger.error(
         `callCloudProvider: ${provider} returned error status=${String(response.status)} body=${redactProviderText(response.data)}`,
@@ -421,6 +437,18 @@ export class ProviderTransportManager {
           promptText,
           executionOptions,
         );
+  }
+
+  /** The preview of this call, only on a lane whose stream bills the same as its buffered reply. */
+  private previewOf(
+    context: AssembledContext,
+    provider: string,
+    shape: StreamedReplyShape | undefined,
+  ): StreamedReplyShapeSink | undefined {
+    const sink = context.answerPreview;
+    return sink !== undefined && shape !== undefined && ANSWER_PREVIEW_PROVIDERS.has(provider)
+      ? { shape, sink }
+      : undefined;
   }
 
   private async resolveModel(model: string): Promise<string> {

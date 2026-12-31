@@ -9,6 +9,8 @@ export type ModelTurnInput = Readonly<{
   finishReason?: string | undefined;
   toolCalls?: readonly NormalizedToolCall[] | undefined;
   requestedTools?: readonly RequestedTool[] | undefined;
+  /** A tool call the output limit cut and the reader did not keep. */
+  toolCallCut?: boolean | undefined;
   /** A stream that was stopped, before its finish reason says so. */
   cancelled?: boolean | undefined;
 }>;

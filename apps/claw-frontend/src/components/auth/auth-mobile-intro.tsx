@@ -1,7 +1,6 @@
 'use client';
 
-import { Zap } from 'lucide-react';
-
+import { BrandMark } from '@/components/common/brand-mark';
 import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { LOGIN_FEATURE_HIGHLIGHTS } from '@/constants/login.constants';
 import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
@@ -26,9 +25,7 @@ export function AuthMobileIntro(): React.ReactElement {
   return (
     <div className="mb-6 flex w-full max-w-md flex-col gap-4 lg:hidden">
       <div className="flex items-center gap-3">
-        <div className="bg-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm">
-          <Zap className="text-primary-foreground h-5 w-5" aria-hidden="true" />
-        </div>
+        <BrandMark size={40} className="shrink-0 rounded-xl" />
         <div className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-base font-semibold tracking-tight">
             {t('auth.welcomeTitle')}

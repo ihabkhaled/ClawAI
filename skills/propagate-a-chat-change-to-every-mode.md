@@ -32,6 +32,10 @@ Best-of-N, Verifier, Pipeline Lab, Cost-Aware Ensemble, Role Pack - plus the jud
 - A thread-bound piece (preview context, memory dialog) cannot show before a lab run creates its
   thread; say so in the map instead of faking it.
 
+- Something an answer SHOWS goes into `AnswerBody` / `readAnswerBodyView`, never into one card (ADR-349).
+- Web sources on a surface answer are stored with `surfaceResearchMetaPart` and the text with `linkableAnswer`
+  (ADR-348).
+
 ## 3. Extend the guard
 
 Add the new thing to `orchestration-parity.spec.ts` (a new fragment goes in `SHARED_FRAGMENTS`, a

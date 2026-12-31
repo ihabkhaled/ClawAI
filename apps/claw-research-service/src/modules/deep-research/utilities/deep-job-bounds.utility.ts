@@ -34,6 +34,7 @@ export function deepJobBoundsOf(job: SizedJob, tunables: DeepDiscoveryTunables):
       large ? tunables.largeMaxPages : tunables.standardMaxPages,
     ),
     maxLinks: Math.min(DEEP_JOB_HARD_LINKS, tunables.maxLinksPerJob),
+    maxDrySiteQueries: tunables.maxQueriesWithoutNewSite,
     // The money cap saved on the job already is what the person may spend: their plan's per-job cap or, for a
     // bought budget, the budget less the margin (ADR-311). The size number is only the fallback for a job with none.
     maxCostMicroUsd: ownMoney ?? sizeMoney,

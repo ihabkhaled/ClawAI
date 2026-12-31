@@ -63,3 +63,5 @@ export type {
 export type { FileManifestEntry, FileManifestPayload } from './file-manifest.types';
 export type { FileOp, FilePageRange } from './file-op.types';
 export type { FileProvenance } from './file-provenance.types';
+export { WebPictureMiss } from './web-picture-miss.enum';
+export type { WebPictureRead } from './web-picture.types';

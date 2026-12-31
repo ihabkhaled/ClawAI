@@ -35,6 +35,7 @@ describe('LoginScreeningService', () => {
   let record: Mock;
   let isMarked: Mock;
   let isAttackBlocked: Mock;
+  let isAttackBlockedWithoutDevice: Mock;
   let abuseRecord: Mock;
   let service: LoginScreeningService;
 
@@ -44,7 +45,7 @@ describe('LoginScreeningService', () => {
       counters as unknown as AntiAbuseCounterRepository,
       deviceTrust as unknown as DeviceTrustService,
       { record } as unknown as SecurityEventService,
-      { isMarked, isAttackBlocked } as unknown as BannedDeviceService,
+      { isMarked, isAttackBlocked, isAttackBlockedWithoutDevice } as unknown as BannedDeviceService,
       { record: abuseRecord } as unknown as AbuseSignalService,
       settings,
     );
@@ -66,6 +67,7 @@ describe('LoginScreeningService', () => {
     record = vi.fn();
     isMarked = vi.fn().mockResolvedValue(false);
     isAttackBlocked = vi.fn().mockResolvedValue(false);
+    isAttackBlockedWithoutDevice = vi.fn().mockResolvedValue(false);
     abuseRecord = vi.fn().mockResolvedValue(undefined);
     service = build(await createLoadedSettingsReader());
   });
@@ -74,11 +76,41 @@ describe('LoginScreeningService', () => {
     vi.restoreAllMocks();
   });
 
-  it('refuses a device inside an attack block before anything else', async () => {
-    isAttackBlocked.mockResolvedValue(true);
-    await expect(service.assertAllowed(EMAIL, {}, ORIGIN)).rejects.toMatchObject({ status: 403 });
-    expect(isAttackBlocked).toHaveBeenCalledWith(HASHED);
-    expect(evaluate).not.toHaveBeenCalled();
+  describe('the attack block, once the password is verified', () => {
+    const user = { id: 'u1', role: 'USER', isSuperAdmin: false };
+
+    it('says nothing about the device before the password is checked', async () => {
+      isAttackBlocked.mockResolvedValue(true);
+      await expect(service.assertAllowed(EMAIL, {}, ORIGIN)).resolves.toBeUndefined();
+      expect(isAttackBlocked).not.toHaveBeenCalled();
+    });
+
+    it('refuses a blocked device', async () => {
+      isAttackBlocked.mockResolvedValue(true);
+      await expect(service.assertDeviceAllowed(user, {}, ORIGIN)).rejects.toMatchObject({
+        status: 403,
+        code: 'SIGNUP_UNAVAILABLE',
+      });
+      expect(isAttackBlocked).toHaveBeenCalledWith(HASHED);
+    });
+
+    it('looks behind a request that names no device', async () => {
+      deviceTrust.hash.mockReturnValue(null);
+      await expect(service.assertDeviceAllowed(user, {}, ORIGIN)).resolves.toBeUndefined();
+      isAttackBlockedWithoutDevice.mockResolvedValue(true);
+      await expect(service.assertDeviceAllowed(user, {}, ORIGIN)).rejects.toMatchObject({
+        status: 403,
+      });
+      expect(isAttackBlockedWithoutDevice).toHaveBeenCalledWith({ userId: 'u1', ip: ORIGIN.ip });
+    });
+
+    it.each([
+      { ...user, role: 'ADMIN' },
+      { ...user, isSuperAdmin: true },
+    ])('never refuses an administrator', async (admin) => {
+      isAttackBlocked.mockResolvedValue(true);
+      await expect(service.assertDeviceAllowed(admin, {}, ORIGIN)).resolves.toBeUndefined();
+    });
   });
 
   it('asks for nothing below 5 failures', async () => {

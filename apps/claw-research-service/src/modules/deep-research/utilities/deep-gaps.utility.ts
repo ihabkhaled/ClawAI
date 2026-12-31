@@ -3,6 +3,7 @@ import {
   significantTokens,
 } from '../../research/utilities/thread-memory.utility';
 import { queryKeyOf } from './deep-job-query-planner.utility';
+import { agreementsOf, conflictCountOf } from './deep-source-agreement.utility';
 import { unusedPlanQueries } from './deep-plan-schedule.utility';
 import { vetQuery } from './deep-plan-vetting.utility';
 import type { DeepJobPlanState } from '../types/deep-research.types';
@@ -10,6 +11,7 @@ import type {
   DeepPlannerLimits,
   DeepPlanQuery,
   DeepResearchPlanDocument,
+  DeepRoundRecord,
 } from '../types/deep-planner.types';
 
 /**
@@ -79,4 +81,32 @@ export function freshQueries(
       return fresh;
     })
     .slice(0, Math.max(0, limit));
+}
+
+/** What the job holds now: websites read, pairs of notes with different figures, weak sub-questions. */
+export function roundRecordOf(
+  pages: ReadonlyArray<{ host: string; text: string }>,
+  weak: number,
+): DeepRoundRecord {
+  const sources = pages.map((page, id) => ({ id, host: page.host, text: page.text }));
+  return {
+    sites: new Set(pages.map((page) => page.host)).size,
+    conflicts: conflictCountOf(agreementsOf(sources)),
+    weak,
+  };
+}
+
+/** True when the round before this one brought nothing meaningful, so another is not worth its money. */
+export function isPlateau(
+  before: DeepRoundRecord | undefined,
+  now: DeepRoundRecord,
+  minNewSites: number,
+): boolean {
+  return (
+    before !== undefined &&
+    minNewSites > 0 &&
+    now.sites - before.sites < minNewSites &&
+    now.conflicts <= before.conflicts &&
+    now.weak >= before.weak
+  );
 }

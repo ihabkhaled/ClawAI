@@ -889,6 +889,16 @@
         },
         {
           "method": "GET",
+          "route": "/admin/plan-model-affordability",
+          "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/admin/plan-model-affordability/:planId/overrides",
+          "source": "apps/claw-auth-service/src/modules/plans/controllers/plan-affordability.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/admin/plans",
           "source": "apps/claw-auth-service/src/modules/plans/controllers/plans.controller.ts"
         },
@@ -1289,12 +1299,22 @@
         },
         {
           "method": "GET",
+          "route": "/credit/pricing-stage",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/pricing-stage.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/health",
           "source": "apps/claw-auth-service/src/modules/health/controllers/health.controller.ts"
         },
         {
           "method": "POST",
           "route": "/internal/abuse/attack-block",
+          "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/abuse/attack-unblock",
           "source": "apps/claw-auth-service/src/modules/abuse-defense/controllers/abuse-signals-internal.controller.ts"
         },
         {
@@ -1370,6 +1390,21 @@
         {
           "method": "GET",
           "route": "/internal/deep-research/allowance/:userId",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/deep-research/extend",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/deep-research/money",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/deep-research/quote",
           "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
         },
         {
@@ -1766,6 +1801,11 @@
         },
         {
           "method": "GET",
+          "route": "/chat-messages/:id",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/chat-messages/:id/context-receipt",
           "source": "apps/claw-chat-service/src/modules/context-receipts/controllers/context-receipt.controller.ts"
         },
@@ -1830,6 +1870,11 @@
           "source": "apps/claw-chat-service/src/modules/file-turn/controllers/file-turn.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/chat-messages/:messageId/pictures",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/chat-messages/admin/provider-breakers",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/provider-breaker-admin.controller.ts"
@@ -1860,6 +1905,11 @@
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/chat-messages/effort-options",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/chat-messages/escalation-chain",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -1878,6 +1928,11 @@
           "method": "POST",
           "route": "/chat-messages/parallel",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/chat-messages/pictures/settings",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
         },
         {
           "method": "POST",
@@ -1933,6 +1988,11 @@
           "method": "GET",
           "route": "/chat-messages/thread/:threadId",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/chat-messages/thread/:threadId/reply-choice",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/reply-choice.controller.ts"
         },
         {
           "method": "GET",
@@ -2088,6 +2148,11 @@
           "method": "POST",
           "route": "/deep-research/surfaces/preflight",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research-surface.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/deep-research/threads/:threadId/jobs/:jobId",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research.controller.ts"
         },
         {
           "method": "GET",
@@ -2639,6 +2704,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/files/read-web-picture",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/files/scan",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
         },
@@ -2666,6 +2736,11 @@
           "method": "POST",
           "route": "/internal/files/store-image",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/files/store-web-picture",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
         },
         {
           "method": "POST",
@@ -4909,8 +4984,33 @@
         },
         {
           "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report-calls",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report-calls/result",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report-funding",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/writing",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/research/fetch",
           "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/page-pictures",
+          "source": "apps/claw-research-service/src/modules/fetch/controllers/page-pictures-internal.controller.ts"
         },
         {
           "method": "POST",
@@ -4964,6 +5064,11 @@
         },
         {
           "method": "DELETE",
+          "route": "/research/deep/admin/jobs/:id/share",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share-admin.controller.ts"
+        },
+        {
+          "method": "DELETE",
           "route": "/research/deep/admin/plans/:planSlug",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
         },
@@ -4971,6 +5076,16 @@
           "method": "PUT",
           "route": "/research/deep/admin/plans/:planSlug",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/admin/shares/takedown",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/disclosure-check",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
         },
         {
           "method": "GET",
@@ -5006,6 +5121,91 @@
           "method": "POST",
           "route": "/research/deep/jobs/:id/chat",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/consent/withdraw",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/finish",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/pause",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/jobs/:id/report",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/research/deep/jobs/:id/report",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/jobs/:id/report/revisions/:revision",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/report/translations",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/jobs/:id/report/translations/:locale",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/deep-report.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/resume",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/research/deep/jobs/:id/share",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/jobs/:id/share",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/share",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-share.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/jobs/:id/top-up",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/quote",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/shared",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/public-deep-share.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/shared/translations",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/shared-report-translation.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/research/deep/shared/translations/status",
+          "source": "apps/claw-research-service/src/modules/deep-report/controllers/shared-report-translation.controller.ts"
         },
         {
           "method": "POST",
@@ -5262,6 +5462,11 @@
         {
           "method": "POST",
           "route": "/internal/router-models/costs/snapshots",
+          "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/router-models/costs/token-prices",
           "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
         },
         {
@@ -5665,6 +5870,11 @@
           "method": "GET",
           "route": "/health",
           "source": "apps/claw-server-logs-service/src/modules/health/controllers/health.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/server-logs/window",
+          "source": "apps/claw-server-logs-service/src/modules/server-logs/controllers/server-logs-internal.controller.ts"
         },
         {
           "method": "GET",
@@ -10010,6 +10220,11 @@
         "source": "packages/shared-types/src/events/event-patterns.ts"
       },
       {
+        "key": "RESEARCH_DEEP_JOB_PRICED_SOURCES_READY",
+        "pattern": "research.deep_job.priced_sources_ready",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
         "key": "RESEARCH_DEEP_JOB_SOURCES_READY",
         "pattern": "research.deep_job.sources_ready",
         "source": "packages/shared-types/src/events/event-patterns.ts"
@@ -10700,6 +10915,11 @@
         "file": "apps/claw-frontend/src/app/(portal)/admin/plans/[id]/prices/page.tsx",
         "kind": "page",
         "route": "/admin/plans/[id]/prices"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/plans/model-affordability/page.tsx",
+        "kind": "page",
+        "route": "/admin/plans/model-affordability"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/admin/plans/new/page.tsx",
@@ -11497,6 +11717,16 @@
         "route": "/workspace/workflows"
       },
       {
+        "file": "apps/claw-frontend/src/app/(shares)/layout.tsx",
+        "kind": "layout",
+        "route": "/"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(shares)/shares/deep-research/page.tsx",
+        "kind": "page",
+        "route": "/shares/deep-research"
+      },
+      {
         "file": "apps/claw-frontend/src/app/layout.tsx",
         "kind": "layout",
         "route": "/"
@@ -11505,23 +11735,23 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 15241,
+          "bytes": 15260,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7035,
+          "bytes": 7047,
           "file": "CODEX.md"
         },
         {
-          "bytes": 2585,
+          "bytes": 3067,
           "file": "cursor.md"
         },
         {
-          "bytes": 6083,
+          "bytes": 6087,
           "file": "AGENTS.md"
         },
         {
-          "bytes": 1577,
+          "bytes": 1975,
           "file": ".cursorrules"
         }
       ],
@@ -11558,14 +11788,14 @@
         "docs/wiki",
         "docs/workspace"
       ],
-      "looseDocs": 23,
+      "looseDocs": 24,
       "rules": [
         {
-          "bytes": 31113,
+          "bytes": 31189,
           "file": "rules/00-master-rules.md"
         },
         {
-          "bytes": 11994,
+          "bytes": 12471,
           "file": "rules/00-non-negotiable-rules.md"
         },
         {
@@ -11589,11 +11819,11 @@
           "file": "rules/03-frontend-rules.md"
         },
         {
-          "bytes": 3164,
+          "bytes": 3292,
           "file": "rules/03-microservice-boundaries.md"
         },
         {
-          "bytes": 2848,
+          "bytes": 2925,
           "file": "rules/04-nextjs-app-router.md"
         },
         {
@@ -11601,7 +11831,7 @@
           "file": "rules/04-testing-rules.md"
         },
         {
-          "bytes": 3603,
+          "bytes": 3680,
           "file": "rules/05-frontend-components-and-hooks.md"
         },
         {
@@ -11617,39 +11847,39 @@
           "file": "rules/06-frontend-queries-and-cache.md"
         },
         {
-          "bytes": 4581,
+          "bytes": 4678,
           "file": "rules/07-backend-controllers-and-transport.md"
         },
         {
-          "bytes": 8293,
+          "bytes": 8389,
           "file": "rules/07-commit-rules.md"
         },
         {
-          "bytes": 3063,
+          "bytes": 3143,
           "file": "rules/08-backend-managers-and-use-cases.md"
         },
         {
-          "bytes": 9506,
+          "bytes": 9593,
           "file": "rules/08-security-rules.md"
         },
         {
-          "bytes": 3255,
+          "bytes": 3335,
           "file": "rules/09-backend-services.md"
         },
         {
-          "bytes": 11905,
+          "bytes": 12009,
           "file": "rules/09-refactor-rules.md"
         },
         {
-          "bytes": 2992,
+          "bytes": 3091,
           "file": "rules/10-repositories-and-persistence.md"
         },
         {
-          "bytes": 4564,
+          "bytes": 4658,
           "file": "rules/11-dtos-and-validation.md"
         },
         {
-          "bytes": 2899,
+          "bytes": 2978,
           "file": "rules/12-types-enums-constants-and-declaration-ownership.md"
         },
         {
@@ -11661,7 +11891,7 @@
           "file": "rules/14-shared-packages.md"
         },
         {
-          "bytes": 3866,
+          "bytes": 3987,
           "file": "rules/15-configuration-and-environment.md"
         },
         {
@@ -11669,23 +11899,23 @@
           "file": "rules/16-authentication-and-authorization.md"
         },
         {
-          "bytes": 4927,
+          "bytes": 5002,
           "file": "rules/17-rabbitmq-events-and-jobs.md"
         },
         {
-          "bytes": 4981,
+          "bytes": 5073,
           "file": "rules/18-error-handling-and-reliability.md"
         },
         {
-          "bytes": 8207,
+          "bytes": 8414,
           "file": "rules/19-logging-observability-and-redaction.md"
         },
         {
-          "bytes": 5153,
+          "bytes": 5696,
           "file": "rules/20-i18n-and-user-facing-messages.md"
         },
         {
-          "bytes": 6480,
+          "bytes": 6560,
           "file": "rules/21-security-and-secrets.md"
         },
         {
@@ -11697,7 +11927,7 @@
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
-          "bytes": 6111,
+          "bytes": 6184,
           "file": "rules/24-generated-files-and-knowledge-freshness.md"
         },
         {
@@ -11713,11 +11943,11 @@
           "file": "rules/27-engineering-mindsets.md"
         },
         {
-          "bytes": 8906,
+          "bytes": 9921,
           "file": "rules/28-billing-integrity-and-api-contracts.md"
         },
         {
-          "bytes": 9698,
+          "bytes": 9798,
           "file": "rules/29-communication-style.md"
         },
         {
@@ -11737,23 +11967,23 @@
           "file": "rules/33-knowledge-compounding-and-context-velocity.md"
         },
         {
-          "bytes": 10002,
+          "bytes": 10267,
           "file": "rules/34-gate-economy-and-machine-resources.md"
         },
         {
-          "bytes": 7613,
+          "bytes": 7795,
           "file": "rules/35-super-administrator-and-privilege-boundaries.md"
         },
         {
-          "bytes": 8729,
+          "bytes": 9138,
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 43406,
+          "bytes": 45257,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
-          "bytes": 6068,
+          "bytes": 6189,
           "file": "rules/38-adsense-eligibility-and-low-value-content.md"
         },
         {
@@ -11769,11 +11999,11 @@
           "file": "rules/41-web-evidence-truthfulness.md"
         },
         {
-          "bytes": 44431,
+          "bytes": 44917,
           "file": "rules/42-attachment-understanding.md"
         },
         {
-          "bytes": 10394,
+          "bytes": 10675,
           "file": "rules/43-account-state-disclosure-and-transactional-email.md"
         },
         {
@@ -11781,23 +12011,23 @@
           "file": "rules/44-live-verification-before-done.md"
         },
         {
-          "bytes": 4099,
+          "bytes": 4266,
           "file": "rules/45-display-currency-versus-settlement-currency.md"
         },
         {
-          "bytes": 5806,
+          "bytes": 6136,
           "file": "rules/46-token-quota-enforcement-and-window-integrity.md"
         },
         {
-          "bytes": 4442,
+          "bytes": 4803,
           "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
         },
         {
-          "bytes": 9346,
+          "bytes": 10346,
           "file": "rules/48-lint-and-test-only-what-changed.md"
         },
         {
-          "bytes": 7520,
+          "bytes": 7941,
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
@@ -11805,15 +12035,15 @@
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
-          "bytes": 11932,
+          "bytes": 12264,
           "file": "rules/51-router-candidates-and-model-window-fit.md"
         },
         {
-          "bytes": 1043,
+          "bytes": 1163,
           "file": "rules/52-every-schema-ships-a-migration.md"
         },
         {
-          "bytes": 3328,
+          "bytes": 3483,
           "file": "rules/53-coding-agent-release-rounds.md"
         },
         {
@@ -11825,55 +12055,55 @@
           "file": "rules/55-akinator-station-discipline.md"
         },
         {
-          "bytes": 6404,
+          "bytes": 6872,
           "file": "rules/56-model-reasoning-never-in-the-answer.md"
         },
         {
-          "bytes": 14283,
+          "bytes": 14711,
           "file": "rules/57-memory-and-context-pack-integrity.md"
         },
         {
-          "bytes": 10181,
+          "bytes": 10465,
           "file": "rules/58-auth-route-rate-limits.md"
         },
         {
-          "bytes": 4619,
+          "bytes": 5386,
           "file": "rules/59-chat-surfaces-are-one-pipeline.md"
         },
         {
-          "bytes": 4465,
+          "bytes": 4625,
           "file": "rules/60-qa-evidence-is-mandatory-and-machine-checked.md"
         },
         {
-          "bytes": 1001,
+          "bytes": 1483,
           "file": "rules/61-threads-account-deletion.md"
         },
         {
-          "bytes": 1097,
+          "bytes": 1242,
           "file": "rules/62-portal-shell-must-never-scroll-as-a-document.md"
         },
         {
-          "bytes": 7423,
+          "bytes": 8695,
           "file": "rules/63-docs-move-with-code.md"
         },
         {
-          "bytes": 5311,
+          "bytes": 6433,
           "file": "rules/64-subagent-model-selection.md"
         },
         {
-          "bytes": 8705,
+          "bytes": 8954,
           "file": "rules/65-akinator-runs-on-every-change.md"
         },
         {
-          "bytes": 8253,
+          "bytes": 8845,
           "file": "rules/66-every-flagship-feature-ships-a-public-marketing-page.md"
         },
         {
-          "bytes": 1606,
+          "bytes": 1778,
           "file": "rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md"
         },
         {
-          "bytes": 3242,
+          "bytes": 3482,
           "file": "rules/68-internal-surfaces-stay-internal.md"
         },
         {
@@ -11885,27 +12115,27 @@
           "file": "rules/70-dependency-upgrades-only-move-up.md"
         },
         {
-          "bytes": 7002,
+          "bytes": 7134,
           "file": "rules/71-admins-choose-models-from-the-shared-picker.md"
         },
         {
-          "bytes": 2948,
+          "bytes": 3067,
           "file": "rules/72-production-images-install-from-the-lockfile.md"
         },
         {
-          "bytes": 9538,
+          "bytes": 9673,
           "file": "rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md"
         },
         {
-          "bytes": 1811,
+          "bytes": 1927,
           "file": "rules/74-pentest-reports-stay-local.md"
         },
         {
-          "bytes": 2348,
+          "bytes": 2481,
           "file": "rules/75-a-new-service-is-not-done-until-it-runs-in-production.md"
         },
         {
-          "bytes": 13674,
+          "bytes": 14075,
           "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
         },
         {
@@ -11913,11 +12143,11 @@
           "file": "rules/77-work-lands-in-small-slices.md"
         },
         {
-          "bytes": 7306,
+          "bytes": 7590,
           "file": "rules/78-a-generated-video-is-a-checked-storyboard.md"
         },
         {
-          "bytes": 3008,
+          "bytes": 3877,
           "file": "rules/79-every-progress-answer-shows-the-board.md"
         },
         {
@@ -11925,13 +12155,17 @@
           "file": "rules/80-the-node-version-lives-in-one-place.md"
         },
         {
-          "bytes": 14721,
+          "bytes": 1730,
+          "file": "rules/81-the-developer-disk-is-kept-clean.md"
+        },
+        {
+          "bytes": 28154,
           "file": "rules/README.md"
         }
       ],
       "skills": [
         {
-          "bytes": 59833,
+          "bytes": 62088,
           "file": "skills/00-index.md"
         },
         {
@@ -11971,7 +12205,7 @@
           "file": "skills/09-refactor-toolkit.md"
         },
         {
-          "bytes": 7562,
+          "bytes": 8271,
           "file": "skills/README.md"
         },
         {
@@ -12023,6 +12257,10 @@
           "file": "skills/add-a-platform-adapter.md"
         },
         {
+          "bytes": 1266,
+          "file": "skills/add-a-platform-paid-helper-call.md"
+        },
+        {
           "bytes": 2837,
           "file": "skills/add-a-product-tour.md"
         },
@@ -12031,7 +12269,7 @@
           "file": "skills/add-a-search-provider-from-a-template.md"
         },
         {
-          "bytes": 9178,
+          "bytes": 9667,
           "file": "skills/add-a-search-provider.md"
         },
         {
@@ -12079,7 +12317,7 @@
           "file": "skills/add-an-upload-path.md"
         },
         {
-          "bytes": 3695,
+          "bytes": 3731,
           "file": "skills/add-app-route.md"
         },
         {
@@ -12095,7 +12333,7 @@
           "file": "skills/add-library-adapter.md"
         },
         {
-          "bytes": 4383,
+          "bytes": 4953,
           "file": "skills/add-migration.md"
         },
         {
@@ -12123,6 +12361,10 @@
           "file": "skills/add-workspace-connector.md"
         },
         {
+          "bytes": 1310,
+          "file": "skills/announce-our-own-work.md"
+        },
+        {
           "bytes": 10190,
           "file": "skills/apply-akinator-without-the-plugin.md"
         },
@@ -12131,7 +12373,7 @@
           "file": "skills/audit-conversational-context.md"
         },
         {
-          "bytes": 5573,
+          "bytes": 5565,
           "file": "skills/backend-architecture-review.md"
         },
         {
@@ -12151,7 +12393,7 @@
           "file": "skills/change-the-product-positioning.md"
         },
         {
-          "bytes": 3202,
+          "bytes": 2340,
           "file": "skills/choose-the-subagent-model.md"
         },
         {
@@ -12159,7 +12401,7 @@
           "file": "skills/commit-and-push-each-change.md"
         },
         {
-          "bytes": 6671,
+          "bytes": 7291,
           "file": "skills/communicate-briefly.md"
         },
         {
@@ -12167,7 +12409,7 @@
           "file": "skills/connect-a-platform-in-chat.md"
         },
         {
-          "bytes": 13216,
+          "bytes": 13696,
           "file": "skills/convert-a-constant-to-a-setting.md"
         },
         {
@@ -12187,7 +12429,7 @@
           "file": "skills/create-dto.md"
         },
         {
-          "bytes": 4975,
+          "bytes": 5065,
           "file": "skills/create-frontend-module.md"
         },
         {
@@ -12199,11 +12441,11 @@
           "file": "skills/create-microservice.md"
         },
         {
-          "bytes": 3755,
+          "bytes": 3803,
           "file": "skills/create-presentational-component.md"
         },
         {
-          "bytes": 3427,
+          "bytes": 3457,
           "file": "skills/create-query.md"
         },
         {
@@ -12215,7 +12457,7 @@
           "file": "skills/create-service.md"
         },
         {
-          "bytes": 3570,
+          "bytes": 3600,
           "file": "skills/create-view-model-hook.md"
         },
         {
@@ -12259,7 +12501,7 @@
           "file": "skills/expose-models-for-local-testing.md"
         },
         {
-          "bytes": 4194,
+          "bytes": 4192,
           "file": "skills/find-canonical-owner.md"
         },
         {
@@ -12271,7 +12513,7 @@
           "file": "skills/fix-a-corrupted-page-layout.md"
         },
         {
-          "bytes": 4381,
+          "bytes": 4378,
           "file": "skills/frontend-architecture-review.md"
         },
         {
@@ -12279,7 +12521,7 @@
           "file": "skills/give-a-surface-the-same-context-as-chat.md"
         },
         {
-          "bytes": 4524,
+          "bytes": 4860,
           "file": "skills/grow-the-knowledge-layer.md"
         },
         {
@@ -12297,6 +12539,10 @@
         {
           "bytes": 8478,
           "file": "skills/keep-an-agent-honest.md"
+        },
+        {
+          "bytes": 1222,
+          "file": "skills/keep-the-developer-disk-clean.md"
         },
         {
           "bytes": 2307,
@@ -12331,7 +12577,7 @@
           "file": "skills/probe-a-platform.md"
         },
         {
-          "bytes": 6650,
+          "bytes": 6881,
           "file": "skills/propagate-a-chat-change-to-every-mode.md"
         },
         {
@@ -12339,7 +12585,7 @@
           "file": "skills/propagate-account-deletion.md"
         },
         {
-          "bytes": 15480,
+          "bytes": 15515,
           "file": "skills/publish-a-public-marketing-page.md"
         },
         {
@@ -12363,7 +12609,7 @@
           "file": "skills/resolve-task-context.md"
         },
         {
-          "bytes": 4930,
+          "bytes": 4888,
           "file": "skills/reuse-before-creating.md"
         },
         {
@@ -12379,7 +12625,15 @@
           "file": "skills/run-live-intelligence-qa.md"
         },
         {
-          "bytes": 17334,
+          "bytes": 1387,
+          "file": "skills/run-parallel-slices.md"
+        },
+        {
+          "bytes": 1828,
+          "file": "skills/run-parallel-test-rounds.md"
+        },
+        {
+          "bytes": 17660,
           "file": "skills/run-the-deep-research-e2e-lane.md"
         },
         {
@@ -12391,7 +12645,7 @@
           "file": "skills/run-the-file-studio-stack.md"
         },
         {
-          "bytes": 7227,
+          "bytes": 7580,
           "file": "skills/run-the-qa-team.md"
         },
         {
@@ -12403,7 +12657,7 @@
           "file": "skills/secure-every-change.md"
         },
         {
-          "bytes": 4803,
+          "bytes": 4831,
           "file": "skills/security-review.md"
         },
         {
@@ -12411,7 +12665,7 @@
           "file": "skills/ship-a-feature-marketing-page.md"
         },
         {
-          "bytes": 3294,
+          "bytes": 3910,
           "file": "skills/show-the-progress-board.md"
         },
         {
@@ -12497,7 +12751,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6589
+        "value": 6598
       },
       "localeCount": 13,
       "locales": [
@@ -13098,6 +13352,12 @@
       },
       {
         "location": "~",
+        "port": 4006,
+        "service": "file-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "~",
         "port": 4008,
         "service": "ollama-service",
         "source": "infra/nginx/locations.conf"
@@ -13118,6 +13378,12 @@
         "location": "~",
         "port": 4017,
         "service": "llamacpp-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "~*",
+        "port": 4016,
+        "service": "research-service",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -13917,6 +14183,16 @@
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "DeepResearchAdmission"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "DeepResearchAdmissionLine"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "DeepResearchBudgetExtension"
           },
           {
             "confidence": "verified",
@@ -15253,6 +15529,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchDisclosureConsent"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchGovernanceConfig"
           },
           {
@@ -15263,12 +15544,27 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobCharge"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchJobConfig"
           },
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchJobPlanLimit"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobShare"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchJobShareBlock"
           },
           {
             "confidence": "verified",
@@ -15293,12 +15589,32 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchPublicArtifact"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchReportRevision"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchReportTranslation"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchRun"
           },
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchSource"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchTranslationSpend"
           },
           {
             "confidence": "verified",
@@ -15824,7 +16140,7 @@
       },
       "@claw/shared-entitlements": {
         "runner": "vitest",
-        "testFiles": 21
+        "testFiles": 22
       },
       "@claw/shared-output-verify": {
         "runner": "vitest",
@@ -15836,7 +16152,7 @@
       },
       "@claw/shared-settings": {
         "runner": "vitest",
-        "testFiles": 7
+        "testFiles": 8
       },
       "@claw/shared-settings-nest": {
         "runner": "vitest",
@@ -15844,11 +16160,11 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 18
+        "testFiles": 19
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 75
+        "testFiles": 76
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -15860,11 +16176,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 400
+        "testFiles": 423
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 748
+        "testFiles": 803
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15872,11 +16188,11 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 87
+        "testFiles": 89
       },
       "claw-convert-worker": {
         "runner": "vitest",
-        "testFiles": 57
+        "testFiles": 58
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -15884,11 +16200,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 213
+        "testFiles": 214
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1605
+        "testFiles": 1663
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15904,7 +16220,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 373
+        "testFiles": 374
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15928,19 +16244,19 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 357
+        "testFiles": 415
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 192
+        "testFiles": 197
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 212
+        "testFiles": 222
       },
       "claw-server-logs-service": {
         "runner": "vitest",
-        "testFiles": 17
+        "testFiles": 20
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
@@ -16673,6 +16989,7 @@
         "dir": "apps/claw-security-watchdog",
         "internalDeps": [
           "@claw/shared-constants",
+          "@claw/shared-settings",
           "@claw/shared-types",
           "@claw/shared-utilities"
         ],
@@ -17022,19 +17339,19 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1301,
+    "endpointCount": 1343,
     "envVarCount": 439,
-    "eventCount": 200,
-    "frontendRouteCount": 230,
+    "eventCount": 201,
+    "frontendRouteCount": 232,
     "localeCount": 13,
-    "nginxRouteCount": 95,
+    "nginxRouteCount": 97,
     "permissionCount": 100,
     "portCount": 21,
     "portCoverageGapCount": 2,
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5713,
+    "totalTestFiles": 5934,
     "workspaceCount": 36
   }
 }

@@ -1,5 +1,7 @@
 # file-transform: the one way an existing file is converted or edited
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 `POST internal/files/transform` (service token; chat-service plans the turn). This service is the only caller of
 claw-convert-worker, which has no database, no secrets and no way out of its network.
 

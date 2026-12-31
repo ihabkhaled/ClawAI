@@ -17,11 +17,17 @@ import { ResearchJobEvidenceRepository } from '../repositories/research-job-evid
 import { DeepJobEvidenceService } from '../services/deep-job-evidence.service';
 import { DeepJobReportWritebackService } from '../services/deep-job-report-writeback.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
+import { DeepReportFundingService } from '../services/deep-report-funding.service';
+import { settleDecisionOf } from '../utilities/deep-job-settlement.utility';
 import { DEFAULT_DEEP_PLANNER_LIMITS as LIMITS } from '../utilities/deep-planner-limits.utility';
 import { SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 import { makeJob } from './deep-research-harness';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
 
+vi.mock('../constants/deep-price-policy.constants', async (original) => ({
+  ...(await original<object>()),
+  DEEP_IMPLEMENTED_PRICE_POLICIES: [1, 2],
+}));
 vi.mock('../../../app/config/app.config', () => ({
   AppConfig: { get: () => ({ INTER_SERVICE_AUTH_TOKEN: 't'.repeat(32) }) },
 }));
@@ -36,6 +42,12 @@ class FakeDb {
 
   private matches(job: ResearchJob, where: Record<string, unknown>): boolean {
     return Object.entries(where).every(([key, want]) => {
+      if (key === 'AND' || key === 'OR') {
+        const parts = want as Record<string, unknown>[];
+        return key === 'AND'
+          ? parts.every((part) => this.matches(job, part))
+          : parts.some((part) => this.matches(job, part));
+      }
       const have = (job as Record<string, unknown>)[key];
       return want !== null && typeof want === 'object' && 'in' in (want as object)
         ? (want as { in: unknown[] }).in.includes(have)
@@ -529,5 +541,158 @@ describe('the internal routes', () => {
     await expect(service.of('job-1', 'intruder')).rejects.toMatchObject({ status: 404 });
     db.jobs.get('job-1')!.status = ResearchJobStatus.CANCELLED;
     await expect(service.of('job-1', 'owner')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+const MINUTE = 60_000;
+
+describe('a report writer that a release stopped, or that is slow (30 Dec)', () => {
+  const asked = new Date('2026-12-30T10:00:00.000Z');
+  const at = (minutes: number): Date => new Date(asked.getTime() + minutes * MINUTE);
+
+  async function handedOver(over: Partial<ResearchJob> = {}) {
+    const t = setup({ reportRequestedAt: asked, ...over });
+    const job = t.db.jobs.get('job-1') as ResearchJob;
+    t.db.jobs.set('job-1', {
+      ...job,
+      researchPlan: {
+        version: 1,
+        source: 'CODE',
+        language: 'en',
+        subQuestions: ['q'],
+        queries: [],
+        reserve: [],
+        languages: ['en'],
+        countries: [],
+        catalogSites: [],
+        scheduled: 0,
+        gapRounds: 0,
+        handover: {
+          requestedAt: asked.toISOString(),
+          publishAttempts: 1,
+          lastPublishAttemptAt: asked.toISOString(),
+          publishedAt: asked.toISOString(),
+        },
+      } as never,
+    });
+    return t;
+  }
+
+  it('does not end a job whose writer still reports progress when the window passes', async () => {
+    const t = await handedOver();
+    expect(await t.handover.writerProgress('job-1', 'owner', at(LIMITS.windowMinutes))).toBe(true);
+
+    await t.handover.sweep(at(LIMITS.windowMinutes + 1));
+
+    expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+  });
+
+  it('ends a writer that reports for ever at the longest window', async () => {
+    const t = await handedOver();
+    await t.handover.writerProgress('job-1', 'owner', at(LIMITS.maxWindowMinutes));
+
+    await t.handover.sweep(at(LIMITS.maxWindowMinutes));
+
+    expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.COMPLETED_PARTIAL);
+  });
+
+  it('asks again for a writer that fell silent, even after every counted send was used', async () => {
+    const t = await handedOver();
+    await t.handover.writerProgress('job-1', 'owner', at(12));
+    const stored = t.db.jobs.get('job-1') as ResearchJob;
+    const plan = stored.researchPlan as unknown as { handover: { publishAttempts: number } };
+    plan.handover.publishAttempts = LIMITS.publishMax;
+
+    await t.handover.sweep(at(12 + LIMITS.retryMinutes));
+
+    expect(t.published).toHaveBeenCalledTimes(1);
+    expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+  });
+
+  it('ends a job never heard from at the window, and asks the writer one last time', async () => {
+    const t = await handedOver();
+
+    await t.handover.sweep(at(LIMITS.windowMinutes));
+
+    expect(t.db.jobs.get('job-1')?.stopReason).toBe(DeepJobStopReason.REPORT_NOT_WRITTEN);
+    expect(t.published).toHaveBeenCalledTimes(1);
+    // The late report of that last ask still replaces the source list.
+    const late = await t.writeback.apply('job-1', body({ markdown: 'Late [1].' }));
+    expect(late.applied).toBe(true);
+  });
+
+  describe('a job with an accepted limit', () => {
+    const paying = {
+      pricePolicyVersion: 2,
+      maxCostMicroUsd: 1000n,
+      finalizationReserveMicroUsd: 500n,
+    };
+    const fundingOf = (t: Awaited<ReturnType<typeof handedOver>>) =>
+      new DeepReportFundingService(
+        t.jobs as never,
+        { hold: vi.fn() } as never,
+        {} as never,
+        { of: vi.fn(async () => ({ inputPer1M: 1, outputPer1M: 1 })) } as never,
+        new DeepPlannerLimitsService(),
+      );
+    const call = {
+      userId: 'owner',
+      operationId: 'op',
+      provider: 'OPENAI',
+      model: 'm',
+      promptTokens: 1,
+      maxOutputTokens: 1,
+      minOutputTokens: 1,
+    };
+
+    it('gets a last call before it ends: what is written can still be delivered and paid for', async () => {
+      const t = await handedOver(paying);
+
+      await t.handover.sweep(at(LIMITS.windowMinutes));
+
+      expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+      expect(t.published).toHaveBeenCalledTimes(1);
+      // No new model call from here on: the writer sends what it has.
+      const funding = fundingOf(t);
+      await expect(funding.terms('job-1', { userId: 'owner', models: [] })).resolves.toMatchObject({
+        waiting: false,
+      });
+      await expect(funding.open('job-1', call as never)).resolves.toEqual({
+        granted: false,
+        refusal: 'NO_ROOM',
+      });
+      const kept = await t.writeback.apply('job-1', body({ markdown: 'Half [1].', partial: true }));
+      expect(kept.applied).toBe(true);
+      expect(settleDecisionOf(t.db.jobs.get('job-1') as ResearchJob)?.settlement).toBe('CONSUME');
+    });
+
+    it('ends when the last call stays unanswered, and is asked no more', async () => {
+      const t = await handedOver(paying);
+      await t.handover.sweep(at(LIMITS.windowMinutes));
+      await t.handover.writerProgress('job-1', 'owner', at(LIMITS.windowMinutes + 1));
+
+      await t.handover.sweep(at(LIMITS.windowMinutes + LIMITS.retryMinutes - 1));
+      expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+      await t.handover.sweep(at(LIMITS.windowMinutes + LIMITS.retryMinutes));
+
+      expect(t.db.jobs.get('job-1')?.stopReason).toBe(DeepJobStopReason.REPORT_NOT_WRITTEN);
+      expect(t.published).toHaveBeenCalledTimes(1);
+    });
+
+    it('is given a last call at the longest window too, also while its writer is alive', async () => {
+      const t = await handedOver(paying);
+      await t.handover.writerProgress('job-1', 'owner', at(LIMITS.maxWindowMinutes));
+      await t.handover.sweep(at(LIMITS.maxWindowMinutes));
+      expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.WRITING);
+      await t.handover.sweep(at(LIMITS.maxWindowMinutes + LIMITS.retryMinutes));
+      expect(t.db.jobs.get('job-1')?.status).toBe(ResearchJobStatus.COMPLETED_PARTIAL);
+    });
+  });
+
+  it("takes no progress from another user's id or for a job that is over", async () => {
+    const t = await handedOver();
+    expect(await t.handover.writerProgress('job-1', 'intruder')).toBe(false);
+    await t.handover.endWithoutReport('job-1');
+    expect(await t.handover.writerProgress('job-1', 'owner')).toBe(false);
   });
 });

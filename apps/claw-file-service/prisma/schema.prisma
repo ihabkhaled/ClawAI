@@ -15,10 +15,12 @@ enum FileIngestionStatus {
 }
 
 // What a file is for. LIBRARY is a file the owner uploaded or kept; IMAGE_MASK is the
-// painted area of an image edit, read by id and never listed.
+// painted area of an image edit, read by id and never listed. WEB_PICTURE is the short-lived copy of
+// a picture from a cited web page (ADR-359): read by id, never listed, removed by age.
 enum FilePurpose {
   LIBRARY
   IMAGE_MASK
+  WEB_PICTURE
 }
 
 model File {

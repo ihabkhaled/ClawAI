@@ -48,6 +48,7 @@ describe('provider cost figures never reach a normal user', () => {
         get: vi.fn().mockResolvedValue(null),
       } as never,
       { get: vi.fn() } as never,
+      { accessFor: () => Promise.resolve({ hiddenModels: [], creditUnlockedModels: [] }) } as never,
     ),
     new UsageViewService(
       {

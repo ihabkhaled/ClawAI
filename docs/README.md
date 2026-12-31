@@ -173,6 +173,21 @@ These documents were created during earlier architecture audits:
 
 ---
 
+## Indexes of records, and documents not listed above
+
+- [QA evidence records](qa-evidence/README.md)
+- [Change records](changes/README.md)
+- [Decision records](13-adr/adr-index.md)
+- [Architecture](ARCHITECTURE.md)
+- [ClawAI — Audit Gaps (Phase 2 Documentation TODO)](AUDIT_GAPS.md)
+- [Changelog](CHANGELOG.md)
+- [Local-runtime rich-progress — user-facing summary](LOCAL_RUNTIME_PROGRESS.md)
+- [ADR: Local-runtime rich-progress — extend the cloud rich-progress system](LOCAL_RUNTIME_PROGRESS_ADR.md)
+- [Local-runtime rich-progress — experiment report](LOCAL_RUNTIME_PROGRESS_EXPERIMENT_REPORT.md)
+- [Production Deployment](PRODUCTION_DEPLOYMENT.md)
+- [Audit Prompt Pack — Usage Order](USAGE_ORDER.md)
+- [Other documents, by folder](other-documents.md)
+
 ## Documentation Maintenance
 
 - **Update trigger**: Any code change that affects architecture, APIs, config, or business rules

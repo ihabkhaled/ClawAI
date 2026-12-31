@@ -339,3 +339,22 @@ describe('a RELEASE that arrives before its admit (unknown request)', () => {
     }
   });
 });
+
+describe('a job paid from the wallet price rule', () => {
+  it('gives the money back on RELEASE of an ACTIVE WALLET row, exactly once', async () => {
+    const h = paidHarness();
+    await h.service.admit(ask('first'), NOW);
+    await h.service.admit(ask('job', true), NOW);
+    const row = jobRow(h);
+    if (row === undefined) throw new Error('no row');
+    row.billing = 'WALLET';
+
+    const first = await h.service.settle(release('job'), LATER);
+    const again = await h.service.settle(release('job'), LATER);
+
+    expect(first).toMatchObject({ applied: true, refundedMicroUsd: 1_000_000 });
+    expect(again.applied).toBe(false);
+    expect(h.wallet.available).toBe(START);
+    expect(h.refunded.size).toBe(1);
+  });
+});

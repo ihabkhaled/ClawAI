@@ -13,6 +13,7 @@ import type { PublicChatShare, PublicChatShareMessage } from '@/types/chat-share
 import type { TranslateFunction } from '@/types/i18n.types';
 import { buildShareMetaDescription, formatPublicModelLabel } from '@/utilities/chat-share.utility';
 import { getHtmlLanguage, getOpenGraphLocale, localisePath } from '@/utilities/locale.utility';
+import { pluralText } from '@/utilities/plural-text.utility';
 
 /** Canonical path for a share. One definition, used by metadata and the ad units. */
 export function buildSharePath(publicShareId: string, contentLocale: Locale): string {
@@ -110,6 +111,14 @@ export function buildSharedChatMetadata(
   };
 }
 
+/**
+ * An ISO date inside an Arabic or Persian sentence is drawn back to front (30-12-2026) unless it is
+ * its own left-to-right run.
+ */
+function isolateLtr(value: string): string {
+  return `\u2066${value}\u2069`;
+}
+
 /** Assembles every prop the page needs, with all labels resolved. */
 export function buildSharedChatViewModel(
   share: PublicChatShare,
@@ -122,12 +131,17 @@ export function buildSharedChatViewModel(
     headerProps: {
       title: share.title,
       publishedLabel: t('chatShare.public.published', {
-        date: formatPublicDate(share.publishedAt),
+        date: isolateLtr(formatPublicDate(share.publishedAt)),
       }),
-      updatedLabel: t('chatShare.public.updated', { date: formatPublicDate(share.updatedAt) }),
-      messageCountLabel: t('chatShare.public.messageCount', {
-        count: String(share.messageCount),
+      updatedLabel: t('chatShare.public.updated', {
+        date: isolateLtr(formatPublicDate(share.updatedAt)),
       }),
+      messageCountLabel: pluralText(
+        t,
+        share.contentLocale,
+        'chatShare.public.messageCount',
+        share.messageCount,
+      ),
       snapshotDisclaimer: t('chatShare.public.snapshotDisclaimer'),
     },
     messageListProps: {

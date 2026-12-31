@@ -10,10 +10,15 @@ import {
 
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 import { deepAdmissionSettings } from './deep-admission.settings';
+import { deepAlertSettings } from './deep-alerts.settings';
 import { deepDiscoverySettings } from './deep-discovery.settings';
 import { deepFreeSettings } from './deep-free.settings';
-import { deepJobSettings } from './deep-job.settings';
+import { deepDisclosureSettings } from './deep-disclosure.settings';
+import { deepJobSettings, deepOwnerPauseSettings } from './deep-job.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
+import { deepReuseSettings } from './deep-reuse.settings';
+import { deepReportSettings } from './deep-report.settings';
+import { deepShareSettings } from './deep-share.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
 import { vendorReadSettingDefinitions } from './vendor-read.settings';
 
@@ -228,6 +233,28 @@ export const researchSettingsRegistry = defineRegistry(
       description:
         'How much page text Exa returns per result. It is stored with the search answer and, with "use provider content" on, can stand in for opening the page. More text is a longer answer from Exa and a bigger cache entry.',
     }),
+    braveContextMaxTokens: intSetting({
+      key: 'research.search.braveContextMaxTokens',
+      default: 16_384,
+      min: 1_024,
+      max: 32_768,
+      unit: 'tokens',
+      group: 'Search',
+      description:
+        'How much page text one Brave search may return, all its results together. The price of the search is the same; more text is a longer answer and a bigger cache entry.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    braveContextMaxTokensPerUrl: intSetting({
+      key: 'research.search.braveContextMaxTokensPerUrl',
+      default: 4_096,
+      min: 512,
+      max: 8_192,
+      unit: 'tokens',
+      group: 'Search',
+      description:
+        'The most page text Brave may return for one result. A higher number gives fewer results more room inside the whole-search limit.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
     serpApiExtraRows: intSetting({
       key: 'research.search.serpApiExtraRows',
       default: 5,
@@ -248,6 +275,17 @@ export const researchSettingsRegistry = defineRegistry(
       group: 'Search',
       description:
         'The most SerpAPI searches sent in one day (UTC), all SerpAPI engines together. After that SerpAPI is left out until the next day and the other search providers answer alone. 8 a day keeps the Free plan (250 a month) alive the whole month; raise it for a paid plan. 0 never asks SerpAPI. Connection tests are not counted.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    paidProviderDailyCallCap: intSetting({
+      key: 'research.search.paidProviderDailyCallCap',
+      default: 5_000,
+      min: 0,
+      max: 1_000_000,
+      unit: 'calls',
+      group: 'Search',
+      description:
+        'The most searches sent to one paid search vendor in one day (UTC): Tavily, Exa, Firecrawl, Brave and each custom provider vendor are counted separately. SerpAPI has its own limit. After that the vendor is left out until the next day and the other providers answer alone. 0 never asks any of these vendors. If the counter cannot be read, paid vendors are left out. Connection tests are not counted.',
       appliesAt: SettingAppliesAt.Live,
     }),
     creditRecheckMinutes: intSetting({
@@ -590,6 +628,9 @@ export const researchSettingsRegistry = defineRegistry(
     ...deepWorkerSettings,
     // How a job paces, retries and builds follow-up searches (rule 76).
     ...deepJobSettings,
+    ...deepOwnerPauseSettings,
+    ...deepDisclosureSettings,
+    ...deepShareSettings,
 
     // ---- Deep research discovery (2026-12-17): engines, pages, fair selection, job size.
     ...deepDiscoverySettings,
@@ -599,8 +640,12 @@ export const researchSettingsRegistry = defineRegistry(
     ...vendorReadSettingDefinitions,
     // ---- Deep research admission and settlement (2026-12-17): job-size bounds, start limit, retention.
     ...deepAdmissionSettings,
+    ...deepAlertSettings,
     // ---- Deep research planner, notes, gaps and report hand-over (2026-12-17).
     ...deepPlannerSettings,
+    ...deepReuseSettings,
+    // ---- Deep research report: owner edits and translations.
+    ...deepReportSettings,
     // ---- Source catalogue (Deep research, ADR-307): how much a protocol reader takes from one site.
     catalogFeedMaxItems: intSetting({
       key: 'research.catalog.feedMaxItems',

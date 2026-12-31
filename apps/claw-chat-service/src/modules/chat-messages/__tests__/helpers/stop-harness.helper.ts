@@ -100,6 +100,11 @@ export async function startFakeProvider(): Promise<FakeProvider> {
       );
       return;
     }
+    if (path.includes('/internal/connectors/models-snapshot')) {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ models: [] }));
+      return;
+    }
     const call: ProviderCall = { path, body: received, closedByCaller: false, answered: false };
     state.calls.push(call);
     const timers: ReturnType<typeof setTimeout>[] = [];

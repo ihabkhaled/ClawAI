@@ -8,6 +8,7 @@ import {
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
+  type DeepResearchQuoteAnswer,
   DeepResearchSettlement,
 } from '@claw/shared-types';
 
@@ -41,23 +42,36 @@ import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { DeepAllowanceRequestReleasedError } from '../errors/deep-allowance-request-released.error';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
+import { DeepDisclosureService } from './deep-disclosure.service';
 import { DeepJobEventsService } from './deep-job-events.service';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import {
   accessRefusalOf,
   budgetFieldOf,
   effectiveCaps,
+  isTransactionUnavailable,
   loadRefusalOf,
+  optionCapsFieldOf,
   planRowOf,
   reserveFor,
+  retentionFieldOf,
+  secondLimitFieldOf,
   snapshotCapOf,
 } from '../utilities/deep-job-admission.utility';
+import { atLimitFieldOf } from '../utilities/deep-job-pause.utility';
+import {
+  hasNewerPricePolicy,
+  implementsPricePolicy,
+  newestPricePolicy,
+} from '../utilities/deep-price-policy.utility';
+import { readDeepPlannerLimits } from '../utilities/deep-planner-limits.utility';
+import { reportReserveOf } from '../utilities/deep-report-funding.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import { availabilityOf } from '../utilities/deep-research-availability.utility';
 import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
 import { isPendingStage } from '../utilities/deep-job-queries.utility';
-import { toJobView } from '../utilities/deep-job-view.utility';
+import { shownAllowanceOf, shownCapsOf, toJobView } from '../utilities/deep-job-view.utility';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
 import { DeepResearchFactsService } from './deep-research-facts.service';
 import { DeepResearchSettingsService } from './deep-research-settings.service';
@@ -75,6 +89,7 @@ import type {
   DeepJobEligibility,
   DeepJobOpenInput,
   DeepJobRequestedCaps,
+  DeepJobRuleFields,
   DeepJobUsage,
   DeepJobUsageWindow,
   DeepJobView,
@@ -108,6 +123,7 @@ export class DeepResearchAdmissionService {
     private readonly limits: DeepAdmissionLimitsService,
     private readonly events: DeepJobEventsService,
     private readonly writerPreflight: DeepWriterPreflightClient,
+    private readonly disclosure: DeepDisclosureService,
     @Optional() private readonly reader?: CachedSettingsReader,
   ) {}
 
@@ -160,7 +176,7 @@ export class DeepResearchAdmissionService {
     const [snapshot, usage, queued, running] = await Promise.all([
       this.allowance.allowance(userId).catch(() => null),
       this.jobs.usage(this.windowOf(userId, now)),
-      this.jobs.queuedOrder(limits.freeJobPriorityAfterMinutes),
+      this.jobs.queuedOrder(),
       this.jobs.runningCount(),
     ]);
     const size = this.snapshotBounds(limits, snapshot);
@@ -172,16 +188,40 @@ export class DeepResearchAdmissionService {
     return {
       available: reason === null,
       reason,
-      ...(access === null ? { caps, startCaps } : { caps: null, startCaps: null }),
+      ...(access === null
+        ? { caps: shownCapsOf(caps), startCaps: shownCapsOf(startCaps) }
+        : { caps: null, startCaps: null }),
       monthlyJobs: snapshot?.limit ?? null,
       jobsUsedThisMonth: snapshot?.used ?? 0,
-      estimatedMaxCostMicroUsd: access === null ? reserve : 0,
       pricesSet: hasAnyPrice(context.prices),
-      allowance: snapshot,
+      allowance: snapshot === null ? null : shownAllowanceOf(snapshot),
       queueLength: queued.length,
       running,
       availability: this.availabilityShown(context),
+      disclosureCheck: this.disclosure.enabled(),
     };
+  }
+
+  /**
+   * The options on sale and the limits this person can accept now. Both null: nothing to pick from (the rule is not
+   * on, an administrator, or auth-service did not answer). Reads only.
+   */
+  async quote(userId: string): Promise<DeepResearchQuoteAnswer> {
+    const context = await this.contextOf(userId);
+    const none: DeepResearchQuoteAnswer = { quote: null, reason: null };
+    if (accessRefusalOf(context.settings, context.facts) !== null) {
+      return none;
+    }
+    const { pricePolicyVersion } = newestPricePolicy();
+    if (pricePolicyVersion === undefined) {
+      return none;
+    }
+    try {
+      return await this.allowance.quote({ userId, pricePolicyVersion });
+    } catch (error) {
+      this.logger.warn(`research.deep quote unread: ${describeErrorForLog(error)}`);
+      return none;
+    }
   }
 
   /**
@@ -208,23 +248,34 @@ export class DeepResearchAdmissionService {
     if (known !== null) {
       return this.resolveKnown(known, request, now, limits, retryIfGone);
     }
+    this.disclosure.assertStartAllowed(request, request.disclosureConsent);
     await this.facts.assertTrialLive(request.userId);
     await this.assertReportAffordable(request);
     const input = this.openInput(request, context, limits, now);
-    const opened = await this.jobs.openPending(
-      this.windowOf(request.userId, now),
-      request.requestKey,
-      (usage) => {
+    const opened = await this.jobs
+      .openPending(this.windowOf(request.userId, now), request.requestKey, (usage) => {
         const busy = loadRefusalOf(this.admissionOf(context, usage, input.reserveMicroUsd, limits));
         return busy === null ? { refusal: null, input } : { refusal: busy };
-      },
-    );
+      })
+      .catch((error: unknown) => this.rejectBusyWrite(error));
     if (opened.job === null) {
       throw this.refusal(opened.refusal);
     }
     return opened.existing
       ? this.resolveKnown(opened.job, request, now, limits, retryIfGone)
       : this.admitAndActivate(opened.job, request, context, limits, now);
+  }
+
+  /**
+   * A burst of starts can outwait the transaction limits while they queue for the platform lock. The transaction is
+   * rolled back, so the caller may simply try again: a 503 with the usual words, never a 500.
+   */
+  private rejectBusyWrite(error: unknown): never {
+    if (!isTransactionUnavailable(error)) {
+      throw error;
+    }
+    this.logger.warn(`research.deep start not written: ${describeErrorForLog(error)}`);
+    throw this.unavailable();
   }
 
   /**
@@ -296,6 +347,7 @@ export class DeepResearchAdmissionService {
     limits: DeepAdmissionLimits,
     now: Date,
   ): Promise<DeepJobView> {
+    await this.recordConsent(job, request);
     const admitted = await this.askAuth(job, request);
     const caps = effectiveCaps(
       context.settings,
@@ -305,17 +357,24 @@ export class DeepResearchAdmissionService {
       admitted.maxCostMicroUsd,
       this.startDefaults(request, limits),
     );
-    const won = await this.jobs.activate({
-      jobId: job.id,
-      billing: admitted.billing,
-      size: admitted.size,
-      priceMicroUsd: admitted.priceMicroUsd,
-      caps,
-      reserveMicroUsd: reserveFor(caps, context.prices),
-      planSlug: context.facts.planSlug,
-      now,
-      expiresAt: this.expiryOf(now),
-    });
+    const won = await this.jobs
+      .activate({
+        jobId: job.id,
+        billing: admitted.billing,
+        size: admitted.size,
+        priceMicroUsd: admitted.priceMicroUsd,
+        caps,
+        reserveMicroUsd: reserveFor(caps, context.prices),
+        planSlug: context.facts.planSlug,
+        openTier: context.facts.openTier === true,
+        pricePolicyVersion: admitted.pricePolicyVersion,
+        ...this.rulesFieldsOf(admitted, caps.maxCostMicroUsd),
+        ...atLimitFieldOf(request, admitted),
+        now,
+        expiresAt: this.expiryOf(now),
+      })
+      // The hold stays with the pending row; the sweep releases it.
+      .catch((error: unknown) => this.rejectBusyWrite(error));
     const current = await this.jobs.findById(job.id);
     if (current === null || isPendingStage(current.stage)) {
       // The sweep took the row first (the answer came after the stale limit). Its release may have passed
@@ -334,6 +393,40 @@ export class DeepResearchAdmissionService {
     return toJobView(current, now);
   }
 
+  /** Stored before anything else happens; without the record the start ends here, nothing held. */
+  private async recordConsent(job: ResearchJob, request: DeepJobStartRequest): Promise<void> {
+    try {
+      await this.disclosure.record(job, request, request.disclosureConsent);
+    } catch (error) {
+      this.logger.warn(
+        `research.deep consent not stored job=${job.id}: ${describeErrorForLog(error)}`,
+      );
+      await this.jobs.discardPending(job.id);
+      throw this.unavailable();
+    }
+  }
+
+  /** The job columns only some price rules write. */
+  private rulesFieldsOf(
+    admitted: Awaited<ReturnType<DeepResearchAdmissionService['askAuth']>>,
+    maxCostMicroUsd: Parameters<typeof reportReserveOf>[1],
+  ): Partial<DeepJobRuleFields> {
+    return {
+      ...(admitted.optionCaps === undefined ? {} : { optionCaps: admitted.optionCaps }),
+      ...retentionFieldOf(admitted.reportRetentionDays),
+      ...(hasNewerPricePolicy(admitted.pricePolicyVersion)
+        ? {
+            finalizationReserveMicroUsd: reportReserveOf(
+              admitted.pricePolicyVersion,
+              maxCostMicroUsd,
+              admitted.optionCaps ?? [],
+              readDeepPlannerLimits(this.reader).reportReservePercent,
+            ),
+          }
+        : {}),
+    };
+  }
+
   /**
    * Asks auth-service and settles what the answer means for the pending row. Returns only on a yes. A
    * `confirmedPaid` is believed only for the exact price the person saw, checked before the ask (snapshot)
@@ -346,7 +439,9 @@ export class DeepResearchAdmissionService {
         userId: request.userId,
         requestId: request.requestKey,
         confirmedPaid: await this.believedConfirmation(request),
-        ...budgetFieldOf(request.budgetMicroUsd),
+        ...budgetFieldOf(request.budgetMicroUsd, request.options),
+        ...secondLimitFieldOf(request),
+        ...newestPricePolicy(),
       });
     } catch (error) {
       if (error instanceof DeepAllowanceRequestReleasedError) {
@@ -360,6 +455,15 @@ export class DeepResearchAdmissionService {
       );
       throw this.unavailable();
     }
+    return this.admittedOf(job, request, result);
+  }
+
+  /** What the answer means for the pending row: the terms on a yes, the coded refusal or question on anything else. */
+  private async admittedOf(
+    job: ResearchJob,
+    request: DeepJobStartRequest,
+    result: DeepResearchAdmissionResult,
+  ): Promise<DeepJobAdmitted> {
     if (result.outcome === DeepResearchAdmissionOutcome.REFUSED) {
       await this.jobs.discardPending(job.id);
       throw this.refusalOfReason(result);
@@ -375,12 +479,24 @@ export class DeepResearchAdmissionService {
       await this.giveBack(job, request);
       throw this.consentRequired(result);
     }
+    const pricePolicyVersion = result.pricePolicyVersion ?? null;
+    if (!implementsPricePolicy(pricePolicyVersion)) {
+      // Never asked for: a job this image could neither run nor settle must not start.
+      this.logger.error(
+        `research.deep admit answered rule ${String(pricePolicyVersion)} job=${job.id}`,
+      );
+      await this.giveBack(job, request);
+      throw this.unavailable();
+    }
     return {
+      pricePolicyVersion,
       billing: this.billingOf(result.outcome),
       size: result.size,
       priceMicroUsd:
         result.outcome === DeepResearchAdmissionOutcome.PAID ? result.priceMicroUsd : 0,
       maxCostMicroUsd: result.maxCostMicroUsd ?? null,
+      ...optionCapsFieldOf(result.optionCaps, request.options),
+      ...retentionFieldOf(result.reportRetentionDays),
     };
   }
 
@@ -462,13 +578,14 @@ export class DeepResearchAdmissionService {
       chatUserMessageId: request.chatUserMessageId,
       chatAssistantMessageId: request.chatAssistantMessageId,
       planSlug: context.facts.planSlug,
+      openTier: context.facts.openTier === true,
       startedByAdmin: context.facts.isAdmin,
       caps,
       reserveMicroUsd: reserveFor(caps, context.prices),
-      planState: initialPlanState({
-        topic: request.topic,
-        questions: request.questions,
-      }),
+      planState: initialPlanState(
+        { topic: request.topic, questions: request.questions },
+        request.scope,
+      ),
       now,
       expiresAt: this.expiryOf(now),
     };
@@ -504,7 +621,7 @@ export class DeepResearchAdmissionService {
       reserveMicroUsd,
       userBudgetMicroUsd,
       startsPerUserPerDay: limits.startsPerUserPerDay,
-      queuePlacesReservedForPaid: limits.queuePlacesReservedForPaid,
+      maxQueuedFreeJobs: limits.maxQueuedFreeJobs,
     };
   }
 
@@ -554,6 +671,7 @@ export class DeepResearchAdmissionService {
         priceMicroUsd: result.priceMicroUsd,
         creditAvailableMicroUsd: result.creditAvailableMicroUsd,
         ...(result.budget === undefined ? {} : { budget: result.budget }),
+        ...(result.eligibility === undefined ? {} : { eligibility: result.eligibility }),
       },
     );
   }

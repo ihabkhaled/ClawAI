@@ -161,6 +161,11 @@ do not read the history table to build either.
   `danger` key at info level beyond what the history row already holds.
 - Bounds protect against a typo: a `max` that lets one admin set a free turn to a million dollars is a defect.
 
+- A number that only its editors may see takes `confidential: true`. First make the service call `redactHistory` in its history
+  endpoint and leave value and reason out of its audit line, then add the service to `tools/__tests__/confidential-settings.test.mjs`
+  ([ADR-343](../docs/13-adr/adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md)).
+- A value that must move in whole steps (a percent in basis points) takes `multipleOf`; `step` is only the editor's hint.
+
 ## Failure modes
 
 - Converting one of the two $0.15 copies and leaving the other: the services disagree and the guard lets through a turn the

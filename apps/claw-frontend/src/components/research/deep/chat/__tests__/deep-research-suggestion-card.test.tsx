@@ -9,12 +9,19 @@ import type { DeepResearchSuggestion } from '@/types/deep-research-chat.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 
 const chat = vi.hoisted(() => ({ createMessage: vi.fn(), getMessagesPaginated: vi.fn() }));
-const research = vi.hoisted(() => ({ eligibility: vi.fn(), preflight: vi.fn() }));
+const research = vi.hoisted(() => ({
+  eligibility: vi.fn(),
+  preflight: vi.fn(),
+  checkDisclosure: vi.fn(),
+}));
 vi.mock('@/repositories/chat/chat.repository', () => ({ chatRepository: chat }));
 vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: research,
 }));
 vi.mock('@/lib/i18n', async () => (await import('./deep-chat-i18n.mock')).deepChatI18nModule());
+vi.mock('@/components/chat/chat-limit-notice-card', () => ({
+  ChatLimitNoticeCard: () => <p data-testid="limit-notice" />,
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -33,7 +40,6 @@ const eligibility = (over: Partial<NonNullable<DeepResearchEligibility['allowanc
     caps: null,
     monthlyJobs: 5,
     jobsUsedThisMonth: 0,
-    estimatedMaxCostMicroUsd: 0,
     pricesSet: true,
     allowance: {
       size: 'STANDARD',
@@ -77,6 +83,38 @@ describe('the AUTO suggestion card', () => {
     chat.getMessagesPaginated.mockReset().mockResolvedValue({ data: [question], meta: {} });
     research.eligibility.mockReset();
     research.preflight.mockReset();
+  });
+
+  it('shows the privacy warning for a flagged question, and closing it frees the button', async () => {
+    research.checkDisclosure.mockResolvedValue({
+      findings: [{ category: 'PERSONAL', excerpt: 'ja…' }],
+      revision: 'r1',
+      recipients: ['SEARCH_ENGINES'],
+      sendAsWrittenAllowed: true,
+      redacted: { topic: '[removed]', questions: [], focus: null },
+    });
+    show({ ...eligibility({}), disclosureCheck: true });
+    await screen.findByText(/3 of 5 included jobs left/);
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Run Deep research' });
+    fireEvent.click(button);
+    expect(await screen.findByTestId('deep-disclosure')).toBeTruthy();
+    fireEvent.keyDown(screen.getByTestId('deep-disclosure'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('deep-disclosure')).toBeNull());
+    expect(button.disabled).toBe(false);
+    expect(chat.createMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows the plan limit on the card when the server refuses the send', async () => {
+    chat.createMessage.mockRejectedValue(
+      Object.assign(new Error('Feature not available on your plan'), {
+        code: 'PLAN_FEATURE_DISABLED',
+        status: 403,
+      }),
+    );
+    show(eligibility({}));
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    expect(await screen.findByTestId('limit-notice')).toBeTruthy();
   });
 
   it('says how many jobs are left and that it uses one, and starts nothing by itself', async () => {
@@ -214,5 +252,22 @@ describe('the AUTO suggestion card', () => {
     expect(
       (screen.getByRole('button', { name: 'Run Deep research' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+});
+
+describe('the choices on the AUTO suggestion card', () => {
+  beforeEach(() => {
+    chat.createMessage.mockReset().mockResolvedValue({ id: 'new', threadId: 'thread-1' });
+    chat.getMessagesPaginated.mockReset().mockResolvedValue({ data: [question], meta: {} });
+  });
+
+  it('offers the start card language and date fields, automatic by default', async () => {
+    show(eligibility({}));
+    expect(screen.getByTestId('deep-scope')).toBeTruthy();
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    await waitFor(() => expect(chat.createMessage).toHaveBeenCalledTimes(1));
+    expect(chat.createMessage.mock.calls[0]?.[0]).not.toHaveProperty('languageScope');
+    expect(chat.createMessage.mock.calls[0]?.[0]).not.toHaveProperty('dateScope');
   });
 });

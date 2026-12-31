@@ -92,6 +92,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Reconnect your YouTube channel',
         body: 'Uploads are on hold until you reconnect.',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'Your deep research is waiting for you',
+        body: 'It reached your spending limit. Add money or finish now before the deadline.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'Your deep research is ready',
         body: 'Open Deep research to see the results.',
@@ -206,6 +210,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'أعد ربط قناتك على YouTube',
         body: 'عمليات الرفع متوقفة مؤقتًا حتى تعيد الربط.',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'بحثك المعمّق ينتظرك',
+        body: 'وصل إلى حد الإنفاق الذي حددته. أضف رصيدًا أو أنهِه الآن قبل الموعد النهائي.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'بحثك المتعمق جاهز',
         body: 'افتح البحث المتعمق لرؤية النتائج.',
@@ -319,6 +327,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'Reconnectez votre chaîne YouTube',
         body: 'Les envois sont suspendus jusqu’à la reconnexion.',
+      },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'Votre recherche approfondie vous attend',
+        body: 'Votre plafond de dépense est atteint. Ajoutez de l’argent ou terminez maintenant avant l’échéance.',
       },
       DEEP_RESEARCH_READY: {
         title: 'Votre recherche approfondie est prête',
@@ -436,6 +448,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Ricollega il tuo canale YouTube',
         body: 'I caricamenti sono in pausa finché non lo ricolleghi.',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'La tua ricerca approfondita ti aspetta',
+        body: 'Ha raggiunto il tuo limite di spesa. Aggiungi denaro o termina ora prima della scadenza.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'La tua ricerca approfondita è pronta',
         body: 'Apri Ricerca approfondita per vedere i risultati.',
@@ -551,6 +567,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'Verbinden Sie Ihren YouTube-Kanal erneut',
         body: 'Uploads sind angehalten, bis Sie sich erneut verbinden.',
+      },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'Deine Tiefenrecherche wartet auf dich',
+        body: 'Dein Ausgabenlimit ist erreicht. Stocke auf oder beende sie jetzt vor Ablauf der Frist.',
       },
       DEEP_RESEARCH_READY: {
         title: 'Ihre Tiefenrecherche ist fertig',
@@ -669,6 +689,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Vuelve a conectar tu canal de YouTube',
         body: 'Las subidas están en pausa hasta que vuelvas a conectarlo.',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'Tu investigación a fondo te espera',
+        body: 'Alcanzó tu límite de gasto. Añade dinero o termina ahora antes del plazo.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'Tu investigación profunda está lista',
         body: 'Abre Investigación profunda para ver los resultados.',
@@ -783,6 +807,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'Volte a ligar o seu canal do YouTube',
         body: 'Os carregamentos estão em pausa até voltar a ligar.',
+      },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'Sua pesquisa aprofundada está esperando você',
+        body: 'Ela atingiu seu limite de gasto. Adicione dinheiro ou finalize agora antes do prazo.',
       },
       DEEP_RESEARCH_READY: {
         title: 'A sua pesquisa aprofundada está pronta',
@@ -900,6 +928,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Подключите канал YouTube заново',
         body: 'Загрузки приостановлены, пока вы не подключите его снова.',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'Ваше глубокое исследование ждёт ответа',
+        body: 'Достигнут ваш лимит расходов. Добавьте деньги или завершите сейчас до крайнего срока.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'Глубокое исследование готово',
         body: 'Откройте «Глубокое исследование», чтобы увидеть результаты.',
@@ -1013,6 +1045,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: '请重新连接你的 YouTube 频道',
         body: '在你重新连接之前，上传会暂停。',
+      },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: '您的深度研究正在等您答复',
+        body: '已达到您设定的消费上限。请在截止时间前追加金额或立即结束。',
       },
       DEEP_RESEARCH_READY: {
         title: '你的深度研究已完成',
@@ -1128,6 +1164,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'YouTube チャンネルを再接続してください',
         body: '再接続するまでアップロードは保留されます。',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'ディープリサーチが回答を待っています',
+        body: '利用上限に達しました。期限までに追加入金するか、今すぐ終了してください。',
+      },
       DEEP_RESEARCH_READY: {
         title: '詳細リサーチが完了しました',
         body: '詳細リサーチを開いて結果を確認してください。',
@@ -1242,6 +1282,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'अपना YouTube चैनल दोबारा जोड़ें',
         body: 'दोबारा जोड़ने तक अपलोड रुके हुए हैं।',
       },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'आपकी गहन रिसर्च आपका इंतज़ार कर रही है',
+        body: 'यह आपकी खर्च सीमा तक पहुँच गई है। समय सीमा से पहले पैसे जोड़ें या अभी समाप्त करें।',
+      },
       DEEP_RESEARCH_READY: {
         title: 'आपका गहन शोध तैयार है',
         body: 'नतीजे देखने के लिए गहन शोध खोलें।',
@@ -1354,6 +1398,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'เชื่อมต่อช่อง YouTube ของคุณอีกครั้ง',
         body: 'การอัปโหลดถูกพักไว้จนกว่าคุณจะเชื่อมต่อใหม่',
+      },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'การค้นคว้าเชิงลึกของคุณรอคำตอบอยู่',
+        body: 'ใช้ถึงวงเงินที่คุณตั้งไว้แล้ว เติมเงินหรือสรุปผลตอนนี้ก่อนถึงกำหนด',
       },
       DEEP_RESEARCH_READY: {
         title: 'การค้นคว้าเชิงลึกของคุณพร้อมแล้ว',
@@ -1468,6 +1516,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'کانال یوتیوب خود را دوباره متصل کنید',
         body: 'تا زمان اتصال دوباره، آپلودها متوقف است.',
+      },
+      DEEP_RESEARCH_NEEDS_ANSWER: {
+        title: 'پژوهش عمیق شما منتظر شماست',
+        body: 'به سقف هزینهٔ شما رسیده است. پیش از مهلت پول اضافه کنید یا همین حالا تمامش کنید.',
       },
       DEEP_RESEARCH_READY: {
         title: 'پژوهش عمیق شما آماده است',

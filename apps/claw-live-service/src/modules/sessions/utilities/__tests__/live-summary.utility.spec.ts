@@ -1,4 +1,4 @@
-import { LiveCapability, LiveSessionState } from '../../../../generated/prisma';
+import { LiveCapability, LiveRunStatus, LiveSessionState } from '../../../../generated/prisma';
 import type { SourceResolution } from '../../../sources/types/source-resolution.types';
 import { summaryMediaAccrual, summaryResolution } from '../live-summary.utility';
 
@@ -24,7 +24,7 @@ describe('summaryResolution', () => {
 
 describe('summaryMediaAccrual', () => {
   const session = { summary: true, accruedMediaSeconds: 120 };
-  const run = { processedMediaSeconds: 180 };
+  const run = { processedMediaSeconds: 180, status: LiveRunStatus.ACTIVE };
 
   it('accrues the media seconds processed since the last accrual', () => {
     expect(summaryMediaAccrual(session, run, LiveSessionState.ACTIVE)).toEqual({
@@ -37,15 +37,20 @@ describe('summaryMediaAccrual', () => {
     });
   });
 
+  it('accrues nothing once the run failed: there is no report to pay for', () => {
+    const failed = { ...run, status: LiveRunStatus.FAILED };
+    expect(summaryMediaAccrual(session, failed, LiveSessionState.ACTIVE)).toBeNull();
+  });
+
   it('accrues nothing for play-along sessions, without progress, or while waiting for credits', () => {
     expect(
       summaryMediaAccrual({ ...session, summary: false }, run, LiveSessionState.ACTIVE),
     ).toBeNull();
     expect(
-      summaryMediaAccrual(session, { processedMediaSeconds: 120 }, LiveSessionState.ACTIVE),
+      summaryMediaAccrual(session, { ...run, processedMediaSeconds: 120 }, LiveSessionState.ACTIVE),
     ).toBeNull();
     expect(
-      summaryMediaAccrual(session, { processedMediaSeconds: 60 }, LiveSessionState.ACTIVE),
+      summaryMediaAccrual(session, { ...run, processedMediaSeconds: 60 }, LiveSessionState.ACTIVE),
     ).toBeNull();
     expect(summaryMediaAccrual(session, run, LiveSessionState.CREDITS_REQUIRED)).toBeNull();
     expect(summaryMediaAccrual(session, null, LiveSessionState.ACTIVE)).toBeNull();

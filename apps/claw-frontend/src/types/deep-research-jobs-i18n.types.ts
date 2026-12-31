@@ -22,9 +22,67 @@ export type DeepResearchJobsLocaleTranslation = {
     queued: string;
     running: string;
     writing: string;
+    extending: string;
+    pausedBudget: string;
+    pausedOwner: string;
+    waitingRemote: string;
+    working: string;
     completed: string;
     completedPartial: string;
     cancelled: string;
+    failed: string;
+  };
+  pause: {
+    budget: string;
+    owner: string;
+    consent: string;
+    outage: string;
+    busy: string;
+    deadline: string;
+    extending: string;
+    noTopUp: string;
+    amountLabel: string;
+    add: string;
+    addAmount: string;
+    range: string;
+    finish: string;
+    finishTitle: string;
+    finishBody: string;
+    keep: string;
+    failed: string;
+  };
+  money: {
+    title: string;
+    limit: string;
+    used: string;
+    held: string;
+    left: string;
+    charged: string;
+    returned: string;
+    lineBase: string;
+    lineVideo: string;
+    lineLanguages: string;
+    lineExhaustive: string;
+    lineReview: string;
+    lineUsed: string;
+    chargedInFull: string;
+    jobChargedInFull: string;
+  };
+  /** The server's amounts, added to the cancel and finish questions. */
+  consequence: {
+    cancelNow: string;
+    finishNow: string;
+  };
+  ownerPause: {
+    pause: string;
+    resume: string;
+    pausing: string;
+    until: string;
+    finish: string;
+    finishTitle: string;
+    finishBody: string;
+    confirm: string;
+    keep: string;
     failed: string;
   };
   origin: {
@@ -114,6 +172,10 @@ export type DeepResearchJobsLocaleTranslation = {
     delete: string;
     export: string;
     noReport: string;
+    pauseDecided: string;
+    nothingToFinish: string;
+    pauseUnavailable: string;
+    reportFundsSpent: string;
   };
   form: {
     model: string;
@@ -145,6 +207,8 @@ export type DeepResearchJobsLocaleTranslation = {
     /** The start card's line for a job bought with a budget (replaces "you are not charged money"). */
     who: string;
     label: string;
+    /** Heading of the optional extras a job can be given. */
+    options: string;
     range: string;
     fee: string;
     confirm: string;
@@ -153,11 +217,33 @@ export type DeepResearchJobsLocaleTranslation = {
     buyCta: string;
     buyNoCredit: string;
   };
+  quote: {
+    title: string;
+    body: string;
+    kept: string;
+    keptForever: string;
+    dailyLimit: string;
+    unavailable: string;
+  };
   refusal: {
     noCreditOrLimit: string;
     emailNotVerified: string;
     accountTooNew: string;
     budgetOutOfRange: string;
+  };
+  report: {
+    versionLabel: string;
+    written: string;
+    version: string;
+    languageLabel: string;
+    original: string;
+    translating: string;
+    edit: string;
+    editLabel: string;
+    save: string;
+    cancel: string;
+    translateFailed: string;
+    saveFailed: string;
   };
   detail: {
     back: string;
@@ -174,5 +260,7 @@ export type DeepResearchJobsLocaleTranslation = {
     counters: string;
     notFoundTitle: string;
     notFoundDescription: string;
+    keptUntil: string;
+    noExpiry: string;
   };
 };

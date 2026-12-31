@@ -14,6 +14,8 @@ import {
   ANTHROPIC_STOP_REASON_MAP,
   ANTHROPIC_VERSION_HEADER,
 } from '../constants/anthropic-native-transport.constants';
+import { MODEL_TURN_LENGTH_FINISH_REASONS } from '../constants/model-turn.constants';
+import { ANTHROPIC_TOOL_USE_BLOCK_TYPE } from '../constants/provider-tool.constants';
 import type {
   AnthropicMessageContent,
   AnthropicMessagesResponse,
@@ -46,6 +48,15 @@ export function readAnthropicMessageContent(
     finishReason: mapAnthropicStopReason(response.stop_reason),
     hasContent: Array.isArray(response.content),
   };
+}
+
+/** True when the output limit ended a reply that was asking for a tool: that call is incomplete. */
+export function isCutToolCall(content: unknown, finishReason: string): boolean {
+  return (
+    MODEL_TURN_LENGTH_FINISH_REASONS.has(finishReason) &&
+    Array.isArray(content) &&
+    content.some((block) => (block as { type?: unknown }).type === ANTHROPIC_TOOL_USE_BLOCK_TYPE)
+  );
 }
 
 /** Headers of a native Messages call. The key is the connector's, never a user's. */

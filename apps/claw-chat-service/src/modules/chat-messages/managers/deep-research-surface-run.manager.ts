@@ -48,6 +48,8 @@ import {
   readSurfaceMarker,
   readSurfacePlan,
 } from '../utilities/deep-research-surface-metadata.utility';
+import { needsFundingGrant } from '../utilities/deep-research-funding.utility';
+import { runWithTurnEffort, storedEffortOf } from '../utilities/turn-effort.utility';
 import { runWithDeepResearchSources } from '../utilities/deep-research-surface-scope.utility';
 import { requestPicks, surfaceSpec } from '../utilities/deep-research-surface-spec.utility';
 import type { ChatMessage } from '../../../generated/prisma';
@@ -201,6 +203,10 @@ export class DeepResearchSurfaceRunManager {
     if (evidence === null || user === null) {
       return null;
     }
+    if (needsFundingGrant(evidence)) {
+      this.logger.error(`prepare: job ${found.jobId} has no funding grant; no model is called`);
+      return null;
+    }
     const parsed = surfaceSpec(found.plan.kind).schema.safeParse({
       ...found.plan.request,
       content: user.content,
@@ -256,8 +262,9 @@ export class DeepResearchSurfaceRunManager {
       rerun: mode.rerun,
       consumed: false,
     };
-    await runWithDeepResearchSources(scope, () =>
-      runner(found.plan.kind, userId, prepared.request),
+    const user = await this.messages.findById(found.plan.userMessageId);
+    await runWithTurnEffort(storedEffortOf(user?.metadata), () =>
+      runWithDeepResearchSources(scope, () => runner(found.plan.kind, userId, prepared.request)),
     );
   }
 

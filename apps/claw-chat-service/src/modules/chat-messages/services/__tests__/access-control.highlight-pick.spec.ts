@@ -174,3 +174,26 @@ describe('AccessControlService.assertCanUsePlatformHighlightPick', () => {
     await expect(run()).rejects.toMatchObject({ code: 'ENTITLEMENTS_UNAVAILABLE', status: 503 });
   });
 });
+
+describe('a Highlight pick only bought credit opens (ADR-350)', () => {
+  const service = new AccessControlService({} as unknown as PaygMeter);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getEntitlements.mockResolvedValue(entitlements({ creditUnlockedModels: ['OPENAI/gpt-5'] }));
+    isExposed.mockResolvedValue(true);
+    getCostClass.mockResolvedValue(ModelCostClass.PREMIUM);
+    hasPublishedPrice.mockResolvedValue(true);
+    resolveCapabilities.mockResolvedValue({ vision: MediaCapabilityState.SUPPORTED });
+  });
+
+  it("passes when the user's wallet pays", async () => {
+    await expect(service.assertCanUseHighlightPick('u1', PICK)).resolves.toBeUndefined();
+  });
+
+  it('is refused when the platform pays', async () => {
+    await expect(service.assertCanUsePlatformHighlightPick('u1', PICK)).rejects.toMatchObject({
+      code: 'HIGHLIGHT_MODEL_NOT_ALLOWED',
+    });
+  });
+});

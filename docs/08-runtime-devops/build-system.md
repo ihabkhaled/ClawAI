@@ -233,4 +233,5 @@ range. To update, `npm run node:bump -- x.y.z`
 - `npm run security:fix` runs `tools/security/audit-fix.mjs`: it pins the patched release of any production dependency flagged by `npm audit`, resolves it again with `npm update --package-lock-only`, checks that the new lockfile still holds every package it names, re-audits, and rolls back on failure. Pre-commit and a daily workflow call it (ADR-202).
 - Root `overrides` pin transitive packages that carry an advisory (for example `ip-address` ^10.7.5, pulled in by `geoip-country`, and `follow-redirects`). Remove an override once the parent package ships the fix.
 - 2026-12-05: the `minimatch` override now needs at least 11.0.10 (Dependabot alert #177, development only).
+- 2026-12-30: the floor moved to 11.0.25 (GHSA-p9q2-3w37-w9wr), and the lockfile refresh took `tar` past GHSA-h4px-73qx-fmc4. `tar` has no override; the lockfile holds the patched release.
 - `geoip-country` (apps/claw-auth-service) is the offline country lookup for the admin Users page (ADR-200): 8 MB, pure JavaScript, no install script.

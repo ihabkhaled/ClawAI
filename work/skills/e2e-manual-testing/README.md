@@ -2,8 +2,8 @@
 
 Tests the real system, not the mocks.
 
-- [e2e-scenario-design](e2e-scenario-design.md)
+- e2e-scenario-design (not written yet)
 - [manual-api-testing](manual-api-testing.md)
 - [manual-ui-exploratory](manual-ui-exploratory.md)
-- [rbac-testing](rbac-testing.md)
-- [uat-scenario-generation](uat-scenario-generation.md)
+- rbac-testing (not written yet)
+- uat-scenario-generation (not written yet)

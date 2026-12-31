@@ -7,6 +7,7 @@ export type SitemapCursor = {
 
 export type PublicChatDiscoveryRow = {
   id: string;
+  ownerUserId: string;
   publicShareId: string;
   contentLocale: string;
   title: string;

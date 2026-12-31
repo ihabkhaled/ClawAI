@@ -90,3 +90,8 @@ every metered call wrote two usage rows. Acceptance:
 - `apps/claw-auth-service/src/modules/quota/utilities/quota-window.utility.ts`
 
 Related: [`rules/28-billing-integrity-and-api-contracts.md`](28-billing-integrity-and-api-contracts.md)
+
+## Enforcement
+
+- Mechanism: `apps/claw-chat-service/src/modules/chat-messages/services/__tests__/message-created-publishers.spec.ts` - a new publisher without the access mode fails.
+- Mechanism: `apps/claw-auth-service/src/modules/plans/utilities/__tests__/quota-window-coherence.utility.spec.ts` - quota windows stay coherent.

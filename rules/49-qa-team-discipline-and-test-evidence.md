@@ -34,6 +34,11 @@ Nobody has to re-state this. Asking for "tests" is asking for all of it, with
 the evidence §4 requires. A lane that could not be run is **reported as not
 run** — never assumed, never fabricated.
 
+## 0a. Every language, split across agents (owner, 2026-12-30)
+
+A test of the site covers **every site language**, with 5 to 6 cases in each, and **one subagent per language**. A large
+test set of any other kind is split across 5 to 10 subagents. One agent never runs a large set alone.
+
 ## 1. Unit tests are the floor, not the ceiling
 
 A green suite proves the code does what you thought. It does not prove the
@@ -131,3 +136,7 @@ it is the defect reaching the user.
 The evidence this rule asks for now lives in `docs/qa-evidence/<date>-<slug>.md`, one per batch, with fifteen
 fixed lanes and a machine check in CI: [rules/60](60-qa-evidence-is-mandatory-and-machine-checked.md),
 [QA-WORKFLOW.md](../QA-WORKFLOW.md).
+
+## Enforcement
+
+- Mechanism: `tools/qa/evidence.mjs` - rejects a QA record with an open lane. Who played which role is review only.

@@ -146,6 +146,14 @@ payment-service starts.** See `docs/11-runbooks/runbook-payg-credit.md`.
 
 Published by research-service when a Deep research job has its sources. chat-service `DeepResearchReportConsumer` writes the report with the job model (through the token chokepoint) and calls back `POST /internal/research/deep/jobs/:id/report`. One replica gets each event (per-service queue); a Redis done marker and lock make a replay or a second replica a no-op.
 
+### research.deep_job.priced_sources_ready (2026-12-30, nothing sends it yet)
+
+The same moment for a job whose `pricePolicyVersion` is above 1, with that number in the payload (`DeepResearchPricedSourcesReadyPayload`).
+It has its own name so that a chat-service image from before the rule, which has no queue for the name, can never write the report.
+chat-service subscribes from this release on, so the queue exists before the first one is sent. The report writer handles it like the event
+above, but the job pays: each model call needs a grant from research-service (`.../report-calls`). Without one it calls no model, writes an
+error line and acks. research-service sends again until a report comes back and ends the job without one, all returned, if none does.
+
 ## File requests and deliveries (ADR-318, ADR-321, 2026-12-22)
 
 No new event. Two payloads carry more:

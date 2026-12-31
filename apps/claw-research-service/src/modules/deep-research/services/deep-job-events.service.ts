@@ -49,6 +49,21 @@ export class DeepJobEventsService {
     void this.send(EventPattern.AUDIT_EVENT, payload, job.id);
   }
 
+  /** An administrator's takedown: who, which job, and whether a link existed. Never the token. */
+  shareTakenDown(adminId: string, jobId: string, removed: boolean): void {
+    const payload: AuditEventPayload = {
+      timestamp: new Date().toISOString(),
+      correlationId: jobId,
+      userId: adminId,
+      action: AuditAction.DELETE,
+      severity: AuditSeverity.MEDIUM,
+      resource: DEEP_JOB_AUDIT_RESOURCE,
+      resourceId: jobId,
+      details: { event: DeepJobAuditEvent.SHARE_TAKEDOWN, removed },
+    };
+    void this.send(EventPattern.AUDIT_EVENT, payload, jobId);
+  }
+
   /**
    * The job ended: one audit line with the end status and counters (ids and codes only). Call it only after the row is
    * saved (rule 17). Audit-service is the one consumer, through `audit.event`; there is no separate finished event.

@@ -13,11 +13,64 @@ export type DeepResearchLocaleTranslation = {
     start: string;
     starting: string;
   };
+  scope: {
+    advanced: string;
+    languages: string;
+    languageAutomatic: string;
+    languageSingle: string;
+    languageChosen: string;
+    languageAll: string;
+    languagesHint: string;
+    dates: string;
+    dateAuto: string;
+    dateDay: string;
+    dateWeek: string;
+    dateMonth: string;
+    dateYear: string;
+    dateAll: string;
+    dateCustom: string;
+    from: string;
+    to: string;
+    incomplete: string;
+  };
+  disclosure: {
+    withdraw: string;
+    withdrawTitle: string;
+    withdrawBody: string;
+    withdrawFailed: string;
+    title: string;
+    intro: string;
+    categoryCredential: string;
+    categoryPersonal: string;
+    categoryHealthMoney: string;
+    categoryConfidential: string;
+    recipients: string;
+    limits: string;
+    credential: string;
+    edit: string;
+    remove: string;
+    send: string;
+  };
+  voice: {
+    button: string;
+    title: string;
+    leaves: string;
+    cost: string;
+    review: string;
+    confirm: string;
+    cancel: string;
+    recording: string;
+    stop: string;
+    discard: string;
+    transcribing: string;
+    added: string;
+    failed: string;
+    micFailed: string;
+  };
   cost: {
     who: string;
     limits: string;
-    estimate: string;
-    noPrices: string;
+    spendStop: string;
     usedThisMonth: string;
   };
   jobs: {
@@ -46,6 +99,7 @@ export type DeepResearchLocaleTranslation = {
     featureOff: string;
     planChanged: string;
     tooManyRestarts: string;
+    consentMissing: string;
     internalError: string;
   };
   refusal: {

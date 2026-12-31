@@ -11,7 +11,7 @@ export function useDeepResearchBubble(
   messageId: string,
 ): UseDeepResearchBubbleReturn {
   const job = useDeepResearchJob(jobId, threadId);
-  const cancel = useDeepResearchCancel(jobId);
+  const cancel = useDeepResearchCancel(jobId, job.job?.money);
   const stop = useDeepResearchStop(jobId, threadId, messageId);
   const summary = useDeepResearchSummarize(threadId, messageId);
   return { ...job, cancel, stop, summary };

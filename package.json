@@ -1,6 +1,6 @@
 {
   "name": "claw",
-  "version": "1.350.0",
+  "version": "1.367.3",
   "private": true,
   "description": "Claw — Local-first AI orchestration platform (microservices)",
   "workspaces": [
@@ -52,6 +52,7 @@
     "format:baseline": "node tools/format/ratchet.mjs baseline",
     "format:check": "node tools/format/ratchet.mjs check",
     "progress:board": "node tools/progress/board.mjs",
+    "record": "node tools/knowledge/shipped-record.mjs",
     "main:pull": "node tools/slice/pull-main.mjs",
     "slice:start": "node tools/slice/ledger.mjs start",
     "slice:set": "node tools/slice/ledger.mjs set",
@@ -69,6 +70,8 @@
     "qa:start-image": "node tools/qa/start-service-image.mjs",
     "qa:evidence:check": "node tools/qa/evidence.mjs check",
     "qa:evidence:lanes": "node tools/qa/evidence.mjs lanes",
+    "disk:check": "node tools/dev/disk-cleanup.mjs",
+    "disk:clean": "node tools/dev/disk-cleanup.mjs --apply",
     "gates:receipt": "node tools/affected/index.mjs gates",
     "ci:parity": "node tools/gates/ci-parity.mjs",
     "ci:watch": "node tools/gates/ci-watch.mjs",
@@ -181,14 +184,15 @@
     "image-size": "^2.0.4",
     "ip-address": "^10.7.5",
     "effect": "^3.22.5",
-    "minimatch@>=7.0.0 <11.0.10": "^11.0.10",
+    "minimatch@>=7.0.0 <11.0.25": "^11.0.25",
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
     },
     "eslint-plugin-react": {
       "eslint": "$eslint"
     },
-    "domutils": "^4.1.2"
+    "domutils": "^4.1.2",
+    "katex": "^0.18.2"
   },
   "allowScripts": {
     "argon2@0.45.1": true,

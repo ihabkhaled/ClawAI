@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { start as startAiAlerts } from './ai-alerts/index.js';
 import { start as startAlerting } from './alerting/index.js';
+import { start as startEvidence } from './evidence/index.js';
 import { startWatchdogHttpServer } from './http/server.js';
 import { start as startResponse } from './response/index.js';
 import { start as startRetention } from './retention/index.js';
@@ -119,6 +120,7 @@ async function bootstrap(): Promise<void> {
       startAiAlerts();
     }),
     startCrossCuttingJob('self-test', startSelfTest),
+    startCrossCuttingJob('evidence', startEvidence),
     startCrossCuttingJob('alerting', () => startAlerting({ startHttpServer: false })),
     startCrossCuttingJob('http-server', async () => {
       await startWatchdogHttpServer();

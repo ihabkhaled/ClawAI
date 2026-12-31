@@ -131,14 +131,25 @@ export class ChatSharesRepository {
   async findPublicAsset(
     publicShareId: string,
     publicAssetId: string,
-  ): Promise<{ storedFileId: string; mimeType: string } | null> {
-    return this.prisma.chatShareMessageAsset.findFirst({
+  ): Promise<{ storedFileId: string; mimeType: string; ownerUserId: string } | null> {
+    const asset = await this.prisma.chatShareMessageAsset.findFirst({
       where: {
         publicAssetId,
         message: { share: { publicShareId, status: ChatShareStatus.ACTIVE } },
       },
-      select: { storedFileId: true, mimeType: true },
+      select: {
+        storedFileId: true,
+        mimeType: true,
+        message: { select: { share: { select: { ownerUserId: true } } } },
+      },
     });
+    return asset === null
+      ? null
+      : {
+          storedFileId: asset.storedFileId,
+          mimeType: asset.mimeType,
+          ownerUserId: asset.message.share.ownerUserId,
+        };
   }
 
   async create(data: Prisma.ChatShareCreateInput): Promise<ChatShare> {
@@ -189,6 +200,7 @@ export class ChatSharesRepository {
       take: limit,
       select: {
         id: true,
+        ownerUserId: true,
         publicShareId: true,
         contentLocale: true,
         title: true,

@@ -41,6 +41,53 @@ function discoverySetting(input: {
  * The hard ceilings (5,000 pages read, 20,000 links seen) stay in code as invariants and no key here can pass them.
  */
 export const deepDiscoverySettings = {
+  adaptiveRoutingEnabled: defineSetting({
+    key: 'research.deepRouting.adaptiveEnabled',
+    type: SettingType.Bool,
+    default: false,
+    unit: '',
+    description:
+      'Off (exhaustive): every search of a Deep research job goes to every engine row. On (adaptive): the first searches go to every row, later ones to the rows that found the most new links, answered reliably, fast and cheaply for this job, plus one of the others in turn. If none of the chosen rows answers, the rest are asked, so no search is lost.',
+    group: GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  routingSampleQueries: discoverySetting({
+    key: 'research.deepRouting.sampleQueries',
+    default: 6,
+    min: 1,
+    max: 50,
+    unit: 'queries',
+    description: 'Adaptive routing only: searches sent to every engine row before rows are ranked.',
+  }),
+  routingEnginesPerQuery: discoverySetting({
+    key: 'research.deepRouting.enginesPerQuery',
+    default: 3,
+    min: 1,
+    max: 20,
+    unit: 'rows',
+    description:
+      'Adaptive routing only: best ranked engine rows asked for each search, besides the one other row asked in turn.',
+  }),
+  maxQueriesWithoutNewSite: discoverySetting({
+    key: 'research.deepStop.maxQueriesWithoutNewSite',
+    default: 40,
+    min: 0,
+    max: 500,
+    unit: 'queries',
+    description:
+      'A job stops searching as saturated after this many answered searches in a row that brought no website it did not already have, once every planned language had its first search. 0 turns this rule off.',
+  }),
+  minNewSitesPerRound: discoverySetting({
+    key: 'research.deepStop.minNewSitesPerRound',
+    default: 1,
+    min: 0,
+    max: 100,
+    unit: 'sites',
+    description:
+      'A follow-up round starts only if the one before brought at least this many new websites, a new conflicting account or fewer weak sub-questions. 0 turns this rule off.',
+  }),
   pagesPerQuery: discoverySetting({
     key: 'research.deepDiscovery.pagesPerQuery',
     default: 2,

@@ -881,3 +881,40 @@ describe('RuntimeV2Store', () => {
     ).rejects.toThrow(/catalog/i);
   });
 });
+
+describe('RuntimeV2Store.appendPreview', () => {
+  const input = {
+    ...boundFixture(),
+    claimId: 'runtime_claim_00001',
+    turnId: 'runtime_turn_0000001',
+    text: 'So far',
+    hidden: false,
+    maxEvents: 150,
+  };
+  const ok = (): unknown => [
+    'OK',
+    JSON.stringify({ runId: input.runId, sequence: 3, eventId: 'runtime_event_00001' }),
+  ];
+
+  it('writes one turn-bound model.preview event under the run claim', async () => {
+    const redis = new QueueRedis();
+    redis.replies.push(ok(), ok());
+    const store = new RuntimeV2Store(redis);
+    await expect(store.appendPreview(input)).resolves.toBe(true);
+    await store.appendPreview({ ...input, text: '', hidden: true });
+
+    const [first, second] = redis.commands;
+    expect(first?.operation).toBe(RuntimeV2RedisOperation.APPEND_PREVIEW);
+    expect(JSON.parse(first?.arguments[3] ?? '{}')).toMatchObject({
+      type: 'model.preview',
+      turnId: input.turnId,
+      payload: { turnId: input.turnId, text: 'So far' },
+    });
+    expect(first?.arguments.slice(4, 6)).toEqual(['150', '0']);
+    expect(JSON.parse(second?.arguments[3] ?? '{}').payload).toEqual({
+      turnId: input.turnId,
+      text: '',
+      hidden: true,
+    });
+  });
+});

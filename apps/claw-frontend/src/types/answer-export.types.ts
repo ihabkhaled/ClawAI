@@ -1,4 +1,5 @@
 import type { AnswerExportFormat } from '@/enums/answer-export-format.enum';
+import type { MessageCitation } from '@/types/chat.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 
 export type AnswerExportOption = {
@@ -22,5 +23,7 @@ export type AnswerExportMenuProps = {
 
 export type AnswerExpandDialogProps = {
   content: string;
+  /** The sources the answer's `[n]` marks link to. */
+  citations?: readonly MessageCitation[];
   t: TranslateFunction;
 };

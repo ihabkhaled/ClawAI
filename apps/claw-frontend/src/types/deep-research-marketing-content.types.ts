@@ -50,8 +50,6 @@ export type DeepResearchMarketingDictionary = {
   plansIntro: string;
   /** Template with `{count}`. */
   plansJobs: string;
-  /** `{amount}`: what one included job may spend, from the plan catalogue. */
-  plansPerJobCap: string;
   plansUnlimited: string;
   plansNone: string;
   /** Template with `{price}`. */
@@ -59,6 +57,8 @@ export type DeepResearchMarketingDictionary = {
   plansPricingCta: string;
   faqTitle: string;
   faq: readonly DeepResearchMarketingFaqEntry[];
+  /** Replaces the answer of the last question (cost) once jobs are paid from credit. */
+  costAnswerPaid: string;
   closingTitle: string;
   closingBody: string;
 };

@@ -178,7 +178,23 @@ export function planFromReply(
     .slice(0, limits.maxQueries);
   return queries.length === 0
     ? null
-    : { version: 1, source: 'MODEL', language, subQuestions, queries, languages, countries };
+    : {
+        version: 1,
+        source: 'MODEL',
+        language,
+        subQuestions,
+        queries,
+        languages,
+        countries,
+        ...(parsed.data.recency === undefined && parsed.data.eventDate === undefined
+          ? {}
+          : {
+              dateHint: {
+                recency: parsed.data.recency ?? 'all',
+                eventDate: parsed.data.eventDate ?? null,
+              },
+            }),
+      };
 }
 
 /** What the job runs on when there is no planner, or its answer was unusable: its own words and today's queries. */

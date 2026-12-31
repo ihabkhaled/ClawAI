@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { withTurnEffortMetadata } from '../utilities/turn-effort.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   ChatDailyUsageKind,
@@ -13,6 +15,7 @@ import type { RuntimeV2ToolRow } from '../types/runtime-v2-outside-rows.types';
 import { type QuotableMessage } from '../types/message-quote.types';
 import { DEEP_RESEARCH_SURFACE_METADATA_KEY } from '../constants/deep-research-surface.constants';
 import type { DeepResearchSurfaceScope } from '../types/deep-research-surface.types';
+import { withoutUnusedReplies } from '../utilities/reply-choice.utility';
 import { takeUserMessageSlot } from '../utilities/deep-research-surface-scope.utility';
 import {
   isUnpublishedRuntimeStart,
@@ -23,14 +26,18 @@ import {
 
 @Injectable()
 export class ChatMessagesRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  /** `settings` is not `@Optional()`: a module that forgets it must fail at boot, not feed unused replies to a model. */
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings?: CachedSettingsReader,
+  ) {}
 
   /**
    * Any message that no limit check precedes (labs, seeded threads, answers).
    * A USER turn is still counted toward the day.
    */
   async create(unsafeData: CreateMessageData): Promise<ChatMessage> {
-    const data = toPostgresSafeMessage(unsafeData);
+    const data = toPostgresSafeMessage(withTurnEffortMetadata(unsafeData));
     if (data.role !== 'USER') return this.prisma.chatMessage.create({ data });
     // The run of a Deep research job's sources (rule 59): its first user message is the one stored at the send.
     const slot = takeUserMessageSlot();
@@ -87,7 +94,7 @@ export class ChatMessagesRepository {
     unsafeData: CreateMessageData,
     limit: number | null,
   ): Promise<ChatMessage | null> {
-    const data = toPostgresSafeMessage(unsafeData);
+    const data = toPostgresSafeMessage(withTurnEffortMetadata(unsafeData));
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${userId}`}, 0))`;
       const counted = await takeDailyUsage(transaction, {
@@ -114,6 +121,32 @@ export class ChatMessagesRepository {
    * within the `orderBy` order and returns what comes after it, rather than
    * an offset that shifts when a row is inserted ahead of it.
    */
+  /** The message of this thread that carries a Deep research job, if there is one. */
+  async findResearchMessage(threadId: string, jobId: string): Promise<ChatMessage | null> {
+    return this.prisma.chatMessage.findFirst({
+      where: { threadId, metadata: { path: ['deepResearch', 'jobId'], equals: jobId } },
+    });
+  }
+
+  /**
+   * The question and the report a chat opened on a finished research job starts with. Nothing is sent to a model, so
+   * neither counts toward the daily message limit.
+   */
+  async createResearchSeed(
+    question: CreateMessageData,
+    report: CreateMessageData,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.chatMessage.create({
+        data: { ...toPostgresSafeMessage(question), createdAt: now },
+      }),
+      this.prisma.chatMessage.create({
+        data: { ...toPostgresSafeMessage(report), createdAt: new Date(now.getTime() + 1) },
+      }),
+    ]);
+  }
+
   async findByThreadId(
     threadId: string,
     before: string | undefined,
@@ -157,11 +190,13 @@ export class ChatMessagesRepository {
    *
    * Ascending, unpaginated, and capped by the caller — a published snapshot has
    * to be the complete transcript in the order it happened, and paging it would
-   * risk publishing a conversation with a hole in the middle.
+   * risk publishing a conversation with a hole in the middle. The replies the
+   * user did not pick in a comparison are left out (ADR-351).
    */
   async findAllByThreadIdAscending(threadId: string, take: number): Promise<ChatMessage[]> {
+    const used = await withoutUnusedReplies(this.prisma, this.settings, { threadId });
     return this.prisma.chatMessage.findMany({
-      where: { threadId },
+      where: { threadId, ...used },
       orderBy: { createdAt: 'asc' },
       take,
     });
@@ -176,8 +211,12 @@ export class ChatMessagesRepository {
     });
   }
 
-  async countByThreadId(threadId: string): Promise<number> {
-    return this.prisma.chatMessage.count({ where: { threadId } });
+  /** `usedOnly` leaves out the replies the user did not pick, as a share does. */
+  async countByThreadId(threadId: string, usedOnly = false): Promise<number> {
+    const used = usedOnly
+      ? await withoutUnusedReplies(this.prisma, this.settings, { threadId })
+      : {};
+    return this.prisma.chatMessage.count({ where: { threadId, ...used } });
   }
 
   /** Whether the user message `sourceMessageId` got an answer (or an error row) at or after `since`. */
@@ -194,9 +233,11 @@ export class ChatMessagesRepository {
     return answer !== null;
   }
 
+  /** The history a model and the platform read, newest first, without the replies the user did not pick (ADR-351). */
   async findRecentByThreadId(threadId: string, limit: number): Promise<ChatMessage[]> {
+    const used = await withoutUnusedReplies(this.prisma, this.settings, { threadId });
     return this.prisma.chatMessage.findMany({
-      where: { threadId },
+      where: { threadId, ...used },
       take: limit,
       orderBy: { createdAt: 'desc' },
     });

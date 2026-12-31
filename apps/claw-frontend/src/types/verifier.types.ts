@@ -1,3 +1,4 @@
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
@@ -37,6 +38,7 @@ export type SendVerifyResult = DeepResearchAcceptedFlag & {
 export type UseVerifyResultState = {
   content: string;
   metadata: VerifyMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type UseSendVerifyResult = {

@@ -88,27 +88,30 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 
 ### Messages (`/api/v1/chat-messages`)
 
-| Method | Path                      | Description                                                                                                                                                          |
-| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | /thread/:threadId         | List messages (paginated)                                                                                                                                            |
-| POST   | /                         | Send new message (triggers flow); optional `quotes` (ADR-131)                                                                                                        |
-| PATCH  | /:id/feedback             | Submit feedback on a message                                                                                                                                         |
-| POST   | /:id/context-save/confirm | Confirm a PROPOSED save with the (edited) form `{memory, pack}`; owner-only, atomic, saves once; failure returns the card to PROPOSED with `proposalError` (ADR-168) |
-| POST   | /:id/context-save/dismiss | Dismiss a PROPOSED save; owner-only, idempotent (ADR-168)                                                                                                            |
-| POST   | /:id/context-save         | Answer a save's "which pack?" card: `{packId}` or `{newPack: true}`; owner-only, saves once (ADR-134)                                                                |
-| POST   | /:id/save-to-context      | One-click "Save as context pack / Save to memory" on a message: `{target: MEMORY                                                                                     | CONTEXT_PACK, packId?}`; owner-only, no model involved, idempotent on the message id (`MessageSaveToContextService`) |
-| POST   | /:id/regenerate           | Answer again; optional `{routingMode AUTO/MANUAL_MODEL, provider, model}`; same plan/quota check as a send (ADR-132)                                                 |
-| POST   | /:messageId/file-delete   | Answer the delete card: `{confirm}`; owner-only (404), works once, a second click returns the same card, 409 `FILE_DELETE_NOT_FOUND` without a request (ADR-321)     |
-| POST   | /parallel                 | Send prompt to 2-5 models simultaneously                                                                                                                             |
-| POST   | /consensus                | Build a consensus answer from multiple models                                                                                                                        |
-| POST   | /escalation-chain         | Escalate to stronger models if needed                                                                                                                                |
-| POST   | /repair                   | Repair or critique an answer                                                                                                                                         |
-| POST   | /decompose                | Decompose a task into structured subtasks                                                                                                                            |
-| POST   | /best-of-n                | Generate multiple candidates and choose one                                                                                                                          |
-| POST   | /cost-ensemble            | Balance answer quality against spend                                                                                                                                 |
-| POST   | /verify                   | Run verification checks on an answer                                                                                                                                 |
-| POST   | /role-pack                | Execute multi-role prompt pack workflows                                                                                                                             |
-| POST   | /pipeline                 | Execute staged prompt pipelines                                                                                                                                      |
+| Method | Path                           | Description                                                                                                                                                                  |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /thread/:threadId              | List messages (paginated)                                                                                                                                                    |
+| POST   | /                              | Send new message (triggers flow); optional `quotes` (ADR-131) and `questionAnswers`                                                                                          |
+| PATCH  | /:id/feedback                  | Submit feedback on a message                                                                                                                                                 |
+| GET    | /pictures/settings             | `{enabled, windowMinutes, workMaxSeconds}` of the picture cards (ADR-359)                                                                                                    |
+| POST   | /:messageId/pictures           | Picture cards of the caller's answer: `{state, items}`; the first ask of a fresh answer starts the work; owner-only (404) (ADR-359)                                          |
+| POST   | /thread/:threadId/reply-choice | Pick the reply of a comparison the chat goes on with: `{messageId}`; owner-only (404), 409 once a later message exists, 403 while `chat.replyChoiceEnabled` is off (ADR-351) |
+| POST   | /:id/context-save/confirm      | Confirm a PROPOSED save with the (edited) form `{memory, pack}`; owner-only, atomic, saves once; failure returns the card to PROPOSED with `proposalError` (ADR-168)         |
+| POST   | /:id/context-save/dismiss      | Dismiss a PROPOSED save; owner-only, idempotent (ADR-168)                                                                                                                    |
+| POST   | /:id/context-save              | Answer a save's "which pack?" card: `{packId}` or `{newPack: true}`; owner-only, saves once (ADR-134)                                                                        |
+| POST   | /:id/save-to-context           | One-click "Save as context pack / Save to memory" on a message: `{target: MEMORY                                                                                             | CONTEXT_PACK, packId?}`; owner-only, no model involved, idempotent on the message id (`MessageSaveToContextService`) |
+| POST   | /:id/regenerate                | Answer again; optional `{routingMode AUTO/MANUAL_MODEL, provider, model}`; same plan/quota check as a send (ADR-132)                                                         |
+| POST   | /:messageId/file-delete        | Answer the delete card: `{confirm}`; owner-only (404), works once, a second click returns the same card, 409 `FILE_DELETE_NOT_FOUND` without a request (ADR-321)             |
+| POST   | /parallel                      | Send prompt to 2-5 models simultaneously                                                                                                                                     |
+| POST   | /consensus                     | Build a consensus answer from multiple models                                                                                                                                |
+| POST   | /escalation-chain              | Escalate to stronger models if needed                                                                                                                                        |
+| POST   | /repair                        | Repair or critique an answer                                                                                                                                                 |
+| POST   | /decompose                     | Decompose a task into structured subtasks                                                                                                                                    |
+| POST   | /best-of-n                     | Generate multiple candidates and choose one                                                                                                                                  |
+| POST   | /cost-ensemble                 | Balance answer quality against spend                                                                                                                                         |
+| POST   | /verify                        | Run verification checks on an answer                                                                                                                                         |
+| POST   | /role-pack                     | Execute multi-role prompt pack workflows                                                                                                                                     |
+| POST   | /pipeline                      | Execute staged prompt pipelines                                                                                                                                              |
 
 ## Message Flow (End-to-End)
 
@@ -181,7 +184,9 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 7. **Quality check** -- `QualityCheckManager` scores the response (length, repetition, error patterns, echo)
 8. **Auto re-routing** -- if quality score < 0.4, re-routes to next candidate (max 2 re-route attempts)
 9. **Fallback chain** -- if primary fails or is weak, tries next candidate in chain
-10. **Store ASSISTANT message** -- with token counts, latency, provider metadata, re-routing metadata if applicable, `metadata.citations` (`[{index,title,url,snippet}]`, ≤50, the prompt's own numbering; none when SEARCH_FIRST applied — ADR-133), and on a save turn `metadata.contextSave` (the saved card — ADR-134; the model's note is in the system prompt and repeated after the final user turn via `saveTurnNote`)
+10. **Store ASSISTANT message** -- with token counts, latency, provider metadata, re-routing metadata if applicable, `metadata.citations` (`[{index,title,url,snippet}]`, ≤200, the prompt's own numbering; none when SEARCH_FIRST applied — ADR-133), and on a save turn `metadata.contextSave` (the saved card — ADR-134; the model's note is in the system prompt and repeated after the final user turn via `saveTurnNote`)
+    Compare and the lab surfaces store the same `citations` beside `researchTranscript` through
+    `surfaceResearchMetaPart`, and rewrite `【n】` with `linkableAnswer` ([ADR-348](../13-adr/adr-348-every-surface-stores-its-numbered-sources.md)).
 11. **SSE emission** -- `emitCompletion()` pushes to connected clients
 12. **Publish `message.completed`** -- memory service extracts facts (unless the chat has memory off, or it was a save turn: no `userContent` then); audit logs usage
 
@@ -416,10 +421,50 @@ path does not send them yet.
 1. **Start.** `ChatMessagesService.createMessage` branches to `DeepResearchStartManager.start`: model required, allowance preflight (429 `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL`), then `POST /internal/research/deep/jobs` (key `chat:<userMessageId>`) BEFORE any model call. The body names no search, page or minute numbers: research-service starts the job on its registry defaults (`research.deepAdmission.defaultMax*`), never the plan maximum (2026-12-18). 409 `DEEP_RESEARCH_CONSENT_REQUIRED` / 402 `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT` store nothing; a retry with `confirmedPaid: true` continues. Started: the user message plus a placeholder assistant message (metadata `type: deep_research`, `deepResearch.jobId`). No search, no answer, no token spend.
 2. **Write.** `DeepResearchReportConsumer` handles `research.deep_job.sources_ready`; `DeepResearchReportWriterManager` is idempotent (Redis done marker plus a renewed lock, safe for 4 replicas), reads the evidence route, writes section by section with the model stored on the job through `ModeExecutionGatewayManager` (the token chokepoint: counts against daily and monthly limits), cleans citations to known numbers, assembles summary, sections, disagreements, unverified, source list and coverage line, stores it in the message, streams it on the stream bus and writes back (`WRITTEN` or `FAILED`, `partial`). Evidence is fenced as hostile web text. Limit exhausted or Stop keeps the finished sections and marks the report partial. Stop key is `deep-research:<jobId>`, never the thread id.
 3. **Endpoints** (`/api/v1/chat-messages/deep-research`): `POST preflight`, `POST messages/:id/stop`, `POST messages/:id/summary` (short version, ordinary chat spend).
+   **Newer price rule (2026-12-30).** A job whose `pricePolicyVersion` is above 1 may be written only with a funding grant. The report writer asks for one before each call (see "A report the job pays for" below); a surface run (Compare, a lab) cannot and still refuses such a job (`needsFundingGrant`). No such job can be started yet.
 4. **Follow-ups** use the latest finished job in the thread: `ContextAssemblyManager.assemble` adds its fenced sources, so every surface gets them.
 5. **Other surfaces refuse it.** `researchFields` (compare, consensus, escalation, judge, labs, pipelines) rejects it with `DEEP_RESEARCH_NOT_AVAILABLE_HERE` (400); regenerate and edit-and-resend answer 409 `DEEP_RESEARCH_RERUN_NOT_SUPPORTED`; voice-note-only, attachment-only, zero-retention and local-only turns are refused. Agents have no research mode; shared chats are read-only.
 6. **Known gaps.** No router fallback model yet (`DeepResearchFallbackModelClient.resolve` returns null, so a failing model writes back FAILED); no "known slow" warning; AUTO thread with no picked model is refused (`DEEP_RESEARCH_MODEL_REQUIRED`); a deleted chat makes the writer write back FAILED, there is no cancel route; streaming is per section, not per token.
 7. **Settings:** 15 `chat.deepResearch*` keys (report words 2,000-6,000, evidence window, retries, warn thresholds, timeouts, lock TTL and more). Audited 2026-12-18 (rule 76): `chat-messages/constants/deep-research.constants.ts` holds no tunable number any more. What is left is names, codes, Redis prefixes, Lua scripts, the citation regex, marker lists and a few size caps on text that came from the open web, each with an `// invariant(...)` note; `tunables:check` is green and the chat baseline has no Deep research entry.
+
+## A report the job pays for (2026-12-30, dark)
+
+For jobs of a price rule above 1, which cannot be started yet. Jobs of rule 1 are written and billed as before.
+
+1. **Who pays.** `research.deep_job.priced_sources_ready` reaches the same writer with `priced: true`. The evidence decides: a job of a
+   newer rule is paid by the job; an event that says so for a job of rule 1 is refused.
+2. **How long the report can be.** `DeepResearchReportFundingManager.terms` asks research-service what is left for the report and what each
+   usable writer model costs. `reportBudgetOf` plans it: the first model that can write the full length, else the one that answers the most
+   sub-questions. Sections get shorter first, then read fewer sources, then sub-questions are left out; the "what could not be verified" part
+   says what. Nothing fits: the source list, as when no model can write.
+3. **Each call.** `open` asks for a grant (new operation id, prompt tokens estimated high, most output wanted). The question is in Redis
+   before it is asked; without an answer it is asked once more under the same id, and a grant that never arrives is given back by that id. The chokepoint takes a grant once
+   and touches neither credit nor allowance, and `close` sends the real tokens. Amounts are worked out by research-service only.
+4. **How it ended.** `ANSWERED` with tokens; `NOT_SENT` when nothing left or the provider refused (money back); `UNUSABLE` for a
+   stop of ours, a timeout or an empty answer (money stays held); `STOPPED_BY_OWNER` for the owner's own stop, with the tokens reported so
+   far (charged) or without (money stays held, the platform pays). A lost run lock is a stop of ours. An answer without token counts is `UNUSABLE` too: its section is kept, the platform pays.
+5. **A booking that fails.** The end is in Redis (`chat:deep-research:bookings:<jobId>`) before the call leaves. It is sent again at the next
+   run, before the report is written back, after it (`chat.deepResearchBusyRetries` times), and when the event comes again.
+6. **Limits.** The start check still asks for the user's allowance; a report cut by the job's money uses the same "partial" words as a used-up
+   allowance; money left over from the search is not lent to the report.
+
+Tests: `deep-research-paid-report-chokepoint.spec.ts` (real chokepoint), `deep-research-report-writer.paid.spec.ts` (writer, runner and
+funding against a ledger double), `deep-research-funding.client.spec.ts` (exact bodies over HTTP).
+
+## Clarifying questions in an answer
+
+Behind `chat.questionsEnabled` (seeded off; `chat.questionsMaxQuestions`, `chat.questionsMaxOptions`,
+`chat.questionsOtherMaxChars`). Off: no prompt changes.
+
+- A normal web turn gets a hidden note (`question-offer.utility`): when a choice is needed, end the reply with one
+  ` ```claw-questions ` JSON block. No tool call and no second paid call.
+- `shapeQuestionAnswer` validates the block, gives server ids, applies the caps, rewrites `content` as readable text and
+  stores `metadata.blocks` (`text` + `questions`). An unreadable block stays as written.
+- The next send may carry `questionAnswers {sourceMessageId, answers[{questionId, optionIds, otherText?}], note?}`.
+  `applyQuestionAnswers` accepts it only for an assistant set in the same (owned) thread
+  (`QUESTION_SET_NOT_FOUND`, `QUESTION_ANSWER_INVALID`), writes the message text from the stored labels and keeps the
+  structured answers on the user message. Answering keeps working when the switch is off.
+- Not built: voice answers inside the panel, the coding agent's multi-question form.
 
 ## Research on a voice-note-only turn (2026-12-16)
 
@@ -458,8 +503,11 @@ truncation banner and the fallback chain's error-envelope check. A thrown provid
 a turn. Rules that follow from it:
 
 - A stopped turn runs no tool and starts no further model call.
-- Runtime V2 fails a returned empty turn with `CLOUD_PROVIDER_EMPTY_RESPONSE`, without asking
-  again (that reply was already paid for). A **thrown** empty response is still retried twice.
+- Runtime V2 asks again on an empty or thinking-only turn, thrown or returned, up to the setting
+  `chat.runtimeV2EmptyResponseRetries` (2), then fails with `CLOUD_PROVIDER_EMPTY_RESPONSE`. A returned
+  reply was already paid for and each retry is another paid call; 0 turns the retry off. A refusal is
+  not asked again. An empty **repair** turn is not asked again. Changed 2026-12-30: an OpenAI-compatible
+  reply that spent 9,149 tokens thinking and returned nothing ended a coding run half way.
 - The fallback chain still fails a candidate whose reply has no text, a `SEARCH_REQUEST` included.
 - The Ollama Cloud web tool loop reads its raw provider reply itself and does not use this.
 
@@ -505,6 +553,12 @@ The DTO refinement (`apps/claw-chat-service/.../parallel-message.dto.ts`)
 enforces `criticEnabled ⇒ criticModel != ''` AND
 `criticEnabled ⇒ judgeEnabled` before the request reaches the manager, so the
 gate above only has to make a positive selection.
+
+### A run without a critic (2026-12-30)
+
+The stored placeholder for a critic nobody asked for has score 1 and no feedback. It is never shown to the judge as a
+review: the judge's question carries `JUDGE_NO_CRITIC_NOTE` instead (no critic was requested, never mention one).
+Before this, a judge wrote "the critic gave a score of 1 with no issues found" beside "Critic was not requested".
 
 ### Plan and price check on picked reviewers (2026-11-29)
 
@@ -955,6 +1009,35 @@ then failed with "nothing ran". Three rules now decide it:
 - **"Nothing ran" is said only when nothing ran.** After tools, the failure says the finished work is kept and to send
   "continue". The code stays `MODEL_ANNOUNCED_WITHOUT_ACTING`.
 
+### A run goes on until the request is done (2026-12-30)
+
+The owner's runs stopped after a plan or after one small fix, mostly in Arabic, and he had to type "don't stop".
+A run ends on any reply without a tool request, and only English announcements were caught. Three changes:
+
+- The model instruction says it: never ask whether to continue, never end on the next step, stop only when every
+  part is done or when blocked on something only the user can give.
+- Arabic announcements are read as work still owed, like English ones (up to three corrections, then
+  `MODEL_ANNOUNCED_WITHOUT_ACTING`).
+- A bare "Shall I continue?" (English or Arabic) that ends the reply costs one extra turn telling the model to go
+  on. **Only a read goes on by itself:** the turn is accepted when its tool name and operation are on the read
+  allow-list (files, Git and editor reads). Anything else, a write, delete, command or push included, keeps the
+  question for the user to answer. Read-only (Plan) runs may ask.
+- **The user's own questions stay the user's.** The reply goes back to him, with no extra turn and no other
+  correction, when it names a destructive or out-of-scope action anywhere (delete, remove, drop, truncate, reset,
+  revert, uninstall, push, merge, release, send, transfer, deploy, publish, pay, token, API key, credentials, and
+  their Arabic roots) and asks something or says "please confirm", or when the continue question names more than
+  "the rest" (`asksToContinue`, `waitsForTheUser`). A corrected reply that asks this is returned as it is too.
+- **One Arabic exemption (2026-12-30):** the word for "send" does not count when it is the "send button" the reply says it
+  fixed or changed (`أصلحت` or `عدلت زر الإرسال`). A reply that plans to press that button still goes back to the user.
+  The list is `RUNTIME_V2_RISKY_ACTION_PATTERNS`; the English words have no such exemption.
+- The model instruction and both corrections say that being pushed on confirms nothing destructive or out of scope.
+
+The read gate covers the continued turn. Later turns of the run are approved by the client's permission mode, as in
+any run.
+
+Limit: the check is a phrase list. A model can still stop with a reply no list matches, in particular in a language
+other than English or Arabic.
+
 ## Is a run still going on this thread? (F095)
 
 `GET /chat-threads/:id/active-run` returns `{ active, runId?, startedAt? }` and
@@ -1095,7 +1178,7 @@ caller whose service token the body parser itself verified; every other path and
 **Caller-settled picks (2026-12-01, [ADR-250](../13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md)).**
 With `settlement: "CALLER"` (surface `HIGHLIGHT_MODELS` only, not with `platformPaid`) `generate` takes the credit
 hold and charges nothing and counts no token quota; the reply adds `settlement: {reservationId, usage, toolCalls}` and,
-when the provider's total says so, `unreportedOutputTokens` (hidden thinking). The caller then sends
+`unreportedOutputTokens` for billed tokens nobody is charged for. The caller then sends
 `POST /api/v1/internal/chat/generate/settle` (service token, not routed by nginx) with `{userId, requestId, surface,
 provider, model, verdict: "CHARGE"|"RELEASE", settlement}`. Reply `{settled, costMicroUsd?}` (cost for a
 pay-as-you-go user only). `CHARGE` finalizes the hold and counts the tokens once; `settled: false` means it was
@@ -1106,14 +1189,12 @@ nobody settles is released by auth's sweep after 15 minutes.
 `reasoning_effort`: `none` (2.5 Flash), `minimal` (3, 3.5, 3.6 Flash), `low` (3.7, 3.8, newer 3.x and the Pro
 models), nothing for lite models. Measured on the live models; without it `gemini-3-flash-preview` used 3,932 tokens
 of a 4,096 cap thinking. The table is `geminiThinkingSetting` in `@claw/shared-utilities`, shared with live-service.
-These hidden tokens are recorded, not billed (see
-[Hidden Gemini thinking](#hidden-gemini-thinking-is-recorded-never-billed-2026-12-03-adr-267)).
-A Pro model cannot be turned off, so its `max_tokens` is the held answer budget plus 2,048
-(`gemini-3.1-pro-preview` at `low` was cut off on the 1,536 clip-text call). The hold, the settle usage and the token
-quota do not change: hidden thinking is not in the reported completion, and auth never charges more than the hold. A
-reply clamped to the user's balance gets no room. If a visible answer runs past the answer budget through that room,
-`outputTokens`, the settle usage and the quota stop at the budget and the rest is added to `unreportedOutputTokens`. A `platformPaid` reply also carries `unreportedOutputTokens`, so
-the caller that pays the provider counts them.
+These hidden tokens are charged with the output (see
+[Thinking is charged once](#thinking-is-charged-once-on-every-provider-2026-12-31-adr-357)).
+A Pro model cannot be turned off, so its answer budget grows by 2,048 before the hold is taken
+(`gemini-3.1-pro-preview` at `low` was cut off on the 1,536 clip-text call): the hold, `max_tokens` and the charge all
+include that room. A caller that pays the provider itself adds `outputTokens` and `unreportedOutputTokens`, which
+together are every billed token.
 
 **Endpoints.** `POST /api/v1/internal/chat/generate` answers one JSON body (workspace-service, live-service).
 `POST /api/v1/internal/chat/generate-stream` takes the same body and answers
@@ -1213,7 +1294,11 @@ min(cap, 90% of N), as a separate PAYG hold (`<requestId>:provider-retry`).
 | Output cap         | `max_completion_tokens`   | `max_tokens`                            |
 | Custom temperature | not sent                  | sent                                    |
 
-Effort goes to OpenAI as `reasoning_effort`; the other OpenAI-compatible providers get `reasoning: { effort }`.
+Effort goes to OpenRouter as `reasoning: { effort }`; every other OpenAI-compatible provider gets `reasoning_effort`.
+
+**xAI reasoning tokens.** When a Grok reply's `total_tokens` equals prompt + completion + reasoning, the reasoning was
+reported beside the completion count; it is added to the output before settlement by the one rule of
+[Thinking is charged once](#thinking-is-charged-once-on-every-provider-2026-12-31-adr-357).
 
 ## Tool turns on gpt-5.6 and later use the Responses API (2026-12-10)
 
@@ -1327,7 +1412,9 @@ Runs with web research or with no tools at all: [Runtime V2 cases](service-guide
 - `callWithRepair` prefers `response.toolCalls` over the text
   (`runtimeV2OutputFromNativeCalls`), under the same schema and admitted-tool
   checks. `MODEL_TOOL_UNKNOWN` / `MODEL_TOOL_ARGUMENT_INVALID` from the provider
-  layer get the repair turn (`settleNativeTurn`).
+  layer get the repair turn (`settleNativeTurn`). Native tool arguments cut off
+  before the closing brace count as truncated and get the three shrinking
+  repairs; other invalid JSON gets one. Changed 2026-12-30: a reply that opens as a tool request and does not parse gets the repair turn even when its braces balance (a wrong bracket); before, the raw JSON ended the run as the answer. A reply that only mentions the protocol discriminator, in prose, in backticks or in a closed code fence, stays a final answer; it counts as cut off only when an object opening on that discriminator never closes.
 - A model sometimes sends `arguments` as a JSON string, or as an empty object with the fields beside `operation`. A string is now parsed and the loose fields are used when `arguments` is empty. An array, a number, a boolean or broken JSON raises `MODEL_TOOL_ARGUMENT_INVALID`, so the model is asked again instead of a large file write reaching the user's machine as an empty call.
 - `normalizeToolCalls` resolves both `workspace.files` and `workspace_files`,
   reads flattened input and an `operation` inside `arguments`, and defaults a
@@ -1357,6 +1444,26 @@ Runs with web research or with no tools at all: [Runtime V2 cases](service-guide
 - It is journal only: not stored as a message and not replayed to the model.
 - The native tool prompt asks for that one sentence. The text-format prompt still asks for JSON only; prose written there
   before the JSON is published the same way.
+
+## Live preview of a coding agent's answer (ADR-337, 2026-12-30)
+
+Off by default: `chat.agentPreviewEnabled`. Do not switch it on before the open findings of its security review are
+closed ([ADR-337](../13-adr/adr-337-a-coding-answer-is-previewed-while-it-is-written.md)).
+
+- `RuntimeV2LoopManager.paidCallWith` puts `answerPreview` on the context of one call. Holds, settlement of a
+  finished call, quota, refunds, retries and the stored answer do not read it. The one billing use is Stop:
+  `settleStoppedAgentCall` charges the words already shown (owner, 2026-12-30).
+- Only the run's owner reads it: the stream checks thread ownership and the journal binding checks the run's owner.
+- A stream that breaks withdraws its preview, so a retry never writes after it.
+- `ProviderTransportManager` then calls `streamedProviderRequest`, which returns the body `httpRequest` would have
+  returned, so the same parser runs. The assemblers are `streamed-reply-openai` (Chat Completions and Responses) and
+  `streamed-reply-anthropic`. A stream cut before the provider's end marker fails the call.
+- Only providers in `ANSWER_PREVIEW_PROVIDERS` stream. Adding one needs a live comparison of its streamed and
+  buffered usage first: a difference there changes the bill.
+- `RuntimeV2PreviewManager` writes `model.preview` `{turnId, text, hidden?}`; a new `turnId` replaces the preview.
+  `AnswerPreviewGate` stops at a tool or reasoning marker. The Redis script `runtime-v2:preview` counts the run's
+  events so they stay a small part of the 1000-event journal.
+- A continuation of a cut answer previews only the new part; the final `model.delta` carries the whole text.
 
 ## One meter for the web app and the coding agent (2026-11-30)
 
@@ -1479,9 +1586,10 @@ web Stop's cross-replica registry (`StreamCancellationService`), under the key `
 | After the answer arrived                      | Billed on its measured usage; the reply is not saved if the run was not yet complete  |
 
 The third row is the web Stop's rule for a cancelled run (the prompt estimate plus what reached us, never zero).
-**Limit:** every agent call is buffered, so none of the answer reaches chat-service before it is complete, and output
-the provider generated before the abort is not billed. A web chat on a streaming provider also bills the characters
-it received. The stopped call publishes the usual content-less `message.completed`; it gets no `run.usage` journal
+**With the live preview on** (ADR-337) the output is the estimate of the words the run journal had accepted as
+`model.preview`, so the owner pays for what was shown and nothing held back. **Limit:** without a preview every agent
+call is buffered and no output is billed; output the provider generated but the preview did not show is never billed.
+A web chat on a streaming provider bills the characters it received. The stopped call publishes the usual content-less `message.completed`; it gets no `run.usage` journal
 event, because `run.cancelled` closed the journal. Not aborted: a paid vision-helper call made while the turn is being
 prepared (no further call follows it). Since 2026-11-30 ollama-service and llamacpp-service cancel their own runtime
 call when chat closes its request.
@@ -1516,6 +1624,42 @@ Specs: `dto/__tests__/runtime-v2-carriers.dto.spec.ts`, `services/__tests__/runt
 `runtime-v2-access.carriers.spec.ts`, `managers/__tests__/runtime-v2-loop.read-only.spec.ts`,
 `chat-context-gateway-workspace-context.spec.ts`, `context-assembly-workspace-context.spec.ts`,
 `services/__tests__/runtime-v2-command.read-only.spec.ts`.
+
+### Pasted links and large files in an agent run (ADR-345, 2026-12-30)
+
+An optional start field `outsideReading: true` is the client's declaration that it has marked the conversation as
+holding text from outside, so every later change asks first. It is stored on the first message.
+
+- **Pasted link:** read only for a read-only run that is not a sub-agent, only from the typed words (`clientIntent`)
+  and only when they hold `http://` or `https://`. It goes through the platform link gate of `ChatContextGatewayManager`.
+  Never on a local-only turn. A run that can write reads no link on the server; it has `workspace.web` under approvals.
+- **Large attachment:** the parts too large for the model are read once, before the first turn, by the one long-input
+  reader (ADR-231), for any run that declared the field. The notes are stored as `metadata.runtimeFileNotes` on the first
+  message and applied again on every later turn. Each part is one of the run's paid calls (surface `CODING_AGENT`):
+  `admitAgentCall` checks the token window before it, the run's Stop aborts it in flight, and it is reported in the
+  run's usage and step totals. Notes that could not be stored are not used. The answer-each-part mode is off.
+  A failed reading leaves the file cut, as before.
+- An answer built with link text, linked media or these notes is stored with `metadata.outsideTextUsed: true`.
+- A client that does not send the field gets exactly the previous behaviour.
+
+Specs: `utilities/__tests__/runtime-v2-outside-reading.utility.spec.ts`,
+`managers/__tests__/runtime-v2-outside-reading.manager.spec.ts`,
+`managers/__tests__/runtime-v2-loop.outside-reading.spec.ts`, `managers/__tests__/chat-context-gateway-media-links.spec.ts`.
+
+### Marking an agent start as published (2026-12-30)
+
+`markPublished` replaces the metadata of the run's first message, so its base is the stored row, read again. Until
+2026-12-30 the base was rebuilt from the request body, which dropped what the server adds at create time: the picked
+effort (`effortProfile`, from the `X-Claw-Effort` header) and the app language. So no agent run ever used the picked
+effort, although `chat.effortEnabled` was on. Proof on a local stack, same question to `openai/gpt-oss-20b`: Low 490 and
+High 1,442 output tokens after the fix, 560 and 606 before. Spec: `services/__tests__/runtime-v2-start.carriers.spec.ts`.
+
+### The web sources of an agent run (2026-12-30)
+
+An answer written by the agent engine is stored with `citations`, built by `toStoredCitations` from the evidence its
+last context showed the model, and its `【n】` and `[1, 2]` marks become `[n]`, as in normal chat. Before, the answer
+cited numbers and no client could say what they meant. Without web results nothing is added. Spec:
+`managers/__tests__/runtime-v2-loop.sources.spec.ts`.
 
 ### A retried agent start (2026-11-30)
 
@@ -1559,8 +1703,17 @@ Billing follows the web Stop rule, and each hold ends exactly once:
 | Before the request leaves               | no text, `cancelled`  | nothing: the hold is released as `CANCELLED` (ADR-291)                       |
 | An earlier round already saw the Stop   | no text, `cancelled`  | no hold, no request                                                          |
 | Request sent, answer not back           | no text, `cancelled`  | hold finalized once: prompt estimate, 0 output                               |
-| During the replay of a finished answer  | the text shown so far | the model's measured usage (as native Gemini)                                |
+| During the replay of a finished answer  | the text shown so far | the words shown plus hidden thinking, never above measured (2026-12-31)      |
 | A Compare lane's own deadline (no Stop) | lane error, unchanged | hold released as `TIMEOUT`; a streamed lane that showed text is billed on it |
+
+**Words shown (owner, 2026-12-31).**
+
+- A stopped replay (local Ollama, Ollama Cloud, native Gemini) bills the estimate of the text and thinking shown, plus
+  the thinking the provider counted and never gave as text (`stopped-replay.utility.ts`).
+- A stopped long-answer continuation keeps its words in the stored answer (`LongOutputManager.completeWith`).
+- The judge review runs under one turn Stop (`runJudgeRefereePipeline` -> `underTurnStop`): a Stop during the critic
+  calls no judge and no revision.
+- The web live text is cleared on `FALLBACK_ATTEMPT`, so the next model's words never follow the failed model's.
 
 A stopped turn never falls back to another model, is not quality re-routed or judged, drops any tool or search the
 unfinished reply asked for, writes no file, and keeps the first answer when a revision or escalation was stopped. An
@@ -1668,7 +1821,8 @@ A picked veo/grok-video model, or an AUTO video request, routes to `VIDEO_GEMINI
 See [ADR-151](../13-adr/adr-151-picked-model-smart-fallback.md) and the chat-service CLAUDE.md section:
 substitutes come from routing-service (`pickedModelSubstitutes`), at most two are tried after a provider
 failure only, the answer is labelled (`metadata.pickedModelFallback`), and an all-failed turn stores
-`PICKED_MODEL_FAILED` with three `suggestedModels`.
+`PICKED_MODEL_FAILED` with three `suggestedModels`. A `costlier` substitute is tried only when routing named no
+same-or-cheaper one (2026-12-30).
 
 ## Surface parity (2026-10-03)
 
@@ -1844,11 +1998,23 @@ own timeout; a 429 returns in well under a second, so an outage of refusals adds
   `StreamCancellationService.carryStop` leaves a 20 s Redis marker so the answer that follows, on any replica, starts
   stopped. A run replaced by a newer one (`STREAM_RUN_REPLACED_MESSAGE`) is never carried.
 
+## Stopped answers are marked (2026-12-31)
+
+An assistant message whose model call ended as `cancelled` (Stop, or a run cut by a deadline) stores
+`metadata.answerStopped: true` (`buildStoppedMetaPart`), in normal chat and in each Compare lane. The words already
+produced are kept and billed as before; the chat only says the answer was stopped.
+
 ## Read it all, write it all (ADR-231, 2026-11-28)
 
 A file larger than the answering model's window is read in model-sized parts (one metered call each) and answered from
 complete notes, or, for whole-document requests such as translation, each part's result is the answer, joined in
 order. An answer cut by the output limit is continued until it ends.
+
+**The coding-agent loop (2026-12-29).** A closing answer of a Runtime V2 run that stops for length with text is
+continued too (`RuntimeV2LoopManager.continueCutAnswer`, at most `LONG_OUTPUT_MAX_ROUNDS`), published and stored once.
+Each round is one paid call of the run. A failed, refused, empty or tool-calling round keeps what was written and the
+message carries `truncatedAtContextLimit`. A normal finish reason is never continued. The stored `inputTokens` is the
+last call's, `outputTokens` the sum. The journal still clamps one turn's text to 64 KiB.
 
 **Every chat surface (amendment 2026-11-28).** Compare (page and in-thread), Consensus, Escalation and the labs use the
 same two managers through `SurfaceLongIoManager`:
@@ -1958,7 +2124,7 @@ Every chat surface reaches research-service through one client, `utilities/resea
 
 ## Model access carries cost marks (ADR-198 amendment, 2026-11-02)
 
-- `POST /chat-messages/model-access` entries: `{ provider, model, allowed, costClass?, coveredByAllowance? }` (`types/access-control.types.ts`). `costClass` is the band only (rule 37). `coveredByAllowance` is `allowed` minus models above the free plan's ADR-162 price limit: when the plan has one, chat-service asks routing's internal `POST /internal/router-models/costs/classes` with `freeModelPriceCap` and gets a yes/no per model (`aboveFreeCap`, never the rate; an outage marks nothing dear). The send path stays the gate.
+- `POST /chat-messages/model-access` entries: `{ provider, model, allowed, hidden?, costClass?, coveredByAllowance? }` (`types/access-control.types.ts`). `hidden` marks a model the plan's credit cannot pay for (ADR-350); the pickers leave it out. A send with a model and no provider is refused. `costClass` is the band only (rule 37). `coveredByAllowance` is `allowed` minus models above the free plan's ADR-162 price limit: when the plan has one, chat-service asks routing's internal `POST /internal/router-models/costs/classes` with `freeModelPriceCap` and gets a yes/no per model (`aboveFreeCap`, never the rate; an outage marks nothing dear). The send path stays the gate.
 - `listModelAccess` always fetches the bands (one cached batched call to routing's `POST /internal/router-models/costs/classes`). A failed lookup leaves the fields absent. Never put a rate in this response.
 - **Ollama connector band (2026-12-28).** The connector `OLLAMA` is hosted and its published prices are listed under `OLLAMA_CLOUD`; routing's `OLLAMA` rows are the free local runtime, so the picker showed `FREE` for a priced cloud model. The shown `costClass` now comes from the `OLLAMA_CLOUD` list (`utilities/model-cost-band.utility.ts`); a connector model that list does not name carries no band. `local-ollama` still shows `FREE`. Display only: `allowed`, `coveredByAllowance` and the send gate read the same class as before.
 
@@ -2146,24 +2312,38 @@ For Free Highlight jobs. Caller: live-service, which enforces the daily platform
 - shared-utilities `extractOpenAiCompatibleUsage` (buffered replies) now reads `prompt_tokens_details.audio_tokens`
   and `cached_tokens_details.audio_tokens`, like the stream reader.
 
-## Hidden Gemini thinking is recorded, never billed (2026-12-03, ADR-267)
+## Thinking is charged once, on every provider (2026-12-31, ADR-357)
 
-[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md). On Gemini's OpenAI-compatible
-surface thinking is not in `completion_tokens`; it is `total - prompt - completion`. chat-service carries it as
-`unreportedOutputTokens` and sends it to auth's `POST /api/v1/internal/quota/unbilled-thinking` with an estimated cost.
-It changes no hold, quota, usage row or answer.
+[ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md). The user pays for the model's thinking, shown or not. `withHiddenThinkingBilled`
+(`utilities/hidden-thinking-usage.utility.ts`) is the only place that adds thinking to a reply's output; the buffered
+reader, the streamed reader and internal generate all call it. It looks at `total - prompt - completion`:
 
-| Call                                                        | Recorded                                     |
-| ----------------------------------------------------------- | -------------------------------------------- |
-| Any `callProvider` or `streamCandidate` surface             | yes, under its ledger context                |
-| Stream stopped or failed after a usage frame                | yes (`answered: false` when it failed)       |
-| Stream stopped or failed before a usage frame               | no, nothing is estimated                     |
-| Internal generate, buffered or streamed, answered           | yes, under its surface                       |
-| Internal generate that failed, was cancelled, platform-paid | no                                           |
-| Native `generateContent`                                    | no: thinking is already in the billed output |
-| A provider other than `GEMINI`                              | no                                           |
+| Provider report                                                                 | What happens                                                               |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The total adds up (reasoning is inside completion)                              | nothing is added                                                           |
+| `GEMINI`, a gap                                                                 | the gap is thinking: added to `outputTokens`, and set as `reasoningTokens` |
+| Any other provider, a gap equal to its reasoning                                | proven beside the completion (xAI): added                                  |
+| A Gemini model id on any other connector, a gap, no reasoning stated            | Google's report relayed raw: added                                         |
+| `PERPLEXITY` `sonar-deep-research`, stated reasoning larger than the completion | outside even the total: the stated count is added                          |
+| Any other gap                                                                   | not proven: kept in `unreportedOutputTokens`, not billed                   |
+| Native Gemini, Anthropic, Ollama                                                | their counts already hold thinking: nothing is added                       |
 
-The send is not awaited and never throws. A new model call outside the chokepoint would not be recorded.
+Stated reasoning is read by `readStatedReasoning` (`@claw/shared-utilities`): `completion_tokens_details.reasoning_tokens`,
+else a flat `reasoning_tokens`.
+
+| Call                                            | Who pays for its thinking                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| Any answered `callProvider` or streamed surface | the user: credit, daily tokens and the usage row                          |
+| Stopped after a usage report                    | the user, on the reported tokens                                          |
+| Stopped before any usage report                 | the user, on an estimate of the text streamed, shown thinking included    |
+| No answer at all, or a failed call              | ClawAI: one `unbilled_thinking_records` row for Gemini, `answered: false` |
+| Platform-paid internal calls and helpers        | ClawAI, booked by the caller                                              |
+
+**Money held.** Thinking shares the output limit, so a metered call always sends a limit no larger than the hold
+(`applyPaygCeiling`); a buffered call used to send none. A Gemini Pro internal call holds its 2,048 token room. xAI does
+not count reasoning against the limit, so `AccessControlService.reserveCredit` holds
+`chat.grokThinkingHoldTokens` (8,192) more for a Grok model that reasons; the answer limit does not grow. Settlement
+never passes the hold, so thinking beyond it is ClawAI's.
 
 ## Platform links in chat (2026-12-04, ADR-271)
 
@@ -2195,6 +2375,10 @@ page is not crawled (`wantsFileOfPlatformLink`; the crawl held the answer back f
   read again when linked again. The block says the captions could not be read and why, never "no captions". A pasted one
   is narrated with `captionsUnread` ("could not read the captions, used the title and description"); a search find is
   not narrated. An earlier good read or a paid file wins over it.
+- **Injected text (2026-12-30).** Before fencing, `screenLinkedText` leaves out any part that instructs a model
+  (title, description, uploader, transcript, a single comment, image note, warning) and the block says so. The same
+  detector covers a downloaded video's transcript and the titles sent to the watch planner. The media file is not
+  screened.
 - After slow work, re-read the message; edited or removed means no write and no publish.
 - Narration kinds `MEDIA_LINK_*`: failure `MediaLinkFailureCode`, refusal `MediaWatchRefusal`, credit
   `MediaTranscriptRefusal` (from file-service's `creditRefusal`).
@@ -2345,9 +2529,15 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.mediaToolTurnBudget`               | 3       | 1 to 10 (1)                  | caution   | next run | `MEDIA_TOOL_TURN_BUDGET`                               |
 | `chat.maxPromptTemplatesPerUser`         | 200     | 10 to 2,000 (10)             | none      | live     | `MAX_TEMPLATES_PER_USER`                               |
 | `chat.runtimeV2TransientProviderRetries` | 3       | 0 to 6 (1)                   | caution   | next run | `RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES`                |
-| `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 4 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
+| `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 2 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
 | `chat.runtimeV2WorkspaceContextMaxBytes` | 262,144 | 1,024 to 1,048,576 (1,024)   | caution   | next run | new, ADR-328 (workspace context of an agent run start) |
 | `chat.agentOtherChatsMaxTokens`          | 1,500   | 0 to 20,000 (100)            | caution   | next run | new, ADR-325                                           |
+| `chat.agentToolResultMaxChars`           | 16,384  | 4,096 to 65,536 (1,024)      | caution   | next run | `RUNTIME_V2_TRANSCRIPT_RESULT_CHARACTERS`, ADR-325     |
+| `chat.agentToolResultsWindowPercent`     | 40      | 5 to 70 (5)                  | caution   | next run | new, ADR-325 amendment 2                               |
+| `chat.agentToolResultsMaxTokens`         | 40,000  | 2,000 to 64,000 (1,000)      | caution   | next run | new, ADR-325 amendment 2                               |
+| `chat.agentRequestHelperEnabled`         | true    | on/off                       | caution   | next run | request helper                                         |
+| `chat.agentRequestHelperMaxInputChars`   | 4,000   | 500 to 20,000 (500)          | caution   | next run | request helper                                         |
+| `chat.agentRequestHelperTimeoutMs`       | 4,000   | 1,000 to 15,000 (500)        | caution   | next run | request helper                                         |
 | `chat.agentHistoryMessages`              | 60      | 20 to 200 (10)               | caution   | next run | new, ADR-325 amendment                                 |
 | `chat.modelResearchSearchesPerRun`       | 4       | 0 to 20 (1)                  | caution   | live     | `MODEL_RESEARCH_MAX_SEARCHES_PER_RUN`                  |
 | `chat.pluginCallCorrectionsPerTurn`      | 2       | 0 to 5 (1)                   | caution   | live     | `PLUGIN_CALL_CORRECTIONS_MAX`                          |
@@ -2454,6 +2644,16 @@ A spoken word with a dot before two or more letters, or a dotted number group, i
 5. Regenerate on a finished report rewrites it from the same job (`DeepResearchChatService.rewrite`, ordinary token spend, old report restored on failure). Edit and resend starts a new job after the usual checks.
 6. Edge: `/api/v1/deep-research` goes to chat-service in both nginx configs.
 7. Deploy safety: the writer lock lasts about 2 minutes (`chat.deepResearchWriterLockTtlMs`) and a heartbeat renews it every third of that while a section is written; a writer that finds the lock gone stops without writing back. A BUSY answer is never acked as done: `DeepResearchReportConsumer` waits (`chat.deepResearchBusyRetryDelayMs`) and asks again up to `chat.deepResearchBusyRetries` times, then throws so the broker retry path keeps the event. A repeated event for a finished job is a no-op.
+   **Restarts and releases (2026-12-30).** (a) Each finished section is kept in Redis (`chat:deep-research:parts:<jobId>`,
+   for the done-marker lifetime) and the next writer goes on from it. (b) A replica that is stopping writes nothing final
+   and releases the lock. (c) The writer reports progress to research-service every third of the lock time; research-service
+   asks again when it falls silent. (d) The message is held for at most `chat.deepResearchDeliveryHoldMs` (10 minutes),
+   because the broker closes a consumer that holds one for 30 minutes. (e) A failed section waits
+   `chat.deepResearchSectionRetryDelayMs` (30 s, growing) between its `chat.deepResearchSectionRetries` (3) tries.
+   **Use in a new chat.** `POST /api/v1/deep-research/threads/:threadId/jobs/:jobId` (own thread and own job only,
+   repeat-safe) stores the job's question and the whole report (up to `DEEP_RESEARCH_REPORT_CHARS_CEILING`) as the first turn (`DeepResearchThreadSeedService`), so
+   `DeepResearchFollowUpManager` gives every later turn the job's sources. It tells the model to answer from them first and
+   never to cite a memory or another chat as a source. No model is called and no daily message is counted.
 8. Start body: exactly the contract fields (the research schema is strict); the job key is `chat:<userMessageId>` and a retried send derives the same message ids from `clientRequestId`. A timeout on start says it could not confirm the start; pressing again never charges twice.
 9. Fallback continues, never rewrites: when the chosen model fails a section (after its retries) the fallback writer always keeps the finished sections (they own the sources they were written from) and re-splits only the sources they did not read, for the fallback's own window (a smaller window gives more, smaller sections, numbered after the finished ones), with the outline and a short context of the finished sections in its prompt. If the first section fails it writes everything. A failed call has no output and is not charged, so the charged calls equal the parts in the report. The message metadata names both models (`firstProvider`/`firstModel` and `provider`/`model`).
 
@@ -2478,7 +2678,10 @@ Research-service checks the report allowance for page and API starts through the
 
 ## Update 2026-12-18 - budget on the Deep research send (ADR-311)
 
-`budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker. See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+`budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker (the range only: a `marginBps` an older release sends is removed). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+
+2026-12-31: every Deep research body also takes `deepResearchOptions` (the quoted option lines, shape checked only) and
+forwards them as `options` with the budget; auth-service refuses a line that is not offered at that price.
 
 ## Update 2026-12-18 - The writer's credit allowance is checked before any search
 
@@ -2936,3 +3139,202 @@ outside chat follow the same rule: nothing on our own servers for an ended trial
 needs-web checks run before the hold.
 
 Opening or branching a chat asks auth the same way (`DailyLimitService`): a thread is a free row, and each paid call in it is held on its own.
+
+## Request helper (coding-agent runs)
+
+On the first turn of a coding-agent run, `RuntimeV2RequestHelperManager` asks a small model what is being asked
+(language, goal, deliverables, web and file needs, one open question) and adds the answer to the system prompt tail
+as a labelled DATA block. The user's own words win.
+
+- Models: the research gate's admin list (`askPlanner`). The platform pays; the user's credit is not charged.
+- A local-only run stays local, and archive passwords are redacted before the request is sent.
+- It is given the typed words (`metadata.clientIntent`); without them, the end of the composed prompt.
+- Each field of its reply is put on one line. The wait time is also the planner's budget: the request is aborted then.
+- Chat questions, messages with no words, the setting off, a timeout, an error or an unreadable reply: the run goes
+  on unchanged. The helper never touches tools or permissions.
+
+## History of a coding-agent run
+
+The stored user row keeps the composed prompt, because the model reads it. `GET` of a thread's messages shows the
+words the user typed instead (`metadata.clientIntent`, when the row is a run's and the value is under 20,000
+characters), and marks each run's tool request and result rows `metadata.transcriptHidden: true`. It is applied on
+read, so older threads are covered too. A client decides whether to hide the marked rows. The web transcript hides
+them (`isVisibleTranscriptMessage`, applied once in `useVirtualizedMessages`, so the thread page, the in-thread Compare
+panel and the Markdown export agree). A loaded page holding only hidden rows fetches the next one by itself, and a
+newest row that is hidden does not re-open the waiting state after a reload. Public shares publish only user and
+assistant rows, so they never carried tool rows.
+
+## The picked reply of a comparison (2026-12-30)
+
+With `chat.replyChoiceEnabled` on (default off), the user can pick one lane of an in-thread Compare
+([ADR-351](../13-adr/adr-351-a-comparison-in-a-chat-goes-on-with-the-reply-the-user-picks.md)).
+
+- Stored on the lanes: `metadata.replyChoice` is `CHOSEN` or `NOT_CHOSEN` (`ReplyChoiceRepository.choose`, one statement
+  under the user's send lock).
+- `withoutUnusedReplies` drops the `NOT_CHOSEN` rows from `findRecentByThreadId`, `findAllByThreadIdAscending`, the thread
+  snapshot and cross-thread retrieval. `findByThreadId`, the user's transcript, keeps them.
+- `GET` of a thread's messages adds `metadata.canPickReply: true` to the finished lanes while nothing follows them. This
+  is computed on read and never stored.
+- Refusals: 404 for another user's thread or a message of another thread, 403 `REPLY_CHOICE_OFF`, 409
+  `REPLY_CHOICE_CLOSED` (a later message exists), 409 `REPLY_NOT_PICKABLE` (not a finished lane, or a lane alone).
+- No model call and no charge.
+
+## Picture cards (ADR-359, switched off)
+
+`AnswerPicturesService.open` ([ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)) serves `POST /chat-messages/:messageId/pictures`.
+
+- Refuses another user's message with 404. Answers `NONE`, at no cost, when the switch is off, the chat or turn is local
+  only, the answer is older than `chat.answerPictures.windowMinutes` or used no pages, the plan has no helper vision, or
+  no `VISION_HELPER` model can see.
+- `AnswerPicturesRepository.claim` is one `UPDATE`: one tab or replica does the work, and a run older than
+  `workMaxSeconds` may be taken over. `finish` writes only for the run that holds the token.
+- `AnswerPicturesManager.build` runs after the reply: research-service names the pictures, file-service copies them,
+  `PictureCheckManager` has one model look at all of them, file-service keeps the allowed ones. Any failure ends as `NONE`.
+- Money: `generateOnce` on `PaygSurface.VISION_HELPER`, workflow `picture-check`: held, settled on measured use, token
+  quota checked and counted. The next model is tried only after a failed call, not after a slow one.
+- Settings: `chat.answerPictures.*` (switch, cards, pictures checked, window, call timeout, work limit).
+
+## Picker cost mark from the price (2026-12-30)
+
+`listModelAccess` shows routing's `priceBand` (the model's own published price), not the stored plan class; `allowed`
+and the send gate still read the class. A stand-in price shows no mark.
+
+## Deep research: one heading per sub-question (2026-12-30)
+
+A sub-question with many sources is still written in several passes ("X (continued)" internally);
+`joinContinuedSections` shows them as one section in the stored message, the stream and the final report.
+
+## Retired model names
+
+A request or stored chat that names a retired Ollama Cloud model is answered by its successor from the retirement date
+(ADR-338, `model-retirement.constants.ts`). The redirect reads the model fields of a request body, including repair and
+manual-selection fields. A tool result (`structured`) is passed as sent, because its receipt hashes it. Two Compare lanes
+are never turned into one model: the second keeps its old name and its lane reports the model as gone.
+
+## Live text and card order of a multi-model run
+
+Every lane streams on the thread's one channel with a `laneId`. The single chat bubble keeps each lane's words under its
+own model name (`lane-live-text.utility.ts`); it never appends one lane to another, and closes a code block a lane has not finished so the next lane is not drawn
+inside it. A Compare lane card shows a cost only when a price or an estimate is known, never "Cost unavailable", and
+model names on lane cards and the judge ranking wrap instead of being cut. Stored lane rows carry
+`metadata.parallelLaneIndex`, the pick order, because the rows are written together and their timestamps cannot keep it.
+
+## Effort reaches the model (2026-12-30, ADR-340)
+
+Off until an admin turns on the registry setting `chat.effortEnabled` (default off, no restart). Off: the web app hides
+the choice and a level any client sends is ignored.
+
+**When nobody picked** (2026-12-31, [ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)):
+every call is resolved as Instant, on every surface and in the coding agent, also while `chat.effortEnabled` is off.
+Clients send no header for it. It is not stored on the message and leaves no notice. If the model refuses the word, the
+answer is retried (see the Retried row) and default calls to that model leave that word out for a day. The registry setting
+`chat.lowestEffortByDefault` (default on, live) turns this off; the provider's own default then applies.
+
+Six levels can be picked: Instant (`MINIMAL`), `LOW`,
+`MEDIUM`, `HIGH`, Ultra (`XHIGH`) and `MAX`.
+
+| Step    | Where                                                            | What happens                                                                                                    |
+| ------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Offered | `GET /chat-messages/effort-options?provider&model`               | `{ enabled, levels }`: the levels the picked model takes. No model (Auto, Compare, labs): all six.              |
+| Carried | `X-Claw-Effort` header, `app/interceptors/effort.interceptor.ts` | The one transport for the web app and the coding agent. An unknown value counts as not sent.                    |
+| Stored  | `ChatMessagesRepository` create paths                            | `metadata.effortProfile` on the USER message; regenerate and edit take the picker's current value.              |
+| Scoped  | routed turns, Deep Research surfaces, Runtime V2 loop entry      | The stored value of the turn applies to every model call made for it.                                           |
+| Applied | `ChatExecutionManager.withTurnEffortOptions`                     | `resolveEffort` against the connector model's `effortValues`, stepping down, never up.                          |
+| Told    | `metadata.effortNotice` on the ASSISTANT message                 | `{ requested, applied }`, only when they differ; `applied: null` means the model or path has no effort setting. |
+| Retried | `ProviderRecoveryManager`                                        | A refused level: one retry one level lower, then one without the field. Three attempts at most, one billed.     |
+
+**What counts as a refusal** (`isEffortRejection`): a 400 or 422 whose readable message names reasoning, effort or
+thinking; or whose redacted body names the request field (`reasoning_effort`, `output_config`, `thinkingLevel` and the
+like) or the refused word itself (``unknown variant `high` ``), which covers error arrays and `detail` lists. Other 400s
+are not retried. A level below the model's lowest is never made up: with nothing lower, the field is dropped.
+
+**In the web picker** the chat composer and the nine lab pages grey the levels the picked model lacks. Compare runs
+several models at once, so it offers every level and each answer card says when its model ran another one. The
+Escalation lab leaves out a step that repeats the primary model or an earlier step, which the server would refuse.
+
+**Instant** asks for thinking off where the catalog lists `none` or `minimal`. Elsewhere it takes the lowest listed
+level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice. A picked `LOW` or
+higher on a model whose lowest level is above it (for example only `medium` and up) is sent that lowest level.
+
+**Always at the default, whatever was picked:** the judge, the verify lab's grader, the long-input reader, the vision prompt
+helper, the vision helper that describes a picture, the cost-ensemble classifier, the office edit plan and the platform
+summary of a file turn. A pick is for the answer, not for the platform's own helpers.
+
+**Calls for another service** (`internal/generate`, `generate-stream`): unless the caller asks to think, the model's
+lowest level is sent. A refusal is asked once more without it, under its own hold (`<requestId>:no-effort`). Left alone:
+caller-settled picks (Highlight), the Ollama connector (`think: false` already) and surfaces with their own Gemini
+level.
+
+The Gemini native body (files, video, audio, server tools) carries it as `generationConfig.thinkingConfig`: a level word,
+or for Gemini 2.5 a token budget (`GEMINI_THINKING_BUDGET_BY_EFFORT`, from Google's mapping; not probed live).
+
+One path cannot carry a level, so the user is told after a pick and the provider's default applies: Anthropic outside the
+native Messages transport (which needs prompt caching on).
+
+A higher level costs more tokens and can use more of the answer budget on thinking. The user pays for
+that thinking on every provider; on Grok, thinking past the held room is ClawAI's cost
+([ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md).
+
+### A tool call cut by the output limit never runs (2026-12-30)
+
+An Anthropic reply that stopped at `max_tokens` while asking for a tool is read without its call (`toolCallCut`), so an
+empty or partial input is never executed; its usage is settled. The agent loop refuses any call of a cut turn and asks
+for a shorter request.
+
+## Models a plan cannot afford (2026-12-30)
+
+Every `message.created` and Runtime V2 AUTO start carries `deniedModels` from the entitlements `hiddenModels`
+([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). The send gate and the picker refuse them through the shared access check.
+
+## Deep research: copied sources (2026-12-30)
+
+The "Same origin as [n]" line in a section prompt is written by code from the evidence field `sameOriginAs`
+(research-service). It is never read from the page's own text.
+
+`creditUnlockedModels` travels next to it: models open only because of the user's bought credit. A routed agent run,
+the automatic critic and the Deep research fallback writer refuse them.
+Send, compare, judge, Deep research and the agent start accept them through the same check, and routing needs the list
+so it does not swap the picked model for a cheaper one.
+
+A platform-paid Highlight pick never uses a model only bought credit opens (ADR-350).
+
+## Thinking time on the stored answer (2026-12-30)
+
+`metadata.reasoningDurationMs` sits next to `metadata.reasoning`, written by `buildReasoningMetaPart`. It is the wall
+clock from the first provider text fragment to the first answer text, measured only on a real provider stream. A
+simulated replay (a provider that answers in one piece, a mock, a stopped replay) is never timed. An unknown or zero
+value is left out. The web shows "Thought for N seconds" on the collapsed reasoning panel, else "Model reasoning".
+
+## Charts in answers (2026-12-30)
+
+Registry setting `chat.richAnswersChartsEnabled` (default off, next run). On: `buildPlatformIdentityBlock` appends
+`PLATFORM_CHART_LINE` for every surface, the coding agent included, and `ContextAssemblyManager` counts it in the
+overhead and plan-input estimates (`AssembledContext.chartsOffered`). Off: the block is byte-for-byte as before. The
+video planner never gets the line. The server does not parse chart blocks: they are stored and exported as written.
+
+## Deep research report prompt (2026-12-31)
+
+The report writer prompt now asks who said what and when, and how sure it is (ADR-356). It has no switch: it applies to
+every new report.
+
+## Update 2026-12-31 - second review of a Deep research report (dark)
+
+When the job bought it and the report is whole, `DeepResearchSecondReviewManager` asks one model other than the writer
+to check the sections against the sources they cite, granted on the option's price line. The answer is placed before the
+sources. No other writer model, no money or no usable answer: the report goes out without it. A rewrite does not include it.
+
+## Deep research report: languages with no result (2026-12-31)
+
+chat-service keeps `coverage.languageOutcomes` from research-service, and the report's last line names the languages
+with no result, a failed search or no search, in the 13 report languages.
+
+## Deep research language and source date choices (2026-12-31)
+
+Every send surface may carry a language and source date choice; chat validates it and passes it to research.
+The evidence client accepts up to 200 searched languages and a bad language list never rejects the evidence.
+
+## Public chat shares and the owner's standing
+
+Every public read of a chat share (page, image, RSS, sitemap) asks auth-service `POST /internal/users/blocked`
+for the owner. A blocked owner's share is a 404 and is left out of the feeds; nothing is revoked, so lifting a
+suspension brings it back. No answer from auth-service is a 503. `sitemap-count` does not filter owners.

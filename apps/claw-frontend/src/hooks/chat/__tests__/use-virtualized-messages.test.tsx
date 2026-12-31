@@ -262,4 +262,41 @@ describe('useVirtualizedMessages', () => {
     // first message ('msg-2').
     expect(result.current.firstItemIndex).toBe(firstItemIndexBefore - 1);
   });
+
+  it('leaves hidden coding-agent rows out and says when the newest row is one', async () => {
+    mockGetMessagesPaginated.mockResolvedValue({
+      data: [
+        buildMessage('tool-2', { role: MessageRole.TOOL, metadata: { transcriptHidden: true } }),
+        buildMessage('msg-2'),
+        buildMessage('tool-1', { role: MessageRole.TOOL, metadata: { transcriptHidden: true } }),
+        buildMessage('msg-1'),
+      ],
+      meta: { total: 4, limit: 4, nextBefore: null },
+    });
+
+    const { result } = renderHook(() => useVirtualizedMessages('thread-1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.messages.map((message) => message.id)).toEqual(['msg-1', 'msg-2']);
+    expect(result.current.isNewestMessageHidden).toBe(true);
+  });
+
+  it('fetches older pages by itself while the oldest loaded page is all hidden rows', async () => {
+    const hiddenPage: MessagesListResponse = {
+      data: [
+        buildMessage('tool-1', { role: MessageRole.TOOL, metadata: { transcriptHidden: true } }),
+      ],
+      meta: { total: 3, limit: 1, nextBefore: 'tool-1' },
+    };
+    mockGetMessagesPaginated.mockImplementation((_threadId: string, before: string | undefined) =>
+      Promise.resolve(before === undefined ? hiddenPage : PAGE_2),
+    );
+
+    const { result } = renderHook(() => useVirtualizedMessages('thread-1'), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.messages.map((message) => message.id)).toEqual(['msg-1']),
+    );
+    expect(mockGetMessagesPaginated).toHaveBeenCalledTimes(2);
+  });
 });

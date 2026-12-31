@@ -1,3 +1,4 @@
+import type { GroupedModels } from '@/types';
 import type { ModelPickerGroup } from '@/types/component.types';
 import type { ModelAccessRequestEntry } from '@/types/model-access.types';
 
@@ -20,4 +21,17 @@ export function isLockedOption(groups: readonly ModelPickerGroup[], value: strin
   return groups.some((group) =>
     group.options.some((option) => option.value === value && option.isLocked === true),
   );
+}
+
+// The groups a picker lists: without the models the plan hides, and without groups left empty.
+export function withoutHiddenModels(
+  groups: readonly GroupedModels[],
+  isHidden: (provider: string, model: string) => boolean,
+): GroupedModels[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      models: group.models.filter((entry) => !isHidden(entry.provider, entry.model)),
+    }))
+    .filter((group) => group.models.length > 0);
 }

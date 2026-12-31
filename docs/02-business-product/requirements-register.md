@@ -700,6 +700,221 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 - **Current state:** built; live from the release that carries it ([payment guide](../04-backend/service-guide-payment.md)).
 - **History:** 2026-12-25 recorded.
 
+## Orders of 27 to 30 December 2026 (added 2026-12-30)
+
+### REQ-AGENT-005
+
+- **Statement:** The Autonomous Scoped approval mode is merged into Auto. The safety limits stay as they were; nothing widens.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-006
+
+- **Statement:** The agent chooses by itself when a web search is needed; that is the default setting.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-007
+
+- **Statement:** The request helper and the file and media creation tools are on by default.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** helper built ([ADR-334](../13-adr/adr-334-a-coding-runs-first-turn-gets-request-notes.md)); creation default built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-008
+
+- **Statement:** Media that costs money (pictures, sound, video) is confirmed first, even with permissions bypassed. Ordinary files need no question.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-30.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-009
+
+- **Statement:** In the Auto level a search runs unasked. The two careful levels still ask first. Only searching is meant here; reading a page behaves as before.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-30.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-AGENT-010
+
+- **Statement:** Having the automatic setting on changes nothing by itself. Writes are confirmed once web text has really entered the conversation.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-30.
+- **Current state:** built in the coding agent repository (releases 1.177.0 to 1.179.0 by its changelog; this repository pinned 1.174.0 at the time of writing). Not re-tested in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-ROUTE-002
+
+- **Statement:** The two speed choices must change the run: one favours quick low-cost models, the other slower capable ones. A hand-picked model stays.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-29.
+- **Current state:** built ([ADR-335](../13-adr/adr-335-speed-modes-rank-by-catalog-price-with-a-ceiling.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-001
+
+- **Statement:** An alert says whether the attack succeeded, failed or cannot be proven, and a successful one is never hidden by a missing outcome.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built ([ADR-278](../13-adr/adr-278-watchdog-attack-outcome-and-grouping.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-002
+
+- **Statement:** The accounts and devices behind a blocked attacking address are blocked too, for a limited time.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built ([ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md), [ADR-233](../13-adr/adr-233-abuse-auto-suspension-and-token-hardening.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-003
+
+- **Statement:** Our own work is labelled by a signed short-lived pass and never hidden.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built ([ADR-332](../13-adr/adr-332-our-own-work-is-named-by-a-signed-short-lived-pass.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-WATCH-004
+
+- **Statement:** A high alert can keep a small snapshot of the log lines around it.
+- **Status:** current · **Priority:** high
+- **Source:** _inferred_ from the commits of 2026-12-28 and 29; the owner's wording was not recorded.
+- **Current state:** built, off until an admin turns it on ([ADR-333](../13-adr/adr-333-an-alert-keeps-a-small-snapshot-of-the-log-lines-around-it.md)). Not proven on a running stack.
+- **History:** 2026-12-30 recorded.
+
+## Orders of 30 December 2026, later the same day (added 2026-12-30)
+
+State was read against `main` at `4270b16caf`. "Not built there" says nothing about work not yet committed.
+Spend and price figures are left out of this register on purpose.
+
+### REQ-AGENT-011
+
+- **Statement:** A run costs and thinks as little as possible unless the user raises it: the lowest effort level is the default. Higher levels (Medium, High, Ultra, Max) reach the model only when chosen, on every chat surface of the web app ([rule 59](../../rules/59-chat-surfaces-are-one-pipeline.md)) and in the coding agent.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-30.
+- **Current state:** built: a pick reaches the model ([ADR-340](../13-adr/adr-340-effort-reaches-the-model.md)) and the server sends the lowest level when nobody picked ([ADR-358](../13-adr/adr-358-a-call-nobody-picked-an-effort-for-gets-the-lowest.md)). Not proven on a running stack.
+- **History:** 2026-12-30 recorded. 2026-12-31 the default really sent.
+
+### REQ-AGENT-012
+
+- **Statement:** The ClawAI coding agent must not stop early. The list read from the owner's recording: it never stops, Enter sends, the bypass panel, the microphone, screenshots, file previews, helpers, and it obeys all instruction files. The fixes are made through the ClawAI agent itself. The owner gave this the highest priority.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-30.
+- **Current state:** not verified in this pass; no item on the list is claimed fixed here.
+- **History:** 2026-12-30 recorded.
+
+### REQ-CHAT-007
+
+- **Statement:** Agent answers show while they are written: a temporary preview. Billing does not change, the preview is hidden once a tool call starts, and a security review comes before it is switched on.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-30.
+- **Current state:** not built at that commit: the answer arrives as one `model.delta` at the end ([backlog](../14-risk-debt/coding-agent-harness-backlog-2026-12-30.md)).
+- **History:** 2026-12-30 recorded.
+
+### REQ-QUOTA-009
+
+- **Statement:** Fix the billing of Grok's hidden reasoning tokens and forgive what was missed in the past. One cheap paid call may prove it.
+- **Status:** current · **Priority:** high
+- **Source:** owner decision, 2026-12-30.
+- **Current state:** not verified in this pass.
+- **History:** 2026-12-30 recorded.
+
+### REQ-QUOTA-010
+
+- **Statement:** When a user presses Stop, the words that were shown are charged.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval, 2026-12-30.
+- **Current state:** related: [ADR-291](../13-adr/adr-291-a-stopped-or-timed-out-call-bills-only-what-the-provider-had.md). Which call path the approval was about is _Unknown - ask the owner and record the answer._
+- **History:** 2026-12-30 recorded.
+
+### REQ-ROUTE-003
+
+- **Statement:** Kimi users are moved to GLM.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval, 2026-12-30.
+- **Current state:** built ([ADR-338](../13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md), [change record](../changes/2026-12-30-ollama-january-retirements.md)). Not run live.
+- **History:** 2026-12-30 recorded.
+
+### REQ-CONNECT-006
+
+- **Statement:** Add the Brave search key and switch Brave on in production after tests. Spend little: mock first, test well.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval, 2026-12-30.
+- **Current state:** the Brave adapter constants exist in research-service. Whether the key is saved and Brave is on for the live site is _Unknown - ask the owner and record the answer._
+- **History:** 2026-12-30 recorded.
+
+### REQ-OPS-005
+
+- **Statement:** Paid proof calls stay inside the owner's spend cap, use cheap models and never Claude.
+- **Status:** current · **Priority:** critical
+- **Source:** owner order, 2026-12-30.
+- **Current state:** a working rule; no code enforces it.
+- **History:** 2026-12-30 recorded.
+
+### REQ-OPS-006
+
+- **Statement:** The newest deep research instructions from the owner are private and take precedence over older ones. Their content is not recorded here.
+- **Status:** current · **Priority:** critical
+- **Source:** owner order, 2026-12-30.
+- **Current state:** do not build from earlier deep research pricing or limit decisions, including ones recorded above, without asking the owner.
+- **History:** 2026-12-30 recorded.
+
+### REQ-DOCS-002
+
+- **Statement:** Promotional videos go out on two video platforms at fixed daytime and night slots, in order. The owner's own draft is left alone, and a better short video is planned after the features.
+- **Status:** current · **Priority:** medium
+- **Source:** owner decisions, 2026-12-30 (the last of three slot orders that day).
+- **Current state:** publishing is done outside this repository; whether every slot was scheduled is not verified here.
+- **History:** 2026-12-30 recorded.
+
+### REQ-PRICE-002
+
+- **Statement:** While the product is being tuned, every public pricing, Deep research, terms and refund surface and the
+  in-app plan and pricing screens say that prices and limits are not final, may go up or down because they depend on
+  outside services and usage, and that suggestions are welcome. It reads as a stage of the product, never as the Free
+  trial plan, removes no existing promise, is worded once for all 13 languages and one admin setting hides it everywhere.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-30.
+- **Current state:** built ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)); not yet
+  checked on a running deployment.
+- **History:** 2026-12-30 recorded.
+
+### REQ-PRICE-003
+
+- **Statement:** Before paying for Deep research a person can read, in all 13 languages, that cancelling charges what was
+  already used, that cancelling is not compensated and what was charged is never returned, that once more than the
+  full-price share of the job itself, or of an option, is used its full price is charged, finished or cancelled, and that a finished report which delivered more than
+  the success share of its planned work is not refunded. The shares shown are the admin settings, so changing them
+  changes every page with no code change. Until the price switch the same places say only what is true today: a cancel
+  after searching started does not undo the charge or the count.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-30.
+- **Current state:** built; the percentages are silent until the price switch
+  ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)).
+- **History:** 2026-12-30 recorded. 2026-12-31: success share published, today's cancel sentence added, rules added to
+  the paid start boxes and the in-app Deep research screens. 2026-12-31: owner extended the full price to the job itself
+  and to a cancel, options included; a failure of ours never decides it.
+
+### REQ-OPS-007
+
+- **Statement:** Every big task is cut into slices run by many sub-agents in parallel, without the owner asking again: one
+  orchestrator model splits, reviews, merges and commits; at least 3 to 4 agents per big feature; Haiku reads, Sonnet
+  normal, Opus hard; medium effort unless the owner says otherwise; a finished agent is replaced by the next slice. Test
+  and validation rounds beyond a few checks are split the same way, mock first.
+- **Status:** current · **Priority:** high
+- **Source:** owner orders, 2026-12-30 and 2026-12-31.
+- **Current state:** written in [rule 48](../../rules/48-lint-and-test-only-what-changed.md#parallel-slices); no automated check.
+  The orders also named Haiku for test runs; [rule 64](../../rules/64-subagent-model-selection.md) keeps QA off Haiku.
+- **History:** 2026-12-30 and 2026-12-31 recorded.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

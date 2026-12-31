@@ -71,26 +71,11 @@ describe('PlanDeepResearchLine', () => {
   });
 });
 
-describe('PlanDeepResearchLine money cap', () => {
-  it('says up to $X per job from the catalogue, never from a literal', () => {
-    render(<PlanDeepResearchLine jobsPerMonth={5} maxCostMicroUsdPerJob={1_500_000} />);
-
-    expect(screen.getByTestId('plan-deep-research-cap-line')).toHaveTextContent(
-      /perJobCap\{"amount":".*1\.50.*"\}/u,
-    );
-  });
-
-  it('draws no cap line when the catalogue serves none', () => {
+describe('PlanDeepResearchLine spending cap', () => {
+  it('draws one line only: no per-job spending cap is shown to anyone', () => {
     render(<PlanDeepResearchLine jobsPerMonth={5} />);
 
+    expect(screen.getByTestId('plan-deep-research-line')).toBeInTheDocument();
     expect(screen.queryByTestId('plan-deep-research-cap-line')).toBeNull();
-  });
-
-  it('draws nothing at all for a plan with no jobs, cap or not', () => {
-    const { container } = render(
-      <PlanDeepResearchLine jobsPerMonth={0} maxCostMicroUsdPerJob={1_000_000} />,
-    );
-
-    expect(container).toBeEmptyDOMElement();
   });
 });

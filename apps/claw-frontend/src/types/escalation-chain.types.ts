@@ -1,4 +1,5 @@
 import type { EscalationChainStatus } from '@/enums';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
@@ -51,6 +52,7 @@ export type EscalationChainMetadata = {
 export type EscalationChainSynthesisState = {
   content: string;
   metadata: EscalationChainMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type EscalationChainRequest = DeepResearchSurfaceFields & {

@@ -15,7 +15,9 @@ const parse = (input: Record<string, unknown>) => listDeepJobsSchema.parse(input
 describe('the list conditions, one filter at a time', () => {
   it('starts with the owner and removed jobs, and nothing else for an empty query', () => {
     const sql = jobListConditions('owner-1', parse({}));
-    expect(sql.sql).toBe('"userId" = ? AND "deletedAt" IS NULL');
+    expect(sql.sql).toBe(
+      '"userId" = ? AND "deletedAt" IS NULL AND ("reportExpiresAt" IS NULL OR "reportExpiresAt" > (now() AT TIME ZONE \'UTC\'))',
+    );
     expect(sql.values).toEqual(['owner-1']);
   });
 

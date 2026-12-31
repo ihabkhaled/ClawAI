@@ -1,5 +1,4 @@
 import {
-  DEEP_RESEARCH_ACTIVE_CHAT_STATUSES,
   DEEP_RESEARCH_BLOCK_KEYS,
   DEEP_RESEARCH_REPLACED_ROUTES,
   DEEP_RESEARCH_MESSAGE_TYPE,
@@ -7,14 +6,8 @@ import {
   DEEP_RESEARCH_SOURCES_ONLY_REASON,
   DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS,
 } from '@/constants/deep-research-chat.constants';
-import {
-  DEEP_RESEARCH_POLL_MAX_AGE_MS,
-  DEEP_RESEARCH_SOURCE_TYPE_LABEL_KEYS,
-} from '@/constants/deep-research-jobs.constants';
-import {
-  DEEP_RESEARCH_FOCUS_MAX,
-  DEEP_RESEARCH_POLL_MS,
-} from '@/constants/deep-research.constants';
+import { DEEP_RESEARCH_SOURCE_TYPE_LABEL_KEYS } from '@/constants/deep-research-jobs.constants';
+import { DEEP_RESEARCH_FOCUS_MAX } from '@/constants/deep-research.constants';
 import {
   DeepResearchApiCode,
   DeepResearchBlockReason,
@@ -44,6 +37,8 @@ import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import { allowanceLineOf } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetTermsOf } from '@/utilities/deep-research-budget.utility';
+import { quoteBudgetOf, quoteRefusalOf } from '@/utilities/deep-research-quote.utility';
+import { deepJobPollDelayMs, isDeepJobOver } from '@/utilities/deep-research-status.utility';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -142,7 +137,6 @@ export function buildDeepResearchEntry(
     {
       ...allowance,
       budget: budgetTermsOf(allowance.budget),
-      maxCostMicroUsdPerJob: allowance.maxCostMicroUsdPerJob ?? null,
     },
     locale,
   );
@@ -164,11 +158,45 @@ function preflightNotices(input: DeepResearchGateInput): DeepResearchGateNotice[
     ]);
 }
 
+/**
+ * The box of a person who pays under the server's quote: its answer replaces the monthly count. Null when
+ * the server quotes nothing and refuses nothing (the older price rule, an administrator).
+ */
+function quotedGate(input: DeepResearchGateInput): DeepResearchGateView | null {
+  const quote = input.quoteAnswer?.quote ?? null;
+  const reason = input.quoteAnswer?.reason ?? null;
+  if (reason !== null) {
+    const refusal = quoteRefusalOf(reason);
+    return {
+      kind: refusal.kind,
+      notices: refusal.kind === DeepResearchGateKind.NO_CREDIT ? [] : [{ key: refusal.noticeKey }],
+      price: null,
+      priceMicroUsd: null,
+    };
+  }
+  const budget = quote === null ? null : quoteBudgetOf(quote);
+  if (quote === null || budget === null) {
+    return null;
+  }
+  return {
+    kind: DeepResearchGateKind.PAID,
+    notices: preflightNotices(input),
+    price: formatMicroUsd(budget.initialMicroUsd, input.locale),
+    priceMicroUsd: budget.initialMicroUsd,
+    budget,
+    quote,
+  };
+}
+
 /** What the box before sending must say, from the latest answers. `NONE` means send at once. */
 export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearchGateView {
   const { eligibleAllowance: allowance, surfacePreflight, preflight, locale } = input;
   if (allowance === null) {
     return { kind: DeepResearchGateKind.NONE, notices: [], price: null, priceMicroUsd: null };
+  }
+  const quoted = quotedGate(input);
+  if (quoted !== null) {
+    return quoted;
   }
   const price = formatMicroUsd(allowance.priceMicroUsd, locale);
   if (allowance.blockedBy === DeepResearchBlockReason.NO_CREDIT_OR_LIMIT) {
@@ -241,24 +269,17 @@ export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearc
   };
 }
 
+/** Not over yet: working, waiting in line or paused. */
 export const isDeepJobRunning = (job: DeepResearchJobProgress | null): boolean =>
-  job !== null && DEEP_RESEARCH_ACTIVE_CHAT_STATUSES.has(job.status);
+  job !== null && !isDeepJobOver(job);
 
-/**
- * How long until a card asks again: never while the tab is hidden, the job ended, or the job is older
- * than the bound (false = stop).
- */
+/** How long until a card asks again: never while the tab is hidden, else as `deepJobPollDelayMs` says. */
 export function deepCardPollDelay(
   job: DeepResearchJobProgress | null,
   isVisible: boolean,
   now: number,
 ): number | false {
-  if (!isVisible || job === null || !isDeepJobRunning(job)) {
-    return false;
-  }
-  return now - Date.parse(job.createdAt) > DEEP_RESEARCH_POLL_MAX_AGE_MS
-    ? false
-    : DEEP_RESEARCH_POLL_MS;
+  return !isVisible || job === null ? false : deepJobPollDelayMs(job, now);
 }
 
 /** The API's error code, when the send route refused for a Deep research reason. */
@@ -281,6 +302,7 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
       ownershipSource: source.ownershipSource,
       readRoute: source.readRoute,
       read: source.read,
+      openFailed: !source.read && source.failureCode !== null,
     }))
     .sort((a, b) => a.index - b.index);
   return {
@@ -296,6 +318,12 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
     createdAt: wire.createdAt,
     finishedAt: wire.finishedAt,
     threadId: wire.threadId,
+    ...(wire.pause === undefined || wire.pause === null ? {} : { pause: wire.pause }),
+    ...(wire.money === undefined || wire.money === null ? {} : { money: wire.money }),
+    ...(wire.consentActive === true ? { consentActive: true } : {}),
+    ...(wire.canPause === true ? { canPause: true } : {}),
+    ...(wire.pauseRequested === true ? { pauseRequested: true } : {}),
+    ...(wire.expiresAt === undefined ? {} : { expiresAt: wire.expiresAt }),
     sources,
     coverage: {
       searches: wire.queriesUsed,
@@ -306,8 +334,7 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
         (wire.sources ?? []).filter(
           (source) => source.read && DEEP_RESEARCH_REPLACED_ROUTES.has(source.readRoute),
         ).length,
-      pagesNotOpened:
-        wire.pagesFailed ?? (wire.sources ?? []).filter((source) => !source.read).length,
+      pagesNotOpened: wire.pagesFailed ?? sources.filter((source) => source.openFailed).length,
       languages: wire.languages ?? [],
     },
   };
@@ -320,7 +347,9 @@ export const canStopDeepJob = (job: DeepResearchChatJob | null): boolean =>
 /** Cancelling is only offered before the report is being written. */
 export const canCancelDeepJob = (job: DeepResearchChatJob | null): boolean =>
   job !== null &&
-  (job.status === DeepResearchChatStatus.QUEUED || job.status === DeepResearchChatStatus.RUNNING) &&
+  (job.status === DeepResearchChatStatus.QUEUED ||
+    job.status === DeepResearchChatStatus.RUNNING ||
+    job.status === DeepResearchChatStatus.PAUSED_OWNER) &&
   job.finishedAt === null;
 
 /** The question AUTO answered: the newest user message among those just before the suggestion. */

@@ -2,12 +2,20 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanTh: DeepResearchPlanTranslation = {
   line: {
+    credit: 'การค้นคว้าเชิงลึก: จ่ายตามการใช้จากเครดิตของคุณ',
+    creditKept: 'การค้นคว้าเชิงลึก: จ่ายตามการใช้จากเครดิตของคุณ จำนวนวันที่เก็บรายงาน: {days}',
+    creditKeptForever: 'การค้นคว้าเชิงลึก: จ่ายตามการใช้จากเครดิตของคุณ ไม่หมดอายุอัตโนมัติ',
     limited: 'งานการค้นคว้าเชิงลึกต่อเดือน: {count}',
     limitedWithPrice: 'งานการค้นคว้าเชิงลึกต่อเดือน: {count} จากนั้นงานละ {price}',
-    perJobCap: 'ค้นคว้าได้สูงสุด {amount} ต่องาน',
     unlimited: 'การค้นคว้าเชิงลึกไม่จำกัด',
   },
   admin: {
+    startAllowed: 'เริ่มการค้นคว้าเชิงลึกได้ (จ่ายจากเครดิต)',
+    startAllowedHelp: 'ใช้เมื่อการค้นคว้าเชิงลึกจ่ายจากเครดิต แพ็กเกจฟรีและทดลองใช้เริ่มไม่ได้',
+    retentionDays: 'จำนวนวันที่เก็บรายงาน',
+    retentionHelp: 'เว้นว่างคือค่าเริ่มต้นของแพ็กเกจนี้ 0 คือไม่หมดอายุอัตโนมัติ การเปลี่ยนมีผลกับงานถัดไปเท่านั้น',
+    retentionForever: 'ไม่หมดอายุโดยอัตโนมัติ',
+    retentionInvalid: 'กรอกจำนวนเต็มตั้งแต่ 0 ถึง 3650 หรือเว้นว่าง',
     jobsPerMonth: 'งานการค้นคว้าเชิงลึกต่อเดือน',
     maxCostPerJob: 'งบประมาณการค้นคว้าต่องาน (USD)',
     maxCostHelp:

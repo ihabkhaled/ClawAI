@@ -25,6 +25,12 @@ const minute = 60_000;
 type Where = Record<string, unknown>;
 const matches = (row: Record<string, unknown>, where: Where): boolean =>
   Object.entries(where).every(([key, want]) => {
+    if (key === 'AND' || key === 'OR') {
+      const parts = want as Where[];
+      return key === 'AND'
+        ? parts.every((part) => matches(row, part))
+        : parts.some((part) => matches(row, part));
+    }
     const have = row[key];
     if (want !== null && typeof want === 'object') {
       const spec = want as { in?: unknown[]; not?: unknown };
@@ -55,6 +61,7 @@ function makeEngine() {
         },
       ),
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => rows.get(where.id) ?? null),
+      findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => rows.get(where.id)),
       findMany: vi.fn(async ({ where }: { where: Where }) =>
         [...rows.values()].filter((row) => matches(row as never, where)),
       ),
@@ -135,11 +142,17 @@ async function startedJob(e: ReturnType<typeof makeEngine>, plannerContent: stri
     queriesUsed: 0,
   } as ResearchJob;
   e.rows.set(claimed.id, claimed);
-  const context = { job: claimed, leaseToken: 'lease-1' } as unknown as DeepJobSliceContext;
+  const context = {
+    job: claimed,
+    leaseToken: 'lease-1',
+    settings: { searchIntervalMs: 2_000 },
+    limits: { leaseMs: 120_000, jobsAtOnce: 1 },
+  } as unknown as DeepJobSliceContext;
   const plannerManager = new DeepJobPlannerManager(
     models(plannerContent) as never,
     e.evidence,
     new DeepPlannerLimitsService(),
+    { heartbeat: async () => ({ cancelRequested: false, finishing: false }) } as never,
   );
   await plannerManager.ensure(context);
   // Search and notes are the other slices' work; here their result is what they store on the rows.

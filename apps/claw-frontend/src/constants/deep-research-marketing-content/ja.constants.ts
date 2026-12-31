@@ -100,7 +100,6 @@ export const JA_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'プランとディープリサーチ',
   plansIntro: '各プランに毎月含まれるジョブ数。当社のプランからリアルタイムで読み込んでいます。',
   plansJobs: '月に{count}回',
-  plansPerJobCap: 'ジョブごとの調査費用は最大 {amount}',
   plansUnlimited: '月間の上限なし',
   plansNone: '含まれません',
   plansOverage:
@@ -138,6 +137,8 @@ export const JA_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         '各プランに毎月のジョブ数が含まれており、このページのプランの項目と料金ページにリアルタイムで表示されます。含まれないジョブの前には、料金をお知らせします。',
     },
   ],
+  costAnswerPaid:
+    '各レポートの料金は、有料プランで、開始前に承諾した上限までクレジットから支払います。現在の金額とキャンセル時の料金はこのページに表示しています。',
   closingTitle: '一回の検索では足りない問いを',
   closingBody:
     'チャットまたは専用ページからディープリサーチを始めて、あとは自分の一日に戻りましょう。',

@@ -22,7 +22,9 @@ export const ROUTER_CHAIN_SEED_NAME = 'cloud-smart-router-default-v1';
 // skipped on every walk. What survived was Gemini at PRIMARY plus a single
 // reachable last resort - a chain that read as cross-provider on the admin
 // page and behaved as Gemini-only in production.
-export const ROUTER_CHAIN_SEED_VERSION = 3;
+// Bumped 3 -> 4 (2026-12-30): Ollama Cloud retires glm-5.2 and kimi-k2.6 and had already dropped
+// minimax-m2.5. An install that has a configuration keeps it (the data migration moves retired names).
+export const ROUTER_CHAIN_SEED_VERSION = 4;
 /** Distinct from the deployment backfill's lock so the two never serialise on
  * each other. */
 export const ROUTER_CHAIN_SEED_LOCK_ID = 740_040_002;
@@ -60,7 +62,7 @@ export const ROUTER_CHAIN_SEED_ENTRIES: readonly ChainSeedEntry[] = Object.freez
     // subscription connector makes that overhead flat.
     order: 1,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'glm-5.2',
+    modelAlias: 'glm-5.4',
     role: RouterChainEntryRole.PRIMARY,
     // Same reasoning as the Gemini timeout below: a real round trip for a short
     // JSON decision needs room, and an over-tight budget aborts a call that
@@ -75,7 +77,7 @@ export const ROUTER_CHAIN_SEED_ENTRIES: readonly ChainSeedEntry[] = Object.freez
     // before abandoning the connector entirely. A provider-wide failure skips it.
     order: 2,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'kimi-k2.6',
+    modelAlias: 'minimax-m3',
     role: RouterChainEntryRole.MODEL_FALLBACK,
     attemptTimeoutMs: 4_000,
     retries: 0,
@@ -113,7 +115,7 @@ export const ROUTER_CHAIN_SEED_ENTRIES: readonly ChainSeedEntry[] = Object.freez
   {
     order: 4,
     provider: RouterProvider.OLLAMA_CLOUD,
-    modelAlias: 'minimax-m2.5',
+    modelAlias: 'minimax-m3.1-flash',
     role: RouterChainEntryRole.PROVIDER_MODEL_FALLBACK,
     attemptTimeoutMs: 4_500,
     retries: 0,

@@ -20,7 +20,8 @@ import {
   type FileUploadCompletedPayload,
   type FileUploadStartedPayload,
 } from '@claw/shared-types';
-import { type File, FileIngestionStatus } from '../../../generated/prisma';
+import { type File, FileIngestionStatus, FilePurpose } from '../../../generated/prisma';
+import { WEB_PICTURE_MIME_TYPE } from '../constants/web-picture.constants';
 import { type StoreGeneratedAudioDto } from '../dto/store-generated-audio.dto';
 import { type StoreGeneratedVideoDto } from '../dto/store-generated-video.dto';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
@@ -1113,6 +1114,30 @@ export class FilesService {
       extractedText: transcript ?? unread,
       ...(provenance === undefined ? {} : { provenance }),
     };
+  }
+
+  /**
+   * ADR-359 - the small copy of a picture from a cited web page. Scanned again like every stored byte
+   * (rule 73), in no file list, with no extraction job, and gone at `expiresAt` or sooner.
+   */
+  async storeWebPicture(
+    userId: string,
+    filename: string,
+    picture: Buffer,
+    expiresAt: Date,
+  ): Promise<{ fileId: string }> {
+    const file = await this.storeSiblingBytes(
+      { userId, filename, mimeType: WEB_PICTURE_MIME_TYPE },
+      picture,
+      picture.toString('base64'),
+      {
+        purpose: FilePurpose.WEB_PICTURE,
+        ingestionStatus: FileIngestionStatus.COMPLETED,
+        retentionExpiresAt: this.earlierExpiry(expiresAt),
+      },
+    );
+    this.logger.log(`storeWebPicture: kept ${file.id} (${String(picture.length)} bytes)`);
+    return { fileId: file.id };
   }
 
   /**

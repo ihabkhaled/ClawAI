@@ -1307,6 +1307,16 @@
       "consumers": [
         "claw-chat-service"
       ],
+      "key": "RESEARCH_DEEP_JOB_PRICED_SOURCES_READY",
+      "pattern": "research.deep_job.priced_sources_ready",
+      "producers": [
+        "claw-research-service"
+      ]
+    },
+    {
+      "consumers": [
+        "claw-chat-service"
+      ],
       "key": "RESEARCH_DEEP_JOB_SOURCES_READY",
       "pattern": "research.deep_job.sources_ready",
       "producers": [
@@ -1477,7 +1487,9 @@
       ]
     },
     {
-      "consumers": [],
+      "consumers": [
+        "claw-research-service"
+      ],
       "key": "USER_DEACTIVATED",
       "pattern": "user.deactivated",
       "producers": [

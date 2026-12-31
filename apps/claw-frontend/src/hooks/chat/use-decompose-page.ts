@@ -50,20 +50,23 @@ export function useDecomposePage(): UseDecomposePageReturn {
       return;
     }
     // Deep research asks first (warnings, the price); the draft stays until the send goes out.
-    composer.guardedSend((deepResearchExtra) => {
-      setHasSubmitted(true);
-      send({
-        content: content.trim(),
-        maxSubTasks,
-        ...buildAdvancedModelSelectionPayload(selectedModel),
-        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-        // Web research. Empty object when the mode is NONE, so "no research"
-        // reaches the DTO as an absent field, exactly like `fileIds`.
-        ...composer.sharedPayload,
-        ...deepResearchExtra,
-      });
-      composer.clear();
-    });
+    composer.guardedSend(
+      (deepResearchExtra) => {
+        setHasSubmitted(true);
+        send({
+          content: content.trim(),
+          maxSubTasks,
+          ...buildAdvancedModelSelectionPayload(selectedModel),
+          ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+          // Web research. Empty object when the mode is NONE, so "no research"
+          // reaches the DTO as an absent field, exactly like `fileIds`.
+          ...composer.sharedPayload,
+          ...deepResearchExtra,
+        });
+        composer.clear();
+      },
+      { topic: content.trim(), onRedacted: (text) => setContent(text.topic) },
+    );
   }, [canSubmit, send, content, maxSubTasks, selectedModel, composer]);
 
   const isAnyError = isError || isDecompositionError;

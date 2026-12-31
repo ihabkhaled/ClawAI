@@ -17,6 +17,8 @@ The self-healing repair settings (`incident.fix*`, group "Fix requests") are in 
 become a fix request, how many may be open, how often one is tried, and the money and computer limits of one repair. They are
 shown to admins only and change nothing while self-healing is switched off.
 
+The routing settings include a "Speed modes" group with the Thorough price ceiling.
+
 ## Contract
 
 The wire shapes are `packages/shared-settings/src/schemas/setting-contract.schemas.ts`. The frontend does not
@@ -94,7 +96,7 @@ Payment scope text: `registry-setting-text/payment.ts` also covers `payment.auto
 (seven keys in all, ADR-299), and `payment.automaticRefundMaxAttempts` and `payment.refundCallSettleMs` (2026-12-25); the refund keys sit in the existing "Lifecycle" group.
 Chat scope text: `registry-setting-text/chat.ts` covers thirteen keys now; five more (`modelResearchSearchesPerRun`, `pluginCallsPerTurn`,
 `mediaToolCallsPerAnswer`, `researchPlannerMaxPages`, `providerBreakerOpenMs`) brought two new groups into
-`registry-setting-group-translations.ts`, and the guard test's scope table lists them.
+`registry-setting-group-translations.ts`, and the guard test's scope table lists them. The three coding-agent keys `agentToolResultMaxChars`, `agentToolResultsWindowPercent` and `agentToolResultsMaxTokens` (ADR-325 amendment 2) have a title and description in all 13 locales there.
 
 Threads, Thread generation, File and Research scope text (ADR-300): four more files in `registry-setting-text/` (`threads.ts` with three keys:
 `maxActiveGenerationsPerOwner` in "Generation", `formatAttemptsPerDay` in "Formatting" and `commentsPerMinute` in "Community"; `thread-generation.ts`
@@ -128,6 +130,19 @@ The research catalogue section also holds an import panel (paste or file, dry-ru
 
 - 2026-12-18: the 13 `research.deepJob.*` keys (how a background research job paces, retries and gives up: `failuresBeforeBackoff`, `maxConsecutiveFailures`, `maxResumes`, `maxDryQueries`, `planRetryMs`, `pagesPhaseMs`, `termMinHosts`, `sliceQueries`, `derivedPerRefill`, `sitePerRefill`, `jobTtlHours`, `jobListLimit`, `sourcesShownLimit`) have a title and description in all 13 locales in `registry-setting-text/research-deep-job.ts`. They sit in the existing group "Deep research worker" and use units that already have rows (`failures`, `count`, `searches`, `ms`, `sites`, `hours`, `jobs`, `sources`), so no group or unit row was added. `deep-job.settings.ts` is a sixth research file in the guard's `SCOPES` list; the research registry now holds 182 definitions (`research.settings.spec.ts`). The chat scope needed no new text: its Deep research numbers were already registry keys (`chat.deepResearch*`) and what is left in `deep-research.constants.ts` is names, codes, regexes and capped web-text sizes, each with an `invariant(...)` note.
 
+- 2026-12-30: `research.deepJob.budgetDecisionHours` (24, 1 to 168 hours), the 14th `research.deepJob.*` key: how long a job that used its accepted limit waits for its owner. Text in all 13 locales in the same file.
+
+- 2026-12-31: `research.deepJob.ownerPauseEnabled` (off), `ownerPauseMaxHours` (24) and `ownerPausesPerJob` (3): an owner
+  pausing their own job. Group "Deep research worker", units `hours` and `count`, text in all 13 locales.
+
+- 2026-12-30: five more keys for jobs with an accepted limit, all dark, text in all 13 locales: `research.deepHandover.reportReservePercent`
+  (the share of a job's own money kept for its report), `research.deepHandover.reportCallMinutes` (how long a grant for one report call is
+  good), `research.deepHandover.reportBookingWaitMinutes` (how long the settlement waits for the end of a report call),
+  `research.deepOptions.queriesPerLanguage` and `research.deepOptions.queriesPerRound` (searches of one unit of an option).
+
+- 2026-12-31: `auth.deepResearchTopUpMinMicroUsd` (1 dollar, 0.10 to 50): the least one top-up may add. Text in all 13 locales in
+  `registry-setting-text/deep-research.ts`.
+
 Research headless-browser text (2026-12-18): `registry-setting-text/research-headless.ts`, merged into the research scope by
 `registry-setting-text-translations.ts`, carries `research.headless.recycleAfterPages` (40), `research.headless.recycleRssMb` (1200) and
 `research.headless.closeTimeoutSeconds` (5), group "Pages", in 13 languages. They say when research-service asks the research browser to restart
@@ -139,3 +154,32 @@ Chromium (after that many pages or past that memory size) and how long a page cl
 model id has no unit. The plural (general) word stays in `registry-setting-unit-translations.ts`; the other forms
 are in `setting-unit-plural-translations.ts`. A new counted unit needs a row in both. The forms were written by a
 model; native review is pending.
+
+The "Coding agent" group also holds the request helper switch, its input limit and its wait time.
+
+## Live answer preview settings (2026-12-30, ADR-337)
+
+`registry-setting-text/chat.ts` carries the title and description of `chat.agentPreviewEnabled`,
+`chat.agentPreviewFlushMs` and `chat.agentPreviewMaxEventsPerRun` in all 13 locales. The preview itself is drawn by the
+coding agent, not by the web app.
+
+## Deep research admission setting text (2026-12-30)
+
+`registry-setting-text/research-admission.ts` carries the research admission settings in all 13 locales. The retention
+description says what the retention sweep now does with a finished job and its charge rows.
+
+## Plan model affordability page (2026-12-30)
+
+`/admin/plans/model-affordability` previews the rule of ADR-350 with any tokens, mix and period, lists per plan the
+hidden models and why, and saves per-plan overrides. A model is picked with the chat dropdown. The four numbers
+themselves are saved on the settings page. The pricing and FAQ copy in 13 languages says the highest plan has every
+model and other paid plans follow their model credit. The preview is per plan: credit a user bought counts for that
+user only and is explained in the page text. A finished top-up refreshes model access at once.
+
+## Deep research reuse setting text (2026-12-31)
+
+`research.deepReuse.enabled` and `research.deepReuse.maxAgeHours` have text in all 13 locales in
+`registry-setting-text/research-deep-reuse.ts`, group "Deep research reuse"; `deep-reuse.settings.ts` is in the guard's
+research row. The research registry holds 209 definitions.
+
+2026-12-31: the chat setting text about thinking tokens now says the user pays for them (ADR-357), in 13 languages.

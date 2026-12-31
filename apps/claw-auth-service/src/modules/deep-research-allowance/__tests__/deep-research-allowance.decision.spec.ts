@@ -335,3 +335,65 @@ describe('DeepResearchAllowanceService.admit: decision order', () => {
     expect(h.rows.map((r) => r.userId).sort()).toEqual(['u1', 'u2']);
   });
 });
+
+// A count of 0 is the plan's off switch. It is read before anything else a user can influence.
+describe('a plan with 0 included jobs is switched off (DR-101)', () => {
+  const switchedOff = {
+    id: 'plan-1',
+    isDefault: false,
+    isTrial: false,
+    deepResearchJobsPerMonth: 0,
+    deepResearchJobSize: 'STANDARD',
+  };
+
+  it('answers PLAN_OFF before the Free guards, whatever credit the account has', async () => {
+    const h = buildHarness({
+      plan: { isDefault: true, limit: 0 },
+      emailVerified: false,
+      accountAgeHours: 1,
+      creditMicroUsd: 9n * DOLLAR,
+    });
+
+    const result = await h.service.admit(ask('r1', true), NOW);
+
+    expect(result).toMatchObject({ outcome: Outcome.REFUSED, reason: Reason.PLAN_OFF });
+    expect(h.rows).toHaveLength(0);
+    expect(h.wallet.available).toBe(9n * DOLLAR);
+  });
+
+  it('switches a trial off when the Free count is 0, whatever the trialled plan includes', async () => {
+    const h = buildHarness({
+      plan: { id: 'pro-trial', isTrial: true, limit: 20 },
+      freePlan: { limit: 0 },
+      creditMicroUsd: 9n * DOLLAR,
+    });
+
+    expect((await h.service.admit(ask('t1', true), NOW)).reason).toBe(Reason.PLAN_OFF);
+  });
+
+  it('shows PLAN_OFF on the usage snapshot even with credit', async () => {
+    const h = buildHarness({ plan: { limit: 0 }, creditMicroUsd: 9n * DOLLAR });
+
+    expect(await h.service.snapshot('u1', NOW)).toMatchObject({
+      limit: 0,
+      blockedBy: Reason.PLAN_OFF,
+    });
+  });
+
+  it('keeps and settles a job admitted before the plan was switched off, and refuses the next', async () => {
+    const h = buildHarness({ plan: { limit: 2 } });
+    await h.service.admit(ask('r1'), NOW);
+    h.plans.findEffectiveForUser.mockResolvedValue(switchedOff as never);
+
+    const replay = await h.service.admit(ask('r1'), NOW);
+    const next = await h.service.admit(ask('r2'), NOW);
+    const settled = await h.service.settle(
+      { userId: 'u1', requestId: 'r1', settlement: DeepResearchSettlement.CONSUME },
+      NOW,
+    );
+
+    expect(replay).toMatchObject({ outcome: Outcome.INCLUDED, limit: 0 });
+    expect(next).toMatchObject({ outcome: Outcome.REFUSED, reason: Reason.PLAN_OFF });
+    expect(settled).toMatchObject({ applied: true, state: 'CONSUMED' });
+  });
+});

@@ -252,6 +252,8 @@ export function useThreadDetail(threadId: string) {
       !isWaitingForResponse &&
       armedSignatureRef.current !== signature &&
       messagesList.length > 0 &&
+      // A run whose newest row is a hidden tool row is not a question waiting for its answer.
+      !virtualizedMessages.isNewestMessageHidden &&
       (lastMessage?.role === MessageRole.USER || isPendingSearchPromise(lastMessage)) &&
       !virtualizedMessages.isLoading &&
       // Never decide from a transcript that is being replaced. Immediately
@@ -272,6 +274,7 @@ export function useThreadDetail(threadId: string) {
     lastMessage,
     virtualizedMessages.isLoading,
     virtualizedMessages.isFetching,
+    virtualizedMessages.isNewestMessageHidden,
     isWaitingForResponse,
   ]);
 

@@ -1,5 +1,6 @@
 import {
   isModelAllowedForUsage,
+  isModelUnlockedByCredit,
   ModelUsageType,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
@@ -48,6 +49,8 @@ export function buildHealingPool(
   const usable = catalog
     .filter(
       (model) =>
+        // A model only bought credit opens is the user's own pick, never an automatic one (ADR-350).
+        !isModelUnlockedByCredit(entitlements, model.provider, model.model) &&
         classifyModel(entitlements, model, costClasses) === ThreadModelAvailability.AVAILABLE &&
         isModelAllowedForUsage(
           entitlements,

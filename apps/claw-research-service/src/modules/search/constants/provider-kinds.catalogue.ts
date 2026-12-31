@@ -1,4 +1,5 @@
 import {
+  BRAVE_LLM_CONTEXT_CONFIG_KEY,
   BRAVE_SEARCH_API_DEFAULT_BASE,
   EXA_API_DEFAULT_BASE,
   FIRECRAWL_API_DEFAULT_BASE,
@@ -77,7 +78,7 @@ export const PROVIDER_KIND_CATALOGUE: readonly ProviderKindEntry[] = [
     purpose: 'SEARCH',
     defaultScore: 90,
     fetchExtractScore: 80,
-    fields: COMMON_FIELDS,
+    fields: [...COMMON_FIELDS, { key: BRAVE_LLM_CONTEXT_CONFIG_KEY, type: 'boolean' }],
   },
   {
     kind: SearchProviderKind.SERPAPI,

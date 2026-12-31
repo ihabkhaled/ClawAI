@@ -19,7 +19,12 @@ import {
   SEEDED_PROVIDER_TEMPLATES,
 } from '../search-provider-template.seed';
 import { jsonReply } from '../../adapters/__tests__/support/provider-reply';
-import { BRAVE_REPLY, SERPAPI_REPLIES, VENDOR_REPLIES } from './vendor-reply.fixtures';
+import {
+  BRAVE_CONTEXT_REPLY,
+  BRAVE_REPLY,
+  SERPAPI_REPLIES,
+  VENDOR_REPLIES,
+} from './vendor-reply.fixtures';
 
 // The generic adapter reaches the network only through the shared pinned client; here it is the fetch each case installs.
 vi.mock('@claw/shared-utilities', async (importOriginal) => {
@@ -93,11 +98,14 @@ describe('SerpAPI engines map their recorded replies', () => {
 });
 
 describe('Brave maps its recorded reply', () => {
-  it('reads web.results and drops the hostile address', async () => {
-    (global.fetch as Mock).mockResolvedValue(jsonReply(BRAVE_REPLY));
+  it.each([
+    ['grounding.generic', BRAVE_CONTEXT_REPLY, {}],
+    ['web.results with llmContext off', BRAVE_REPLY, { llmContext: false }],
+  ])('reads %s and drops the hostile address', async (_name, reply, publicConfig) => {
+    (global.fetch as Mock).mockResolvedValue(jsonReply(reply));
     const response = await new BraveAdapter().search(
       request,
-      contextFor('https://api.search.brave.example', {}),
+      contextFor('https://api.search.brave.example', publicConfig),
     );
     expect(response.results.map((row) => row.url)).toEqual(GOOD_URLS);
     expect(response.results[0]?.snippet).toBe('About the first page.');

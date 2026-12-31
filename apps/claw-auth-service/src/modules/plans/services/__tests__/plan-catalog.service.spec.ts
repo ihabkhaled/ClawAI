@@ -92,7 +92,11 @@ describe('PlanCatalogService', () => {
       | 'publishPriceSet'
     >
   >;
-  let settings: { isEnabled: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> };
+  let settings: {
+    isEnabled: ReturnType<typeof vi.fn>;
+    get: ReturnType<typeof vi.fn>;
+    find: ReturnType<typeof vi.fn>;
+  };
   let service: PlanCatalogService;
 
   beforeEach(() => {
@@ -108,6 +112,7 @@ describe('PlanCatalogService', () => {
     settings = {
       isEnabled: vi.fn().mockResolvedValue(false),
       get: vi.fn().mockResolvedValue(null),
+      find: vi.fn().mockResolvedValue(null),
     };
     service = new PlanCatalogService(
       plans as unknown as PlansRepository,
@@ -143,6 +148,22 @@ describe('PlanCatalogService', () => {
         ]);
       });
 
+      it('says who pays from credit only once the newer price rule is in force', async () => {
+        settings.isEnabled.mockResolvedValue(true);
+        plans.findAll.mockResolvedValue([
+          plan({ deepResearchStartAllowed: true, deepResearchRetentionDays: 0 }),
+          plan({ id: 'f', slug: 'f', isDefault: true, deepResearchStartAllowed: true }),
+        ] as never);
+        const before = await service.listCatalog();
+        settings.find.mockResolvedValue({ value: '2026-12-31' });
+        const after = await service.listCatalog();
+
+        expect(before.some((e) => 'deepResearchPayAsYouGo' in e)).toBe(false);
+        expect(after.map((e) => e.deepResearchPayAsYouGo)).toEqual([true, false]);
+        expect(after[0]?.deepResearchRetentionDays).toBe(0);
+        expect(after[0]).not.toHaveProperty('deepResearchStartAllowed');
+      });
+
       it('leaves them out until the feature has launched', async () => {
         plans.findAll.mockResolvedValue([plan({})] as never);
 
@@ -151,6 +172,24 @@ describe('PlanCatalogService', () => {
         expect(settings.isEnabled).toHaveBeenCalledWith(DEEP_RESEARCH_PUBLIC_SETTING_KEY, false);
         expect(entry).not.toHaveProperty('deepResearchJobsPerMonth');
         expect(entry).not.toHaveProperty('deepResearchJobSize');
+      });
+
+      it('serves no included count and no flat price after the price cutover', async () => {
+        settings.isEnabled.mockResolvedValue(true);
+        settings.find.mockResolvedValue({ value: '' });
+        plans.findAll.mockResolvedValue([
+          plan({ deepResearchOveragePriceMicroUsd: 2_000_000n as never }),
+          plan({ id: 'c', slug: 'c', deepResearchJobsPerMonth: null }),
+        ] as never);
+
+        const entries = await service.listCatalog();
+
+        expect(
+          entries.map((e) => [e.deepResearchJobsPerMonth, e.deepResearchOveragePriceMicroUsd]),
+        ).toEqual([
+          [0, 0],
+          [0, 0],
+        ]);
       });
 
       it('publishes them once the switch is on, keeping 0 and null apart', async () => {

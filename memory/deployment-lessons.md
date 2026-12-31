@@ -152,6 +152,15 @@ with the old script also showed what was missing: a failed release put the old a
 deployed script: `git show <deployed sha>:scripts/deploy-prod.sh >old.sh`, then
 `CLAW_NETWORK_REHEARSAL_DEPLOYER=old.sh bash tools/__tests__/deploy-prod-rollback-e2e.sh`.
 
+### A new refusal in the deployer meets the state its own failed rollout left (2026-12-30)
+
+**What happened.** The price floor refuses to roll back to an unlabelled image. The release that first ships the labels is
+rolled out by the old deployer, but if it fails, the checkout already holds the new script while the old, unlabelled images
+are still running. A strict filter would have left the retry with nothing to go back to.
+
+**How to apply.** Decide the transition from what was recorded as deployed (`.deploy/deployed-sha`), not from which script is
+on disk, and rehearse it: scenario 10 of `deploy-prod-rollback-e2e.sh`.
+
 ### Changing a base image can remove the health check's program (2026-10-08)
 
 **What happened.** The frontend moved from Alpine to Debian slim, which has no `wget`. Every deployment failed its health check while the app

@@ -18,10 +18,14 @@ export function searchCacheKey(
   maxResults: number,
   language: string | null = null,
   start = 0,
+  published: { from: string | null; to: string | null } = { from: null, to: null },
 ): string {
   const ids = [...providerIds].sort((left, right) => left.localeCompare(right)).join(',');
   const scope =
-    (language === null ? '' : `|lang=${language}`) + (start > 0 ? `|start=${String(start)}` : '');
+    (language === null ? '' : `|lang=${language}`) +
+    (start > 0 ? `|start=${String(start)}` : '') +
+    (published.from === null ? '' : `|from=${published.from}`) +
+    (published.to === null ? '' : `|to=${published.to}`);
   return `${SEARCH_CACHE_KEY_PREFIX}${sha256Hex(`${normaliseForHash(query)}|${ids}|${String(maxResults)}${scope}`)}`;
 }
 

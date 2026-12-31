@@ -53,7 +53,7 @@ export const EN_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'trial-and-requests',
           title: 'Free trial and how to ask for a refund',
-          body: `The 90-day free trial needs no payment card, so nothing is charged and there is nothing to refund while you try ClawAI. To report a billing error or request a refund, email ${PUBLIC_CONTACT_EMAIL} with the account email address, the date and amount of the charge, and the payment reference if you have it.`,
+          body: `The free trial needs no payment card, so nothing is charged and there is nothing to refund while you try ClawAI. To report a billing error or request a refund, email ${PUBLIC_CONTACT_EMAIL} with the account email address, the date and amount of the charge, and the payment reference if you have it.`,
         },
       ],
       evidence:

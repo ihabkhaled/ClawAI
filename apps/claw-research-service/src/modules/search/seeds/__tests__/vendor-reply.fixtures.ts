@@ -204,6 +204,19 @@ export const SERPAPI_REPLIES: Record<string, unknown> = {
 };
 
 /** Brave's web search reply: `web.results`, each row `title`, `url`, `description`, `age`. */
+/** Brave LLM Context, the shape recorded 2026-12-30: passages per page, each page's age in `sources`. */
+export const BRAVE_CONTEXT_REPLY: unknown = {
+  grounding: {
+    generic: [GOOD[0], GOOD[1], HOSTILE].map((row) => ({
+      url: row?.url,
+      title: row?.title,
+      snippets: [row?.snippet],
+    })),
+    map: [],
+  },
+  sources: {},
+};
+
 export const BRAVE_REPLY: unknown = {
   type: 'search',
   web: {

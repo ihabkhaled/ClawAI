@@ -277,6 +277,7 @@ export const RESEARCH_DEEP_STOP_TEXTS: ReadonlyMap<string, DeepResearchStopReaso
   ['the plan no longer allows background research', DeepResearchStopReason.PLAN_NO_LONGER_ALLOWS],
   ['it was interrupted too many times', DeepResearchStopReason.TOO_MANY_RESTARTS],
   ['an internal error stopped it', DeepResearchStopReason.INTERNAL_ERROR],
+  ['its privacy approval was missing', DeepResearchStopReason.CONSENT_MISSING],
 ]);
 
 /** Only a web address or a checked host list is shown beside a sentence. */

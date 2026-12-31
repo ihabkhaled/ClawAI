@@ -90,4 +90,63 @@ describe('JSON body limits (TD-032)', () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ parsed: true });
   });
+
+  it('gives only a signed-in report save the larger limit', async () => {
+    const put = async (path: string, authorization?: string): Promise<number> => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authorization === undefined ? {} : { Authorization: authorization }),
+        },
+        body: JSON.stringify({ value: 'a'.repeat(300_000) }),
+      });
+      return response.status;
+    };
+    await expect(put('/api/v1/research/deep/jobs/abc/report', 'Bearer t')).resolves.toBe(200);
+    await expect(put('/api/v1/research/deep/jobs/abc/report')).resolves.toBe(413);
+    await expect(put('/api/v1/research/deep/jobs/abc', 'Bearer t')).resolves.toBe(413);
+  });
+
+  /** The report as chat-service sends it: its size is counted in bytes, three for most non-Latin characters. */
+  async function send(
+    method: string,
+    path: string,
+    markdown: string,
+    authorization: string,
+  ): Promise<number> {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: authorization },
+      body: JSON.stringify({ userId: 'u1', markdown }),
+    });
+    return response.status;
+  }
+
+  const WRITEBACK = '/api/v1/internal/research/deep/jobs/abc/report';
+  const THAI = '\u0e01';
+
+  it.each([
+    ['the default longest report, Latin', 'a'.repeat(400_000)],
+    ['the default longest report, non-Latin', THAI.repeat(400_000)],
+    ['the longest the setting allows, non-Latin', THAI.repeat(2_000_000)],
+  ])('takes %s from a service', async (_name, markdown) => {
+    await expect(send('POST', WRITEBACK, markdown, SERVICE)).resolves.toBe(200);
+  });
+
+  it('keeps the writeback limit to a service on that one route', async () => {
+    const long = THAI.repeat(400_000);
+    await expect(send('POST', WRITEBACK, long, WRONG)).resolves.toBe(413);
+    await expect(send('POST', WRITEBACK, long, 'Bearer t')).resolves.toBe(413);
+    await expect(
+      send('POST', '/api/v1/internal/research/deep/jobs/abc/writing', long, SERVICE),
+    ).resolves.toBe(413);
+    await expect(send('POST', WRITEBACK, THAI.repeat(2_100_000), SERVICE)).resolves.toBe(413);
+  });
+
+  it('takes an edit of the default longest non-Latin report from its owner', async () => {
+    const path = '/api/v1/research/deep/jobs/abc/report';
+    await expect(send('PUT', path, THAI.repeat(400_000), 'Bearer t')).resolves.toBe(200);
+    await expect(send('PUT', path, THAI.repeat(500_000), 'Bearer t')).resolves.toBe(413);
+  });
 });

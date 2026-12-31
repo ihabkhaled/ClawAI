@@ -2,12 +2,20 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanZh: DeepResearchPlanTranslation = {
   line: {
+    credit: '深度研究：按用量从余额支付',
+    creditKept: '深度研究：按用量从余额支付。报告保留天数：{days}',
+    creditKeptForever: '深度研究：按用量从余额支付。不会自动过期',
     limited: '每月深度研究任务数：{count}',
     limitedWithPrice: '每月深度研究任务数：{count}，超出后每个 {price}',
-    perJobCap: '每个任务的研究费用最高 {amount}',
     unlimited: '不限次数的深度研究',
   },
   admin: {
+    startAllowed: '可发起深度研究（从余额支付）',
+    startAllowedHelp: '当深度研究改为从余额支付后生效。免费和试用套餐永远无法发起。',
+    retentionDays: '报告保留天数',
+    retentionHelp: '留空使用该套餐的默认值；0 表示不自动过期。修改只影响之后的任务。',
+    retentionForever: '不会自动过期。',
+    retentionInvalid: '请输入 0 到 3650 的整数，或留空。',
     jobsPerMonth: '每月深度研究任务数',
     maxCostPerJob: '每个任务的研究预算 (USD)',
     maxCostHelp:

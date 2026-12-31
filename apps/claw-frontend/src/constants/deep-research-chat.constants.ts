@@ -7,7 +7,6 @@ import {
   DeepResearchBlockReason,
   DeepResearchGateKind,
   DeepResearchPreflightWarning,
-  DeepResearchChatStatus,
   DeepResearchReadRoute,
   DeepResearchSourceOwnership,
   DeepResearchStage,
@@ -19,12 +18,6 @@ export const DEEP_RESEARCH_MESSAGE_TYPE = 'deep_research';
 
 // Sources shown before "show all", so a long report is not pushed off screen.
 export const DEEP_RESEARCH_SOURCES_PREVIEW = 8;
-
-export const DEEP_RESEARCH_ACTIVE_CHAT_STATUSES: ReadonlySet<DeepResearchChatStatus> = new Set([
-  DeepResearchChatStatus.QUEUED,
-  DeepResearchChatStatus.RUNNING,
-  DeepResearchChatStatus.WRITING,
-]);
 
 export const DEEP_RESEARCH_STAGE_KEYS: Readonly<Record<DeepResearchStage, string>> = {
   [DeepResearchStage.PLANNING]: 'deepResearchChat.stage.planning',
@@ -117,6 +110,8 @@ export const DEEP_RESEARCH_GATE_BODY_KEYS: Readonly<Record<DeepResearchGateKind,
 /** Every Deep research refusal code to the words the user reads (13 languages). */
 export const DEEP_RESEARCH_ERROR_KEYS: ReadonlyArray<readonly [string, string]> = [
   [DeepResearchApiCode.CONSENT_REQUIRED, 'deepResearchChat.errors.consentRequired'],
+  [DeepResearchApiCode.DISCLOSURE_CONSENT, 'deepResearchChat.errors.disclosureConsent'],
+  [DeepResearchApiCode.DISCLOSURE_CREDENTIAL, 'deepResearchChat.errors.disclosureCredential'],
   [DeepResearchApiCode.REFUSED, 'deepResearchChat.errors.refused'],
   [DeepResearchApiCode.UNAVAILABLE, 'deepResearchChat.errors.unavailable'],
   [DeepResearchApiCode.MODEL_REQUIRED, 'deepResearchChat.errors.modelRequired'],
@@ -133,6 +128,10 @@ export const DEEP_RESEARCH_ERROR_KEYS: ReadonlyArray<readonly [string, string]> 
   [DeepResearchApiCode.ADMISSION_UNAVAILABLE, 'deepResearchChat.errors.admissionUnavailable'],
   [DeepResearchApiCode.REQUEST_KEY_TAKEN, 'deepResearchChat.errors.requestKeyTaken'],
   [DeepResearchApiCode.NO_RESULT, 'deepResearchChat.errors.reportNotFinished'],
+  ['DEEP_RESEARCH_PAUSE_DECIDED', 'deepResearchJobs.errors.pauseDecided'],
+  ['DEEP_RESEARCH_PAUSE_UNAVAILABLE', 'deepResearchJobs.errors.pauseUnavailable'],
+  ['DEEP_RESEARCH_NOTHING_TO_FINISH', 'deepResearchJobs.errors.nothingToFinish'],
+  ['DEEP_RESEARCH_JOB_MONEY_SPENT', 'deepResearchJobs.errors.reportFundsSpent'],
   // The research-service refusals use the jobs page's table: one set of words for both surfaces.
   ...Object.entries(DEEP_RESEARCH_REFUSAL_KEYS).map(([refusal, key]): readonly [string, string] => [
     `${DEEP_RESEARCH_REFUSAL_PREFIX}${refusal}`,

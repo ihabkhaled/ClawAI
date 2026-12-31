@@ -4,8 +4,12 @@ import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
 import { type AuthenticatedUser } from '../../../common/types';
 import { type ChatMessage } from '../../../generated/prisma';
-import { DEEP_RESEARCH_PREFLIGHT_SCHEMA } from '../constants/deep-research-preflight-schema.constants';
+import {
+  DEEP_RESEARCH_ID_SCHEMA,
+  DEEP_RESEARCH_PREFLIGHT_SCHEMA,
+} from '../constants/deep-research-preflight-schema.constants';
 import { DeepResearchChatService } from '../services/deep-research-chat.service';
+import { DeepResearchThreadSeedService } from '../services/deep-research-thread-seed.service';
 import type {
   DeepResearchPreflight,
   DeepResearchPreflightBody,
@@ -13,7 +17,20 @@ import type {
 
 @Controller('deep-research')
 export class DeepResearchController {
-  constructor(private readonly service: DeepResearchChatService) {}
+  constructor(
+    private readonly service: DeepResearchChatService,
+    private readonly threadSeed: DeepResearchThreadSeedService,
+  ) {}
+
+  /** "Use in a new chat": the job's question and report become the start of this chat. */
+  @Post('threads/:threadId/jobs/:jobId')
+  useInThread(
+    @Param('threadId', new ZodValidationPipe(DEEP_RESEARCH_ID_SCHEMA)) threadId: string,
+    @Param('jobId', new ZodValidationPipe(DEEP_RESEARCH_ID_SCHEMA)) jobId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ seeded: boolean }> {
+    return this.threadSeed.seed(user.id, threadId, jobId);
+  }
 
   /** What the chosen model can do for a report and what it would take from the user's allowance. */
   @Post('preflight')

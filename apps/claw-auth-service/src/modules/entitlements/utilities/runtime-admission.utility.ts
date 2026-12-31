@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { BillingErrorCode, QuotaWindow } from '@claw/shared-types';
 
 import { PlanModelAccessMode } from '../../../generated/prisma';
@@ -95,6 +96,7 @@ export function runtimeAdmissionRefusal(quota: UserEntitlements['quota']): strin
 /** Whether the plan gives routing anything at all to choose from. */
 export function planGrantsAnAutoRoute(entitlement: UserEntitlements): boolean {
   if (entitlement.isAdmin) return true;
+  if (entitlement.hiddenModels?.includes(ALL_MODELS_HIDDEN_KEY)) return false;
   switch (entitlement.modelAccessMode) {
     case PlanModelAccessMode.ALLOW_ALL:
     case PlanModelAccessMode.LEGACY_UNRESTRICTED:

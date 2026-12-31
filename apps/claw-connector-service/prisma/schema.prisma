@@ -199,6 +199,8 @@ model ConnectorModel {
   supportsAudio                       Boolean           @default(false) @map("supports_audio")
   supportsVideoInput                  Boolean           @default(false) @map("supports_video_input")
   supportsStructuredOutput            Boolean           @default(false) @map("supports_structured_output")
+  // Reasoning-effort values the model accepts (listing, else documented table). Empty = send none.
+  effortValues                        String[]          @default([]) @map("effort_values")
   maxContextTokens                    Int?              @map("max_context_tokens")
   // Output ceiling the provider's catalog publishes (a sync overwrites it).
   maxOutputTokens                     Int?              @map("max_output_tokens")

@@ -158,4 +158,52 @@ export const deepJobSettings = {
     description:
       'The most sources the job detail page lists (a view limit; the job itself may hold more). Higher makes the page heavier to open. 600 is what the page always showed.',
   }),
+  budgetDecisionHours: jobSetting({
+    key: 'research.deepJob.budgetDecisionHours',
+    default: 24,
+    min: 1,
+    max: 168,
+    unit: 'hours',
+    danger: SettingDanger.Dangerous,
+    description:
+      'How long a job that used up its accepted limit waits for its owner to add money, finish or cancel. With no answer in time the report is written from what was found and the unused money goes back. Applies to pauses that start after the change.',
+  }),
+} as const;
+
+/**
+ * An owner pausing their own job. Off by default. The longest pause times the pauses per job bounds how long a job
+ * can be held open.
+ */
+export const deepOwnerPauseSettings = {
+  ownerPauseEnabled: defineSetting({
+    key: 'research.deepJob.ownerPauseEnabled',
+    type: SettingType.Bool,
+    default: false,
+    unit: '',
+    description:
+      'When on, the owner of a job with an accepted limit can pause it and resume it. A paused job sends no searches and takes no worker, and pausing never changes what is charged. Turning it off stops new pauses; paused jobs can still be resumed. Off by default.',
+    group: GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Default,
+  }),
+  ownerPauseMaxHours: jobSetting({
+    key: 'research.deepJob.ownerPauseMaxHours',
+    default: 24,
+    min: 1,
+    max: 168,
+    unit: 'hours',
+    danger: SettingDanger.Dangerous,
+    description:
+      'How long one owner pause may last. When it passes, the report is written from what was found, exactly as with Finish now. Applies to pauses that start after the change.',
+  }),
+  ownerPausesPerJob: jobSetting({
+    key: 'research.deepJob.ownerPausesPerJob',
+    default: 3,
+    min: 1,
+    max: 10,
+    unit: 'count',
+    description:
+      'The most times an owner may pause one job. Together with the longest pause it bounds how long a job can be held open.',
+  }),
 } as const;

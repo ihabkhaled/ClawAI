@@ -35,6 +35,32 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 2026-12-23: `shared-constants` gained `INCIDENT_SERVICE` / `INCIDENT_SERVICE_PORT` (4024). 4023 is the convert worker, which is not a Nest service.
 2026-12-25: `shared-types` `PaygReservationOutcome` gained the unmetered reason `ALREADY_CHARGED` (charge-once reserve).
 
+2026-12-31: `shared-types` Deep research quote and admission result gained the report retention days (ADR-347).
+
+2026-12-31: the Deep research job view and pricing types gained the top-up range and the video and second-review fields.
+
+2026-12-31: Deep research pricing types gained the full-price line of the main job (ADR-347).
+
+2026-12-31: `shared-types` and `shared-constants` gained the Deep research share-link types and redaction patterns (ADR-355).
+
+2026-12-31: Deep research job types gained the owner pause fields (ADR-347).
+
+2026-12-31: the public pricing-stage response gained the Deep research price range and trial fields (ADR-342).
+
+2026-12-31: `UserNotificationKind` gained the paused deep research job notice and the pricing type the amounts shown before cancel or finish.
+
+2026-12-31: deep research types gained the start card options (language and date scope), source marks and the matching enums.
+
+2026-12-31: `shared-entitlements` helpers tell a model the plan covers from one only bought credit opens; automatic picks use only the first.
+
+2026-12-31: `shared-utilities` gained `readStatedReasoning`, the thinking count a usage block states, so two missed thinking reports are billed.
+
+2026-12-31: `shared-types` gained the web picture types and miss reasons for picture cards (switched off).
+
+2026-12-31: deep research enums in `shared-types` follow the lease and report length fix (one shared report ceiling).
+
+2026-12-31: the web picture types follow the stock agency block and the one-look picture check.
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +
@@ -135,3 +161,42 @@ granted (the enforced entitlements read chat uses); a service decides what an un
 `findTrialRefusal(entitlements, userId, { creditPays: true })` passes an ended trial with bought credit; only for calls held at the reserve.
 `@claw/shared-constants` `RESEARCH_UNPRICED_MODEL` is the ledger model name of a search vendor with no stored
 price; research-service sends it and auth-service refuses it past the monthly money limit.
+
+## Deep research answers carry no fee field (2026-12-30)
+
+`@claw/shared-types` budget terms are the range only: no `marginBps`, and no type for a customer answer carries the
+per-job cost cap (ADR-311).
+
+## Hidden plan models (2026-12-30)
+
+`@claw/shared-entitlements` owns the check (`isModelHiddenByPlan`, `planModelKey`, the same spelling as
+`modelMatchKey`); `isModelAllowedForUsage` applies it first for every non-admin (ADR-350).
+
+`shared-types` deep research (2026-12-30): the report writer's progress and hand-over fields changed with the
+always-deliver-a-report fix ([record](../docs/changes/2026-12-30-deep-research-must-report.md)).
+
+`shared-types` deep research (2026-12-30): the evidence coverage carries `languageOutcomes`, one outcome per searched
+language ([record](../docs/changes/2026-12-30-deep-research-evidence-hygiene.md)).
+
+`@claw/shared-entitlements` (2026-12-30): the plan gained the optional `isDefault`, read by research-service.
+
+`shared-types` deep research (2026-12-30): an evidence source gained the optional `sameOriginAs`, computed by
+research-service and written into the writer's prompt by chat-service, never taken from web text.
+
+`shared-types` deep research pricing (2026-12-30): the settle cause, line facts, price lines and money view types used
+between auth-service and research-service, for a price rule no release runs yet.
+
+Hidden and opened models (2026-12-30): a cost class is asked with `isCostClassOpen`, never `allowedCostClasses.includes`:
+it also reads `creditUnlockedModels`, the models bought credit opens. `ALL_MODELS_HIDDEN_KEY` (`*`,
+`@claw/shared-constants`) hides every model when prices are unknown.
+
+`@claw/shared-utilities` (2026-12-30): owns the prompt-injection detector (`detectPromptInjection`), used by
+research-service and chat-service. It folds runs of space, so padding cannot separate the words of an instruction.
+
+`@claw/shared-entitlements`: access checks honour bought credit only with `honourBoughtCredit: true` (ADR-350).
+
+`@claw/shared-types`: the deep research contracts carry the quoted options and their caps; none is offered yet.
+
+`@claw/shared-types`: the deep research contracts carry the pause and top-up shapes (2026-12-31); nothing is switched on.
+
+`@claw/shared-types`: the deep research contracts gained the owner-stop end and the smallest top-up shapes (2026-12-31); still switched off.

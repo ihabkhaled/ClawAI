@@ -1,16 +1,19 @@
 import { ExternalLink } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
 import { CandidateCard } from '@/components/chat/candidate-card';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BestOfNResultCardProps } from '@/types';
+import { readAnswerBodyView } from '@/utilities/answer-body.utility';
 
 export function BestOfNResultCard({
   result,
   onViewInThread,
   t,
 }: BestOfNResultCardProps): React.ReactElement {
+  const { citations } = readAnswerBodyView(result.metadata);
   return (
     <div className="space-y-4">
       <Card>
@@ -24,7 +27,13 @@ export function BestOfNResultCard({
           </div>
         </CardHeader>
         <CardContent>
-          <BidiPlainText content={result.content} className="text-foreground text-sm" />
+          <AnswerBody
+            content={result.content}
+            metadata={result.metadata}
+            message={result.message}
+            textClassName="text-foreground min-w-0 text-sm"
+          />
+          <EffortNoticeLine metadata={result.metadata} />
         </CardContent>
       </Card>
 
@@ -35,6 +44,7 @@ export function BestOfNResultCard({
           </h3>
           {result.metadata.candidates.map((candidate) => (
             <CandidateCard
+              citations={citations}
               key={`${candidate.model}-${String(candidate.rank)}`}
               candidate={candidate}
               t={t}

@@ -1,5 +1,7 @@
 # Claw Research Service — Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 Dynamic search, fetch, scrape, repo-clone, and evidence orchestration service. Owns the DB-backed SearchProvider registry so every provider can be managed via admin UI instead of `.env`. Runs on port **4016** with its own PostgreSQL database (`claw_research`).
@@ -12,6 +14,8 @@ Dynamic search, fetch, scrape, repo-clone, and evidence orchestration service. O
 - RabbitMQ (event publishing)
 - Zod (DTO validation)
 - AES-256-GCM for secret-at-rest (shared encryption key)
+- A public page that shows a user's content never relies on `user.deactivated` alone (it can be lost): ask
+  `DeepShareOwnerClient` on the read and refuse when auth-service does not answer (ADR-355).
 - JWT via `@claw/shared-auth`
 
 ## Architecture
@@ -36,6 +40,12 @@ Controller → Service → Repository (data access)
   evidence store (research engine B1, see below).
 - `ResearchPlatform` — the platform registry (research engine B3, see below).
 - `ResearchCatalogSource`, `ResearchCatalogProbe` — the source catalogue (see "Source catalogue" below).
+
+## Paid search has a daily cap per vendor
+
+- Every paid row takes one call from `SearchDailyBudgetService` before it is asked; no counter means not asked. A new free kind goes into `RESEARCH_FREE_WHEN_UNPRICED_KINDS`.
+- A test that builds `SearchExecutionService` by hand passes `UNLIMITED_DAILY_BUDGET`.
+- An adapter never logs a caught error's own text (rule 19): use `describeSecretBearingFailureForLog`.
 
 ## Who pays for a direct search or fetch
 
@@ -199,6 +209,7 @@ Plan: `docs/implementation/autonomous-research-engine-plan.md` §4 B1/B2.
   thin shell = `THIN`), `discoveredVia` = `ResearchSourceDiscovery`. Retention: rows older than
   `research.sourceRetentionDays` (30 by default, raise-only to 90) deleted at boot and hourly by `ResearchSourceRetentionService` (unref'd timer, cleared on
   destroy, logs `research.sources.swept deleted=<n>`).
+- **Jobs share the worker, so a wait is never a loss (ADR-341).** The queue is first come, first served (`DEEP_QUEUE_ORDER`; no plan priority). A page that never started comes back `DEFERRED` (unread again, cap refunded), never `TIMEOUT`; `DeepResearchPacerService.wait` returns the time spent behind other jobs and it is left out of `activeMs`. A new shared gate must keep both rules.
 - **Job-run numbers are settings (2026-12-18).** Back-off, give-up, resume, dry-search, plan-retry, page-phase, slice-size, follow-up, job-lifetime, list and source-view numbers are the 13 `research.deepJob.*` keys (`deep-job.settings.ts`), read with the worker limits into `DeepWorkerLimits`. Never put one back in `deep-research.constants.ts`; a constant there needs an `// invariant(<category>): <why>` note and only the admin-row bounds, the request-schema cap and the pool-bound transaction waits qualify.
 - **Worker health and browser share.** The worker's heartbeat file is touched only while `DeepJobWorkerManager.isTicking()` (last tick ended without error, within three tick intervals), so a dead job loop turns the container unhealthy. `research.deepWorker.headlessPageSharePercent` starts at 10 (the headless browser is the dearest way to read; 100 = unlimited). Back-pressure slows, never fails: `loadPausePercent` (host load, like the memory pause), `bandwidthKbPerSecPerJob`, `perSiteConcurrency` and `perSiteDelayMs` (`DeepWorkerHostGate`).
 - **Fetch tables stay bounded.** `FetchRetentionService` (api/all role only, self-rescheduling unref'd timer) deletes `page_cache`
@@ -530,6 +541,17 @@ job and source, media transcript. A new repository write of outside text does th
 Brave's API page names no list; Greece and Egypt are not in it); any other code, or none, keeps `us`, so a
 country Brave does not serve never turns a Brave search into an error. Brave's `search_lang` stays `en`.
 
+## Brave is asked for page passages (2026-12-30)
+
+`BraveAdapter` calls `GET /res/v1/llm/context` (same plan and price as web search, $5 per 1,000) unless the row's
+`publicConfig.llmContext` is `false`, which keeps `/res/v1/web/search`. Each hit's passages become `pageText`
+(cut to `PROVIDER_PAGE_TEXT_MAX_CHARS`) and their first 1,200 characters the snippet; the date comes from
+`sources[url].age`. Token budgets: `research.search.braveContextMaxTokens` (16384) and
+`braveContextMaxTokensPerUrl` (4096). Brave's passages reach sites our fetcher may not open (Reddit, X, LinkedIn,
+Quora refuse the bot in robots.txt): there the text is a search excerpt, never counted as a page read.
+A Brave row needs a stored price (row `costMicroUsdPerCall` 5000, or `unitCosts.search.BRAVE`), or the job and
+plan money caps count it as nothing.
+
 ## Fetch job list has no page text (2026-11-29, rules/07 item 9)
 
 `FetchJobRepository.listByUser` omits `content`; `GET /research/fetch/jobs/:id` still returns it.
@@ -638,7 +660,14 @@ This replaces "no model, no network" above for one step only: `ClaimModelAssessm
 - **A model-matched claim is never `VERIFIED` or `CONTRADICTED`** (`modelCappedStatus`); two sources are partially
   supported. Only direct pairs are evidence.
 - **Web text stays between the nonce markers of `claim-model-prompt.utility.ts`;** the system text is fixed. A source
-  that talks to a model is never sent. A new injection wording goes into `CLAIM_MODEL_ADDRESSED_PATTERNS` with a case.
+  that talks to a model is never sent. A new injection wording goes into `INJECTION_PATTERNS`
+  (`packages/shared-utilities/src/prompt-injection/`, shared with chat-service) with a hostile case AND an ordinary-text case in `injection-languages.spec.ts`;
+  `CLAIM_MODEL_ADDRESSED_PATTERNS` is only for claim comparison. Every site language has an override entry.
+- **Flagged web text never reaches a chat model** (2026-12-30): `buildEvidenceBundle` sends an empty snippet
+  (`instructionsWithheld`), and the `web_fetch` route sends a fixed notice. The link stays. `/research/search` and
+  `/research/fetch` do the same when asked with `forModel` (chat's gateway always asks); the runtime crawl stores the
+  notice. A new route that hands web text to a model filters it too.
+- **Deep research has its own list** (`DEEP_PAGE_ADDRESSED_PATTERNS`); the claim list is stricter on purpose.
 - **Cost:** worst case held on the run's ledger row (`ClaimModelLedgerRepository.hold`) BEFORE a call, booked after;
   no row, no call. `closeRun` ADDS to `costMicroUsd`: never set it again, or the model cost is lost.
 - **Time:** the step ends 1 s before the run's work deadline (`research-claim-model-wiring.spec.ts`).
@@ -704,6 +733,8 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
   that is not fenced lets a dead worker overwrite a live one.
 - Every lease comes from `leaseUntilFor(searchIntervalMs)`; a longer step must stay well under it between two
   heartbeats. `release` refuses a job with a cancel waiting: end it, never re-queue it.
+- **Renew before every slow or paid call** in a loop or a chain of calls: `renewSliceLease(jobs, context)`; false = pay for nothing
+  more. Planning in every language outlasted the lease before this (2026-12-31).
 - Searches: `executeExpansion(..., NO_GOOGLE_ROUTE)` only. Pages: `FetchService.fetchPage` only, no link following.
 - Queries are code-written: a derived query is the topic head plus ONE title word. Never put page text, a URL or a
   model's output into a query here without a new decision (injection).
@@ -732,6 +763,17 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - Job searches and page reads run inside `runOnJobBudget`; `ResearchUsageService.reserve` is a no-op there. Chat research
   is unchanged.
 - WRITING is an active status; only RUNNABLE statuses (QUEUED, RUNNING) are claimed. Delete finished jobs only.
+- **Ledger jobs hold before every paid call** (price rule above 1; none is started yet). Ask `DeepJobLedgerService` before
+  sending, end every hold once, and book through `runOnLedger` so money is never added twice. A new paid call in a job needs
+  its hold and a stable operation id. [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---the-job-charge-ledger).
+- **Money outlives the report.** Removing a job (owner, retention) empties it through `REMOVED_JOB_TEXTS`, keeps the row, its charges
+  and the mark that a report existed. Never delete a `research_jobs` row outside account deletion or an unanswered start, and
+  never set `reportMarkdown` to null on a job that had a report: it would be refunded.
+  [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---the-money-of-a-job-outlives-its-report).
+- **A report has its own expiry date.** Every owner read goes through `readableJob` (an expired report is refused before
+  cleanup); never read an owner's job with `VISIBLE_JOB` alone, and never derive deletion from today's platform number for a
+  dated job. `stampReportExpiry` writes the date once. Combine visibility rules with `AND`: `VISIBLE_JOB` already has an `OR`.
+  [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-31---each-report-has-its-own-expiry-date).
 - Sizes and the daily start limit are `research.deepAdmission.*` registry settings, never constants. A size has ONE number per limit: pages read are `research.deepDiscovery.standardMaxPages` / `largeMaxPages` (500 / 1,500; the admission page keys were removed), minutes 30 / 90, searches 300 / 600, money $0.75 / $1.25 (fallback only), pages studied 160 / 300, sources cited `research.deepHandover.evidenceSources` 120. The worker enforces `deepJobBoundsOf` = the LOWER of the caps saved on the job and the size's registry number now, except money: the money cap saved on the job (the plan's per-job cap, or a bought budget less the margin, ADR-311) wins and the size's money number is only the fallback for a job with none (found by the live budget QA 2026-12-18: a $20 budget ran under the $0.75 size number); the job view shows the same bounds. The platform `ResearchJobConfig` caps and new plan rows default to the code ceilings and an unsaved config row (`updatedBy` null) reads as the ceilings, so untouched defaults never clamp below a size.
 - A job's end is one `audit.event` line (`finish`) plus the K3 count, both in `DeepJobEndManager.ended(jobId, first)`; there is no `research.deep_job.finished` event. A late report passes `first = false`.
 
@@ -781,7 +823,7 @@ Auth re-publishes the same `eventId` at +1h and +24h (`round` 1, 2): the handler
 Scoped by the event's user id only, batches of 500, children first, a 2,000-turn cap that THROWS so the broker retries.
 
 Hard-deleted: `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs` (bundle and trace with them),
-`research_job_sources`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`.
+`research_job_sources`, `research_job_charges`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`.
 
 Kept with every personal identifier removed (they feed the PLATFORM's monthly money budget, per-plan allowances and the
 $1/day speech budget; deleting them would let spend go uncounted): `research_cost_entries` (userId becomes a fresh random
@@ -837,9 +879,17 @@ seeded defaults when no reader or the reader throws). Paid-call growth up to abo
   (45000 to 53500: chat waits 60 s minus 5 s margin minus 1.5 s settlement). `ensureDeadlineOrder` keeps run deadline >= phase deadline + 6000 ms.
 - **Paid expansion** `research.search.paidExpansionMaxPerRun` (2, 0 to 4, dangerous): Exa and Firecrawl may answer that many expansion/later-round queries
   per run (`PaidExpansionBudget`). `publicConfig.expansion` on a provider still overrides.
-- **Provider page text** `research.useProviderContent` (true), `providerContentMinChars` (1500), `exaMaxCharacters` (4000). Exa `text` and Firecrawl `markdown` can
-  satisfy a page read with no fetch, only if long enough, not thin (`isThinProviderText`) and `FetchService.mayUseProviderText(url)` is true (domain policy and
-  robots outcome ALLOWED). The text lives in `ResearchRunState`, never on evidence items; the page carries no `fetch` provenance. Everything still passes the existing guards.
+- **Provider page text** `research.useProviderContent` (true), `providerContentMinChars` (1500), `exaMaxCharacters` (4000). Exa `text`, Firecrawl `markdown`,
+  Brave's passages and Ollama's `content` can satisfy a page read with no fetch, only if long enough, not thin (`isThinProviderText`) and
+  `FetchService.mayUseProviderText(url)` is true (domain policy and robots outcome ALLOWED). In a chat run the text lives in `ResearchRunState`, never on
+  evidence items; the page carries no `fetch` provenance. Everything still passes the existing guards.
+- **Deep research uses the same text** (2026-12-30). A hit keeps it apart from its excerpt (`providerText`, up to `DEEP_JOB_SNIPPET_MAX_CHARS`); the
+  excerpt stays the search snippet, cut to `DEEP_JOB_SEARCH_SNIPPET_MAX_CHARS` when there is page text, because some providers send the whole page as
+  their snippet. `markProviderReads` marks the usable, allowed ones (only with `useProviderContent` on) and only the checkpoint of a marked hit puts
+  the page text on the row, as read (`readRoute` VENDOR), adding to `pagesRead` and `pagesAttempted` but never `pagesUsed`, so it costs no page of
+  the job's budget. A refused page, and a social post, keep the short snippet. Notes stay capped by their own setting.
+- **"Could not be opened" means tried and failed** (2026-12-30): `pagesAttempted - pagesRead`. A link the job never tried is listed with how it is
+  known (search snippet), in the report evidence and on screen.
 - **SerpAPI extras** `research.search.serpApiExtraRows` (5, 0 to 10): `answer_box` and `related_questions` become bounded evidence rows (schema-validated).
   Not yet used as follow-up query ideas.
 - **Depth tables** `research.depth.queries0..5`, `research.depth.pages0..5`, `research.google.queries0..5`, `research.google.pages0..5` (Google depth 1 is now 2 pages;
@@ -875,6 +925,10 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 
 - `POST /research/search-providers/:id/try` (admin, body `{ sample? }`, served by `vendor-read/controllers/search-provider-try.controller.ts`): a search row runs the fixed sentence (or the admin's vetted search words) and returns the first 3 results (title, address, snippet) or a fixed failure sentence. A paid vendor row is read with a safe sample for its `PlatformReadKind` (`VENDOR_TRY_SAMPLES`; a typed `sample` passes `trySampleFor`, the same checks a job's input passes, else 400) through the very read path a job uses. Records nothing, never echoes the adapter's raw error. See "Admin Try and Test of a vendor row" below.
 - `POST /research/search-providers/:id/test` (admin, same controller): a mapped vendor row is proved by the same sample read (counted, flat price of a few thousandths of a cent to a cent); an actor row keeps the free key check, because a run is never started to test.
+
+## Deep research reuse (2026-12-31, off)
+
+- `DeepReuseService` and `research_public_artifacts` ([ADR-354](../../docs/13-adr/adr-354-deep-research-reuse-keeps-public-addresses-only.md)). Never add an owner, job, topic or text column, never let a chat-started job take part, and raise `DEEP_REUSE_POLICY_VERSION` when what is stored or matched changes.
 
 ## Deep research discovery (2026-12-17)
 
@@ -980,6 +1034,19 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 
 - **Deep research start: model optional, no NUL.** `startDeepJobSchema` and the internal start take no model; chat-service picks the writer when it writes. Topic, questions and focus with a NUL byte are refused.
 
+## A job of a price rule this image does not run (2026-12-30)
+
+- Every query or write that takes, ends or settles a job carries `knownPricePolicy()` in an `AND` list; every by-id path asks
+  `implementsPricePolicy`. A new path needs the same, and a case in `deep-price-policy-fence.postgres.spec.ts`.
+- Under a rule above 1 the settlement is `settleDecisionOf`, never `settlementOf` alone, and research sends facts, never an amount.
+  A new paid part of a job needs its own `lineKey`; a new way to end a job needs a row in `deep-job-money.spec.ts`.
+  [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---ending-and-showing-a-job-with-an-accepted-limit).
+- A new rule number is also raised in `LABEL claw.deep-research.price-rules` of the Dockerfile, in the same change
+  ([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
+- Leave such a row byte-equal. Only the owner's cancel and delete and an account deletion are written on it.
+- A refused write-back is a 503, never a 4xx: chat-service marks the job done after a 4xx and the report is lost.
+- [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---a-job-of-a-price-rule-this-image-does-not-run).
+
 ## Deep research money cap and bought budget (ADR-311, 2026-12-18)
 
 - The job's cost cap comes from auth's admission (`maxCostMicroUsd`), then the bounds row; `effectiveCaps` in `deep-job-admission.utility.ts` is the one place. A budget purchase is the page or internal start body field `budgetMicroUsd` (a positive integer), consent is `confirmedPriceMicroUsd === budgetMicroUsd`, and `BUDGET_OUT_OF_RANGE` maps to 400.
@@ -992,3 +1059,54 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   (`ResearchCallMoneyService`, surface `RESEARCH`). A new paid vendor path must go through it.
 - `runOnJobBudget(userId, work, included)`: pass `included` only for a plan-count job; a bought job is already paid.
 - A price of 0 asks nothing. A missing price is sent as `RESEARCH_UNPRICED_MODEL` and refused past the limit.
+
+## Pause states, charge ledger and job indexes (2026-12-30)
+
+[Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---storage-for-paused-jobs-a-charge-ledger-and-query-indexes).
+
+- `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER`, `WAITING_REMOTE`, `research_job_charges` and the new job columns exist and
+  written by the pause below. They are active (`ACTIVE_JOB_STATUSES`) and never claimable (`RUNNABLE_JOB_STATUSES`).
+- An image from before these states fails a whole list on one such row:
+  [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
+- A new query on `research_jobs` gets a case in `research-job-query-plans.postgres.spec.ts`: no sequential scan on the
+  list, the claim or a sweep.
+
+## Deep research pause at the accepted limit (2026-12-30, dark)
+
+- Every change of a pause goes through `ResearchJobPauseRepository`: one conditional update on (status, `pauseId`,
+  `pauseRevision`) on the database's clock. Never write a pause column anywhere else.
+- Only `COST_CAP` asks for money, and only when nothing else would stop the job (`pausesAtLimit`). Silence never spends.
+- No answer to a top-up is "unknown": the job stays `EXTENDING` and the same approval key is asked again.
+- `cancelRequested` or `finishReason` on the row stops every new charge hold. A new paid path must go through the ledger.
+- The owner's own pause (`research.deepJob.ownerPause*`, off) uses the same columns. A held job is never moved from under
+  its worker: the wish is a flag, applied between two slices. A lapsed owner pause ends as "finish now", not as the limit.
+- [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---pause-at-the-accepted-limit-top-up-and-finish-now-dark).
+
+## Deep research option caps (2026-12-30, dark)
+
+`research_jobs.optionCaps` keeps each option's money apart in `ResearchJobChargeRepository.hold`. A step that runs an option must
+pass its line key to `DeepJobLedgerService.open`; without caps only the `BASE` line can hold.
+`DeepJobOptionsManager` does it for `EXTRA_LANGUAGES` and `EXHAUSTIVE_SEARCH`. The slice's `bounds.maxCostMicroUsd` is the job's own
+share (`ownWorkBounds`), never the whole maximum: a new paid step of the job must check against it. No other option has a step.
+
+## Consent before text leaves (2026-12-31, dark)
+
+- `DeepDisclosureService` is the only gate: at admission (before anything is written) and before every slice. A new path
+  that sends a job's own words outside calls it first.
+- A credential never gets a consent. A consent record never holds the text.
+- Withdrawal (`POST research/deep/jobs/:id/consent/withdraw`) must stay honoured by `mayDispatch` even with the switch off.
+- [ADR-352](../../docs/13-adr/adr-352-deep-research-asks-before-sensitive-text-leaves.md) lists the gaps.
+
+## Deep research report versions and translation (2026-12-31, ADR-356)
+
+- Never write an edit into `research_jobs.reportMarkdown`: it decides the price. Versions live in `deep-report`.
+- A new path that removes a report must also delete `researchReportRevision` and `researchReportTranslation`.
+- A translation call only after `DeepReportRepository.claimTranslation` held the whole worst case; keep
+  `translationEnabled` default false.
+- A shared reader's translation is signed-in only and reuses the owner's row. Never make `shared/translations` public,
+  check the link before reading the cache, and translate `publicReportTextOf(...)`, never the raw text.
+
+## Report body limits are bytes (2026-12-31)
+
+A new route that carries a whole report needs its own entry in `body-limit.constants.ts`, sized as characters times 3
+bytes, and a non-Latin case in `body-parser.utility.spec.ts`. The default is 100 kB and a refusal loses the report.

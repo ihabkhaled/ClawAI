@@ -8,6 +8,7 @@ import {
   DeepResearchReportOutcome,
 } from '@claw/shared-types';
 
+import { DeepResearchModelCallError } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
@@ -17,17 +18,20 @@ import { DeepResearchFallbackModelClient } from '../clients/deep-research-fallba
 import { ModelContextWindowClient } from '../clients/model-context-window.client';
 import { ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import {
+  DEEP_RESEARCH_CONTINUED_SUFFIX,
   DEEP_RESEARCH_DONE_PREFIX,
   DEEP_RESEARCH_LOCK_ACQUIRE_LUA,
   DEEP_RESEARCH_LOCK_RELEASE_LUA,
   DEEP_RESEARCH_LOCK_RENEW_LUA,
   DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS,
+  DEEP_RESEARCH_PARTS_PREFIX,
   DEEP_RESEARCH_PLACEHOLDER_TEXT,
+  DEEP_RESEARCH_PROMPT_FRAMING_TOKENS,
   DEEP_RESEARCH_SOURCES_ONLY_REASON,
   DEEP_RESEARCH_STREAM_RUN_PREFIX,
-  DEEP_RESEARCH_TOKENS_PER_WORD,
   DEEP_RESEARCH_WRITER_LOCK_PREFIX,
 } from '../constants/deep-research.constants';
+import { STREAM_RUN_LOCK_LOST_MESSAGE } from '../constants/stream-cancellation.constants';
 import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
 import type { Prisma } from '../../../generated/prisma';
@@ -53,20 +57,38 @@ import type {
   DeepResearchReportResult,
   DeepResearchRewriteTarget,
   DeepResearchSourcesReady,
+  WriterCheckpoint,
   WriterExtras,
+  WriterFundedPick,
+  WriterFunding,
   WriterKept,
   WriterLoop,
   WriterModel,
+  WriterNextModel,
   WriterNumbers,
 } from '../types/deep-research-writer.types';
+import type {
+  DeepResearchFundedJob,
+  ReportMoney,
+} from '../types/deep-research-report-funding.types';
+import type { DeepResearchSecondReview } from '../types/deep-research-review.types';
+import { checkpointText, readCheckpoint } from '../utilities/deep-research-checkpoint.utility';
+import { sleep } from '../utilities/deep-research-sleep.utility';
 import { cleanCitations } from '../utilities/deep-research-citations.utility';
 import {
   continuationNote,
   firstModelOf,
   remainingSectionPlans,
 } from '../utilities/deep-research-continuation.utility';
+import { needsFundingGrant } from '../utilities/deep-research-funding.utility';
 import { isLimitRefusal } from '../utilities/deep-research-limit.utility';
 import {
+  isBetterBudget,
+  promptTokenCeiling,
+  reportBudgetOf,
+} from '../utilities/deep-research-report-budget.utility';
+import {
+  deepResearchTokens,
   evidenceBudgetTokens,
   packPlans,
   planSections,
@@ -84,16 +106,18 @@ import {
   unverifiedPrompt,
 } from '../utilities/deep-research-prompt.utility';
 import { narrationPart } from '../utilities/deep-research-narration.utility';
-import { sectionsForWords } from '../utilities/deep-research-preflight.utility';
+import { sectionsForWords, tokensFor, wordsIn } from '../utilities/deep-research-preflight.utility';
 import {
   assembleReport,
+  baseTitle,
   countWords,
+  joinContinuedSections,
   sourcesOnlyMarkdown,
 } from '../utilities/deep-research-report.utility';
-import {
-  DeepResearchModelCallError,
-  DeepResearchModelRunnerManager,
-} from './deep-research-model-runner.manager';
+import { DeepResearchModelRunnerManager } from './deep-research-model-runner.manager';
+import { DeepResearchReportFundingManager } from './deep-research-report-funding.manager';
+import { DeepResearchSecondReviewManager } from './deep-research-second-review.manager';
+import { TurnShutdownManager } from './turn-shutdown.manager';
 
 /**
  * The report writer of a Deep research job (plan S08, CONTRACTS.md section 5): the consumer of
@@ -102,7 +126,7 @@ import {
  *
  * Safe to run twice and on any replica: a Redis lock holds the right to write, a "done" marker makes a redelivered
  * event a no-op, and a message already in a final state is only re-sent to research-service, never re-written.
- * Nothing here records usage: the chokepoint does.
+ * Nothing here records usage: the chokepoint does, or the job's own ledger when the job pays for its report.
  */
 @Injectable()
 export class DeepResearchReportWriterManager {
@@ -120,6 +144,12 @@ export class DeepResearchReportWriterManager {
     private readonly outputLimit: ModelOutputLimitClient,
     private readonly fallbackModel: DeepResearchFallbackModelClient,
     @Optional() private readonly settings?: CachedSettingsReader,
+    // Absent: a shutdown is not noticed, and the broker or research-service asks again later.
+    @Optional() private readonly shutdown?: TurnShutdownManager,
+    // Absent: a job that pays for its own report is refused before a model is called.
+    @Optional() private readonly funding?: DeepResearchReportFundingManager,
+    // Absent: no second review is written, and its money returns.
+    @Optional() private readonly reviewer?: DeepResearchSecondReviewManager,
   ) {}
 
   /**
@@ -148,7 +178,13 @@ export class DeepResearchReportWriterManager {
 
   async handle(payload: DeepResearchSourcesReady): Promise<DeepResearchWriterOutcome> {
     const numbers = this.numbers();
+    // A replica that is stopping starts nothing: another one is asked.
+    if (this.isStopping()) {
+      return DeepResearchWriterOutcome.BUSY;
+    }
     if (await this.isDone(payload.jobId)) {
+      // Delivered; a cost that could not be booked then is sent now.
+      await this.bookCosts(payload, numbers);
       return DeepResearchWriterOutcome.ALREADY_DONE;
     }
     const token = randomUUID();
@@ -164,20 +200,28 @@ export class DeepResearchReportWriterManager {
   }
 
   private async run(
-    payload: DeepResearchSourcesReady,
+    received: DeepResearchSourcesReady,
     token: string,
     numbers: WriterNumbers,
   ): Promise<DeepResearchWriterOutcome> {
     const evidence = await this.client.readEvidence(
-      payload.jobId,
-      payload.ownerId,
+      received.jobId,
+      received.ownerId,
       numbers.timeoutMs,
     );
     if (evidence === null) {
       // Not this user's job, cancelled, deleted or not ready: nothing to write and nothing to spend.
-      this.logger.warn(`run: no evidence for job ${payload.jobId}; nothing is written`);
+      this.logger.warn(`run: no evidence for job ${received.jobId}; nothing is written`);
       return DeepResearchWriterOutcome.JOB_GONE;
     }
+    // The evidence says who pays. An event that says the job pays, for a job that does not, is refused as well: the
+    // person would be billed for a report the event calls paid.
+    const priced = needsFundingGrant(evidence);
+    if (priced ? this.funding === undefined : received.priced === true) {
+      this.logger.error(`run: job ${received.jobId} has no funding grant; no model is called`);
+      return DeepResearchWriterOutcome.REFUSED_NO_GRANT;
+    }
+    const payload: DeepResearchSourcesReady = priced ? { ...received, priced } : received;
     let messageId = evidence.assistantMessageId ?? payload.assistantMessageId;
     let stored: DeepResearchMessageTarget | null = null;
     if (messageId !== null) {
@@ -198,6 +242,7 @@ export class DeepResearchReportWriterManager {
       }
     }
     const chosen = this.withChoices(evidence, numbers, stored?.meta ?? null);
+    await this.sayWorking(payload, numbers);
     return this.write({ payload, ...chosen, messageId, token });
   }
 
@@ -239,7 +284,7 @@ export class DeepResearchReportWriterManager {
 
   /**
    * Regenerate on a finished report: writes it again from the same job's evidence, with the job's model, as ordinary
-   * token spend through the chokepoint. No new job, no write-back. The old report comes back if the rewrite fails.
+   * token spend through the chokepoint, also when the job paid for the first one: its price covers one report. No new job, no write-back. The old report comes back if the rewrite fails.
    * Returns once the rewrite has started; it runs in the background and streams like the first writing.
    */
   async rewrite(input: {
@@ -252,7 +297,10 @@ export class DeepResearchReportWriterManager {
     }
     const numbers = this.numbers();
     const evidence = await this.client.readEvidence(meta.jobId, input.userId, numbers.timeoutMs);
-    if (!evidence?.model) {
+    if (
+      !evidence?.model ||
+      (needsFundingGrant(evidence) && (this.funding === undefined || !isFinalState(meta.state)))
+    ) {
       return DeepResearchRewriteResult.SOURCES_GONE;
     }
     const token = randomUUID();
@@ -398,29 +446,46 @@ export class DeepResearchReportWriterManager {
     );
     try {
       let model: WriterModel = { ...evidence.model, usedFallback: false };
-      let loop = await this.sections({ ...input, model, signal: controller.signal });
-      if (lock.lost) {
-        return DeepResearchWriterOutcome.BUSY;
-      }
-      if (loop.end === DeepResearchLoopEnd.FAILED) {
-        // The chosen model could not write a section: the fallback model continues from that section (finished ones stay).
-        const next = await this.fallbackModel.resolve(payload.ownerId, evidence.model);
-        if (next !== null) {
-          // Only the section that failed and the ones after it are written again; finished sections stay.
-          model = { ...next, usedFallback: true, first: evidence.model };
-          loop = await this.sections({
-            ...input,
-            model,
-            signal: controller.signal,
-            resume: { parts: loop.parts, plans: loop.plans },
-          });
+      // A writer that was stopped by a restart left its finished sections: they are not written or paid again.
+      const saved = payload.rewrite === true ? null : await this.savedSections(payload.jobId);
+      const resume = saved === null ? {} : { resume: saved };
+      const payingJob = this.payingJobOf(payload, input.numbers);
+      let funded: WriterFunding | undefined;
+      if (payingJob !== undefined) {
+        const others = await this.fallbackModel.usableWriters(payload.ownerId, chosen);
+        const pick = await this.fundedPick({ ...input, ...resume }, payingJob, [chosen, ...others]);
+        if (lock.lost) {
+          return DeepResearchWriterOutcome.BUSY;
         }
+        if (pick === null) {
+          // Not one more section fits the money, or the job no longer waits: what is there is delivered.
+          const parts = saved?.parts ?? [];
+          return await this.finish({ ...input, parts, end: DeepResearchLoopEnd.LIMIT, model });
+        }
+        model = { ...pick.model, usedFallback: pick.model !== chosen };
+        ({ funded } = pick);
       }
+      const written = await this.sectionsWithFallback(
+        { ...input, model, signal: controller.signal, ...resume, ...(funded && { funded }) },
+        payingJob,
+        lock,
+      );
+      const { loop } = written;
+      model = written.model;
       if (lock.lost) {
         return DeepResearchWriterOutcome.BUSY;
       }
+      const review =
+        payingJob === undefined
+          ? null
+          : await this.secondReview(
+              { ...input, evidence, model, signal: controller.signal },
+              payingJob,
+              loop,
+            );
       return await this.finish({
         ...input,
+        ...(review === null ? {} : { review }),
         parts: loop.parts,
         end: loop.end,
         model,
@@ -430,6 +495,77 @@ export class DeepResearchReportWriterManager {
       clearInterval(beat);
       this.cancellation.release(`${DEEP_RESEARCH_STREAM_RUN_PREFIX}${payload.jobId}`);
     }
+  }
+
+  /** Another model checks the sections, when the job bought that and there is a whole report to check. */
+  private async secondReview(
+    run: {
+      evidence: DeepResearchEvidence;
+      numbers: WriterNumbers;
+      model: WriterModel;
+      signal: AbortSignal;
+      payload: DeepResearchSourcesReady;
+    },
+    job: DeepResearchFundedJob,
+    loop: WriterLoop,
+  ): Promise<DeepResearchSecondReview | null> {
+    const { evidence, numbers, signal } = run;
+    const whole =
+      loop.end === DeepResearchLoopEnd.COMPLETE || loop.end === DeepResearchLoopEnd.LIMIT;
+    if (evidence.secondReview !== true || this.reviewer === undefined || !whole) {
+      return null;
+    }
+    const others = await this.fallbackModel.usableWriters(run.payload.ownerId, run.model);
+    const other = others.at(0);
+    if (other === undefined || loop.parts.length === 0 || signal.aborted) {
+      return null;
+    }
+    const window = await this.windowFor(other, numbers);
+    const words = Math.ceil(numbers.reportWords / 5);
+    return this.reviewer.review({
+      job,
+      evidence,
+      report: joinContinuedSections(loop.parts)
+        .map((part) => `## ${part.title}\n${part.markdown}`)
+        .join('\n\n'),
+      model: other,
+      excerptChars: numbers.excerptChars,
+      evidenceTokens: window.budget,
+      outputTokens: Math.min(window.output, tokensFor(words)),
+      words,
+      signal,
+    });
+  }
+
+  /** The sections, and once more from the failed one with a fallback model when the chosen one could not write. */
+  private async sectionsWithFallback(
+    input: Parameters<DeepResearchReportWriterManager['sections']>[0],
+    payingJob: Parameters<DeepResearchReportWriterManager['nextModel']>[1],
+    lock: { lost: boolean },
+  ): Promise<{
+    loop: Awaited<ReturnType<DeepResearchReportWriterManager['sections']>>;
+    model: WriterModel;
+  }> {
+    const { model } = input;
+    const loop = await this.sections(input);
+    if (lock.lost || loop.end !== DeepResearchLoopEnd.FAILED) {
+      return { loop, model };
+    }
+    // Only the section that failed and the ones after it are written again; finished sections stay.
+    const resume = { parts: loop.parts, plans: loop.plans };
+    const failed = { provider: model.provider, model: model.model };
+    const next = await this.nextModel({ ...input, resume }, payingJob, failed);
+    if (next === null) {
+      return { loop, model };
+    }
+    const fallback = { ...next.model, usedFallback: true, first: failed };
+    const retried = await this.sections({
+      ...input,
+      model: fallback,
+      resume,
+      funded: next.funded,
+    });
+    return { loop: retried, model: fallback };
   }
 
   /** One heartbeat: renew the lock; when it is no longer ours, say so and abort the model call in flight. */
@@ -443,8 +579,225 @@ export class DeepResearchReportWriterManager {
     );
     if (!kept) {
       lock.lost = true;
-      controller.abort();
+      controller.abort(new DOMException(STREAM_RUN_LOCK_LOST_MESSAGE, 'AbortError'));
+      return;
     }
+    if (!this.isStopping()) {
+      await this.sayWorking(input.payload, input.numbers);
+    }
+  }
+
+  /** Tells research-service the report is still being written, so its window does not end the job. Best effort. */
+  private async sayWorking(
+    payload: DeepResearchSourcesReady,
+    numbers: WriterNumbers,
+  ): Promise<void> {
+    if (payload.rewrite === true) {
+      return;
+    }
+    try {
+      await this.client.reportProgress(payload.jobId, payload.ownerId, numbers.timeoutMs);
+    } catch (error: unknown) {
+      this.logger.debug(
+        `sayWorking: job ${payload.jobId} - ${error instanceof Error ? error.message : 'error'}`,
+      );
+    }
+  }
+
+  private isStopping(): boolean {
+    return this.shutdown?.isStopping === true;
+  }
+
+  private async savedSections(jobId: string): Promise<WriterCheckpoint | null> {
+    try {
+      return readCheckpoint(
+        await this.redis.getClient().get(`${DEEP_RESEARCH_PARTS_PREFIX}${jobId}`),
+      );
+    } catch (error: unknown) {
+      this.logger.warn(`savedSections: job ${jobId} - ${String(error)}`);
+      return null;
+    }
+  }
+
+  private async saveSections(
+    jobId: string,
+    checkpoint: WriterCheckpoint,
+    numbers: WriterNumbers,
+  ): Promise<void> {
+    try {
+      await this.redis
+        .getClient()
+        .set(
+          `${DEEP_RESEARCH_PARTS_PREFIX}${jobId}`,
+          checkpointText(checkpoint),
+          'EX',
+          Math.ceil(numbers.doneTtlMs / 1000),
+        );
+    } catch (error: unknown) {
+      this.logger.warn(`saveSections: job ${jobId} - ${String(error)}`);
+    }
+  }
+
+  /** The model that goes on when `failed` could not write a section, with its plan when the job pays. */
+  private async nextModel(
+    run: {
+      payload: DeepResearchSourcesReady;
+      evidence: DeepResearchEvidence;
+      numbers: WriterNumbers;
+      resume: WriterCheckpoint;
+    },
+    payingJob: DeepResearchFundedJob | undefined,
+    failed: DeepResearchReportModel,
+  ): Promise<WriterNextModel | null> {
+    const { ownerId } = run.payload;
+    if (payingJob !== undefined) {
+      const others = await this.fallbackModel.usableWriters(ownerId, failed);
+      return this.fundedPick(run, payingJob, others);
+    }
+    const model = await this.fallbackModel.resolve(ownerId, failed);
+    return model === null ? null : { model };
+  }
+
+  /** The job as the payer of its report; undefined when the person's allowance pays, as it does for a rewrite. */
+  private payingJobOf(
+    payload: DeepResearchSourcesReady,
+    numbers: WriterNumbers,
+  ): DeepResearchFundedJob | undefined {
+    return payload.priced === true
+      ? {
+          jobId: payload.jobId,
+          userId: payload.ownerId,
+          timeoutMs: numbers.timeoutMs,
+          keepMs: numbers.doneTtlMs,
+        }
+      : undefined;
+  }
+
+  /** Sends the costs of a paying job that are not booked yet. */
+  private async bookCosts(
+    payload: DeepResearchSourcesReady,
+    numbers: WriterNumbers,
+  ): Promise<void> {
+    const job = this.payingJobOf(payload, numbers);
+    if (job !== undefined) {
+      await this.funding?.flush(job);
+    }
+  }
+
+  /**
+   * The model and the length a paying job's money covers: the first model, in order, that can write the full report,
+   * else the one whose plan answers the most. Null when no model can write one more section.
+   */
+  private async fundedPick(
+    run: {
+      evidence: DeepResearchEvidence;
+      numbers: WriterNumbers;
+      resume?: WriterCheckpoint;
+    },
+    job: DeepResearchFundedJob,
+    candidates: readonly DeepResearchReportModel[],
+  ): Promise<WriterFundedPick | null> {
+    // A cost that was not booked is still held, and would count against this report.
+    await this.funding?.flush(job);
+    const terms = (await this.funding?.terms(job, candidates)) ?? null;
+    if (terms === null) {
+      return null;
+    }
+    let best: WriterFundedPick | null = null;
+    for (const model of candidates) {
+      const rate = terms.models.find(
+        (row) => row.provider === model.provider && row.model === model.model,
+      );
+      const plan =
+        rate === undefined
+          ? null
+          : await this.fundedPlan(run, model, { reserveMicroUsd: terms.reserveMicroUsd, rate });
+      if (plan === null || !isBetterBudget(plan.budget, best?.funded.budget ?? null)) {
+        continue;
+      }
+      best = { model, funded: { job, ...plan } };
+      if (plan.budget.full) {
+        return best;
+      }
+    }
+    return best;
+  }
+
+  private async fundedPlan(
+    run: { evidence: DeepResearchEvidence; numbers: WriterNumbers; resume?: WriterCheckpoint },
+    model: DeepResearchReportModel,
+    money: ReportMoney,
+  ): Promise<Omit<WriterFunding, 'job'> | null> {
+    const { evidence, numbers, resume } = run;
+    const window = await this.windowFor(model, numbers);
+    const finished = resume?.parts ?? [];
+    const full = this.capSections(this.planFor(evidence, resume, window.budget, numbers), numbers);
+    const largest = Math.max(
+      0,
+      ...full.plans.map((plan) => deepResearchTokens(plan.packed.fenced)),
+    );
+    const continuation =
+      finished.length === 0
+        ? undefined
+        : continuationNote(full.plans, finished, numbers.excerptChars);
+    const system =
+      promptTokenCeiling(reportSystemPrompt(evidence.language)) +
+      DEEP_RESEARCH_PROMPT_FRAMING_TOKENS;
+    const headings = [...finished.map((part) => part.markdown), ...full.plans.map((p) => p.title)];
+    const budget = reportBudgetOf({
+      ...money,
+      sectionsFor: (share) =>
+        (share === 1
+          ? full.plans
+          : this.capSections(
+              this.planFor(
+                evidence,
+                resume,
+                Math.floor(Math.min(window.budget, largest) * share),
+                numbers,
+              ),
+              numbers,
+            ).plans
+        ).slice(finished.length),
+      sectionPromptTokens: (plan) =>
+        system +
+        promptTokenCeiling(this.sectionPromptOf(evidence, plan, numbers.reportWords, continuation)),
+      closingPromptTokens:
+        system +
+        promptTokenCeiling(
+          unverifiedPrompt({
+            topic: evidence.topic,
+            sections: headings.join('\n\n'),
+            notes: [],
+            words: numbers.reportWords,
+          }),
+        ),
+      maxOutputTokens: window.output,
+      neededOutputFor: (sections) =>
+        Math.min(
+          window.output,
+          tokensFor(this.sectionWords(numbers, finished.length + sections, window.output)),
+        ),
+    });
+    return budget === null ? null : { budget, leftOutByChoice: full.leftOut };
+  }
+
+  private sectionPromptOf(
+    evidence: DeepResearchEvidence,
+    plan: PackedPlan,
+    words: number,
+    continuation: string | undefined,
+  ): string {
+    return sectionPrompt({
+      topic: evidence.topic,
+      focus: evidence.focus,
+      question: plan.question,
+      sectionTitle: plan.title,
+      words,
+      evidence: plan.packed.fenced,
+      leftOut: plan.packed.leftOut,
+      ...(continuation === undefined ? {} : { continuation }),
+    });
   }
 
   /** Sections, then the closing parts. Never throws for a model failure: it says how it ended. */
@@ -458,15 +811,31 @@ export class DeepResearchReportWriterManager {
     model: WriterModel;
     signal: AbortSignal;
     resume?: { parts: readonly DeepResearchWrittenPart[]; plans: readonly PackedPlan[] };
+    /** Set when the job pays: the plan its money covers. */
+    funded?: WriterFunding;
   }): Promise<WriterLoop> {
-    const { payload, evidence, numbers, model, signal } = input;
-    const call = this.runner.forRun(payload.ownerId, signal);
-    const window = await this.windowFor(model, numbers);
-    const planned = this.planFor(evidence, input.resume, window.budget, numbers);
-    const { plans: packed, leftOut } = this.capSections(planned, numbers);
+    const { payload, evidence, numbers, model, signal, funded } = input;
+    const call =
+      funded === undefined
+        ? this.runner.forRun(payload.ownerId, signal)
+        : this.runner.forRun(payload.ownerId, signal, funded.job);
+    const {
+      plans: packed,
+      leftOut,
+      output,
+    } = funded === undefined
+      ? await this.userPaidPlan(evidence, input.resume, model, numbers)
+      : {
+          plans: [
+            ...(input.resume?.plans.slice(0, input.resume.parts.length) ?? []),
+            ...funded.budget.plans,
+          ],
+          leftOut: funded.leftOutByChoice,
+          output: funded.budget.outputTokens,
+        };
     const system = reportSystemPrompt(evidence.language);
     const known = new Set(evidence.sources.map((source) => source.index));
-    const words = this.sectionWords(numbers, packed.length, window.output);
+    const words = this.sectionWords(numbers, packed.length, output);
     const finished = input.resume?.parts ?? [];
     const parts: DeepResearchWrittenPart[] = [...finished];
     const retries = numbers.retries;
@@ -489,29 +858,36 @@ export class DeepResearchReportWriterManager {
         call,
         model,
         system,
-        sectionPrompt({
-          topic: evidence.topic,
-          focus: evidence.focus,
-          question: plan.question,
-          sectionTitle: plan.title,
-          words,
-          evidence: plan.packed.fenced,
-          leftOut: plan.packed.leftOut,
-          ...(continuation === undefined ? {} : { continuation }),
-        }),
-        window.output,
+        this.sectionPromptOf(evidence, plan, words, continuation),
+        output,
         retries,
+        input,
       );
       if (typeof written === 'string') {
         return { parts, end: written, plans: packed };
       }
       parts.push({ title: plan.title, markdown: cleanCitations(written.content, known).text });
+      if (payload.rewrite !== true) {
+        await this.saveSections(payload.jobId, { parts, plans: packed }, numbers);
+      }
       await this.progress(input, parts, packed.length);
     }
     return {
-      ...(await this.closing(input, parts, call, system, known, window.output, leftOut)),
+      ...(await this.closing(input, parts, call, system, known, output, leftOut)),
       plans: packed,
     };
+  }
+
+  /** The sections and their length when the person's allowance pays: what the model's window holds. */
+  private async userPaidPlan(
+    evidence: DeepResearchEvidence,
+    resume: { parts: readonly DeepResearchWrittenPart[]; plans: readonly PackedPlan[] } | undefined,
+    model: WriterModel,
+    numbers: WriterNumbers,
+  ): Promise<{ plans: PackedPlan[]; leftOut: number; output: number }> {
+    const window = await this.windowFor(model, numbers);
+    const planned = this.planFor(evidence, resume, window.budget, numbers);
+    return { ...this.capSections(planned, numbers), output: window.output };
   }
 
   /**
@@ -536,6 +912,7 @@ export class DeepResearchReportWriterManager {
       evidence: DeepResearchEvidence;
       numbers: WriterNumbers;
       model: WriterModel;
+      funded?: WriterFunding;
     },
     parts: DeepResearchWrittenPart[],
     call: DeepResearchModelCall,
@@ -544,9 +921,12 @@ export class DeepResearchReportWriterManager {
     outputTokens: number,
     leftOutSections: number,
   ): Promise<Omit<WriterLoop, 'plans'>> {
-    const { evidence, numbers, model } = input;
-    const sections = parts.map((part) => `## ${part.title}\n${part.markdown}`).join('\n\n');
-    const share = Math.max(100, Math.floor(numbers.reportWords / 10));
+    const { evidence, numbers, model, funded } = input;
+    const sections = joinContinuedSections(parts)
+      .map((part) => `## ${part.title}\n${part.markdown}`)
+      .join('\n\n');
+    const planned = Math.max(100, Math.floor(numbers.reportWords / 10));
+    const share = funded === undefined ? planned : Math.min(planned, wordsIn(outputTokens));
     const notes = [
       `${String(evidence.coverage.pagesNotOpened)} pages could not be opened.`,
       ...(leftOutSections > 0
@@ -554,6 +934,7 @@ export class DeepResearchReportWriterManager {
             `This report is shorter by the reader's choice: ${String(leftOutSections)} sub-questions were left out.`,
           ]
         : []),
+      ...(funded === undefined ? [] : this.moneyNotes(funded)),
       ...(evidence.sources.some((source) => source.readRoute === 'SNIPPET')
         ? ['Some sources were seen only as a search snippet.']
         : []),
@@ -585,6 +966,7 @@ export class DeepResearchReportWriterManager {
         prompt,
         outputTokens,
         numbers.retries,
+        input,
       );
       if (typeof written === 'string') {
         // The sections are complete; a limit or a stop ends the closing parts and the report is marked partial.
@@ -596,6 +978,20 @@ export class DeepResearchReportWriterManager {
     return { parts, end: DeepResearchLoopEnd.COMPLETE, extras };
   }
 
+  /** What a paid report says it left out because the job's money did not cover it. */
+  private moneyNotes({ budget }: WriterFunding): string[] {
+    return [
+      ...(budget.leftOut > 0
+        ? [`The job's cost limit left no room for ${String(budget.leftOut)} sub-questions.`]
+        : []),
+      ...(budget.unreadSources > 0
+        ? [
+            `The job's cost limit left no room for ${String(budget.unreadSources)} of the collected sources.`,
+          ]
+        : []),
+    ];
+  }
+
   private async writeWithRetries(
     call: DeepResearchModelCall,
     model: WriterModel,
@@ -603,8 +999,19 @@ export class DeepResearchReportWriterManager {
     prompt: string,
     outputTokens: number,
     retries: number,
+    run: { numbers: WriterNumbers; signal?: AbortSignal },
   ): Promise<{ content: string } | DeepResearchLoopEnd> {
     for (let attempt = 0; attempt <= retries; attempt += 1) {
+      if (attempt > 0) {
+        await sleep(run.numbers.retryDelayMs * attempt);
+      }
+      // A release is stopping this replica: the call is not made or is not believed, and another writer goes on.
+      if (this.isStopping()) {
+        return DeepResearchLoopEnd.LOST_LOCK;
+      }
+      if (run.signal?.aborted === true) {
+        return DeepResearchLoopEnd.STOPPED;
+      }
       try {
         const reply = await call({
           provider: model.provider,
@@ -620,6 +1027,9 @@ export class DeepResearchReportWriterManager {
         }
         if (isLimitRefusal(error)) {
           return DeepResearchLoopEnd.LIMIT;
+        }
+        if (this.isStopping()) {
+          return DeepResearchLoopEnd.LOST_LOCK;
         }
         this.logger.warn(
           `writeWithRetries: attempt ${String(attempt + 1)} failed - ${error instanceof Error ? error.message : 'error'}`,
@@ -669,7 +1079,9 @@ export class DeepResearchReportWriterManager {
     const content =
       parts.length === 0
         ? DEEP_RESEARCH_PLACEHOLDER_TEXT
-        : parts.map((part) => `## ${part.title}\n\n${part.markdown}`).join('\n\n');
+        : joinContinuedSections(parts)
+            .map((part) => `## ${part.title}\n\n${part.markdown}`)
+            .join('\n\n');
     const stored = await this.messages.updateAssistantContent(messageId, {
       content,
       provider: model.provider,
@@ -688,13 +1100,16 @@ export class DeepResearchReportWriterManager {
       }),
     });
     const last = parts.at(-1);
+    // A further pass of the same section streams its text only, under the heading already on screen.
+    const continues =
+      last !== undefined && baseTitle(parts.at(-2)?.title ?? '') === baseTitle(last.title);
     if (stored && payload.threadId !== null && last !== undefined) {
       this.streams.emitContentDelta(payload.threadId, {
         provider: model.provider,
         model: model.model,
         streamRunId: `${DEEP_RESEARCH_STREAM_RUN_PREFIX}${payload.jobId}`,
         messageId,
-        delta: `## ${last.title}\n\n${last.markdown}\n\n`,
+        delta: continues ? `${last.markdown}\n\n` : `## ${last.title}\n\n${last.markdown}\n\n`,
         accumulatedChars: content.length,
       });
     }
@@ -711,6 +1126,7 @@ export class DeepResearchReportWriterManager {
     end: DeepResearchLoopEnd;
     model: WriterModel | null;
     extras?: WriterExtras;
+    review?: DeepResearchSecondReview;
   }): Promise<DeepResearchWriterOutcome> {
     const { payload, evidence, messageId, numbers, parts, end, model } = input;
     if (end === DeepResearchLoopEnd.LOST_LOCK) {
@@ -731,6 +1147,7 @@ export class DeepResearchReportWriterManager {
       unverified: extras.get(DeepResearchClosingPart.UNVERIFIED) ?? null,
       evidence,
       partialNote: partial ? reportTextFor(evidence.language).partial : null,
+      ...(input.review === undefined ? {} : { review: input.review }),
     });
     const wordCount = countWords(markdown);
     await this.storeFinal({
@@ -872,6 +1289,8 @@ export class DeepResearchReportWriterManager {
       // A rewrite of a finished report: research-service already holds the job's outcome.
       return;
     }
+    // Booked before the job is told it has its report: what it cost is then known when the job is settled.
+    await this.bookCosts(payload, numbers);
     await this.client.writeBack(payload.jobId, payload.ownerId, result, numbers.timeoutMs);
     await this.redis
       .getClient()
@@ -881,10 +1300,23 @@ export class DeepResearchReportWriterManager {
         'EX',
         Math.ceil(numbers.doneTtlMs / 1000),
       );
+    await this.redis
+      .getClient()
+      .del(`${DEEP_RESEARCH_PARTS_PREFIX}${payload.jobId}`)
+      ?.catch(() => {});
+    const job = this.payingJobOf(payload, numbers);
+    if (job !== undefined) {
+      const s = chatSettingsRegistry.settings;
+      // The report is delivered; a cost still not booked is sent again beside it.
+      void this.funding?.settleLater(job, {
+        retries: readChatSetting(this.settings, s.deepResearchBusyRetries),
+        delayMs: readChatSetting(this.settings, s.deepResearchBusyRetryDelayMs),
+      });
+    }
   }
 
   private async windowFor(
-    model: WriterModel,
+    model: DeepResearchReportModel,
     numbers: WriterNumbers,
   ): Promise<{ budget: number; output: number }> {
     const [contextTokens, maxOutput] = await Promise.all([
@@ -917,7 +1349,11 @@ export class DeepResearchReportWriterManager {
     const kept = resume.plans.slice(0, resume.parts.length);
     return [
       ...kept,
-      ...this.pack(remainingSectionPlans(evidence, kept, ' (continued)'), budget, numbers),
+      ...this.pack(
+        remainingSectionPlans(evidence, kept, DEEP_RESEARCH_CONTINUED_SUFFIX),
+        budget,
+        numbers,
+      ),
     ];
   }
 
@@ -931,14 +1367,13 @@ export class DeepResearchReportWriterManager {
       budget,
       numbers.maxSourcesPerSection,
       numbers.excerptChars,
-      ' (continued)',
+      DEEP_RESEARCH_CONTINUED_SUFFIX,
     );
   }
 
   private sectionWords(numbers: WriterNumbers, sections: number, outputTokens: number): number {
     const share = Math.floor((numbers.reportWords * 0.75) / Math.max(1, sections));
-    const fits = Math.floor((outputTokens * 0.9) / DEEP_RESEARCH_TOKENS_PER_WORD);
-    return Math.max(100, Math.min(share, fits));
+    return Math.max(100, Math.min(share, wordsIn(outputTokens)));
   }
 
   private numbers(): WriterNumbers {
@@ -950,6 +1385,7 @@ export class DeepResearchReportWriterManager {
       sectionOutputTokens: readChatSetting(this.settings, s.deepResearchSectionOutputTokens),
       windowPercent: readChatSetting(this.settings, s.deepResearchEvidenceWindowPercent),
       retries: readChatSetting(this.settings, s.deepResearchSectionRetries),
+      retryDelayMs: readChatSetting(this.settings, s.deepResearchSectionRetryDelayMs),
       lockTtlMs: readChatSetting(this.settings, s.deepResearchWriterLockTtlMs),
       doneTtlMs: readChatSetting(this.settings, s.deepResearchDoneMarkerTtlMs),
       timeoutMs: readChatSetting(this.settings, s.deepResearchStartTimeoutMs),

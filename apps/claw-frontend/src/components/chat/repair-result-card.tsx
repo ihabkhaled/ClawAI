@@ -2,7 +2,9 @@
 
 import { ExternalLink } from 'lucide-react';
 
-import { BidiPlainText } from '@/components/chat/bidi-plain-text';
+import { AnswerBody } from '@/components/chat/answer-body/answer-body';
+import { EffortNoticeLine } from '@/components/chat/effort-notice-line';
+import { REPAIR_TYPE_LABEL_KEYS } from '@/constants/repair-type.constants';
 import type { RepairResultCardProps } from '@/types';
 
 import { Badge } from '../ui/badge';
@@ -27,7 +29,7 @@ export function RepairResultCard({
         <div className="flex flex-wrap gap-1.5 pt-1">
           {result.metadata.repairTypes.map((type) => (
             <Badge key={type} variant="secondary" className="text-xs">
-              {type}
+              {t(REPAIR_TYPE_LABEL_KEYS[type])}
             </Badge>
           ))}
         </div>
@@ -37,8 +39,14 @@ export function RepairResultCard({
         </p>
       </CardHeader>
       <CardContent>
-        <div className="bg-muted/40 rounded-md p-3">
-          <BidiPlainText content={result.content} className="text-sm" />
+        <div className="bg-muted/40 min-w-0 rounded-md p-3">
+          <AnswerBody
+            content={result.content}
+            metadata={result.metadata}
+            message={result.message}
+            textClassName="text-sm"
+          />
+          <EffortNoticeLine metadata={result.metadata} />
         </div>
       </CardContent>
     </Card>

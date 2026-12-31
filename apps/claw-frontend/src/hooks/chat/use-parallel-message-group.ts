@@ -8,6 +8,7 @@ import {
   messageToParallelResponse,
   resolveBestResponse,
 } from '@/utilities';
+import { canPickReply } from '@/utilities/reply-choice.utility';
 
 export function useParallelMessageGroup(messages: ChatMessage[]): {
   responses: ParallelModelResponse[];
@@ -15,6 +16,7 @@ export function useParallelMessageGroup(messages: ChatMessage[]): {
   bestModel: string | null;
   bestIsJudged: boolean;
   judgeVerdict: CompareJudgeVerdict | null;
+  canPickReply: boolean;
 } {
   const responses = useMemo(
     () => messages.map((message) => messageToParallelResponse(message)),
@@ -35,5 +37,6 @@ export function useParallelMessageGroup(messages: ChatMessage[]): {
     bestModel: best.model,
     bestIsJudged: best.judged,
     judgeVerdict,
+    canPickReply: messages.some(canPickReply),
   };
 }

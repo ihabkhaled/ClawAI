@@ -1,7 +1,12 @@
 import type { TokenUsage } from '@claw/shared-types';
 
 import { normalizeTokenUsage } from './normalize-token-usage.utility';
-import { asRecord, readCount, readNestedCount } from './token-usage-guards.utility';
+import {
+  asRecord,
+  readCount,
+  readNestedCount,
+  readStatedReasoning,
+} from './token-usage-guards.utility';
 import type { ExtractUsageOptions } from './token-usage.types';
 
 /**
@@ -14,6 +19,7 @@ import type { ExtractUsageOptions } from './token-usage.types';
  * INCLUDED in their parent totals, so they pass through unmodified:
  * - `usage.prompt_tokens_details.cached_tokens` ⊆ `prompt_tokens`
  * - `usage.completion_tokens_details.reasoning_tokens` ⊆ `completion_tokens`
+ *   (some providers state it flat, as `usage.reasoning_tokens`; both are read)
  * - `usage.prompt_tokens_details.cache_write_tokens` ⊆ `prompt_tokens`, reported as
  *   `cacheCreationPromptTokens` because a write is billed above plain input
  *   (gpt-5.6+ 1.25x; the OpenAI Responses translators carry it here, and OpenRouter
@@ -45,7 +51,7 @@ export function extractOpenAiCompatibleUsage(
       'prompt_tokens_details',
       'cache_write_tokens',
     ),
-    reasoningTokens: readNestedCount(usage, 'completion_tokens_details', 'reasoning_tokens'),
+    reasoningTokens: readStatedReasoning(usage),
     audioPromptTokens: readCount(promptDetails, 'audio_tokens'),
     cachedAudioPromptTokens: readNestedCount(
       promptDetails,

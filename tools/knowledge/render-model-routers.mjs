@@ -50,7 +50,7 @@ export const MODEL_ROUTERS = {
 };
 
 const SUBAGENT_MODEL_EMPHASIS =
-  'Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model only for read-only audit and context, the strong model for code and QA, never a flagship or max effort, and ask the owner when unsure which model to use.';
+  'Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model for read-only (never QA) work, the strong model for code and QA, medium effort, never a flagship or max effort, and ask the owner when unsure which model to use.';
 
 /** The AGENTS.md body without its own title line. */
 function routerBody() {

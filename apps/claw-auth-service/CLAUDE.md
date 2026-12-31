@@ -1,5 +1,7 @@
 # Claw Auth Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 This is the Auth microservice for the Claw platform. It owns all authentication, user management, and session handling.
@@ -977,6 +979,9 @@ admin route, and the token and session audit table).
 - **Banned devices.** A LIFETIME admin ban marks the account's peppered device hashes (`banned_device_marks`, no foreign
   key on purpose). A new sign-up on a marked device is `403 SIGNUP_UNAVAILABLE` (after the bot check); other existing
   accounts are flagged, never banned. Unban lifts the marks.
+- **Attack blocks never stop an administrator** (owner rule). The device check of `LoginScreeningService` runs after the
+  password, where the account is known; never move it before. Use `isAdministrator`, never a role test of your own. A
+  missing `device` is checked by account and address, not skipped. `attack-unblock` must undo all `attack-block` does.
 - **DI trap:** a constructor parameter typed `Pick<...>` or an interface is emitted as `Object` and Nest cannot resolve
   it (the dev container crash-looped on `GlobalExceptionFilter`, 2026-11-28). Name the token with `@Inject(Class)`.
   `app/__tests__/app-module-wiring.spec.ts` compiles the real module graph; keep it green.
@@ -1051,13 +1056,14 @@ for forced and ordinary changes alike: a forced change must not "rotate" to the 
 
 - Close sessions in the database first, then publish. `SessionRevocationCacheService` bounds every write (2 s): the
   client queues commands for as long as Redis is down, so an unbounded await hangs the request.
-- `POST internal/users/blocked` tells agent-service which accounts are banned, not `ACTIVE` or gone. A new way to
-  block an account must show up in `findBlockedIds`.
+- `POST internal/users/blocked` tells agent-service and research-service (public Deep research links, ADR-355) which
+  accounts are banned, not `ACTIVE` or gone. A new way to block an account must show up in `findBlockedIds`.
 - Publish `user.deleted` with `publishConfirmed`, never `publish`.
 
-## Unbilled thinking records (ADR-267, 2026-12-03)
+## Unbilled thinking records (ADR-267, narrowed by ADR-357)
 
-`POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for. Never
+`POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for (since
+2026-12-31 only calls that gave no answer, and the research gate; users pay for the thinking of an answer). Never
 read that table from quota, credit, billing or statistics code; `unbilled-thinking.endpoint.spec.ts` fails if a second
 file touches it.
 
@@ -1104,6 +1110,9 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
   overwrite what an admin set. It soft-fails; the reader then serves the registry defaults.
 - **Every change writes a history row (`tunable_setting_history`, append-only) and the audit line `settings.changed`**, ids and keys,
   never the value of a secret-like key. A secret is never a setting.
+- **`confidential: true` (ADR-343)** hides a value and its history from a viewer who may not change it and keeps it out of the audit
+  line. Today only `auth.deepResearchGrossMarginBps`; never write its value in a migration, seed, script, log or test fixture name.
+  A new route that returns stored values must call `redactHistory` or `toSettingView`.
 - A change is live on the replica that took it at once and on the others within the cache TTL (60 s, plus or minus 20 %).
 - **The registry is observable** (ADR-295 addendum): `TunableSettingsMetricsExporter` adds `claw_auth_settings_*` series to the auth scrape
   (invalid, load failures, staleness, changes by `key` and `danger`, loaded version fingerprint) and `infra/prometheus/rules/settings.rules.yml`
@@ -1157,16 +1166,40 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
    `__tests__/deep-research-money-matrix.spec.ts` runs every plan against every situation on a real Postgres and Redis
    (`DEEP_RESEARCH_MATRIX=1` with docker, or `DEEP_RESEARCH_MATRIX_PG_URL` plus `DEEP_RESEARCH_MATRIX_REDIS_URL`; skipped otherwise). It has its own env names on purpose: sharing `DEEP_RESEARCH_PG_URL` with `deep-research-allowance.postgres.spec.ts` ran two specs on one database at once and failed both.
 
+## Deep research price-policy storage (2026-12-30)
+
+[Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---storage-for-a-versioned-deep-research-price-policy).
+Admit, settle and money read and write `WALLET`, its frozen terms and its line rows for a caller that names a newer rule (none does yet). Pauses
+and the expiry month of plan credit have no writer yet.
+
+- **This image runs price rule 1 only** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Ask `DeepResearchPricePolicyService` before any new code
+  keeps money for a row, and before the row's state changes. Never check the rule on a RELEASE. A `WALLET` row never takes a slot.
+- A NULL `pricePolicyVersion` means the existing rules. Never treat it as a version.
+- A new rule number is also raised in `LABEL claw.deep-research.price-rules` of the Dockerfile, in the same change
+  ([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
+- `deep_research_admission_lines.used_cost_micro_usd` is internal: it never goes into a customer answer.
+- `plan-deep-research-access` fills the start switch only, and only where NULL. Never make it overwrite.
+- Report days per plan are settings (`deep-research-retention.settings.ts`), never seeder constants. A number on the plan
+  wins; 0 means never deleted.
+- **A wallet job is priced only from facts** (`cause`, `lines`) by `DeepResearchWalletService`. The owner's cancel keeps exactly what was
+  used and is never given back later; facts that do not add up settle nothing and leave the job owed. Never read a setting at the
+  end of a job: the terms are frozen on its row. [Guide](../../docs/04-backend/service-guide-auth.md#update-2026-12-30---a-wallet-job-from-start-to-refund-dark).
+- An image from before `WALLET` cannot read such a row: [runbook](../../docs/11-runbooks/runbook-deep-research-storage-rollback.md).
+
 ## Admin audience for a notification (search providers, 2026-12-17)
 
 - `user.notification_requested` may carry `audience: 'ADMINS'` (and an empty `userId`): `NotificationsService.receive` then delivers it to every active admin (`findActiveAdminIds`), each with the same dedupe key, so one outage tells each admin once. A request with neither a `userId` nor an audience is dropped. First use: `SEARCH_PROVIDER_OUT_OF_CREDIT`, sent by research-service when a vendor says it is out of credit (fixed copy, no params, 13 email copies, link `/research/providers`).
 
 ## Deep research budget purchase (ADR-311, 2026-12-18)
 
-1. **The money cap is a plan column** (`deepResearchMaxCostMicroUsdPerJob`, CHECK 100000..50000000, migration `20261218100000`). It rides in the entitlements projection and, with the other Deep research fields, in the catalogue only when `deep_research.public`. Admit returns it as `maxCostMicroUsd` and research-service uses it as the job's cap; the research bounds row is the fallback only.
-2. **A budget is an admit with `budgetMicroUsd`.** Range-checked first (`BUDGET_OUT_OF_RANGE`), never takes an included slot, charged at start through the same reserve+finalize call, stored with the margin in force on `deep_research_admissions`. Settle CONSUME carries `spentMicroUsd`; `refundUnused` (own P2002 retry, not `refund`) gives back `budget - keep` once through `CreditJobRefundService`, whose `keepMicroUsd` takes the kept part from the grant bucket first. RELEASE refunds all.
+1. **The money cap is a plan column** (`deepResearchMaxCostMicroUsdPerJob`, CHECK 100000..50000000, migration `20261218100000`). It is internal (2026-12-30): never put it in the entitlements projection, the plan catalogue or a budget term. Admit returns it as `maxCostMicroUsd` and research-service uses it as the job's cap; the research bounds row is the fallback only.
+2. **A budget is an admit with `budgetMicroUsd`.** Range-checked first (`BUDGET_OUT_OF_RANGE`), never takes an included slot, charged at start through the same reserve+finalize call, stored with the margin in force on `deep_research_admissions`. Settle CONSUME carries `spentMicroUsd`; `refundUnused` (own P2002 retry, not `refund`) gives back `budget - keep` once through `CreditJobRefundService`, whose `keepMicroUsd` takes the kept part from the grant bucket first. RELEASE refunds all. The keep is stored when the job ends (`keep_micro_usd`) and all charges (budget and top-ups) go back in one batch under `settleBatchKeyFor`; a single charge keeps the `job-refund:<reservationId>` key, because an older image writes it too.
 3. **Three settings:** `auth.deepResearchBudgetMinMicroUsd`, `...MaxMicroUsd`, `...MarginBps` (default 1060). They are the only places these numbers live; `auth.settings.spec.ts` counts them.
 4. **Never compute the cap or the keep outside `deep-research-decision.utility.ts`** (`budgetSpendCap`, `budgetKeep`): one formula for the hold, the cap and the refund.
+5. **The second price policy is built but nothing calls it.** `deep-research-price-policy.utility.ts` owns its cap, charge and
+   per-line rule; `deep-research-start-policy.utility.ts` asks who may start, how it is paid and which money limit stops it. Never
+   mix the two policies on one job, never read the monthly included count to decide who may start under the second one, and
+   settle nothing when `priceDeepResearchJob` answers null. Rules: [service guide](../../docs/04-backend/service-guide-auth.md#deep-research-second-price-policy-2026-12-30-not-in-use).
 
 ## Email footer carries the copyright (ADR-316)
 
@@ -1200,3 +1233,16 @@ payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_
 `researchWithoutHold` and the service guide. Keep `CreditPlanCeilingService.isReached` the one predicate.
 
 - `HIGHLIGHT_SOURCE_FETCH_LIMITED` (ADMINS audience, from live-service) is emailed like any other notification kind.
+
+## Deep research quote and options (2026-12-30, dark)
+
+`POST internal/deep-research/quote` reads only. An option is sold only when it is in `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` (empty)
+and its price setting is above 0; add one only with the search step that books on its price line.
+
+## Deep research top-up (2026-12-30, dark)
+
+`POST internal/deep-research/extend` ([guide](../../docs/04-backend/service-guide-auth.md#topping-up-a-running-job-2026-12-30-dark)). Easy to break:
+
+- Only the call that inserted the PENDING row may charge. Never charge on a takeover: `charge` is not safe for two callers with one id.
+- Lock order is the user's day, then the admission row. APPLIED only under the admission lock while it is ACTIVE.
+- Never raise `budgetMicroUsd` on the row. Anything not decided is a 5xx, never a 4xx or `applied: false`.

@@ -132,6 +132,13 @@ export const PAYG_GRANT_RENEWAL_LOCK_KEY = 'claw:job:credit:grant-renewal';
  */
 export const PAYG_ENABLED_SETTING_KEY = 'payg.credit.enabled';
 
+/**
+ * The one entry of an entitlements `hiddenModels` (and routing `deniedModels`) list that means every model: auth
+ * could not read the price list, so what the user can afford is unknown and nothing is offered (ADR-350).
+ */
+// invariant(wire): shared by auth-service, every entitlements consumer and routing-service.
+export const ALL_MODELS_HIDDEN_KEY = '*';
+
 /** Bounds on an operator credit adjustment. Prevents a fat-finger from minting a fortune. */
 export const PAYG_MAX_ADMIN_ADJUSTMENT_MICRO_USD = 1_000 * MICRO_USD_PER_USD;
 export const PAYG_ADJUSTMENT_REASON_MIN_LENGTH = 8;

@@ -64,6 +64,7 @@ export function useRolePackPoll(threadId: string | null): UseRolePackPollResult 
     const result: RolePackResult = {
       content: found.content,
       metadata: found.metadata as RolePackMetadata,
+      message: found,
     };
     return result;
   })();

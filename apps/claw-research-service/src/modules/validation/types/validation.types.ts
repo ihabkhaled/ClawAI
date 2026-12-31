@@ -124,6 +124,8 @@ export type ValidationItem = {
   contentHash?: string;
   platformCategory?: string;
   thin?: boolean;
+  /** The evidence bundle withheld the text because it instructs a model. */
+  instructionsWithheld?: true;
   /** Timed transcript lines of the page's video (B6): a claim quoted from one gets its time. */
   segments?: ReadonlyArray<{ startSec: number; text: string }>;
 };

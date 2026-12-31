@@ -10,11 +10,38 @@ export type {
   DeepResearchCoverage,
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
+  DeepResearchLanguageOutcome,
   DeepResearchPlanLimits,
   DeepResearchReportModel,
   DeepResearchReportWriteback,
   DeepResearchSettleRequest,
+  DeepResearchLineFacts,
+  DeepResearchExtendRequest,
+  DeepResearchExtendResult,
+  DeepResearchReportCallAnswer,
+  DeepResearchReportCallGrant,
+  DeepResearchReportCallRequest,
+  DeepResearchReportCallResult,
+  DeepResearchReportCallUsage,
+  DeepResearchReportFundingAnswer,
+  DeepResearchReportFundingRequest,
+  DeepResearchReportModelRate,
 } from './deep-research.type';
+export type {
+  DeepResearchEligibility,
+  DeepResearchFrozenTerms,
+  DeepResearchLimitRange,
+  DeepResearchMoneyLine,
+  DeepResearchMoneyOutcome,
+  DeepResearchMoneyView,
+  DeepResearchPause,
+  DeepResearchQuoteLine,
+  DeepResearchPublicTerms,
+  DeepResearchQuote,
+  DeepResearchQuoteAnswer,
+  DeepResearchOptionCap,
+  DeepResearchTopUpRange,
+} from './deep-research-pricing.type';
 export type { ResearchCrawlProgressMessage } from './research-crawl-progress.type';
 export type { HttpRequestOptions, HttpResponse } from './http-client.type';
 export type {

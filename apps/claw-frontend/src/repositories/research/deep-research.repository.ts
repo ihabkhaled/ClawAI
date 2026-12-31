@@ -1,3 +1,5 @@
+import type { DeepResearchQuoteAnswer } from '@claw/shared-types';
+
 import { apiClient } from '@/services/shared/api-client';
 import type { ChatMessage } from '@/types';
 import type {
@@ -6,9 +8,18 @@ import type {
   DeepResearchWireJob,
 } from '@/types/deep-research-chat.types';
 import type {
+  DeepResearchDisclosureCheck,
+  DeepResearchDisclosureText,
+  DeepResearchTranscript,
+} from '@/types/deep-research-disclosure.types';
+import type {
   DeepResearchJobFullDetail,
   DeepResearchJobListResult,
 } from '@/types/deep-research-jobs.types';
+import type {
+  DeepResearchFinishBody,
+  DeepResearchTopUpBody,
+} from '@/types/deep-research-pause.types';
 import type {
   DeepResearchAdminView,
   DeepResearchEligibility,
@@ -18,6 +29,7 @@ import type {
   DeepResearchSettings,
   StartDeepResearchRequest,
 } from '@/types/deep-research.types';
+import { readFileAsBase64 } from '@/utilities/file-read.utility';
 
 const BASE = '/research/deep';
 /** chat-service `/deep-research`: the chat side of the feature (preflight, stop, summary). */
@@ -28,8 +40,35 @@ const jobPath = (jobId: string): string => `${BASE}/jobs/${encodeURIComponent(jo
 
 /** research-service `/research/deep`: the signed-in user's jobs, and the admin settings. */
 export const deepResearchRepository = {
+  /** What the privacy warning would show. The server looks locally; nothing leaves. */
+  async checkDisclosure(text: DeepResearchDisclosureText): Promise<DeepResearchDisclosureCheck> {
+    const { topic, questions, focus } = text;
+    const response = await apiClient.post<DeepResearchDisclosureCheck>(`${BASE}/disclosure-check`, {
+      topic,
+      questions,
+      ...(focus === null ? {} : { focus }),
+    });
+    return response.data;
+  },
+
+  /** A recording read as text: billed to the caller, scanned first, nothing stored (ADR-216). */
+  async transcribe(file: File): Promise<DeepResearchTranscript> {
+    const response = await apiClient.post<DeepResearchTranscript>('/files/transcribe-text', {
+      fileName: file.name,
+      contentBase64: await readFileAsBase64(file),
+      mimeType: file.type,
+    });
+    return response.data;
+  },
+
   async eligibility(): Promise<DeepResearchEligibility> {
     const response = await apiClient.get<DeepResearchEligibility>(`${BASE}/eligibility`);
+    return response.data;
+  },
+
+  /** The optional extras and limits of a job paid from credit; null when none are offered. */
+  async quote(): Promise<DeepResearchQuoteAnswer> {
+    const response = await apiClient.get<DeepResearchQuoteAnswer>(`${BASE}/quote`);
     return response.data;
   },
 
@@ -91,6 +130,26 @@ export const deepResearchRepository = {
     return response.data;
   },
 
+  /** Takes back the privacy consent: a job still researching sends nothing more. */
+  async withdrawConsent(jobId: string): Promise<DeepResearchJobDetail> {
+    const response = await apiClient.post<DeepResearchJobDetail>(
+      `${jobPath(jobId)}/consent/withdraw`,
+    );
+    return response.data;
+  },
+
+  /** Adds money to a job that waits at its limit. */
+  async topUp(jobId: string, body: DeepResearchTopUpBody): Promise<DeepResearchJobDetail> {
+    const response = await apiClient.post<DeepResearchJobDetail>(`${jobPath(jobId)}/top-up`, body);
+    return response.data;
+  },
+
+  /** Stops the searching and writes the report from what was found so far. */
+  async finish(jobId: string, body: DeepResearchFinishBody): Promise<DeepResearchJobDetail> {
+    const response = await apiClient.post<DeepResearchJobDetail>(`${jobPath(jobId)}/finish`, body);
+    return response.data;
+  },
+
   /** Removes the job and its texts; the server answers 404 for a job that is not the caller's. */
   async remove(jobId: string): Promise<void> {
     await apiClient.delete(jobPath(jobId));
@@ -101,6 +160,13 @@ export const deepResearchRepository = {
       threadId,
     });
     return response.data;
+  },
+
+  /** Puts the job's question and report at the start of the chat, so the chat can answer from it. */
+  async useInThread(jobId: string, threadId: string): Promise<void> {
+    await apiClient.post(
+      `${CHAT_BASE}/threads/${encodeURIComponent(threadId)}/jobs/${encodeURIComponent(jobId)}`,
+    );
   },
 
   async adminView(): Promise<DeepResearchAdminView> {

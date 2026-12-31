@@ -1,5 +1,7 @@
 # Claw Chat Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 Chat microservice for the Claw platform. Manages chat threads and messages. Runs on port 4002 with its own PostgreSQL database (claw_chat).
@@ -93,6 +95,22 @@ See `docs/03-architecture/universal-token-accounting.md` for the full picture.
 ## Deep research report writer (ADR-307)
 
 `DeepResearchReportWriterManager` is a mode manager like any other: it calls models only through `ModeExecutionGatewayManager` (so the chokepoint charges the user) and never `recordUsage`. Its Stop key is `deep-research:<jobId>`. Evidence is hostile text: always `fenceEvidenceSource`, citations only by known number.
+
+**No funding grant, no model call (2026-12-30).** `needsFundingGrant(evidence)` is true for a job of a price rule above 1. Any new code that
+reads a job's evidence and then calls a model must ask it first. Do not hand `research.deep_job.priced_sources_ready` to the normal writer.
+When chat can write a newer rule, raise `LABEL claw.deep-research.price-rules` in its Dockerfile in the same change
+([price floor](../../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)).
+
+**A report the job pays for (2026-12-30, dark).** The one exception to "every call is billed to the user" in the chokepoint:
+
+- `PaygCallOptions.jobFunding` is accepted only when `issueJobFunding` made that very object from research-service's grant. It carries one
+  call (plus the one retry after a refusal that bills nothing), for one model, for a short time. Never build it from a request, never pass it
+  to another call, and never fall back to the user's allowance when a grant is refused.
+- Such a call takes no credit hold and writes no usage row: `DeepResearchReportFundingManager.close` must book its real tokens on the job,
+  however it ended. A new way for a call to end needs its outcome in `callEndOf` or `isUnbilledRefusal`.
+- It carries no vendor tool, plugin, media tool or prompt cache: the grant does not hold money for them.
+- Rewriting a finished report is ordinary spend of the user, under every rule.
+- [Guide](../../docs/04-backend/service-guide-chat.md#a-report-the-job-pays-for-2026-12-30-dark).
 
 ## Deep research on every surface (ADR-307)
 
@@ -839,6 +857,8 @@ Full tables: [service guide](../../docs/04-backend/service-guide-chat.md#stop-re
 - **A stopped Ollama call returns a `cancelled` answer; it does not throw.** The prompt is billed only if the request
   left; a lane deadline still throws and releases as `TIMEOUT`. Anything that calls a model and then uses its text must
   check `finishReason === 'cancelled'` (revision, escalation and the file writer do).
+- **A Stop bills the words shown (2026-12-31).** A stopped replay bills shown text plus hidden thinking, a stopped
+  continuation keeps its words, and the whole judge review holds one turn Stop (`underTurnStop`).
 - **The start fingerprint is the client's input only.** Never hash a server-drawn id into it, and a replay must name
   the stored `messageId` (the Lua needs every key to exist). Test replay against the real store, not a mocked one.
 - **A spec with a local fake runtime stubs the `*_URL` variable and calls `resetInternalHostAllowlist()`**, or it
@@ -976,10 +996,8 @@ count once) or RELEASEs; it accepts no amount. A failed or cancelled hop is stil
 unanswered CHARGE is 503 `SETTLEMENT_UNCONFIRMED`. Gemini picks that do not ask to think send the shared
 `geminiThinkingSetting` (`@claw/shared-utilities`, also used by live-service; surfaces:
 `INTERNAL_GENERATE_LOW_THINKING_SURFACES`): hidden thinking shares `max_tokens` and cut every judge reply short. A
-Pro model cannot be turned off and gets `thinkingRoomTokens` on `max_tokens` only
-(`internalGenerateMaxTokensWithRoom`): never add it to the hold, the settle usage or the quota, and give none to a
-clamped reply, and keep `internalGenerateWithinAnswerBudget` on both endpoints (billed and counted completion never
-passes the budget). A `platformPaid` reply must carry `unreportedOutputTokens`: live counts the platform's cost from it.
+Pro model cannot be turned off and gets 2,048 more: held, sent and charged alike (ADR-357). A `platformPaid` reply keeps
+`unreportedOutputTokens` when there is any: live adds it to `outputTokens` for the platform's cost.
 A new Gemini model must be probed before it gets `minimal` (3.7 and 3.8 Flash refuse it with a 400).
 
 `POST /internal/chat/generate-stream` is `generate` answered as NDJSON, for
@@ -1254,6 +1272,21 @@ a claim with nothing after it is hollow.
 After a tool has run, use `isUnfulfilledIntentAfterTools`: a reply that opens by reporting finished work is judged
 on its last sentence, and an offer ("If you use Express, I will switch it") is never an announcement. Without this a
 run that had written its file was failed with "nothing ran". Every new pattern needs a false-positive case beside it.
+
+**Arabic, and "shall I continue?" (2026-12-30).** The announcement patterns are English, so an Arabic run that
+said "I will go on" was stored as completed. `RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS` judges the last two sentences
+(diacritics removed, `(?<![\p{L}])` instead of `\b`). A reply ending in a BARE "shall I continue?" (`asksToContinue`)
+gets ONE extra turn (`tellToGoOn`). **It fails closed:** that turn is accepted only when its call is on the read
+allow-list (`isAutoContinueRead`, `RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS`: tool name plus operation, never a
+word in the prose); any other call, a repeated question or a failed turn keeps the first reply, with no further
+correction, so the user answers it. The gate covers the continued turn; later turns are governed by the client's
+permission mode like any run. `waitsForTheUser` returns the reply untouched when its ending asks to go on, or when
+the WHOLE reply names a destructive or out-of-scope action (`RUNTIME_V2_RISKY_ACTION_PATTERNS`) and it asks (a
+question or "please confirm"). `nudgeIntoActing` applies the same check to a corrected reply before judging it as
+narration, and both correction instructions say that being pushed confirms nothing destructive.
+The bare questions are whole phrases (`RUNTIME_V2_BARE_CONTINUE_QUESTIONS`), never a
+pattern that takes a free object. A read-only (Plan) run may ask. Spec: `utilities/__tests__/runtime-v2-stop-early.spec.ts`. Other
+languages are not covered by any pattern; the model instruction is their only guard.
 
 ## An agent run can carry attachments
 
@@ -2813,14 +2846,32 @@ file-service's allow-list included) goes out as `application/octet-stream` + `at
 `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. Never set the type from `asset.mimeType` directly.
 Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
 
-## Hidden Gemini thinking is recorded, never billed (ADR-267, 2026-12-03)
+## The user pays for thinking, once, on every provider (ADR-357, 2026-12-31)
 
-[Guide](../../docs/04-backend/service-guide-chat.md#hidden-gemini-thinking-is-recorded-never-billed-2026-12-03-adr-267).
+[Guide](../../docs/04-backend/service-guide-chat.md#thinking-is-charged-once-on-every-provider-2026-12-31-adr-357).
 
-- Recording happens at the chokepoint (`recordUnbilledThinking` in `chat-execution.manager.ts`). Never add its tokens to
-  a hold, `recordUsage`, `finalizeCredit`, the quota or `outputTokens`.
-- A new provider path that reads usage keeps `unreportedOutputTokens`, or its thinking is lost.
+- `withHiddenThinkingBilled` is the only code that adds thinking to `outputTokens`. A new provider path that reads usage
+  sets `unreportedOutputTokens` (total minus prompt and completion) and passes the reply through it, never adds itself.
+- A gap that is neither Gemini's (provider, or a Gemini model id with no reasoning stated) nor equal to the stated
+  reasoning stays unbilled: no proof, no charge. Only Perplexity deep research is billed with no gap: its total omits it.
+- Read stated reasoning with `readStatedReasoning` (nested, else flat), never one field by hand.
+- A metered call sends a limit within its hold (`applyPaygCeiling`). A provider whose limit does not bound thinking
+  needs hold room in `AccessControlService.reserveCredit` (Grok: `chat.grokThinkingHoldTokens`).
+- `recordUnbilledThinking` is only for a reply with no answer: ClawAI's cost, never a hold, counter or charge.
 - Test doubles of `AccessControlService` need `recordUnbilledThinking` (`createFakePaygAccessControl` has it).
+
+## No pick means the lowest effort (ADR-358, 2026-12-31)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#effort-reaches-the-model-2026-12-30-adr-340).
+
+- `withTurnEffortOptions` sends the lowest listed level when nobody picked one. Never branch on a provider or model
+  name for it: fix `effort_values` in connector-service instead.
+- The default is never stored, noted or shown as a pick (`byDefault`).
+- A refused level: one level lower (`ExecutionOptions.effortBelow`), then no field (`effortOff`). Never add a third
+  retry. `generateOnce` sends the lowest level too and retries bare once.
+- Gemini native bodies take it as `thinkingConfig` (`utilities/gemini-native-thinking.utility.ts`).
+- A spec with a fake provider must answer or mock the catalog read (`/internal/connectors/models-snapshot`): every model
+  call now does one, cached for a minute.
 
 ## Platform links in chat (ADR-271, 2026-12-04)
 
@@ -2834,6 +2885,11 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
   never let it replace a copy that was read or paid for (`oneLinkPerVideo`, `withPaidFile`).
 - Links are read from the user's typed text and chat's own search results only, never from assistant text.
 - Everything a link returns is a stranger's: fence it (`media-link-block.utility.ts`), the downloaded file's text too.
+- **A part that instructs a model never reaches one** (2026-12-30): `screenLinkedText` drops the title, description,
+  uploader, transcript (judged whole), single comment, image note or warning that does; the link stays and the block
+  says text was withheld. The downloaded file's text and the watch-planner titles go through the same detector
+  (`instructsAModel`, `@claw/shared-utilities`). A new text field of a link is screened there. The video or picture
+  file itself is not screened.
 - A new publisher of a user turn keeps `metadata.mediaLinks` and the downloaded `fileIds`.
 - Write that metadata with `keepingMediaLinks`: an entry without a file never replaces one with it (paid twice else).
 - A new search path calls `ChatContextGatewayManager.withSearchLinks`.
@@ -2966,9 +3022,16 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
 
 Both models failing delivers a sources-only PARTIAL in the chat message and writes back `FAILED` (released, never `reportMarkdown`). The language, `focus` and `smallerReport` come from the send and reach the job and writer; the card language beats the planner's. Plan-size words and the smaller report are registry settings (`deepResearchReportWordsLarge`, `deepResearchReducedReportWords`); the slow-streaming warning uses measured speed (`ModelSpeedManager`). Narration is stage keys in metadata, never model text. A surface card (Compare, lab) whose run a gate refused keeps the sources as PARTIAL `partialReason: 'sources-only'` and also writes back `FAILED`, so the job's count and price go back; both sources-only texts say it was not counted (`notCounted`, 13 languages).
 
+## Deep research privacy consent on the send routes (ADR-352)
+
+`disclosureConsent { revision, locale }` is in `deepResearchFields`, `createMessageSchema` and `editMessageSchema`, goes
+to research-service with `focus`, and is send-only on surfaces (`DEEP_RESEARCH_SURFACE_SEND_ONLY_FIELDS`). chat-service
+never judges the text: research-service's `DEEP_DISCLOSURE_*` refusals become `DEEP_RESEARCH_DISCLOSURE_CONSENT` and
+`DEEP_RESEARCH_DISCLOSURE_CREDENTIAL` (409).
+
 ## Deep research budget on the send routes (ADR-311, 2026-12-18)
 
-`budgetMicroUsd` is a send-only field on every surface that takes Deep research (`DEEP_RESEARCH_SURFACE_SPEC`, rule 59); it is forwarded to research-service untouched and the server checks it. A CONSENT answer carries the budget terms (`budget`) so the browser can draw the picker; bad terms parse to absent (`.catch(undefined)`), never to a failed send.
+`budgetMicroUsd` is a send-only field on every surface that takes Deep research (`DEEP_RESEARCH_SURFACE_SPEC`, rule 59); it is forwarded to research-service untouched and the server checks it. A CONSENT answer carries the budget terms (`budget`) so the browser can draw the picker; bad terms parse to absent (`.catch(undefined)`), never to a failed send. The terms are the range only (2026-12-30): a `marginBps` an older release sends is removed before anything reaches the browser.
 
 ## The archive step (ADR-312, 2026-12-22)
 
@@ -3128,3 +3191,19 @@ limit sentence, never "add credit".
 
 `model-capability.client.ts` asks connector-service for `?view=capability` and `media-catalog.manager.ts` for `?view=media`.
 A field read from the snapshot must be listed in that view (connector `SNAPSHOT_VIEWS`), or it arrives empty.
+
+## A retired model name is redirected (ADR-338, 2026-12-30)
+
+`common/constants/model-retirement.constants.ts` holds the dated table. `RetiredModelInterceptor` (global) rewrites
+request bodies, and the thread repository rewrites what it reads. A new surface that reads a stored model outside a
+request body or `ChatThreadsRepository` must call `currentModelFor`. Runbook:
+[vendor shutdowns](../../docs/11-runbooks/vendor-shutdowns.md).
+
+## Live answer preview of the coding agent (2026-12-30, ADR-337): what not to break
+
+- A streamed reply must reach the SAME parser with the same body a buffered call returns
+  (`streamed-provider-request.utility.spec.ts` is the money gate). Never settle a finished call from preview text.
+  A stopped call charges `sink.shown()`, the text the journal accepted, and nothing the gate held back.
+- `model.delta` stays the only answer; `model.preview` is display only and never stored or logged.
+- `chat.agentPreviewEnabled` stays off until the security review findings in ADR-337 are closed. A provider joins
+  `ANSWER_PREVIEW_PROVIDERS` only after a live check of streamed against buffered usage.

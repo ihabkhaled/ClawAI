@@ -4,9 +4,13 @@ import {
   SettingAppliesAt,
   SettingDanger,
   SettingFailMode,
+  SettingRelationOperator,
   SettingType,
 } from '@claw/shared-settings';
+import { DeepResearchPricePhase } from '@claw/shared-types';
 
+import { deepResearchOptionSettingDefinitions } from '../../deep-research-allowance/settings/deep-research-option.settings';
+import { deepResearchRetentionSettingDefinitions } from '../../deep-research-allowance/settings/deep-research-retention.settings';
 import { priceChangeNoticeSettingDefinitions } from '../../price-change-notice/settings/price-change-notice.settings';
 import { fileQuotaSettingDefinitions } from '../../quota/settings/file-quota.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
@@ -19,7 +23,7 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
  * ceiling moves money, so it fails closed (ADR-296); the refund cap falls to its default, the
  * conservative cap.
  */
-export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
+const definitions = {
   refreshReuseGraceMs: defineSetting({
     key: 'auth.refreshReuseGraceMs',
     type: SettingType.Int,
@@ -350,6 +354,139 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Dangerous,
     failMode: SettingFailMode.Refuse,
   }),
+  // The new Deep research price rule. Nothing reads these keys until that rule is released.
+  deepResearchWalletPolicyEnabled: defineSetting({
+    key: 'auth.deepResearchWalletPolicyEnabled',
+    type: SettingType.Bool,
+    default: false,
+    unit: 'on/off',
+    description:
+      "Switches Deep research to the new price rule: a job is paid from the user's credit up to a limit they accept. Off keeps today's rules. Until that rule is released, turning this on changes nothing.",
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
+  deepResearchGrossMarginBps: defineSetting({
+    key: 'auth.deepResearchGrossMarginBps',
+    type: SettingType.Int,
+    default: 0,
+    min: 0,
+    max: 9_999,
+    unit: 'basis points',
+    description:
+      'Share of the price kept as service margin under the new price rule. 0 means not set, and that rule refuses every new paid job.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+    confidential: true,
+  }),
+  deepResearchOptionRefundThresholdBps: defineSetting({
+    key: 'auth.deepResearchOptionRefundThresholdBps',
+    type: SettingType.Int,
+    default: 3_000,
+    min: 0,
+    max: 10_000,
+    step: 100,
+    multipleOf: 100,
+    unit: 'basis points',
+    description:
+      "From this share of an option's price used, the option counts as a good result. It changes no amount. It cannot be above the full-price line. Copied to each job when it starts. 3,000 is 30%.",
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
+  deepResearchOptionFullPriceBps: defineSetting({
+    key: 'auth.deepResearchOptionFullPriceBps',
+    type: SettingType.Int,
+    default: 5_000,
+    min: 0,
+    max: 10_000,
+    step: 100,
+    multipleOf: 100,
+    unit: 'basis points',
+    description:
+      'Above this share of its price used, the job itself or an option is charged in full, finished or cancelled; up to it, only what was used. A cancel after too few answers pays only what was used. 10,000 means never the full price; 0 means any use is paid in full. Copied to each job when it starts.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
+  deepResearchSuccessCoverageBps: defineSetting({
+    key: 'auth.deepResearchSuccessCoverageBps',
+    type: SettingType.Int,
+    default: 3_000,
+    min: 0,
+    max: 10_000,
+    step: 100,
+    multipleOf: 100,
+    unit: 'basis points',
+    description:
+      "The share of a job's planned work that must get a real answer for the job to count as a success. Copied to each job when it starts. 3,000 is 30%.",
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
+  deepResearchPricePhase: defineSetting({
+    key: 'auth.deepResearchPricePhase',
+    type: SettingType.Enum,
+    options: Object.values(DeepResearchPricePhase),
+    default: DeepResearchPricePhase.TRIAL,
+    unit: 'choice',
+    description:
+      'TRIAL: Deep research is announced as being in a trial phase, with prices that are not final. FINAL: the notice is removed. Nothing shows it until the new price rule is released.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  deepResearchUserDailyChargeCapMicroUsd: defineSetting({
+    key: 'auth.deepResearchUserDailyChargeCapMicroUsd',
+    type: SettingType.Int,
+    default: 50_000_000,
+    min: 0,
+    max: 1_000_000_000,
+    step: 500_000,
+    unit: 'micro-USD',
+    description:
+      'The most Deep research may charge one user in a day under the new price rule. A start that would pass it is refused, and 0 refuses every paid start. 1,000,000 is one dollar. Nothing reads it until that rule is released.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
+  deepResearchMaxExtensionsPerJob: defineSetting({
+    key: 'auth.deepResearchMaxExtensionsPerJob',
+    type: SettingType.Int,
+    default: 5,
+    min: 0,
+    max: 50,
+    unit: 'count',
+    description:
+      'How many times a user may add credit to one Deep research job that paused at its limit. 0 allows none. Nothing reads it until the new price rule is released.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  deepResearchTopUpMinMicroUsd: defineSetting({
+    key: 'auth.deepResearchTopUpMinMicroUsd',
+    type: SettingType.Int,
+    default: 1_000_000,
+    min: 100_000,
+    max: 50_000_000,
+    step: 50_000,
+    unit: 'micro-USD',
+    description:
+      'The least one top-up may add to a paused Deep research job, and the least a second limit chosen at the start must be above the first. A smaller one is refused by the server. The whole budget with its top-ups also stays within the largest budget. 1,000,000 is $1.00. Nothing reads it until the new price rule is released.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   mediaMarginBps: defineSetting({
     key: 'auth.mediaMarginBps',
     type: SettingType.Int,
@@ -440,7 +577,89 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  pricingStageNoticeEnabled: defineSetting({
+    key: 'auth.billing.pricingStageNotice.enabled',
+    type: SettingType.Bool,
+    default: true,
+    unit: 'on/off',
+    description:
+      'Show the testing and tuning phase notice (prices and limits are not final) on the pricing, Deep research, Highlight Studio, terms and refund pages and on the in-app plan screens. Off hides it everywhere within about a minute. It changes no price and no limit.',
+    group: 'Billing',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  planModelAffordabilityEnabled: defineSetting({
+    key: 'auth.billing.modelAffordability.enabled',
+    type: SettingType.Bool,
+    default: false,
+    unit: 'on/off',
+    description:
+      'Hide from a plan the models its monthly model credit cannot buy enough tokens of. The highest priced plan keeps every model. Preview the effect on the plan model affordability page before turning it on: users can lose models. Credit a user bought and has not spent also counts for that user.',
+    group: 'Billing',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Default,
+  }),
+  planModelAffordabilityTokens: defineSetting({
+    key: 'auth.billing.modelAffordability.tokens',
+    type: SettingType.Int,
+    default: 1_000_000,
+    min: 1_000,
+    max: 1_000_000_000,
+    step: 1,
+    unit: 'tokens',
+    description:
+      'A plan shows a model only if its model credit for the period can buy at least this many tokens of it at the blended price. Credit a user bought and has not spent also counts for that user.',
+    group: 'Billing',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Default,
+  }),
+  planModelAffordabilityInputShareBps: defineSetting({
+    key: 'auth.billing.modelAffordability.inputShareBps',
+    type: SettingType.Int,
+    default: 7_500,
+    min: 0,
+    max: 10_000,
+    step: 1,
+    unit: 'basis points',
+    description:
+      'Share of input tokens in the blended price used by the affordability rule. 7500 means 75 percent input and 25 percent output.',
+    group: 'Billing',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  planModelAffordabilityPeriodDays: defineSetting({
+    key: 'auth.billing.modelAffordability.periodDays',
+    type: SettingType.Int,
+    default: 30,
+    min: 1,
+    max: 366,
+    step: 1,
+    unit: 'days',
+    description:
+      'The period the affordability rule buys tokens for. 30 is one month of model credit.',
+    group: 'Billing',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   // Daily file allowances for a plan with no rule of its own, and when an abandoned hold is freed.
   ...fileQuotaSettingDefinitions,
+  ...deepResearchRetentionSettingDefinitions,
+  ...deepResearchOptionSettingDefinitions,
   ...priceChangeNoticeSettingDefinitions,
+};
+
+export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, definitions, {
+  relations: [
+    // The "good result" line can never sit above the full-price line.
+    {
+      left: 'auth.deepResearchOptionRefundThresholdBps',
+      operator: SettingRelationOperator.LessOrEqual,
+      right: 'auth.deepResearchOptionFullPriceBps',
+    },
+  ],
 });

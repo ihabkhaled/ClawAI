@@ -215,7 +215,6 @@ const PAID: DeepResearchEligibility = {
   caps: null,
   monthlyJobs: 5,
   jobsUsedThisMonth: 5,
-  estimatedMaxCostMicroUsd: 0,
   pricesSet: true,
   allowance: {
     size: 'STANDARD',

@@ -45,7 +45,7 @@ export function CopyButton({
       ) : (
         <Copy className={COPY_BUTTON_SIZE_TO_ICON_CLASS[size]} aria-hidden="true" />
       )}
-      <span className="sr-only">{copied ? 'Copied!' : (label ?? 'Copy')}</span>
+      <span className="sr-only">{copied ? t('actions.copied') : (label ?? t('actions.copy'))}</span>
     </Button>
   );
 }

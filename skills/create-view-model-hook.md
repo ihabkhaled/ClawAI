@@ -31,7 +31,7 @@ contain business logic or JSX.
 
 ## When NOT to use
 
-- A single query → `./create-query.md`. A single mutation → `./create-mutation.md`.
+- A single query → `./create-query.md`. A single mutation → [rule 06](../rules/06-frontend-queries-and-cache.md).
 - Pure rendering → `./create-presentational-component.md`.
 
 ## Read first

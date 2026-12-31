@@ -2,6 +2,10 @@ import { Telescope } from 'lucide-react';
 import Link from 'next/link';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchOwnerPauseControls } from '@/components/research/deep/deep-research-owner-pause-controls';
+import { DeepResearchPauseControls } from '@/components/research/deep/deep-research-pause-controls';
+import { DeepResearchWithdrawConsent } from '@/components/research/deep/deep-research-withdraw-consent';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DEEP_RESEARCH_STAGE_KEYS } from '@/constants/deep-research-chat.constants';
@@ -14,6 +18,11 @@ import {
   canStopDeepJob,
   isDeepJobRunning,
 } from '@/utilities/deep-research-chat.utility';
+import {
+  deepPauseReasonKey,
+  deepStatusLabelKey,
+  isPausedDeepStatus,
+} from '@/utilities/deep-research-status.utility';
 
 /**
  * A running job in the chat: stage, counters, the place in line while waiting, Cancel with a
@@ -26,6 +35,7 @@ export function DeepResearchProgressCard({
   isError,
   onCancel,
   cancelOpen,
+  cancelBody,
   onCancelOpenChange,
   isCancelling,
   onStop,
@@ -46,6 +56,11 @@ export function DeepResearchProgressCard({
     );
   }
   const running = isDeepJobRunning(job);
+  const paused = isPausedDeepStatus(job.status);
+  // Only a job that is researching or writing has a stage to tell; any other live state is told by its name.
+  const working =
+    job.status === DeepResearchChatStatus.RUNNING || job.status === DeepResearchChatStatus.WRITING;
+  const pauseKey = deepPauseReasonKey(job);
   const stageKey = DEEP_RESEARCH_STAGE_KEYS[job.stage ?? DeepResearchStage.PLANNING];
   return (
     <section
@@ -65,7 +80,11 @@ export function DeepResearchProgressCard({
               : t('deepResearchJobs.status.queued')}
           </p>
         ) : null}
-        {running && job.status !== DeepResearchChatStatus.QUEUED ? (
+        {running && !working && job.status !== DeepResearchChatStatus.QUEUED ? (
+          <p data-testid="deep-research-state">{t(deepStatusLabelKey(job.status))}</p>
+        ) : null}
+        {pauseKey === null ? null : <p data-testid="deep-research-pause">{t(pauseKey)}</p>}
+        {working ? (
           <p data-testid="deep-research-narration">
             {t(meta?.narration?.key ?? stageKey)}
             {meta?.narration?.params === undefined
@@ -89,7 +108,9 @@ export function DeepResearchProgressCard({
           </p>
         ) : null}
       </div>
-      {running ? (
+      <DeepResearchMoneyBlock job={job} />
+      <DeepResearchPauseControls job={job} />
+      {running && !paused ? (
         <p className="text-muted-foreground text-xs">{t('deepResearchChat.card.canLeave')}</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
@@ -103,6 +124,7 @@ export function DeepResearchProgressCard({
             {t('deepResearchChat.cancel.button')}
           </Button>
         ) : null}
+        {job.consentActive === true ? <DeepResearchWithdrawConsent jobId={job.id} /> : null}
         {canStopDeepJob(job) ? (
           <Button
             variant="outline"
@@ -114,12 +136,13 @@ export function DeepResearchProgressCard({
             {t('deepResearchChat.card.stopWriting')}
           </Button>
         ) : null}
+        <DeepResearchOwnerPauseControls job={job} />
       </div>
       <ConfirmDialog
         open={cancelOpen}
         onOpenChange={onCancelOpenChange}
         title={t('deepResearchChat.cancel.title')}
-        description={t('deepResearchChat.cancel.body')}
+        description={cancelBody}
         confirmLabel={t('deepResearchChat.cancel.confirm')}
         cancelLabel={t('deepResearchChat.cancel.keep')}
         onConfirm={onCancel}

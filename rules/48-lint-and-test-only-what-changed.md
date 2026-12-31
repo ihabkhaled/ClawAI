@@ -6,6 +6,44 @@ The repo has dozens of workspaces and thousands of spec files (live counts:
 `.ai/manifests/repository.json`, `.ai/manifests/tests.json`). A gate that scales
 with the repo instead of with the change is a gate people start bypassing.
 
+<a id="parallel-slices"></a>
+
+## Parallel slices: every big task, every time (NON-NEGOTIABLE)
+
+Owner order, repeated many times, latest 2026-12-30. Every agent, every tool, no command. **Never wait to be asked again.**
+
+1. **Cut every big task into slices** and run them with many sub-agents **in parallel**.
+2. **One orchestrator** (the "brain" model) splits, reviews, merges and commits. Sub-agents never run git.
+3. **At least 3 to 4 agents per big feature** (deep research, coding agent). The session keeps at least 4 to 5 running: one big
+   task in 4 to 5 parts, 3 to 4 tasks in about 3 parts each.
+4. **Haiku** does read-only work, never QA. **Sonnet** does normal work. **Opus** takes the hard work
+   ([rule 64](64-subagent-model-selection.md)).
+5. **Medium effort**, unless the owner says otherwise.
+6. **An agent finishes, the next slice starts** in the same turn. Never stop while work remains.
+7. **One owner per file.** Nobody edits a tree a release gate is reading. One agent at a time drives the single agent window.
+
+One small or serial change is not a big task: at most two agents.
+Procedure: [skills/run-parallel-slices.md](../skills/run-parallel-slices.md).
+
+<a id="parallel-test-rounds"></a>
+
+## Parallel test rounds (NON-NEGOTIABLE)
+
+Owner order, 2026-12-31. Testing or validating anything bigger than a few checks, every agent and tool, no command.
+
+1. **List the rounds first**, then cut them into slices of about **5 to 10**, one area each. More than about 10 rounds:
+   report the list before running it, so it can be split.
+2. **One sub-agent per slice, launched together**: 20 to 40 when the work is that big. Refill finished slots.
+3. **Each agent collects evidence and reports bugs.** Where it writes code it fixes its own bugs and retests them.
+4. **Model** ([rule 64](64-subagent-model-selection.md) item 7): read-and-compare rounds use the cheapest capable model and
+   run nothing heavy; rounds that run QA or write tests or fixes use a mid or the main model, never the cheapest.
+5. **Protect the machine**: no heavy test run while a commit or push is running; one local stack, shared.
+6. **Mock first.** No paid call unless the proof needs one.
+7. **One report file per agent; one orchestrator merges and commits.**
+
+It is the testing form of [Parallel slices](#parallel-slices): the same file ownership and no-git limits apply.
+A few checks are not sliced. Procedure: [skills/run-parallel-test-rounds.md](../skills/run-parallel-test-rounds.md).
+
 ## What the hooks already do for you
 
 - **pre-commit** lints and formats only the staged files (Oxlint, no cache, with
@@ -109,18 +147,8 @@ Related: [`rules/34-gate-economy-and-machine-resources.md`](34-gate-economy-and-
 9. **Change a seed value, grep for the old number.** Free allowance 2 -> 10 left one spec
    asserting the catalog still said 2 and turned CI red. `rg` the old value across specs,
    docs and ADRs in the same change.
-10. **Agents are not free, and large work is split.** One small or serial change: at most two agents at once. Large work (owner order 2026-10-31; standing order 2026-12-29, below): hire as many agents as the work has independent parts, break big parts into sub-agents, and give EVERY agent explicit file ownership. One owner per shared file (locale files and `i18n.types.ts`, `adr-index.md`, `package.json` and the lockfile, generated files): other agents never touch it, or wait until its owner finishes. Agents never run git, never run the real hooks on the shared tree, and report what they changed; the lead integrates, runs `knowledge:build` and the gates, and commits in batches. Pick each agent's model by the work ([rules/64](64-subagent-model-selection.md)): the smallest fast model to read, the strong model to write and to QA.
-    **Standing order (owner, 2026-12-29): at least 4 to 5 sub-agents running, never idle, until nothing is left.**
-    - One big task: cut it into **4 to 5** parts, one sub-agent each.
-    - 3 to 4 tasks: cut **each** into about **3** parts.
-    - When one ends, start the next part in the same turn. When a task is finished, cut the next one the same way.
-      **Never stop the cycle while work remains.** Always fast.
-    - It covers every kind of work (UI, backend, tests, docs, QA, research), and also work the ClawAI coding agent does: each
-      sub-agent drives the agent through its own part.
-    - Safety limits: each agent owns its own files; sub-agents never run git; nobody edits a tree a release gate is reading;
-      the single agent window has one mouse and one keyboard, so **one agent at a time** drives it while the others do work
-      that needs no window.
-    - Procedure: [skills/choose-the-subagent-model.md](../skills/choose-the-subagent-model.md#run-a-big-task-as-a-cycle).
+10. **Agents are not free, and large work is split.** How many, which model and who commits:
+    [Parallel slices](#parallel-slices) above. A lead runs `knowledge:build` and the gates after it has integrated the slices.
 11. **Prefer the cheap proof.** A headless probe that prints a time series (scrollTop vs
     height every 500 ms) found the streaming-scroll bug faster than four full e2e rounds.
     A live-model e2e asserts relative properties (moved up at least 40 px), not absolute
@@ -134,3 +162,7 @@ Related: [`rules/34-gate-economy-and-machine-resources.md`](34-gate-economy-and-
 15. **A test that passes on a re-run is flaky, not fixed.** Quarantine it per
     [`testing/flaky-test-policy.md`](../testing/flaky-test-policy.md). The hooks no
     longer re-run a failing suite against a second base, which used to hide exactly this.
+
+## Enforcement
+
+- Mechanism: none automated. Review only. Choosing the narrow scope and keeping sub-agents busy has no automated check.

@@ -160,7 +160,7 @@ Docker hostnames for service-to-service HTTP calls.
 | `AUDIT_SERVICE_URL`           | `http://audit-service:4007`           | health                                 |
 | `OLLAMA_SERVICE_URL`          | `http://ollama-service:4008`          | routing, memory, health                |
 | `CLIENT_LOGS_SERVICE_URL`     | `http://client-logs-service:4010`     | health                                 |
-| `SERVER_LOGS_SERVICE_URL`     | `http://server-logs-service:4011`     | health                                 |
+| `SERVER_LOGS_SERVICE_URL`     | `http://server-logs-service:4011`     | health, security-watchdog              |
 | `IMAGE_SERVICE_URL`           | `http://image-service:4012`           | chat, health                           |
 | `FILE_GENERATION_SERVICE_URL` | `http://file-generation-service:4013` | chat, health                           |
 

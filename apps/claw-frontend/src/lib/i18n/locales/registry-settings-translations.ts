@@ -23,6 +23,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'Normal', caution: 'Caution', dangerous: 'Dangerous' },
       appliesAt: { live: 'Applies at once', nextRun: 'Applies to the next run' },
       fact: {
+        hidden: 'Hidden from your role',
         value: 'Value:',
         default: 'Default:',
         range: 'Allowed:',
@@ -98,6 +99,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'عادي', caution: 'حذر', dangerous: 'خطير' },
       appliesAt: { live: 'يسري فورًا', nextRun: 'يسري على التشغيل التالي' },
       fact: {
+        hidden: 'مخفية عن دورك',
         value: 'القيمة:',
         default: 'الافتراضي:',
         range: 'المسموح:',
@@ -171,6 +173,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'Normal', caution: 'Vorsicht', dangerous: 'Gefährlich' },
       appliesAt: { live: 'Gilt sofort', nextRun: 'Gilt für den nächsten Lauf' },
       fact: {
+        hidden: 'Für deine Rolle verborgen',
         value: 'Wert:',
         default: 'Standard:',
         range: 'Erlaubt:',
@@ -253,6 +256,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'Normal', caution: 'Precaución', dangerous: 'Peligroso' },
       appliesAt: { live: 'Se aplica al instante', nextRun: 'Se aplica a la próxima ejecución' },
       fact: {
+        hidden: 'Oculto para tu rol',
         value: 'Valor:',
         default: 'Predeterminado:',
         range: 'Permitido:',
@@ -329,6 +333,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'عادی', caution: 'احتیاط', dangerous: 'خطرناک' },
       appliesAt: { live: 'فوری اعمال می‌شود', nextRun: 'برای اجرای بعدی اعمال می‌شود' },
       fact: {
+        hidden: 'از نقش شما پنهان است',
         value: 'مقدار:',
         default: 'پیش‌فرض:',
         range: 'مجاز:',
@@ -406,6 +411,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
         nextRun: 'S’applique à la prochaine exécution',
       },
       fact: {
+        hidden: 'Masqué pour votre rôle',
         value: 'Valeur :',
         default: 'Par défaut :',
         range: 'Autorisé :',
@@ -488,6 +494,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'सामान्य', caution: 'सावधानी', dangerous: 'जोखिम भरी' },
       appliesAt: { live: 'तुरंत लागू होती है', nextRun: 'अगले रन पर लागू होती है' },
       fact: {
+        hidden: 'आपकी भूमिका से छिपा हुआ',
         value: 'मान:',
         default: 'डिफ़ॉल्ट:',
         range: 'अनुमत:',
@@ -566,6 +573,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'Normale', caution: 'Cautela', dangerous: 'Pericoloso' },
       appliesAt: { live: 'Vale subito', nextRun: 'Vale dalla prossima esecuzione' },
       fact: {
+        hidden: 'Nascosto al tuo ruolo',
         value: 'Valore:',
         default: 'Predefinito:',
         range: 'Consentito:',
@@ -647,6 +655,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: '通常', caution: '注意', dangerous: '危険' },
       appliesAt: { live: 'すぐに反映', nextRun: '次の実行から反映' },
       fact: {
+        hidden: 'あなたの権限では表示されません',
         value: '値:',
         default: '初期値:',
         range: '許容範囲:',
@@ -721,6 +730,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'Normal', caution: 'Cuidado', dangerous: 'Perigoso' },
       appliesAt: { live: 'Vale na hora', nextRun: 'Vale a partir da próxima execução' },
       fact: {
+        hidden: 'Oculto para o seu papel',
         value: 'Valor:',
         default: 'Padrão:',
         range: 'Permitido:',
@@ -797,6 +807,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'Обычная', caution: 'Осторожно', dangerous: 'Опасная' },
       appliesAt: { live: 'Действует сразу', nextRun: 'Действует со следующего запуска' },
       fact: {
+        hidden: 'Скрыто для вашей роли',
         value: 'Значение:',
         default: 'По умолчанию:',
         range: 'Допустимо:',
@@ -879,6 +890,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: 'ปกติ', caution: 'ระวัง', dangerous: 'อันตราย' },
       appliesAt: { live: 'มีผลทันที', nextRun: 'มีผลกับการรันครั้งถัดไป' },
       fact: {
+        hidden: 'ซ่อนจากบทบาทของคุณ',
         value: 'ค่า:',
         default: 'ค่าเริ่มต้น:',
         range: 'ที่อนุญาต:',
@@ -952,6 +964,7 @@ export const REGISTRY_SETTINGS_TRANSLATIONS: Record<Locale, RegistrySettingsLoca
       danger: { none: '普通', caution: '谨慎', dangerous: '危险' },
       appliesAt: { live: '立即生效', nextRun: '下次运行时生效' },
       fact: {
+        hidden: '你的角色无权查看',
         value: '值：',
         default: '默认值：',
         range: '允许范围：',

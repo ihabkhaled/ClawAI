@@ -1,3 +1,4 @@
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
@@ -28,6 +29,7 @@ export type DecompositionMetadata = {
 export type DecompositionResultState = {
   content: string;
   metadata: DecompositionMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type DecomposeRequest = AdvancedModelSelectionPayload &

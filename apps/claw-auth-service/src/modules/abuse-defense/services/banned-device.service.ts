@@ -5,7 +5,7 @@ import { UserDeviceRepository } from '../../anti-abuse/repositories/user-device.
 import { BannedDeviceHashKind } from '../enums/banned-device-hash-kind.enum';
 import { DeviceMarkReason } from '../enums/device-mark-reason.enum';
 import { BannedDeviceRepository } from '../repositories/banned-device.repository';
-import type { DeviceMarkInput } from '../types/abuse-defense.types';
+import type { DevicelessOrigin, DeviceMarkInput } from '../types/abuse-defense.types';
 import { AbuseAuditService } from './abuse-audit.service';
 
 /**
@@ -111,9 +111,29 @@ export class BannedDeviceService {
   /**
    * Whether this device carried out an attack and is still inside its block. Such a device is
    * refused sign-in and sign-up until the mark expires; a lifetime ban is not this (it only flags
-   * existing accounts). A device-less request cannot be matched and is never blocked.
+   * existing accounts). A request that names no device goes through `isAttackBlockedWithoutDevice`.
    */
   async isAttackBlocked(device: HashedDevice | null): Promise<boolean> {
     return device !== null && (await this.marks.countActiveAttackBlocks(device)) > 0;
+  }
+
+  /**
+   * Leaving out `device` does not skip an attack block: the request is refused when the account used
+   * a blocked device, or a blocked device was last seen on the same address.
+   */
+  async isAttackBlockedWithoutDevice(
+    origin: DevicelessOrigin,
+    now: Date = new Date(),
+  ): Promise<boolean> {
+    return this.marks.hasAttackBlockBehind(origin, now);
+  }
+
+  /** An attack block was undone: its marks go, a lifetime ban's stay. Throws, so the undo can be retried. */
+  async liftAttackMarks(userId: string, now: Date = new Date()): Promise<number> {
+    const lifted = await this.marks.liftAttackMarks(userId, now);
+    if (lifted > 0) {
+      this.audit.deviceMarksLifted({ sourceUserId: userId, lifted });
+    }
+    return lifted;
   }
 }

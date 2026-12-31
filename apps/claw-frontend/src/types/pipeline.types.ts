@@ -1,3 +1,4 @@
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
@@ -27,6 +28,7 @@ export type PipelineMetadata = {
 export type PipelineResult = {
   content: string;
   metadata: PipelineMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type SendPipelinePayload = AdvancedModelSelectionPayload &

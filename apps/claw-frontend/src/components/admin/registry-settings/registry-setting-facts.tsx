@@ -25,7 +25,11 @@ export function RegistrySettingFacts({ setting, t }: RegistrySettingFactsProps):
       <div className="flex gap-1">
         <dt>{t('registrySettings.fact.value')}</dt>
         <dd className="text-foreground font-medium break-all" data-testid="registry-setting-value">
-          <bdi dir="auto">{withUnit(setting.value)}</bdi>
+          <bdi dir="auto">
+            {setting.redacted === true
+              ? t('registrySettings.fact.hidden')
+              : withUnit(setting.value)}
+          </bdi>
         </dd>
       </div>
       {setting.default === null ? null : (

@@ -10,6 +10,7 @@ import { SearchExecutionService } from '../search-execution.service';
 import { SearchProviderHealthService } from '../search-provider-health.service';
 import type { CachedSettingsReader } from '@claw/shared-settings';
 import type { SearchAdapterContext, SearchRequest } from '../../types/search.types';
+import { UNLIMITED_DAILY_BUDGET } from './support/unlimited-daily-budget';
 
 const row = (kind: SearchProviderKind, publicConfig: Record<string, unknown> = {}) => ({
   id: `p-${kind}`,
@@ -76,6 +77,8 @@ function build(rows: ReturnType<typeof row>[], reader?: CachedSettingsReader, pe
     undefined,
     undefined,
     reader,
+    undefined,
+    UNLIMITED_DAILY_BUDGET,
   );
   return { service, asked };
 }

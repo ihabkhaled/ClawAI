@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardZh } from './deep-research-dashboard/zh';
 import { deepResearchHubZh } from './deep-research-hub/zh';
 import { deepResearchJobsZh } from './deep-research-jobs/zh';
 import { deepResearchPlanZh } from './deep-research-plan/zh';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareZh } from './deep-research-share/zh';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityZh } from './plan-affordability/zh';
 import { platformModelsZh } from './platform-models/zh';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceZh } from './research-governance/zh';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsZh } from './speech-costs/zh';
@@ -89,6 +99,11 @@ export const zh: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.zh,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.zh,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.zh,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.zh,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.zh,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.zh,
+  answerChart: ANSWER_CHART_TRANSLATIONS.zh,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.zh,
   codeLabels: CODE_LABELS_TRANSLATIONS.zh,
   uiText: UI_TEXT_TRANSLATIONS.zh,
   threadReview: THREAD_REVIEW_TRANSLATIONS.zh,
@@ -101,6 +116,7 @@ export const zh: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.zh,
   featureAccess: featureAccessZh,
   deepResearchPlan: deepResearchPlanZh,
+  planAffordability: planAffordabilityZh,
   platformModels: platformModelsZh,
   workspace: {
     ai_action: {
@@ -1257,6 +1273,7 @@ export const zh: TranslationDictionary = {
     imageGeneration: '图像生成',
     generatedImage: '生成的图像',
     downloadImage: '下载图片',
+    externalImageNotShown: '未加载外部图片',
     fileGeneration: '文件生成',
     generatingFile: '正在生成文件...',
     fileGenerationFailed: '文件生成失败',
@@ -1592,6 +1609,7 @@ export const zh: TranslationDictionary = {
       imagesDropped:
         '图像丢失：仅本地模式未安装具有视觉功能的模型。从模型目录中拉出 llava 或 Moondream 来启用。',
     },
+    stoppedNotice: '此回答在完成前已停止。',
     truncated: {
       title: '响应被截断',
       body: '回答已达到长度上限而被截断。请重新生成以获取完整回答。',
@@ -2915,7 +2933,6 @@ export const zh: TranslationDictionary = {
 
     judgeRanked: '排名 {rank} · {score}/{max}',
     modelsProcessing: '模型加工...',
-    processingMessage: '正在处理您的消息...',
     viewRaw: '生的',
     viewMarkdown: '降价',
     copy: '复制',
@@ -4947,6 +4964,7 @@ export const zh: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.zh,
   deepResearch: deepResearchZh,
   deepResearchJobs: deepResearchJobsZh,
+  deepResearchShare: deepResearchShareZh,
   deepResearchChat: deepResearchChatZh,
   deepResearchDashboard: deepResearchDashboardZh,
   deepResearchHub: deepResearchHubZh,
@@ -5562,7 +5580,7 @@ export const zh: TranslationDictionary = {
       genericDescription: 'ClawAI 公开分享的对话。',
       published: '已发布 {date}',
       updated: '更新了{date}',
-      messageCount: '{count} 消息',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.zh,
       snapshotDisclaimer: '这是聊天所有者发布的只读副本。这不是现场对话。',
       roleUser: '用户',
       roleAssistant: '助手',
@@ -5575,6 +5593,8 @@ export const zh: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.zh,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.zh,
     creditNotice: {
       title: 'Free 套餐中的额度',
       soon: '即将调整：开始按额度扣费后，Free 套餐中的图片、语音、歌曲和价格较高的模型将需要购买的额度。',
@@ -5990,7 +6010,7 @@ export const zh: TranslationDictionary = {
       paygCreditNone: '无连接器额度',
       sectionTitle: '适合您的计划',
       sectionSubtitle:
-        'Free 套餐包含 Free、Cheap 和 Standard 类别。所有付费套餐还包含 Premium 和 Ultra。每张套餐卡都会列出可用类别。',
+        'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每张套餐卡都会列出其模型类别。',
       monthly: '每月',
       yearly: '每年',
       perMonth: '/月',
@@ -6035,7 +6055,7 @@ export const zh: TranslationDictionary = {
       teamHighlight3: '15 个工作区连接',
       scaleName: '规模',
       scaleTagline: '适用于繁重、持续的工作负载。',
-      scaleHighlight1: '所有具有最高吞吐量的型号',
+      scaleHighlight1: '最高吞吐量',
       scaleHighlight2: '50 个工作区连接和 1,000 个上下文包',
       scaleHighlight3: '每天 1,000 条聊天和 10,000 条消息',
       unlimitedName: '无限',
@@ -6136,7 +6156,8 @@ export const zh: TranslationDictionary = {
       },
       pricing: {
         title: '计划和定价',
-        intro: '每个付费计划都可以解锁每个模型。唯一的区别是您每天和每月可以使用多少。',
+        intro:
+          '付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每日和每月用量也有所不同。',
         toggleLabel: '计费周期',
         toggleMonthly: '每月',
         toggleYearly: '每年',
@@ -6553,7 +6574,7 @@ export const zh: TranslationDictionary = {
           '只需一个电子邮件地址和密码即可。无需创建提供商帐户，无需粘贴 API 密钥，也无需安装任何内容 — ClawAI 代表您保存提供商关系。',
         plansHeading: '计划',
         plansBody:
-          '七个级别，从免费到无限制。每个付费计划都适用于每个型号；变化的是您可以使用多少以及解锁了哪些多模型模式。',
+          'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。额度和多模型模式因套餐而异。',
         bullet1: '免费。每日少量津贴和入门级模型。',
         bullet2:
           '入门版、Plus 和专业版。津贴不断增加，随着您的升级，高级型号和更大的比较和判断配额。',
@@ -6577,7 +6598,7 @@ export const zh: TranslationDictionary = {
         grokStrength: '快速对话回答并了解最近发生的事件。',
         bedrockStrength: 'AWS 为团队托管的模型已经在 Amazon 上标准化。',
         outro:
-          '计划可以覆盖哪些型号取决于级别：免费的入门型号，包括专业版以上的最大前沿型号。当提供商发布新模型时，就会添加新模型。',
+          'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。提供商发布新模型后会陆续添加。',
       },
       routing: {
         title: 'ClawAI 如何决定哪个模型回答',
@@ -7032,7 +7053,7 @@ export const zh: TranslationDictionary = {
         description: '各层级的成本是多少，以及计费方式如何。',
         plansQ: '有哪些计划可供选择？',
         plansA:
-          '七个计划：免费、入门版、Plus、专业版、团队版、规模版和无限版。每个付费计划都适用于每个模型 - 不同的是您的津贴、您的每日消息限制以及您获得的比较、判断和研究运行次数。',
+          'Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每日和每月用量也有所不同。',
         paymentQ: '我该如何付款？',
         paymentA:
           '通过卡、按月或按年。选择更长的付费期限（三个月、六个月或十二个月），每月费用更低；节省的金额会显示在每个计划上。',
@@ -7054,7 +7075,7 @@ export const zh: TranslationDictionary = {
         description: '您可以获得哪些型号，以及如何选择型号。',
         availableModelsQ: '我可以使用哪些型号？',
         availableModelsA:
-          'Claude 作品 5、十四行诗 5 和寓言 5；GPT-5和GPT-5迷你；Gemini 3 Pro 和闪存；Kimi K2；GLM-5.1；Qwen3；DeepSeek V3.2；Grok 4；以及 Amazon Bedrock 上托管的模型。Free 计划可使用 Free、Cheap 和 Standard 类模型。所有付费计划也包含 Premium 和 Ultra 类模型；每张计划卡都会列出可用模型。',
+          'Claude 作品 5、十四行诗 5 和寓言 5；GPT-5和GPT-5迷你；Gemini 3 Pro 和闪存；Kimi K2；GLM-5.1；Qwen3；DeepSeek V3.2；Grok 4；以及 Amazon Bedrock 上托管的模型。Free 包含 Free、Cheap 和 Standard 类模型。付费套餐在每月模型额度可承担的范围内增加 Premium 和 Ultra 模型，最高套餐包含全部模型。每张套餐卡都会列出其模型类别。',
         autoRoutingQ: '自动路由实际上有什么作用？',
         autoRoutingA:
           '它将每条消息进行分类——代码、推理、分析、创意写作、图像、日常问题——并将其发送给一个在该类别中表现出色且目前健康的模型。然后答案会告诉您选择了哪个模型、分类的置信度以及原因。',

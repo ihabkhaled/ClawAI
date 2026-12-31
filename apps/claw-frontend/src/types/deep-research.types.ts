@@ -1,3 +1,10 @@
+import type {
+  DeepResearchDateScope,
+  DeepResearchLanguageScope,
+  DeepResearchMoneyView,
+  DeepResearchQuote,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type {
@@ -12,7 +19,13 @@ import type {
 import type { ResearchEvidenceBundle } from '@/types';
 import type { DeepResearchAllowance } from '@/types/deep-research-chat.types';
 import type {
+  DeepResearchDisclosureDecision,
+  DeepResearchDisclosureText,
+  UseDeepResearchDisclosureReturn,
+} from '@/types/deep-research-disclosure.types';
+import type {
   DeepResearchJobsAllowance,
+  DeepResearchOptionsChoice,
   UseDeepResearchJobsListReturn,
   UseDeepResearchRowActionsReturn,
 } from '@/types/deep-research-jobs.types';
@@ -23,15 +36,49 @@ export type DeepResearchCaps = {
   maxQueries: number;
   maxPages: number;
   maxMinutes: number;
-  maxCostMicroUsd: number | null;
+};
+
+/**
+ * Why a job waits and until when. Every field is optional, so an older or a newer server still reads; the server
+ * keeps sending the last `deadlineAt` after the job goes on, which keeps it polled.
+ */
+export type DeepResearchPause = {
+  reason?: string | null;
+  deadlineAt?: string | null;
+  /** Which pause an answer belongs to. */
+  pauseId?: string | null;
+  revision?: number | null;
+  /** How much can be added now. */
+  topUp?: { minMicroUsd: number; maxMicroUsd: number } | null;
+};
+
+/** What deciding how often to ask about a job needs; the job page's, the list's and the card's shapes all fit. */
+export type DeepResearchProgressState = {
+  status: string;
+  createdAt: string;
+  finishedAt?: string | null;
+  pause?: DeepResearchPause | null;
+  expiresAt?: string;
 };
 
 export type DeepResearchJob = {
   id: string;
   status: DeepResearchJobStatus;
+  /** Absent from a server that cannot pause. */
+  pause?: DeepResearchPause | null;
+  /** Absent from a server that does not price a job by its accepted limit. */
+  money?: DeepResearchMoneyView | null;
+  /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  /** When the job ends at the latest; sent only after a pause moved it. */
+  expiresAt?: string;
   stopReason: DeepResearchStopReason | null;
   topic: string;
   questions: string[];
+  /** When the report is deleted; absent while the job runs, without expiry, or from an older server. */
+  reportExpiresAt?: string;
+  reportNeverExpires?: boolean;
   threadId: string | null;
   runId: string;
   cancelRequested: boolean;
@@ -79,13 +126,14 @@ export type DeepResearchReportViewProps = {
 
 export type DeepResearchEligibility = {
   available: boolean;
+  /** The person has a job to open, also when they may start no new one. Absent from an older server. */
+  hasHistory?: boolean;
   reason: DeepResearchRefusal | null;
   caps: DeepResearchCaps | null;
   /** What a start with the form left as is runs under (the registry defaults); absent from an older server. */
   startCaps?: DeepResearchCaps | null;
   monthlyJobs: number | null;
   jobsUsedThisMonth: number;
-  estimatedMaxCostMicroUsd: number;
   pricesSet: boolean;
   /** Added with Deep research in chat (ADR-307). Absent from an older server. */
   /** Null when auth-service could not be asked. */
@@ -94,10 +142,14 @@ export type DeepResearchEligibility = {
   running?: number;
   /** The switch's state, sent to administrators only; null or absent for everyone else. */
   availability?: DeepResearchAvailability | null;
+  /** True: a flagged question needs consent, and the form may offer a voice start. */
+  disclosureCheck?: boolean;
 };
 
 export type StartDeepResearchRequest = {
   topic: string;
+  /** The answer to the privacy warning, bound to the exact text. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
   /** The model that writes the report; absent means the user's default chat model. */
   model?: { provider: string; model: string };
   /** What to look at most closely. */
@@ -108,10 +160,21 @@ export type StartDeepResearchRequest = {
   confirmedPriceMicroUsd?: number;
   /** Buy this one job with a budget (micro-USD); the same number as the price agreed to. */
   budgetMicroUsd?: number;
+  /** The extras chosen, exactly as quoted; paid inside the budget. */
+  options?: DeepResearchQuoteLine[];
   questions?: string[];
   maxQueries?: number;
   maxPages?: number;
   maxMinutes?: number;
+} & DeepResearchScopeWire;
+
+/** The language and date part of a start or of a send; automatic sends nothing. */
+export type DeepResearchScopeWire = {
+  languageScope?: DeepResearchLanguageScope;
+  researchLanguages?: string[];
+  dateScope?: DeepResearchDateScope;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 export type DeepResearchSettings = {
@@ -131,7 +194,11 @@ export type DeepResearchSettings = {
 };
 
 /** The retired monthly count is no longer shown or sent; the server keeps what it stored. */
-export type DeepResearchPlanLimit = DeepResearchCaps & { monthlyJobs?: number };
+export type DeepResearchPlanLimit = DeepResearchCaps & {
+  /** The administrator's own view always carries the cap, `null` when none is set. */
+  maxCostMicroUsd: number | null;
+  monthlyJobs?: number;
+};
 
 export type DeepResearchPlan = DeepResearchPlanLimit & { planSlug: string };
 
@@ -159,6 +226,23 @@ export type DeepResearchFormDraft = {
   model: { provider: string; model: string } | null;
   questions: string;
   maxQueries: string;
+} & DeepResearchScopeDraft;
+
+/** The language and date choices as picked, on the start card and on a chat send. */
+export type DeepResearchScopeDraft = {
+  /** Which languages are searched; not the interface language and not the report language. */
+  languageScope: DeepResearchLanguageScope;
+  researchLanguages: string[];
+  dateScope: DeepResearchDateScope;
+  dateFrom: string;
+  dateTo: string;
+};
+
+export type DeepResearchScopeFieldsProps = {
+  t: TranslateFunction;
+  locale: string;
+  draft: DeepResearchScopeDraft;
+  onChange: (patch: Partial<DeepResearchScopeDraft>) => void;
 };
 
 export type DeepResearchSettingsDraft = Record<DeepResearchSettingField, string> & {
@@ -178,7 +262,13 @@ export type UseDeepResearchFormReturn = {
   /** The paid-job box is open: the monthly count is used and the job costs credit. */
   consentOpen: boolean;
   /** The user agreed to pay, this time. */
+  /** The server's quote; null when this person does not pay under one. */
+  quote: DeepResearchQuote | null;
   confirmPaid: (budgetMicroUsd?: number) => void;
+  /** Null when the server offers no extras: nothing extra is shown or sent. */
+  options: DeepResearchOptionsChoice | null;
+  /** The privacy step for a flagged question. */
+  disclosure: UseDeepResearchDisclosureReturn;
   dismissConsent: () => void;
   change: (patch: Partial<DeepResearchFormDraft>) => void;
   submit: () => void;
@@ -294,4 +384,12 @@ export type DeepResearchQueriesReturn = {
 export type UseDeepResearchComposerLinkReturn = {
   visible: boolean;
   label: string;
+};
+
+export type UseDeepResearchDisclosureParams = {
+  /** Off: a start goes straight on. The server enforces the rule whatever the browser does. */
+  enabled: boolean;
+  onCleared: (request: StartDeepResearchRequest) => void;
+  onRedacted: (text: DeepResearchDisclosureText) => void;
+  onFailed: (error: unknown) => void;
 };

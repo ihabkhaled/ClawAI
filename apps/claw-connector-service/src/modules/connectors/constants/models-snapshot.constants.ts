@@ -27,6 +27,7 @@ export const SNAPSHOT_VIEWS: Readonly<Record<string, SnapshotView>> = {
       'kind',
       'promptCaching',
       'supportsTools',
+      'effortValues',
     ],
   },
   // chat-service: the picture, video, speech and music models a user may use.

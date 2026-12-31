@@ -5,7 +5,7 @@ import {
   DONUT_RADIUS,
   DONUT_SIZE,
   MAX_X_LABELS,
-} from '@/constants/observability-explorer.constants';
+} from '@/constants/chart.constants';
 import type { ChartPoint, DonutArc, DonutSlice } from '@/types/observability-explorer.types';
 
 export type LineGeometry = {
@@ -95,4 +95,12 @@ export function buildDonutArcs(slices: DonutSlice[]): DonutArc[] {
 
 export function chartColor(colors: readonly string[], index: number): string {
   return colors[index % colors.length] ?? 'currentColor';
+}
+
+/** Bar height as a whole percent of the tallest bucket, never below 2 so a non-zero bucket shows. */
+export function barPercent(value: number, max: number): number {
+  if (value <= 0 || max <= 0) {
+    return 0;
+  }
+  return Math.max(2, Math.round((value / max) * 100));
 }

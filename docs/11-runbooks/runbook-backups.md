@@ -22,6 +22,10 @@ live in `/var/lib/claw-backup`.
 | volume `watchdog-archive-data` (watchdog's 90-day log)         | tar; with the watchdog MongoDB this is its real off-server copy           | `volume__watchdog-archive-data.tar.zst.age`       |
 | `/srv/clawai/.env`                                             | as is (it holds `ENCRYPTION_KEY`: without it stored credentials are lost) | `env.zst.age`                                     |
 
+Volumes are read from their folder on the server, by root. Where that folder is out of reach (Docker Desktop), the bytes
+come from a container that has the volume; if there is none, that volume fails loudly. No helper container is started,
+because the security watchdog would report it as a high alert.
+
 | Not backed up                                | Why                                          |
 | -------------------------------------------- | -------------------------------------------- |
 | **messages waiting in RabbitMQ queues**      | transient; only the definitions are exported |
@@ -464,6 +468,9 @@ is up. GitHub also disables scheduled workflows after 60 days without repository
 bash scripts/backup/restore-proof.sh                    # made-up data, all four kinds: backup, restore, compare
 node --test tools/__tests__/backup-scripts.test.mjs     # fakes only: names, CLI, discovery, coverage, retention, restore
 ```
+
+The proof also builds the research and auth schemas from their real migrations with made-up jobs and money, compares
+them row by row after the restore and prints the recovery time ([Deep research restore](runbook-deep-research-alerts.md#restore)).
 
 **Restore is never tested against a real database.** The proof runs inside its own nested Docker daemon
 (`cbproof-dind-<pid>`, privileged): the host daemon only gets that one container, so the backup and the restore inside it

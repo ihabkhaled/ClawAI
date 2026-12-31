@@ -30,7 +30,12 @@ describe('AuthService', () => {
   let rabbitMock: { publish: Mock };
   let sendForUser: Mock;
   let registrationScreening: { screen: Mock; recordSignup: Mock };
-  let loginScreening: { assertAllowed: Mock; recordFailure: Mock; recordSuccess: Mock };
+  let loginScreening: {
+    assertAllowed: Mock;
+    assertDeviceAllowed: Mock;
+    recordFailure: Mock;
+    recordSuccess: Mock;
+  };
   const GRANTED = { device: null, trial: { grant: true, reason: 'GRANTED' } };
 
   beforeEach(async () => {
@@ -40,6 +45,7 @@ describe('AuthService', () => {
     };
     loginScreening = {
       assertAllowed: vi.fn().mockResolvedValue(undefined),
+      assertDeviceAllowed: vi.fn().mockResolvedValue(undefined),
       recordFailure: vi.fn().mockResolvedValue(undefined),
       recordSuccess: vi.fn().mockResolvedValue(undefined),
     };
@@ -166,10 +172,12 @@ describe('AuthService', () => {
       const out = await service.login('a@b', 'p');
 
       expect(out).toBe(result);
-      expect(managerMock.login).toHaveBeenCalledWith('a@b', 'p', {
-        kind: SessionClientKind.UNKNOWN,
-        name: 'Unknown client',
-      });
+      expect(managerMock.login).toHaveBeenCalledWith(
+        'a@b',
+        'p',
+        { kind: SessionClientKind.UNKNOWN, name: 'Unknown client' },
+        expect.any(Function),
+      );
       expect(rabbitMock.publish).toHaveBeenCalledWith(
         EventPattern.USER_LOGIN,
         expect.objectContaining({ userId: 'u1', email: 'a@b' }),
@@ -230,7 +238,7 @@ describe('AuthService', () => {
 
       await service.login('a@b', 'p', client);
 
-      expect(managerMock.login).toHaveBeenCalledWith('a@b', 'p', client);
+      expect(managerMock.login).toHaveBeenCalledWith('a@b', 'p', client, expect.any(Function));
     });
 
     it('asks login screening first and never checks the password when it refuses', async () => {

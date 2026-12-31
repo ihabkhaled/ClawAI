@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { ALL_MODELS_HIDDEN_KEY } from '@claw/shared-constants';
 import { modelMatchKey } from '@claw/shared-utilities';
 
 import { ModelCostService } from '../../router-models/services/model-cost.service';
@@ -22,6 +23,27 @@ export class PlanRoutingAccessManager {
   constructor(@Optional() private readonly modelCosts?: ModelCostService) {}
 
   async allowedKeys(
+    context: RoutingContext,
+    candidates: ReadonlyArray<{ provider: string; model: string }>,
+  ): Promise<ReadonlySet<string> | null> {
+    const granted = await this.grantedByPlan(context, candidates);
+    // Offered keys only feed choices routing makes, so a model only bought credit opens is never among them.
+    const denied = new Set([
+      ...(context.deniedModels ?? []),
+      ...(context.creditUnlockedModels ?? []),
+    ]);
+    if (denied.size === 0) {
+      return granted;
+    }
+    if (denied.has(ALL_MODELS_HIDDEN_KEY)) {
+      return new Set();
+    }
+    const keys =
+      granted ?? new Set(candidates.map((entry) => modelMatchKey(entry.provider, entry.model)));
+    return new Set([...keys].filter((key) => !denied.has(key)));
+  }
+
+  private async grantedByPlan(
     context: RoutingContext,
     candidates: ReadonlyArray<{ provider: string; model: string }>,
   ): Promise<ReadonlySet<string> | null> {

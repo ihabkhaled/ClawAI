@@ -119,7 +119,12 @@ export const captionTranslationReplySchema = z.object({
 });
 
 /** Card translation reply. */
-export const cardTranslationReplySchema = z.object({ title: plainTitle, text: plainText });
+// The title may be empty: an "On screen" card has none. The manager refuses an empty title for a card
+// that has one.
+export const cardTranslationReplySchema = z.object({
+  title: z.string().trim().max(120),
+  text: plainText,
+});
 
 /** Vision reply: a frame description, or visible=false when nothing worth noting is shown. */
 export const visionReplySchema = z.object({

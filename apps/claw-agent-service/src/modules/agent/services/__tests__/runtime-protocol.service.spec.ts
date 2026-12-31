@@ -29,6 +29,7 @@ describe('RuntimeProtocolService', () => {
     expect(service.getDescriptor('start-fields')).toEqual({
       ...service.getDescriptor(),
       startFields: {
+        outsideReading: true,
         workspaceContext: true,
         research: true,
         routingMode: true,

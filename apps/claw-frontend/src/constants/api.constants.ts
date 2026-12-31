@@ -56,3 +56,6 @@ export const CHUNK_RETRYABLE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408
 /** The 4xx range: the server answered about this request, so its prose is not for a user. */
 export const HTTP_CLIENT_ERROR_STATUS_MIN = 400;
 export const HTTP_CLIENT_ERROR_STATUS_MAX = 499;
+
+// invariant(wire): below the edge's read timeout for this route (210 s single server, 300 s distributed).
+export const CHUNKED_UPLOAD_COMPLETE_TIMEOUT_MS = 180_000;

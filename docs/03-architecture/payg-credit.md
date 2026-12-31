@@ -213,6 +213,7 @@ sequenceDiagram
         A->>DB: read wallet (grant, purchased, reserved)
         A->>A: clamp maxOutputTokens to what `available` buys
         A->>RD: EVAL RESERVE_QUOTA_LUA — 9 windows, atomic
+        Note over A,RD: refused on CREDIT_GRANT: read the hold counters<br/>and split again, at most CREDIT_HOLD_SPLIT_TRIES times
         alt refused
             RD-->>A: { ok: false, window: CREDIT_GRANT | ... }
             A-->>M: 402 PAYG_CREDIT_EXHAUSTED { available, required }

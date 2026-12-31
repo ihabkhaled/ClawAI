@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  DEEP_RESEARCH_PAUSED_POLL_MS,
+  DEEP_RESEARCH_POLL_MS,
+} from '@/constants/deep-research.constants';
 import { DeepResearchJobSourceType } from '@/enums/deep-research-jobs.enum';
 import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
 import type { DeepResearchJobSourceView } from '@/types/deep-research-jobs.types';
@@ -8,10 +12,12 @@ import {
   clampDeepSearch,
   deepListQueryFrom,
   deepListRequestParams,
+  deepSourcesListed,
   deepSourcesNotOpened,
   groupDeepSources,
   hasDeepListFilters,
-  shouldPollDeepJobs,
+  deepJobsPollDelayMs,
+  deepJobEmptyReportKey,
 } from '@/utilities/deep-research-jobs.utility';
 
 const reader = (values: Record<string, string>) => (name: string) => values[name] ?? '';
@@ -22,6 +28,7 @@ const source = (over: Partial<DeepResearchJobSourceView>) =>
     sourceType: DeepResearchJobSourceType.NEWS,
     language: 'en',
     read: true,
+    failureCode: null,
     ...over,
   }) as DeepResearchJobSourceView;
 
@@ -52,24 +59,50 @@ describe('deep research list utilities', () => {
     expect(hasDeepListFilters(deepListQueryFrom(reader({ q: 'solar' })))).toBe(false);
   });
 
-  it('polls only while a recent job is live', () => {
+  it('polls only while a recent job is live, as often as the busiest row needs', () => {
     const now = Date.parse('2026-12-17T12:00:00Z');
+    const running = job(DeepResearchJobStatus.RUNNING, '2026-12-17T11:00:00Z');
+    const paused = job(DeepResearchJobStatus.PAUSED_BUDGET, '2026-12-17T11:00:00Z');
+    expect(deepJobsPollDelayMs([running, paused], now)).toBe(DEEP_RESEARCH_POLL_MS);
+    expect(deepJobsPollDelayMs([paused], now)).toBe(DEEP_RESEARCH_PAUSED_POLL_MS);
     expect(
-      shouldPollDeepJobs([job(DeepResearchJobStatus.RUNNING, '2026-12-17T11:00:00Z')], now),
-    ).toBe(true);
-    expect(
-      shouldPollDeepJobs([job(DeepResearchJobStatus.RUNNING, '2026-12-10T11:00:00Z')], now),
+      deepJobsPollDelayMs([job(DeepResearchJobStatus.RUNNING, '2026-12-10T11:00:00Z')], now),
     ).toBe(false);
     expect(
-      shouldPollDeepJobs([job(DeepResearchJobStatus.COMPLETED, '2026-12-17T11:00:00Z')], now),
+      deepJobsPollDelayMs([job(DeepResearchJobStatus.COMPLETED, '2026-12-17T11:00:00Z')], now),
     ).toBe(false);
   });
 
-  it('groups sources by type then language and lists the unread ones', () => {
-    const list = [source({}), source({ language: 'ar' }), source({ read: false })];
-    const groups = groupDeepSources(list);
+  it('groups sources by type then language', () => {
+    const groups = groupDeepSources([source({}), source({ language: 'ar' })]);
     expect(groups).toHaveLength(1);
     expect(groups[0]?.languages.map((entry) => entry.language)).toEqual(['en', 'ar']);
-    expect(deepSourcesNotOpened(list)).toHaveLength(1);
+  });
+
+  // Owner 2026-12-30: 326 links nobody tried were shown as pages that "could not be opened".
+  it('lists as not opened only the pages that were tried and failed', () => {
+    const untried = source({ read: false });
+    const failed = source({ read: false, failureCode: 'TIMEOUT' });
+    const list = [source({}), untried, failed];
+
+    expect(deepSourcesNotOpened(list)).toEqual([failed]);
+    expect(deepSourcesListed(list)).toEqual([list[0], untried]);
+  });
+});
+
+describe('deepJobEmptyReportKey', () => {
+  it('says "no report was written" only for a finished job', () => {
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.QUEUED)).toBe(
+      'deepResearchJobs.status.queued',
+    );
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.RUNNING)).toBe(
+      'deepResearchJobs.status.running',
+    );
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.WRITING)).toBe(
+      'deepResearchJobs.detail.writing',
+    );
+    expect(deepJobEmptyReportKey(DeepResearchJobStatus.FAILED)).toBe(
+      'deepResearchJobs.detail.noReport',
+    );
   });
 });

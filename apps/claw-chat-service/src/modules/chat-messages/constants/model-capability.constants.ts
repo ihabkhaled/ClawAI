@@ -71,6 +71,7 @@ export const modelsSnapshotResponseSchema = z.object({
       promptCaching: z.boolean().optional(),
       // Absent (an older connector-service) reads as not proven.
       supportsTools: z.boolean().optional(),
+      effortValues: z.array(z.string()).optional(),
     }),
   ),
 });

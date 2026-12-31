@@ -51,6 +51,15 @@ import { ContextSaveClient } from './clients/context-save.client';
 import { ContextSaveChoiceService } from './services/context-save-choice.service';
 import { ContextSaveProposalService } from './services/context-save-proposal.service';
 import { MessageSaveToContextService } from './services/message-save-to-context.service';
+import { ReplyChoiceController } from './controllers/reply-choice.controller';
+import { AnswerPicturesController } from './controllers/answer-pictures.controller';
+import { WebPictureClient } from './clients/web-picture.client';
+import { AnswerPicturesManager } from './managers/answer-pictures.manager';
+import { PictureCheckManager } from './managers/picture-check.manager';
+import { AnswerPicturesRepository } from './repositories/answer-pictures.repository';
+import { AnswerPicturesService } from './services/answer-pictures.service';
+import { ReplyChoiceRepository } from './repositories/reply-choice.repository';
+import { ReplyChoiceService } from './services/reply-choice.service';
 import { ContextSaveController } from './controllers/context-save.controller';
 import { ModelContextWindowClient } from './clients/model-context-window.client';
 import { ModelCapabilityClient } from './clients/model-capability.client';
@@ -123,6 +132,7 @@ import { LocalModelSelectionService } from './services/local-model-selection.ser
 import { ChatMessagesRepository } from './repositories/chat-messages.repository';
 import { FileDeliveryRecordRepository } from './repositories/file-delivery-record.repository';
 import { FileDeliveryRecordService } from './services/file-delivery-record.service';
+import { EffortOptionsService } from './services/effort-options.service';
 import { ChatThreadsRepository } from '../chat-threads/repositories/chat-threads.repository';
 import { ContextReceiptsModule } from '../context-receipts/context-receipts.module';
 import { RuntimeV2RunController } from './controllers/runtime-v2-run.controller';
@@ -143,6 +153,8 @@ import { RuntimeV2RunStopService } from './services/runtime-v2-run-stop.service'
 import { RuntimeV2InputLimitService } from './services/runtime-v2-input-limit.service';
 import { RuntimeV2ToolLaneService } from './services/runtime-v2-tool-lane.service';
 import { RuntimeV2LoopManager } from './managers/runtime-v2-loop.manager';
+import { RuntimeV2RequestHelperManager } from './managers/runtime-v2-request-helper.manager';
+import { RuntimeV2OutsideReadingManager } from './managers/runtime-v2-outside-reading.manager';
 import { RuntimeV2ResearchManager } from './managers/runtime-v2-research.manager';
 import { RuntimeV2ChatTurnManager } from './managers/runtime-v2-chat-turn.manager';
 import { RUNTIME_V2_RESEARCH_RUNNER } from './constants/runtime-v2-research.constants';
@@ -156,18 +168,22 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
 import { DeepResearchController } from './controllers/deep-research.controller';
 import { DeepResearchSurfaceController } from './controllers/deep-research-surface.controller';
 import { DeepResearchClient } from './clients/deep-research.client';
+import { DeepResearchFundingClient } from './clients/deep-research-funding.client';
 import { DeepResearchFallbackModelClient } from './clients/deep-research-fallback-model.client';
 import { DeepResearchWalletClient } from './clients/deep-research-wallet.client';
 import { DeepResearchModelRunnerManager } from './managers/deep-research-model-runner.manager';
 import { DeepResearchPreflightManager } from './managers/deep-research-preflight.manager';
 import { ModelSpeedManager } from './managers/model-speed.manager';
+import { DeepResearchReportFundingManager } from './managers/deep-research-report-funding.manager';
 import { DeepResearchReportWriterManager } from './managers/deep-research-report-writer.manager';
+import { DeepResearchSecondReviewManager } from './managers/deep-research-second-review.manager';
 import { DeepResearchStartManager } from './managers/deep-research-start.manager';
 import { DeepResearchSurfacePreflightManager } from './managers/deep-research-surface-preflight.manager';
 import { DeepResearchSurfaceRunManager } from './managers/deep-research-surface-run.manager';
 import { DeepResearchSurfaceStartManager } from './managers/deep-research-surface-start.manager';
 import { DeepResearchFollowUpManager } from './managers/deep-research-follow-up.manager';
 import { DeepResearchChatService } from './services/deep-research-chat.service';
+import { DeepResearchThreadSeedService } from './services/deep-research-thread-seed.service';
 import { DeepResearchReportConsumer } from './services/deep-research-report.consumer';
 import { FileLibraryClient } from '../file-turn/clients/file-library.client';
 import { FileTransformClient } from '../file-turn/clients/file-transform.client';
@@ -191,6 +207,8 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
   imports: [ContextReceiptsModule, TunableSettingsModule],
   controllers: [
     ContextSaveController,
+    ReplyChoiceController,
+    AnswerPicturesController,
     ChatMessagesController,
     ModelAccessController,
     ChatStreamController,
@@ -208,18 +226,22 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
   providers: [
     // Deep research in chat (ADR-307): start, model check, report writer and its event consumer.
     DeepResearchClient,
+    DeepResearchFundingClient,
+    DeepResearchReportFundingManager,
     DeepResearchFallbackModelClient,
     DeepResearchWalletClient,
     DeepResearchModelRunnerManager,
     DeepResearchPreflightManager,
     ModelSpeedManager,
     DeepResearchReportWriterManager,
+    DeepResearchSecondReviewManager,
     DeepResearchStartManager,
     DeepResearchSurfaceStartManager,
     DeepResearchSurfacePreflightManager,
     DeepResearchSurfaceRunManager,
     DeepResearchFollowUpManager,
     DeepResearchChatService,
+    DeepResearchThreadSeedService,
     DeepResearchReportConsumer,
     HarnessCouncilService,
     ResearchGateService,
@@ -285,6 +307,14 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     ContextSaveChoiceService,
     ContextSaveProposalService,
     MessageSaveToContextService,
+    ReplyChoiceRepository,
+    ReplyChoiceService,
+    // ADR-359: picture cards from the pages an answer cites.
+    WebPictureClient,
+    AnswerPicturesRepository,
+    PictureCheckManager,
+    AnswerPicturesManager,
+    AnswerPicturesService,
     // Registered because ChatContextGatewayManager injects it. Everywhere
     // else in this service it is built with `new` — its cache is static, so an
     // instance carries no state — and it had therefore never needed to be a
@@ -365,6 +395,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     ChatMessagesRepository,
     FileDeliveryRecordRepository,
     FileDeliveryRecordService,
+    EffortOptionsService,
     ChatThreadsRepository,
     RuntimeV2Store,
     ZeroRetentionMarkerStore,
@@ -382,7 +413,9 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     RuntimeV2InputLimitService,
     RuntimeV2ToolLaneService,
     RuntimeV2LoopManager,
+    RuntimeV2RequestHelperManager,
     RuntimeV2ResearchManager,
+    RuntimeV2OutsideReadingManager,
     RuntimeV2ChatTurnManager,
     { provide: RUNTIME_V2_RESEARCH_RUNNER, useExisting: ChatMessagesService },
     RuntimeV2ToolCatalogStore,

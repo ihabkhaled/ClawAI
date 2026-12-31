@@ -307,9 +307,11 @@ Names are declared in `apps/claw-research-service/src/modules/deep-research/cons
 | `claw_research_deep_oldest_queued_seconds`                                                                                             | Wait of the oldest queued job                                               |
 | `claw_research_deep_oldest_due_seconds`                                                                                                | A RUNNING job due again with no live lease (worker died or stopped ticking) |
 | `claw_research_deep_oldest_unsettled_seconds`                                                                                          | Oldest ended job still owing auth-service its count and price               |
+| `claw_research_deep_jobs_unknown_price_rule`                                                                                           | Unsettled jobs that wait for an image that runs their price rule            |
 | `claw_research_search_providers_out_of_credit`                                                                                         | Provider rows a vendor reported out of credit                               |
 | `claw_research_database_size_bytes`                                                                                                    | Size of the research database                                               |
 | `claw_research_deep_k1_page_success_ratio_7d`, `_k2_search_`, `_k3_job_`; `_pages_attempted_7d`, `_searches_sent_7d`, `_jobs_ended_7d` | K1-K3 over 7 days and the volumes behind them                               |
+| `claw_research_deep_jobs_stuck`, `_overspent`, `_under_success_line`, `_refunded_our_fault`                                            | Single jobs worth a look, at the `research.deepAlerts.*` settings           |
 
 K3 (jobs that delivered a report over jobs that ended; a cancel is the user's act and is left out) is proved two ways that must agree: the
 `claw_research_deep_k3_job_success_ratio_7d` gauge counts the saved job rows (`endedShares`, `deep-dashboard.utility.ts`), and the
@@ -317,8 +319,11 @@ K3 (jobs that delivered a report over jobs that ended; a cancel is the user's ac
 2026-12-17 it was incremented only by the direct finalize path, so a job that went through the report hand-over was never counted).
 Tests: `deep-job-back-pressure.spec.ts` (K3 counts once, a late report is not recounted), `deep-gauges.spec.ts`.
 
-Rules: `infra/prometheus/rules/deep-research.rules.yml`, nine alerts (K1 below 85%, K2 below 90%, K3 below 99%, worker not ticking, queue backlog,
-settlement stuck 15 min, vendor out of credit, database growth over 1 GiB a day, gauges failing). Every alert has a promtool test that fires it on these real
+The four single-job alerts (stuck, overspent, under the success line, refunded for our fault) and who is mailed:
+[Deep research alerts](../11-runbooks/runbook-deep-research-alerts.md).
+
+Rules: `infra/prometheus/rules/deep-research.rules.yml`, thirteen alerts (K1 below 85%, K2 below 90%, K3 below 99%, worker not ticking, queue backlog,
+settlement stuck 15 min, vendor out of credit, database growth over 1 GiB a day, gauges failing, rollback waiting, and the four single-job ones above). Every alert has a promtool test that fires it on these real
 names (`infra/prometheus/rule-tests/deep-research.rules.test.yml`, run with `promtool test rules`), and `tools/__tests__/deep-research-monitoring.test.mjs` checks
 that every metric the rules and the dashboard name is declared in code and that every alert has a firing test. Dashboard:
 `infra/grafana/dashboards/claw-deep-research.json` ("ClawAI - Deep research"). The per-user view is the admin page `/research/deep-dashboard`, never a metric.

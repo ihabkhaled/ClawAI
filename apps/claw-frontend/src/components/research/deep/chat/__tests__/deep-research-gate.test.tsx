@@ -1,9 +1,17 @@
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeepResearchGateDialog } from '@/components/research/deep/chat/deep-research-gate-dialog';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import type { DeepResearchGateView } from '@/types/deep-research-chat.types';
+
+vi.mock('@/components/billing/portal-deep-research-price-rules', () => ({
+  PortalDeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+vi.mock('@/components/billing/portal-pricing-stage-notice', () => ({
+  PortalPricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
+}));
 
 vi.mock('@/lib/i18n', async () => (await import('./deep-chat-i18n.mock')).deepChatI18nModule());
 vi.mock('next/link', () => ({
@@ -28,8 +36,41 @@ describe('Deep research gate', () => {
       priceMicroUsd: 1_000_000,
     });
     expect(screen.getByText('This one costs $1.00 from your credit')).toBeTruthy();
+    expect(screen.getByTestId('deep-research-price-rules')).toBeTruthy();
+    expect(screen.getByTestId('pricing-stage-notice')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pay $1.00 and start' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the quoted options and retention, and confirms with what was ticked', () => {
+    const { onConfirm } = show({
+      kind: DeepResearchGateKind.PAID,
+      notices: [],
+      price: '$2.00',
+      priceMicroUsd: 2_000_000,
+      budget: { minMicroUsd: 1_000_000, maxMicroUsd: 5_000_000, initialMicroUsd: 1_000_000 },
+      quote: {
+        policyVersion: 2,
+        options: [
+          { key: DeepResearchPriceLineKey.SECOND_REVIEW, priceMicroUsd: 500_000, plannedUnits: 1 },
+        ],
+        limit: { minMicroUsd: 1_000_000, maxMicroUsd: 5_000_000, suggestedMicroUsd: 1_000_000 },
+        creditAvailableMicroUsd: 5_000_000,
+        retentionDays: 30,
+      },
+    });
+    expect(screen.getByTestId('deep-research-retention')).toBeTruthy();
+    fireEvent.click(
+      screen.getByTestId(`deep-research-option-${DeepResearchPriceLineKey.SECOND_REVIEW}`),
+    );
+    fireEvent.click(screen.getByTestId('deep-research-gate-confirm'));
+    // The ticked extra raises the smallest budget by its price.
+    expect(onConfirm).toHaveBeenCalledWith({
+      budgetMicroUsd: 1_500_000,
+      deepResearchOptions: [
+        { key: DeepResearchPriceLineKey.SECOND_REVIEW, priceMicroUsd: 500_000, plannedUnits: 1 },
+      ],
+    });
   });
 
   it('shows warnings and lets the user start anyway or cancel', () => {
@@ -101,6 +142,7 @@ describe('Deep research gate', () => {
     expect(screen.getByRole('link', { name: 'Add credit' }).getAttribute('href')).toBe(
       '/plan?topup=open',
     );
+    expect(screen.queryByTestId('deep-research-price-rules')).toBeNull();
     expect(screen.queryByTestId('deep-research-gate-confirm')).toBeNull();
   });
 });

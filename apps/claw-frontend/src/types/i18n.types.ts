@@ -11,6 +11,8 @@ import type { AdminCreditTranslation } from '@/types/admin-credit-i18n.types';
 import type { AdminPriceNoticeTranslation } from '@/types/admin-price-notice-i18n.types';
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
 import type { AdminTopupRefundsTranslation } from '@/types/admin-topup-refunds-i18n.types';
+import type { AnswerChartLocaleTranslation } from '@/types/answer-chart.types';
+import type { AnswerPicturesTranslation } from '@/types/answer-pictures-i18n.types';
 import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
@@ -22,6 +24,7 @@ import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-resear
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
 import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jobs-i18n.types';
+import type { DeepResearchShareLocaleTranslation } from '@/types/deep-research-share-i18n.types';
 import type { HarnessStageLocaleTranslation } from '@/types/harness-stage.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
@@ -39,7 +42,14 @@ import type {
   PluralForms,
   RawPluralForms,
 } from '@/types/plugin-qa-fixes-i18n.types';
+import type {
+  DeepResearchRuleTranslation,
+  PricingStageTranslation,
+} from '@/types/pricing-stage.types';
+import type { QuestionPanelTranslation } from '@/types/question-set.types';
+import type { ReasoningDurationTranslation } from '@/types/reasoning-duration-i18n.types';
 import type { RegistrySettingsSectionTranslation } from '@/types/registry-settings-i18n.types';
+import type { ReplyChoiceTranslation } from '@/types/reply-choice-i18n.types';
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
@@ -52,6 +62,7 @@ import type { VideoProjectLocaleTranslation } from '@/types/video-project.types'
 import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
 import type { FileStudioLocaleTranslation } from './file-studio-i18n.types';
+import type { PlanAffordabilityTranslation } from './plan-affordability-i18n.types';
 
 export type TranslationDictionary = {
   /** Admin sessions page, system-wide session actions and their errors (ADR-204). */
@@ -79,6 +90,15 @@ export type TranslationDictionary = {
   threadArticle: ThreadArticleLocaleTranslation;
   /** The note under a table shortened before rendering (markdown-table-translations.ts). */
   markdownTable: MarkdownTableLocaleTranslation;
+  /** "Use this reply" on a comparison (reply-choice-translations.ts). */
+  replyChoice: ReplyChoiceTranslation;
+  /** Pictures from the pages an answer used (answer-pictures-translations.ts). */
+  answerPictures: AnswerPicturesTranslation;
+  reasoningDuration: ReasoningDurationTranslation;
+  /** Words around a chart drawn in an answer (answer-chart-translations.ts). */
+  answerChart: AnswerChartLocaleTranslation;
+  /** The questions block and panel (question-panel-translations.ts). */
+  chatQuestions: QuestionPanelTranslation;
   /** Names for codes the API sends: routing modes, download states, router registry (code-labels-translations.ts). */
   codeLabels: CodeLabelsLocaleTranslation;
   uiText: UiTextLocaleTranslation;
@@ -100,6 +120,7 @@ export type TranslationDictionary = {
    */
   featureAccess: FeatureAccessTranslation;
   deepResearchPlan: DeepResearchPlanTranslation;
+  planAffordability: PlanAffordabilityTranslation;
   platformModels: PlatformModelsTranslation;
   workspace: { ai_action: { token_quota_exceeded: string } };
   pagination: {
@@ -1212,6 +1233,7 @@ export type TranslationDictionary = {
     imageGeneration: string;
     generatedImage: string;
     downloadImage: string;
+    externalImageNotShown: string;
     fileGeneration: string;
     generatingFile: string;
     fileGenerationFailed: string;
@@ -1552,6 +1574,8 @@ export type TranslationDictionary = {
     };
     // Banner shown on assistant messages where the model ran out of
     // length limit mid-generation, output cap or context window (truncatedAtContextLimit).
+    /** Under an answer that was stopped before it finished. */
+    stoppedNotice: string;
     truncated: {
       title: string;
       body: string;
@@ -2878,7 +2902,6 @@ export type TranslationDictionary = {
     judgeEscalated: string;
     judgeRanked: string;
     modelsProcessing: string;
-    processingMessage: string;
     viewRaw: string;
     viewMarkdown: string;
     copy: string;
@@ -4883,6 +4906,7 @@ export type TranslationDictionary = {
   researchProviderEdit: ResearchProviderEditLocaleTranslation;
   deepResearch: DeepResearchLocaleTranslation;
   deepResearchJobs: DeepResearchJobsLocaleTranslation;
+  deepResearchShare: DeepResearchShareLocaleTranslation;
   deepResearchChat: DeepResearchChatLocaleTranslation;
   deepResearchDashboard: DeepResearchDashboardLocaleTranslation;
   deepResearchHub: DeepResearchHubLocaleTranslation;
@@ -5633,7 +5657,7 @@ export type TranslationDictionary = {
       genericDescription: string;
       published: string;
       updated: string;
-      messageCount: string;
+      messageCount: PluralForms;
       snapshotDisclaimer: string;
       roleUser: string;
       roleAssistant: string;
@@ -5646,6 +5670,8 @@ export type TranslationDictionary = {
     };
   };
   billing: {
+    pricingStage: PricingStageTranslation;
+    deepResearchRule: DeepResearchRuleTranslation;
     creditNotice: {
       title: string;
       soon: string;
@@ -7138,6 +7164,23 @@ export type ComposerMenuLocaleTranslation = {
   promptsHint: string;
   back: string;
   chipLabel: string;
+  effortLabel: string;
+  effortHint: string;
+  effortInstant: string;
+  effortInstantHint: string;
+  effortLow: string;
+  effortLowHint: string;
+  effortMedium: string;
+  effortMediumHint: string;
+  effortHigh: string;
+  effortHighHint: string;
+  effortExtraHigh: string;
+  effortExtraHighHint: string;
+  effortMax: string;
+  effortMaxHint: string;
+  effortUnavailableHint: string;
+  effortNearestNotice: string;
+  effortNoneNotice: string;
 };
 
 /** Plugins and MCP access: sidebar, plan editor and upgrade label (plugins-access-translations.ts). */
@@ -7748,6 +7791,7 @@ export type AdminModelCostsLocaleTranslation = AdminModelCostsSharedTranslation 
     noOwnPrice: string;
     standInRates: string;
     costClass: string;
+    costClassFromPrice: string;
     ratePlaceholder: string;
     publishHelp: string;
     publish: string;
@@ -8265,6 +8309,7 @@ export type NotificationsLocaleTranslation = {
     HIGHLIGHTS_READY: NotificationKindTranslation & { deadlineBody: string };
     HIGHLIGHTS_FAILED: NotificationKindTranslation;
     YOUTUBE_REAUTH_REQUIRED: NotificationKindTranslation;
+    DEEP_RESEARCH_NEEDS_ANSWER: NotificationKindTranslation;
     DEEP_RESEARCH_READY: NotificationKindTranslation;
     DEEP_RESEARCH_FAILED: NotificationKindTranslation;
     SEARCH_PROVIDER_OUT_OF_CREDIT: NotificationKindTranslation;

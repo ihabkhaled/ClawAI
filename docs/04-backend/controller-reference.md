@@ -61,13 +61,16 @@ The shapes below are for VS Code and API clients.
 
 ### ChatMessagesController — `/api/v1/chat-messages`
 
-| Method | Endpoint                          | Auth   | Description             | Request Body                                                                    | Response                             |
-| ------ | --------------------------------- | ------ | ----------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
-| POST   | `/chat-messages`                  | Bearer | Send message            | `CreateMessageDto`                                                              | `ChatMessage`                        |
-| GET    | `/chat-messages/thread/:threadId` | Bearer | List messages in thread | Query: before (cursor), limit                                                   | `CursorPaginatedResult<ChatMessage>` |
-| GET    | `/chat-messages/:id`              | Bearer | Get message by ID       | None                                                                            | `ChatMessage`                        |
-| POST   | `/chat-messages/:id/regenerate`   | Bearer | Regenerate AI response  | Optional `{routingMode, provider, model}` — see api-reference-chat.md (ADR-132) | `ChatMessage`                        |
-| PATCH  | `/chat-messages/:id/feedback`     | Bearer | Set feedback on message | `{ feedback }`                                                                  | `ChatMessage`                        |
+| Method | Endpoint                                       | Auth   | Description                                                    | Request Body                                                                    | Response                             |
+| ------ | ---------------------------------------------- | ------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
+| POST   | `/chat-messages`                               | Bearer | Send message                                                   | `CreateMessageDto`                                                              | `ChatMessage`                        |
+| GET    | `/chat-messages/thread/:threadId`              | Bearer | List messages in thread                                        | Query: before (cursor), limit                                                   | `CursorPaginatedResult<ChatMessage>` |
+| GET    | `/chat-messages/:id`                           | Bearer | Get message by ID                                              | None                                                                            | `ChatMessage`                        |
+| POST   | `/chat-messages/:id/regenerate`                | Bearer | Regenerate AI response                                         | Optional `{routingMode, provider, model}` — see api-reference-chat.md (ADR-132) | `ChatMessage`                        |
+| PATCH  | `/chat-messages/:id/feedback`                  | Bearer | Set feedback on message                                        | `{ feedback }`                                                                  | `ChatMessage`                        |
+| GET    | `/chat-messages/pictures/settings`             | Bearer | Whether answers have picture cards (ADR-359)                   | None                                                                            | `AnswerPicturesSettings`             |
+| POST   | `/chat-messages/:messageId/pictures`           | Bearer | Picture cards of an answer; starts them once (ADR-359)         | None                                                                            | `AnswerPicturesResponse`             |
+| POST   | `/chat-messages/thread/:threadId/reply-choice` | Bearer | Pick the reply of a comparison the chat goes on with (ADR-351) | `{ messageId }`                                                                 | `{ threadId, chosenMessageId }`      |
 
 ### ChatStreamController — `/api/v1/chat-messages` (SSE)
 

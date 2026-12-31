@@ -64,6 +64,7 @@ const usage = {
   queued: 0,
   jobsToday: 0,
   userStartsToday: 0,
+  queuedFree: 0,
   platformCommittedMicroUsd: 0,
   userMonthSpentMicroUsd: 0,
 };
@@ -72,7 +73,7 @@ const admission = (over: Partial<DeepJobAdmissionInput> = {}): DeepJobAdmissionI
   facts,
   usage,
   startsPerUserPerDay: 20,
-  queuePlacesReservedForPaid: 3,
+  maxQueuedFreeJobs: 7,
   reserveMicroUsd: 0,
   userBudgetMicroUsd: null,
   ...over,
@@ -109,28 +110,14 @@ describe('who may start a job', () => {
     expect(loadRefusalOf(admission({ usage: { ...usage, ...load } }))).toBe(refusal);
   });
 
-  it('keeps queue places for paid plans: ten Free starts cannot fill the queue', () => {
-    const free = { ...facts, planSlug: 'free' };
-    const at = (queued: number, who: typeof facts) =>
-      loadRefusalOf(admission({ facts: who, usage: { ...usage, queued } }));
+  it('gives every plan every queue place: the queue is first come, first served', () => {
+    for (const planSlug of ['free', 'pro', null]) {
+      const at = (queued: number) =>
+        loadRefusalOf(admission({ facts: { ...facts, planSlug }, usage: { ...usage, queued } }));
 
-    expect(at(6, free)).toBeNull();
-    expect(at(7, free)).toBe(DeepJobRefusal.QUEUE_FULL);
-    expect(at(7, { ...facts, planSlug: 'pro' })).toBeNull();
-    expect(at(9, { ...facts, planSlug: 'pro' })).toBeNull();
-    expect(at(10, { ...facts, planSlug: 'pro' })).toBe(DeepJobRefusal.QUEUE_FULL);
-    expect(at(9, { ...facts, planSlug: 'free', isAdmin: true })).toBeNull();
-    expect(at(7, { ...facts, planSlug: null })).toBe(DeepJobRefusal.QUEUE_FULL);
-  });
-
-  it('never reserves the whole queue: the reserve stays below the cap', () => {
-    const free = { ...facts, planSlug: 'free' };
-    const all = admission({ facts: free, queuePlacesReservedForPaid: 50 });
-
-    expect(loadRefusalOf({ ...all, usage: { ...usage, queued: 0 } })).toBeNull();
-    expect(loadRefusalOf({ ...all, usage: { ...usage, queued: 1 } })).toBe(
-      DeepJobRefusal.QUEUE_FULL,
-    );
+      expect(at(9)).toBeNull();
+      expect(at(10)).toBe(DeepJobRefusal.QUEUE_FULL);
+    }
   });
 
   it('holds the platform and the user money budgets', () => {
@@ -527,5 +514,18 @@ describe('provider rules', () => {
     const penalized = Date.now();
     await pacer.wait(0);
     expect(Date.now() - penalized).toBeGreaterThanOrEqual(70);
+  });
+
+  it('says how long a search waited behind other jobs, past its own spacing', async () => {
+    const pacer = new DeepResearchPacerService();
+    const [first, second, third] = await Promise.all([
+      pacer.wait(40),
+      pacer.wait(40),
+      pacer.wait(40),
+    ]);
+
+    expect(first).toBe(0);
+    expect(second).toBeLessThanOrEqual(1);
+    expect(third).toBeGreaterThanOrEqual(30);
   });
 });

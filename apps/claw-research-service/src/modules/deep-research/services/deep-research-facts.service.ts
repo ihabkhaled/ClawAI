@@ -49,6 +49,7 @@ export class DeepResearchFactsService {
         readable: true,
         isAdmin: lookup.value.isAdmin === true,
         planSlug: lookup.value.plan?.slug ?? null,
+        openTier: lookup.value.plan?.isTrial === true || lookup.value.plan?.isDefault === true,
         researchAllowed: hasPlanFeature(lookup.value, RUNTIME_CRAWL_PLAN_FEATURE),
       };
     } catch (error) {

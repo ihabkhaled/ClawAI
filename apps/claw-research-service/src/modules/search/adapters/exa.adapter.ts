@@ -25,6 +25,9 @@ import type {
   SearchResult,
 } from '../types/search.types';
 
+import { publishedRangeOf } from '../utilities/search-date-filter.utility';
+import { describeSecretBearingFailureForLog } from '../../../common/utilities/describe-fetch-failure.utility';
+
 @Injectable()
 export class ExaAdapter implements SearchAdapter {
   readonly kind = SearchProviderKind.EXA;
@@ -52,7 +55,7 @@ export class ExaAdapter implements SearchAdapter {
         : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Exa health check failed: ${message}`);
+      this.logger.warn(`Exa health check failed: ${describeSecretBearingFailureForLog(error)}`);
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }
@@ -63,7 +66,10 @@ export class ExaAdapter implements SearchAdapter {
     }
 
     const start = Date.now();
+    const range = publishedRangeOf(request.filters);
     const body = JSON.stringify({
+      ...(range.from === null ? {} : { startPublishedDate: `${range.from}T00:00:00.000Z` }),
+      ...(range.to === null ? {} : { endPublishedDate: `${range.to}T23:59:59.999Z` }),
       query: request.query,
       numResults: request.maxResults,
       // `auto` lets Exa pick its keyword or neural search per query; the page text is bounded by a setting, the

@@ -4,10 +4,9 @@
  * before reading nested fields off a malformed response.
  */
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return undefined;
-  }
-  return value as Record<string, unknown>;
+  return value === null || typeof value !== 'object' || Array.isArray(value)
+    ? undefined
+    : (value as Record<string, unknown>);
 }
 
 /**
@@ -20,10 +19,7 @@ export function toTokenCount(value: unknown): number | undefined {
     return undefined;
   }
   const coerced = Number(value);
-  if (!Number.isFinite(coerced) || coerced < 0) {
-    return undefined;
-  }
-  return Math.floor(coerced);
+  return !Number.isFinite(coerced) || coerced < 0 ? undefined : Math.floor(coerced);
 }
 
 /**
@@ -34,10 +30,8 @@ export function readCount(
   record: Record<string, unknown> | undefined,
   key: string,
 ): number | undefined {
-  if (record === undefined) {
-    return undefined;
-  }
-  return toTokenCount(record[key]);
+  // oxlint-disable-next-line security/detect-object-injection -- the key is a field name written by the caller, never request data
+  return record === undefined ? undefined : toTokenCount(record[key]);
 }
 
 /**
@@ -52,7 +46,21 @@ export function readNestedCount(
   outerKey: string,
   innerKey: string,
 ): number | undefined {
+  // oxlint-disable-next-line security/detect-object-injection -- the keys are field names written by the caller, never request data
   return readCount(asRecord(record?.[outerKey]), innerKey);
+}
+
+/**
+ * The reasoning count a `usage` block states: nested the OpenAI way, else flat at the top level
+ * (Perplexity). It says how much was thought, not whether the completion count already holds it.
+ */
+export function readStatedReasoning(
+  usage: Record<string, unknown> | undefined,
+): number | undefined {
+  return (
+    readNestedCount(usage, 'completion_tokens_details', 'reasoning_tokens') ??
+    readCount(usage, 'reasoning_tokens')
+  );
 }
 
 /**
@@ -65,8 +73,5 @@ export function readNestedCount(
  */
 export function sumDefinedCounts(...values: Array<number | undefined>): number | undefined {
   const present = values.filter((value): value is number => value !== undefined);
-  if (present.length === 0) {
-    return undefined;
-  }
-  return present.reduce((total, value) => total + value, 0);
+  return present.length === 0 ? undefined : present.reduce((total, value) => total + value, 0);
 }

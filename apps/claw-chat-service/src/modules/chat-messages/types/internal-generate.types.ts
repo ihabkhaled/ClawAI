@@ -57,7 +57,7 @@ export type InternalGenerateSettleResponse = {
   costMicroUsd?: number;
 };
 
-/** A provider reply as the internal endpoint reads it (`unreportedOutputTokens` = hidden thinking). */
+/** A provider reply as the internal endpoint reads it (proven hidden thinking is in `outputTokens`). */
 export type InternalGenerateReply = LlmResponse;
 
 export type InternalGenerateResponse = {
@@ -96,7 +96,7 @@ export type InternalGenerateResponse = {
   platformPaid?: true;
   /** Present when the caller asked to settle: nothing is charged or counted yet. */
   settlement?: InternalGenerateSettlementTicket;
-  /** Thinking tokens the provider billed and left out of `outputTokens`. */
+  /** Tokens the provider billed that are not in `outputTokens`: no user pays them, a paying caller books them. */
   unreportedOutputTokens?: number;
 };
 
@@ -140,11 +140,18 @@ export type PreparedInternalGenerate = {
   images: readonly InternalGenerateImage[];
   /** What the images count as prompt tokens, in the hold and in any estimated usage. */
   imagePromptTokens: number;
+  /** The held output limit sent to the provider: the answer budget and any thinking room (ADR-357). */
   cappedMaxTokens: number;
   /** Sent to a Gemini model that would otherwise spend the output cap thinking. */
   reasoningEffort?: string;
-  /** Room for a model that cannot turn thinking off: sent to the provider, never held or charged. */
-  thinkingRoomTokens: number;
+  /** The model's lowest level, sent so a helper does not think at the provider's own default (ADR-358). */
+  defaultEffort?: string;
+};
+
+/** How internal generate learns a model's lowest level, and records one the provider refused. */
+export type InternalGenerateEffortDefaults = {
+  resolve: (provider: string, model: string) => Promise<string | undefined>;
+  refused: (provider: string, model: string, value: string) => void;
 };
 
 /** The slice of an HTTP response the NDJSON writer needs, so a test can hand it a plain object. */

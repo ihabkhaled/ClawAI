@@ -92,6 +92,8 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
   deleteAfterMessage: vi.fn().mockResolvedValue(0),
   findToolRowsByThreadId: vi.fn().mockResolvedValue([]),
   replaceContent: vi.fn().mockResolvedValue(undefined),
+  findResearchMessage: vi.fn(),
+  createResearchSeed: vi.fn(),
 });
 
 const mockThreadsRepository = (): Partial<Record<keyof ChatThreadsRepository, Mock>> => ({
@@ -461,6 +463,98 @@ describe('ChatMessagesService', () => {
           service.createMessage('user-1', { threadId: 'thread-1', content: 'Why?', quotes }, ''),
         ).rejects.toMatchObject({ code: 'QUOTE_SOURCE_NOT_FOUND', status: 404 });
         expect(messagesRepo.createUserMessageWithinDailyLimit).not.toHaveBeenCalled();
+      });
+
+      // Rich answers stage 6: the answers are checked against the set stored in THIS thread and the
+      // server writes the words, before anything is counted or stored.
+      describe('answers to a question set', () => {
+        const source = {
+          ...mockMessage,
+          id: 'msg-q',
+          role: 'ASSISTANT',
+          metadata: {
+            blocks: {
+              v: 1,
+              items: [
+                {
+                  id: 'b2',
+                  kind: 'questions',
+                  setId: 'qs_1',
+                  status: 'open',
+                  items: [
+                    {
+                      id: 'q1',
+                      header: 'Language',
+                      question: 'Which language?',
+                      options: [{ id: 'q1o1', label: 'TypeScript' }],
+                      allowOther: true,
+                      multi: false,
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        };
+        const questionAnswers = {
+          sourceMessageId: 'msg-q',
+          answers: [{ questionId: 'q1', optionIds: ['q1o1'] }],
+        };
+
+        it('stores the composed content and the structured answers', async () => {
+          threadsRepo.findById!.mockResolvedValue(mockThread);
+          messagesRepo.findById.mockResolvedValue(source);
+          messagesRepo.createUserMessageWithinDailyLimit.mockResolvedValue({
+            ...mockMessage,
+            content: '1. Language: TypeScript',
+          });
+
+          await service.createMessage(
+            'user-1',
+            { threadId: 'thread-1', content: '', questionAnswers },
+            '',
+          );
+
+          expect(messagesRepo.createUserMessageWithinDailyLimit).toHaveBeenCalledWith(
+            'user-1',
+            expect.objectContaining({
+              content: '1. Language: TypeScript',
+              metadata: { questionAnswers },
+            }),
+            12,
+          );
+          expect(rabbitMQ.publish).toHaveBeenCalledWith(
+            EventPattern.MESSAGE_CREATED,
+            expect.objectContaining({ content: '1. Language: TypeScript' }),
+          );
+        });
+
+        it('refuses a set of another thread before storing anything', async () => {
+          threadsRepo.findById!.mockResolvedValue(mockThread);
+          messagesRepo.findById.mockResolvedValue({ ...source, threadId: 'thread-2' });
+
+          await expect(
+            service.createMessage(
+              'user-1',
+              { threadId: 'thread-1', content: '', questionAnswers },
+              '',
+            ),
+          ).rejects.toMatchObject({ code: 'QUESTION_SET_NOT_FOUND', status: 404 });
+          expect(messagesRepo.createUserMessageWithinDailyLimit).not.toHaveBeenCalled();
+        });
+
+        it("reads nothing when the thread is not the caller's", async () => {
+          threadsRepo.findById!.mockResolvedValue({ ...mockThread, userId: 'user-2' });
+
+          await expect(
+            service.createMessage(
+              'user-1',
+              { threadId: 'thread-1', content: '', questionAnswers },
+              '',
+            ),
+          ).rejects.toThrow();
+          expect(messagesRepo.findById).not.toHaveBeenCalled();
+        });
       });
 
       it('does not look anything up for a turn without quotes', async () => {
@@ -2298,6 +2392,52 @@ describe('ChatMessagesService', () => {
           code: 'VIDEO_ATTACHMENT_PROVIDER_UNSUPPORTED',
           messageKey: 'chat.errors.videoAttachmentProviderUnsupported',
         },
+      );
+    });
+
+    // Rich answers stage 6: the block is read only when the setting is on and the turn was offered it.
+    it.each([
+      ['on', true],
+      ['off', false],
+    ])('stores a question block as structured data with the setting %s', async (_name, enabled) => {
+      const written =
+        'First:\n\n```claw-questions\n{"questions":[{"question":"Which?","options":["A","B"]}]}\n```';
+      (service as unknown as { tunables: unknown }).tunables = {
+        get: (definition: { key: string; default: unknown }) =>
+          definition.key === 'chat.questionsEnabled' ? enabled : definition.default,
+      };
+      messagesRepo.findRecentByThreadId.mockResolvedValue([mockMessage]);
+      threadsRepo.findById!.mockResolvedValue({ ...mockThread, origin: 'WEB' });
+      executionManager.execute!.mockResolvedValue({
+        content: written,
+        provider: 'GEMINI',
+        model: 'gemini-2.5-flash',
+        inputTokens: 1,
+        outputTokens: 1,
+        latencyMs: 1,
+        usedFallback: false,
+      });
+      messagesRepo.create.mockResolvedValue({ ...mockMessage, role: 'ASSISTANT' });
+
+      await service.handleMessageRouted({
+        messageId: 'msg-1',
+        threadId: 'thread-1',
+        selectedProvider: 'GEMINI',
+        selectedModel: 'gemini-2.5-flash',
+        routingMode: 'MANUAL_MODEL',
+        timestamp: new Date().toISOString(),
+      });
+
+      const stored = messagesRepo.create.mock.calls.at(-1)?.[0] as {
+        content: string;
+        metadata?: { blocks?: unknown };
+      };
+      expect(stored.content).toBe(enabled ? 'First:\n\n1. Which?\n   - A) A\n   - B) B' : written);
+      expect(stored.metadata?.blocks === undefined).toBe(!enabled);
+      expect(executionManager.execute!.mock.calls[0]?.[1]).toEqual(
+        enabled
+          ? expect.objectContaining({ questionsOffered: expect.anything() })
+          : expect.not.objectContaining({ questionsOffered: expect.anything() }),
       );
     });
 

@@ -10,6 +10,13 @@ export const planReplySchema = z.object({
   countries: z.array(z.unknown()).max(200).optional(),
   languages: z.array(z.unknown()).max(200).optional(),
   queries: z.array(z.unknown()).max(1000).optional(),
+  // A bad value here drops the date hint, never the plan.
+  recency: z.enum(['day', 'week', 'month', 'year', 'all']).optional().catch(undefined),
+  eventDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/u)
+    .optional()
+    .catch(undefined),
 });
 
 export const planQuerySchema = z.object({

@@ -14,7 +14,7 @@ import {
 import { DEEP_JOB_SNIPPET_MAX_CHARS } from '../constants/deep-research.constants';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
 import type { FetchResult } from '../../fetch/types/fetch.types';
-import type { DeepJobReadPageResult } from '../types/deep-discovery.types';
+import type { DeepJobReadOutcome, DeepJobReadPageResult } from '../types/deep-discovery.types';
 
 const HTTP_STATUS = /\bHTTP (\d{3})\b/u;
 /** 408 and 429 are 4xx answers that say "try again", unlike 404 or 403. */
@@ -98,6 +98,49 @@ export function readRouteOf(
  * A fetched page as the job keeps it: an excerpt, its hash and its route. Null when only a shell came back (the
  * page was not read). The full text is never kept past this call.
  */
+/**
+ * Which pages of a wave actually got their turn. No fetch starts after the pages phase ended: a page never started
+ * stays unread however long it waited behind other reads. One already being fetched is left to finish (the batch waits
+ * up to `DEEP_PAGES_FINISH_FACTOR` phases), so a page is not cut off for having got its turn late.
+ */
+export function pageTurns(phaseMs: number): {
+  started: Set<string>;
+  over: () => boolean;
+  begin: (id: string) => void;
+} {
+  const deadlineAt = Date.now() + phaseMs;
+  const started = new Set<string>();
+  const over = (): boolean => Date.now() >= deadlineAt;
+  const begin = (id: string): void => {
+    if (over()) {
+      throw new Error('pages phase is over: no fetch may start');
+    }
+    started.add(id);
+  };
+  return { started, over, begin };
+}
+
+/**
+ * What each page of a wave ended as. A page refused before any fetch (the money cap) is an answer; a page that never
+ * started was never tried (DEFERRED); one that started and did not answer in time is a TIMEOUT.
+ */
+export function wavePageOutcomes(
+  wave: ReadonlyArray<{ id: string }>,
+  batch: ReadonlyArray<{ status: string; value?: DeepJobReadOutcome }>,
+  started: ReadonlySet<string>,
+): DeepJobReadOutcome[] {
+  return wave.map(({ id }, index): DeepJobReadOutcome => {
+    const settled = batch.at(index);
+    const value = settled?.status === 'OK' ? settled.value : undefined;
+    if (value !== undefined && (started.has(id) || value.kind === 'BLOCKED')) {
+      return value;
+    }
+    return started.has(id)
+      ? { kind: 'FAILED', id, failure: DeepJobReadFailure.TIMEOUT, attempts: 1 }
+      : { kind: 'DEFERRED', id };
+  });
+}
+
 export function readResultOf(result: FetchResult): DeepJobReadPageResult | null {
   const excerpt = result.content.slice(0, DEEP_JOB_SNIPPET_MAX_CHARS);
   if (result.thinContent === true || excerpt.trim().length === 0) {

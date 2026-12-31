@@ -70,12 +70,13 @@ function withBudget(options: HarnessOptions = {}, planCap: number | null = PLAN_
 
 /** The ledger's rule: one refund per charge, whatever the number of callers. */
 function refundUnused(h: Harness): ReturnType<typeof vi.fn> {
-  return vi.fn(async (input: { creditRequestId: string; keepMicroUsd: bigint }) => {
+  return vi.fn(async (input: { creditRequestIds: readonly string[]; keepMicroUsd: bigint }) => {
     await Promise.resolve();
-    const paid = h.charged.get(input.creditRequestId) ?? 0n;
+    const [charge = ''] = input.creditRequestIds;
+    const paid = h.charged.get(charge) ?? 0n;
     const back = paid - input.keepMicroUsd;
-    if (!h.refunded.has(input.creditRequestId)) {
-      h.refunded.add(input.creditRequestId);
+    if (!h.refunded.has(charge)) {
+      h.refunded.add(charge);
       h.wallet.available += back;
     }
     return { pending: false, refundedMicroUsd: paid - input.keepMicroUsd };
@@ -199,17 +200,18 @@ describe('the per-job money cap on the allowance answer', () => {
     expect(snapshot.budget).toEqual({
       minMicroUsd: settings.deepResearchBudgetMinMicroUsd.default,
       maxMicroUsd: settings.deepResearchBudgetMaxMicroUsd.default,
-      defaultMicroUsd: PLAN_CAP,
-      marginBps: settings.deepResearchBudgetMarginBps.default,
+      defaultMicroUsd: settings.deepResearchBudgetMinMicroUsd.default,
     });
   });
 
-  it('keeps the default inside the range when the plan cap is outside it', () => {
+  it('gives a customer the range only: no margin, and a default that never follows a plan cap', () => {
     const range = { minMicroUsd: 1_000_000, maxMicroUsd: 20_000_000, marginBps: 1060 };
 
-    expect(toBudgetTerms(range, 50_000).defaultMicroUsd).toBe(1_000_000);
-    expect(toBudgetTerms(range, 90_000_000).defaultMicroUsd).toBe(20_000_000);
-    expect(toBudgetTerms(range, null).defaultMicroUsd).toBe(1_000_000);
+    expect(toBudgetTerms(range)).toEqual({
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 20_000_000,
+      defaultMicroUsd: 1_000_000,
+    });
   });
 });
 
@@ -227,6 +229,9 @@ describe('buying one extra job with a budget: the hold', () => {
     });
     expect(h.wallet.available).toBe(5n * DOLLAR);
     expect([...h.charged.values()]).toEqual([5n * DOLLAR]);
+    // The internal answer keeps the job's spending cap (research-service needs it) and never carries the margin.
+    expect(result.maxCostMicroUsd).toBeGreaterThan(0);
+    expect(JSON.stringify(result)).not.toMatch(/marginBps/iu);
   });
 
   it('freezes the margin on the row, so a setting changed mid-job cannot move what was bought', async () => {
@@ -577,5 +582,46 @@ describe('the budget arithmetic', () => {
   it('sells at cost when the margin is 0', () => {
     expect(budgetSpendCap(5_000_000n, 0)).toBe(5_000_000);
     expect(budgetKeep(5_000_000n, 3_000_000n, 0)).toBe(3_000_000n);
+  });
+});
+
+// The budget rules as they are today, number by number, so that changing any of them is a deliberate act.
+describe('the budget rules as they are today (DR-101)', () => {
+  it.each([
+    [0, 3_000_000],
+    [1_000, 2_727_272],
+    [2_500, 2_400_000],
+    [5_000, 2_000_000],
+  ])('at %s basis points a 3,000,000 budget lets the job spend %s', (margin, cap) => {
+    expect(budgetSpendCap(3_000_000n, margin)).toBe(cap);
+  });
+
+  it.each([
+    [1_000_000n, 2_500, 1_250_000n],
+    [1_000_001n, 2_500, 1_250_002n],
+    [2_399_999n, 2_500, 2_999_999n],
+    [2_400_000n, 2_500, 3_000_000n],
+    [2_400_001n, 2_500, 3_000_000n],
+    [1_000_000n, 5_000, 1_500_000n],
+  ])(
+    'a job that spent %s at %s basis points keeps %s of a 3,000,000 budget',
+    (spent, margin, keep) => {
+      expect(budgetKeep(3_000_000n, spent, margin)).toBe(keep);
+    },
+  );
+
+  it('accepts a margin setting from 0 to 5000 basis points and no more', () => {
+    expect(settings.deepResearchBudgetMarginBps).toMatchObject({ min: 0, max: 5_000 });
+  });
+
+  it('keeps only the spend for a bought budget whose row has no stored margin', async () => {
+    const h = withBudget({ creditMicroUsd: 10n * DOLLAR });
+    await h.service.admit(buy('b1', 5_000_000), NOW);
+    (h.rows[0] as BudgetRow).budgetMarginBps = null;
+
+    const result = await settle(h, 'b1', DeepResearchSettlement.CONSUME, 2_000_000);
+
+    expect(result.refundedMicroUsd).toBe(3_000_000);
+    expect(h.wallet.available).toBe(8n * DOLLAR);
   });
 });

@@ -1,5 +1,7 @@
 # Load-bearing facts that surprise people
 
+Review when: the code behind a listed fact changes.
+
 Short facts that cost an agent hours when missed. Each links to its canonical
 home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 
@@ -80,7 +82,7 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   billed pick is checked and counted by chat at CHARGE (live adds nothing or it counts twice), a Free pick is held, settled
   and released by live through auth's reserve, finalize and release (one `highlight_token_holds` row per attempt id,
   written before each non-idempotent auth call). An empty window pauses with `TOKENS`, blocks a new job and a resume
-  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); hidden thinking is never billed; the billed picks of one user run one at a
+  (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); thinking counts and is billed as output (ADR-357); the billed picks of one user run one at a
   time under a Redis turn (`highlight:pick-lease:<userId>`, 12 min TTL), so two jobs cannot pass the same last room
   ([ADR-257](../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)).
 - **Highlight speech, caption and moment quality ([ADR-303](../docs/13-adr/adr-303-highlight-quality-speech-moments-research.md)):**
@@ -144,13 +146,42 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   `/admin/settings/<scope>` with a reason, bounds and an audit row, live within the 60 s cache. The seeder is `ON CONFLICT DO NOTHING`:
   never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
   [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).
+- **Every new chat opens with the progress board, and a new one follows every 2 minutes while work runs** (owner,
+  2026-12-30). The `SessionStart` hook
+  `.claude/hooks/progress-board.mjs` draws it once when a session opens; nothing checks the 2-minute resend ([rules/79](../rules/79-every-progress-answer-shows-the-board.md) items 9 and 10).
+- **"Is it documented?" has one answer:** [the shipped record](../docs/changes/shipped-record.md), generated from git by the release,
+  or `npm run record -- --find=<words>` for what is not released yet ([rules/63](../rules/63-docs-move-with-code.md#the-shipped-record)).
 - **A progress bar is a step reached, not time left.** `npm run progress:board` reads it from an agent's report or activity log; a report older than
   the board's `since` does not count, and an open part keeps its parent below 100% ([rules/79](../rules/79-every-progress-answer-shows-the-board.md)).
+- **In Deep research, "could not be opened" is `pagesAttempted - pagesRead`, never `sourcesFound - pagesRead`** (on 2026-12-30 one job
+  found 426 links, tried 100 and was shown as hundreds refused). A search provider's own page text (Exa, Firecrawl, Brave, Ollama) counts as a
+  read without spending a page, only where our own fetch would be allowed.
 - **A bought Deep research is a budget, held at start and refunded for what it did not spend.** `admit` with `budgetMicroUsd` charges the budget (range from
   `auth.deepResearchBudgetMin/MaxMicroUsd`), freezes the fee (`auth.deepResearchBudgetMarginBps`, 1060) on the `deep_research_admissions` row, and the job may spend `floor(budget * 10000 / (10000 + bps))`.
-  CONSUME carries the spend and refunds the rest once; RELEASE refunds all. Each plan's per-job cap is `Plan.deepResearchMaxCostMicroUsdPerJob`; research-service uses auth's cap and keeps the bounds row as fallback. A job at its cap still writes its report ([ADR-311](../docs/13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md)).
+  CONSUME carries the spend and refunds the rest once, over all its charges, from the kept amount stored when the job ended (`keep_micro_usd`); RELEASE refunds all. Each plan's per-job cap is `Plan.deepResearchMaxCostMicroUsdPerJob`; research-service uses auth's cap and keeps the bounds row as fallback. The cap and the margin are internal: no answer to a user carries either (2026-12-30). A job at its cap still writes its report ([ADR-311](../docs/13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md)).
 - **The deployer cleans Docker after every deployment; never clean production by hand with a broad prune.** After a deployment that built, once the result is known and any rollback is done, `scripts/deploy-prod.sh` runs `docker image prune -f` (dangling images only), then bounds the BuildKit cache at 10 GB (`--max-used-space`, `--keep-storage` on an old CLI), then logs the disk use and WARNs above 20% (target 10-20% used). Never `system prune`, `image prune -a` or a volume prune: `:claw-rollback` images and database volumes live there. Unused tagged images are left alone on purpose (on-demand `docker run` jobs). [runbook](../docs/11-runbooks/runbook-production-disk-cleanup.md)
 - **Backups keep nothing on the server, and a database is backed up because of what it is, not its name.** Every Postgres, MongoDB, Redis and RabbitMQ container is found by image and streamed `zstd` then `age` to Google Drive (no dump file on disk); a running one with no file fails the run. A new dump path must go through `stream_to_remote` and get its restore twin in `claw-restore.sh`. A restore writes only into targets named with `--confirm-overwrite`, and is never tested against a real database ([runbook](../docs/11-runbooks/runbook-backups.md)).
+- **The Deep research pause states and the `WALLET` billing value are in the database before anything writes them
+  (2026-12-30).** An image from before that release cannot read a row that holds one, so going back further needs the
+  [runbook](../docs/11-runbooks/runbook-deep-research-storage-rollback.md). A NULL price policy version means the existing rules.
+- **A Deep research job's cap carries spent + held + report reserve** (`committedMicroUsdOf`). Holds are written only for a
+  price rule above 1, which no image starts yet; `research_jobs.heldMicroUsd` is not the cost ledger's column of the same name.
+- **Deleting a Deep research report never changes what is owed, and its money rows stay (2026-12-30).** The owner's delete and the
+  retention sweep empty a `research_jobs` row and keep it, with its charges and the mark `[deleted]` when a report existed: that
+  mark decides charge or refund. Only an account deletion removes the rows
+  ([guide](../docs/04-backend/service-guide-research.md#update-2026-12-30---the-money-of-a-job-outlives-its-report)).
+- **An image runs only the Deep research price rules it lists** (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES` in auth,
+  `DEEP_IMPLEMENTED_PRICE_POLICIES` in research, 2026-12-30). A job of any other rule is left untouched and never blocks the ones
+  behind it. Add a number to both lists only in the release whose code can price it.
+- **Under the Deep research rule with an accepted limit, the owner's cancel is charged what was used and is never compensated
+  or given back; our own failure gives everything back** (2026-12-30, dark). Past the full-price share the job itself and each option pay their
+  full price, delivered or cancelled. Failed calls never count as used (2026-12-31). research-service sends why the job ended and what each part
+  did, auth-service computes every amount from terms frozen at the start
+  ([guide](../docs/04-backend/service-guide-auth.md#update-2026-12-30---a-wallet-job-from-start-to-refund-dark)).
+- **The deployer refuses an image below the price floor, with no override** (2026-12-30). auth, research (API, worker,
+  browser) and chat images carry `LABEL claw.deep-research.price-rules`; a deploy or rollback to one without it is refused.
+  Adding a price rule means raising the label in the same change; moving a fence file means moving its path in
+  `scripts/deploy-prod.sh`. [2.5b](../docs/PRODUCTION_DEPLOYMENT.md#25b-the-price-floor-images-that-may-never-run-again)
 - **Deep research is admitted by auth-service, and its dollar is charged at start, never held.** One place decides
   (`internal/deep-research/admit`, `settle`, `allowance/:userId`): administrator, plan, Free guards, the plan's monthly
   count, consent, credit. A job runs up to 24 hours but the credit sweeper reclaims any open hold after 15 minutes, so
@@ -180,3 +211,9 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   off (`media.check.enabled`) and the storyboard writer uses the admin planner models.** Read the module's own doc before promising any of them.
 - **Vendor web search and code runs are decided in one pure function (`decideVendorTool`)** and only for CHAT and COMPARE; never add a second
   decision place. The hold is the maximum uses times the seeded rate; a missing rate means the tool is not offered.
+
+- **A model the provider retired is redirected by a dated table** (chat-service `model-retirement.constants.ts`, and a
+  copy in the coding agent). Ollama's lifecycle page can lag: read `retirement_on` from `/api/show` ([ADR-338](../docs/13-adr/adr-338-a-retired-model-pick-moves-to-its-successor.md)).
+- **A spec that fakes a service host must set the matching `*_URL` variable itself.** `assertSafeRequestUrl` allows any host when no `*_URL`
+  variable is set (a developer shell) and only the named ones when some are (CI), so such a spec passes locally and fails in CI. Reproduce with
+  `OLLAMA_BASE_URL=http://localhost:11434` set (`public-chat-share-owner.spec.ts`).

@@ -543,6 +543,12 @@
     },
     {
       "location": "~",
+      "port": 4006,
+      "service": "file-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "~",
       "port": 4008,
       "service": "ollama-service",
       "source": "infra/nginx/locations.conf"
@@ -563,6 +569,12 @@
       "location": "~",
       "port": 4017,
       "service": "llamacpp-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "~*",
+      "port": 4016,
+      "service": "research-service",
       "source": "infra/nginx/locations.conf"
     },
     {

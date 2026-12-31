@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { CreditDualConsumptionNotice } from '@/components/billing/credit-dual-consumption-notice';
 import { CreditPackagePicker } from '@/components/billing/credit-package-picker';
 import { GatewaySelect } from '@/components/billing/gateway-select';
+import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -53,6 +54,7 @@ export function CreditTopupDialog({
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-4">
+          <PortalPricingStageNotice />
           {isTrialEnded === true ? (
             <p role="note" className="text-destructive text-sm">
               {t('billing.credit.trialEnded')}

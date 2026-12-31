@@ -36,6 +36,8 @@ export type ModelAccessEntry = {
   provider: string;
   model: string;
   allowed: boolean;
+  // True when the plan's credit cannot pay for it (ADR-350): the pickers leave it out.
+  hidden?: boolean;
   // The cost BAND only (rule 37: never a rate). Absent when routing could not answer, so an old
   // or degraded picker simply shows no mark.
   costClass?: ModelCostClass;

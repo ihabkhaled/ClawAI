@@ -1,3 +1,8 @@
+import {
+  DeepResearchBudgetChoice,
+  type DeepResearchOptionCap,
+  type DeepResearchQuoteLine,
+} from '@claw/shared-types';
 import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import {
   DEEP_JOB_ACADEMIC_CALLS,
@@ -6,10 +11,13 @@ import {
   DEEP_JOB_PAGES_CEILING,
   DEEP_JOB_QUERIES_CEILING,
 } from '../constants/deep-research.constants';
+import { DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE } from '../constants/deep-admission.constants';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import { newestPricePolicy } from './deep-price-policy.utility';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
-import type { DeepSizeBounds } from '../types/deep-admission.types';
+import type { DeepJobStartRequest, DeepSizeBounds } from '../types/deep-admission.types';
+import type { DeepJobOptionTerms } from '../types/deep-job-option.types';
 import type {
   DeepJobAdmissionInput,
   DeepJobCaps,
@@ -18,6 +26,15 @@ import type {
   DeepJobSettings,
   DeepJobUserFacts,
 } from '../types/deep-research.types';
+
+/** True for Prisma's P2028. Read by shape: the generated client can exist twice. */
+export function isTransactionUnavailable(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE
+  );
+}
 
 /**
  * The plan's optional bounds row. It no longer decides whether a user may start (auth-service does, ADR-307):
@@ -68,10 +85,47 @@ export function snapshotCapOf(
 }
 
 /** The `budgetMicroUsd` field of an admit call, present only when the person bought a budget. */
-export function budgetFieldOf(budgetMicroUsd: number | null): {
+export function budgetFieldOf(
+  budgetMicroUsd: number | null,
+  options: DeepResearchQuoteLine[] = [],
+): {
   budgetMicroUsd?: number;
+  options?: DeepResearchQuoteLine[];
 } {
-  return budgetMicroUsd === null ? {} : { budgetMicroUsd };
+  // Options are paid inside a budget, so without one they are never sent.
+  if (budgetMicroUsd === null) return {};
+  return options.length === 0 ? { budgetMicroUsd } : { budgetMicroUsd, options };
+}
+
+/** The second limit the person accepted, so auth-service checks it before it charges. An older rule has none. */
+export function secondLimitFieldOf(
+  request: Pick<DeepJobStartRequest, 'budgetMicroUsd' | 'budgetChoice' | 'secondLimitMicroUsd'>,
+): { secondLimitMicroUsd?: number } {
+  const goesOn = request.budgetChoice === DeepResearchBudgetChoice.CONTINUE_TO_SECOND_LIMIT;
+  return !goesOn ||
+    request.budgetMicroUsd === null ||
+    request.secondLimitMicroUsd === undefined ||
+    newestPricePolicy().pricePolicyVersion === undefined
+    ? {}
+    : { secondLimitMicroUsd: request.secondLimitMicroUsd };
+}
+
+/**
+ * The option caps the admission answered with, each with the units the person was shown (auth-service refuses a start
+ * whose units are not the offered ones); an answer without caps adds no field.
+ */
+export function optionCapsFieldOf(
+  optionCaps: DeepResearchOptionCap[] | undefined,
+  chosen: readonly DeepResearchQuoteLine[] = [],
+): { optionCaps?: DeepJobOptionTerms[] } {
+  return optionCaps === undefined
+    ? {}
+    : {
+        optionCaps: optionCaps.map((cap) => {
+          const plannedUnits = chosen.find((option) => option.key === cap.key)?.plannedUnits;
+          return plannedUnits === undefined ? cap : { ...cap, plannedUnits };
+        }),
+      };
 }
 
 export function effectiveCaps(
@@ -145,15 +199,15 @@ function moneyRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | null {
     : null;
 }
 
-/** A paid plan (or an admin) may fill every queue place; Free and trial starts stop short of the reserved ones. */
-export function queuePlacesOpenTo(input: DeepJobAdmissionInput): number {
-  const { settings, facts } = input;
-  const paid = facts.isAdmin || (facts.planSlug !== null && facts.planSlug !== PLAN_SLUG_FREE);
-  const reserved = Math.min(
-    input.queuePlacesReservedForPaid,
-    Math.max(0, settings.maxQueuedJobs - 1),
-  );
-  return paid ? settings.maxQueuedJobs : settings.maxQueuedJobs - reserved;
+/** Free and no-plan accounts stop one place short of the queue cap at least, so they cannot lock out payers. */
+function freeQueueFull(input: DeepJobAdmissionInput): boolean {
+  const { settings, facts, usage } = input;
+  const named = facts.planSlug !== null && facts.planSlug !== PLAN_SLUG_FREE;
+  if (facts.isAdmin || (named && facts.openTier !== true)) {
+    return false;
+  }
+  const open = Math.min(input.maxQueuedFreeJobs, settings.maxQueuedJobs - 1);
+  return usage.queuedFree >= Math.max(1, open);
 }
 
 /** The load and money bounds, decided under the admission lock. Null = the job may start. */
@@ -165,11 +219,19 @@ export function loadRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | nu
   if (usage.userStartsToday >= input.startsPerUserPerDay) {
     return DeepJobRefusal.TOO_MANY_STARTS;
   }
-  if (usage.queued >= queuePlacesOpenTo(input)) {
+  // One queue, first come, first served; only how much of it Free accounts may hold is capped.
+  if (usage.queued >= settings.maxQueuedJobs || freeQueueFull(input)) {
     return DeepJobRefusal.QUEUE_FULL;
   }
   if (usage.jobsToday >= settings.platformJobsPerDay) {
     return DeepJobRefusal.PLATFORM_DAILY_LIMIT;
   }
   return moneyRefusalOf(input);
+}
+
+/** The days the report is kept, as auth-service froze them; no field when it froze none. */
+export function retentionFieldOf(days: number | null | undefined): {
+  reportRetentionDays?: number;
+} {
+  return typeof days === 'number' ? { reportRetentionDays: days } : {};
 }

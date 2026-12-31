@@ -211,6 +211,8 @@ Every per-service refactor commit MUST follow this exact recipe:
 - **Review checklist** — a refactor that changes behavior and structure in the
   same commit is rejected; split it.
 
+- Mechanism: `tools/lint/architecture/__tests__/rules.test.mjs` - run by `npm run architecture:check`.
+
 ## Definition of done
 
 - [ ] Behavior is unchanged and the existing tests prove it.

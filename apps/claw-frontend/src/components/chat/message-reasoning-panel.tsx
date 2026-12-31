@@ -5,6 +5,7 @@ import { Brain, ChevronDown } from 'lucide-react';
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageReasoningPanelProps } from '@/types/component.types';
+import { pluralText } from '@/utilities/plural-text.utility';
 
 /**
  * The model's stored chain of thought, collapsed.
@@ -19,14 +20,17 @@ import type { MessageReasoningPanelProps } from '@/types/component.types';
  */
 export function MessageReasoningPanel({
   reasoning,
+  durationSeconds = null,
 }: MessageReasoningPanelProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   return (
     <details className="border-border/60 bg-muted/30 group mt-2 rounded-lg border">
       <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium transition-colors">
         <Brain className="h-3.5 w-3.5" aria-hidden="true" />
-        {t('chat.reasoning.title')}
+        {durationSeconds === null
+          ? t('chat.reasoning.title')
+          : pluralText(t, locale, 'reasoningDuration.thoughtFor', durationSeconds)}
         <ChevronDown
           className="ms-auto h-3.5 w-3.5 transition-transform group-open:rotate-180"
           aria-hidden="true"

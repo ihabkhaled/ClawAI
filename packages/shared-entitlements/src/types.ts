@@ -70,6 +70,8 @@ export type UserEntitlements = {
     slug: string;
     name: string;
     isTrial: boolean;
+    // The plan new accounts get. Absent = an older auth-service.
+    isDefault?: boolean;
     trialEndsAt: string | null;
     isTrialExpired: boolean;
     limits: {
@@ -131,6 +133,12 @@ export type UserEntitlements = {
   } | null;
   modelAccessMode?: PlanModelAccessMode;
   allowedCostClasses?: ModelCostClass[];
+  // `PROVIDER/bare-model` keys the plan credit plus bought credit cannot afford (ADR-350). Absent or empty = none
+  // hidden; `ALL_MODELS_HIDDEN_KEY` = every model, because auth could not read the prices.
+  hiddenModels?: string[];
+  // Keys of models outside `allowedCostClasses` that the user's unspent bought credit pays for (ADR-350). Read only
+  // under ALLOW_COST_CLASSES. Absent or empty = none.
+  creditUnlockedModels?: string[];
   // Optional during rolling deploys. ALLOW_COST_CLASSES fails closed when absent.
   // True when PAYG metering is on and the wallet has spendable credit (ADR-139).
   // Optional: an older auth-service omits it, which reads as false (fail closed).
@@ -175,5 +183,10 @@ export enum ModelUsageType {
   JUDGE = 'JUDGE',
   COMPARE = 'COMPARE',
 }
+
+/** `honourBoughtCredit`: the user's wallet hold pays for this call, so bought credit may open the model. */
+export type BoughtCreditOptions = {
+  honourBoughtCredit?: boolean;
+};
 
 export type PlanFeature = keyof PlanFeatureGates;

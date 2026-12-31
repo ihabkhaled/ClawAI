@@ -54,7 +54,12 @@ describe('the chat card coverage counts', () => {
         source({ id: '1' }),
         source({ id: '2', readRoute: DeepResearchReadRoute.ARCHIVE }),
         source({ id: '3', readRoute: DeepResearchReadRoute.FEED }),
-        source({ id: '4', read: false, readRoute: DeepResearchReadRoute.SNIPPET }),
+        source({
+          id: '4',
+          read: false,
+          readRoute: DeepResearchReadRoute.SNIPPET,
+          failureCode: 'TIMEOUT',
+        }),
       ]),
     );
     expect(job.coverage).toMatchObject({ pagesRead: 7, pagesReplaced: 2, pagesNotOpened: 1 });
@@ -113,6 +118,20 @@ describe('what the server stored on the message', () => {
       } as Partial<DeepResearchWireJob>),
     );
     expect(job.coverage).toMatchObject({ pagesNotOpened: 5, pagesReplaced: 3 });
+  });
+});
+
+describe('a source that was never tried', () => {
+  it('is not marked as failed to open, and is not counted as one', () => {
+    const job = toDeepResearchChatJob(
+      wire([
+        source({ id: '1', read: false, readRoute: DeepResearchReadRoute.SNIPPET }),
+        source({ id: '2', read: false, failureCode: 'TIMEOUT' }),
+      ]),
+    );
+
+    expect(job.sources?.map((entry) => entry.openFailed)).toEqual([false, true]);
+    expect(job.coverage).toMatchObject({ pagesNotOpened: 1 });
   });
 });
 

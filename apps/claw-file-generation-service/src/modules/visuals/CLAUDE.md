@@ -1,5 +1,7 @@
 # visuals (file studio, slice S21)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Diagrams and charts drawn by code from a small JSON **VisualSpec**, to SVG, PNG and PDF. The model writes only
 the spec (words, numbers, enums); it never writes SVG, Typst or layout. A `VISUAL` job draws it (`FileRenderManager`).
 

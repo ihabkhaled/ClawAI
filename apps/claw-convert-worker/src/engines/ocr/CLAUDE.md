@@ -1,5 +1,7 @@
 # OCR engine (slice S25)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Scans and photos to text. Inputs: PDF, PNG, JPG, WEBP, GIF (one frame), TIFF (all pages), HEIC. Outputs: TXT,
 MD, DOCX, searchable PDF, XLSX or CSV (a photographed table). Ops: `pages` (one PDF), `merge` (input order).
 

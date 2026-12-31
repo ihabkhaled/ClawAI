@@ -75,7 +75,7 @@ Adding a new microservice to the ClawAI platform.
    Required files:
    - `src/main.ts` — bootstrap with Helmet, validation pipe, global filters
    - `src/app/app.module.ts` — root module
-   - `src/app/app.controller.ts` — health endpoint
+   - `src/modules/health/controllers/health.controller.ts` — health endpoint
    - `src/modules/<domain>/` — domain module with controller, service, repository
    - `package.json` — with workspace scripts (dev, build, lint, test, typecheck)
    - `tsconfig.json`, `tsconfig.build.json` — TypeScript config

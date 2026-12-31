@@ -245,6 +245,14 @@ describe('DeepResearchSurfaceRunManager', () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
+  it('runs no model for a job of a newer price rule, which has no funding grant', async () => {
+    client.readEvidence.mockResolvedValue({ ...evidence(3), pricePolicyVersion: 2 });
+
+    expect(await manager.handle(payload)).toBe(DeepResearchSurfaceOutcome.JOB_GONE);
+    expect(runner).not.toHaveBeenCalled();
+    expect(client.writeBack).not.toHaveBeenCalled();
+  });
+
   describe('rerun (regenerate on an answer)', () => {
     const userMessage = {
       threadId: 't1',

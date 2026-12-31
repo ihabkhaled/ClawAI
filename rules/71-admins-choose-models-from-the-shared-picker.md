@@ -81,3 +81,7 @@ A new screen that selects a model adds its own "renders no free-text model input
 - A dropdown for a value the code can derive from another choice.
 - A server DTO that accepts `{ connector, model }` strings and checks only their shape.
 - Replacing a stored model that left the catalog with the first option of the list.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/model-choice-uses-the-chat-dropdown.test.mjs` - no screen builds its own model list.

@@ -18,6 +18,7 @@ import { DirectResearchMoneyService } from '../../governance/services/direct-res
 import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { type ExecuteSearchDto, executeSearchSchema } from '../dto/execute-search.dto';
 import { SearchExecutionService } from '../services/search-execution.service';
+import { forModelReader } from '../utilities/search-model-safety.utility';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
 import type { SearchRun } from '../../../generated/prisma';
 import type { SearchExecutionResult } from '../types/search-execution-result.types';
@@ -42,11 +43,12 @@ export class SearchController {
   @Post()
   @UseGuards(ResearchAccessGuard)
   @HttpCode(HttpStatus.OK)
-  execute(
+  async execute(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(executeSearchSchema)) dto: ExecuteSearchDto,
   ): Promise<SearchExecutionResult> {
-    return this.money.run(user.id, () => this.service.execute(user.id, dto));
+    const answer = await this.money.run(user.id, () => this.service.execute(user.id, dto));
+    return dto.forModel === true ? forModelReader(answer) : answer;
   }
 
   @Get('runs')

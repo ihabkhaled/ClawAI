@@ -21,6 +21,7 @@ function quoteAndIntentFields(
 ): UserMessageMetadata {
   return {
     ...(quotes !== undefined && quotes.length > 0 ? { quotes } : {}),
+    ...(dto.questionAnswers === undefined ? {} : { questionAnswers: dto.questionAnswers }),
     ...clientIntentField(dto.clientIntent),
   };
 }

@@ -6,6 +6,7 @@ import {
   CONTAINER_NAME_PREFIX,
   CONTAINER_REPLICA_SUFFIX,
   NEST_LEVELS,
+  NGINX_REQUEST_ID,
   PINO_LEVELS,
   PINO_PRETTY_LEVELS,
   PINO_PRETTY_LINE,
@@ -64,12 +65,23 @@ export function toServerLogInput(line: ContainerLogLine): CreateServerLogInput |
       ...(line.timestamp === undefined ? {} : { shippedAt: line.timestamp }),
     },
   };
-  return (
+  const row =
     fromPino(text, base) ??
     fromNest(text, base) ??
     fromPinoPretty(text, base) ??
-    fromPlain(text, line.stream, base)
-  );
+    fromPlain(text, line.stream, base);
+  return { ...row, ...nginxRequestId(row.serviceName, text), ...occurredAt(line.timestamp) };
+}
+
+/** nginx access lines carry `rid=` in the text; the quote before it cannot be forged (nginx escapes it). */
+function nginxRequestId(serviceName: string, text: string): { requestId?: string } {
+  const requestId = serviceName === 'nginx' ? NGINX_REQUEST_ID.exec(text)?.[1] : undefined;
+  return requestId === undefined ? {} : { requestId };
+}
+
+function occurredAt(timestamp: string | undefined): { occurredAt?: Date } {
+  const time = new Date(timestamp ?? '');
+  return Number.isNaN(time.getTime()) ? {} : { occurredAt: time };
 }
 
 function fromPino(text: string, base: ContainerLogBase): CreateServerLogInput | null {

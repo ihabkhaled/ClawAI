@@ -442,6 +442,12 @@ model Plan {
   // NULL = unlimited, 0 = none. DEFAULT 0 so a plan created without the field
   // never gives away provider spend; Free is seeded at 2.
   creditConnectorFreeRequestsPerMonth Int?                @default(0) @map("credit_connector_free_requests_per_month")
+  // Deep research policy facts, stored for a versioned price policy that does not read them yet. NULL = not set,
+  // the rules above still decide. The switch is seeded by plan-deep-research-access.seeder.cjs.
+  deepResearchStartAllowed            Boolean?            @map("deep_research_start_allowed")
+  // Days a finished report is kept: NULL = the plan's retention setting, else the platform-wide one; 0 = never
+  // expires, else 1 to 3650 (CHECK).
+  deepResearchRetentionDays           Int?                @map("deep_research_retention_days")
   // The free allowance is a count AND a meter (ADR-162). Budget: the most provider cost, in
   // micro-USD, the free requests of one UTC month may add up to. NULL = no meter (count only).
   creditConnectorFreeBudgetMicroUsd   BigInt?             @map("credit_connector_free_budget_micro_usd")
@@ -450,6 +456,9 @@ model Plan {
   creditConnectorFreeMaxModelOutputMicroUsd BigInt?       @map("credit_connector_free_max_model_output_micro_usd")
   // New and seeded plans expose every discovered model until an administrator
   // saves an explicit allow-list or deny-all policy.
+  // Admin overrides of the affordability rule (ADR-350): a cost class name or `PROVIDER/bare-model`.
+  affordabilityShow                   String[]            @default([]) @map("affordability_show")
+  affordabilityHide                   String[]            @default([]) @map("affordability_hide")
   modelAccessMode                     PlanModelAccessMode @default(ALLOW_ALL) @map("model_access_mode")
   // Routing cost classes permitted under ALLOW_COST_CLASSES. Explicit per-model
   // rows still override this set.
@@ -1703,6 +1712,16 @@ enum DeepResearchAdmissionBilling {
   INCLUDED
   PAID
   EXEMPT
+  /// Paid from the wallet under a versioned price policy. Nothing writes it yet.
+  WALLET
+}
+
+/// One top-up of a running job. PENDING: the charge is being taken. APPLIED: it is part of the job.
+/// REFUSED: it was not taken, or was returned.
+enum DeepResearchExtensionState {
+  PENDING
+  APPLIED
+  REFUSED
 }
 
 /// QUOTED: the user was shown the price and nothing is held. PENDING: a decision is being taken.
@@ -1744,10 +1763,87 @@ model DeepResearchAdmission {
   createdAt           DateTime                     @default(now()) @map("created_at")
   claimedAt           DateTime                     @default(now()) @map("claimed_at")
   settledAt           DateTime?                    @map("settled_at")
+  // The terms frozen for one admission under a versioned price policy. All NULL on every row written today:
+  // a NULL policy version means the existing rules. Only a wallet job uses them, and no released image starts one.
+  pricePolicyVersion          Int?                 @map("price_policy_version")
+  priceFormula                String?              @map("price_formula") @db.VarChar(32)
+  grossMarginBps              Int?                 @map("gross_margin_bps")
+  maxCostMicroUsd             BigInt?              @map("max_cost_micro_usd")
+  finalizationReserveMicroUsd BigInt?              @map("finalization_reserve_micro_usd")
+  acceptedCeilingMicroUsd     BigInt?              @map("accepted_ceiling_micro_usd")
+  secondCeilingMicroUsd       BigInt?              @map("second_ceiling_micro_usd")
+  /// The month of the plan credit that paid, so a later refund can tell whether that month has ended.
+  grantPeriodKey              String?              @map("grant_period_key") @db.VarChar(32)
+  refundThresholdBps          Int?                 @map("refund_threshold_bps")
+  fullPriceBps                Int?                 @map("full_price_bps")
+  /// What the settlement keeps, stored in the same transaction that ends the admission.
+  keepMicroUsd                BigInt?              @map("keep_micro_usd")
+  successCoverageBps          Int?                 @map("success_coverage_bps")
+  cancelTermsVersion          String?              @map("cancel_terms_version") @db.VarChar(64)
+  cancelTermsLanguage         String?              @map("cancel_terms_language") @db.VarChar(16)
+  priceTableSnapshotId        String?              @map("price_table_snapshot_id") @db.VarChar(64)
+  settleReason                String?              @map("settle_reason") @db.VarChar(40)
+  cancelledAt                 DateTime?            @map("cancelled_at")
+  /// Days the report of this job is kept, frozen at the start: 0 = never deleted, NULL = the platform-wide number.
+  reportRetentionDays         Int?                 @map("report_retention_days")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lines            DeepResearchAdmissionLine[]
+  budgetExtensions DeepResearchBudgetExtension[]
 
   @@unique([userId, requestId])
   @@index([userId, periodKey, state])
   @@map("deep_research_admissions")
+}
+
+/// One priced part of an admission (the base job or one chosen option), per attempt.
+model DeepResearchAdmissionLine {
+  id              String   @id @default(cuid())
+  admissionId     String   @map("admission_id")
+  attempt         Int      @default(0)
+  lineKey         String   @map("line_key") @db.VarChar(40)
+  priceMicroUsd   BigInt   @map("price_micro_usd")
+  plannedUnits    Int      @map("planned_units")
+  /// The facts research-service reports and what auth-service makes of them. All NULL until the job ends.
+  /// `usedCostMicroUsd` is the platform's billable cost: INTERNAL, never part of a customer answer.
+  usedCostMicroUsd BigInt?  @map("used_cost_micro_usd")
+  /// At least one call of the line really ran, or it was answered from cache (ran with cost 0).
+  ran              Boolean?
+  /// The customer price of the work the line used.
+  usedMicroUsd     BigInt?  @map("used_micro_usd")
+  doneUnits        Int?     @map("done_units")
+  chargedMicroUsd  BigInt?  @map("charged_micro_usd")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  admission DeepResearchAdmission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionId, attempt, lineKey])
+  @@map("deep_research_admission_lines")
+}
+
+/// One top-up of one admission: the unique keys make a repeated approval one charge.
+model DeepResearchBudgetExtension {
+  id                    String                     @id @default(cuid())
+  admissionId           String                     @map("admission_id")
+  attempt               Int                        @default(0)
+  sequence              Int
+  approvalKey           String                     @map("approval_key") @db.VarChar(200)
+  pauseId               String?                    @map("pause_id") @db.VarChar(64)
+  addMicroUsd           BigInt                     @map("add_micro_usd")
+  expectedTotalMicroUsd BigInt                     @map("expected_total_micro_usd")
+  creditRequestId       String                     @unique @map("credit_request_id") @db.VarChar(220)
+  state                 DeepResearchExtensionState @default(PENDING)
+  /// Why it was REFUSED (DeepResearchExtendRefusal), so a repeat of the same approval gets the same answer.
+  refusal               String?                    @db.VarChar(20)
+  createdAt             DateTime                   @default(now()) @map("created_at")
+  decidedAt             DateTime?                  @map("decided_at")
+  /// When the sweep made sure that a REFUSED top-up keeps no money. NULL = not looked at yet.
+  refundCheckedAt       DateTime?                  @map("refund_checked_at")
+
+  admission DeepResearchAdmission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionId, attempt, approvalKey])
+  @@unique([admissionId, attempt, sequence])
+  @@index([state, refundCheckedAt])
+  @@map("deep_research_budget_extensions")
 }

@@ -50,6 +50,14 @@ Types: `int`, `bigint`, `float`, `bool`, `enum`, `duration_s`, `micro_usd`, `mod
 `bigint` and `micro_usd` are held as `bigint` and travel as decimal strings. Nothing in the
 source rounds or loosely parses a number (a spec scans the source for it).
 
+Two optional rules:
+
+- `multipleOf: n` (int and duration_s): a value that is not a multiple of `n` is refused, never rounded. `step` only guides the
+  editor.
+- `confidential: true`: `toSettingView` gives a viewer who may not change the key no value (`redacted: true`), and
+  `redactHistory` strips the old value, new value and reason. The owning service must use it on its history endpoint and leave
+  the value out of its own audit line ([ADR-343](../../docs/13-adr/adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md)).
+
 ## Validate (backend and editor)
 
 `validateValue(spec, raw)` is the single bounds check. It accepts the value or its wire form

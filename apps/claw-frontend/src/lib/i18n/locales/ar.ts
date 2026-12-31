@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardAr } from './deep-research-dashboard/ar';
 import { deepResearchHubAr } from './deep-research-hub/ar';
 import { deepResearchJobsAr } from './deep-research-jobs/ar';
 import { deepResearchPlanAr } from './deep-research-plan/ar';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareAr } from './deep-research-share/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityAr } from './plan-affordability/ar';
 import { platformModelsAr } from './platform-models/ar';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceAr } from './research-governance/ar';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsAr } from './speech-costs/ar';
@@ -89,6 +99,11 @@ export const ar: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.ar,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ar,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ar,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.ar,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.ar,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.ar,
+  answerChart: ANSWER_CHART_TRANSLATIONS.ar,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.ar,
   codeLabels: CODE_LABELS_TRANSLATIONS.ar,
   uiText: UI_TEXT_TRANSLATIONS.ar,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ar,
@@ -101,6 +116,7 @@ export const ar: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ar,
   featureAccess: featureAccessAr,
   deepResearchPlan: deepResearchPlanAr,
+  planAffordability: planAffordabilityAr,
   platformModels: platformModelsAr,
   workspace: {
     ai_action: {
@@ -1300,6 +1316,7 @@ export const ar: TranslationDictionary = {
     imageGeneration: 'توليد الصور',
     generatedImage: 'الصورة المُولَّدة',
     downloadImage: 'تنزيل الصورة',
+    externalImageNotShown: 'لم تُحمَّل صورة خارجية',
     fileGeneration: 'توليد الملفات',
     generatingFile: 'جار توليد الملف...',
     fileGenerationFailed: 'فشل توليد الملف',
@@ -1642,6 +1659,7 @@ export const ar: TranslationDictionary = {
       imagesDropped:
         'تم تجاهل الصور: لا يوجد نموذج محلي يدعم الرؤية مثبت في الوضع المحلي فقط. قم بسحب llava أو moondream من كتالوج النماذج للتفعيل.',
     },
+    stoppedNotice: 'أُوقفت هذه الإجابة قبل أن تكتمل.',
     truncated: {
       title: 'تم اقتطاع الرد',
       body: 'بلغت الإجابة حدّ الطول فانقطعت. أعد التوليد للحصول على الإجابة كاملة.',
@@ -2983,7 +3001,6 @@ export const ar: TranslationDictionary = {
 
     judgeRanked: 'المرتبة {rank} · {score}/{max}',
     modelsProcessing: 'جاري معالجة النماذج...',
-    processingMessage: 'جاري معالجة رسالتك...',
     viewRaw: 'نص خام',
     viewMarkdown: 'ماركداون',
     copy: 'نسخ',
@@ -5064,6 +5081,7 @@ export const ar: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ar,
   deepResearch: deepResearchAr,
   deepResearchJobs: deepResearchJobsAr,
+  deepResearchShare: deepResearchShareAr,
   deepResearchChat: deepResearchChatAr,
   deepResearchDashboard: deepResearchDashboardAr,
   deepResearchHub: deepResearchHubAr,
@@ -5690,7 +5708,7 @@ export const ar: TranslationDictionary = {
       genericDescription: 'محادثة تمت مشاركتها علنًا من ClawAI.',
       published: 'نُشرت في {date}',
       updated: 'حُدّثت في {date}',
-      messageCount: '{count} رسالة',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.ar,
       snapshotDisclaimer: 'هذه نسخة للقراءة فقط نشرها صاحب المحادثة. وهي ليست محادثة مباشرة.',
       roleUser: 'المستخدم',
       roleAssistant: 'المساعد',
@@ -5704,6 +5722,8 @@ export const ar: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.ar,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.ar,
     creditNotice: {
       title: 'الرصيد في الخطة المجانية',
       soon: 'قريبًا، مع بدء احتساب الرصيد، ستحتاج الصور والصوت والأغاني والنماذج الأعلى تكلفة إلى رصيد مشترى في الخطة المجانية.',
@@ -6131,7 +6151,7 @@ export const ar: TranslationDictionary = {
       paygCreditNone: 'بدون رصيد موصّلات',
       sectionTitle: 'خطط تنمو معك',
       sectionSubtitle:
-        'تتضمن Free فئات Free وCheap وStandard. وتشمل كل الخطط المدفوعة أيضًا Premium وUltra. تعرض بطاقة كل خطة الفئات المتاحة.',
+        'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتعرض بطاقة كل خطة فئات نماذجها.',
       monthly: 'شهري',
       yearly: 'سنوي',
       perMonth: '/شهر',
@@ -6176,7 +6196,7 @@ export const ar: TranslationDictionary = {
       teamHighlight3: '15 اتصال مساحة عمل',
       scaleName: 'سكيل',
       scaleTagline: 'لأعباء العمل الثقيلة والمستمرة.',
-      scaleHighlight1: 'جميع النماذج بأعلى إنتاجية',
+      scaleHighlight1: 'أعلى معدل إنتاجية',
       scaleHighlight2: '50 اتصال مساحة عمل و1,000 حزمة سياق',
       scaleHighlight3: '1,000 محادثة و10,000 رسالة يوميًا',
       unlimitedName: 'غير محدودة',
@@ -6283,7 +6303,7 @@ export const ar: TranslationDictionary = {
       pricing: {
         title: 'الخطط والتسعير',
         intro:
-          'كل خطة مدفوعة تفتح جميع النماذج. والفرق الوحيد هو مقدار ما يمكنك استخدامه يوميًا وشهريًا.',
+          'تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. ويختلف أيضًا حد الاستخدام اليومي والشهري.',
         toggleLabel: 'فترة الفوترة',
         toggleMonthly: 'شهري',
         toggleYearly: 'سنوي',
@@ -6732,7 +6752,7 @@ export const ar: TranslationDictionary = {
           'بريد إلكتروني وكلمة مرور هما كل ما تحتاجه. لا حساب لدى أي مزوّد يجب إنشاؤه، ولا مفتاح API يجب لصقه، ولا شيء يجب تثبيته — يتولى ClawAI علاقات المزوّدين نيابة عنك.',
         plansHeading: 'الخطط',
         plansBody:
-          'سبع فئات، من المجانية إلى غير المحدودة. تصل كل خطة مدفوعة إلى جميع النماذج؛ والفرق هو مقدار ما يمكنك استخدامه وأي أوضاع تعدد النماذج تُفتح.',
+          'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتختلف الحصص وأوضاع النماذج المتعددة حسب الخطة.',
         bullet1: 'المجانية. رصيد يومي صغير ونماذج الفئة الأساسية.',
         bullet2:
           'المبتدئة وبلس وبرو. أرصدة متزايدة، مع نماذج متميزة وحصص أكبر للمقارنة والتقييم كلما ارتفعت الفئة.',
@@ -6757,7 +6777,7 @@ export const ar: TranslationDictionary = {
         grokStrength: 'إجابات حوارية سريعة مع وعي بالأحداث الأخيرة.',
         bedrockStrength: 'نماذج مستضافة على AWS للفرق المعتمدة أصلًا على أمازون.',
         outro:
-          'تعتمد النماذج التي تصل إليها كل خطة على الفئة: نماذج الفئة الأساسية في الخطة المجانية، وكل شيء بما في ذلك أكبر النماذج المتقدمة من فئة برو فما فوق. تُضاف النماذج الجديدة فور إصدار المزوّدين لها.',
+          'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتُضاف النماذج الجديدة عند إصدارها من المزودين.',
       },
       routing: {
         title: 'كيف يقرر ClawAI أي نموذج يجيب',
@@ -7267,7 +7287,7 @@ export const ar: TranslationDictionary = {
         description: 'تكلفة الفئات، وكيفية عمل الفوترة.',
         plansQ: 'ما الخطط المتاحة؟',
         plansA:
-          'سبع خطط: المجانية، والمبتدئة، وبلس، وبرو، والفريق، وسكيل، وغير المحدودة. تصل كل خطة مدفوعة إلى جميع النماذج — والفرق هو رصيدك، وحدود رسائلك اليومية، وعدد عمليات المقارنة والتقييم والبحث التي تحصل عليها.',
+          'تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. ويختلف أيضًا حد الاستخدام اليومي والشهري.',
         paymentQ: 'كيف أدفع؟',
         paymentA:
           'بالبطاقة، شهريًا أو سنويًا. ادفع لمدة أطول — ثلاثة أشهر أو ستة أو اثني عشر — وستدفع أقل في الشهر؛ ويظهر التوفير على كل خطة.',
@@ -7289,7 +7309,7 @@ export const ar: TranslationDictionary = {
         description: 'النماذج التي تحصل عليها، وكيف يُختار أحدها.',
         availableModelsQ: 'أي النماذج يمكنني استخدامها؟',
         availableModelsA:
-          'Claude Opus 5 وSonnet 5 وFable 5؛ وGPT-5 وGPT-5 mini؛ وGemini 3 Pro وFlash؛ وKimi K2؛ وGLM-5.1؛ وQwen3؛ وDeepSeek V3.2؛ وGrok 4؛ ونماذج مستضافة على Amazon Bedrock. تشمل Free فئات Free وCheap وStandard. وتشمل كل الخطط المدفوعة أيضًا Premium وUltra؛ وتوضح بطاقة كل خطة النماذج المتاحة.',
+          'Claude Opus 5 وSonnet 5 وFable 5؛ وGPT-5 وGPT-5 mini؛ وGemini 3 Pro وFlash؛ وKimi K2؛ وGLM-5.1؛ وQwen3؛ وDeepSeek V3.2؛ وGrok 4؛ ونماذج مستضافة على Amazon Bedrock. تشمل Free فئات Free وCheap وStandard. تضيف الخطط المدفوعة نماذج Premium وUltra بقدر ما يغطيه رصيدها الشهري للنماذج، وأعلى الخطط تضم كل النماذج. وتعرض بطاقة كل خطة فئات نماذجها.',
         autoRoutingQ: 'ماذا يفعل التوجيه التلقائي فعليًا؟',
         autoRoutingA:
           'يصنّف كل رسالة — برمجة، استدلال، تحليل، كتابة إبداعية، صورة، سؤال يومي — ويرسلها إلى نموذج قوي في تلك الفئة وسليم في الوقت الحالي. ثم تخبرك الإجابة بالنموذج الذي اختير، ومدى ثقة التصنيف، ولماذا.',

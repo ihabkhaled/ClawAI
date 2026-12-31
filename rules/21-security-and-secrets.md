@@ -85,6 +85,8 @@ return { id, name, provider, status, baseUrl }; // no encryptedConfig field
   and 422 paths covered (see [22](22-testing-and-coverage.md)).
 - **Review checklist** — TLS SAN + upload pipeline confirmed for new surfaces.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - the security lint rules.
+
 ## Related skills
 
 - [05-qa-toolkit](../skills/05-qa-toolkit.md)

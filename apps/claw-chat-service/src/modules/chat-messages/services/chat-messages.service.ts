@@ -4,6 +4,8 @@ import { HttpStatus, Inject, Injectable, Logger, OnModuleInit, Optional } from '
 import { readOrElse } from '../utilities/read-or-else.utility';
 import { toolRowsHoldOutsideText } from '../utilities/runtime-v2-outside-rows.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
+import { projectTranscriptMessage } from '../utilities/transcript-projection.utility';
+import { isReplyChoiceOn, projectReplyChoices } from '../utilities/reply-choice.utility';
 import {
   classifyImageIntent,
   classifyVideoIntent,
@@ -67,6 +69,8 @@ import type {
   SurfaceEntryPoint,
 } from '../types/deep-research-surface.types';
 import { currentDeepResearchScope } from '../utilities/deep-research-surface-scope.utility';
+import { deepResearchScopeOf } from '../utilities/deep-research-scope-choice.utility';
+import type { DeepResearchScopeChoice } from '../types/deep-research.types';
 import {
   DEEP_RESEARCH_SURFACE_EVIDENCE_BEARER,
   DEEP_RESEARCH_SURFACE_NOT_FINISHED_MESSAGE,
@@ -115,6 +119,7 @@ import {
 import { ResearchOrchestratorManager } from '../managers/research-orchestrator.manager';
 import { AppConfig } from '../../../app/config/app.config';
 import { classifyResearchWorkflow, resolveExplicitFetchMode } from '../../../common/utilities';
+import { currentModelFor } from '../../../common/utilities/model-retirement.utility';
 import {
   FILE_FOLLOW_UP_PREFIXES,
   IMAGE_FOLLOW_UP_PREFIXES,
@@ -128,6 +133,11 @@ import {
   selectedLabTargets,
 } from '../utilities/lab-model-target.utility';
 import { compareReviewConfigs } from '../utilities/compare-judge.utility';
+import {
+  currentTurnEffort,
+  runWithTurnEffort,
+  storedEffortOf,
+} from '../utilities/turn-effort.utility';
 import { runAsLabRun, runAsLabRunKeepingStandInPrices } from '../utilities/lab-run.utility';
 import type { LabModelTarget } from '../types/lab-run.types';
 import type { PlatformCandidate } from '../types/plugin-connect.types';
@@ -184,6 +194,7 @@ import {
 } from '../utilities/image-editor-selection.utility';
 import { readMaskFileId } from '../utilities/image-mask-refusal.utility';
 import { type CreateMessageDto } from '../dto/create-message.dto';
+import type { EditMessageDto } from '../dto/edit-message.dto';
 import { type ResearchRunResponse } from '../types/research.types';
 import {
   type AttachmentTurn,
@@ -322,6 +333,10 @@ import type { SuggestedModel } from '../types/picked-model-fallback.types';
 import { findPrecedingUserMessage } from '../utilities/regeneration-target.utility';
 import type { MessageRoutedProgress } from '../types/message-routed-progress.types';
 import { buildUserMessageMetadata } from '../utilities/user-message-metadata.utility';
+import { applyQuestionAnswers } from '../utilities/question-answers.utility';
+import { buildQuestionsInstruction, mayOfferQuestions } from '../utilities/question-offer.utility';
+import { shapeQuestionAnswer } from '../utilities/question-set.utility';
+import type { AnswerContextTurn, QuestionOffer, ShapedAnswer } from '../types/question-set.types';
 import type { MessageCompletedOutcomeOverrides } from '../types/message-completed-outcome.types';
 import type { ResolvedMessageRouting } from '../types/message-routing.types';
 import type { ResearchIntentOptions } from '../types/research-intent-options.types';
@@ -438,6 +453,8 @@ import {
 } from '../utilities/archive-history.utility';
 import type { ArchiveTurnOutcome } from '../types/archive-turn.types';
 import type { PreModelStep } from '../types/pre-model-step.types';
+import type { CreditModelAccessFields } from '../types/runtime-v2-routing.types';
+import { creditModelAccessFields } from '../utilities/runtime-v2-routing.utility';
 import { FileTurnOutcomeKind } from '../../file-turn/enums/file-turn-outcome-kind.enum';
 import type { FileTurnOutcome } from '../../file-turn/types/file-turn.types';
 import { FileRefsManager } from '../../file-turn/managers/file-refs.manager';
@@ -594,12 +611,14 @@ export class ChatMessagesService implements OnModuleInit {
 
   private async createTurn(
     userId: string,
-    dto: CreateMessageDto,
+    received: CreateMessageDto,
     userToken: string,
     zeroRetention?: boolean,
   ): Promise<ChatMessage> {
-    this.logger.log(`createMessage: starting for user ${userId} in thread ${dto.threadId}`);
-    const thread = await this.getThreadForMessage(dto.threadId, userId);
+    this.logger.log(`createMessage: starting for user ${userId} in thread ${received.threadId}`);
+    const thread = await this.getThreadForMessage(received.threadId, userId);
+    // Ownership is checked above; everything below reads the composed answers as the user's words.
+    const dto = await this.withQuestionAnswers(received);
     this.noteOldEngineUse(OldEngineEvent.TURN, thread);
     const routing = this.resolveRoutingParams(dto, thread);
     this.logResolvedRouting(dto, routing);
@@ -690,14 +709,22 @@ export class ChatMessagesService implements OnModuleInit {
     );
   }
 
-  /** The report choices of the send: the smaller report and the user's focus. */
+  /** The report choices of the send: the smaller report, the user's focus, languages and dates. */
   private reportChoicesOf(dto: CreateMessageDto): {
     reportLength?: DeepResearchReportLength;
     focus?: string;
+    disclosureConsent?: CreateMessageDto['disclosureConsent'];
+    budgetMicroUsd?: number;
+    options?: CreateMessageDto['deepResearchOptions'];
+    scope: DeepResearchScopeChoice;
   } {
     return {
+      scope: deepResearchScopeOf(dto),
+      ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
+      ...(dto.deepResearchOptions === undefined ? {} : { options: dto.deepResearchOptions }),
       ...(dto.smallerReport === true ? { reportLength: DeepResearchReportLength.SMALL } : {}),
       ...(dto.focus === undefined ? {} : { focus: dto.focus }),
+      ...(dto.disclosureConsent === undefined ? {} : { disclosureConsent: dto.disclosureConsent }),
     };
   }
 
@@ -742,7 +769,6 @@ export class ChatMessagesService implements OnModuleInit {
       ...(dto.confirmedPriceMicroUsd === undefined
         ? {}
         : { confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd }),
-      ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
       recentTurns: redactArchiveHistory(recent),
       storeUserMessage: (messageId) =>
         this.storeUserMessage(
@@ -1070,6 +1096,7 @@ export class ChatMessagesService implements OnModuleInit {
       // The free plan's price limit for AUTO routing (ADR-162). Absent means no limit.
       entitlements?.freeCreditMaxModelOutputMicroUsd ?? null,
       modality,
+      creditModelAccessFields(entitlements),
     );
   }
 
@@ -2446,7 +2473,11 @@ export class ChatMessagesService implements OnModuleInit {
     const nextBefore = messages.length === query.limit && oldest ? oldest.id : null;
 
     return {
-      data: messages,
+      data: projectReplyChoices(
+        messages,
+        isReplyChoiceOn(this.tunables),
+        query.before === undefined,
+      ).map(projectTranscriptMessage),
       meta: { total, limit: query.limit, nextBefore },
     };
   }
@@ -2574,6 +2605,7 @@ export class ChatMessagesService implements OnModuleInit {
       allowedModels: entitlements ? allowedModelKeys(entitlements) : [],
       modelAccessMode: entitlements?.modelAccessMode,
       allowedCostClasses: entitlements?.allowedCostClasses ?? [],
+      ...creditModelAccessFields(entitlements),
       regenerate: true,
       ...rerunFields,
       timestamp: new Date().toISOString(),
@@ -2704,6 +2736,7 @@ export class ChatMessagesService implements OnModuleInit {
     userId: string,
     content: string,
     contextSaveMode?: ContextSaveMode,
+    disclosureConsent?: EditMessageDto['disclosureConsent'],
   ): Promise<ChatMessage> {
     const message = await this.chatMessagesRepository.findById(id);
     if (!message) {
@@ -2732,6 +2765,7 @@ export class ChatMessagesService implements OnModuleInit {
         thread,
         userId,
         content.trim(),
+        disclosureConsent,
       );
     }
     this.refuseDeepResearchRerun(message);
@@ -2761,6 +2795,7 @@ export class ChatMessagesService implements OnModuleInit {
     thread: ChatThread,
     userId: string,
     trimmed: string,
+    disclosureConsent: EditMessageDto['disclosureConsent'],
   ): Promise<ChatMessage> {
     if (trimmed === message.content.trim()) {
       throw new BusinessException(
@@ -2785,6 +2820,7 @@ export class ChatMessagesService implements OnModuleInit {
       provider: thread.preferredProvider ?? undefined,
       model: thread.preferredModel ?? undefined,
       confirmedPaid: false,
+      ...(disclosureConsent === undefined ? {} : { disclosureConsent }),
       // Its own request key: the first job of this message must not be answered again.
       clientRequestId: randomUUID(),
       recentTurns: redactArchiveHistory(recent),
@@ -2809,13 +2845,20 @@ export class ChatMessagesService implements OnModuleInit {
     message: ChatMessage,
     contextSaveMode: ContextSaveMode | undefined,
   ): Promise<ChatMessage> {
-    if (contextSaveMode === undefined) return message;
+    // The picked effort follows the picker as it is now, so a re-run at Low drops the stored level.
+    const effort = currentTurnEffort();
+    if (contextSaveMode === undefined && effort === storedEffortOf(message.metadata))
+      return message;
     const current = message.metadata;
     const base =
       typeof current === 'object' && current !== null && !Array.isArray(current)
         ? (current as Record<string, unknown>)
         : {};
-    const metadata = { ...base, contextSaveMode };
+    const metadata = {
+      ...base,
+      ...(contextSaveMode === undefined ? {} : { contextSaveMode }),
+      effortProfile: effort,
+    };
     await this.chatMessagesRepository.updateMetadata(message.id, metadata as Prisma.InputJsonValue);
     return { ...message, metadata: metadata as Prisma.JsonValue };
   }
@@ -2925,6 +2968,7 @@ export class ChatMessagesService implements OnModuleInit {
       allowedModels: entitlements ? allowedModelKeys(entitlements) : [],
       modelAccessMode: entitlements?.modelAccessMode,
       allowedCostClasses: entitlements?.allowedCostClasses ?? [],
+      ...creditModelAccessFields(entitlements),
       // The same flag regeneration uses: routing must not bill this as a new
       // turn against the daily message ceiling, because it is the same turn.
       regenerate: true,
@@ -3006,7 +3050,12 @@ export class ChatMessagesService implements OnModuleInit {
         progress.thread?.routingMode,
         routedAnswerTargets(payload),
       ),
-      () => this.answerLoadedMessage(payload, startedAt, progress),
+      () =>
+        // No request carries a routed turn: the level picked at the send is on the user's message.
+        runWithTurnEffort(
+          this.extractLatestUserMetadata(progress.routedMessages)?.['effortProfile'],
+          () => this.answerLoadedMessage(payload, startedAt, progress),
+        ),
     );
   }
 
@@ -3034,20 +3083,10 @@ export class ChatMessagesService implements OnModuleInit {
       fileWork === undefined
         ? await this.applyFollowUpOverrides(payload, thread, turns)
         : { ...payload, selectedProvider: FILE_GENERATION_PROVIDER, selectedModel: 'auto' };
-    const assembled = await this.withNoWebNote(
-      await this.assembleRoutedContext(
-        payload,
-        thread,
-        turns,
-        threadSettings,
-        fileIds,
-        latestUserMetadata,
-        fileWork === undefined,
-      ),
-      thread,
-      latestUserMetadata,
+    const namedContext = await this.assembleAnswerContext(
+      { payload, effectivePayload, thread, turns, fileIds, fileWork, latestUserMetadata },
+      threadSettings,
     );
-    const namedContext = fileWork === undefined ? assembled : { ...assembled, fileWork };
     await this.runLlmAndStore(
       effectivePayload,
       payload,
@@ -3061,6 +3100,38 @@ export class ChatMessagesService implements OnModuleInit {
       latestUserMetadata,
       contextSave?.kind === 'AI' ? contextSave.record : undefined,
     );
+  }
+
+  /** The model's context for the answering turn: history and files, the file plan, the question format. */
+  private async assembleAnswerContext(
+    turn: AnswerContextTurn,
+    threadSettings: ThreadSettings | undefined,
+  ): Promise<AssembledContext> {
+    const { payload, thread, fileWork, latestUserMetadata } = turn;
+    const questions = this.questionTurn(
+      turn.effectivePayload,
+      thread,
+      fileWork !== undefined,
+      threadSettings,
+    );
+    const assembled = await this.withNoWebNote(
+      await this.assembleRoutedContext(
+        payload,
+        thread,
+        turn.turns,
+        questions.threadSettings,
+        turn.fileIds,
+        latestUserMetadata,
+        fileWork === undefined,
+      ),
+      thread,
+      latestUserMetadata,
+    );
+    return {
+      ...assembled,
+      ...(fileWork === undefined ? {} : { fileWork }),
+      ...(questions.offer === undefined ? {} : { questionsOffered: questions.offer }),
+    };
   }
 
   /**
@@ -3594,7 +3665,35 @@ export class ChatMessagesService implements OnModuleInit {
   private usualModelOf(thread: ChatThread): { provider: string; model: string } | undefined {
     const provider = thread.preferredProvider ?? thread.lastProvider;
     const model = thread.preferredModel ?? thread.lastModel;
-    return provider === null || model === null ? undefined : { provider, model };
+    return provider === null || model === null
+      ? undefined
+      : { provider, model: currentModelFor(provider, model) };
+  }
+
+  /** Links the sources and, on a turn offered questions, reads the question block into `metadata.blocks`. */
+  private shapeAnswer(answer: ContinuedAnswer): ShapedAnswer {
+    const cited = this.withLinkableCitations(answer.response, answer.context);
+    const offer = answer.context.questionsOffered;
+    const shaped = offer === undefined ? null : shapeQuestionAnswer(cited.content, offer);
+    return shaped === null
+      ? { llmResponse: cited, blocksPart: {} }
+      : {
+          llmResponse: { ...cited, content: shaped.content },
+          blocksPart: { blocks: shaped.blocks },
+        };
+  }
+
+  /** The metadata a finished answer adds on top: the Deep research suggestion and the question block. */
+  private async answerExtras(
+    userMetadata: unknown,
+    turns: readonly ChatMessage[],
+    thread: ChatThread | null,
+    blocksPart: ShapedAnswer['blocksPart'],
+  ): Promise<Record<string, unknown>> {
+    return {
+      ...(await this.deepResearchSuggestion(userMetadata, turns, thread)),
+      ...blocksPart,
+    };
   }
 
   private async storeAndCompleteAnswer(
@@ -3608,14 +3707,14 @@ export class ChatMessagesService implements OnModuleInit {
     },
   ): Promise<void> {
     const { originalPayload, thread } = turn;
-    const llmResponse = this.withLinkableCitations(answer.response, answer.context);
+    const { llmResponse, blocksPart } = this.shapeAnswer(answer);
     const assistantMessage = await this.storeAssistantResponse(
       originalPayload,
       llmResponse,
       this.buildStoredContextMetadata(answer.context, llmResponse, turn.fileIds),
       answer.userMetadata,
       turn.contextSave,
-      await this.deepResearchSuggestion(answer.userMetadata, turn.chronologicalMessages, thread),
+      await this.answerExtras(answer.userMetadata, turn.chronologicalMessages, thread, blocksPart),
     );
     this.writeContextReceipt(
       originalPayload,
@@ -4810,6 +4909,50 @@ export class ChatMessagesService implements OnModuleInit {
     }));
   }
 
+  /** A send that answers questions: checked against the stored set of this thread, its content composed. */
+  private async withQuestionAnswers(dto: CreateMessageDto): Promise<CreateMessageDto> {
+    if (dto.questionAnswers === undefined) return dto;
+    const source = await this.chatMessagesRepository.findById(dto.questionAnswers.sourceMessageId);
+    return applyQuestionAnswers(
+      dto,
+      source,
+      readChatSetting(this.tunables, chatSettingsRegistry.settings.questionsOtherMaxChars),
+    );
+  }
+
+  /** The question format of this turn, and the thread settings with room kept for its hidden note. */
+  private questionTurn(
+    payload: MessageRoutedData,
+    thread: ChatThread | null,
+    isFileWork: boolean,
+    threadSettings: ThreadSettings | undefined,
+  ): { offer: QuestionOffer | undefined; threadSettings: ThreadSettings | undefined } {
+    const { settings } = chatSettingsRegistry;
+    const allowed = mayOfferQuestions({
+      enabled: readChatSetting(this.tunables, settings.questionsEnabled),
+      origin: thread?.origin,
+      provider: payload.selectedProvider,
+      isFileWork,
+    });
+    if (!allowed) return { offer: undefined, threadSettings };
+    const offer: QuestionOffer = {
+      maxQuestions: readChatSetting(this.tunables, settings.questionsMaxQuestions),
+      maxOptions: readChatSetting(this.tunables, settings.questionsMaxOptions),
+      otherMaxChars: readChatSetting(this.tunables, settings.questionsOtherMaxChars),
+    };
+    const note = estimateTokensFromText(buildQuestionsInstruction(offer));
+    return {
+      offer,
+      threadSettings:
+        threadSettings === undefined
+          ? undefined
+          : {
+              ...threadSettings,
+              reservedPromptTokens: (threadSettings.reservedPromptTokens ?? 0) + note,
+            },
+    };
+  }
+
   private buildMessageMetadata(
     dto: CreateMessageDto,
     researchRun: ResearchRunResponse | null,
@@ -4841,6 +4984,7 @@ export class ChatMessagesService implements OnModuleInit {
     allowedCostClasses: string[],
     freeModelPriceCap: number | null,
     modality: CreatedTurnFields,
+    creditAccess: CreditModelAccessFields,
   ): void {
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: message.id,
@@ -4858,6 +5002,8 @@ export class ChatMessagesService implements OnModuleInit {
       allowedModels,
       modelAccessMode,
       allowedCostClasses,
+      // What the user's credit hides from the plan and opens beside it (ADR-350).
+      ...creditAccess,
       // ADR-162: the dearest model (output price, micro-USD per million tokens) the plan's free
       // requests cover. null = no limit. The router leaves dearer models out of AUTO.
       freeModelPriceCap,

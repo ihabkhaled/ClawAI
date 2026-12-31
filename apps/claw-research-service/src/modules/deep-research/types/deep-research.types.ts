@@ -1,9 +1,13 @@
 import type {
   DeepResearchAllowanceSnapshot,
   DeepResearchBillingKind,
+  DeepResearchBudgetChoice,
   DeepResearchJobOrigin,
   DeepResearchJobSize,
+  DeepResearchMoneyView,
+  DeepResearchPause,
 } from '@claw/shared-types';
+import type { DeepResearchScope } from './deep-research-scope.types';
 import type {
   ResearchJob,
   ResearchJobStatus,
@@ -14,7 +18,8 @@ import type {
 } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
-import type { DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
+import type { DeepEngineStats, DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
+import type { DeepJobOptionTerms, DeepJobOptionWork } from './deep-job-option.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import type { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import type { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
@@ -46,6 +51,12 @@ export type DeepJobCaps = {
   maxCostMicroUsd: number | null;
 };
 
+/** The limits a customer is shown: never what the job may spend, which is internal. */
+export type DeepJobShownCaps = Omit<DeepJobCaps, 'maxCostMicroUsd'>;
+
+/** The allowance a customer is shown: auth-service's per-job cap is removed. */
+export type DeepJobShownAllowance = Omit<DeepResearchAllowanceSnapshot, 'maxCostMicroUsdPerJob'>;
+
 /**
  * `monthlyJobs` is retired: auth-service counts the month now (ADR-307). The column stays so no row is
  * rewritten, and the admin screen keeps showing it, but nothing reads it for a decision.
@@ -67,6 +78,8 @@ export type DeepJobUserFacts = {
   readable: boolean;
   isAdmin: boolean;
   planSlug: string | null;
+  /** A trial or default plan: it counts as Free for the queue cap, whatever its name. */
+  openTier?: boolean;
   /** The plan's research unlock. */
   researchAllowed: boolean;
 };
@@ -78,6 +91,8 @@ export type DeepJobUsage = {
   jobsToday: number;
   /** Every job this user created today, whether or not it ran. */
   userStartsToday: number;
+  /** Queued jobs of Free and no-plan accounts. */
+  queuedFree: number;
   /** This month's job spend plus what active jobs may still spend. */
   platformCommittedMicroUsd: number;
   /** The user's whole research spend this month (the cost ledger). */
@@ -96,8 +111,8 @@ export type DeepJobAdmissionInput = {
   usage: DeepJobUsage;
   /** Starts one user may make in a UTC day (registry). */
   startsPerUserPerDay: number;
+  maxQueuedFreeJobs: number;
   /** Queue places kept for paid plans (registry). */
-  queuePlacesReservedForPaid: number;
   /** The money this job would hold. */
   reserveMicroUsd: number;
   /** The plan's monthly research money budget per user (research governance); null = none. */
@@ -130,7 +145,30 @@ export type DeepJobPlanState = {
   socialAsked: boolean;
   /** What the planner said about a queued query, by `queryKeyOf(query)`. Absent on a job started before planning. */
   meta?: Record<string, DeepJobQueryMeta>;
+  /** Searches per planned language (plan 6.4). Absent on a job started before it was recorded. */
+  languages?: Record<string, DeepJobLanguageTally>;
+  /** Searches by whether any engine answered. Kept only for a job of a newer price rule, which is priced on them. */
+  searchUnits?: DeepJobSearchUnits;
+  /** The work of the options a person added, by price line. Absent on a job without options. */
+  optionWork?: Record<string, DeepJobOptionWork>;
+  /** Answered searches in a row that brought no new website. */
+  drySiteQueries?: number;
+  /** What each engine row did for this job; adaptive routing ranks them with it. */
+  engines?: Record<string, DeepEngineStats>;
+  /** The language and date choices of the person; absent = automatic. */
+  scope?: DeepResearchScope;
 };
+
+/** One unit = one search, however many engines and result pages it was sent to. */
+export type DeepJobSearchUnits = {
+  /** At least one engine answered; "found nothing" is an answer. */
+  answered: number;
+  /** No engine answered and neither the owner's allowance nor the job's limit was the reason. */
+  failed: number;
+};
+
+/** Result-page requests sent and answered for one language, and pages found that the job did not have. */
+export type DeepJobLanguageTally = { sent: number; answered: number; found: number };
 
 /** What the academic round of a job found. */
 export type DeepJobAcademicFound = {
@@ -172,6 +210,12 @@ export type DeepJobHit = {
   host: string;
   title: string | null;
   snippet: string;
+  /** The page text the search provider returned with this hit, cut to the excerpt length. Never a column. */
+  providerText?: string;
+  /** That text stands in for opening the page: long enough and the fetch would be allowed. Never a column. */
+  providerRead?: boolean;
+  /** Whose index answered (Google sold by two vendors is one). Never a column. */
+  origin?: string;
   query: string;
   score: number;
   providerKind: string | null;
@@ -225,6 +269,8 @@ export type DeepJobCheckpoint = {
   progressed?: boolean;
   hits?: readonly DeepJobHit[];
   triedSourceIds?: readonly string[];
+  /** Pages charged for a wave that never started them: they become unread again. */
+  untriedSourceIds?: readonly string[];
   readPages?: readonly DeepJobReadPage[];
   /** Pages that were tried and not read: why, so the owner sees an honest coverage note. */
   failedPages?: readonly { id: string; failureCode: string }[];
@@ -244,6 +290,7 @@ export type DeepJobOpenInput = {
   chatUserMessageId: string | null;
   chatAssistantMessageId: string | null;
   planSlug: string | null;
+  openTier: boolean;
   /** The owner is an administrator (a job of an admin may run while the feature is "Admins only"). */
   startedByAdmin: boolean;
   caps: DeepJobCaps;
@@ -264,6 +311,13 @@ export type DeepJobOpenResult =
   | { refusal: DeepJobRefusal; job: null; existing: false }
   | { refusal: null; job: ResearchJob; existing: boolean };
 
+/** What the person chose for the moment the accepted limit is used up. */
+export type DeepJobAtLimit = {
+  choice: DeepResearchBudgetChoice;
+  /** The second limit in customer price; null unless the choice is to continue to it. */
+  secondLimitMicroUsd: number | null;
+};
+
 /** What the activation of a pending start writes once auth-service has said yes. */
 export type DeepJobActivation = {
   jobId: string;
@@ -273,6 +327,17 @@ export type DeepJobActivation = {
   caps: DeepJobCaps;
   reserveMicroUsd: number;
   planSlug: string | null;
+  openTier: boolean;
+  /** The price rule auth-service admitted the job under; null = the older ones. */
+  pricePolicyVersion: number | null;
+  /** Kept for writing the report, out of reach of every search; absent = the older rules. */
+  finalizationReserveMicroUsd?: number;
+  /** The most each added option may spend; absent = the job has none. */
+  optionCaps?: DeepJobOptionTerms[];
+  /** What happens when the accepted limit is used up; absent = the job has no such limit. */
+  atLimit?: DeepJobAtLimit;
+  /** Days the report is kept, frozen at the start: 0 = never deleted; absent = the platform-wide number. */
+  reportRetentionDays?: number;
   now: Date;
   expiresAt: Date;
 };
@@ -292,6 +357,8 @@ export type DeepJobStepResult =
   | { step: DeepJobStep.CONTINUE; job: ResearchJob }
   | { step: DeepJobStep.STOP; job: ResearchJob; reason: DeepJobStopReason }
   | { step: DeepJobStep.BACKOFF; job: ResearchJob; delayMs: number }
+  | { step: DeepJobStep.PAUSE; job: ResearchJob }
+  | { step: DeepJobStep.PAUSE_FOR_OWNER; job: ResearchJob }
   | { step: DeepJobStep.LOST };
 
 /** What one website allows: pages at once, and the least time between two starts (registry `deepWorker.perSite*`). */
@@ -315,6 +382,8 @@ export type DeepJobRunLimits = {
   jobTtlMs: number;
   jobListLimit: number;
   sourcesShownLimit: number;
+  /** How long a job that used its accepted limit waits for its owner. */
+  budgetDecisionHours: number;
 };
 
 /** The worker container's limits (registry keys `research.deepWorker.*`) and the job-run limits, read once per slice. */
@@ -352,6 +421,8 @@ export type DeepJobSliceContext = {
 };
 
 export type DeepJobSearchPhase = {
+  drySiteQueries: number;
+  engines: Record<string, DeepEngineStats>;
   attempted: string[];
   /** Charged but never sent: given back. */
   untried: string[];
@@ -367,9 +438,14 @@ export type DeepJobSearchPhase = {
   rateLimited: boolean;
   /** The job's money cap left no room for the next query: searching ended, reading goes on. */
   moneyCapped: boolean;
+  /** Time this phase waited behind OTHER jobs' searches; not counted against the job's time limit. */
+  queuedMs: number;
   /** Result-page requests sent to the engines, and how many were answered (the coverage ledger). */
   requestsSent: number;
   requestsAnswered: number;
+  /** What this phase's searches did, per language of the query. */
+  languages: Record<string, DeepJobLanguageTally>;
+  units: DeepJobSearchUnits;
   lost: boolean;
   stop: DeepJobStopReason | null;
 };
@@ -408,11 +484,15 @@ export type DeepJobView = {
   title: string;
   languages: string[];
   hasReport: boolean;
+  /** When the report is deleted; absent while the job runs and for a report kept without expiry. */
+  reportExpiresAt?: string;
+  /** Set when the report has no automatic expiry. */
+  reportNeverExpires?: boolean;
   questions: string[];
   threadId: string | null;
   runId: string;
   cancelRequested: boolean;
-  caps: DeepJobCaps;
+  caps: DeepJobShownCaps;
   queriesUsed: number;
   pagesUsed: number;
   /** Pages tried (robots and policy refusals were never tried, so they are not counted here). */
@@ -444,6 +524,12 @@ export type DeepJobView = {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Present only while the job is paused. */
+  pause?: DeepResearchPause;
+  /** On one job's detail only: see `DeepOwnerPauseView`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  expiresAt?: string;
 };
 
 /** One source of a finished or running job, as its owner reads it. */
@@ -476,6 +562,10 @@ export type DeepJobDetail = DeepJobView & {
   reportMarkdown: string | null;
   reportWordCount: number | null;
   sources: DeepJobSourceView[];
+  /** The owner's money, for a job of the price rule with an accepted limit. Null = it could not be read now. */
+  money?: DeepResearchMoneyView | null;
+  /** True while the owner's privacy consent still counts and can be withdrawn. */
+  consentActive?: boolean;
 };
 
 export type DeepJobReportParagraph = {
@@ -512,24 +602,27 @@ export type DeepJobReport =
 
 export type DeepJobEligibility = {
   available: boolean;
+  /** The person has a job to open: its history stays reachable when they may start no new one. */
+  hasHistory?: boolean;
   reason: DeepJobRefusal | null;
-  caps: DeepJobCaps | null;
+  caps: DeepJobShownCaps | null;
   /** What a start with no choices runs under (the page left as is, and chat): the registry defaults, lowered by the same bounds. */
-  startCaps: DeepJobCaps | null;
+  startCaps: DeepJobShownCaps | null;
   /** Null for an administrator: no monthly count. */
   monthlyJobs: number | null;
   jobsUsedThisMonth: number;
-  estimatedMaxCostMicroUsd: number;
-  /** False when no unit price is set, so every estimate is 0. */
+  /** False when no unit price is set, so every internal estimate is 0. */
   pricesSet: boolean;
   /** What auth-service says the user has left; null when it could not be asked. */
-  allowance: DeepResearchAllowanceSnapshot | null;
+  allowance: DeepJobShownAllowance | null;
   /** Jobs waiting for a slot, platform-wide. */
   queueLength: number;
   /** Jobs running now, platform-wide. */
   running: number;
   /** The switch's state, told to administrators only so a non-admin never learns it (null for everyone else). */
   availability: DeepResearchAvailability | null;
+  /** True: a flagged question needs consent, and the page may offer a voice start. */
+  disclosureCheck: boolean;
 };
 
 export type DeepJobAdminUsage = {
@@ -557,3 +650,15 @@ export type DeepJobListRow = { id: string; total: bigint };
 
 /** A page of the caller's jobs and how many match in all. */
 export type DeepJobListPage = { rows: ResearchJob[]; total: number };
+
+/** The report a job view shows: the stored one, or the source list built at read time. */
+export interface DeepJobReportView {
+  reportMarkdown: string | null;
+  reportWordCount: number | null;
+}
+
+/** The activation columns only some price rules write. */
+export type DeepJobRuleFields = Pick<
+  DeepJobActivation,
+  'optionCaps' | 'finalizationReserveMicroUsd' | 'reportRetentionDays'
+>;

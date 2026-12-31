@@ -213,9 +213,10 @@ export class SurfacePromisedSearchManager {
       ) + 1;
     run.lastSourceNumber = first + sources.length - 1;
     listed?.push(
-      ...sources.map(({ title, url, snippet }) => ({
+      ...sources.map(({ title, url, snippet }, position) => ({
         title,
         url,
+        number: first + position,
         ...(snippet === undefined ? {} : { snippet }),
       })),
     );

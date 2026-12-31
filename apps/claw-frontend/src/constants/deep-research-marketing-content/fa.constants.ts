@@ -106,7 +106,6 @@ export const FA_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'طرح شما و پژوهش عمیق',
   plansIntro: 'هر طرح چند کار در ماه شامل می‌شود؛ این اعداد زنده از طرح‌های ما خوانده می‌شوند.',
   plansJobs: '{count} در ماه',
-  plansPerJobCap: 'تا {amount} پژوهش برای هر کار',
   plansUnlimited: 'بدون سقف ماهانه',
   plansNone: 'شامل نیست',
   plansOverage:
@@ -144,6 +143,8 @@ export const FA_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'هر طرح تعدادی کار در ماه دارد که زنده در بخش طرح‌های همین صفحه و در صفحهٔ قیمت‌ها نشان داده می‌شود. قیمت را پیش از هر کار غیرشامل می‌گوییم.',
     },
   ],
+  costAnswerPaid:
+    'هزینهٔ هر گزارش در طرح پولی از اعتبار شما پرداخت می‌شود، تا سقفی که پیش از شروع می‌پذیرید. مبلغ‌های فعلی و هزینهٔ لغو در همین صفحه نشان داده شده‌اند.',
   closingTitle: 'پرسشی بپرسید که یک جست‌وجو برایش کافی نیست',
   closingBody: 'پژوهش عمیق را از یک گفت‌وگو یا از صفحهٔ خودش شروع کنید و به کارتان برسید.',
 };

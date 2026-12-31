@@ -6,8 +6,9 @@
 # throwaway compose project whose services can be made deliberately unhealthy:
 # first deployment, several services at once, a scaled service, a failed build,
 # a service that was already broken, a release that applied a migration, one
-# whose rows the previous image cannot read (scripts/rollback), and a release
-# that adds a service and an internal network to a running one.
+# whose rows the previous image cannot read (scripts/rollback), a release
+# that adds a service and an internal network to a running one, and the price
+# floor (an image without the label is never deployed or rolled back to).
 #
 # Two engines, the same assertions:
 #   bash tools/__tests__/deploy-prod-rollback-e2e.sh
@@ -169,7 +170,10 @@ case "${1:-}" in
   image)
     id="$(resolve "${!#}")"
     [ -n "$id" ] || exit 1
-    printf '%s\n' "$id"
+    case "$*" in
+      *claw.deep-research.price-rules*) cat "$S/images/$id/rules" ;;
+      *) printf '%s\n' "$id" ;;
+    esac
     ;;
   inspect)
     cid="${!#}"
@@ -212,6 +216,8 @@ case "${1:-}" in
         id="img-$(next_id)"
         mkdir "$S/images/$id"
         cp "$source_dir/state" "$source_dir/boot.log" "$S/images/$id/"
+        sed -n 's/^LABEL claw\.deep-research\.price-rules="\(.*\)"$/\1/p' "$source_dir/Dockerfile" \
+          >"$S/images/$id/rules"
         printf '%s\n' "$id" >"$(tag_file "$project-$service")"
         ;;
       up)
@@ -658,6 +664,113 @@ if [ "$FAKE" != 1 ]; then
   assert_equals "file-service is on both networks" "$(networks_of file-service)" "$PROJECT-convert-link ${PROJECT}_default"
   assert_equals "the worker is on the new one only" "$(networks_of convert-worker)" "$PROJECT-convert-link"
 fi
+
+# ─── 10. The price floor ─────────────────────────────────────────────────────
+# A release that declares which deep research price rules its images can run: an image without the label is never
+# deployed or rolled back to, with or without CLAW_DEPLOY_ALLOW_ROLLBACK=1 (docs/PRODUCTION_DEPLOYMENT.md, 2.5b).
+FENCE='apps/claw-auth-service/src/modules/deep-research-allowance/constants/deep-research-price-policy.constants.ts'
+FLOOR_SHA="$SHA_V14"
+install_floor_deployer() {
+  install_deployer "$REPO_ROOT/scripts/deploy-prod.sh"
+  sed -i "s/^PRICE_FLOOR_COMMIT=.*/PRICE_FLOOR_COMMIT=\"$FLOOR_SHA\"/" "$DEPLOYER"
+}
+# The deployer of the release before the floor knows no floor service.
+install_previous_deployer() {
+  install_floor_deployer
+  sed -i 's/^PRICE_FLOOR_SERVICES=.*/PRICE_FLOOR_SERVICES=""/' "$DEPLOYER"
+}
+# write_auth <healthy|broken> <release label> [declared price rules]
+write_auth() {
+  write_service auth-service "$1" "$2"
+  [ -z "${3:-}" ] || sed -i "/^COPY /i LABEL claw.deep-research.price-rules=\"$3\"" "$SRC/apps/claw-auth-service/Dockerfile"
+}
+auth_by_hand() {
+  compose_by_hand build auth-service
+  compose_by_hand up -d --no-build --force-recreate auth-service
+  wait_all_healthy auth-service
+}
+recorded() { cat "$PROD/.deploy/deployed-sha"; }
+
+sed -i '/^services:$/a\  auth-service:\n    build:\n      context: ..\n      dockerfile: apps/claw-auth-service/Dockerfile\n    restart: unless-stopped\n    stop_grace_period: 1s\n    init: true\n    healthcheck:\n      test: ['"'"'CMD'"'"', '"'"'grep'"'"', '"'"'-q'"'"', '"'"'^healthy'"'"', '"'"'/app/state'"'"']\n      interval: 1s\n      timeout: 3s\n      retries: 2\n      start_period: 0s' \
+  "$SRC/docker/docker-compose.prod.services.yml"
+
+install_previous_deployer
+write_auth healthy v1
+SHA_U="$(commit 'v15: auth-service, before it declares its price rules')"
+out="$(deploy "$SHA_U")"
+status=$?
+assert_equals "floor: the release before the floor deploys" "$status" "0"
+[ "$status" -ne 0 ] && printf '%s\n' "$out" | tail -n 40
+AUTH_U="$(latest_of auth-service)"
+
+install_floor_deployer
+mkdir -p "$SRC/$(dirname "$FENCE")"
+printf '// fence\n' >"$SRC/$FENCE"
+write_auth broken v2 1
+out="$(deploy "$(commit 'v16: the floor release does not start')")"
+status=$?
+wait_all_healthy auth-service
+assert_equals "floor: a failed first floor release exits non-zero" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_equals "floor: it goes back to the unlabelled image that ran before it" "$(images_of auth-service)" "$AUTH_U"
+
+write_auth healthy v3 1
+SHA_F="$(commit 'v17: the floor release')"
+out="$(deploy "$SHA_F")"
+status=$?
+assert_equals "floor: the floor release deploys" "$status" "0"
+[ "$status" -ne 0 ] && printf '%s\n' "$out" | tail -n 40
+
+auth_before="$(containers auth-service)"
+out="$(CLAW_DEPLOY_ALLOW_ROLLBACK=1 deploy "$SHA_U")"
+status=$?
+assert_equals "floor: a manual rollback below it is refused, override set" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_contains "floor: it says why" "$out" "has no claw.deep-research.price-rules label"
+assert_equals "floor: no container was touched" "$(containers auth-service)" "$auth_before"
+assert_equals "floor: the recorded SHA is unchanged" "$(recorded)" "$SHA_F"
+
+git -C "$SRC" rm --quiet "$FENCE"
+out="$(deploy "$(commit 'v18: the fence file reverted, the label still there')")"
+status=$?
+assert_equals "floor: a release that reverts the fence is refused" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_contains "floor: and names the missing file" "$out" "so auth-service would not fence a newer price rule"
+assert_equals "floor: the running containers are untouched" "$(containers auth-service)" "$auth_before"
+
+mkdir -p "$SRC/$(dirname "$FENCE")"
+printf '// fence\n' >"$SRC/$FENCE"
+write_auth healthy v4 1
+out="$(deploy "$(commit 'v19: fence back')")"
+assert_equals "floor: a good labelled release follows" "$?" "0"
+
+# Somebody starts an old image by hand: healthy, and not what a failure may go back to.
+write_auth healthy by-hand
+auth_by_hand
+write_auth broken v5 1
+out="$(deploy "$(commit 'v20: does not start')")"
+status=$?
+wait_all_healthy auth-service
+assert_equals "floor: the failed release exits non-zero" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_contains "floor: the healthy unlabelled image is passed over" "$out" "is never rolled back to"
+assert_equals "floor: the kept labelled image comes back" "$(releases_of auth-service)" "healthy v3"
+
+write_auth healthy by-hand
+auth_by_hand
+auth_before="$(containers auth-service)"
+record_before="$(recorded)"
+write_auth healthy v6 1,2
+SHA_NEW_RULE="$(commit 'v21: the release that can start rule 2')"
+out="$(deploy "$SHA_NEW_RULE")"
+status=$?
+assert_equals "floor: a newer rule is refused while an old image runs" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_contains "floor: it names the service" "$out" "still run images without claw.deep-research.price-rules: auth-service"
+assert_equals "floor: nothing was restarted" "$(containers auth-service)" "$auth_before"
+assert_equals "floor: nothing was recorded" "$(recorded)" "$record_before"
+
+write_auth healthy by-hand 1
+auth_by_hand
+out="$(deploy "$SHA_NEW_RULE")"
+status=$?
+assert_equals "floor: with labelled images running, the newer rule deploys" "$status" "0"
+[ "$status" -ne 0 ] && printf '%s\n' "$out" | tail -n 40
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

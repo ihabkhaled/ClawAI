@@ -7,6 +7,7 @@ import {
   ACTOR_ABORT_PATH,
   ACTOR_ACCOUNT_PATH,
   ACTOR_API_ORIGIN,
+  ACTOR_CHARGE_SETTLE_MS,
   ACTOR_CONTROL_BODY_MAX_BYTES,
   ACTOR_DATASET_BODY_MAX_BYTES,
   ACTOR_DATASET_ITEMS_PATH,
@@ -111,7 +112,8 @@ export class ActorRunClient {
         settings.callTimeoutMs,
         outer,
       );
-      return { items, costMicroUsd: this.costOf(state, actor) };
+      const costMicroUsd = await this.settledCost(apiKey, runId, state, actor, settings, outer);
+      return { items, costMicroUsd };
     } catch (error) {
       // A run we stop caring about must not keep running (and billing). Best effort, bounded.
       const abortedState = await this.abort(apiKey, runId, settings.callTimeoutMs);
@@ -145,6 +147,30 @@ export class ActorRunClient {
   /** The charge to book: what the vendor reported, or (not reported) the cap, so money is never under-counted. */
   private costOf(state: RunState, actor: ActorConfig): number {
     return state.costMicroUsd ?? Math.round(actor.maxChargeUsd * MICRO_USD_PER_USD);
+  }
+
+  /**
+   * The charge of a finished run, read again once the vendor has posted it: at the moment a run ends a
+   * pay-per-event actor still shows 0 (or only its start fee), which would leave the money caps uncounted.
+   * A second read that fails books the run's cap.
+   */
+  private async settledCost(
+    apiKey: string,
+    runId: string,
+    atEnd: RunState,
+    actor: ActorConfig,
+    settings: ActorRunSettings,
+    outer: AbortSignal | undefined,
+  ): Promise<number> {
+    try {
+      await this.sleep(ACTOR_CHARGE_SETTLE_MS, outer ?? new AbortController().signal);
+      const deadlineMs = Date.now() + settings.callTimeoutMs;
+      const later = await this.poll(apiKey, runId, deadlineMs, settings.callTimeoutMs, outer);
+      return Math.max(this.costOf(atEnd, actor), this.costOf(later, actor));
+    } catch {
+      this.logger.warn('actor run charge could not be re-read; booking the run cap');
+      return this.costOf({ ...atEnd, costMicroUsd: null }, actor);
+    }
   }
 
   private async start(

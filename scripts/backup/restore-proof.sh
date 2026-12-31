@@ -88,7 +88,7 @@ mongo_in() { # $1 = container, $2 = script
 wait_ready() {
   local name
   for name in "$@"; do
-    for _ in $(seq 1 90); do
+    for _ in $(seq 1 240); do
       case "$name" in
         # The image restarts Postgres once after init: only the TCP listener means it is final.
         *pg*) docker exec "$name" pg_isready -q -h 127.0.0.1 -U claw 2>/dev/null && continue 2 ;;
@@ -159,6 +159,64 @@ docker run --rm -v cbproof_watchdog-archive-data:/data --entrypoint sh "$PG_IMAG
   echo "{\"summary\":\"archived-batch\"}" | gzip >/data/watchdog_events/watchdog_events-1700000000000-0123456789ab.jsonl.gz &&
   chown -R 1001:1001 /data'
 
+# Deep research: the REAL schemas of both services (their migrations, in order) with made-up jobs and money. Money
+# lives in auth (wallet, ledger, admission), the job, its call ledger and the report live in research.
+say "deep research data: real migrations, made-up rows"
+research_db=claw_research
+money_db=claw_auth_money
+for spec in "$research_db|claw-research-service" "$money_db|claw-auth-service"; do
+  IFS='|' read -r db service <<<"$spec"
+  echo "CREATE DATABASE $db" | psql_in cbproof-pg-a postgres
+  applied=0
+  for migration in "$REPO/apps/$service/prisma/migrations"/*/migration.sql; do
+    psql_in cbproof-pg-a "$db" <"$migration" >/dev/null || { echo "migration failed: $migration" >&2; exit 1; }
+    applied=$((applied + 1))
+  done
+  [ "$applied" -gt 0 ] || { echo "no migration found for $service" >&2; exit 1; }
+  echo "$service: $applied migrations applied to $db"
+done
+psql_in cbproof-pg-a "$research_db" <<'SQL'
+INSERT INTO research_jobs (id, "userId", "runId", topic, "maxQueries", "maxPages", "maxMinutes", "planState",
+  "expiresAt", "updatedAt", status, billing, "requestKey", "costMicroUsd", "heldMicroUsd", "reportMarkdown",
+  "deletedAt", "settledAt", "finishedAt")
+SELECT 'proof-job-' || g, 'proof-user-' || (g % 7), 'proof-run-' || g, 'made up topic ' || g, 10, 10, 10, '{}',
+  now() + interval '1 day', now(),
+  (CASE WHEN g % 10 = 0 THEN 'RUNNING' ELSE 'COMPLETED' END)::"ResearchJobStatus", 'PAID', 'proof-key-' || g,
+  g * 1000, CASE WHEN g % 10 = 0 THEN 500 ELSE 0 END,
+  CASE WHEN g % 9 = 0 THEN NULL ELSE 'made up report ' || md5(g::text) END,
+  CASE WHEN g % 9 = 0 THEN now() END,
+  CASE WHEN g % 10 <> 0 AND g % 4 <> 0 THEN now() END,
+  CASE WHEN g % 10 <> 0 THEN now() END
+FROM generate_series(1, 200) g;
+INSERT INTO research_job_charges (id, "jobId", "operationId", status, "maxMicroUsd", "costMicroUsd")
+SELECT 'proof-charge-' || g, 'proof-job-' || g, 'op-1',
+  (CASE WHEN g % 10 = 0 THEN 'HELD' ELSE 'SETTLED' END)::"ResearchChargeStatus", 2000,
+  CASE WHEN g % 10 = 0 THEN NULL ELSE 1000 END
+FROM generate_series(1, 200) g;
+INSERT INTO research_job_sources (id, "jobId", url, "canonicalKey", host, snippet, query)
+SELECT 'proof-source-' || g, 'proof-job-' || g, 'https://example.invalid/' || g, 'example.invalid/' || g,
+  'example.invalid', 'made up snippet', 'made up query'
+FROM generate_series(1, 200) g;
+SQL
+psql_in cbproof-pg-a "$money_db" <<'SQL'
+INSERT INTO users (id, email, username, password_hash, updated_at)
+SELECT 'proof-user-' || g, 'user' || g || '@example.invalid', 'proof-user-' || g, 'made up, not a hash', now()
+FROM generate_series(0, 6) g;
+INSERT INTO user_credit_wallets (id, user_id, grant_micro_usd, period_key, grant_resets_at, updated_at)
+SELECT 'proof-wallet-' || g, 'proof-user-' || g, g * 1000000, '2026-12', now() + interval '1 day', now()
+FROM generate_series(0, 6) g;
+INSERT INTO credit_ledger_entries (id, user_id, wallet_id, kind, amount_micro_usd, balance_after_micro_usd)
+SELECT 'proof-entry-' || g, 'proof-user-' || (g % 7), 'proof-wallet-' || (g % 7),
+  (enum_range(NULL::"CreditLedgerKind"))[1], g, g * 2
+FROM generate_series(1, 300) g;
+INSERT INTO deep_research_admissions (id, user_id, request_id, billing, state, period_key, price_micro_usd,
+  charged_micro_usd)
+SELECT 'proof-admission-' || g, 'proof-user-' || (g % 7), 'proof-key-' || g,
+  (enum_range(NULL::"DeepResearchAdmissionBilling"))[1], (enum_range(NULL::"DeepResearchAdmissionState"))[1],
+  '2026-12', 1000000, 1000000
+FROM generate_series(1, 200) g;
+SQL
+
 say "runner: keys, local rclone remote, config"
 # The volumes folder is mounted so volumes are read directly, as root does on the server. Socket, volumes and /repo are
 # the NESTED daemon's: this runner has no way to the host.
@@ -196,6 +254,7 @@ in_runner '[ -z "$(find /proof/state /var/backups /tmp -name "*.age" 2>/dev/null
   echo "no backup file is left on the server disk"
 
 say "2. download and verify"
+recovery_started=$SECONDS
 in_runner 'bash /repo/scripts/backup/claw-restore.sh fetch latest /proof/download'
 in_runner 'bash /repo/scripts/backup/claw-restore.sh verify /proof/download --identity /proof/owner-pc/key.txt'
 
@@ -219,6 +278,8 @@ confirm=""
 for target in "${SOURCES[@]}"; do confirm+=" --confirm-overwrite cbrestore-$target"; done
 confirm+=" --confirm-overwrite cbrestore-file-storage-data --confirm-overwrite cbrestore-watchdog-archive-data"
 in_runner "$restore --prefix cbrestore- --env-out /proof/restored.env $confirm"
+
+echo "recovery time (download, verify, restore of every store): $((SECONDS - recovery_started)) s"
 
 say "4. compare source and restored"
 failures=0
@@ -266,6 +327,22 @@ archived_record() {
 }
 compare "watchdog archived record" "$(archived_record cbproof_watchdog-archive-data)" \
   "$(archived_record cbrestore-watchdog-archive-data)"
+# Deep research: every row of jobs, call ledger, sources and money, then the facts that matter after a restore.
+table_sum() { pg_value "$1" "$2" "SELECT count(*) || ' rows ' || md5(coalesce(string_agg(t::text, ',' ORDER BY id), '')) FROM $3 t"; }
+for spec in "$research_db|research_jobs" "$research_db|research_job_charges" "$research_db|research_job_sources" \
+  "$money_db|deep_research_admissions" "$money_db|user_credit_wallets" "$money_db|credit_ledger_entries"; do
+  IFS='|' read -r db table <<<"$spec"
+  compare "$table" "$(table_sum cbproof-pg-a "$db" "$table")" "$(table_sum cbrestore-cbproof-pg-a "$db" "$table")"
+done
+deleted_reports='SELECT count(*) || $$ deleted, $$ || count("reportMarkdown") || $$ with a report$$ FROM research_jobs WHERE "deletedAt" IS NOT NULL'
+compare "deleted reports stay gone" "$(pg_value cbproof-pg-a "$research_db" "$deleted_reports")" \
+  "$(pg_value cbrestore-cbproof-pg-a "$research_db" "$deleted_reports")"
+# What an operator reconciles BEFORE dispatch is reopened: unsettled jobs, calls still held, money held.
+reconcile='SELECT (SELECT count(*) FROM research_jobs WHERE "settledAt" IS NULL) || $$ unsettled jobs, $$ ||
+  (SELECT count(*) FROM research_job_charges WHERE status IN ($$HELD$$, $$UNKNOWN$$)) || $$ open calls, $$ ||
+  (SELECT sum("heldMicroUsd") FROM research_jobs) || $$ micro-USD held$$'
+compare "reconciliation list" "$(pg_value cbproof-pg-a "$research_db" "$reconcile")" \
+  "$(pg_value cbrestore-cbproof-pg-a "$research_db" "$reconcile")"
 # Both halves of the watchdog's history must be OFF the server, not only in its local run folder.
 for file in volume__watchdog-archive-data.tar.zst.age \
   mongo__cbproof-mongo-watchdog__db__claw_security_watchdog.archive.zst.age; do

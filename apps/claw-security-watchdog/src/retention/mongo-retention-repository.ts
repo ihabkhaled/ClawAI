@@ -21,6 +21,7 @@
 import type { Collection, Document, Filter } from 'mongodb';
 
 import { WATCHDOG_ALERTS_OWN_COLLECTION } from '../alerting/constants/alerting.constants';
+import { EVIDENCE_COLLECTION } from '../evidence/evidence.constants';
 import {
   getDatabase,
   getWatchdogActionsCollection,
@@ -171,6 +172,10 @@ export function createWatchdogActionsRetentionRepository(): RetentionRepository 
   );
 }
 
+export function createWatchdogEvidenceRetentionRepository(): RetentionRepository {
+  return new KeyedRetentionRepository(EVIDENCE_COLLECTION, { $ifNull: ['$createdAt', null] });
+}
+
 /** Every repository, in the order the retention job processes them. */
 export function createDefaultRetentionRepositories(): RetentionRepository[] {
   return [
@@ -180,5 +185,6 @@ export function createDefaultRetentionRepositories(): RetentionRepository[] {
     createWatchdogAlertsRetentionRepository(),
     createWatchdogTriageRetentionRepository(),
     createWatchdogTriageAuditRetentionRepository(),
+    createWatchdogEvidenceRetentionRepository(),
   ];
 }

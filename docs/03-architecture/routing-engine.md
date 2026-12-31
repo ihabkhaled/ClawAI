@@ -71,19 +71,27 @@ The `LOCAL_ONLY + attachments` rule above applies verbatim to `PRIVACY_FIRST`.
 
 ### LOW_LATENCY
 
-Optimized for fastest response time. Routes to the provider/model combination with the lowest expected latency.
+The coding agent's "Fast". No model is named in code. `SpeedModeRouterManager` takes the models the plan, admin
+exposure and connector health allow, and orders them by the catalog's output price, cheapest first (a model that
+cannot read the turn's attachment never goes first). Price stands in for speed: no per-model latency is measured.
 
-- Default: `openai` / `gpt-4o-mini`
-- Rationale: OpenAI's smaller models have consistently low latency
-- Cost class: LOW
+- An unpriced model is left out. With none priced, the turn is decided as AUTO (`speed_mode_unpriced_fallback`).
+- A model the user picked is `MANUAL_MODEL` and never goes through this.
+- A model that is not a text chat model is left out (speech, video, image, embeddings), by the same id pattern that
+  substitutes a picked model.
+- A fallback comes from a different provider than the entry before it, whenever one is left.
+- Cost class label: LOW
 
 ### HIGH_REASONING
 
-Routes to the most capable reasoning model available.
+The coding agent's "Thorough". The same list as `LOW_LATENCY`, dearest output price first. Price stands in for
+strength. The same unpriced and user-pick rules apply, and non-chat models are left out by the same id pattern.
 
-- Default: `anthropic` / `claude-opus-4`
-- Used for complex analysis, architecture decisions, deep reasoning tasks
-- Cost class: HIGH
+- A model whose output price per million tokens is above the admin setting
+  `routing.speedThoroughMaxOutputUsdPerMillion` (default 75 USD) is left out; a model exactly at the ceiling stays.
+  `LOW_LATENCY` ignores the ceiling.
+- The fallback list alternates providers.
+- Cost class label: HIGH
 
 ### COST_SAVER
 

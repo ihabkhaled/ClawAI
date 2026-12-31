@@ -634,6 +634,10 @@
     },
     {
       "from": "claw-security-watchdog",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-security-watchdog",
       "to": "@claw/shared-types"
     },
     {

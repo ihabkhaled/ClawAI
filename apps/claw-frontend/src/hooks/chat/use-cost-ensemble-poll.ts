@@ -64,6 +64,7 @@ export function useCostEnsemblePoll(threadId: string | null): UseCostEnsemblePol
     const state: CostEnsembleResult = {
       content: found.content,
       metadata: found.metadata as CostEnsembleMetadata,
+      message: found,
     };
     return state;
   })();

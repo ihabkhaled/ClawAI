@@ -17,6 +17,7 @@ import {
   DEEP_PLAN_CATALOG_CANDIDATES,
 } from '../constants/deep-planner.constants';
 import { DeepReportSaveResult } from '../enums/deep-report-save-result.enum';
+import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import type { DeepCatalogRow } from '../utilities/deep-plan-schedule.utility';
 import { DEEP_JOB_TX_OPTIONS as TX_OPTIONS } from '../utilities/deep-job-queries.utility';
 import type {
@@ -71,7 +72,8 @@ export class ResearchJobEvidenceRepository {
   /** Bookkeeping of a job that is no longer run by a worker (publish attempts). */
   async savePlanDocument(id: string, document: DeepResearchPlanDocument): Promise<void> {
     await this.prisma.researchJob.updateMany({
-      where: { id },
+      // Personal text: never written back onto a job that was removed, or that no longer waits for its report.
+      where: { id, deletedAt: null, status: ResearchJobStatus.WRITING },
       data: { researchPlan: toInputJson(withoutNulDeep(document)) },
     });
   }
@@ -102,17 +104,22 @@ export class ResearchJobEvidenceRepository {
   }
 
   /** What the job's pages say, one string per page read: its note, or its title and the start of its text. */
-  async evidenceTexts(jobId: string, snippetChars: number): Promise<string[]> {
+  async evidenceTexts(
+    jobId: string,
+    snippetChars: number,
+  ): Promise<Array<{ host: string; text: string }>> {
     const rows = await this.prisma.researchJobSource.findMany({
       where: { jobId, fetched: true },
-      select: { note: true, title: true, snippet: true },
+      select: { host: true, note: true, title: true, snippet: true },
       take: DEEP_EVIDENCE_TEXT_ROWS,
     });
-    return rows.map((row) =>
-      row.note !== null && row.note !== ''
-        ? `${row.title ?? ''} ${row.note}`
-        : `${row.title ?? ''} ${row.snippet.slice(0, snippetChars)}`,
-    );
+    return rows.map((row) => ({
+      host: row.host,
+      text:
+        row.note !== null && row.note !== ''
+          ? `${row.title ?? ''} ${row.note}`
+          : `${row.title ?? ''} ${row.snippet.slice(0, snippetChars)}`,
+    }));
   }
 
   /**
@@ -197,9 +204,10 @@ export class ResearchJobEvidenceRepository {
     }, TX_OPTIONS);
   }
 
+  /** Jobs that wait for a report and whose price rule this image runs, the longest-waiting first. */
   async listWriting(take: number): Promise<ResearchJob[]> {
     return this.prisma.researchJob.findMany({
-      where: { status: ResearchJobStatus.WRITING, deletedAt: null },
+      where: { status: ResearchJobStatus.WRITING, deletedAt: null, AND: [knownPricePolicy()] },
       orderBy: { reportRequestedAt: 'asc' },
       take,
     });
@@ -248,14 +256,27 @@ export class ResearchJobEvidenceRepository {
       reportWordCount: input.wordCount,
     };
     const writing = await this.prisma.researchJob.updateMany({
-      where: { id: input.id, status: ResearchJobStatus.WRITING, reportMarkdown: null },
+      where: {
+        id: input.id,
+        status: ResearchJobStatus.WRITING,
+        reportMarkdown: null,
+        deletedAt: null,
+        AND: [knownPricePolicy()],
+      },
       data: { ...data, finishedAt: input.now, leaseToken: null, leaseUntil: null },
     });
     if (writing.count === 1) {
       return DeepReportSaveResult.APPLIED;
     }
     const late = await this.prisma.researchJob.updateMany({
-      where: { id: input.id, status: ResearchJobStatus.COMPLETED_PARTIAL, reportMarkdown: null },
+      where: {
+        id: input.id,
+        status: ResearchJobStatus.COMPLETED_PARTIAL,
+        reportMarkdown: null,
+        // Removed since the caller looked: its text must not come back.
+        deletedAt: null,
+        AND: [knownPricePolicy()],
+      },
       data,
     });
     if (late.count === 1) {
@@ -273,7 +294,12 @@ export class ResearchJobEvidenceRepository {
   /** The report did not come: the job ends partial, keeping its organised source list and notes. */
   async endWithoutReport(id: string, stopReason: string, now: Date): Promise<boolean> {
     const ended = await this.prisma.researchJob.updateMany({
-      where: { id, status: ResearchJobStatus.WRITING, reportMarkdown: null },
+      where: {
+        id,
+        status: ResearchJobStatus.WRITING,
+        reportMarkdown: null,
+        AND: [knownPricePolicy()],
+      },
       data: {
         status: ResearchJobStatus.COMPLETED_PARTIAL,
         stage: 'DONE',
@@ -285,6 +311,11 @@ export class ResearchJobEvidenceRepository {
   }
 
   private async closeRun(tx: Prisma.TransactionClient, input: DeepHandOver): Promise<void> {
+    // Read under the job's row lock: a call booked since the worker read its copy is in here, later ones add to it.
+    const { costMicroUsd } = await tx.researchJob.findUniqueOrThrow({
+      where: { id: input.job.id },
+      select: { costMicroUsd: true },
+    });
     await tx.researchRun.updateMany({
       where: { id: input.job.runId },
       data: {
@@ -301,7 +332,7 @@ export class ResearchJobEvidenceRepository {
         searchCalls: input.job.searchCalls,
         platformCalls: input.job.platformCalls,
         pageFetches: input.job.pageFetches,
-        costMicroUsd: input.job.costMicroUsd,
+        costMicroUsd,
         heldMicroUsd: 0n,
         completedAt: input.now,
       },

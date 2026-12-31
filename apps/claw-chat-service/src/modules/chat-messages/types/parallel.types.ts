@@ -84,6 +84,8 @@ export type ParallelModelResponse = {
   // Helper-vision calls behind this lane's DERIVED_IMAGE_TEXT files. One call
   // per image per turn, so the same execution appears on every lane it served.
   helperExecutions?: HelperExecution[];
+  /** Why the model ended; `cancelled` marks a stopped lane. */
+  finishReason?: string;
   /** Frame descriptions saved on the lane's message for later turns. */
   videoObservations?: StoredVideoObservations[];
   /** Image descriptions saved on the lane's message for later turns. */

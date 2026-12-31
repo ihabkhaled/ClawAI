@@ -1,5 +1,7 @@
 # Claw Health Service - Development Rules
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Service Overview
 
 This is a lightweight, stateless aggregator service that calls all other services' /health endpoints and returns an aggregated health status.

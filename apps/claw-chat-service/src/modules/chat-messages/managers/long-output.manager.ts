@@ -13,6 +13,7 @@ import type { LongContinuation, LongOutputRequest } from '../types/long-input.ty
 import { withContextSaveNote } from '../utilities/context-save-note.utility';
 import { raiseTaint, taintedByResponse } from '../utilities/plugin-taint.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
+import { joinedReasoningDuration } from '../utilities/reasoning-duration.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 
 /**
@@ -66,7 +67,13 @@ export class LongOutputManager {
         // The written part is kept, still marked cut unless the user stopped it.
         return input.stopped?.() === true ? { ...joined, finishReason: 'cancelled' } : joined;
       }
-      if (reply.finishReason === 'cancelled' || reply.content.length === 0) {
+      // The words of a stopped continuation were shown and billed, so they stay in the stored answer.
+      if (reply.finishReason === 'cancelled') {
+        return reply.content.length === 0
+          ? { ...joined, finishReason: reply.finishReason }
+          : this.join(joined, reply);
+      }
+      if (reply.content.length === 0) {
         return { ...joined, finishReason: reply.finishReason ?? joined.finishReason };
       }
       joined = this.join(joined, reply);
@@ -137,8 +144,10 @@ export class LongOutputManager {
   }
 
   private join(first: LlmResponse, next: LlmResponse): LlmResponse {
+    const { reasoningDurationMs: _firstDuration, ...kept } = first;
     return {
-      ...first,
+      ...kept,
+      ...joinedReasoningDuration(first, next),
       content: `${first.content}${next.content}`,
       outputTokens: (first.outputTokens ?? 0) + (next.outputTokens ?? 0),
       inputTokens: (first.inputTokens ?? 0) + (next.inputTokens ?? 0),

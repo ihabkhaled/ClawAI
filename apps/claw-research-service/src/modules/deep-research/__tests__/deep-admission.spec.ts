@@ -3,7 +3,7 @@ import {
   DeepResearchJobOrigin,
   DeepResearchJobSize,
 } from '@claw/shared-types';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BusinessException } from '../../../common/errors/business.exception';
 import { ResearchJobStatus } from '../../../generated/prisma';
@@ -50,6 +50,21 @@ describe('starting a job asks auth-service first', () => {
     expect(t.store.visible()[0]?.stage).toBeNull();
     expect(t.events.audit).toHaveBeenCalledWith(expect.objectContaining({ id: view.id }), 'start');
   });
+
+  it.each([10, 0])(
+    'copies the %i days auth-service froze for the report onto the job',
+    async (days) => {
+      const answer = t.allowance.admit.getMockImplementation();
+      t.allowance.admit.mockImplementationOnce(async (input) => ({
+        ...(await answer!(input)),
+        reportRetentionDays: days,
+      }));
+
+      await t.service.start(startRequest());
+
+      expect(t.store.visible()[0]).toMatchObject({ reportRetentionDays: days });
+    },
+  );
 
   it('uses the LARGE bound for a LARGE answer and the STANDARD bound otherwise', async () => {
     t.state.settings = {
@@ -767,5 +782,56 @@ describe('what the page learns before it starts', () => {
       available: false,
       reason: DeepJobRefusal.NO_CREDIT_OR_LIMIT,
     });
+  });
+});
+
+describe('how long a job may live, as it is today', () => {
+  it('gives a job 24 hours from the moment it is admitted', async () => {
+    const t = makeAdmission();
+    const opened = vi.spyOn(t.store, 'openPending');
+    const activated = vi.spyOn(t.store, 'activate');
+
+    await t.service.start(startRequest(), new Date('2026-12-20T12:00:00.000Z'));
+
+    expect(opened).toHaveBeenCalledOnce();
+    expect(activated.mock.calls[0]?.[0].expiresAt).toEqual(new Date('2026-12-21T12:00:00.000Z'));
+  });
+});
+
+describe('a burst that outwaits the database', () => {
+  const busy = Object.assign(new Error('Unable to start a transaction in the given time.'), {
+    code: 'P2028',
+  });
+
+  it('answers a retryable 503, not a 500, and holds nothing', async () => {
+    const t = makeAdmission();
+    t.store.openPending = async () => {
+      throw busy;
+    };
+    const refused = await failure(t.service.start(startRequest()));
+
+    expect(refused.getStatus()).toBe(503);
+    expect(refused.code).toBe('DEEP_RESEARCH_ADMISSION_UNAVAILABLE');
+    expect(t.allowance.holds).toBe(0);
+  });
+
+  it('keeps the pending row for the sweep when the activation is the one that waited too long', async () => {
+    const t = makeAdmission();
+    t.store.activate = async () => {
+      throw busy;
+    };
+    const refused = await failure(t.service.start(startRequest()));
+
+    expect(refused.getStatus()).toBe(503);
+    expect(t.store.all()[0]?.stage).toBe(DEEP_JOB_ADMITTING_STAGE);
+  });
+
+  it('leaves every other database error as it is', async () => {
+    const t = makeAdmission();
+    t.store.openPending = async () => {
+      throw new Error('disk full');
+    };
+
+    await expect(t.service.start(startRequest())).rejects.toThrow('disk full');
   });
 });

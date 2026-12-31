@@ -298,7 +298,7 @@ platform? }` (`runnerHeartbeatSchema`; a missing body is an empty report, so
 - **Runtime protocol answer (2026-12-24):** `GET agent/runtime/protocol` sends only the original keys. A client that
   understands the optional run-start fields asks with `?include=start-fields` and also gets `startFields`
   (`workspaceContext`, `research`, `routingMode`, `clientIntent`, `readOnly`, `emptyReadOnlyCatalog`,
-  `longPrompt`, `chatTurn`, `approvalCards`, all `true`).
+  `longPrompt`, `chatTurn`, `approvalCards`, `outsideReading`, all `true`).
   `emptyReadOnlyCatalog` says a read-only run may send `toolDefinitions: []`; it also marks the first release that
   really runs web research for a read-only run ([cases](service-guide-chat-runtime-v2-cases.md)). Before this fix the key was
   sent to everybody since v1.333: every extension up to 1.151 parses the answer strictly, rejected all of it, and used

@@ -2,7 +2,8 @@
 # counts can be scraped. These rules read gauges that the research-service API computes from the database at scrape time
 # (job claw-research, GET /api/v1/metrics, internal only); every name is declared in
 # apps/claw-research-service/src/modules/deep-research/constants/deep-gauges.constants.ts.
-# Prometheus here has no Alertmanager: the rules show on /alerts and in the ALERTS series Grafana reads.
+# Prometheus here has no Alertmanager: the rules show on /alerts and in the ALERTS series Grafana reads, and the
+# security watchdog reads the firing ones and mails the operator (critical at once, warning in the digest).
 # A ratio rule needs a minimum volume so a quiet week cannot page on three pages. A null gauge is left out of the
 # scrape, so "no data" can never fire a ratio alert.
 groups:
@@ -78,6 +79,17 @@ groups:
           summary: 'A finished Deep research job has not been settled with auth-service for over 15 minutes'
           description: 'The owner still holds a slot and possibly a dollar for a job that ended. Check auth-service health and the research-service log for the settlement loop.'
 
+      # A job started by a newer image: this one leaves it alone, so its owner waits until a newer image is back.
+      - alert: ClawDeepResearchJobsWaitForNewerImage
+        expr: claw_research_deep_jobs_unknown_price_rule > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'Deep research jobs wait for a newer research-service image'
+          description: 'The running image does not know their price rule, so it does not run, settle or end them. Usual cause is a rollback. Deploy the newer release again; see runbook-deep-research-storage-rollback.md.'
+
       # A vendor said it is out of credit; the row is skipped until an admin clears it.
       - alert: ClawResearchVendorOutOfCredit
         expr: claw_research_search_providers_out_of_credit > 0
@@ -108,3 +120,43 @@ groups:
         annotations:
           summary: 'The Deep research gauges cannot be read from the database'
           description: 'The queue, worker and settlement alerts are blind while this fires. Check the research database connection.'
+
+      - alert: ClawDeepResearchJobStuck
+        expr: claw_research_deep_jobs_stuck > 0
+        for: 10m
+        labels:
+          severity: critical
+          component: deep-research
+        annotations:
+          summary: 'A Deep research job stopped moving'
+          description: 'A job that has not ended made no progress, or passed its lifetime or answer deadline. Its owner holds a slot and money. Threshold: research.deepAlerts.stuckAfterMinutes. Runbook: docs/11-runbooks/runbook-deep-research-alerts.md.'
+
+      - alert: ClawDeepResearchJobOverspent
+        expr: claw_research_deep_jobs_overspent > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: deep-research
+        annotations:
+          summary: 'A Deep research job cost more than its limit'
+          description: 'The platform pays the difference. Check the vendor prices on /research/providers and the job on /research/deep-dashboard. Threshold: research.deepAlerts.overspendTolerancePercent. Runbook: docs/11-runbooks/runbook-deep-research-alerts.md.'
+
+      - alert: ClawDeepResearchJobUnderSuccessLine
+        expr: claw_research_deep_jobs_under_success_line > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'A Deep research job was delivered under the success line'
+          description: 'Too few of its searches were answered or pages read. Threshold: research.deepAlerts.successLinePercent. Runbook: docs/11-runbooks/runbook-deep-research-alerts.md.'
+
+      - alert: ClawDeepResearchRefundedForOurFault
+        expr: claw_research_deep_jobs_refunded_our_fault > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'A Deep research job was refunded because of the platform'
+          description: 'It failed, or ended with no report or no answered search. Open the jobs table on /research/deep-dashboard and read the stop reasons. Runbook: docs/11-runbooks/runbook-deep-research-alerts.md.'

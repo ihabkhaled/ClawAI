@@ -539,13 +539,24 @@ describe('RuntimeV2LoopManager empty-response retry', () => {
   });
 
   it('asks again as many times as the stored chat.runtimeV2EmptyResponseRetries says', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(EMPTY_KEY, '1')]);
+    const callProvider = vi.fn().mockRejectedValue(EMPTY());
+
+    await expect(callRuntime(callProvider, settings)).rejects.toMatchObject({
+      code: 'CLOUD_PROVIDER_EMPTY_RESPONSE',
+    });
+    expect(callProvider).toHaveBeenCalledTimes(2);
+  });
+
+  // Owner decision, 2026-12-30: each retry is a paid call, so never more than 2.
+  it('never asks more than twice again, whatever is stored', async () => {
     const settings = await createLoadedSettingsReader(async () => [storedRow(EMPTY_KEY, '4')]);
     const callProvider = vi.fn().mockRejectedValue(EMPTY());
 
     await expect(callRuntime(callProvider, settings)).rejects.toMatchObject({
       code: 'CLOUD_PROVIDER_EMPTY_RESPONSE',
     });
-    expect(callProvider).toHaveBeenCalledTimes(5);
+    expect(callProvider).toHaveBeenCalledTimes(3);
   });
 
   it('ends the run on the first empty reply when the stored retries are 0', async () => {

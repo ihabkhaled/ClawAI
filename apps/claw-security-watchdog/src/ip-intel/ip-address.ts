@@ -49,3 +49,12 @@ export function toLookupAddress(address: ParsedAddress): ParsedAddress {
 export function canonicalAddress(text: string): string {
   return isIP(text) === 6 ? new URL(`http://[${text}]`).hostname.slice(1, -1) : text;
 }
+
+/** One spelling per host: an IPv4-mapped IPv6 address becomes the plain IPv4 it carries. */
+export function canonicalHostAddress(text: string): string {
+  const parsed = parseAddress(text);
+  if (parsed === null) return text;
+  const effective = toLookupAddress(parsed);
+  if (effective.family === parsed.family) return canonicalAddress(text);
+  return [24n, 16n, 8n, 0n].map((shift) => String((effective.value >> shift) & 0xffn)).join('.');
+}

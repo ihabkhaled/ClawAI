@@ -2,11 +2,17 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import {
+  DEEP_SHARE_CACHE_CONTROL,
+  DEEP_SHARE_PATH_PREFIX,
+  DEEP_SHARE_ROBOTS,
+} from '@/constants/deep-research-share.constants';
+import {
   LOCALE_NEUTRAL_PREFIXES,
   LOCALE_PREFERENCE_COOKIE,
   LOCALE_REQUEST_HEADER,
   LOCALE_REWRITE_HEADER,
 } from '@/constants/locale-routing.constants';
+import { PRIVATE_PAGE_HEADER } from '@/constants/private-page.constants';
 import { getAdSenseConfig } from '@/lib/adsense/adsense-config';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import {
@@ -88,6 +94,12 @@ export function proxy(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('content-security-policy', csp);
+  // Never taken from the visitor: only this decides which page loads no measurement tag.
+  requestHeaders.delete(PRIVATE_PAGE_HEADER);
+  const isSharePage = applicationPath.startsWith(DEEP_SHARE_PATH_PREFIX);
+  if (isSharePage) {
+    requestHeaders.set(PRIVATE_PAGE_HEADER, '1');
+  }
   const requestLocale = locale ?? (isRegisteredPublicPath ? DEFAULT_LOCALE : null);
   if (requestLocale !== null) {
     requestHeaders.set(LOCALE_REQUEST_HEADER, requestLocale);
@@ -120,6 +132,12 @@ export function proxy(request: NextRequest): NextResponse {
   // noindex here by construction (isPublicPath defaults to false).
   if (!isRegisteredPublicPath) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+
+  if (isSharePage) {
+    response.headers.set('X-Robots-Tag', DEEP_SHARE_ROBOTS);
+    response.headers.set('Cache-Control', DEEP_SHARE_CACHE_CONTROL);
+    response.headers.set('Referrer-Policy', 'no-referrer');
   }
 
   if (isPublicAuthPath) {

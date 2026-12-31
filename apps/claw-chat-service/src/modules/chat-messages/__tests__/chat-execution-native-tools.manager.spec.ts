@@ -884,6 +884,9 @@ describe('ChatExecutionManager — reasoning effort', () => {
 
     expect(buildOpenAi(options).reasoning).toBeUndefined();
     expect(openAiEffortField('OPENROUTER', 'high')).toEqual({ reasoning: { effort: 'high' } });
+    for (const provider of ['OPENAI', 'GROK', 'DEEPSEEK', 'GEMINI']) {
+      expect(openAiEffortField(provider, 'high')).toEqual({ reasoning_effort: 'high' });
+    }
   });
 
   it('never puts the literal string "ultra" on the wire', () => {

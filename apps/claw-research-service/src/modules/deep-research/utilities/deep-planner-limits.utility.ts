@@ -1,5 +1,6 @@
 import type { CachedSettingsReader } from '@claw/shared-settings';
 
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { deepPlannerSettings as s } from '../../tunable-settings/settings/deep-planner.settings';
 import type { DeepPlannerLimits } from '../types/deep-planner.types';
@@ -33,7 +34,14 @@ export function readDeepPlannerLimits(reader?: CachedSettingsReader): DeepPlanne
     gapMaxRounds: readResearchSetting(reader, s.gapMaxRounds),
     gapQueriesPerRound: readResearchSetting(reader, s.gapQueriesPerRound),
     gapMinNotes: readResearchSetting(reader, s.gapMinNotes),
+    minNewSitesPerRound: readResearchSetting(
+      reader,
+      researchSettingsRegistry.settings.minNewSitesPerRound,
+    ),
+    followUpSharePercent: readResearchSetting(reader, s.followUpSharePercent),
+    copyOverlapPercent: readResearchSetting(reader, s.copyOverlapPercent),
     windowMinutes: readResearchSetting(reader, s.handoverWindowMinutes),
+    maxWindowMinutes: readResearchSetting(reader, s.handoverMaxWindowMinutes),
     retryMinutes: readResearchSetting(reader, s.handoverRetryMinutes),
     publishMax: readResearchSetting(reader, s.handoverPublishMax),
     sweepSeconds: readResearchSetting(reader, s.handoverSweepSeconds),
@@ -41,6 +49,11 @@ export function readDeepPlannerLimits(reader?: CachedSettingsReader): DeepPlanne
     evidenceMaxSources: readResearchSetting(reader, s.evidenceMaxSources),
     evidenceExcerptChars: readResearchSetting(reader, s.evidenceExcerptChars),
     reportMaxChars: readResearchSetting(reader, s.reportMaxChars),
+    reportReservePercent: readResearchSetting(reader, s.reportReservePercent),
+    reportCallMinutes: readResearchSetting(reader, s.reportCallMinutes),
+    reportBookingWaitMinutes: readResearchSetting(reader, s.reportBookingWaitMinutes),
+    optionQueriesPerLanguage: readResearchSetting(reader, s.optionQueriesPerLanguage),
+    optionQueriesPerRound: readResearchSetting(reader, s.optionQueriesPerRound),
   };
 }
 

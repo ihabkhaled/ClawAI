@@ -16,6 +16,7 @@ import { SearchProviderKind } from '../../enums/search-provider-kind.enum';
 import { ResearchUsageLease } from '../../utilities/research-usage-lease.utility';
 import { ResearchUsageService } from '../research-usage.service';
 import { createFeatureLedgerFake } from './support/feature-ledger.fake';
+import { UNLIMITED_DAILY_BUDGET } from '../../../modules/search/services/__tests__/support/unlimited-daily-budget';
 
 vi.mock('../../../app/config/app.config', () => ({ AppConfig: { get: vi.fn() } }));
 
@@ -125,6 +126,11 @@ describe('research allowance enforcement', () => {
       new ResearchUsageService(ledger.adapter as never),
       health,
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      UNLIMITED_DAILY_BUDGET,
     );
     const search = () => service.execute('user-1', { query: 'q' });
     return { ledger, networkCalls, health, search };

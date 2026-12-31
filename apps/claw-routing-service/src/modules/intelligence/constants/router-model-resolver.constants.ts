@@ -8,10 +8,9 @@
  * token the chosen model then generates.
  */
 export const ROUTER_MODEL_PREFERENCE_ORDER: readonly string[] = [
-  'deepseek-v4-pro',
+  'deepseek-v4.1-flash',
   'kimi-k3',
-  'glm-5.2',
-  'qwen3.5:397b',
+  'glm-5.4',
   'gpt-oss:20b',
   'qwen3:1.7b',
 ];

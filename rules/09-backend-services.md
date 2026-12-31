@@ -57,6 +57,8 @@ async deleteMemory(id: string, userId: string, confirmForget: boolean): Promise<
 - **Architecture test** — services import repositories, not the DB client.
 - **Unit test** — ownership checks, error branches, and event publishing asserted.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - the service file limits.
+
 ## Related skills
 
 - [02-service-scaffold](../skills/02-service-scaffold.md)

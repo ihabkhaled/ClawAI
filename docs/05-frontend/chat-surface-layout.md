@@ -424,6 +424,21 @@ reads `CitationsContext` and renders `CitationLink` — a superscript chip named
 "title — host" that opens the source in a new tab, or a non-clickable chip when
 the URL is not http(s). Answers without citations render exactly as before.
 
+## One answer body, and the live answer (ADR-349)
+
+`AnswerBody` draws delivered files, text, media and sources for the message bubble, the Compare card and the lab
+cards; `AnswerText` draws sub-answers, reviews, the expand dialog and interim text. `StreamLiveAnswer` draws the
+streaming answer as markdown in parts (`splitLiveMarkdown`), with a cursor after the last block.
+
+## Picture cards (ADR-359, switched off)
+
+`PictureCards` (`components/chat/answer-body/picture-cards.tsx`) draws up to `chat.answerPictures.maxCards` small pictures
+between the media and the sources. A click opens a dialog over the page with the larger copy, the source link and a
+download. Finished cards are read from `metadata.answerPictures`; a fresh answer without them asks
+`POST /chat-messages/:id/pictures` every 5 s until it is done or `workMaxSeconds` is over. Bytes come through
+`useFileThumbnailBlob` (our own file route, a `blob:` URL), so the content security policy is unchanged. An expired or
+unreadable copy leaves the title and the source link. Off, or without web sources, nothing is asked and nothing is drawn.
+
 ## Quoting a selection (ADR-131)
 
 Every message bubble carries `data-quote-source-id`. Selecting text inside ONE
@@ -565,6 +580,23 @@ The toolbar under the textarea is `[+] [model] [research chip] [mic/video] … [
 
 Compare, in-thread Compare and the seven labs render the chat composer's `ComposerPlusMenu` (Attach / Context / Tools) and, while research is on, `ComposerResearchChip`; the loose Attach, Prompt library, Context and research controls are gone from them (`chat-surface-layout-contract.test.ts` enforces it). A surface with no thread yet passes `draftContextPacks` to get the pack picker; the thread-only rows (what is sent, memory, preview) are absent there. The `@` plugin picker is part of `RichPromptTextarea` (`pluginMentions`).
 
+## Compare's prompt row, and who owns a run (2026-12-30)
+
+In the in-thread Compare dialog the prompt takes the whole column and the send button sits below it at every width
+(end-aligned from `sm`), as on the Compare page. Never put them side by side: at `xl` the dialog has two columns and the
+prompt was left about 170px wide.
+
+`POST /chat-messages/parallel` only answers "accepted". The dialog keeps nothing from that answer: it closes, and the
+thread shows the run (live progress, then the lanes). It used to keep the receipt and draw "Processing your message"
+from it, which stayed for ever and came back on every reopen. A dialog never shows run state from a send receipt.
+
+## The effort level in the "+" menu (ADR-340)
+
+`ComposerPlusMenu` shows an effort item when `useEffortOptions` says the choice is on (`chat.effortEnabled`, off by
+default). Levels the picked model lacks are disabled. The pick is one per browser (`useComposerEffortStore`, null
+until chosen), and `http-client` sends it as `X-Claw-Effort` on `/chat-` requests only once picked. Before a pick the menu ticks the lowest level the model takes (`shownEffortOf`; Instant while the levels are unknown), which the server applies by itself (ADR-358); nothing is sent. When the server
+steps a level down, `EffortNoticeLine` says so under the answer and on every lab result card.
+
 ## Big pastes and the pick-overridden notice (ADR-219, ADR-218, 2026-11-22)
 
 A paste over 20,000 characters (`PASTED_TEXT_ATTACHMENT_THRESHOLD_CHARS`) is not put in the composer: `use-composer-dropzone` turns it into a `Pasted text N.txt` attachment through the normal chunked upload, on every surface that shares the composer. Inline text is capped at `MESSAGE_CONTENT_MAX_CHARS` (100,000). An assistant bubble whose metadata has `intentPickOverridden` shows `IntentPickOverriddenNotice` (13 locales): the picked image/video/file model was replaced by a chat model for a text turn.
@@ -593,3 +625,43 @@ five-line failure sentence under a voice note, such as the German money-limit on
 chat-service saves an English sentence and `metadata.emptyContent: true` when a model returns no text. The bubble
 reads the mark and shows `chat.noVisibleAnswer` in the app language. Shared pages and exports still carry the
 stored English sentence.
+
+## Use this reply (2026-12-30)
+
+`ParallelMessageGroup` gives each lane card a `ReplyChoiceRow` (`components/chat/reply-choice/`). The button shows only on
+lanes the server marks `metadata.canPickReply`; after a pick the lanes read "In use in this chat" or "Not used in this
+chat" and all stay readable. The Markdown export leaves the unused ones out (`isUsedReply`). The standalone Compare page
+passes no row. ADR-351.
+
+## Hidden history rows
+
+The transcript leaves out rows that chat-service marks `metadata.transcriptHidden` (a coding run's tool turns).
+`useVirtualizedMessages` filters them once, so the thread page, in-thread Compare and the Markdown export agree. It
+fetches the next page by itself when the oldest loaded one holds only hidden rows, and reports
+`isNewestMessageHidden` so a reload does not bring back the waiting state for a finished run.
+
+## Compare lane cards (2026-12-30)
+
+A lane card shows the price, else the estimate, else no cost line; long model names wrap on the lane card and the judge
+ranking; an unfinished code block in one lane is closed before the next lane.
+
+## Charts in answers (2026-12-30)
+
+A ` ```chart ` fence holding JSON `{chartType: bar|hbar|line|donut, title?, unit?, note?, series: [{label, value}]}`
+is drawn by `components/markdown/answer-chart/`, reached from the `pre` slot of the one `MarkdownRenderer`, so every
+surface and live streaming get it. Same contract and caps as the coding agent (60 points, label 60, text 200, unit 12,
+value 0 to 1e15, no all-zero donut). Anything else, including a block still being written, stays a code block. The
+chunk is lazy (rules/47) and reuses `components/charts/`. Every value is real text (bar list, or "Show values"), labels
+take their own direction, digits are Latin, and the block's source can be copied. `PublicMarkdownRenderer` leaves the
+fence as code.
+
+## The limit card in Compare and the labs (2026-12-31)
+
+These pages scroll as a whole, so a new card can be outside the visible screen. `useScrollIntoViewWhen(shown, 'nearest')`
+scrolls just far enough to show it and focuses its named group; the jump is never animated. A thread needs none of this:
+its list follows the bottom edge.
+
+A lab scrolls to the card only after the send has ended (`!isPending`). The refusal arrives while the run still reads as
+pending, with the skeleton above the card; scrolling then and losing the skeleton afterwards left the card's title above
+the visible area (Consensus, Repair and Escalation at 1366x900, whose tall input column had scrolled the page). Anything
+new drawn above the card only while a run is pending relies on this order.

@@ -5,11 +5,13 @@ import { PlatformContentBlockedReason } from '../../platform-content/enums/platf
 import { PlatformContentKind } from '../../platform-content/enums/platform-content-kind.enum';
 import { PlatformContentProvenance } from '../../platform-content/enums/platform-content-provenance.enum';
 import { PlatformContentStatus } from '../../platform-content/enums/platform-content-status.enum';
+import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { DeepJobPagesManager } from '../managers/deep-job-pages.manager';
 import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
 import { deepJobBoundsOf } from '../utilities/deep-job-bounds.utility';
 import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
+import { isUnpaidLinkRead, readPlatformLink } from '../utilities/deep-job-platform-link.utility';
 import { platformRecordPage } from '../utilities/platform-record-page.utility';
 import { makeJob } from './deep-research-harness';
 import type { PlatformContentRecord } from '../../platform-content/types/platform-content.types';
@@ -47,7 +49,13 @@ const record = (overrides: Partial<PlatformContentRecord> = {}): PlatformContent
 
 type Answer = unknown;
 
-function build(urls: string[], answers: Record<string, Answer>, jobOverrides = {}, capped = true) {
+function build(
+  urls: string[],
+  answers: Record<string, Answer>,
+  jobOverrides = {},
+  capped = true,
+  ledger?: unknown,
+) {
   const fetchPage = vi.fn(async (_user: string, request: { url: string }) => ({
     url: request.url,
     title: 'Page',
@@ -85,11 +93,17 @@ function build(urls: string[], answers: Record<string, Answer>, jobOverrides = {
       briefs: async () => sources.map((one) => ({ ...one, fetchTried: tried.has(one.id) })),
       readTotals: async () => ({ hosts: new Map(), types: new Map(), languages: new Map() }),
     } as never,
-    { runInScope: (_scope: unknown, work: () => unknown) => work(), recordCost } as never,
+    {
+      runInScope: (_scope: unknown, work: () => unknown) => work(),
+      runOnLedger: (work: () => unknown) => work(),
+      recordCost,
+    } as never,
     new DeepWorkerFetchGate(),
     undefined,
     async () => {},
     platform as never,
+    undefined,
+    ledger as never,
   );
   const context: DeepJobSliceContext = {
     job,
@@ -190,6 +204,40 @@ describe('platform links inside a job page phase', () => {
     expect(mostHeld).toBeLessThanOrEqual(cap);
   });
 
+  it.each([
+    ['paid', ok(100)],
+    ['left unknown', new Error('timed out')],
+  ])(
+    'opens no paid page after a link of a ledger job that %s used the cap',
+    async (_name, answer) => {
+      const charges = {
+        appliesTo: () => true,
+        open: async () => DeepJobHoldResult.HELD,
+        settle: vi.fn(async () => {}),
+        unknown: vi.fn(async () => {}),
+      };
+      const { manager, fetchPage, context, input } = build(
+        [POST, PAGE],
+        { [POST]: answer },
+        { pricePolicyVersion: 2, maxCostMicroUsd: 100n },
+        true,
+        charges,
+      );
+
+      await manager.run(
+        {
+          ...context,
+          prices: { ...NO_UNIT_COSTS, pageFetch: 10 },
+          limits: { ...context.limits, fetchesPerJob: 1 },
+        },
+        input,
+      );
+
+      expect(charges.settle.mock.calls.length + charges.unknown.mock.calls.length).toBe(1);
+      expect(fetchPage).not.toHaveBeenCalled();
+    },
+  );
+
   it('passes no money at all once the cap is used, so no paid read can start', async () => {
     const { manager, read, context, input } = build([POST], { [POST]: ok() }, {});
     const used = { ...input, bounds: { ...input.bounds, maxCostMicroUsd: 0 } };
@@ -278,6 +326,42 @@ describe('platform links inside a job page phase', () => {
   });
 });
 
+describe('a platform link that gave no page', () => {
+  const read = async (overrides: Partial<PlatformContentRecord>) => {
+    const content = {
+      read: vi.fn().mockResolvedValue({
+        status: PlatformContentStatus.OK,
+        costMicroUsd: 7,
+        record: record(overrides),
+      }),
+    };
+    return readPlatformLink(
+      content as never,
+      { id: 's0', url: POST },
+      { userId: 'u', jobId: 'j', budgetMicroUsd: null },
+      vi.fn(),
+    );
+  };
+
+  it.each([
+    ['a search snippet', { provenance: PlatformContentProvenance.SNIPPET }],
+    ['only a title', { caption: '' }],
+    ['only a title and an author', { caption: ' ', author: 'Someone' }],
+  ])('is not a page read when the answer is %s', async (_name, overrides) => {
+    const answer = await read(overrides);
+
+    expect(answer.outcome).toMatchObject({ kind: 'FAILED', failure: 'NOT_READABLE' });
+    expect(isUnpaidLinkRead(answer)).toBe(true);
+  });
+
+  it.each([
+    ['comments', { caption: '', comments: [{ text: 'A comment' }] }],
+    ['a transcript', { caption: '', transcript: [{ text: 'A line' }] }],
+  ])('is read when it holds %s', async (_name, overrides) => {
+    expect((await read(overrides as never)).outcome?.kind).toBe('READ');
+  });
+});
+
 describe('platformRecordPage', () => {
   it('is null for a record with no text', () => {
     expect(platformRecordPage(record({ title: '', caption: '', author: undefined }))).toBeNull();
@@ -292,7 +376,7 @@ describe('platformRecordPage', () => {
     const page = platformRecordPage(
       record({ caption: { evil: true } as never, title: 'Only this' }),
     );
-    expect(page?.excerpt).toBe('Only this');
+    expect(page?.excerpt).toBe('Title: Only this');
   });
 
   it('maps the provenance to the read route', () => {

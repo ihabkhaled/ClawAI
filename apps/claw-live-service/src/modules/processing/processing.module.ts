@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { BillingModule } from '../billing/billing.module';
 import { FileScanModule } from '../file-scan/file-scan.module';
 import { HighlightModelRateClient } from '../highlights/billing/clients/highlight-model-rate.client';
 import { SourcesModule } from '../sources/sources.module';
@@ -27,7 +28,7 @@ import { RunWorkerFactory } from './services/run-worker-factory.service';
  * global PrismaService, LivePolicyService and RabbitMQService.
  */
 @Module({
-  imports: [SourcesModule, FileScanModule],
+  imports: [SourcesModule, FileScanModule, BillingModule],
   providers: [
     ProcessingRunRepository,
     FencedRunWriter,

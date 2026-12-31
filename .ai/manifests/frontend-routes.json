@@ -382,6 +382,11 @@
       "route": "/admin/plans/[id]/prices"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/plans/model-affordability/page.tsx",
+      "kind": "page",
+      "route": "/admin/plans/model-affordability"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/plans/new/page.tsx",
       "kind": "page",
       "route": "/admin/plans/new"
@@ -1150,6 +1155,11 @@
       "file": "apps/claw-frontend/src/app/(portal)/workspace/workflows/page.tsx",
       "kind": "page",
       "route": "/workspace/workflows"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(shares)/shares/deep-research/page.tsx",
+      "kind": "page",
+      "route": "/shares/deep-research"
     }
   ]
 }

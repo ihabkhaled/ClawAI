@@ -83,3 +83,31 @@ describe('ResearchGateService.gapCheck', () => {
     await expect(service.gapCheck('q', 'evidence', [])).resolves.toMatchObject({ done: true });
   });
 });
+
+describe('ResearchGateService.askPlanner budget', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(AppConfig, 'get').mockReturnValue({
+      OLLAMA_SERVICE_URL: 'http://ollama.test',
+      ROUTING_SERVICE_URL: 'http://routing.test',
+    } as unknown as ReturnType<typeof AppConfig.get>);
+  });
+
+  it('gives a model call no more time than the budget, and tries no model after it', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    mockedHttpRequest
+      .mockResolvedValueOnce({ ok: true, status: 200, data: CANDIDATES } as never)
+      .mockImplementationOnce(async () => {
+        clock.mockReturnValue(5_000);
+        return modelReply('unusable') as never;
+      });
+
+    await expect(
+      new ResearchGateService().askPlanner('p', 64, () => null, 4_000),
+    ).resolves.toBeNull();
+
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(2);
+    expect(mockedHttpRequest.mock.calls[1]?.[0].timeoutMs).toBe(4_000);
+    clock.mockRestore();
+  });
+});

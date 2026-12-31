@@ -15,7 +15,7 @@ export const DEEP_RESEARCH_PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
 export const DEEP_RESEARCH_DEFAULT_PAGE_SIZE = 25;
 /** invariant(wire): the longest search text the list route accepts (the server refuses longer). */
 export const DEEP_RESEARCH_SEARCH_MAX = 200;
-/** invariant(math): a job ends within hours (the server caps it at 180 minutes); a day plus an hour of slack, so an older listed job is never polled for. */
+/** invariant(math): a job ends within hours (the server caps it at 180 minutes); a day plus an hour of slack, so an older listed job is never polled for. A decision deadline moves the bound later (`deepJobPollDelayMs`). */
 export const DEEP_RESEARCH_POLL_MAX_AGE_MS = 25 * 60 * 60 * 1000;
 /** Page-level search params the table owns. */
 export const DEEP_RESEARCH_URL_FILTERS = [
@@ -38,30 +38,36 @@ export const DEEP_RESEARCH_EMPTY_FILTERS: DeepResearchListFilters = {
   hasReport: '',
 };
 
-/** Still working for its owner: the list polls while one of these is shown. */
-export const DEEP_RESEARCH_LIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
-  DeepResearchJobStatus.QUEUED,
-  DeepResearchJobStatus.RUNNING,
-  DeepResearchJobStatus.WRITING,
-]);
-
 /** A job a person may still cancel. */
 export const DEEP_RESEARCH_CANCELLABLE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
   DeepResearchJobStatus.QUEUED,
   DeepResearchJobStatus.RUNNING,
+  DeepResearchJobStatus.PAUSED_OWNER,
 ]);
 
 export const DEEP_RESEARCH_SORTS: ReadonlySet<string> = new Set(
   Object.values(DeepResearchListSort),
 );
 
-export const DEEP_RESEARCH_FILTER_STATUSES: readonly DeepResearchJobStatus[] =
-  Object.values(DeepResearchJobStatus);
+/** What the status filter offers: only the statuses the list route accepts. */
+export const DEEP_RESEARCH_FILTER_STATUSES: readonly DeepResearchJobStatus[] = [
+  DeepResearchJobStatus.QUEUED,
+  DeepResearchJobStatus.RUNNING,
+  DeepResearchJobStatus.WRITING,
+  DeepResearchJobStatus.COMPLETED,
+  DeepResearchJobStatus.COMPLETED_PARTIAL,
+  DeepResearchJobStatus.CANCELLED,
+  DeepResearchJobStatus.FAILED,
+];
 
 export const DEEP_RESEARCH_STATUS_LABEL_KEYS: Readonly<Record<DeepResearchJobStatus, string>> = {
   [DeepResearchJobStatus.QUEUED]: 'deepResearchJobs.status.queued',
   [DeepResearchJobStatus.RUNNING]: 'deepResearchJobs.status.running',
   [DeepResearchJobStatus.WRITING]: 'deepResearchJobs.status.writing',
+  [DeepResearchJobStatus.EXTENDING]: 'deepResearchJobs.status.extending',
+  [DeepResearchJobStatus.PAUSED_BUDGET]: 'deepResearchJobs.status.pausedBudget',
+  [DeepResearchJobStatus.PAUSED_OWNER]: 'deepResearchJobs.status.pausedOwner',
+  [DeepResearchJobStatus.WAITING_REMOTE]: 'deepResearchJobs.status.waitingRemote',
   [DeepResearchJobStatus.COMPLETED]: 'deepResearchJobs.status.completed',
   [DeepResearchJobStatus.COMPLETED_PARTIAL]: 'deepResearchJobs.status.completedPartial',
   [DeepResearchJobStatus.CANCELLED]: 'deepResearchJobs.status.cancelled',
@@ -145,6 +151,10 @@ export const DEEP_RESEARCH_STATUS_BADGE_VARIANTS: Readonly<
   [DeepResearchJobStatus.QUEUED]: 'outline',
   [DeepResearchJobStatus.RUNNING]: 'info',
   [DeepResearchJobStatus.WRITING]: 'info',
+  [DeepResearchJobStatus.EXTENDING]: 'info',
+  [DeepResearchJobStatus.PAUSED_BUDGET]: 'warning',
+  [DeepResearchJobStatus.PAUSED_OWNER]: 'outline',
+  [DeepResearchJobStatus.WAITING_REMOTE]: 'info',
   [DeepResearchJobStatus.COMPLETED]: 'success',
   [DeepResearchJobStatus.COMPLETED_PARTIAL]: 'warning',
   [DeepResearchJobStatus.CANCELLED]: 'outline',

@@ -2,6 +2,7 @@
 
 import { Pencil } from 'lucide-react';
 
+import { DeepResearchDisclosureDialogLazy } from '@/components/research/deep/deep-research-disclosure-dialog.lazy';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,7 +32,7 @@ export function MessageEditAction({
   content,
   onRerunStarted,
 }: MessageEditActionProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const edit = useMessageEdit(messageId, content, threadId, onRerunStarted);
 
   return (
@@ -82,6 +83,10 @@ export function MessageEditAction({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {edit.disclosure.check === null ? null : (
+        <DeepResearchDisclosureDialogLazy t={t} locale={locale} disclosure={edit.disclosure} />
+      )}
     </>
   );
 }

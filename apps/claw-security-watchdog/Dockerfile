@@ -16,6 +16,7 @@ FROM base AS manifests
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-settings/package.json packages/shared-settings/
 COPY packages/shared-types/package.json packages/shared-types/
 COPY packages/shared-utilities/package.json packages/shared-utilities/
 COPY apps/claw-security-watchdog/package.json apps/claw-security-watchdog/
@@ -25,6 +26,7 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
   npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root \
     --workspace=claw-security-watchdog \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-settings \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
 
@@ -33,6 +35,7 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
   npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
     --workspace=claw-security-watchdog \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-settings \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
 # Holds anything npm could not hoist to the root; usually empty.
@@ -46,6 +49,7 @@ COPY apps/claw-security-watchdog/ .
 # A dist/ from the build host must never reach the image: every package is compiled here.
 RUN rm -rf /app/packages/*/dist /app/packages/*/*.tsbuildinfo
 RUN cd /app/packages/shared-constants && npm run build \
+ && cd /app/packages/shared-settings && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build
 RUN npm run build

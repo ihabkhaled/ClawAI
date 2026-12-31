@@ -464,6 +464,93 @@ const archiveSettings = {
 
 const LINK_GROUP = 'Links and files';
 
+const webPictureSettings = {
+  webPictureMaxDownloadMb: defineSetting({
+    key: 'file.webPictures.maxDownloadMb',
+    type: SettingType.Int,
+    default: 5,
+    min: 1,
+    max: 20,
+    unit: 'MB',
+    description:
+      'The largest picture taken from a cited web page for a picture card. A bigger one is skipped. Raising it uses more memory and network per answer.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  webPictureDownloadTimeoutMs: defineSetting({
+    key: 'file.webPictures.downloadTimeoutMs',
+    type: SettingType.Int,
+    default: 8_000,
+    min: 1_000,
+    max: 30_000,
+    unit: 'ms',
+    description:
+      'How long one picture of a cited web page may take to arrive before it is skipped. Too low and slow sites never show a picture; too high and the cards appear late.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  webPictureMinSidePx: defineSetting({
+    key: 'file.webPictures.minSidePx',
+    type: SettingType.Int,
+    default: 200,
+    min: 32,
+    max: 1_000,
+    unit: 'pixels',
+    description:
+      'The shortest side a web picture must have to become a card. Smaller ones are icons, logos and tracking pixels, and are skipped.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  webPictureMaxMegapixels: defineSetting({
+    key: 'file.webPictures.maxMegapixels',
+    type: SettingType.Int,
+    default: 40,
+    min: 4,
+    max: 100,
+    unit: 'megapixels',
+    description:
+      'The most pixels a web picture may unpack to. A small file can hold a huge picture; one over this is skipped before it is opened. Raising it uses more memory in the convert worker.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  webPictureMaxSidePx: defineSetting({
+    key: 'file.webPictures.maxSidePx',
+    type: SettingType.Int,
+    default: 1_024,
+    min: 320,
+    max: 2_048,
+    unit: 'pixels',
+    description:
+      'Longest side of the copy kept for a card, which is also what a click enlarges and a download saves. The original is never kept, and a smaller picture is not enlarged.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  webPictureRetentionDays: defineSetting({
+    key: 'file.webPictures.retentionDays',
+    type: SettingType.Int,
+    default: 30,
+    min: 1,
+    max: 365,
+    unit: 'days',
+    description:
+      'How long the copy behind a card is kept. After this the daily sweep deletes it and the card keeps only its title and source link. Applies to pictures kept from now on.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+} as const;
+
 const linkSettings = {
   linkMaxDownloadMb: defineSetting({
     key: 'file.link.maxDownloadMb',
@@ -651,6 +738,7 @@ export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   ...sttSettings,
   ...archiveSettings,
   ...linkSettings,
+  ...webPictureSettings,
   ...fileManageSettings,
   ...fileTransformSettings,
   ...fileComposeSettings,

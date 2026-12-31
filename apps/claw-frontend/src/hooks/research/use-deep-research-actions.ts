@@ -24,6 +24,7 @@ export function useDeepResearchActions(): UseDeepResearchActionsReturn {
       const title = job.topic.slice(0, DEEP_RESEARCH_THREAD_TITLE_MAX);
       const thread = await chatRepository.createThread({ title });
       await deepResearchRepository.attachToChat(job.id, thread.id);
+      await deepResearchRepository.useInThread(job.id, thread.id);
       return thread.id;
     },
     onSuccess: (threadId) => router.push(`${ROUTES.CHAT}/${threadId}`),

@@ -59,7 +59,7 @@ export const publishModelCostSchema = z
     longContextInputPerMillionMicroUsd: rateSchema,
     longContextCachedInputPerMillionMicroUsd: rateSchema,
     longContextOutputPerMillionMicroUsd: rateSchema,
-    // Not mentioned = the replaced version's class (STANDARD for a first price).
+    // Not mentioned = the replaced version's class; for a first price, the class of the price.
     // It gates plan access, so it is never reset by omission.
     costClass: z.nativeEnum(CostClass).optional(),
     localComputeOwnership: z.nativeEnum(LocalComputeOwnership).nullable().default(null),

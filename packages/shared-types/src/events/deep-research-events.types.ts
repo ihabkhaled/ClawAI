@@ -13,3 +13,8 @@ export interface DeepResearchSourcesReadyPayload {
   assistantMessageId: string | null;
   readyAt: string;
 }
+
+/** The same for a job of a newer price rule, sent as `research.deep_job.priced_sources_ready`. */
+export interface DeepResearchPricedSourcesReadyPayload extends DeepResearchSourcesReadyPayload {
+  pricePolicyVersion: number;
+}

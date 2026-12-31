@@ -71,3 +71,5 @@ rule text — the row is what lets a reviewer confirm the fix actually holds.
 - This file is illustrative reference, not enforceable text on its own; the
   actual mandatory rules are in `rules/30`–`32`. A conflict between a row
   here and the rule text is a bug in this file, fix it to match the rule.
+
+Review when: rules 30 to 32 change.

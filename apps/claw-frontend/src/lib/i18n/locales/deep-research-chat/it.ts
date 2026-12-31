@@ -73,7 +73,7 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'Annulla',
     title: 'Annullare questo lavoro?',
-    body: 'Il lavoro si ferma ora. Se non ha ancora cercato, non viene usato nulla.',
+    body: 'Il lavoro si interrompe ora. Se ha già effettuato ricerche, annullare non elimina l’addebito: un lavoro a pagamento viene addebitato e uno incluso viene conteggiato. Non compensiamo un lavoro che scegli di interrompere. Se non ha ancora cercato, non viene consumato nulla.',
     confirm: 'Annulla lavoro',
     keep: 'Lascia in esecuzione',
     failed: 'Impossibile annullare il lavoro.',
@@ -109,6 +109,10 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
     snippet: 'Solo estratto',
   },
   errors: {
+    disclosureConsent:
+      'Questa domanda contiene dati sensibili. Inviala di nuovo e conferma che possono essere inviati.',
+    disclosureCredential:
+      'Questa domanda contiene una password o una chiave. Rimuovila e invia di nuovo.',
     consentRequired:
       'Il prezzo o il tuo conteggio mensile è cambiato. Scegli ricerca approfondita e invia di nuovo.',
     refused: 'La ricerca approfondita non ha potuto avviare questo lavoro.',

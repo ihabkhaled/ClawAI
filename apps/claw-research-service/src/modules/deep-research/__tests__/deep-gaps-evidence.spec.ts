@@ -193,6 +193,22 @@ describe('citation numbers, fixed in code', () => {
     expect(numbers.get('hit')).toBe(4);
   });
 
+  it('gives one number to the same text found at several addresses, the best copy first', () => {
+    const numbers = citationNumbersOf(
+      [
+        source('mirror', { contentHash: 'same', score: 9 }),
+        source('original', { contentHash: 'same', note: 'A note', score: 1 }),
+        source('other', { contentHash: 'other', score: 2 }),
+        source('unread-a', { fetched: false }),
+        source('unread-b', { fetched: false }),
+      ],
+      10,
+    );
+
+    expect([...numbers.keys()]).toEqual(['original', 'other', 'unread-a', 'unread-b']);
+    expect(numbers.has('mirror')).toBe(false);
+  });
+
   it('numbers no more than the limit', () => {
     const many = Array.from({ length: 30 }, (_v, index) => source(`s${String(index)}`));
 
@@ -228,6 +244,8 @@ describe('the evidence the writer receives', () => {
       queriesUsed: 12,
       failedQueries: 2,
       pagesRead: 5,
+      pagesAttempted: 7,
+      // Links nobody tried are not pages that could not be opened.
       sourcesFound: 9,
       reportProvider: 'GEMINI',
       reportModel: 'm1',
@@ -256,7 +274,7 @@ describe('the evidence the writer receives', () => {
       model: { provider: 'GEMINI', model: 'm1' },
       threadId: 't1',
       assistantMessageId: 'a1',
-      coverage: { searches: 10, pagesRead: 5, pagesNotOpened: 4 },
+      coverage: { searches: 10, pagesRead: 5, pagesNotOpened: 2 },
     });
   });
 });

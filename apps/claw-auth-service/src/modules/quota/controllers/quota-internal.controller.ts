@@ -90,7 +90,7 @@ export class QuotaInternalController {
     return { settled };
   }
 
-  /** Hidden thinking tokens: kept on record, never billed or counted (ADR-267). */
+  /** Thinking of a call that gave no answer: kept on record, never billed or counted (ADR-267, ADR-357). */
   @Post('unbilled-thinking')
   @HttpCode(HttpStatus.NO_CONTENT)
   async unbilledThinking(

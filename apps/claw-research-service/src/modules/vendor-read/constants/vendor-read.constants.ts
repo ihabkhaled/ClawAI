@@ -95,6 +95,11 @@ export const ACTOR_ACCOUNT_PATH = '/v2/users/me';
 export const ACTOR_RUN_PATH = '/v2/actor-runs/{run}';
 export const ACTOR_ABORT_PATH = '/v2/actor-runs/{run}/abort';
 export const ACTOR_DATASET_ITEMS_PATH = '/v2/datasets/{dataset}/items';
+/**
+ * invariant(provider-limit): the vendor posts a run's event charge some seconds after the run ends (measured
+ * 2026-12-30: between 3 and 10), so the run is read once more after this long before the money is booked.
+ */
+export const ACTOR_CHARGE_SETTLE_MS = 12_000;
 /** invariant(provider-limit): the id of a run and of a dataset as the vendor issues them. */
 export const ACTOR_RUN_ID_PATTERN = /^[A-Za-z0-9]{10,32}$/u;
 /** invariant(provider-limit): run states. */

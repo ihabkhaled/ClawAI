@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardRu } from './deep-research-dashboard/ru';
 import { deepResearchHubRu } from './deep-research-hub/ru';
 import { deepResearchJobsRu } from './deep-research-jobs/ru';
 import { deepResearchPlanRu } from './deep-research-plan/ru';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareRu } from './deep-research-share/ru';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityRu } from './plan-affordability/ru';
 import { platformModelsRu } from './platform-models/ru';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceRu } from './research-governance/ru';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsRu } from './speech-costs/ru';
@@ -89,6 +99,11 @@ export const ru: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.ru,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ru,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ru,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.ru,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.ru,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.ru,
+  answerChart: ANSWER_CHART_TRANSLATIONS.ru,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.ru,
   codeLabels: CODE_LABELS_TRANSLATIONS.ru,
   uiText: UI_TEXT_TRANSLATIONS.ru,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ru,
@@ -101,6 +116,7 @@ export const ru: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ru,
   featureAccess: featureAccessRu,
   deepResearchPlan: deepResearchPlanRu,
+  planAffordability: planAffordabilityRu,
   platformModels: platformModelsRu,
   workspace: {
     ai_action: {
@@ -1366,6 +1382,7 @@ export const ru: TranslationDictionary = {
     imageGeneration: 'Генерация изображений',
     generatedImage: 'Сгенерированное изображение',
     downloadImage: 'Скачать изображение',
+    externalImageNotShown: 'Внешнее изображение не загружено',
     fileGeneration: 'Генерация файла',
     generatingFile: 'Создание файла...',
     fileGenerationFailed: 'Не удалось сгенерировать файл',
@@ -1714,6 +1731,7 @@ export const ru: TranslationDictionary = {
       imagesDropped:
         'Изображения отброшены: в режиме «только локально» не установлена ни одна модель с поддержкой зрения. Загрузите llava или moondream из Каталога моделей, чтобы включить.',
     },
+    stoppedNotice: 'Этот ответ остановлен до завершения.',
     truncated: {
       title: 'Ответ обрезан',
       body: 'Ответ достиг предела длины и был обрезан. Сгенерируйте его заново, чтобы получить полный ответ.',
@@ -3095,7 +3113,6 @@ export const ru: TranslationDictionary = {
 
     judgeRanked: 'Место {rank} · {score}/{max}',
     modelsProcessing: 'Модели обрабатывают...',
-    processingMessage: 'Обработка вашего сообщения...',
     viewRaw: 'Исходный текст',
     viewMarkdown: 'Markdown',
     copy: 'Копировать',
@@ -5232,6 +5249,7 @@ export const ru: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ru,
   deepResearch: deepResearchRu,
   deepResearchJobs: deepResearchJobsRu,
+  deepResearchShare: deepResearchShareRu,
   deepResearchChat: deepResearchChatRu,
   deepResearchDashboard: deepResearchDashboardRu,
   deepResearchHub: deepResearchHubRu,
@@ -5866,7 +5884,7 @@ export const ru: TranslationDictionary = {
       genericDescription: 'Разговор, опубликованный из ClawAI.',
       published: 'Опубликовано {date}',
       updated: 'Обновлено {date}',
-      messageCount: 'Сообщений: {count}',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.ru,
       snapshotDisclaimer:
         'Это копия только для чтения, опубликованная владельцем чата. Это не живой разговор.',
       roleUser: 'Пользователь',
@@ -5881,6 +5899,8 @@ export const ru: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.ru,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.ru,
     creditNotice: {
       title: 'Кредиты на тарифе Free',
       soon: 'Скоро, с началом списания кредитов, на тарифе Free для картинок, голоса, песен и более дорогих моделей понадобятся купленные кредиты.',
@@ -6321,7 +6341,7 @@ export const ru: TranslationDictionary = {
       paygCreditNone: 'Без кредита коннекторов',
       sectionTitle: 'Тарифы, которые растут вместе с вами',
       sectionSubtitle:
-        'Free включает классы Free, Cheap и Standard. Все платные планы также включают Premium и Ultra. Классы указаны на карточке каждого плана.',
+        'Free включает модели классов Free, Cheap и Standard. Платные тарифы добавляют модели Premium и Ultra в той мере, в какой их покрывает месячный кредит на модели, а старший тариф включает все модели. В карточке каждого тарифа указаны классы моделей.',
       monthly: 'Ежемесячно',
       yearly: 'Ежегодно',
       perMonth: '/месяц',
@@ -6366,7 +6386,7 @@ export const ru: TranslationDictionary = {
       teamHighlight3: '15 подключений рабочего пространства',
       scaleName: 'Scale',
       scaleTagline: 'Для интенсивных и продолжительных нагрузок.',
-      scaleHighlight1: 'Все модели с максимальной пропускной способностью',
+      scaleHighlight1: 'Самая высокая пропускная способность',
       scaleHighlight2: '50 подключений рабочего пространства и 1000 пакетов контекста',
       scaleHighlight3: '1000 бесед и 10 000 сообщений в день',
       unlimitedName: 'Unlimited',
@@ -6480,7 +6500,7 @@ export const ru: TranslationDictionary = {
       pricing: {
         title: 'Тарифы и цены',
         intro:
-          'Каждый платный тариф открывает все модели. Различается только объём использования в день и в месяц.',
+          'Платные тарифы добавляют модели Premium и Ultra в той мере, в какой их покрывает месячный кредит на модели, а старший тариф включает все модели. Дневной и месячный объём использования тоже различается.',
         toggleLabel: 'Период оплаты',
         toggleMonthly: 'Ежемесячно',
         toggleYearly: 'Ежегодно',
@@ -6960,7 +6980,7 @@ export const ru: TranslationDictionary = {
           'Достаточно адреса электронной почты и пароля. Не нужно создавать аккаунт у провайдера, вставлять ключ API или что-то устанавливать — ClawAI ведёт отношения с провайдерами от вашего имени.',
         plansHeading: 'Тарифы',
         plansBody:
-          'Семь уровней, от бесплатного до Unlimited. Каждый платный тариф даёт доступ ко всем моделям; различаются объём использования и набор доступных мультимодельных режимов.',
+          'Free включает модели классов Free, Cheap и Standard. Платные тарифы добавляют модели Premium и Ultra в той мере, в какой их покрывает месячный кредит на модели, а старший тариф включает все модели. Квоты и мультимодельные режимы зависят от тарифа.',
         bullet1: 'Free. Небольшой дневной лимит и модели начального уровня.',
         bullet2:
           'Starter, Plus и Pro. Растущие лимиты, а с повышением уровня — премиальные модели и более крупные квоты Compare и Judge.',
@@ -6989,7 +7009,7 @@ export const ru: TranslationDictionary = {
         grokStrength: 'Быстрые разговорные ответы с осведомлённостью о недавних событиях.',
         bedrockStrength: 'Размещённые в AWS модели для команд, уже стандартизированных на Amazon.',
         outro:
-          'Free включает классы Free, Cheap и Standard. Все платные тарифы также включают Premium и Ultra; доступные модели указаны на карточке каждого тарифа. Новые модели добавляются по мере их выпуска провайдерами.',
+          'Free включает модели классов Free, Cheap и Standard. Платные тарифы добавляют модели Premium и Ultra в той мере, в какой их покрывает месячный кредит на модели, а старший тариф включает все модели. Новые модели добавляются по мере их выхода у провайдеров.',
       },
       routing: {
         title: 'Как ClawAI решает, какая модель ответит',
@@ -7520,7 +7540,7 @@ export const ru: TranslationDictionary = {
         description: 'Сколько стоят уровни и как устроена оплата.',
         plansQ: 'Какие есть тарифы?',
         plansA:
-          'Семь: Free, Starter, Plus, Pro, Team, Scale и Unlimited. Каждый платный тариф даёт доступ ко всем моделям — различаются лимит, дневные ограничения на сообщения и количество запусков Compare, Judge и Research.',
+          'Free включает модели классов Free, Cheap и Standard. Платные тарифы добавляют модели Premium и Ultra в той мере, в какой их покрывает месячный кредит на модели, а старший тариф включает все модели. Дневной и месячный объём использования тоже различается.',
         paymentQ: 'Как оплачивать?',
         paymentA:
           'Картой, ежемесячно или ежегодно. При оплате за более длительный срок — три, шесть или двенадцать месяцев — вы платите меньше в пересчёте на месяц; выгода показана на каждом тарифе.',
@@ -7542,7 +7562,7 @@ export const ru: TranslationDictionary = {
         description: 'Какие модели доступны и как выбирается одна из них.',
         availableModelsQ: 'Какие модели я могу использовать?',
         availableModelsA:
-          'Claude Opus 5, Sonnet 5 и Fable 5; GPT-5 и GPT-5 mini; Gemini 3 Pro и Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; а также модели, размещённые в Amazon Bedrock. Free включает классы Free, Cheap и Standard. Все платные тарифы также включают Premium и Ultra; доступные модели указаны на карточке каждого тарифа.',
+          'Claude Opus 5, Sonnet 5 и Fable 5; GPT-5 и GPT-5 mini; Gemini 3 Pro и Flash; Kimi K2; GLM-5.1; Qwen3; DeepSeek V3.2; Grok 4; а также модели, размещённые в Amazon Bedrock. Free включает модели классов Free, Cheap и Standard. Платные тарифы добавляют модели Premium и Ultra в той мере, в какой их покрывает месячный кредит на модели, а старший тариф включает все модели. В карточке каждого тарифа указаны классы моделей.',
         autoRoutingQ: 'Что на самом деле делает авто-маршрутизация?',
         autoRoutingA:
           'Она классифицирует каждое сообщение — код, рассуждения, анализ, творческое письмо, изображение, повседневный вопрос — и отправляет его к модели, сильной в этом классе задач и работоспособной прямо сейчас. Затем ответ сообщает, какая модель была выбрана, насколько уверенной была классификация и почему.',

@@ -21,6 +21,7 @@ import {
   listVideoCapableModels,
   resolveModelMediaCapabilities,
   snapshotContextWindowTokens,
+  snapshotEffortValues,
   snapshotMaxOutputTokens,
   snapshotPromptCaching,
   snapshotSupportsTools,
@@ -65,6 +66,11 @@ export class ModelCapabilityClient {
   /** F093: the catalog's per-model prompt-caching switch. False on any doubt. */
   async resolvePromptCaching(provider: string, model: string): Promise<boolean> {
     return snapshotPromptCaching(await this.loadIndex(), provider, model);
+  }
+
+  /** The reasoning-effort values the catalog holds for (provider, model); empty when unknown. */
+  async resolveEffortValues(provider: string, model: string): Promise<readonly string[]> {
+    return snapshotEffortValues(await this.loadIndex(), provider, model);
   }
 
   /** Whether the catalog proves the model takes function tools. False on any doubt. */

@@ -11,6 +11,7 @@ import { useLiveEmbed } from '@/hooks/live/use-live-embed';
 import { useLiveModalPlayback } from '@/hooks/live/use-live-modal-playback';
 import { useLiveSession } from '@/hooks/live/use-live-session';
 import { useLiveStream } from '@/hooks/live/use-live-stream';
+import { useLiveTranslationClock } from '@/hooks/live/use-live-translation-clock';
 import { useLiveUsage } from '@/hooks/live/use-live-usage';
 import { useLiveWallClock } from '@/hooks/live/use-live-wall-clock';
 import { useTranslation } from '@/lib/i18n';
@@ -89,18 +90,23 @@ export function useLiveModal(input: LiveCreateSessionInput): UseLiveModalResult 
   const playbackAt = isSummary ? LIVE_REVEAL_ALL_AT : followedAt;
   const isPaused = !isWallClock && isPlayerPaused;
   const { feed } = stream;
+  const cardsAndHighlights = useMemo(
+    () => [...feed.cards, ...feed.highlights],
+    [feed.cards, feed.highlights],
+  );
+  const translationNow = useLiveTranslationClock(cardsAndHighlights, input.language);
   const revealed = useMemo(
     () => ({
       // A card in another language shows "Translating…" until its copy arrives (2026-11-26).
       cards: withLiveCardLanguageState(
         revealLiveEvents(feed.cards, playbackAt),
         input.language,
-        Date.now(),
+        translationNow,
       ),
       highlights: withLiveCardLanguageState(
         revealLiveEvents(feed.highlights, playbackAt),
         input.language,
-        Date.now(),
+        translationNow,
       ),
       captions: revealLiveCaptions(
         feed.captions,
@@ -122,6 +128,7 @@ export function useLiveModal(input: LiveCreateSessionInput): UseLiveModalResult 
       feed.highlights,
       input.language,
       playbackAt,
+      translationNow,
     ],
   );
   // A capture session that is not sharing audio reads as paused: nothing is analyzed or billed.

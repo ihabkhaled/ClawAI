@@ -2,8 +2,10 @@ import { DEEP_JOB_ACADEMIC_CALLS } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
 import { ownBoundsOf } from './deep-job-bounds.utility';
+import { initialCoverageMet } from './deep-initial-coverage.utility';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
+import { stopReasonOf } from './deep-stop-reason.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { DeepJobBounds } from '../types/deep-discovery.types';
@@ -42,12 +44,25 @@ function interruptionOf(
   if (!mayUseWhileSwitch(settings, job.startedByAdmin)) {
     return DeepJobStopReason.FEATURE_SWITCHED_OFF;
   }
-  return job.resumeCount > limits.maxResumes ? DeepJobStopReason.TOO_MANY_RESTARTS : null;
+  if (job.resumeCount > limits.maxResumes) {
+    return DeepJobStopReason.TOO_MANY_RESTARTS;
+  }
+  return typeof job.finishReason === 'string' ? stopReasonOf(job.finishReason) : null;
+}
+
+/**
+ * What the job's cap already carries: what was spent, what calls still hold and what is kept for the report.
+ * The last two stay 0 for a job without a charge ledger.
+ */
+export function committedMicroUsdOf(
+  job: Pick<ResearchJob, 'costMicroUsd' | 'heldMicroUsd' | 'finalizationReserveMicroUsd'>,
+): number {
+  return Number(job.costMicroUsd + job.heldMicroUsd + job.finalizationReserveMicroUsd);
 }
 
 /** Money still unspent under the job's money cap; null = no cap. */
 function moneyLeft(job: ResearchJob, bounds: DeepJobBounds): number | null {
-  return bounds.maxCostMicroUsd === null ? null : bounds.maxCostMicroUsd - Number(job.costMicroUsd);
+  return bounds.maxCostMicroUsd === null ? null : bounds.maxCostMicroUsd - committedMicroUsdOf(job);
 }
 
 /** The job used up one of its own bounds. A money cap of 0 only bites once something costs money. */
@@ -61,7 +76,7 @@ function exhaustionOf(
     return DeepJobStopReason.TIME_CAP;
   }
   const left = moneyLeft(job, bounds);
-  if (left !== null && left <= 0 && job.costMicroUsd > 0n) {
+  if (left !== null && left <= 0 && committedMicroUsdOf(job) > 0) {
     return DeepJobStopReason.COST_CAP;
   }
   if (job.queriesUsed >= bounds.maxQueries) {
@@ -73,9 +88,12 @@ function exhaustionOf(
   if (job.consecutiveFailures >= limits.maxConsecutiveFailures) {
     return DeepJobStopReason.PROVIDERS_UNAVAILABLE;
   }
-  return planStateOf(job.planState).dryQueries >= limits.maxDryQueries
-    ? DeepJobStopReason.SATURATED
-    : null;
+  const state = planStateOf(job.planState);
+  const noNewSites = bounds.maxDrySiteQueries ?? 0;
+  const saturated =
+    state.dryQueries >= limits.maxDryQueries ||
+    (noNewSites > 0 && (state.drySiteQueries ?? 0) >= noNewSites);
+  return saturated && initialCoverageMet(state) ? DeepJobStopReason.SATURATED : null;
 }
 
 /** The first bound the job has hit, checked before every slice; null = it may go on. */

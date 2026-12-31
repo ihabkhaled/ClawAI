@@ -1,5 +1,8 @@
 import type { ModelSelection } from '@/types/component.types';
-import type { DeepResearchGateDialogProps } from '@/types/deep-research-chat.types';
+import type {
+  DeepResearchGateDialogProps,
+  DeepResearchSendSubject,
+} from '@/types/deep-research-chat.types';
 import type { DeepResearchSurfaceFields, ResearchOptions } from '@/types/research.types';
 
 /**
@@ -30,6 +33,8 @@ export type UseDeepResearchSurfaceSendParams = {
   /** The other models the surface will run (Compare lanes, chain steps, consensus models); the check covers all. */
   moreModels?: DeepResearchModelTarget[];
   research: ResearchOptions;
+  /** Puts a redacted focus back in the research options. */
+  onFocusRedacted?: (focus: string) => void;
 };
 
 export type UseDeepResearchSurfaceSendReturn = {
@@ -39,7 +44,7 @@ export type UseDeepResearchSurfaceSendReturn = {
    * Runs `run` now (not Deep research) or after the guard (warnings, paid confirmation). Returns true when the
    * send went out at once; false when it waits for the box or was ignored as a repeat press.
    */
-  guardedSend: (run: DeepResearchSurfaceRun) => boolean;
+  guardedSend: (run: DeepResearchSurfaceRun, subject: DeepResearchSendSubject) => boolean;
 };
 
 export type UseDeepResearchHandoverReturn = {

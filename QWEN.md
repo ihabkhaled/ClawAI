@@ -6,7 +6,7 @@ This is [`AGENTS.md`](AGENTS.md), the canonical router, with a short Qwen emphas
 ## Qwen emphasis
 
 - Run `npm run affected:list` before editing to confirm scope. Never rewrite across many workspaces at once.
-- Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model only for read-only audit and context, the strong model for code and QA, never a flagship or max effort, and ask the owner when unsure which model to use.
+- Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model for read-only (never QA) work, the strong model for code and QA, medium effort, never a flagship or max effort, and ask the owner when unsure which model to use.
 
 Every agent starts here. This file routes. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 `MISTRAL.md` and `QWEN.md` are generated from it; `CLAUDE.md`, `cursor.md` and
@@ -78,7 +78,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** log or expose a secret, token, password or API key.
 - **NEVER** add user-facing text without i18n in all 13 locales, or code without a test.
 - **NEVER** declare a type/enum/const inline in a logic file ([rules/12](rules/12-types-enums-constants-and-declaration-ownership.md)).
-- **NEVER** ship code without its docs: every doc the change makes stale is updated in the same commit ([rules/63](rules/63-docs-move-with-code.md)).
+- **NEVER** ship stale docs: same commit; "documented?" is `npm run record` ([rules/63](rules/63-docs-move-with-code.md)).
 - **NEVER** change normal chat alone — Compare, Consensus, Escalation, the labs and the judge share it ([rules/59](rules/59-chat-surfaces-are-one-pipeline.md)).
 - **NEVER** call a change done on unit tests only ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or red security ([rules/69](rules/69-security-pass-on-every-change.md)).
 - **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)) or name Node outside `.nvmrc` ([80](rules/80-the-node-version-lives-in-one-place.md)).
@@ -86,7 +86,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** add a tunable-looking constant or env var ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)) or land a mixed batch ([rules/77](rules/77-work-lands-in-small-slices.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
-- **4 to 5+ sub-agents, never idle** ([rules/48](rules/48-lint-and-test-only-what-changed.md) item 10); models and no flagship: ([rules/64](rules/64-subagent-model-selection.md)).
+- **NEVER** do a big task or many test rounds alone ([parallel slices](rules/48-lint-and-test-only-what-changed.md#parallel-slices); models: [rules/64](rules/64-subagent-model-selection.md)).
 
 ## Where things live
 
@@ -102,4 +102,5 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 Headache mode, always on: numbered points, each task and its status;
 never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).
-Progress is always the board with bars: `npm run progress:board` ([rules/79](rules/79-every-progress-answer-shows-the-board.md)).
+Open each chat with the board, resend every 2 min of work: `npm run progress:board`
+([rules/79](rules/79-every-progress-answer-shows-the-board.md)).

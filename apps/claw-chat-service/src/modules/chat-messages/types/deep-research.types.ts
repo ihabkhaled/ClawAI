@@ -1,8 +1,11 @@
 import type {
   DeepResearchBudgetTerms,
+  DeepResearchDateScope,
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
   DeepResearchJobSize,
+  DeepResearchLanguageScope,
+  DeepResearchQuoteLine,
   DeepResearchReportWriteback,
   PaygFreeAllowanceView,
   PaygWalletSnapshot,
@@ -17,7 +20,8 @@ import type { DeepResearchStartKind } from '../enums/deep-research-start-kind.en
 import type { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import type { DeepResearchSurfacePlan } from './deep-research-surface.types';
 
-/** What chat asks research-service to start (CONTRACTS.md section 4, internal route). */
+/** What chat asks research-service to start (CONTRACTS.md section 4, internal route). */ import type { DeepResearchSecondReview } from './deep-research-review.types';
+
 export type DeepResearchStartBody = {
   userId: string;
   threadId: string;
@@ -33,7 +37,22 @@ export type DeepResearchStartBody = {
   confirmedPriceMicroUsd?: number;
   /** Buy this job with a budget, micro-USD (ADR-311). */
   budgetMicroUsd?: number;
+  /** The options added to that budget, as quoted. */
+  options?: DeepResearchQuoteLine[];
+  /** The person's answer to the privacy warning (ADR-352). */
+  disclosureConsent?: DeepResearchDisclosureConsent;
+} & DeepResearchScopeChoice;
+
+/** The languages to search and the publication dates, as the send carried them; absent = automatic. */
+export type DeepResearchScopeChoice = {
+  languageScope?: DeepResearchLanguageScope;
+  researchLanguages?: string[];
+  dateScope?: DeepResearchDateScope;
+  dateFrom?: string;
+  dateTo?: string;
 };
+
+export type DeepResearchDisclosureConsent = { revision: string; locale: string };
 
 export type DeepResearchStartResult =
   | { kind: DeepResearchStartKind.STARTED; jobId: string }
@@ -110,13 +129,16 @@ export type DeepResearchWriteOutcome = {
 };
 
 /** A model call for one prompt: the seam the writer is tested through. */
-export type DeepResearchModelCall = (input: {
+export type DeepResearchModelCallInput = {
   provider: string;
   model: string;
   system: string;
   prompt: string;
   maxOutputTokens: number;
-}) => Promise<{ content: string; provider: string; model: string }>;
+};
+export type DeepResearchModelCall = (
+  input: DeepResearchModelCallInput,
+) => Promise<{ content: string; provider: string; model: string }>;
 
 export type { DeepResearchEvidence };
 
@@ -133,12 +155,18 @@ export type DeepResearchStartInput = {
   confirmedPriceMicroUsd?: number;
   /** Buy this job with a budget, micro-USD; sent with confirmedPaid and the same amount as the price (ADR-311). */
   budgetMicroUsd?: number;
+  /** The options added to that budget, as quoted. */
+  options?: DeepResearchQuoteLine[];
   /** The thread's recent turns before this one, for the planner's context summary and the report's language. */
   recentTurns: ReadonlyArray<{ role: string; content: string }>;
   /** The user's smaller-report choice (N1). Absent = the full report of the plan's size. */
   reportLength?: DeepResearchReportLength;
   /** The optional focus box of the send, at most 300 characters. */
   focus?: string;
+  /** The person's answer to the privacy warning; research-service checks it against the text. */
+  disclosureConsent?: DeepResearchDisclosureConsent;
+  /** The language and date choice of the send. */
+  scope?: DeepResearchScopeChoice;
   /** The model the user usually writes with in this chat; used when none was picked, before the admin's writer list. */
   defaultModel?: { provider: string; model: string };
   /** Set by a surface other than normal chat: what its run is made from once the sources are ready. */
@@ -196,6 +224,8 @@ export type ReportAssembly = {
   unverified: string | null;
   evidence: DeepResearchEvidence;
   partialNote: string | null;
+  /** Another model's check of the sections, when the job bought one. */
+  review?: DeepResearchSecondReview;
 };
 
 /** One line of the card's progress, in words the interface translates: `key` is a message key, `params` are numbers. */

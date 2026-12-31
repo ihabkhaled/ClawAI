@@ -36,7 +36,11 @@ vi.mock('@/hooks/chat/use-model-sizes', () => ({
 }));
 
 vi.mock('@/hooks/chat/use-model-plan-access', () => ({
-  useModelPlanAccess: () => ({ isLocked: mockIsLocked, getCostInfo: mockGetCostInfo }),
+  useModelPlanAccess: () => ({
+    isLocked: mockIsLocked,
+    isHidden: () => false,
+    getCostInfo: mockGetCostInfo,
+  }),
 }));
 
 vi.mock('@/hooks/chat/use-available-connector-models', () => ({

@@ -11,6 +11,8 @@ export const OLLAMA_CLOUD_TAG = 'cloud';
 export const OLLAMA_DEFAULT_TAG = 'latest';
 
 // What Ollama's own `capabilities` list calls image input, and the bounds that list is read within.
+export const OLLAMA_THINKING_CAPABILITY = 'thinking';
+
 export const OLLAMA_VISION_CAPABILITY = 'vision';
 export const OLLAMA_CAPABILITY_MAX_CHARS = 40;
 export const OLLAMA_CAPABILITY_MAX_ITEMS = 32;

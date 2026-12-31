@@ -92,8 +92,9 @@ type PublicPlanCoreFields = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
-  /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
-  deepResearchMaxCostMicroUsdPerJob?: number | null;
+  /** Set only once Deep research is paid from credit. */
+  deepResearchPayAsYouGo?: boolean;
+  deepResearchRetentionDays?: number | null;
   prices: readonly PublicPlanPrice[];
   features: readonly PublicPlanFeature[];
 };
@@ -113,6 +114,8 @@ export type PricingSectionProps = {
   highlightPlanLimits?: readonly HighlightPlanLimitsView[] | null;
   compact?: boolean;
   standalone?: boolean;
+  /** The testing and tuning phase notice, decided by the server page that renders this section. */
+  showStageNotice?: boolean;
 };
 
 export type PublicPlanCardProps = {
@@ -132,4 +135,8 @@ export type UsePublicPricingResult = {
   retry: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   locale: string;
+};
+
+export type FreeTrialLengthProps = {
+  days: number;
 };

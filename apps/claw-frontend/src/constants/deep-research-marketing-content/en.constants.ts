@@ -106,7 +106,6 @@ export const EN_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'Your plan and Deep research',
   plansIntro: 'How many runs each plan includes a month, read live from our plans.',
   plansJobs: '{count} a month',
-  plansPerJobCap: 'Up to {amount} of research per job',
   plansUnlimited: 'No monthly limit',
   plansNone: 'Not included',
   plansOverage:
@@ -144,6 +143,8 @@ export const EN_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'Each plan includes a number of runs a month, shown live in the plans section of this page and on the pricing page. You are told the price before any run that is not included.',
     },
   ],
+  costAnswerPaid:
+    'Each report is paid from your credit on a paid plan, up to a limit you accept before it starts. The current amounts and what a cancel costs are shown on this page.',
   closingTitle: 'Ask the question that needs more than one search',
   closingBody:
     'Start a Deep research run from a chat or from its own page, then get on with your day.',

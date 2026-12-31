@@ -8,8 +8,9 @@ export function countUnpricedPages(total: number, pageSize: number): number {
 
 /**
  * The edit dialog speaks catalogue rows. An unpriced model has no rates and no
- * version, so it opens the same dialog with blanks (the cost class is STANDARD
- * until the operator picks one) and publishes under its provider and model key.
+ * version, so it opens the same dialog with blanks (no cost class: the server
+ * takes it from the price unless the operator picks one) and publishes under its
+ * provider and model key.
  */
 export function unpricedRowToCatalogRow(row: UnpricedModelRow): ModelCostCatalogRow {
   return {
@@ -23,7 +24,7 @@ export function unpricedRowToCatalogRow(row: UnpricedModelRow): ModelCostCatalog
     cachedInputPerMillionMicroUsd: null,
     audioInputPerMillionMicroUsd: null,
     cachedAudioInputPerMillionMicroUsd: null,
-    costClass: 'STANDARD',
+    costClass: '',
     isAdminOverride: false,
     version: 0,
     lastVerifiedAt: null,

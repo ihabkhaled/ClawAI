@@ -392,6 +392,8 @@ export function toProviderHttpFailure(input: ProviderHttpFailureInput): Business
   return rejectedParameter === undefined
     ? Object.assign(new BusinessException(safe, input.failureCode), {
         upstreamStatus: input.status,
+        // Redacted; never shown. It lets a refused effort level be told from shapes with no readable message.
+        upstreamDetail: redactProviderText(input.body),
       })
     : new ProviderUnsupportedParameterException(rejectedParameter, safe, input.failureCode);
 }

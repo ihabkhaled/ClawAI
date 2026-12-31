@@ -50,7 +50,7 @@ const appConfigSchema = z.object({
   // answer, and a 1.7B model reasoning over thirty candidates was the weakest
   // link. A failed or slow call falls back to the deterministic router, so a
   // wrong value degrades routing instead of breaking chat.
-  OLLAMA_ROUTER_MODEL: z.string().min(1).default('deepseek-v4-pro'),
+  OLLAMA_ROUTER_MODEL: z.string().min(1).default('deepseek-v4.1-flash'),
   // Raised with the model: a cloud round-trip cannot answer inside the budget
   // a local 1.7B could, and a timeout silently drops back to the deterministic
   // router — the routing gets quietly worse rather than visibly failing.
@@ -139,6 +139,6 @@ export class AppConfig {
   }
 
   static get(): AppConfigType {
-    return !cachedConfig ? AppConfig.validate() : cachedConfig;
+    return cachedConfig ?? AppConfig.validate();
   }
 }

@@ -6,6 +6,7 @@ import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import type { HttpResponse } from '../../../common/types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { isAbortedSignal, labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
@@ -941,11 +942,15 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
     responses: ParallelModelResponse[],
     researchTranscript: ResearchTranscript | null,
   ): Promise<void> {
+    const research = surfaceResearchMetaPart(researchTranscript);
     const storePromises = responses.map((r) =>
       this.chatMessagesRepository.create({
         threadId,
         role: 'ASSISTANT',
-        content: r.status === 'completed' ? r.content : `Error: ${r.errorMessage ?? 'Unknown'}`,
+        content:
+          r.status === 'completed'
+            ? linkableAnswer(r.content, research)
+            : `Error: ${r.errorMessage ?? 'Unknown'}`,
         provider: r.provider,
         model: r.model,
         inputTokens: r.inputTokens ?? undefined,
@@ -957,7 +962,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
           consensusGroupId,
           status: r.status,
           ...(r.promisedSearch === undefined ? {} : { promisedSearch: r.promisedSearch }),
-          ...(researchTranscript === null ? {} : { researchTranscript }),
+          ...research,
         },
       }),
     );
@@ -973,10 +978,11 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
     memory?: readonly AttachmentMemoryPart[],
     context?: AssembledContext,
   ): Promise<void> {
+    const research = surfaceResearchMetaPart(researchTranscript);
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? synthesis.finalAnswer,
+      content: linkableAnswer(final?.content ?? synthesis.finalAnswer, research),
       provider: 'consensus',
       model: 'synthesis',
       usedFallback: false,
@@ -992,7 +998,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
         modelBreakdown: synthesis.modelBreakdown,
         ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
-        ...(researchTranscript === null ? {} : { researchTranscript }),
+        ...research,
       },
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);

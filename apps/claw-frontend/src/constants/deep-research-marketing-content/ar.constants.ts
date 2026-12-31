@@ -97,7 +97,6 @@ export const AR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'خطتك والبحث المعمّق',
   plansIntro: 'كم مهمة تتضمنها كل خطة شهريًا، تُقرأ مباشرة من خططنا.',
   plansJobs: '{count} شهريًا',
-  plansPerJobCap: 'حتى {amount} من البحث لكل مهمة',
   plansUnlimited: 'بلا حد شهري',
   plansNone: 'غير متضمّن',
   plansOverage:
@@ -134,6 +133,8 @@ export const AR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'تتضمن كل خطة عددًا من المهام شهريًا، يظهر مباشرة في قسم الخطط في هذه الصفحة وفي صفحة الأسعار. يُذكر لك السعر قبل أي مهمة غير متضمّنة.',
     },
   ],
+  costAnswerPaid:
+    'يُدفع ثمن كل تقرير من رصيدك ضمن خطة مدفوعة، حتى حد توافق عليه قبل أن يبدأ. المبالغ الحالية وتكلفة الإلغاء معروضة في هذه الصفحة.',
   closingTitle: 'اطرح السؤال الذي يحتاج أكثر من بحث واحد',
   closingBody: 'ابدأ مهمة بحث معمّق من محادثة أو من صفحتها، ثم تابع يومك.',
 };

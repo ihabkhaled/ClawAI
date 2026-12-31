@@ -1,5 +1,7 @@
 # shared-output-verify
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 `verifyOutput(bytes, expected, limits, verifiers)`: whether a finished file may reach the user.
 Call it after the build and before storing; write COMPLETED only on `ok`. It never throws (fail closed)
 and never replaces the security scan (rules/73).

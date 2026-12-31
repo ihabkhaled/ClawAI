@@ -46,5 +46,6 @@ export function runtimeStartCarrierMetadata(
     ...(request.chatTurn === true ? { chatTurn: true as const } : {}),
     ...(request.parentThreadId === undefined ? {} : { parentThreadId: request.parentThreadId }),
     ...(request.approvalCards === true ? { approvalCards: true as const } : {}),
+    ...(request.outsideReading === true ? { outsideReading: true as const } : {}),
   };
 }

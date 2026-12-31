@@ -13,7 +13,7 @@ function formatUnit(
   options: Pick<Intl.NumberFormatOptions, 'unit' | 'unitDisplay' | 'minimumFractionDigits'>,
 ): string {
   const safe = Number.isFinite(value) && value > 0 ? value : 0;
-  return new Intl.NumberFormat(usableLocale(locale), {
+  return new Intl.NumberFormat(`${usableLocale(locale)}-u-nu-latn`, {
     style: 'unit',
     maximumFractionDigits: options.minimumFractionDigits ?? 0,
     ...options,

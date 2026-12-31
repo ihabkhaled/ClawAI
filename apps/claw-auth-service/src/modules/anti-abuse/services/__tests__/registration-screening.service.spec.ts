@@ -34,6 +34,7 @@ describe('RegistrationScreeningService', () => {
   let deviceTrust: { hash: Mock; decideTrial: Mock; record: Mock };
   let record: Mock;
   let isMarked: Mock;
+  let isAttackBlockedWithoutDevice: Mock;
   let service: RegistrationScreeningService;
 
   beforeEach(() => {
@@ -48,13 +49,14 @@ describe('RegistrationScreeningService', () => {
     };
     record = vi.fn();
     isMarked = vi.fn().mockResolvedValue(false);
+    isAttackBlockedWithoutDevice = vi.fn().mockResolvedValue(false);
     service = new RegistrationScreeningService(
       { evaluate: evaluateBot } as unknown as BotCheckService,
       { evaluate: evaluateDomain } as unknown as EmailDomainPolicyService,
       { consume } as unknown as SignupVelocityService,
       deviceTrust as unknown as DeviceTrustService,
       { record } as unknown as SecurityEventService,
-      { isMarked } as unknown as BannedDeviceService,
+      { isMarked, isAttackBlockedWithoutDevice } as unknown as BannedDeviceService,
     );
   });
 
@@ -75,6 +77,15 @@ describe('RegistrationScreeningService', () => {
     );
     expect(evaluateDomain).not.toHaveBeenCalled();
     expect(consume).not.toHaveBeenCalled();
+  });
+
+  it('does not let a sign-up skip an attack block by leaving out the device', async () => {
+    deviceTrust.hash.mockReturnValue(null);
+    isAttackBlockedWithoutDevice.mockResolvedValue(true);
+    await expect(service.screen(INPUT, ORIGIN)).rejects.toMatchObject({
+      code: 'SIGNUP_UNAVAILABLE',
+    });
+    expect(isAttackBlockedWithoutDevice).toHaveBeenCalledWith({ userId: null, ip: ORIGIN.ip });
   });
 
   it('checks the bot challenge BEFORE the device, so a script cannot probe devices for free', async () => {

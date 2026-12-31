@@ -53,6 +53,17 @@ describe('planCatalogResponseSchema', () => {
     expect(planCatalogResponseSchema.safeParse([entry]).success).toBe(false);
   });
 
+  it('passes on who may start a paid Deep research job and how long reports are kept', () => {
+    const parsed = planCatalogResponseSchema.safeParse([
+      { ...makeCatalogEntry(), deepResearchPayAsYouGo: true, deepResearchRetentionDays: 0 },
+    ]);
+
+    expect(parsed.success && parsed.data[0]).toMatchObject({
+      deepResearchPayAsYouGo: true,
+      deepResearchRetentionDays: 0,
+    });
+  });
+
   describe('connector-credit rate', () => {
     it('carries the rate through so the billing page can show the grant', () => {
       const parsed = planCatalogResponseSchema.safeParse([
@@ -142,15 +153,11 @@ describe('planCatalogResponseSchema', () => {
       });
     });
 
-    it('keeps the per-job money cap, null when none is set, and refuses a negative one', () => {
-      const capped = parseOne({ deepResearchMaxCostMicroUsdPerJob: 2_000_000 });
-      const none = parseOne({ deepResearchMaxCostMicroUsdPerJob: null });
+    it('removes the per-job spending cap an older auth-service still sends', () => {
+      const parsed = parseOne({ deepResearchMaxCostMicroUsdPerJob: 2_000_000 });
 
-      expect(capped.success && capped.data[0]?.deepResearchMaxCostMicroUsdPerJob).toBe(2_000_000);
-      expect(none.success && none.data[0]?.deepResearchMaxCostMicroUsdPerJob).toBeNull();
-      const absent = parseOne({});
-      expect(absent.success && absent.data[0]?.deepResearchMaxCostMicroUsdPerJob).toBeUndefined();
-      expect(parseOne({ deepResearchMaxCostMicroUsdPerJob: -1 }).success).toBe(false);
+      expect(parsed.success).toBe(true);
+      expect(JSON.stringify(parsed.data)).not.toContain('MaxCostMicroUsdPerJob');
     });
 
     it('keeps null (no cap) and 0 (none) apart', () => {

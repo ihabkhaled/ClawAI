@@ -1,0 +1,72 @@
+{
+  "long": {
+    "heading": "La scelta del database per il progetto",
+    "intro": "Entrambe le opzioni funzionano bene, ma rispondono a esigenze diverse.",
+    "bullets": [
+      "PostgreSQL mantiene coerenti i dati collegati",
+      "MongoDB accetta documenti di qualsiasi forma",
+      "Redis tiene in memoria i dati più richiesti"
+    ],
+    "code": "const total = await orders.count();\nconsole.log(total);",
+    "table": {
+      "header": ["Motore", "Ideale per", "Punto debole"],
+      "rows": [
+        ["PostgreSQL", "Report e pagamenti", "Le modifiche allo schema richiedono attenzione"],
+        ["MongoDB", "Cataloghi flessibili", "Le join sono limitate"]
+      ]
+    },
+    "closing": "Inizia con PostgreSQL e aggiungi una cache solo quando ne misuri la necessità."
+  },
+  "charts": {
+    "unit": "ordini",
+    "bar": { "title": "Ordini per città", "labels": ["Il Cairo", "Alessandria", "Giza"] },
+    "hbar": {
+      "title": "Ordini per canale",
+      "labels": ["Negozio online", "App mobile", "Telefonate"]
+    },
+    "donut": {
+      "title": "Ripartizione dei pagamenti",
+      "note": "Dati ricavati dal tuo messaggio",
+      "labels": ["Carte", "Contrassegno", "Portafogli digitali"]
+    },
+    "line": {
+      "title": "Crescita per trimestre",
+      "note": "L'ultimo trimestre è ancora aperto",
+      "labels": ["Primavera", "Estate", "Autunno"]
+    }
+  },
+  "questions": {
+    "intro": "Tre cose da decidere prima che io scriva il codice.",
+    "items": [
+      { "question": "Quale linguaggio devo usare?", "options": ["TypeScript", "Python", "Go"] },
+      {
+        "question": "Quali funzionalità ti servono?",
+        "options": ["Accesso", "Pagamenti", "Report"]
+      },
+      {
+        "question": "Dove verrà eseguito?",
+        "options": ["Sul tuo server", "Su un cloud gestito", "Solo sul tuo portatile"]
+      }
+    ],
+    "description": "La scelta più sicura per un progetto web",
+    "otherAnswer": "Un piccolo computer in ufficio",
+    "note": "Mantieni piccola la prima versione"
+  },
+  "files": {
+    "pdfName": "Rapporto vendite.pdf",
+    "sheetName": "Elenco ordini.xlsx",
+    "audioPrompt": "Leggi il riepilogo con voce calma",
+    "answer": "Ho preparato il rapporto, il foglio di calcolo e un riepilogo vocale."
+  },
+  "replies": {
+    "first": "Usa un indice sulla data dell'ordine.",
+    "second": "Suddividi invece la tabella per anno."
+  },
+  "reasoning": "La domanda riguarda la velocità, quindi confronto i due approcci.",
+  "thoughtFor": {
+    "1": "Ha ragionato per 1 secondo",
+    "2": "Ha ragionato per 2 secondi",
+    "5": "Ha ragionato per 5 secondi",
+    "11": "Ha ragionato per 11 secondi"
+  }
+}

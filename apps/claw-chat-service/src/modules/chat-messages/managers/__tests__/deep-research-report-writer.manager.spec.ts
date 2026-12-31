@@ -9,7 +9,7 @@ import {
 } from '@claw/shared-types';
 import { type Mock, vi } from 'vitest';
 
-import { BusinessException } from '../../../../common/errors';
+import { BusinessException, DeepResearchModelCallError } from '../../../../common/errors';
 import { DeepResearchMessageState } from '../../enums/deep-research-state.enum';
 import {
   DeepResearchRewriteResult,
@@ -17,8 +17,13 @@ import {
 } from '../../enums/deep-research-writer-outcome.enum';
 import type { DeepResearchSourcesReady } from '../../types/deep-research-writer.types';
 import { deepResearchMetadata } from '../../utilities/deep-research-metadata.utility';
-import { DeepResearchModelCallError } from '../deep-research-model-runner.manager';
 import { DeepResearchReportWriterManager } from '../deep-research-report-writer.manager';
+import { sleep } from '../../utilities/deep-research-sleep.utility';
+
+// The wait between two tries of a section is real time in production only.
+vi.mock('../../utilities/deep-research-sleep.utility', () => ({
+  sleep: vi.fn(() => Promise.resolve()),
+}));
 
 const payload: DeepResearchSourcesReady = {
   jobId: 'job-1',
@@ -74,6 +79,9 @@ function build(
     windowTokens?: number;
     fallbackWindowTokens?: number;
     thread?: Record<string, unknown>;
+    shutdown?: { isStopping: boolean };
+    /** One retry unless a test says otherwise: the call plans below count tries. */
+    retries?: number;
   } = {},
 ) {
   const store = new Map<string, string>();
@@ -84,6 +92,10 @@ function build(
       set: vi.fn((key: string, value: string) => {
         store.set(key, value);
         return Promise.resolve('OK');
+      }),
+      del: vi.fn((key: string) => {
+        store.delete(key);
+        return Promise.resolve(1);
       }),
       eval: vi.fn((script: string, _n: number, key: string, token: string) => {
         if (script.includes("'NX'")) {
@@ -116,6 +128,7 @@ function build(
   const client = {
     readEvidence: vi.fn().mockResolvedValue(evidenceWith()),
     writeBack: vi.fn().mockResolvedValue(true),
+    reportProgress: vi.fn().mockResolvedValue(undefined),
   };
   const messages = {
     findById: vi.fn().mockResolvedValue(placeholder()),
@@ -144,6 +157,13 @@ function build(
     resolve: vi.fn().mockResolvedValue(options.fallback ?? null),
     isUsable: vi.fn().mockResolvedValue(true),
   };
+  const settings = {
+    get: vi.fn((definition: { key: string; default: unknown }) =>
+      definition.key === 'chat.deepResearchSectionRetries'
+        ? (options.retries ?? 1)
+        : definition.default,
+    ),
+  };
   const writer = new DeepResearchReportWriterManager(
     client as never,
     messages as never,
@@ -155,6 +175,8 @@ function build(
     contextWindow as never,
     outputLimit as never,
     fallback as never,
+    settings as never,
+    options.shutdown as never,
   );
   return {
     writer,
@@ -290,6 +312,17 @@ describe('DeepResearchReportWriterManager', () => {
     expect(t.callModel).toHaveBeenCalledTimes(2);
   });
 
+  it('waits longer before each new try, so a short outage does not end the report', async () => {
+    const down = new Error('provider down');
+    const t = build({ modelCalls: [down, down, down], retries: 3 });
+    vi.mocked(sleep).mockClear();
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+
+    expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([30_000, 60_000, 90_000]);
+    expect(t.calls.every((call) => call.model === 'big-model')).toBe(true);
+  });
+
   it('has the fallback model write the whole report when the chosen model fails', async () => {
     const boom = new Error('provider down');
     // Chosen model: 1 try + 1 retry fail. Fallback: the rest succeed.
@@ -386,6 +419,27 @@ describe('DeepResearchReportWriterManager', () => {
     expect(t.client.writeBack).not.toHaveBeenCalled();
   });
 
+  it('refuses a job of a newer price rule, which has no funding grant: no model, no message, no write-back', async () => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue({ ...evidenceWith(), pricePolicyVersion: 2 });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(
+      DeepResearchWriterOutcome.REFUSED_NO_GRANT,
+    );
+
+    expect(t.callModel).not.toHaveBeenCalled();
+    expect(t.messages.updateAssistantContent).not.toHaveBeenCalled();
+    expect(t.client.writeBack).not.toHaveBeenCalled();
+    expect(t.locks.size).toBe(0);
+  });
+
+  it('writes a job of version 1 like a job without a version', async () => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue({ ...evidenceWith(), pricePolicyVersion: 1 });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+  });
+
   it('never writes into a message of another user, even when the event names it', async () => {
     const t = build();
     t.threads.findById.mockResolvedValue({ id: 'thread-1', userId: 'a-different-user' });
@@ -465,9 +519,15 @@ describe('DeepResearchReportWriterManager', () => {
 
     await expect(t.writer.handle(payload)).rejects.toThrow('503');
 
-    // Not marked done, lock released, so the redelivery can finish the write-back from the stored message.
-    expect(t.store.size).toBe(0);
+    // Not marked done, lock released. The finished sections stay, so the redelivery pays for none again.
+    expect([...t.store.keys()]).toEqual(['chat:deep-research:parts:job-1']);
     expect(t.locks.size).toBe(0);
+
+    const paid = t.calls.length;
+    t.client.writeBack.mockResolvedValue(true);
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+    expect(t.calls.length - paid).toBeLessThan(paid);
+    expect([...t.store.keys()]).toEqual(['chat:deep-research:done:job-1']);
   });
 
   it('splits the evidence across continued sections for a small window instead of dropping sources', async () => {
@@ -716,6 +776,16 @@ describe('DeepResearchReportWriterManager', () => {
       expect(t.callModel).not.toHaveBeenCalled();
     });
 
+    it('spends nothing on a job of a newer price rule, which has no funding grant', async () => {
+      const t = build();
+      t.client.readEvidence.mockResolvedValue({ ...evidenceWith(), pricePolicyVersion: 2 });
+
+      await expect(t.writer.rewrite({ userId: 'user-1', message: finished })).resolves.toBe(
+        DeepResearchRewriteResult.SOURCES_GONE,
+      );
+      expect(t.callModel).not.toHaveBeenCalled();
+    });
+
     it('refuses while the job is being written by another replica', async () => {
       const t = build();
       t.locks.set('chat:deep-research:writer:job-1', 'someone');
@@ -914,5 +984,42 @@ describe('a job started without a model', () => {
 
     await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.SOURCES_ONLY);
     expect(t.calls).toHaveLength(0);
+  });
+});
+
+describe('a release in the middle of a report (30 Dec)', () => {
+  it('writes nothing final, and the next writer goes on from the finished sections', async () => {
+    const shutdown = { isStopping: false };
+    const t = build({ shutdown });
+    t.callModel
+      .mockImplementationOnce((input) => {
+        t.calls.push(input);
+        return Promise.resolve({ content: 'First section [1].', provider: 'G', model: 'm' });
+      })
+      .mockImplementationOnce(() => {
+        shutdown.isStopping = true;
+        return Promise.reject(new Error('the process is going away'));
+      });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.BUSY);
+    expect(t.client.writeBack).not.toHaveBeenCalled();
+    expect(t.locks.size).toBe(0);
+    expect(t.client.reportProgress).toHaveBeenCalledWith('job-1', 'user-1', expect.any(Number));
+
+    shutdown.isStopping = false;
+    t.calls.length = 0;
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+
+    // The second section and the three closing parts; the first section is not paid for again.
+    expect(t.calls).toHaveLength(4);
+    expect(t.client.writeBack.mock.calls[0]?.[2]).toMatchObject({ outcome: 'WRITTEN' });
+    expect(String(t.client.writeBack.mock.calls[0]?.[2]?.markdown)).toContain('First section [1].');
+    expect([...t.store.keys()].some((key) => key.includes(':parts:'))).toBe(false);
+  });
+
+  it('starts nothing on a replica that is stopping', async () => {
+    const t = build({ shutdown: { isStopping: true } });
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.BUSY);
+    expect(t.callModel).not.toHaveBeenCalled();
   });
 });

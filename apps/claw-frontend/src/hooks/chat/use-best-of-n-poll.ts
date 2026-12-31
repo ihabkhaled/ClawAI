@@ -64,6 +64,7 @@ export function useBestOfNPoll(threadId: string | null): UseBestOfNPollResult {
     const state: BestOfNResultState = {
       content: found.content,
       metadata: found.metadata as BestOfNMetadata,
+      message: found,
     };
     return state;
   })();

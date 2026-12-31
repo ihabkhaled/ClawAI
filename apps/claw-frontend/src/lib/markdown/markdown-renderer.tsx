@@ -9,7 +9,9 @@ import remarkGfm from 'remark-gfm';
 
 import { MARKDOWN_SANITIZE_SCHEMA } from '@/constants/markdown-sanitize.constants';
 import { NO_CITATIONS } from '@/constants/message-citation.constants';
+import { useMathPlugins } from '@/hooks/common/use-math-plugins';
 import type { MarkdownRendererProps } from '@/types';
+import { prepareMarkdownMath } from '@/utilities/markdown-math.utility';
 import { shortenMarkdownTables } from '@/utilities/markdown-table-limit.utility';
 import { sameCitations } from '@/utilities/message-citation.utility';
 
@@ -18,6 +20,7 @@ import { markdownComponents } from './markdown-components';
 import { rehypeShortenedTables } from './rehype-shortened-tables';
 import { rehypeTextDirection } from './rehype-text-direction';
 import { remarkCitations } from './remark-citations';
+import { remarkCjk } from './remark-cjk';
 
 // Memoized: every MessageBubble in a long thread re-renders on parent state
 // changes (typing in the composer, feedback toggle, etc.). Re-parsing markdown
@@ -44,14 +47,20 @@ function MarkdownRendererBase({
   // An oversized table freezes the parser, so it is shortened before the parser sees it. A
   // document within the limits comes back as the same string.
   const { markdown, tables } = useMemo(() => shortenMarkdownTables(content), [content]);
+  const math = useMemo(() => prepareMarkdownMath(markdown), [markdown]);
+  const mathPlugins = useMathPlugins(math.hasMath);
   // `[n]` becomes a link only for a number this answer actually stored
   // (ADR-133). With no citations the plugin list is exactly what it was.
   const remarkPlugins = useMemo(
-    () =>
-      citations.length === 0
-        ? [remarkGfm]
-        : [remarkGfm, [remarkCitations, { count: Math.max(...citations.map((c) => c.index)) }]],
-    [citations],
+    () => [
+      remarkGfm,
+      remarkCjk,
+      ...(mathPlugins?.remark ?? []),
+      ...(citations.length === 0
+        ? []
+        : [[remarkCitations, { count: Math.max(...citations.map((c) => c.index)) }]]),
+    ],
+    [citations, mathPlugins],
   );
   return (
     <CitationsContext.Provider value={citations}>
@@ -60,13 +69,15 @@ function MarkdownRendererBase({
         rehypePlugins={[
           rehypeRaw,
           [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
+          // Draws maths after sanitising: its styles and classes are its own, never the model's.
+          ...(mathPlugins?.rehype ?? []),
           rehypeHighlight,
           [rehypeShortenedTables, { tables }],
           rehypeTextDirection,
         ]}
         components={markdownComponents}
       >
-        {markdown}
+        {mathPlugins === null ? markdown : math.markdown}
       </ReactMarkdown>
     </CitationsContext.Provider>
   );

@@ -1,11 +1,13 @@
 import Link from 'next/link';
 
+import { DeepResearchPriceRules } from '@/components/billing/deep-research-price-rules';
 import { buttonVariants } from '@/components/ui/button';
 import { DEEP_RESEARCH_MARKETING_PATH } from '@/constants/deep-research-marketing.constants';
 import {
   getDeepResearchPlanFacts,
   isDeepResearchPubliclyLaunched,
 } from '@/lib/deep-research/deep-research-launch';
+import { fetchPricingStage } from '@/lib/pricing/pricing-stage-api';
 import type { DeepResearchTeaserProps } from '@/types/deep-research-marketing.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import { getDeepResearchMarketingContent } from '@/utilities/deep-research-marketing-content.utility';
@@ -26,8 +28,10 @@ export async function DeepResearchTeaser({
   if (!(await isDeepResearchPubliclyLaunched())) {
     return null;
   }
-  const facts = showPlanLine ? await getDeepResearchPlanFacts() : null;
   const content = getDeepResearchMarketingContent(locale);
+  const { deepResearchRule } = await fetchPricingStage();
+  // Under the newer price rule no plan includes a run, so there is no per-plan line to draw.
+  const facts = showPlanLine && deepResearchRule === null ? await getDeepResearchPlanFacts() : null;
   const count = (jobs: number | null): string => {
     if (jobs === null) {
       return content.plansUnlimited;
@@ -50,6 +54,7 @@ export async function DeepResearchTeaser({
         {content.title}
       </h2>
       <p className="text-muted-foreground mt-3">{content.teaserBody}</p>
+      <DeepResearchPriceRules rule={deepResearchRule} className="mt-4" />
       {facts === null ? null : (
         <>
           <ul className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">

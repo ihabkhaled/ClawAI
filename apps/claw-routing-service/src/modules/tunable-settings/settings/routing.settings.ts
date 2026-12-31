@@ -4,9 +4,11 @@ import {
   SettingAppliesAt,
   SettingDanger,
   SettingFailMode,
+  SettingRelationOperator,
   SettingType,
 } from '@claw/shared-settings';
 
+import { accessClassSettings } from '../../router-models/settings/access-class.settings';
 import { fileUnderstandingSettings } from '../../routing/settings/file-understanding.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
@@ -20,7 +22,7 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
  * reason of ten characters and a change alert); the planner and analyzer keys decide how long a routing turn
  * may wait on the router model, so they are caution. The file-understanding keys live beside their reader.
  */
-export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
+const definitions = {
   cbFailureThreshold: defineSetting({
     key: 'routing.cbFailureThreshold',
     type: SettingType.Int,
@@ -158,5 +160,40 @@ export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Dangerous,
     failMode: SettingFailMode.Refuse,
   }),
+  speedThoroughMaxOutputUsdPerMillion: defineSetting({
+    key: 'routing.speedThoroughMaxOutputUsdPerMillion',
+    type: SettingType.Int,
+    default: 75,
+    min: 1,
+    max: 1_000,
+    step: 1,
+    unit: 'USD per million output tokens',
+    description:
+      'The dearest model the Thorough speed mode may pick, as its published price in US dollars per million output tokens. A model above it is left out of the Thorough ranking. 75 is what the model Thorough used before this setting cost.',
+    group: 'Speed modes',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   ...fileUnderstandingSettings,
+  ...accessClassSettings,
+};
+
+// Each price line sits at or below the next one, so no class band can be turned inside out.
+const access = accessClassSettings;
+const ACCESS_LINES_IN_ORDER = [
+  [access.accessStandardFromUsdPerMillion, access.accessPremiumFromUsdPerMillion],
+  [access.accessPremiumFromUsdPerMillion, access.accessUltraFromUsdPerMillion],
+  [access.accessImagePremiumFromMicroUsd, access.accessImageUltraFromMicroUsd],
+  [access.accessVideoPremiumFromMicroUsd, access.accessVideoUltraFromMicroUsd],
+  [access.accessAudioPremiumFromMicroUsd, access.accessAudioUltraFromMicroUsd],
+  [access.accessSpeechPremiumFromMicroUsd, access.accessSpeechUltraFromMicroUsd],
+] as const;
+
+export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, definitions, {
+  relations: ACCESS_LINES_IN_ORDER.map(([lower, upper]) => ({
+    left: lower.key,
+    operator: SettingRelationOperator.LessOrEqual,
+    right: upper.key,
+  })),
 });

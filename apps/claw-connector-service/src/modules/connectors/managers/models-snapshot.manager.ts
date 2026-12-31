@@ -70,6 +70,7 @@ export class ModelsSnapshotManager {
       kind: row.kind,
       promptCaching: row.promptCaching,
       supportsTools: row.supportsTools,
+      effortValues: row.effortValues,
       ...publishedSnapshotPrices(row),
     };
   }

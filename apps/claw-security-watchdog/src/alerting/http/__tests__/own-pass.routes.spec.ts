@@ -10,7 +10,12 @@ import { TEST_JWT_SECRET, signTestAccessToken } from './support/sign-test-token'
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const publicKeys = {
-  [OwnPassActor.Claude]: publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+  [OwnPassActor.Claude]: [
+    {
+      publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+      validUntil: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    },
+  ],
 };
 
 function passToken(): string {

@@ -220,7 +220,8 @@ export function BillingPlanCard({
         <PlanDeepResearchLine
           jobsPerMonth={plan.deepResearchJobsPerMonth}
           overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
-          maxCostMicroUsdPerJob={plan.deepResearchMaxCostMicroUsdPerJob}
+          payAsYouGo={plan.deepResearchPayAsYouGo}
+          retentionDays={plan.deepResearchRetentionDays}
         />
         <PlanVideoLine isFree={isNoCostPlan} t={t} />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />

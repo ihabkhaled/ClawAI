@@ -163,6 +163,21 @@ export function liveCardLanguageState(
     : LiveCardLanguageState.PENDING;
 }
 
+/**
+ * When the next PENDING card gives up waiting; null when none is waiting. Without a re-render at
+ * that moment a finished run left "Translating…" on screen for good (2026-12-30).
+ */
+export function nextLiveTranslationDeadline(
+  cards: readonly LiveFeedCard[],
+  language: string,
+  now: number,
+): number | null {
+  const deadlines = cards
+    .filter((card) => liveCardLanguageState(card, language, now) === LiveCardLanguageState.PENDING)
+    .map((card) => (card.receivedAt ?? now) + LIVE_CARD_TRANSLATION_WAIT_MS);
+  return deadlines.length === 0 ? null : Math.min(...deadlines);
+}
+
 /** The cards with their language state for this viewer. */
 export function withLiveCardLanguageState(
   cards: readonly LiveFeedCard[],

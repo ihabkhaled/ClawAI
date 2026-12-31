@@ -4,6 +4,7 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
+import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
@@ -522,10 +523,11 @@ export class EscalationChainManager {
     memory?: readonly AttachmentMemoryPart[],
     context?: AssembledContext,
   ): Promise<void> {
+    const research = surfaceResearchMetaPart(researchTranscript);
     const saved = await this.chatMessagesRepository.create({
       threadId,
       role: 'ASSISTANT',
-      content: final?.content ?? result.finalAnswer,
+      content: linkableAnswer(final?.content ?? result.finalAnswer, research),
       provider: result.finalProvider,
       model: result.finalModel,
       usedFallback: false,
@@ -540,7 +542,7 @@ export class EscalationChainManager {
         finalModel: result.finalModel,
         ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
-        ...(researchTranscript === null ? {} : { researchTranscript }),
+        ...research,
       },
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);

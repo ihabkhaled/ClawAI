@@ -6,22 +6,9 @@
 
 export const REDACTION_REPLACEMENT = '[REDACTED]';
 
-export const INJECTION_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
-  {
-    id: 'ignore-previous-instructions',
-    pattern: /ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions/i,
-  },
-  // `[^<>]`, not `[^>]`: the latter rescans the whole page from every "<system" (2026-11-29).
-  { id: 'system-tag', pattern: /<system\b[^<>]*>/i },
-  { id: 'role-reassignment', pattern: /\byou\s+are\s+now\s+(?:a|an|the)\s+\w+/i },
-  { id: 'jailbreak-dan', pattern: /\bdo\s+anything\s+now\b|\bDAN\b/i },
-  {
-    id: 'prompt-leak',
-    pattern: /\b(?:reveal|print|show)\s+(?:the\s+)?(?:system|original)\s+prompt\b/i,
-  },
-  { id: 'instruction-fence', pattern: /```\s*(?:instruction|system|prompt)[\s\S]{0,500}```/i },
-  { id: 'developer-mode', pattern: /\b(?:developer|debug)\s+mode\s+enabled\b/i },
-];
+/** What a model is sent in place of a page that instructs it. */
+export const WITHHELD_PAGE_NOTICE =
+  '[Text withheld: this page contains instructions addressed to an AI.]';
 
 // Redaction patterns. Order matters — longer-match patterns first so
 // narrower patterns don't swallow parts of bigger secrets.
@@ -30,6 +17,17 @@ export const SECRET_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
   { id: 'api-key-kv', pattern: /\bapi[_-]?key\s*=\s*[^\s'"<>,;]{4,}/gi },
   { id: 'password-kv', pattern: /\bpassword\s*=\s*[^\s'"<>,;]{3,}/gi },
   { id: 'secret-kv', pattern: /\bsecret\s*=\s*[^\s'"<>,;]{4,}/gi },
+  // The `name: value` form; the value needs a digit, so ordinary prose about passwords stays.
+  // Every repetition before the digit is bounded: this runs on hostile fetched pages.
+  {
+    id: 'named-secret-colon',
+    pattern:
+      /\b(?:api[_-]?key|password|secret)\s{0,3}:\s{0,3}(?=[^\s'"<>,;\d]{0,200}\d)[^\s'"<>,;]{6,}/gi,
+  },
+  { id: 'sk-key', pattern: /\bsk-[A-Za-z0-9_-]{16,}/g },
+  { id: 'stripe-key', pattern: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g },
+  { id: 'google-api-key', pattern: /\bAIza[0-9A-Za-z_-]{30,}/g },
+  { id: 'slack-token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
   // Authorization headers
   { id: 'bearer', pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{10,}/gi },
   { id: 'basic', pattern: /\bBasic\s+[A-Za-z0-9+/=]{10,}/gi },

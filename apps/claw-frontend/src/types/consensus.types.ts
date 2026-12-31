@@ -1,4 +1,5 @@
 import type { ConsensusConfidenceLevel, ConsensusModelStatus } from '@/enums';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type { ModelSelection } from './component.types';
@@ -59,6 +60,7 @@ export type UseConsensusSendResult = {
 export type ConsensusSynthesisState = {
   content: string;
   metadata: ConsensusMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type UseConsensusPollResult = {

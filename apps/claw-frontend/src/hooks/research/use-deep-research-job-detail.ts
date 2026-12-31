@@ -8,7 +8,7 @@ import { deepResearchRepository } from '@/repositories/research/deep-research.re
 import { queryKeys } from '@/repositories/shared/query-keys';
 import { ApiClientError } from '@/services/shared/api-client';
 import type { UseDeepResearchJobDetailReturn } from '@/types/deep-research-jobs.types';
-import { isPollableDeepJob } from '@/utilities/deep-research-jobs.utility';
+import { deepJobPollDelayMs } from '@/utilities/deep-research-status.utility';
 import { isAwaitingDeepReport } from '@/utilities/deep-research.utility';
 
 /** One job for `/deep-research/[jobId]`. Asked again only while it is working or its report is arriving. */
@@ -26,9 +26,10 @@ export function useDeepResearchJobDetail(): UseDeepResearchJobDetailReturn {
     refetchInterval: (state) => {
       const job = state.state.data;
       const now = Date.now();
-      return job !== undefined && (isPollableDeepJob(job, now) || isAwaitingDeepReport(job, now))
-        ? DEEP_RESEARCH_POLL_MS
-        : false;
+      if (job === undefined) {
+        return false;
+      }
+      return isAwaitingDeepReport(job, now) ? DEEP_RESEARCH_POLL_MS : deepJobPollDelayMs(job, now);
     },
   });
   const notFound =

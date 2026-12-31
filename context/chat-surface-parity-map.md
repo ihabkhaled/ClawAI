@@ -10,6 +10,9 @@ Walk this table before calling a chat change done.
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | What a model sees (history, files, memory, packs, cross-thread, research, window, the plan's input limit)                                                                                                                                                                                                                                                                                           | `ChatContextGatewayManager` -> `ContextAssemblyManager`                                                                                                                                                                                                                                                                                                                            |
 | Calling a model (request shape, hold/ceiling/release, ledger, fallback, sampling)                                                                                                                                                                                                                                                                                                                   | `ModeExecutionGatewayManager` -> `ChatExecutionManager.callProvider`                                                                                                                                                                                                                                                                                                               |
+| Charts: a ```chart block drawn inside the one `MarkdownRenderer`; the format line of the platform block behind `chat.richAnswersChartsEnabled` (off). Public share pages keep it as code                                                                                                                                                                                                            | `answer-chart-block.tsx`, `buildPlatformIdentityBlock` (every surface and the agent; never the video planner)                                                                                                                                                                                                                                                                      |
+| Effort (ADR-340), behind `chat.effortEnabled`: the picker in the + menu, the `X-Claw-Effort` header, the level applied per model, the notice when it differs; with no pick the server applies the lowest (`chat.lowestEffortByDefault`, ADR-358) and the menu ticks that level                                                                                                                      | `EffortInterceptor` -> stored turn metadata -> `ChatExecutionManager.withTurnEffortOptions`; web: `ComposerPlusMenuView` (all four composers), `EffortNoticeLine` on chat, Compare, consensus and the lab result cards                                                                                                                                                             |
+| Deep research languages and source dates                                                                                                                                                                                                                                                                                                                                                            | chat-service `deepResearchScopeFields` (every DTO) -> the job start; web: `DeepResearchScopeFields` in `ComposerResearchPanel` (all composers) and on the AUTO suggestion card                                                                                                                                                                                                     |
 | A used-up or credit-spending model: ASK / FALLBACK (included model answers, with a notice) or STOP (end with the 402); in AUTO also the credit guard                                                                                                                                                                                                                                                | `User.creditFallbackMode` read lazily after the first 402 in `ChatExecutionManager`'s candidate chain (`creditFallbackStops`, ADR-161 amendment 2026-11-02). Only the chain in `ChatExecutionManager` reads it; no other manager reads the mode, so any surface that bypasses that chain does not honour STOP                                                                      |
 | The thread (ownership, context packs)                                                                                                                                                                                                                                                                                                                                                               | `resolveOrchestrationThread` (`utilities/orchestration-thread.utility.ts`)                                                                                                                                                                                                                                                                                                         |
 | Request fields                                                                                                                                                                                                                                                                                                                                                                                      | Zod fragments: `researchFields`, `attachmentFields`, `contextPackFields` (`dto/`)                                                                                                                                                                                                                                                                                                  |
@@ -34,6 +37,35 @@ Interim bubbles (ADR-289): what a model says before a tool call is `metadata.ans
 live and stores it; a Compare lane stores it (no live frame, lanes share one stream). Consensus, Escalation and the
 labs keep only the segments of their final media step. Judge, critic and Runtime V2 are not covered. A new tool loop
 calls `keepAnswerSegment`.
+
+Clarifying questions (rich answers, behind `chat.questionsEnabled`): normal web chat only. Only the routed turn in
+`ChatMessagesService` sets `AssembledContext.questionsOffered`, so Compare (page and in-thread), Consensus, Escalation,
+Repair, Decompose, Best-of-N, Verifier, Pipeline, Cost Ensemble and Role Pack never ask (at most none per run); the judge
+and critic clear it (`judge-referee`); coding agent threads, media turns and file work are excluded
+(`mayOfferQuestions`). The block is drawn by `AnswerBody`, so any surface that shows such a stored answer draws it; the
+docked panel is mounted by the thread page only.
+
+**Hidden history rows.** Rows marked `metadata.transcriptHidden` are dropped in the web's one history hook
+(`useVirtualizedMessages`); a new screen that lists a thread's messages reads that hook or calls
+`isVisibleTranscriptMessage`.
+
+**Unused comparison replies (ADR-351), behind `chat.replyChoiceEnabled`.** In-thread Compare only: labs store one answer.
+Normal chat and every surface get the filter from the shared history reads in `ChatMessagesRepository`. A new query that
+feeds a model, a share or an export spreads `withoutUnusedReplies`; the user's transcript never does. The web reads
+`isUsedReply` for its export.
+
+Answer drawing (ADR-349): every surface, live lane text included, goes through `AnswerBody` / `AnswerText`
+(`apps/claw-frontend/src/components/chat/answer-body/`). Stored files, media, citations and sources are read in one
+place, `readAnswerBodyView`. Public share pages and Thread articles keep their own safe renderers. Guard:
+`answer-renderer-parity.test.ts`.
+
+**Picture cards (ADR-359), behind `chat.answerPictures.enabled`.** Every surface that draws `AnswerBody` passes its stored
+message (`message=`), so normal chat, Compare and the nine lab cards have them; one route, `POST
+/chat-messages/:id/pictures`, serves all. Not covered: judge and critic, sub-answers, public shares, Thread articles, the
+coding agent. Guard: `answer-renderer-parity.test.ts`.
+
+Source links (ADR-348): every surface stores `researchTranscript` and its numbered `citations` through
+`surfaceResearchMetaPart` (chat-service `utilities/stored-citations.utility.ts`). Guard: `orchestration-parity.spec.ts`.
 
 ## Surfaces
 
@@ -234,6 +266,10 @@ text (see the table above). The entry is guarded per surface by `deep-research-s
 renders; not offered or switched off: it is absent and nothing is requested). The optional "focus" box and the "smaller report"
 choice are part of the shared panel and the shared box, so they reach every surface with no code of its own.
 
+Privacy step (ADR-352, switch `research.deepJob.disclosureCheckEnabled`, off): the same shared guard asks before a
+flagged question is sent, on every row above and on message edit; `disclosureConsent` is in `deepResearchFields`,
+`createMessageSchema` and `editMessageSchema`.
+
 What every surface that offers it gets for free: the caption beside the entry ("3 of 5 left this month", "$1.00 each", or
 why it is not available), the box before sending (preflight warnings, allowance warning, paid confirmation every time, the
 no-credit refusal with the top-up link), and a single send per confirmation. The message in the thread
@@ -273,3 +309,11 @@ Answers that used a tool carry `metadata.vendorTools` and `outsideTextUsed: true
   same sources badge as our own research: `MessageBubble` (normal chat, labs, threads) and each `CompareResultCard` lane (Compare and
   in-thread Compare). One reader (`readVendorToolTranscript`), http and https links only. A Compare lane shows it once its stored
   message is attached to the lane result.
+
+Review when: a chat surface is added or its send pipeline changes (rule 59).
+
+## A send receipt is not run state (2026-12-30)
+
+`POST /chat-messages/parallel` only answers "accepted". The in-thread Compare dialog keeps nothing from it: it closes and
+the thread shows the run. Never draw "processing" from that answer on any surface
+([layout](../docs/05-frontend/chat-surface-layout.md)).

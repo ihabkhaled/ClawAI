@@ -23,6 +23,7 @@ const { mockGetThread, mockResetStream, streamState, virtualizedState } = vi.hoi
   virtualizedState: {
     messages: [] as ChatMessage[],
     isFetching: false,
+    isNewestMessageHidden: false,
     isAwaitingResponseArgs: [] as boolean[],
   },
 }));
@@ -67,6 +68,7 @@ vi.mock('@/hooks/chat/use-virtualized-messages', () => ({
       fetchNextPage: vi.fn(),
       totalCount: virtualizedState.messages.length,
       firstItemIndex: 0,
+      isNewestMessageHidden: virtualizedState.isNewestMessageHidden,
     };
   },
 }));
@@ -109,11 +111,24 @@ describe('useThreadDetail', () => {
     streamState.replayGapAt = null;
     virtualizedState.messages = [buildUserMessage()];
     virtualizedState.isFetching = false;
+    virtualizedState.isNewestMessageHidden = false;
     virtualizedState.isAwaitingResponseArgs = [];
     mockGetThread.mockResolvedValue(null);
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+  });
+
+  it('does not arm recovery when the newest stored row is a hidden tool row', async () => {
+    virtualizedState.isNewestMessageHidden = true;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(() => useThreadDetail('thread-hidden'), { wrapper });
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+
+    expect(result.current.isWaitingForResponse).toBe(false);
   });
 
   it('does not arm recovery from a transcript that is being replaced', async () => {

@@ -77,6 +77,7 @@ export class UserAdminActionsService {
       `ban: user ${id} by actor ${actorId} ${dto.unit === BanDurationUnit.LIFETIME ? 'lifetime' : `until ${bannedUntil?.toISOString() ?? 'n/a'}`}`,
     );
     await this.publishUpdated(id, actorId);
+    await this.abuseSuspensions.publishCutOff(id, actorId);
     return toAdminUser(updated, now);
   }
 

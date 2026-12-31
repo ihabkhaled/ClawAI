@@ -1,5 +1,7 @@
 # Incident Service
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 Takes diagnostic reports from the coding agent: checks who sent them, cleans them, stores them and groups them.
 Port 4024, database `claw_incident`, public routes under `/api/v1/incidents`. Plan:
 [wolverine-b4-incident-service-plan](../../docs/implementation/wolverine-b4-incident-service-plan.md). Threats:

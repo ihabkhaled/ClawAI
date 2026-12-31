@@ -6,6 +6,7 @@ import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { ChatMessage, UseVirtualizedMessagesReturn } from '@/types';
 import { logger, mergeLatestMessagesPageIntoCache } from '@/utilities';
+import { isVisibleTranscriptMessage } from '@/utilities/transcript-visibility.utility';
 
 /**
  * The message list, paginated backwards from the newest page.
@@ -121,7 +122,7 @@ export function useVirtualizedMessages(
         // Each page's items are DESC, reverse to ASC
         for (let j = page.data.length - 1; j >= 0; j--) {
           const msg = page.data[j];
-          if (msg && !seenIds.has(msg.id)) {
+          if (msg && !seenIds.has(msg.id) && isVisibleTranscriptMessage(msg)) {
             seenIds.add(msg.id);
             flat.push(msg);
           }
@@ -132,6 +133,22 @@ export function useVirtualizedMessages(
   }, [query.data]);
 
   const totalCount = query.data?.pages[0]?.meta.total ?? 0;
+  const newestRow = query.data?.pages[0]?.data[0];
+  const isNewestMessageHidden = newestRow !== undefined && !isVisibleTranscriptMessage(newestRow);
+
+  // A page holding only hidden rows adds nothing to the list, so scrolling up would never ask
+  // for the next one. Bounded by the history itself; a failed fetch stops it.
+  const oldestRows = query.data?.pages.at(-1)?.data;
+  const isOldestPageHidden =
+    oldestRows !== undefined &&
+    oldestRows.length > 0 &&
+    !oldestRows.some(isVisibleTranscriptMessage);
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  useEffect(() => {
+    if (isOldestPageHidden && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  }, [isOldestPageHidden, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   // Stable firstItemIndex: starts at VIRTUOSO_START_INDEX - initialCount.
   // Virtuoso keys every rendered row by `originalIndex + firstItemIndex`
@@ -207,5 +224,6 @@ export function useVirtualizedMessages(
     fetchNextPage: () => {},
     totalCount,
     firstItemIndex,
+    isNewestMessageHidden,
   };
 }

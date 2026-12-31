@@ -35,11 +35,12 @@ describe('deep job run settings', () => {
       jobTtlMs: 24 * 60 * 60 * 1000,
       jobListLimit: 20,
       sourcesShownLimit: 600,
+      budgetDecisionHours: 24,
     });
   });
 
-  it('registers all 13 keys under research.deepJob. with a default inside its bounds and a default fail mode', () => {
-    expect(definitions).toHaveLength(13);
+  it('registers all 14 keys under research.deepJob. with a default inside its bounds and a default fail mode', () => {
+    expect(definitions).toHaveLength(14);
     for (const definition of definitions) {
       expect(definition.key.startsWith('research.deepJob.')).toBe(true);
       expect(researchSettingsRegistry.definitions).toContain(definition);
@@ -142,5 +143,16 @@ describe('the limits change how a job stops', () => {
     const job = jobWith({});
     expect(sliceQueryRoom(job, 0, bounds)).toBe(5);
     expect(sliceQueryRoom(job, 0, bounds, { sliceQueries: 2 })).toBe(2);
+  });
+});
+
+describe('the job lifetime, as it is today', () => {
+  it('ends a job at its lifetime even when it has done no work, and not a millisecond before', () => {
+    const job = jobWith({ activeMs: 0, expiresAt: new Date(1_000_000) });
+
+    expect(stopReasonBeforeSlice(job, switchOn, 999_999, bounds)).toBeNull();
+    expect(stopReasonBeforeSlice(job, switchOn, 1_000_000, bounds)).toBe(
+      DeepJobStopReason.TIME_CAP,
+    );
   });
 });

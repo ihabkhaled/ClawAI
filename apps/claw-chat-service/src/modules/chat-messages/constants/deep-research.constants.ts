@@ -58,6 +58,8 @@ export const DEEP_RESEARCH_MESSAGE_KEYS = {
   allowanceTooSmall: 'deepResearch.allowanceTooSmall',
   writerAllowanceExhausted: 'deepResearch.writerAllowanceExhausted',
   surface: 'deepResearch.notAvailableHere',
+  disclosureConsent: 'deepResearch.disclosureConsent',
+  disclosureCredential: 'deepResearch.disclosureCredential',
   rerun: 'deepResearch.rerunNotSupported',
   notFinished: 'deepResearch.reportNotFinished',
 } as const;
@@ -93,6 +95,8 @@ export const DEEP_RESEARCH_PROMPT_OVERHEAD_TOKENS = 1_200;
 
 /** Redis: who is writing a job's report, and that it was written (so a redelivered event is a no-op). */
 export const DEEP_RESEARCH_DONE_PREFIX = 'chat:deep-research:done:';
+/** The finished sections of a report still being written (see `WriterCheckpoint`). */
+export const DEEP_RESEARCH_PARTS_PREFIX = 'chat:deep-research:parts:';
 /** Take the right to write when nobody holds it. */
 export const DEEP_RESEARCH_LOCK_ACQUIRE_LUA =
   "if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then return 1 end return 0";
@@ -201,3 +205,51 @@ export const DEEP_RESEARCH_FOCUS_MAX_CHARS = 300;
 
 // invariant(parse): a deliberately low characters-per-token guess (English is about 4 to 5), so the room check errs on refusing.
 export const CHARS_PER_TOKEN_ESTIMATE = 3;
+
+// invariant(wire): the writer adds it to a section's further passes; the joiner takes it off.
+export const DEEP_RESEARCH_CONTINUED_SUFFIX = ' (continued)';
+
+// invariant(protocol): answers research-service gives again whatever is repeated; any other failure is sent again.
+export const DEEP_RESEARCH_FINAL_REFUSALS: ReadonlySet<number> = new Set([400, 404, 422]);
+// invariant(protocol): a gateway gave up on a request the model may have answered and billed.
+export const DEEP_RESEARCH_GATEWAY_TIMEOUTS: ReadonlySet<number> = new Set([504, 524]);
+/** The job's money for its report is used up: the report ends where it is, like a spent allowance. */
+export const DEEP_RESEARCH_JOB_MONEY_SPENT_CODE = 'DEEP_RESEARCH_JOB_MONEY_SPENT';
+/** Redis: how the paid calls of a job's report ended, until research-service has booked them. */
+export const DEEP_RESEARCH_BOOKINGS_PREFIX = 'chat:deep-research:bookings:';
+// invariant(wire): the most models research-service prices in one question.
+export const DEEP_RESEARCH_MAX_PRICED_MODELS = 20;
+// invariant(math): the parts that read the finished sections: disagreements, what could not be verified, summary.
+export const DEEP_RESEARCH_CLOSING_CALLS = 3;
+// invariant(estimate): tokens a provider's own message wrapping and the notes of one call can add to its prompt.
+export const DEEP_RESEARCH_PROMPT_FRAMING_TOKENS = 250;
+// invariant(estimate): an answer token read back is counted by its characters, which comes out higher than it was.
+export const DEEP_RESEARCH_REREAD_FACTOR = 1.5;
+// invariant(math): how much of a section's sources is tried, in turn, when the job's money does not cover them all.
+export const DEEP_RESEARCH_BUDGET_EVIDENCE_SHARES: readonly number[] = [1, 0.5, 0.25, 0.125];
+
+// invariant(protocol): the price rule whose report is ordinary token spend of the owner; a newer one needs a funding grant
+export const DEEP_RESEARCH_BASE_PRICE_POLICY = 1;
+
+/** research-service's privacy refusals (ADR-352), as the codes and words a chat send answers with. */
+export const DEEP_RESEARCH_DISCLOSURE_REFUSALS: ReadonlyMap<
+  string,
+  { code: string; message: string; messageKey: string }
+> = new Map([
+  [
+    'DEEP_DISCLOSURE_CONSENT_REQUIRED',
+    {
+      code: 'DEEP_RESEARCH_DISCLOSURE_CONSENT',
+      message: 'This question holds sensitive details. Confirm that they may be sent.',
+      messageKey: DEEP_RESEARCH_MESSAGE_KEYS.disclosureConsent,
+    },
+  ],
+  [
+    'DEEP_DISCLOSURE_CREDENTIAL',
+    {
+      code: 'DEEP_RESEARCH_DISCLOSURE_CREDENTIAL',
+      message: 'This question holds a password or key. Remove it and send again.',
+      messageKey: DEEP_RESEARCH_MESSAGE_KEYS.disclosureCredential,
+    },
+  ],
+]);

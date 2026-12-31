@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
-import { geminiThinkingSetting } from '@claw/shared-utilities';
 
 import {
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
@@ -24,6 +23,7 @@ import type {
 } from '../../contracts/types/highlight-model.types';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import type { HighlightTokenHold } from '../../contracts/types/highlight-token.types';
+import { highlightPickMaxOutputTokens } from '../../contracts/utilities/highlight-pick-output.utility';
 import { highlightCallTokenBound } from '../../contracts/utilities/highlight-token-estimate.utility';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HIGHLIGHT_UNPAID_DIALS_PER_REQUEST } from '../constants/highlight-absorbed.constants';
@@ -184,9 +184,7 @@ export class HighlightPlatformPickManager {
         // The separator chat puts between the two prompts.
         promptChars: request.prompt.system.length + dial.userPrompt.length + 1,
         imageCount: request.images.length,
-        maxOutputTokens:
-          request.maxOutputTokens +
-          geminiThinkingSetting(request.provider, request.model).extraOutputTokens,
+        maxOutputTokens: highlightPickMaxOutputTokens(request, request.maxOutputTokens),
       }),
     });
     if (reservation.kind === HighlightTokenReserveKind.HELD) return reservation;

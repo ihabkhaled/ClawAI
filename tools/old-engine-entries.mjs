@@ -84,9 +84,12 @@ export const NOT_ENTRIES = new Set([
   'chat-messages/:id/context-save/confirm',
   'chat-messages/:id/context-save/dismiss',
   'chat-messages/:id/save-to-context',
+  'chat-messages/thread/:threadId/reply-choice',
   'chat-messages/:id/speech',
   'chat-messages/:id/speech/cancel',
   'chat-messages/:messageId/file-delete',
+  // Picture cards of a stored answer (ADR-359): one look by a helper model, no turn.
+  'chat-messages/:messageId/pictures',
   'chat-messages/model-access',
 ]);
 
@@ -106,6 +109,7 @@ const INTERNAL_EXECUTORS = new Set([
   'runtime-v2-loop.manager.ts',
   'runtime-v2-input-limit.service.ts',
   'file-helper-model.manager.ts',
+  'picture-check.manager.ts',
 ]);
 
 const METHOD = /^ {2}(?:(?:private|public|protected) )?(?:async )?(\w+)(?:<[^>]*>)?\(/u;

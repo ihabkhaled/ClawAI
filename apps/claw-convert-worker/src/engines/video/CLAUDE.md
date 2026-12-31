@@ -1,5 +1,7 @@
 # Video engine (file studio S18)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 Short video only: change container (mp4, mov, mkv, webm; avi, mpg and ogv are read, never written), trim, split, join, slideshow from pictures,
 compress (to a quality or a byte size), resize, crop, rotate, mute, speed, volume, GIF, stills, sound
 extraction, subtitle extraction and soft-muxing an attached SRT/VTT.

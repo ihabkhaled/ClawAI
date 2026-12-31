@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 import {
   type LiveBillingState,
+  LiveChargeKind,
+  LiveFeedEventKind,
   type LiveSessionState,
   type LiveUsageCharge,
   type LiveUsageMonth,
@@ -40,6 +42,53 @@ export class LiveBillingRepository {
 
   findMonth(userId: string, month: string): Promise<LiveUsageMonth | null> {
     return this.prisma.liveUsageMonth.findUnique({ where: { userId_month: { userId, month } } });
+  }
+
+  /** Whether the run wrote any summary: a card, a final summary or a report. */
+  async runDeliveredSummary(runId: string): Promise<boolean> {
+    const count = await this.prisma.liveFeedEvent.count({
+      where: {
+        runId,
+        kind: {
+          in: [LiveFeedEventKind.SUMMARY, LiveFeedEventKind.FINAL, LiveFeedEventKind.REPORT],
+        },
+      },
+    });
+    return count > 0;
+  }
+
+  findRunSessions(runId: string): Promise<Array<{ id: string; summary: boolean }>> {
+    return this.prisma.liveViewerSession.findMany({
+      where: { runId },
+      select: { id: true, summary: true },
+    });
+  }
+
+  /** Seconds accrued and not settled yet: dropped, so they are never charged. */
+  async dropPendingSeconds(sessionId: string): Promise<void> {
+    await this.prisma.liveViewerSession.updateMany({
+      where: { id: sessionId },
+      data: { pendingSeconds: 0 },
+    });
+  }
+
+  findFreeCharges(sessionId: string, runId: string): Promise<LiveUsageCharge[]> {
+    return this.prisma.liveUsageCharge.findMany({
+      where: { sessionId, runId, kind: LiveChargeKind.FREE },
+    });
+  }
+
+  /** Never below zero: a month already reset or purged is left alone. */
+  async giveBackFreeSeconds(
+    tx: LiveTx,
+    userId: string,
+    month: string,
+    seconds: number,
+  ): Promise<void> {
+    await tx.liveUsageMonth.updateMany({
+      where: { userId, month, freeSecondsUsed: { gte: seconds } },
+      data: { freeSecondsUsed: { decrement: seconds } },
+    });
   }
 
   /** Atomic conditional take: succeeds only while used + take stays within the plan's free seconds. */

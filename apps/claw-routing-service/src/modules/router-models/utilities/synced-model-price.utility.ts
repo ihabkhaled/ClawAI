@@ -1,12 +1,10 @@
 import { classifyMediaOutputModel, isMediaOutputModel } from '@claw/shared-utilities';
-import {
-  CostClass,
-  CostConfidence,
-  ModelCostSource,
-  type ModelCostVersion,
-} from '../../../generated/prisma';
+import { CostConfidence, ModelCostSource, type ModelCostVersion } from '../../../generated/prisma';
+import { readAccessClassEdges } from './access-class-edges.utility';
 import { costClassForRates } from './aggregator-cost-seed.utility';
+import { dearerCostClass } from './model-cost-record.utility';
 import { SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK } from '../constants/model-cost.constants';
+import { type AccessClassEdges } from '../types/access-class.types';
 import {
   type ModelCostLongContextInput,
   type PublishedModelPrices,
@@ -126,17 +124,6 @@ function bareModelId(modelKey: string): string {
 }
 
 /**
- * The class of a model's FIRST price, when no row exists to carry one over. It
- * is only ever raised above STANDARD (by the same bands the aggregator seed
- * uses): STANDARD for every first price handed a dear model to plans that stop
- * at STANDARD, and lowering a cheap one would give a plan a model it never had.
- */
-function firstSyncedCostClass(input: number, output: number): CostClass {
-  const byRate = costClassForRates(input, output);
-  return byRate === CostClass.PREMIUM || byRate === CostClass.ULTRA ? byRate : CostClass.STANDARD;
-}
-
-/**
  * Turns provider-published token prices into a publishable rate set, or says
  * why not.
  *
@@ -156,6 +143,7 @@ export function buildSyncedPriceInput(
   active: ModelCostVersion | null,
   maxChangeFactor: number,
   billedFrom: ModelCostVersion | null = active,
+  edges: AccessClassEdges = readAccessClassEdges(),
 ): PublishModelCostInput | SyncedPriceRejection {
   const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: textOutput } = prices;
   if (!isUsablePrice(input) || !isUsablePrice(textOutput) || !optionalPricesAreUsable(prices)) {
@@ -210,7 +198,10 @@ export function buildSyncedPriceInput(
     searchCallPerUnitMicroUsd: billedFrom?.searchCallPerUnitMicroUsd ?? null,
     codeRunPerUnitMicroUsd: billedFrom?.codeRunPerUnitMicroUsd ?? null,
     ttsPerCharacterMicroUsd: null,
-    costClass: billedFrom?.costClass ?? firstSyncedCostClass(input, output),
+    // A first price takes its class from the price; an existing class is never moved by a sync.
+    costClass:
+      active?.costClass ??
+      dearerCostClass(billedFrom?.costClass, costClassForRates(input, output, edges.tokens)),
     confidence: CostConfidence.EXACT,
     source: ModelCostSource.PROVIDER_SYNC,
     isAdminOverride: false,

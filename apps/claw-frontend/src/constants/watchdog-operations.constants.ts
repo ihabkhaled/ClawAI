@@ -5,6 +5,7 @@ export const WATCHDOG_WATCHER_NAME_LABEL_KEYS: Readonly<Record<string, string>> 
   'exposure-check': 'adminWatchdog.operations.watchers.jobs.exposure-check',
   'deployment-markers': 'adminWatchdog.operations.watchers.jobs.deployment-markers',
   'exploit-watch': 'adminWatchdog.operations.watchers.jobs.exploit-watch',
+  'metric-alerts': 'adminWatchdog.operations.watchers.jobs.metric-alerts',
   log: 'adminWatchdog.heartbeats.domains.LOG',
   network: 'adminWatchdog.heartbeats.domains.NETWORK',
   nginx: 'adminWatchdog.heartbeats.domains.NGINX',

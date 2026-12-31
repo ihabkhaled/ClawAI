@@ -1,4 +1,4 @@
-import { canonicalAddress, parseAddress } from '../ip-intel/ip-address';
+import { canonicalHostAddress, parseAddress } from '../ip-intel/ip-address';
 import type { WatchdogEvent } from '../shared/event-bus';
 import { setBounded } from '../watchers/bounded-map';
 import {
@@ -55,7 +55,7 @@ export class AttackConfidence {
   observe(event: WatchdogEvent, atMs: number): BlockCandidate | null {
     const kinds = webKinds(event, this.accessLogPaths);
     if (kinds.length === 0 || parseAddress(event.source) === null) return null;
-    const address = canonicalAddress(event.source);
+    const address = canonicalHostAddress(event.source);
     const evidence = asRecord(event.rawEvidence['evidence']);
     const current: HostileRequest = {
       atMs,

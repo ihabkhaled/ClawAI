@@ -182,6 +182,8 @@ set it to nginx's egress IPs there.
 - **Review checklist** — every change touching auth, permissions, file handling
   or user-supplied content gets an explicit security read.
 
+- Mechanism: `tools/lint/oxlint/backend.config.mjs` - the shared security lint rules.
+
 ## Definition of done
 
 - [ ] No secret, token or credential is logged, returned or committed.

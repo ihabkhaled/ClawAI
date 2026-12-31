@@ -1,4 +1,8 @@
 import {
+  OPENROUTER_ALL_EFFORTS,
+  OPENROUTER_EFFORT_OFF,
+} from '../constants/openrouter-effort.constants';
+import {
   CLOUDFLARE_TEXT_GENERATION_TASK,
   COHERE_CHAT_ENDPOINT,
   CONNECTOR_PRESET_CHAT_MODEL_TYPES,
@@ -139,6 +143,7 @@ export function toNormalizedPresetModel(
       supportsAudio: false,
       supportsVideoInput: false,
       supportsStructuredOutput: supportsTools,
+      ...(entry.effortValues === undefined ? {} : { effortValues: entry.effortValues }),
       ...(entry.contextWindow === undefined ? {} : { maxContextTokens: entry.contextWindow }),
       ...(entry.maxOutputTokens === undefined ? {} : { maxOutputTokens: entry.maxOutputTokens }),
     },
@@ -270,12 +275,28 @@ function fromOpenAIEntry(entry: OpenAICompatibleModelEntry): PresetModelListEntr
       entry.output_modalities ??
       [],
     supportedParameters: entry.supported_parameters ?? [],
+    ...(entry.reasoning === undefined || entry.reasoning === null
+      ? {}
+      : { effortValues: listedReasoningEfforts(entry.reasoning) }),
     completionChat: capabilityObject?.completion_chat ?? undefined,
     functionCalling:
       capabilityObject?.function_calling ?? (capabilityList.includes('tool_calling') || undefined),
     vision: capabilityObject?.vision ?? undefined,
     active: entry.active ?? undefined,
   };
+}
+
+/**
+ * The levels a listing gives, plus `none` where reasoning can be switched off. The listing never names `none`, and
+ * without it the lowest level would switch reasoning ON for a model that is off by default.
+ */
+function listedReasoningEfforts(reasoning: {
+  supported_efforts?: string[] | null | undefined;
+  mandatory?: boolean | null | undefined;
+}): string[] {
+  const listed = reasoning.supported_efforts ?? OPENROUTER_ALL_EFFORTS;
+  const levels = listed.filter((value) => value !== OPENROUTER_EFFORT_OFF);
+  return reasoning.mandatory === true ? levels : [OPENROUTER_EFFORT_OFF, ...levels];
 }
 
 function parseCohereEntries(rows: readonly unknown[]): PresetModelListEntry[] {

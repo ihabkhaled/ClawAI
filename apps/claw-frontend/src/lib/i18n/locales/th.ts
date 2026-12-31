@@ -7,6 +7,8 @@ import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations
 import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
+import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -19,6 +21,8 @@ import { deepResearchDashboardTh } from './deep-research-dashboard/th';
 import { deepResearchHubTh } from './deep-research-hub/th';
 import { deepResearchJobsTh } from './deep-research-jobs/th';
 import { deepResearchPlanTh } from './deep-research-plan/th';
+import { DEEP_RESEARCH_RULE_TRANSLATIONS } from './deep-research-rule-translations';
+import { deepResearchShareTh } from './deep-research-share/th';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -38,6 +42,7 @@ import { NOTIFICATIONS_TRANSLATIONS } from './notifications-translations';
 import { OBSERVABILITY_EXPLORER_TRANSLATIONS } from './observability-explorer-translations';
 import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translations';
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
+import { planAffordabilityTh } from './plan-affordability/th';
 import { platformModelsTh } from './platform-models/th';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
@@ -53,7 +58,11 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { PRICING_STAGE_TRANSLATIONS } from './pricing-stage-translations';
+import { QUESTION_PANEL_TRANSLATIONS } from './question-panel-translations';
+import { REASONING_DURATION_TRANSLATIONS } from './reasoning-duration-translations';
 import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
+import { REPLY_CHOICE_TRANSLATIONS } from './reply-choice-translations';
 import { researchGovernanceTh } from './research-governance/th';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -61,6 +70,7 @@ import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-tr
 import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
+import { SHARED_CHAT_COUNT_TRANSLATIONS } from './shared-chat-count-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
 import { SMART_ROUTER_ADMIN_TRANSLATIONS } from './smart-router-admin-translations';
 import { speechCostsTh } from './speech-costs/th';
@@ -89,6 +99,11 @@ export const th: TranslationDictionary = {
   threadTime: THREAD_TIME_TRANSLATIONS.th,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.th,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.th,
+  replyChoice: REPLY_CHOICE_TRANSLATIONS.th,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.th,
+  reasoningDuration: REASONING_DURATION_TRANSLATIONS.th,
+  answerChart: ANSWER_CHART_TRANSLATIONS.th,
+  chatQuestions: QUESTION_PANEL_TRANSLATIONS.th,
   codeLabels: CODE_LABELS_TRANSLATIONS.th,
   uiText: UI_TEXT_TRANSLATIONS.th,
   threadReview: THREAD_REVIEW_TRANSLATIONS.th,
@@ -101,6 +116,7 @@ export const th: TranslationDictionary = {
   pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.th,
   featureAccess: featureAccessTh,
   deepResearchPlan: deepResearchPlanTh,
+  planAffordability: planAffordabilityTh,
   platformModels: platformModelsTh,
   workspace: {
     ai_action: {
@@ -1264,6 +1280,7 @@ export const th: TranslationDictionary = {
     imageGeneration: 'การสร้างภาพ',
     generatedImage: 'รูปภาพที่สร้างขึ้น',
     downloadImage: 'ดาวน์โหลดรูปภาพ',
+    externalImageNotShown: 'ไม่ได้โหลดรูปภาพจากภายนอก',
     fileGeneration: 'การสร้างไฟล์',
     generatingFile: 'กำลังสร้างไฟล์...',
     fileGenerationFailed: 'การสร้างไฟล์ล้มเหลว',
@@ -1601,6 +1618,7 @@ export const th: TranslationDictionary = {
       imagesDropped:
         'รูปภาพลดลง: โหมดเฉพาะในเครื่องไม่มีการติดตั้งโมเดลที่รองรับการมองเห็นดึง llava หรือ moondream จากแคตตาล็อกโมเดลเพื่อเปิดใช้งาน',
     },
+    stoppedNotice: 'คำตอบนี้ถูกหยุดก่อนจะเสร็จ',
     truncated: {
       title: 'การตอบกลับถูกตัดทอน',
       body: 'คำตอบถึงขีดจำกัดความยาวจึงถูกตัดออก สร้างใหม่อีกครั้งเพื่อรับคำตอบฉบับเต็ม',
@@ -2928,7 +2946,6 @@ export const th: TranslationDictionary = {
 
     judgeRanked: 'อันดับ {rank} · {score}/{max}',
     modelsProcessing: 'กำลังประมวลผลโมเดล...',
-    processingMessage: 'กำลังประมวลผลข้อความของคุณ...',
     viewRaw: 'ดิบ',
     viewMarkdown: 'มาร์กดาวน์',
     copy: 'สำเนา',
@@ -4984,6 +5001,7 @@ export const th: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.th,
   deepResearch: deepResearchTh,
   deepResearchJobs: deepResearchJobsTh,
+  deepResearchShare: deepResearchShareTh,
   deepResearchChat: deepResearchChatTh,
   deepResearchDashboard: deepResearchDashboardTh,
   deepResearchHub: deepResearchHubTh,
@@ -5602,7 +5620,7 @@ export const th: TranslationDictionary = {
       genericDescription: 'บทสนทนาที่แชร์แบบสาธารณะจาก ClawAI',
       published: 'เผยแพร่แล้ว {date}',
       updated: 'อัปเดต {date}',
-      messageCount: 'ข้อความ {count}',
+      messageCount: SHARED_CHAT_COUNT_TRANSLATIONS.th,
       snapshotDisclaimer: 'นี่เป็นสำเนาแบบอ่านอย่างเดียวที่เผยแพร่โดยเจ้าของแชทมันไม่ใช่การสนทนาสด',
       roleUser: 'ผู้ใช้',
       roleAssistant: 'ผู้ช่วย',
@@ -5615,6 +5633,8 @@ export const th: TranslationDictionary = {
     },
   },
   billing: {
+    pricingStage: PRICING_STAGE_TRANSLATIONS.th,
+    deepResearchRule: DEEP_RESEARCH_RULE_TRANSLATIONS.th,
     creditNotice: {
       title: 'เครดิตในแพ็กเกจ Free',
       soon: 'เร็ว ๆ นี้ เมื่อเริ่มคิดเครดิต ในแพ็กเกจ Free รูปภาพ เสียง เพลง และโมเดลที่ราคาสูงกว่าจะต้องใช้เครดิตที่ซื้อ',
@@ -6035,7 +6055,7 @@ export const th: TranslationDictionary = {
       paygCreditNone: 'ไม่มีเครดิตคอนเนกเตอร์',
       sectionTitle: 'แผนที่มีขนาดที่เหมาะกับคุณ',
       sectionSubtitle:
-        'Free ใช้ระดับ Free, Cheap และ Standard ได้ ทุกแพ็กเกจแบบชำระเงินใช้ Premium และ Ultra ได้ด้วย การ์ดแต่ละแพ็กเกจจะแสดงระดับที่ใช้ได้',
+        'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล การ์ดแต่ละแผนแสดงคลาสโมเดลของแผนนั้น',
       monthly: 'รายเดือน',
       yearly: 'เป็นประจำทุกปี',
       perMonth: '/เดือน',
@@ -6080,7 +6100,7 @@ export const th: TranslationDictionary = {
       teamHighlight3: 'การเชื่อมต่อพื้นที่ทำงาน 15 รายการ',
       scaleName: 'มาตราส่วน',
       scaleTagline: 'สำหรับภาระงานหนักและต่อเนื่อง',
-      scaleHighlight1: 'ทุกรุ่นที่มีปริมาณงานสูงสุด',
+      scaleHighlight1: 'ปริมาณงานสูงสุด',
       scaleHighlight2: 'การเชื่อมต่อพื้นที่ทำงาน 50 รายการและแพ็กบริบท 1,000 รายการ',
       scaleHighlight3: '1,000 แชทและ 10,000 ข้อความต่อวัน',
       unlimitedName: 'ไม่จำกัด',
@@ -6183,7 +6203,7 @@ export const th: TranslationDictionary = {
       pricing: {
         title: 'แผนและราคา',
         intro:
-          'ทุกแผนแบบชำระเงินจะปลดล็อคทุกรุ่นข้อแตกต่างเพียงอย่างเดียวคือคุณสามารถใช้ในแต่ละวันและแต่ละเดือนได้มากเพียงใด',
+          'แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล ปริมาณการใช้รายวันและรายเดือนก็แตกต่างกันด้วย',
         toggleLabel: 'ระยะเวลาการเรียกเก็บเงิน',
         toggleMonthly: 'รายเดือน',
         toggleYearly: 'เป็นประจำทุกปี',
@@ -6619,7 +6639,7 @@ export const th: TranslationDictionary = {
           'เพียงใช้ที่อยู่อีเมลและรหัสผ่านไม่มีบัญชีผู้ให้บริการให้สร้าง ไม่มีคีย์ API ให้วางและไม่มีสิ่งใดให้ติดตั้ง — ClawAI มีความสัมพันธ์ในฐานะผู้ให้บริการในนามของคุณ',
         plansHeading: 'แผนงาน',
         plansBody:
-          'เจ็ดระดับ ตั้งแต่ฟรีไปจนถึงไม่จำกัด ทุกแผนแบบชำระเงินเข้าถึงได้ทุกโมเดล สิ่งที่เปลี่ยนแปลงคือปริมาณที่คุณใช้ได้และโหมดหลายโมเดลที่ปลดล็อก',
+          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล โควตาและโหมดหลายโมเดลแตกต่างกันตามแผน',
         bullet1: 'ฟรี โควต้ารายวันเล็กน้อย และโมเดลระดับเริ่มต้น',
         bullet2:
           'Starter, Plus และ Pro โควต้าเพิ่มขึ้นตามระดับ พร้อมโมเดลพรีเมียมและโควต้า Compare และ Judge ที่ใหญ่ขึ้นเมื่อคุณขยับขึ้น',
@@ -6644,7 +6664,7 @@ export const th: TranslationDictionary = {
         grokStrength: 'คำตอบการสนทนาที่รวดเร็วพร้อมการรับรู้ถึงเหตุการณ์ล่าสุด',
         bedrockStrength: 'โมเดลที่โฮสต์โดย AWS สำหรับทีมที่ได้มาตรฐานบน Amazon แล้ว',
         outro:
-          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ ทุกแผนแบบชำระเงินรวม Premium และ Ultra โดยการ์ดแต่ละแผนจะแสดงโมเดลที่ใช้ได้ เพิ่มโมเดลใหม่เมื่อผู้ให้บริการเปิดตัว',
+          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล โมเดลใหม่จะถูกเพิ่มเมื่อผู้ให้บริการเปิดตัว',
       },
       routing: {
         title: 'ClawAI ตัดสินใจอย่างไรว่ารุ่นไหนตอบโจทย์',
@@ -7131,7 +7151,7 @@ export const th: TranslationDictionary = {
         description: 'ระดับราคาเท่าใด และการเรียกเก็บเงินทำงานอย่างไร',
         plansQ: 'มีแผนอะไรบ้าง?',
         plansA:
-          'เจ็ดแผน: ฟรี, Starter, Plus, Pro, Team, Scale และ Unlimited ทุกแผนแบบชำระเงินเข้าถึงได้ทุกโมเดล สิ่งที่แตกต่างกันคือโควต้าของคุณ ขีดจำกัดข้อความรายวัน และจำนวนการเปรียบเทียบ การตัดสิน และการวิจัยที่คุณได้รับ',
+          'แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล ปริมาณการใช้รายวันและรายเดือนก็แตกต่างกันด้วย',
         paymentQ: 'ฉันจะชำระเงินได้อย่างไร?',
         paymentA:
           'ชำระด้วยบัตร รายเดือนหรือรายปี ชำระสำหรับระยะเวลาที่นานขึ้น (สาม หก หรือสิบสองเดือน) แล้วคุณจะจ่ายต่อเดือนน้อยลง ส่วนที่ประหยัดจะแสดงในแต่ละแผน',
@@ -7153,7 +7173,7 @@ export const th: TranslationDictionary = {
         description: 'คุณได้รับรุ่นใดและวิธีเลือกรุ่นใด',
         availableModelsQ: 'ฉันสามารถใช้รุ่นใดได้บ้าง?',
         availableModelsA:
-          'Claude บทประพันธ์ 5, โคลง 5 และนิทาน 5;GPT-5 และ GPT-5 มินิ;Gemini 3 Pro และแฟลช;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;และรุ่นที่โฮสต์บน Amazon Bedrockแผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ ทุกแผนแบบชำระเงินรวม Premium และ Ultra โดยการ์ดแต่ละแผนจะแสดงโมเดลที่ใช้ได้',
+          'Claude บทประพันธ์ 5, โคลง 5 และนิทาน 5;GPT-5 และ GPT-5 มินิ;Gemini 3 Pro และแฟลช;Kimi K2;GLM-5.1;Qwen3;DeepSeek V3.2;Grok 4;และรุ่นที่โฮสต์บน Amazon Bedrock แผน Free ใช้โมเดลคลาส Free, Cheap และ Standard ได้ แผนแบบชำระเงินเพิ่มโมเดล Premium และ Ultra ได้เท่าที่เครดิตโมเดลรายเดือนรองรับ และแผนสูงสุดมีทุกโมเดล การ์ดแต่ละแผนแสดงคลาสโมเดลของแผนนั้น',
         autoRoutingQ: 'การกำหนดเส้นทางอัตโนมัติทำหน้าที่อะไรจริงๆ',
         autoRoutingA:
           'โดยจะแยกประเภทแต่ละข้อความ เช่น รหัส การใช้เหตุผล การวิเคราะห์ การเขียนเชิงสร้างสรรค์ รูปภาพ คำถามในชีวิตประจำวัน และส่งไปยังโมเดลที่แข็งแกร่งในชั้นเรียนนั้นและมีประโยชน์ในขณะนี้คำตอบจะบอกคุณว่ารุ่นใดถูกเลือก มีความมั่นใจในการจัดประเภทอย่างไร และเพราะเหตุใด',

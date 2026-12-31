@@ -13,6 +13,8 @@ describe('ResearchJobRepository.findOwned', () => {
         userId: 'user-1',
         deletedAt: null,
         OR: [{ stage: null }, { stage: { notIn: expect.any(Array) } }],
+        // An expired report is not the owner's to open any more.
+        AND: [{ OR: [{ reportExpiresAt: null }, { reportExpiresAt: { gt: expect.any(Date) } }] }],
       },
     });
   });

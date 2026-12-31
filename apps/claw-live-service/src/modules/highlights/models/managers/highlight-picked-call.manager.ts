@@ -11,6 +11,7 @@ import type {
   HighlightModelResult,
   HighlightPickedModelRequest,
 } from '../../contracts/types/highlight-model.types';
+import { highlightPickMaxOutputTokens } from '../../contracts/utilities/highlight-pick-output.utility';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
@@ -188,7 +189,7 @@ export class HighlightPickedCallManager {
       // The separator chat puts between the two prompts when it sizes its hold.
       promptChars: request.prompt.system.length + userPrompt.length + 1,
       imageCount: request.images.length,
-      maxOutputTokens: request.maxOutputTokens,
+      maxOutputTokens: highlightPickMaxOutputTokens(request, request.maxOutputTokens),
     });
     const reservation = await this.spend.reserveModelSpend(
       request.jobId,

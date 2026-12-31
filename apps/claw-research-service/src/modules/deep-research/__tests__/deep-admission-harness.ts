@@ -79,6 +79,7 @@ export class FakeAdmissionStore {
       queued: this.all().filter((row) => row.status === ResearchJobStatus.QUEUED).length,
       jobsToday: 0,
       userStartsToday: mine.filter((row) => row.createdAt >= window.dayStart).length,
+      queuedFree: 0,
       platformCommittedMicroUsd: 0,
       userMonthSpentMicroUsd: 0,
     };
@@ -158,6 +159,10 @@ export class FakeAdmissionStore {
       maxMinutes: input.caps.maxMinutes,
       maxCostMicroUsd:
         input.caps.maxCostMicroUsd === null ? null : BigInt(input.caps.maxCostMicroUsd),
+      pricePolicyVersion: input.pricePolicyVersion,
+      ...(input.reportRetentionDays === undefined
+        ? {}
+        : { reportRetentionDays: input.reportRetentionDays }),
       nextRunAt: input.now,
     } as ResearchJob);
     return true;
@@ -252,6 +257,7 @@ type AdmitInput = {
   requestId: string;
   confirmedPaid: boolean;
   budgetMicroUsd?: number;
+  pricePolicyVersion?: number;
 };
 
 export class FakeAllowance {
@@ -266,7 +272,7 @@ export class FakeAllowance {
   };
   readonly decisions = new Map<string, DeepResearchAdmissionResult>();
   readonly settlements = new Map<string, DeepResearchSettlement>();
-  readonly admitCalls: Array<{ userId: string; requestId: string; confirmedPaid: boolean }> = [];
+  readonly admitCalls: AdmitInput[] = [];
   readonly settleCalls: DeepResearchSettleRequest[] = [];
   /** Real holds made. */
   holds = 0;
@@ -442,7 +448,13 @@ export type AdmissionRig = {
   writerPreflight: { assertCanWrite: Mock };
 };
 
-export function makeAdmission(): AdmissionRig {
+export function makeAdmission(
+  disclosure: unknown = {
+    enabled: () => false,
+    assertStartAllowed: () => {},
+    record: async () => {},
+  },
+): AdmissionRig {
   const store = new FakeAdmissionStore();
   const allowance = new FakeAllowance();
   const state = {
@@ -467,6 +479,7 @@ export function makeAdmission(): AdmissionRig {
     limits,
     events as never,
     writerPreflight as never,
+    disclosure as never,
   );
   const settlement = new DeepJobSettlementService(
     store as never,

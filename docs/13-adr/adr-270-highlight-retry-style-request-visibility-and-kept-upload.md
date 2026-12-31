@@ -29,7 +29,7 @@ and tags (for example native Egyptian Arabic, or English slang).
    the estimate's call bounds. Every output sanitizer and length limit stays.
 3. **The copy language check is skipped for a job with a style request.** The user may ask for another language or
    dialect than the output language, and free text cannot be matched to a language without keyword lists
-   ([rule 67](../../rules/67-intent-is-semantic-never-keyword-lists.md)). A job with no style request is checked as
+   ([rule 67](../../rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md)). A job with no style request is checked as
    before. A clip's stored `language` stays the job's output language.
 4. **Automatic uploads use the job's visibility** (default PRIVATE; an unreadable value is PRIVATE). They can be
    changed before sending like any queued upload. The safety filters are unchanged: only clips that passed every check,

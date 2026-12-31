@@ -46,10 +46,15 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 world="$FAKE_WORLD"
 field() { awk -F'|' -v n="$1" -v f="$2" '$1 == n { print $f }' "$world/containers"; }
 case "$1" in
-  ps) cut -d'|' -f1 "$world/containers" ;;
+  ps)
+    case " $* " in
+      *" volume="*) [ -n "\${FAKE_VOLUME_UNUSED:-}" ] || echo user-of-the-volume ;;
+      *) cut -d'|' -f1 "$world/containers" ;;
+    esac ;;
   inspect)
     format="$3" name="$4"
     case "$format" in
+      *.Mounts*) echo /srv/data ;;
       *Config.Env*) field "$name" 3 | tr ';' '\\n' ;;
       *Config.Image*) field "$name" 2 ;;
       *State.Status*) field "$name" 4 ;;
@@ -58,11 +63,13 @@ case "$1" in
   volume)
     case "$2" in
       ls) key="\${*: -1}"; key="\${key##*=}"; [ -d "$world/volumes/$key" ] && echo "claw_$key" ;;
-      inspect) echo "$world/volumes/\${5#claw_}" ;;
+      inspect) echo "$world/\${FAKE_VOLUME_DIR:-volumes}/\${5#claw_}" ;;
     esac ;;
   image) echo postgres:fake ;;
   stop | start | rm) echo "$*" >>"$world/docker.log" ;;
-  cp) [ -z "\${FAKE_KILL_ON_CP:-}" ] || { kill -TERM "$PPID"; exit 1; }; echo "$*" >>"$world/docker.log"; mkdir -p "$world/restored"; cp "$2" "$world/restored/\${3%%:*}.rdb" ;;
+  cp)
+    if [ "\${!#}" = - ]; then echo "$*" >>"$world/docker.log"; printf 'tar of %s' "$2"; exit 0; fi
+    [ -z "\${FAKE_KILL_ON_CP:-}" ] || { kill -TERM "$PPID"; exit 1; }; echo "$*" >>"$world/docker.log"; mkdir -p "$world/restored"; cp "$2" "$world/restored/\${3%%:*}.rdb" ;;
   run) echo "$*" >>"$world/restore.log"; mkdir -p "$world/restored"; cat >"$world/restored/volume-$(date +%s%N)" ;;
   exec)
     shift

@@ -1,6 +1,10 @@
+import type { DeepResearchQuoteLine } from '@claw/shared-types';
+
 import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { ResearchProviderSelectionMode } from '@/enums/research-provider-selection-mode.enum';
 import type { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
+import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
+import type { DeepResearchScopeDraft, DeepResearchScopeWire } from '@/types/deep-research.types';
 import type { ResearchProviderKind } from '@/types/research-provider-kind.types';
 
 export type ResearchOptions = {
@@ -12,12 +16,18 @@ export type ResearchOptions = {
   confirmedPriceMicroUsd?: number;
   /** Deep research only: the budget bought for this one job (micro-USD); equal to the price agreed to. */
   budgetMicroUsd?: number;
+  /** The options added to that budget, at the quoted prices. */
+  deepResearchOptions?: DeepResearchQuoteLine[];
   /** One id per press of Send, kept for its retries and for the consent retry. */
   clientRequestId?: string;
   /** Deep research only: what the report should look at most closely (optional, capped). */
   focus?: string;
   /** Deep research only: the user chose the smaller report because the allowance does not cover the full one. */
   smallerReport?: boolean;
+  /** The answer to the Deep research privacy warning. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
+  /** Deep research only: the languages and source dates picked; absent = automatic. */
+  scope?: DeepResearchScopeDraft;
 };
 
 /** What a Deep research send adds to a surface request body (next to `researchMode`). */
@@ -28,13 +38,17 @@ export type DeepResearchSurfaceFields = {
   confirmedPriceMicroUsd?: number;
   /** The budget bought for this job (micro-USD); the server holds it from credit. */
   budgetMicroUsd?: number;
+  /** The options added to that budget, at the quoted prices. */
+  deepResearchOptions?: DeepResearchQuoteLine[];
   /** One id per press of Send, so a repeat can never start a second job. */
   clientRequestId?: string;
   /** What the report should look at most closely; sent as the job's `focus`. */
   focus?: string;
   /** The user chose the smaller report; sent only when the server offered it. */
   smallerReport?: boolean;
-};
+  /** The answer to the Deep research privacy warning. */
+  disclosureConsent?: DeepResearchDisclosureDecision;
+} & DeepResearchScopeWire;
 
 /**
  * The wire fields every chat and orchestration request carries when the

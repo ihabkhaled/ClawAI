@@ -34,4 +34,12 @@ describe('RegistrySettingFacts', () => {
   it('writes a model id without its unit', () => {
     expect(facts('gemini-decision-2', 'model')).toBe('gemini-decision-2');
   });
+
+  it('says a hidden value is hidden instead of showing it', () => {
+    const setting = { value: '', redacted: true, unit: 'basis points', default: 0, min: 0 };
+    render(<RegistrySettingFacts setting={setting as unknown as RegistrySettingView} t={t} />);
+    expect(screen.getByTestId('registry-setting-value').textContent).toBe(
+      'registrySettings.fact.hidden',
+    );
+  });
 });

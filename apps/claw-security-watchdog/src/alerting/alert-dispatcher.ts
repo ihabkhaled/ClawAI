@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { emailAdvice, type EmailAdvice } from '../ai-alerts/email-advice';
+import type { EvidenceRequester } from '../evidence/evidence-request';
 import { MongoSendOutbox, queueRetry } from '../notify/send-outbox';
 import { createOwnWorkLabeller, type OwnWorkLabeller } from '../own-pass/own-work-labeller';
 import { getWatchdogEventsCollection } from '../shared/mongo-client';
@@ -62,6 +63,7 @@ export class AlertDispatcher {
     private readonly outbox: SendOutboxPort = new MongoSendOutbox(),
     private readonly advice: Pick<EmailAdvice, 'prepare'> = emailAdvice,
     private readonly labelOwnWork: OwnWorkLabeller = createOwnWorkLabeller(),
+    private readonly requestEvidence: EvidenceRequester = async () => undefined,
   ) {}
 
   startPendingSweep(): void {
@@ -169,6 +171,10 @@ export class AlertDispatcher {
       await this.store.markSuppressed(doc._id);
       return;
     }
+    // Never awaited: saving log lines must not delay or stop the message.
+    void this.requestEvidence(doc, event, outcome).catch((error: unknown) => {
+      logger.warn({ error: (error as Error).message }, 'evidence request failed');
+    });
     await this.notify(doc, event.id, isQuietAlert(doc));
   }
 

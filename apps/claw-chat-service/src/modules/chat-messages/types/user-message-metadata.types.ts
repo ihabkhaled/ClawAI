@@ -1,8 +1,9 @@
-import type { ContextSaveMode } from '@claw/shared-types';
+import type { ClawEffortProfile, ContextSaveMode } from '@claw/shared-types';
 import type { ResearchMode } from '../../../common/enums/research-mode.enum';
 import type { ResearchEvidenceBundle } from './research.types';
 import type { ResearchTranscript } from './research-transcript.types';
 import type { MessageQuote } from './message-quote.types';
+import type { QuestionAnswersRecord } from './question-set.types';
 import type { PluginRef } from './plugin-tools.types';
 import type { StoredMediaLink } from './media-link-turn.types';
 
@@ -27,6 +28,12 @@ export type UserMessageMetadata = {
   /** The thread of the run that started this one (a sub-agent); its connected-app hold applies here too. */
   parentThreadId?: string;
   approvalCards?: true;
+  /** Runtime V2 start only: the model effort the user chose. Absent means none was chosen. */
+  effortProfile?: ClawEffortProfile;
+  /** Runtime V2 start only: the client asks before changes, so links and large files may be read for the run. */
+  outsideReading?: true;
+  /** Notes of the parts of the run's oversized attachments, by file id. Written by the server only. */
+  runtimeFileNotes?: Record<string, string>;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;
   fileIds?: string[];
@@ -37,6 +44,8 @@ export type UserMessageMetadata = {
   contextSaveMode?: ContextSaveMode;
   /** Selections from earlier messages this turn replies to (Batch 2). */
   quotes?: MessageQuote[];
+  /** The checked answers to an earlier `questions` block; `content` holds them as text. */
+  questionAnswers?: QuestionAnswersRecord;
   /** Plugins the user @mentioned (chips). Read back by `readPluginRefs`. */
   pluginRefs?: PluginRef[];
   /** True when the client that sent the message can show a connect or approval card (read back by `readPlatformCards`). */

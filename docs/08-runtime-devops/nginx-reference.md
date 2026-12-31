@@ -352,6 +352,10 @@ record. Action approve and bulk approve execute after the response, and the AI-a
 The regex location for `POST /api/v1/workspace/deliveries/:id/confirm` reads for 1200 s in both files: it reads the file, scans it and
 mails or uploads it in one request, and its one-use id is spent first, so a `504` would make the user send the file twice. The test
 below computes the longest case from the highest timeout an admin can set.
+`POST /api/v1/files/upload/chunked/:uploadId/complete` has its own regex location: 210 s in `locations.conf`, 300 s
+in the distributed template. It assembles, scans and stores the file in one request, clients wait up to 180 s, and only
+that answer carries the file id, so an earlier `504` leaves a stored file nobody can delete. The longer read narrows
+that window and does not close it: a client that gives up, or a complete that runs past the timeout, still orphans.
 Live audio waits at most 15 s, and the Highlight chunk route does not wait: its check runs in the worker afterwards.
 `tools/__tests__/nginx-scan-route-timeouts.test.mjs` fails when one of them drops below 100 s.
 
@@ -582,7 +586,11 @@ previous copy. The nightly refresh is [runbook section 7](../11-runbooks/runbook
 | `chat_send` (new, 2026-12-05)                   | address, unconditionally — never exempted | 90 r/m, burst 400                  | `/api/v1/chat-messages` (exact)                        | pentest finding: `claw_general` exempts private sources, so a chat-send flood from a LAN/Docker-proxied address was unthrottled |
 | `chat_thread_search` (new, 2026-12-05)          | address, unconditionally — never exempted | 180 r/m, burst 400                 | `/api/v1/chat-messages/thread/:id/search` (regex)      | same gap, in-thread search                                                                                                      |
 | `research_deep_jobs` (new, 2026-12-05)          | address, unconditionally — never exempted | 10 r/m, burst 150                  | `/api/v1/research/deep/jobs` (exact)                   | same gap, on the most expensive endpoint of the three                                                                           |
+| `research_deep_share` (new, 2026-12-31)         | address                                   | 60 r/m, burst 20                   | `/api/v1/research/deep/shared` (public share read)     | known to the watchdog rate-limit budgets                                                                                        |
 | `per_ip_conn`                                   | address                                   | 100 concurrent connections         | every route                                            | unchanged                                                                                                                       |
+
+`/api/v1/research/deep/admin*` (regex, case-insensitive) takes a 64k body instead of the 75m default and keeps
+`claw_general` and `claw_crawler`; who may call it is decided by the service.
 
 These three new zones key on `$binary_remote_addr` directly — they do **not** inherit `claw_general`'s
 private-address exemption, because the exemption exists for ordinary page-load traffic, and these three

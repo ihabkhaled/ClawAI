@@ -16,6 +16,7 @@ import { compareModelsByRecency, getLocalModelSpecificationLabels } from '@/util
 import { localOnlyModelGroups } from '@/utilities/local-model-scope.utility';
 import { getConnectorModelCapabilityBadges } from '@/utilities/media-capabilities.utility';
 import { typeModelsByMediaKind } from '@/utilities/model-picker-media-kind.utility';
+import { withoutHiddenModels } from '@/utilities/model-plan-access.utility';
 import { planAccessPairs } from '@/utilities/model-plan-pairs.utility';
 import { buildModelScaleText, resolveModelScale } from '@/utilities/model-scale.utility';
 
@@ -51,7 +52,7 @@ export function useAvailableModels(options?: UseAvailableModelsOptions): {
     () => planAccessPairs(models, localModels, frontierEntries, local.availability),
     [models, localModels, frontierEntries, local.availability],
   );
-  const { isLocked, getCostInfo } = useModelPlanAccess(accessPairs);
+  const { isLocked, isHidden, getCostInfo } = useModelPlanAccess(accessPairs);
 
   const groupedModels = useMemo((): GroupedModels[] => {
     const groups = new Map<string, ModelSelection[]>();
@@ -219,12 +220,18 @@ export function useAvailableModels(options?: UseAvailableModelsOptions): {
     () => localOnlyModelGroups(local.availability, PROVIDER_LABELS, isLocked),
     [local.availability, isLocked],
   );
+  // Models over the plan's threshold are not listed (ADR-350). Filtered last, so a connector whose models are
+  // all hidden still counts as configured above.
+  const shownGroups = useMemo(
+    () => withoutHiddenModels(localOnly ? localGroups : groupedModels, isHidden),
+    [localOnly, localGroups, groupedModels, isHidden],
+  );
   if (localOnly) {
-    return { groupedModels: localGroups, isLoading: local.isLoading };
+    return { groupedModels: shownGroups, isLoading: local.isLoading };
   }
 
   return {
-    groupedModels,
+    groupedModels: shownGroups,
     isLoading: isLoadingCloud || isLoadingLocal || frontierQuery.isLoading,
   };
 }

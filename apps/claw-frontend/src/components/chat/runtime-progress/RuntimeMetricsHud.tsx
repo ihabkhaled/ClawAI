@@ -30,7 +30,7 @@ export function RuntimeMetricsHud({
   }
 
   const tps = formatTokensPerSecond(metrics?.tokensPerSecond);
-  const tokens = formatStreamTokens(usage?.totalTokens ?? metrics?.generatedTokens);
+  const tokens = formatStreamTokens(usage?.totalTokens ?? metrics?.generatedTokens, locale);
   const ttft =
     metrics?.timeToFirstTokenMs !== undefined
       ? formatElapsed(metrics.timeToFirstTokenMs, locale)
@@ -63,12 +63,12 @@ export function RuntimeMetricsHud({
       ) : null}
       {ttft !== null ? (
         <span className="inline-flex items-center gap-1" title={t('chat.stream.timeToFirstToken')}>
-          <Timer className="h-3 w-3" /> {t('chat.stream.ttft')} {ttft}
+          <Timer className="h-3 w-3" /> {t('chat.stream.ttft')} <bdi>{ttft}</bdi>
         </span>
       ) : null}
       {tps !== null ? (
         <span className="inline-flex items-center gap-1" title={t('chat.stream.throughput')}>
-          <Gauge className="h-3 w-3" /> {tps}
+          <Gauge className="h-3 w-3" /> <bdi dir="ltr">{tps}</bdi>
         </span>
       ) : null}
       {tokens !== null ? (

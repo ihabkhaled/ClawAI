@@ -70,7 +70,7 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'キャンセル',
     title: 'このジョブをキャンセルしますか？',
-    body: 'ジョブはすぐに停止します。まだ検索していなければ何も消費されません。',
+    body: 'ジョブはここで停止します。すでに検索を行っている場合、キャンセルしても請求は取り消されません。有料ジョブは課金され、プランに含まれるジョブは回数に数えられます。ご自身で停止したジョブの補償はしません。まだ検索していなければ、何も消費されません。',
     confirm: 'ジョブをキャンセル',
     keep: '続行する',
     failed: 'ジョブをキャンセルできませんでした。',
@@ -106,6 +106,10 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     snippet: '抜粋のみ',
   },
   errors: {
+    disclosureConsent:
+      'この質問には機微な情報が含まれています。もう一度送信し、送ってよいことを確認してください。',
+    disclosureCredential:
+      'この質問にはパスワードまたはキーが含まれています。削除してから送信してください。',
     consentRequired:
       '料金または月の回数が変わりました。ディープリサーチを選び直して、もう一度送信してください。',
     refused: 'ディープリサーチはこのジョブを開始できませんでした。',

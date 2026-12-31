@@ -77,7 +77,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 196,
+      "endpointCount": 203,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -100,6 +100,8 @@
         "CreditPackage",
         "CreditPackageVersion",
         "DeepResearchAdmission",
+        "DeepResearchAdmissionLine",
+        "DeepResearchBudgetExtension",
         "DeploymentCredential",
         "DeviceAuthorizationGrant",
         "EmailChangeRequest",
@@ -139,13 +141,13 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 400,
+      "testFiles": 423,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-chat-service",
-      "endpointCount": 86,
+      "endpointCount": 92,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -178,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 748,
+      "testFiles": 803,
       "testRunner": "vitest"
     },
     {
@@ -230,7 +232,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 87,
+      "testFiles": 89,
       "testRunner": "vitest"
     },
     {
@@ -265,7 +267,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-file-service",
-      "endpointCount": 55,
+      "endpointCount": 57,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -292,7 +294,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 213,
+      "testFiles": 214,
       "testRunner": "vitest"
     },
     {
@@ -459,7 +461,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 373,
+      "testFiles": 374,
       "testRunner": "vitest"
     },
     {
@@ -648,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 88,
+      "endpointCount": 113,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -675,16 +677,24 @@
         "ResearchClaim",
         "ResearchClaimEvidence",
         "ResearchCostEntry",
+        "ResearchDisclosureConsent",
         "ResearchGovernanceConfig",
         "ResearchJob",
+        "ResearchJobCharge",
         "ResearchJobConfig",
         "ResearchJobPlanLimit",
+        "ResearchJobShare",
+        "ResearchJobShareBlock",
         "ResearchJobSource",
         "ResearchMediaTranscription",
         "ResearchPlanLimit",
         "ResearchPlatform",
+        "ResearchPublicArtifact",
+        "ResearchReportRevision",
+        "ResearchReportTranslation",
         "ResearchRun",
         "ResearchSource",
+        "ResearchTranslationSpend",
         "RuntimeCrawlConfig",
         "RuntimeCrawlPage",
         "RuntimeCrawlRun",
@@ -694,13 +704,13 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 357,
+      "testFiles": 415,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-routing-service",
-      "endpointCount": 85,
+      "endpointCount": 86,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -743,13 +753,13 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 192,
+      "testFiles": 197,
       "testRunner": "vitest"
     },
     {
       "database": "mongodb",
       "dir": "apps/claw-server-logs-service",
-      "endpointCount": 11,
+      "endpointCount": 12,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -765,7 +775,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 17,
+      "testFiles": 20,
       "testRunner": "vitest"
     },
     {

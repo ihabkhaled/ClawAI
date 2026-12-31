@@ -1,5 +1,7 @@
 # Niche formats (S20)
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 `buildNicheFile()` makes one file from one source; `runNicheBuild()` runs it in a worker thread for a `NICHE` job: ICS, VCF, SRT, VTT, IPYNB, TEX, EPUB, STL, ODT and
 RTF out; SRT and VTT to each other or TXT; DOCX, ODT, RTF and EPUB to TXT. No network, no shell, no code execution.
 

@@ -14,7 +14,18 @@ import type {
   DeepResearchTeaserProps,
 } from '@/types/deep-research-marketing.types';
 
-const state = vi.hoisted(() => ({ launched: true, facts: null as DeepResearchPlanFacts | null }));
+vi.mock('@/components/billing/deep-research-price-rules', () => ({
+  DeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
+}));
+
+const state = vi.hoisted(() => ({
+  launched: true,
+  facts: null as DeepResearchPlanFacts | null,
+  paidRule: null as object | null,
+}));
+vi.mock('@/lib/pricing/pricing-stage-api', () => ({
+  fetchPricingStage: async () => ({ notice: true, deepResearchRule: state.paidRule }),
+}));
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -45,10 +56,11 @@ const LINKING_PAGES: ReadonlyArray<readonly [string, string]> = [
 
 beforeEach(() => {
   state.launched = true;
+  state.paidRule = null;
   state.facts = {
     plans: [
-      { slug: 'free', name: 'Free', jobsPerMonth: 5, maxCostMicroUsdPerJob: null },
-      { slug: 'pro', name: 'Pro', jobsPerMonth: null, maxCostMicroUsdPerJob: null },
+      { slug: 'free', name: 'Free', jobsPerMonth: 5 },
+      { slug: 'pro', name: 'Pro', jobsPerMonth: null },
     ],
     overagePriceMicroUsd: 1_000_000,
   };
@@ -80,6 +92,12 @@ describe('DeepResearchTeaser', () => {
     },
   );
 
+  it('states the cancel rule beside the band', async () => {
+    render(await renderTeaser({ locale: Locale.EN }));
+
+    expect(screen.getByTestId('deep-research-price-rules')).toBeInTheDocument();
+  });
+
   it('draws the live allowance line and price on the pricing page only', async () => {
     render(await renderTeaser({ locale: Locale.EN, showPlanLine: true }));
 
@@ -90,6 +108,14 @@ describe('DeepResearchTeaser', () => {
         'After the included runs, buy a further run with a budget you choose; the listed price is $1.00, and what it does not spend comes back.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('draws no per-plan line once jobs are paid from credit', async () => {
+    state.paidRule = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
+    render(await renderTeaser({ locale: Locale.EN, showPlanLine: true }));
+
+    expect(screen.queryByText(/Free:/u)).toBeNull();
+    expect(screen.queryByText(/After the included runs/u)).toBeNull();
   });
 
   it.each(LINKING_PAGES)('%s renders the teaser', (file, usage) => {

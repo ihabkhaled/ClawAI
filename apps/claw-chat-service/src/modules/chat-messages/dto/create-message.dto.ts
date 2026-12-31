@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import {
+  deepResearchOptionsField,
+  deepResearchScopeFields,
+  disclosureConsentField,
+} from './deep-research-fields.dto';
+import {
   MESSAGE_CONTENT_MAX_CHARS,
   MESSAGE_CONTENT_MAX_ERROR,
 } from '../constants/message-content.constants';
@@ -11,6 +16,7 @@ import { attachmentFields } from './attachment-fields.dto';
 import { contextSaveFields } from './context-save-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
 import { quoteFields } from './quote-fields.dto';
+import { questionAnswerFields } from './question-answer-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
 // Canonical research-mode schema for every chat DTO. Replaces the inline
@@ -44,6 +50,7 @@ export const createMessageSchema = z
       .optional(),
     ...attachmentFields,
     ...quoteFields,
+    ...questionAnswerFields,
     ...contextSaveFields,
     ...pluginFields,
     // File id of a drawn PNG mask for an image edit; needs an attached image.
@@ -62,10 +69,13 @@ export const createMessageSchema = z
     confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     // Buy this one job with a budget instead of the monthly count (ADR-311); shape only, auth-service checks the range.
     budgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+    deepResearchOptions: deepResearchOptionsField,
+    ...deepResearchScopeFields,
     // The smaller report the user chose, before the job started, when the full one did not fit their allowance (N1).
     smallerReport: z.boolean().optional(),
     // What the user wants the study to concentrate on (the optional focus box); steers the plan, never the rules.
     focus: z.string().trim().min(1).max(DEEP_RESEARCH_FOCUS_MAX_CHARS).optional(),
+    disclosureConsent: disclosureConsentField,
   })
   .superRefine(requireContentOrAttachments());
 

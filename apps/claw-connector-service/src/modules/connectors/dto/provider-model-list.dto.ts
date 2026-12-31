@@ -57,6 +57,13 @@ export const openAICompatibleModelEntrySchema = z.object({
     .nullish(),
   tags: stringList,
   supported_parameters: stringList,
+  reasoning: z
+    .object({
+      supported_efforts: z.array(z.string().max(32)).max(16).nullish(),
+      mandatory: z.boolean().nullish().catch(undefined),
+    })
+    .nullish()
+    .catch(undefined),
   architecture: z.object({ input_modalities: stringList, output_modalities: stringList }).nullish(),
   modalities: z.object({ input: stringList, output: stringList }).nullish(),
   // Pollinations reports capabilities as a string list, others as an object.

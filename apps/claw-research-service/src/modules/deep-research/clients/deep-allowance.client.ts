@@ -2,6 +2,10 @@ import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchExtendRequest,
+  type DeepResearchExtendResult,
+  type DeepResearchMoneyView,
+  type DeepResearchQuoteAnswer,
   DeepResearchSettlement,
   type DeepResearchSettleRequest,
   HttpMethod,
@@ -12,7 +16,10 @@ import type { ZodType } from 'zod';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   DEEP_ALLOWANCE_ADMIT_PATH,
+  DEEP_ALLOWANCE_EXTEND_PATH,
+  DEEP_ALLOWANCE_MONEY_PATH,
   DEEP_ALLOWANCE_OUTAGE_STATUSES,
+  DEEP_ALLOWANCE_QUOTE_PATH,
   DEEP_ALLOWANCE_RELEASED_REQUEST_CODE,
   DEEP_ALLOWANCE_SETTLE_PATH,
   DEEP_ALLOWANCE_SNAPSHOT_PATH,
@@ -21,9 +28,18 @@ import {
 import { DeepAllowanceRequestReleasedError } from '../errors/deep-allowance-request-released.error';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
 import { DeepAllowanceUnknownRequestError } from '../errors/deep-allowance-unknown-request.error';
-import { admissionResultSchema, allowanceSnapshotSchema } from '../schemas/deep-allowance.schema';
+import {
+  admissionResultSchema,
+  allowanceSnapshotSchema,
+  extendAnswerSchema,
+  moneyAnswerSchema,
+  quoteAnswerSchema,
+} from '../schemas/deep-allowance.schema';
 import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.service';
-import type { DeepAllowanceClientApi } from '../types/deep-admission.types';
+import type {
+  DeepAllowanceClientApi,
+  DeepAllowanceMoneyRequest,
+} from '../types/deep-admission.types';
 
 function answerCode(answer: unknown): unknown {
   return typeof answer === 'object' && answer !== null
@@ -57,6 +73,8 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
     requestId: string;
     confirmedPaid: boolean;
     budgetMicroUsd?: number;
+    secondLimitMicroUsd?: number;
+    pricePolicyVersion?: number;
   }): Promise<DeepResearchAdmissionResult> {
     return this.call(HttpMethod.POST, DEEP_ALLOWANCE_ADMIT_PATH, admissionResultSchema, input);
   }
@@ -80,6 +98,30 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
       }
       throw error;
     }
+  }
+
+  /** The options on sale and the limits one person can accept. Reads only. */
+  quote(input: { userId: string; pricePolicyVersion: number }): Promise<DeepResearchQuoteAnswer> {
+    return this.call(HttpMethod.POST, DEEP_ALLOWANCE_QUOTE_PATH, quoteAnswerSchema, input);
+  }
+
+  /** The money of one job as its owner sees it; null when auth-service cannot work it out. */
+  async money(input: DeepAllowanceMoneyRequest): Promise<DeepResearchMoneyView | null> {
+    const answer = await this.call(
+      HttpMethod.POST,
+      DEEP_ALLOWANCE_MONEY_PATH,
+      moneyAnswerSchema,
+      input,
+    );
+    return answer.money;
+  }
+
+  /**
+   * Asks for more budget for a paused job. The same approval key always gets the same answer and one charge, so a
+   * throw (no answer, or one that cannot be read) means "unknown": ask again with the same key.
+   */
+  extend(input: DeepResearchExtendRequest): Promise<DeepResearchExtendResult> {
+    return this.call(HttpMethod.POST, DEEP_ALLOWANCE_EXTEND_PATH, extendAnswerSchema, input);
   }
 
   allowance(userId: string): Promise<DeepResearchAllowanceSnapshot> {

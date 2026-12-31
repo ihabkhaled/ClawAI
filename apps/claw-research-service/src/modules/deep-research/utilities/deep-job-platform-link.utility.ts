@@ -1,7 +1,8 @@
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { PlatformContentStatus } from '../../platform-content/enums/platform-content-status.enum';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
-import { platformRecordPage } from './platform-record-page.utility';
+import { PlatformContentProvenance } from '../../platform-content/enums/platform-content-provenance.enum';
+import { hasPageText, platformRecordPage } from './platform-record-page.utility';
 import type { PlatformContentService } from '../../platform-content/services/platform-content.service';
 import type { DeepJobReadOutcome } from '../types/deep-discovery.types';
 
@@ -10,6 +11,8 @@ export type PlatformLinkRead = {
   outcome: DeepJobReadOutcome | null;
   /** What paid vendor reads of this link cost, OK or not; 0 when none. */
   costMicroUsd: number;
+  /** True when the read threw: nobody knows whether a vendor will bill it. */
+  unanswered?: boolean;
 };
 
 export type PlatformLinkAsk = {
@@ -50,7 +53,11 @@ export async function readPlatformLink(
     });
     if (answer.status === PlatformContentStatus.OK) {
       const costMicroUsd = Math.max(0, answer.costMicroUsd ?? 0);
-      const page = platformRecordPage(answer.record);
+      // A search snippet or a bare title is not the page: nothing was read, and the source keeps its snippet.
+      const read =
+        answer.record.provenance !== PlatformContentProvenance.SNIPPET &&
+        hasPageText(answer.record);
+      const page = read ? platformRecordPage(answer.record) : null;
       return page === null
         ? failed(costMicroUsd)
         : { outcome: { kind: 'READ', id: target.id, page }, costMicroUsd };
@@ -60,6 +67,11 @@ export async function readPlatformLink(
       : PLAIN;
   } catch (error) {
     log(`research.deep platform link read failed: ${describeErrorForLog(error)}`);
-    return failed(0);
+    return { ...failed(0), unanswered: true };
   }
+}
+
+/** A read that never answered, or a paid one that failed, is not the owner's to pay; its hold stays on the cap. */
+export function isUnpaidLinkRead(read: PlatformLinkRead): boolean {
+  return read.unanswered === true || (read.outcome?.kind === 'FAILED' && read.costMicroUsd > 0);
 }

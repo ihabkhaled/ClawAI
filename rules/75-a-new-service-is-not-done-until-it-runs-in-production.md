@@ -27,3 +27,7 @@ checked that "built" meant "running".
 `tools/__tests__/every-service-wired-for-production.test.mjs` fails when an `apps/claw-*` workspace that has a `Dockerfile` is
 missing from the dev or prod services compose, or from the production `.env` manifest rules its compose environment needs. A
 deliberate exception is listed in that test with its reason.
+
+## Enforcement
+
+- Mechanism: `tools/__tests__/every-service-wired-for-production.test.mjs` - every service is wired for production.

@@ -44,8 +44,9 @@ export class AdminTunableSettingsController {
     @Param(new ZodValidationPipe(tunableSettingKeyParamSchema)) params: TunableSettingKeyParamDto,
     @Query(new ZodValidationPipe(tunableSettingHistoryQuerySchema))
     query: TunableSettingHistoryQueryDto,
+    @CurrentUser() actor: AuthenticatedUser,
   ): Promise<SettingHistoryEntry[]> {
-    return this.settings.history(params.key, query.limit);
+    return this.settings.history(actor.id, params.key, query.limit);
   }
 
   @Put(':key')

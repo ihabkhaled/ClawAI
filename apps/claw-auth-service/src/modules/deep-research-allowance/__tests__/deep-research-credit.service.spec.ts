@@ -131,7 +131,8 @@ describe('DeepResearchCreditService', () => {
 
     await h.service.refundUnused({
       userId: 'u1',
-      creditRequestId: 'dr:adm-2',
+      creditRequestIds: ['dr:adm-2', 'dr:adm-2:x1'],
+      batchKey: 'dr-settle:adm-2:0',
       since,
       keepMicroUsd: 300_000n,
     });
@@ -140,8 +141,9 @@ describe('DeepResearchCreditService', () => {
     expect(h.refunds.refund).toHaveBeenNthCalledWith(1, {
       userId: 'u1',
       since,
-      requestIds: ['dr:adm-2'],
+      requestIds: ['dr:adm-2', 'dr:adm-2:x1'],
       keepMicroUsd: 300_000n,
+      batchKey: 'dr-settle:adm-2:0',
       kind: 'BUDGET_REFUND',
     });
     expect(h.refunds.refund.mock.calls[1]?.[0]).not.toHaveProperty('kind');

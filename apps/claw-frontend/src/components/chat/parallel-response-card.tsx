@@ -1,13 +1,13 @@
 import { CheckCircle, XCircle, Zap } from 'lucide-react';
 
+import { AnswerText } from '@/components/chat/answer-body/answer-text';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParallelModelStatus } from '@/enums';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
-import { MarkdownRenderer } from '@/lib/markdown';
 import type { ParallelResponseCardProps } from '@/types';
-import { formatLatency } from '@/utilities';
+import { formatCount, formatLatency } from '@/utilities';
 
 export function ParallelResponseCard({ response, isFastest, t }: ParallelResponseCardProps) {
   const locale = useDisplayLocale();
@@ -42,8 +42,8 @@ export function ParallelResponseCard({ response, isFastest, t }: ParallelRespons
           </span>
           {response.inputTokens !== null ? (
             <span>
-              {t('compare.tokens')}: {response.inputTokens.toLocaleString()}/
-              {(response.outputTokens ?? 0).toLocaleString()}
+              {t('compare.tokens')}: {formatCount(response.inputTokens, locale)}/
+              {formatCount(response.outputTokens ?? 0, locale)}
             </span>
           ) : null}
           {response.attachmentDelivery && response.attachmentDelivery.length > 0 ? (
@@ -56,9 +56,10 @@ export function ParallelResponseCard({ response, isFastest, t }: ParallelRespons
         {isFailed && response.errorMessage ? (
           <p className="text-destructive text-sm">{response.errorMessage}</p>
         ) : (
-          <div className="prose prose-sm dark:prose-invert max-w-none">
-            <MarkdownRenderer content={response.content} />
-          </div>
+          <AnswerText
+            content={response.content}
+            markdownClassName="prose prose-sm dark:prose-invert max-w-none"
+          />
         )}
       </CardContent>
     </Card>

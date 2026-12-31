@@ -514,8 +514,15 @@ if [ "$KIND" = rabbitmq ]; then
     volume="$(sed -n "s#^$DATA_PATH=##p" <<<"$volumes_before")"
     [ -n "$volume" ] || fail "$NAME has no volume at $DATA_PATH"
     SWAP=""
-    docker run --rm -i --name "claw-backup-helper-$$" --network none --user 0 -v "$volume:$DATA_PATH" --entrypoint sh \
-      "$TARGET_IMAGE" -c "find $DATA_PATH -mindepth 1 -delete && tar -xpf - -C $DATA_PATH" <"$DATA_COPY" ||
+    # On the server root writes the volume's folder directly: the security watchdog reports a helper container as a
+    # high alert. The helper is only for a machine where the folder is not reachable (Docker Desktop).
+    folder="$(docker volume inspect -f '{{.Mountpoint}}' "$volume" 2>/dev/null || true)"
+    if [ -n "$folder" ] && [ -d "$folder" ] && [ -w "$folder" ]; then
+      find "$folder" -mindepth 1 -delete && tar --numeric-owner -xpf - -C "$folder" <"$DATA_COPY"
+    else
+      docker run --rm -i --name "claw-backup-helper-$$" --network none --user 0 -v "$volume:$DATA_PATH" --entrypoint sh \
+        "$TARGET_IMAGE" -c "find $DATA_PATH -mindepth 1 -delete && tar -xpf - -C $DATA_PATH" <"$DATA_COPY"
+    fi ||
       fail "the copy could not be put back; $NAME is stopped, the copies are in $CLAW_UPDATE_STATE_DIR"
   fi
 fi

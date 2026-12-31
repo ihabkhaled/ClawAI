@@ -5,6 +5,7 @@ import {
   SettingFailMode,
   SettingType,
 } from '@claw/shared-settings';
+import { DEEP_RESEARCH_REPORT_CHARS_CEILING } from '@claw/shared-types';
 
 const GROUP = 'Deep research planner and notes';
 
@@ -275,6 +276,42 @@ export const deepPlannerSettings = {
     unit: 'notes',
     description: 'A sub-question with fewer notes than this has weak evidence.',
   }),
+  optionQueriesPerLanguage: plannerSetting({
+    key: 'research.deepOptions.queriesPerLanguage',
+    default: 4,
+    min: 1,
+    max: 20,
+    unit: 'queries',
+    description:
+      'Most searches the extra languages option sends in each language it adds, inside the money of that option.',
+  }),
+  optionQueriesPerRound: plannerSetting({
+    key: 'research.deepOptions.queriesPerRound',
+    default: 20,
+    min: 1,
+    max: 100,
+    unit: 'queries',
+    description:
+      'Most searches one round of the exhaustive search option adds after the job finished its own, inside the money of that option.',
+  }),
+  followUpSharePercent: plannerSetting({
+    key: 'research.deepGaps.heldBackSharePercent',
+    default: 10,
+    min: 0,
+    max: 50,
+    unit: '%',
+    description:
+      "Share of a job's searches kept for the follow-up rounds, so a first pass that fills the query cap still leaves room to search what stayed weak. Never more than the rounds could use. The query cap does not change. 0 holds nothing back.",
+  }),
+  copyOverlapPercent: plannerSetting({
+    key: 'research.deepEvidence.copyOverlapPercent',
+    default: 80,
+    min: 50,
+    max: 100,
+    unit: '%',
+    description:
+      'A page whose text is at least this much the text of a higher-listed source is marked as the same origin, so the two are one opinion, not two. Identical text always counts once. 100 turns the marking off.',
+  }),
   handoverWindowMinutes: plannerSetting({
     key: 'research.deepHandover.windowMinutes',
     default: 30,
@@ -283,6 +320,15 @@ export const deepPlannerSettings = {
     unit: 'minutes',
     description:
       'How long the report writer has after the sources are ready. With no report by then the job ends partial, with the organised source list and notes.',
+  }),
+  handoverMaxWindowMinutes: plannerSetting({
+    key: 'research.deepHandover.maxWindowMinutes',
+    default: 180,
+    min: 30,
+    max: 720,
+    unit: 'minutes',
+    description:
+      'The longest a report writer that keeps reporting progress may take. A writer that is still working when the window ends is left to finish, up to this long after the sources were ready.',
   }),
   handoverRetryMinutes: plannerSetting({
     key: 'research.deepHandover.retryMinutes',
@@ -341,8 +387,36 @@ export const deepPlannerSettings = {
     key: 'research.deepHandover.reportMaxChars',
     default: 400_000,
     min: 10_000,
-    max: 2_000_000,
+    max: DEEP_RESEARCH_REPORT_CHARS_CEILING,
     unit: 'characters',
     description: 'Longest report text accepted back from the writer.',
+  }),
+  reportReservePercent: plannerSetting({
+    key: 'research.deepHandover.reportReservePercent',
+    default: 40,
+    min: 5,
+    max: 90,
+    unit: 'percent',
+    description:
+      'For a job with an accepted spending limit: the share of its budget kept for writing the report. Searching and reading can never spend it. Options the person added keep their own money and are not counted. Higher gives longer reports and less searching.',
+    danger: SettingDanger.Dangerous,
+  }),
+  reportCallMinutes: plannerSetting({
+    key: 'research.deepHandover.reportCallMinutes',
+    default: 15,
+    min: 1,
+    max: 60,
+    unit: 'minutes',
+    description:
+      'For a job with an accepted spending limit: how long the writer may wait before it uses a payment it was granted for one part of the report. After that the payment is refused.',
+  }),
+  reportBookingWaitMinutes: plannerSetting({
+    key: 'research.deepHandover.reportBookingWaitMinutes',
+    default: 30,
+    min: 1,
+    max: 1440,
+    unit: 'minutes',
+    description:
+      'For a job with an accepted spending limit: how long the final price waits, after the job ended, for the cost of report calls that were not booked yet. After that the platform carries them and the person is not charged for them.',
   }),
 } as const;

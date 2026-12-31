@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { LiveCardLanguageState, LiveFeedEventKind } from '@/enums/live.enum';
 import type { LiveFeedCard } from '@/types/live.types';
-import { liveCardLanguageState, liveTextMatchesLanguage } from '@/utilities/live-reveal.utility';
+import {
+  liveCardLanguageState,
+  liveTextMatchesLanguage,
+  nextLiveTranslationDeadline,
+} from '@/utilities/live-reveal.utility';
 
 const card = (title: string, body: string, extra: Partial<LiveFeedCard> = {}): LiveFeedCard => ({
   eventId: 'ev-1',
@@ -57,5 +61,15 @@ describe('liveCardLanguageState (an English viewer never reads an Arabic card si
     expect(liveCardLanguageState(arabic, 'en', 1_000 + 46_000)).toBe(
       LiveCardLanguageState.ORIGINAL,
     );
+  });
+});
+
+describe('nextLiveTranslationDeadline (nothing stays on "Translating…" after the stream ends)', () => {
+  it('names the moment the first waiting card gives up, and null when none waits', () => {
+    const waiting = card('انطلاق', 'تبدأ المباراة');
+    const later = card('هدف', 'هدف أول', { eventId: 'ev-2', receivedAt: 5_000 });
+    expect(nextLiveTranslationDeadline([later, waiting], 'en', 6_000)).toBe(1_000 + 45_000);
+    expect(nextLiveTranslationDeadline([card('Kickoff', 'It starts')], 'en', 6_000)).toBeNull();
+    expect(nextLiveTranslationDeadline([waiting], 'en', 60_000)).toBeNull();
   });
 });

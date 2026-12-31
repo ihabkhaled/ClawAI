@@ -69,6 +69,9 @@ export enum EventPattern {
   // Published once a job's sources and notes are saved (research-service -> chat-service, which
   // writes the report). Consumers must tolerate redelivery.
   RESEARCH_DEEP_JOB_SOURCES_READY = 'research.deep_job.sources_ready',
+  // The same moment for a job of a newer price rule. Its own name on purpose: an older chat-service has no queue
+  // for it, so it can never write such a report under the old rule. Sent again until a report comes back.
+  RESEARCH_DEEP_JOB_PRICED_SOURCES_READY = 'research.deep_job.priced_sources_ready',
   // Live Intelligence (ADR-221): published once when a shared analysis run
   // ends (live-service -> audit-service; consumers must tolerate redelivery).
   // Carries ids, timings and totals only, never transcript or summary text.

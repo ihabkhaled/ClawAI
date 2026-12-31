@@ -40,7 +40,7 @@ export function WatchdogBlockRow({
             {t(WATCHDOG_ENFORCEMENT_LABEL_KEYS[block.enforcement])}
           </Badge>
         )}
-        {isActive ? (
+        {block.canUnblock ? (
           <Button
             type="button"
             variant="outline"
@@ -70,6 +70,12 @@ export function WatchdogBlockRow({
           <div>
             <dt className="text-muted-foreground">{t('adminWatchdog.response.expiresAt')}</dt>
             <dd>{formatDateTimeSafe(block.expiresAt)}</dd>
+          </div>
+        )}
+        {block.accountsBlockedUntil === null ? null : (
+          <div>
+            <dt className="text-muted-foreground">{t('adminWatchdog.response.accountsUntil')}</dt>
+            <dd>{formatDateTimeSafe(block.accountsBlockedUntil)}</dd>
           </div>
         )}
         {block.status === WatchdogBlockStatus.LIFTED && block.endedAt !== null ? (

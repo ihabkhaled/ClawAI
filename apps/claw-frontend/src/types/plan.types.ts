@@ -102,6 +102,8 @@ export type PlanView = {
   deepResearchJobsPerMonth?: number | null;
   /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
   deepResearchMaxCostMicroUsdPerJob?: number | null;
+  deepResearchStartAllowed?: boolean | null;
+  deepResearchRetentionDays?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
   deepResearchOveragePriceMicroUsd?: number | null;
@@ -175,6 +177,8 @@ export type CreatePlanRequest = {
   deepResearchJobsPerMonth?: number | null;
   /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
   deepResearchMaxCostMicroUsdPerJob?: number | null;
+  deepResearchStartAllowed?: boolean | null;
+  deepResearchRetentionDays?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
   deepResearchOveragePriceMicroUsd?: number | null;
@@ -314,8 +318,6 @@ export type EntitlementPlanLimits = {
   maxThreadGenerationsLifetime?: number | null;
   /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
   deepResearchJobsPerMonth?: number | null;
-  /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
-  deepResearchMaxCostMicroUsdPerJob?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
   deepResearchOveragePriceMicroUsd?: number | null;
@@ -373,6 +375,10 @@ export type PlanFormState = {
   deepResearchJobsPerMonth: string;
   /** USD as typed; blank = the platform default. */
   deepResearchMaxCostPerJob: string;
+  /** May the plan start a job paid from credit; null = never set (sent as nothing). */
+  deepResearchStartAllowed: boolean | null;
+  /** Days a report is kept, as typed: blank = the plan's default, 0 = never deleted. */
+  deepResearchRetentionDays: string;
   deepResearchJobSize: DeepResearchJobSize;
   /** Dollars, blank = the global price. */
   deepResearchOveragePriceUsd: string;
@@ -447,6 +453,8 @@ export type PlanFormAliasFields = {
   maxCostPerCallMicroUsd: string;
   deepResearchOveragePriceMicroUsd: string;
   deepResearchMaxCostMicroUsdPerJob: string;
+  deepResearchStartAllowed: boolean | null;
+  deepResearchRetentionDays: string;
   paygCreditPercentBps: string;
   costLimitPercentBps: string;
 };

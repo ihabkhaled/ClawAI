@@ -16,6 +16,7 @@ import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum'
 import { fetchPublicHighlightPlanLimits } from '@/lib/highlights/public-highlight-plans-api';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchCreditNotice } from '@/lib/pricing/credit-notice-api';
+import { fetchPricingStageNotice } from '@/lib/pricing/pricing-stage-api';
 import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { buildRequestPublicPageMetadata } from '@/lib/seo/public-page-metadata';
 import { getSiteUrl } from '@/lib/site/site-config';
@@ -27,10 +28,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PricingPage(): Promise<React.ReactElement> {
-  const [plans, highlightPlanLimits, creditNotice] = await Promise.all([
+  const [plans, highlightPlanLimits, creditNotice, showStageNotice] = await Promise.all([
     fetchPublicPricingCatalog(),
     fetchPublicHighlightPlanLimits(),
     fetchCreditNotice(),
+    fetchPricingStageNotice(),
   ]);
   const requestedLocale = (await headers()).get(LOCALE_REQUEST_HEADER);
   const locale = isSupportedLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
@@ -41,7 +43,12 @@ export default async function PricingPage(): Promise<React.ReactElement> {
       <script type="application/ld+json">
         {serializeJsonLd(buildPricingJsonLd(canonicalUrl, plans ?? []))}
       </script>
-      <PricingSection initialPlans={plans} highlightPlanLimits={highlightPlanLimits} standalone />
+      <PricingSection
+        initialPlans={plans}
+        highlightPlanLimits={highlightPlanLimits}
+        showStageNotice={showStageNotice}
+        standalone
+      />
       {/* What Free keeps and what needs credit; nothing when auth cannot say. */}
       <div className="px-4">
         <FreeCreditNotice notice={creditNotice} />

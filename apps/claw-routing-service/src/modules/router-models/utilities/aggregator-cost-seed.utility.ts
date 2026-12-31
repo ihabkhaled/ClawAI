@@ -4,26 +4,33 @@ import {
   AGGREGATOR_PREMIUM_BELOW_RATE_MICRO_USD,
   AGGREGATOR_STANDARD_BELOW_RATE_MICRO_USD,
 } from '../constants/model-cost-seed-aggregators.constants';
+import { type AccessClassEdges } from '../types/access-class.types';
 import { type AggregatorCostRow, type ModelCostSeedEntry } from '../types/model-cost-seed.types';
 
-/** Cost class by the dearer of the two rates: both 0 FREE, under $1 CHEAP, under $6 STANDARD, under $40 PREMIUM, else ULTRA. */
+/**
+ * Cost class by the dearer of the two rates: both 0 FREE, then CHEAP, STANDARD, PREMIUM and ULTRA by the lines
+ * in `edges`. A live first price passes the registry lines (ADR-344); the frozen lines below classify seed data.
+ */
 export function costClassForRates(
   inputPerMillionMicroUsd: number,
   outputPerMillionMicroUsd: number,
+  edges: AccessClassEdges['tokens'] = {
+    standardFrom: AGGREGATOR_CHEAP_BELOW_RATE_MICRO_USD,
+    premiumFrom: AGGREGATOR_STANDARD_BELOW_RATE_MICRO_USD,
+    ultraFrom: AGGREGATOR_PREMIUM_BELOW_RATE_MICRO_USD,
+  },
 ): CostClass {
   const dearestRate = Math.max(inputPerMillionMicroUsd, outputPerMillionMicroUsd);
   if (dearestRate === 0) {
     return CostClass.FREE;
   }
-  if (dearestRate < AGGREGATOR_CHEAP_BELOW_RATE_MICRO_USD) {
+  if (dearestRate < edges.standardFrom) {
     return CostClass.CHEAP;
   }
-  if (dearestRate < AGGREGATOR_STANDARD_BELOW_RATE_MICRO_USD) {
+  if (dearestRate < edges.premiumFrom) {
     return CostClass.STANDARD;
   }
-  return dearestRate < AGGREGATOR_PREMIUM_BELOW_RATE_MICRO_USD
-    ? CostClass.PREMIUM
-    : CostClass.ULTRA;
+  return dearestRate < edges.ultraFrom ? CostClass.PREMIUM : CostClass.ULTRA;
 }
 
 export function buildAggregatorCostSeedEntries(

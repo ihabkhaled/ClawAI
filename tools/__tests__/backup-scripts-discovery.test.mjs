@@ -8,7 +8,13 @@ import { writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { describe, test } from 'node:test';
 
-import { DEFAULT_CONTAINERS, bashBinary, run } from './helpers/backup-fakes.mjs';
+import {
+  DEFAULT_CONTAINERS,
+  bashBinary,
+  readWorld,
+  remoteRoot,
+  run,
+} from './helpers/backup-fakes.mjs';
 import { onlyRun, output, runFiles, world } from './helpers/backup-suite.mjs';
 
 describe('discovery and the coverage guard', () => {
@@ -46,6 +52,28 @@ describe('discovery and the coverage guard', () => {
     const result = run(dir, 'claw-backup.sh');
     assert.equal(result.status, 0, output(result));
     assert.ok(runFiles(dir, onlyRun(dir)).includes('redis__claw-brand-new.rdb.zst.age'));
+  });
+
+  test('a volume folder that cannot be reached is read through its own container, never a new one', () => {
+    // The security watchdog raises a high alert for every container it does not know.
+    const dir = world();
+    const result = run(dir, 'claw-backup.sh', [], { FAKE_VOLUME_DIR: 'not-there' });
+    assert.equal(result.status, 0, output(result));
+    const file = 'volume__file-storage-data.tar.zst.age';
+    assert.equal(
+      readWorld(dir, `${remoteRoot(dir).slice(dir.length + 1)}/${onlyRun(dir)}/${file}`),
+      'A:Z:tar of user-of-the-volume:/srv/data/.',
+    );
+    assert.equal(readWorld(dir, 'restore.log'), '', 'no container may be started');
+  });
+
+  test('a volume nobody can read fails the run instead of being left out', () => {
+    const dir = world();
+    const env = { FAKE_VOLUME_DIR: 'not-there', FAKE_VOLUME_UNUSED: '1' };
+    const result = run(dir, 'claw-backup.sh', [], env);
+    assert.equal(result.status, 1, output(result));
+    assert.match(output(result), /volume:file-storage-data/u);
+    assert.equal(readWorld(dir, 'restore.log'), '', 'no container may be started');
   });
 
   test('a running database container with no backup file fails the run', () => {

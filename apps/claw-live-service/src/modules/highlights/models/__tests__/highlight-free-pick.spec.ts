@@ -495,7 +495,7 @@ describe('a Free job uses the user’s daily tokens', () => {
         estimatedTokens: ESTIMATE,
       },
     ]);
-    // What the provider reported (10 in, 5 out), as chat counts a reply: hidden thinking is not added.
+    // What the provider reported (10 in, 5 out), as chat counts a reply; what chat leaves apart is not added.
     expect(tokenMeter.settled).toEqual([
       { inputTokens: 10, outputTokens: 5, provider: 'ANTHROPIC', model: 'claude-small' },
     ]);

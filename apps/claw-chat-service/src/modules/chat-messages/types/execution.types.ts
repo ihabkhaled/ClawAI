@@ -24,7 +24,7 @@ import type {
   AnthropicMessage,
   AnthropicSystemTextBlock,
 } from './anthropic-message-shape.types';
-import type { GeminiContent, GeminiToolEvidence } from './gemini.types';
+import type { GeminiContent, GeminiThinkingConfig, GeminiToolEvidence } from './gemini.types';
 import type { VendorServerToolUsage } from './vendor-server-tools.types';
 import type { MediaGenerationRef } from './media-tools.types';
 import type { PluginCallRecord, PluginNotice } from './plugin-tools.types';
@@ -199,8 +199,9 @@ export type LlmResponse = {
   cachedAudioPromptTokens?: number;
   reasoningTokens?: number;
   /**
-   * Tokens the provider counted in its total and in no other field: Gemini's hidden thinking on the
-   * OpenAI-compatible surface. Never part of `outputTokens`, never billed; recorded (ADR-267).
+   * Tokens the provider counted in its total and in no other field, that no user is billed for: the thinking
+   * of a reply with no answer, or a gap nothing proves to be thinking. Proven thinking of an answered reply is
+   * in `outputTokens` and `reasoningTokens` instead (ADR-357), so output plus this is what the provider bills.
    */
   unreportedOutputTokens?: number;
   /** Set when this answer followed a promised search on a Compare or Consensus lane (ADR-227). */
@@ -243,6 +244,8 @@ export type LlmResponse = {
    * so the transcript still has it later.
    */
   reasoning?: string;
+  /** How long the model thought, measured on the provider stream. Absent means unknown, never zero. */
+  reasoningDurationMs?: number;
   imageGenerationId?: string;
   /** The image-service video generation this turn dispatched (ADR-137). */
   videoGenerationId?: string;
@@ -299,6 +302,8 @@ export type LlmResponse = {
   // compiling untouched; absent means "this call carried no tool catalog".
   toolCalls?: readonly NormalizedToolCall[];
   finishedForTools?: boolean;
+  /** The output limit cut a tool call: it was not read and nothing may run from this reply. */
+  toolCallCut?: boolean;
   // Tools the model asked for although this call offered no catalog (normal chat). A web search among them is
   // a promised search the turn still has to run (ADR-227).
   requestedTools?: readonly RequestedTool[];
@@ -355,7 +360,7 @@ export type OllamaGenerateRequest = {
   model: string;
   prompt: string;
   stream?: boolean;
-  think?: boolean;
+  think?: boolean | string;
   keep_alive?: string;
   images?: string[];
   options?: {
@@ -431,7 +436,7 @@ export type OllamaChatRequest = {
   // rather than a level, which is why effort on this lane resolves through
   // the boolean resolver and reports that intermediate levels are not
   // distinguishable here.
-  think?: boolean;
+  think?: boolean | string;
 };
 
 export type OllamaChatResponse = {
@@ -700,6 +705,7 @@ export type GeminiNativeChatRequest = {
   generationConfig?: {
     temperature?: number;
     maxOutputTokens?: number;
+    thinkingConfig?: GeminiThinkingConfig;
   };
 };
 
@@ -728,3 +734,6 @@ export type ImageMaskRefusalNotice = {
   /** Media was already made in this answer: the notice must not say nothing was made or charged. */
   afterResult?: boolean;
 };
+
+/** The measured thinking time of a response, on its own. */
+export type ReasoningDurationFields = Pick<LlmResponse, 'reasoningDurationMs'>;

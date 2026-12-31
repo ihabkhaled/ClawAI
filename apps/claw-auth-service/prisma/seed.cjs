@@ -23,6 +23,7 @@ const planTeamDescriptionSeeder = require('./seeders/plan-team-description.seede
 const creditPackagesSeeder = require('./seeders/credit-packages.seeder.cjs');
 const planPaygPercentSeeder = require('./seeders/plan-payg-percent.seeder.cjs');
 const planCallLimitsSeeder = require('./seeders/plan-call-limits.seeder.cjs');
+const planDeepResearchAccessSeeder = require('./seeders/plan-deep-research-access.seeder.cjs');
 const creditPackageRepricingSeeder = require('./seeders/credit-package-repricing.seeder.cjs');
 const planQuarterlySemiannualPricingSeeder = require('./seeders/plan-quarterly-semiannual-pricing.seeder.cjs');
 const planIntervalDiscountsSeeder = require('./seeders/plan-interval-discounts.seeder.cjs');
@@ -460,6 +461,10 @@ async function seed() {
   // 3e. Abuse auto-suspension settings (visible, editable rows) and the device marks of accounts
   //     already banned for life (ADR-233). Creates only what is missing; edited values survive.
   await runVersionedSeeder(prisma, abuseDefenseSeeder);
+
+  // 3e-2. The two Deep research plan facts (may start under the price policy, report retention). After the
+  //     catalogue, so the plans exist; fills only empty columns, so an administrator's value survives.
+  await runVersionedSeeder(prisma, planDeepResearchAccessSeeder);
 
   // 3f. The seeders above publish price versions without their frozen shares. Fills only empty ones.
   await priceVersionShares.run(prisma);

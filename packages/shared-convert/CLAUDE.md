@@ -1,5 +1,7 @@
 # shared-convert
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
+
 Everything a service needs to call the convert worker, and the worker needs to answer. No I/O except
 `sendJob`. Used by claw-file-service (the only caller) and claw-convert-worker.
 

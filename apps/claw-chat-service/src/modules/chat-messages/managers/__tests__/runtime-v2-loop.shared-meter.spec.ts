@@ -224,6 +224,7 @@ describe('RuntimeV2LoopManager on the shared meter', () => {
         'owner_1',
         'GEMINI',
         'gemini-2.5-flash',
+        {},
       );
       expect(callProvider).not.toHaveBeenCalled();
       expect(store.terminalize.mock.calls[0]?.[0]).toMatchObject({

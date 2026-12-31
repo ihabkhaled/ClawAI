@@ -29,6 +29,13 @@ export type DeepResearchReportText = {
   sources: string;
   coverage: string;
   coverageLanguages: string;
+  /** Marks beside a source in the list, decided by code. `alsoStatedBy` is followed by source numbers. */
+  primarySource: string;
+  alsoStatedBy: string;
+  /** The planned languages that gave nothing, by why (plan 6.4). A failed search is never "nothing found". */
+  languagesNothing: string;
+  languagesFailed: string;
+  languagesSkipped: string;
   partial: string;
   addressRemoved: string;
   failed: string;
@@ -58,6 +65,9 @@ type Words = {
   parts: readonly [string, string, string, string];
   coverage: string;
   coverageLanguages: string;
+  languagesNothing: string;
+  languagesFailed: string;
+  languagesSkipped: string;
   partial: string;
   addressRemoved: string;
   failed: string;
@@ -68,6 +78,8 @@ type Words = {
   readHow: readonly string[];
   /** State-run, mainstream, independent, not labelled. */
   ownership: readonly string[];
+  /** Primary source, also stated by. */
+  marks: readonly [string, string];
 };
 
 const mapOf = (keys: readonly string[], values: readonly string[]): ReadonlyMap<string, string> =>
@@ -84,6 +96,9 @@ function textOf(words: Words): DeepResearchReportText {
     sources: words.parts[3],
     coverage: words.coverage,
     coverageLanguages: words.coverageLanguages,
+    languagesNothing: words.languagesNothing,
+    languagesFailed: words.languagesFailed,
+    languagesSkipped: words.languagesSkipped,
     partial: words.partial,
     addressRemoved: words.addressRemoved,
     failed: words.failed,
@@ -93,6 +108,8 @@ function textOf(words: Words): DeepResearchReportText {
     cardRunRefused: `${words.card[2]} ${words.notCounted}`,
     readHow: mapOf(READ_ROUTES, words.readHow),
     ownership: mapOf(OWNERSHIP, words.ownership),
+    primarySource: words.marks[0],
+    alsoStatedBy: words.marks[1],
   };
 }
 
@@ -109,6 +126,9 @@ const ENGLISH = textOf({
   coverage:
     'Coverage: {searches} searches, {links} links seen, {read} pages read, {notOpened} not opened.',
   coverageLanguages: ' Languages: {languages}.',
+  languagesNothing: ' No relevant result: {languages}.',
+  languagesFailed: ' Search failed: {languages}.',
+  languagesSkipped: ' Not searched: {languages}.',
   partial: DEEP_RESEARCH_PARTIAL_NOTE,
   addressRemoved: '(address removed)',
   notCounted:
@@ -128,6 +148,7 @@ const ENGLISH = textOf({
     'search snippet only',
   ],
   ownership: ['state-run', 'mainstream', 'independent', 'not labelled'],
+  marks: ['primary source', 'also stated by'],
 });
 
 /**
@@ -158,6 +179,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'التغطية: {searches} عمليات بحث، و{links} رابطًا ظهر، و{read} صفحة قُرئت، و{notOpened} لم تُفتح.',
       coverageLanguages: ' اللغات: {languages}.',
+      languagesNothing: ' بلا نتيجة ذات صلة: {languages}.',
+      languagesFailed: ' فشل البحث: {languages}.',
+      languagesSkipped: ' لم يُبحث بها: {languages}.',
       partial: 'هذا التقرير جزئي: نفدت حصة الرموز لديك أو تعذّرت كتابة قسم. الأقسام أدناه مكتملة.',
       addressRemoved: '(تم حذف العنوان)',
       notCounted: 'لم تُحتسب هذه المهمة من حصتك، وأُعيد إليك أي مبلغ دُفع عنها.',
@@ -171,6 +195,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'مقتطف البحث فقط',
       ],
       ownership: ['تديره الدولة', 'إعلام رئيسي', 'مستقل', 'بلا تصنيف'],
+      marks: ['مصدر أولي', 'يذكره أيضًا'],
       card: [
         'اكتمل البحث العميق. يجيب كل نموذج من هذه المصادر نفسها، أدناه.',
         'لم يجد البحث العميق مصادر لهذا السؤال، لذا لم يُسأل أي نموذج.',
@@ -200,6 +225,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Couverture : {searches} recherches, {links} liens vus, {read} pages lues, {notOpened} non ouvertes.',
       coverageLanguages: ' Langues : {languages}.',
+      languagesNothing: ' Aucun résultat pertinent : {languages}.',
+      languagesFailed: ' Recherche échouée : {languages}.',
+      languagesSkipped: ' Non recherchées : {languages}.',
       partial:
         "Ce rapport est partiel : votre limite de jetons est épuisée ou une section n'a pas pu être rédigée. Les sections ci-dessous sont complètes.",
       addressRemoved: '(adresse supprimée)',
@@ -216,6 +244,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'extrait de recherche seulement',
       ],
       ownership: ["d'État", 'grand public', 'indépendant', 'non classé'],
+      marks: ['source primaire', 'confirmé aussi par'],
       card: [
         'La recherche approfondie est terminée. Chaque modèle répond à partir de ces mêmes sources, ci-dessous.',
         "La recherche approfondie n'a trouvé aucune source pour cette question, aucun modèle n'a donc été interrogé.",
@@ -250,6 +279,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Copertura: {searches} ricerche, {links} link visti, {read} pagine lette, {notOpened} non aperte.',
       coverageLanguages: ' Lingue: {languages}.',
+      languagesNothing: ' Nessun risultato pertinente: {languages}.',
+      languagesFailed: ' Ricerca non riuscita: {languages}.',
+      languagesSkipped: ' Non cercate: {languages}.',
       partial:
         'Questo rapporto è parziale: il tuo limite di token è esaurito o una sezione non ha potuto essere scritta. Le sezioni qui sotto sono complete.',
       addressRemoved: '(indirizzo rimosso)',
@@ -266,6 +298,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'solo estratto di ricerca',
       ],
       ownership: ['statale', 'mainstream', 'indipendente', 'non classificata'],
+      marks: ['fonte primaria', 'riportato anche da'],
       card: [
         'La ricerca approfondita è terminata. Ogni modello risponde da queste stesse fonti, qui sotto.',
         'La ricerca approfondita non ha trovato fonti per questa domanda, quindi nessun modello è stato interrogato.',
@@ -300,6 +333,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Abdeckung: {searches} Suchen, {links} Links gesehen, {read} Seiten gelesen, {notOpened} nicht geöffnet.',
       coverageLanguages: ' Sprachen: {languages}.',
+      languagesNothing: ' Kein passendes Ergebnis: {languages}.',
+      languagesFailed: ' Suche fehlgeschlagen: {languages}.',
+      languagesSkipped: ' Nicht durchsucht: {languages}.',
       partial:
         'Dieser Bericht ist unvollständig: Ihr Token-Limit ist aufgebraucht oder ein Abschnitt konnte nicht geschrieben werden. Die Abschnitte unten sind vollständig.',
       addressRemoved: '(Adresse entfernt)',
@@ -316,6 +352,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'nur Suchauszug',
       ],
       ownership: ['staatlich', 'Mainstream', 'unabhängig', 'nicht eingestuft'],
+      marks: ['Primärquelle', 'auch genannt von'],
       card: [
         'Die Tiefenrecherche ist abgeschlossen. Jedes Modell antwortet aus denselben Quellen, unten.',
         'Die Tiefenrecherche hat für diese Frage keine Quellen gefunden, daher wurde kein Modell gefragt.',
@@ -345,6 +382,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Cobertura: {searches} búsquedas, {links} enlaces vistos, {read} páginas leídas, {notOpened} sin abrir.',
       coverageLanguages: ' Idiomas: {languages}.',
+      languagesNothing: ' Sin resultados pertinentes: {languages}.',
+      languagesFailed: ' La búsqueda falló: {languages}.',
+      languagesSkipped: ' Sin buscar: {languages}.',
       partial:
         'Este informe es parcial: se agotó tu límite de tokens o no se pudo redactar una sección. Las secciones de abajo están completas.',
       addressRemoved: '(dirección eliminada)',
@@ -360,6 +400,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'solo fragmento de búsqueda',
       ],
       ownership: ['estatal', 'convencional', 'independiente', 'sin clasificar'],
+      marks: ['fuente primaria', 'también lo afirman'],
       card: [
         'La investigación profunda ha terminado. Cada modelo responde a partir de estas mismas fuentes, abajo.',
         'La investigación profunda no encontró fuentes para esta pregunta, así que no se consultó a ningún modelo.',
@@ -389,6 +430,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Охват: поисков {searches}, увидено ссылок {links}, прочитано страниц {read}, не открыто {notOpened}.',
       coverageLanguages: ' Языки: {languages}.',
+      languagesNothing: ' Нет подходящих результатов: {languages}.',
+      languagesFailed: ' Поиск не удался: {languages}.',
+      languagesSkipped: ' Поиск не проводился: {languages}.',
       partial:
         'Этот отчёт неполный: исчерпан лимит токенов или не удалось написать раздел. Разделы ниже завершены.',
       addressRemoved: '(адрес удалён)',
@@ -404,6 +448,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'только фрагмент из поиска',
       ],
       ownership: ['государственный', 'массовый', 'независимый', 'без метки'],
+      marks: ['первоисточник', 'то же у'],
       card: [
         'Глубокое исследование завершено. Каждая модель отвечает по этим же источникам, ниже.',
         'Глубокое исследование не нашло источников по этому вопросу, поэтому ни одна модель не спрашивалась.',
@@ -433,6 +478,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Cobertura: {searches} buscas, {links} links vistos, {read} páginas lidas, {notOpened} não abertas.',
       coverageLanguages: ' Idiomas: {languages}.',
+      languagesNothing: ' Sem resultados relevantes: {languages}.',
+      languagesFailed: ' A pesquisa falhou: {languages}.',
+      languagesSkipped: ' Não pesquisados: {languages}.',
       partial:
         'Este relatório é parcial: seu limite de tokens acabou ou uma seção não pôde ser escrita. As seções abaixo estão completas.',
       addressRemoved: '(endereço removido)',
@@ -449,6 +497,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'apenas trecho da busca',
       ],
       ownership: ['estatal', 'convencional', 'independente', 'sem classificação'],
+      marks: ['fonte primária', 'também afirmado por'],
       card: [
         'A pesquisa profunda terminou. Cada modelo responde a partir destas mesmas fontes, abaixo.',
         'A pesquisa profunda não encontrou fontes para esta pergunta, então nenhum modelo foi consultado.',
@@ -477,6 +526,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       parts: ['सारांश', 'जहाँ स्रोत असहमत हैं', 'जिसकी पुष्टि नहीं हो सकी', 'स्रोत'],
       coverage: 'कवरेज: {searches} खोजें, {links} लिंक देखे गए, {read} पृष्ठ पढ़े गए, {notOpened} नहीं खुले।',
       coverageLanguages: ' भाषाएँ: {languages}।',
+      languagesNothing: ' कोई प्रासंगिक परिणाम नहीं: {languages}।',
+      languagesFailed: ' खोज विफल रही: {languages}।',
+      languagesSkipped: ' खोज नहीं की गई: {languages}।',
       partial:
         'यह रिपोर्ट आंशिक है: आपकी टोकन सीमा समाप्त हो गई या कोई खंड नहीं लिखा जा सका। नीचे के खंड पूर्ण हैं।',
       addressRemoved: '(पता हटाया गया)',
@@ -492,6 +544,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'केवल खोज अंश',
       ],
       ownership: ['सरकारी', 'मुख्यधारा', 'स्वतंत्र', 'अवर्गीकृत'],
+      marks: ['प्राथमिक स्रोत', 'यह भी कहा है'],
       card: [
         'गहन शोध पूरा हुआ। हर मॉडल इन्हीं स्रोतों से उत्तर देता है, नीचे।',
         'गहन शोध को इस प्रश्न के लिए कोई स्रोत नहीं मिला, इसलिए किसी मॉडल से नहीं पूछा गया।',
@@ -521,6 +574,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'カバー範囲: 検索 {searches} 件、確認したリンク {links} 件、読んだページ {read} 件、未開封 {notOpened} 件。',
       coverageLanguages: ' 言語: {languages}。',
+      languagesNothing: ' 関連する結果なし：{languages}。',
+      languagesFailed: ' 検索失敗：{languages}。',
+      languagesSkipped: ' 未検索：{languages}。',
       partial:
         'このレポートは一部のみです。トークン上限に達したか、セクションを作成できませんでした。以下のセクションは完成しています。',
       addressRemoved: '(アドレスを削除)',
@@ -536,6 +592,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         '検索スニペットのみ',
       ],
       ownership: ['国営', '主流', '独立系', 'ラベルなし'],
+      marks: ['一次情報源', '同様の記述'],
       card: [
         'ディープリサーチが完了しました。各モデルは下の同じ情報源から回答します。',
         'ディープリサーチはこの質問の情報源を見つけられなかったため、どのモデルにも質問していません。',
@@ -565,6 +622,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'ขอบเขต: ค้นหา {searches} ครั้ง เห็นลิงก์ {links} รายการ อ่าน {read} หน้า ไม่ได้เปิด {notOpened} หน้า',
       coverageLanguages: ' ภาษา: {languages}',
+      languagesNothing: ' ไม่พบผลลัพธ์ที่เกี่ยวข้อง: {languages}',
+      languagesFailed: ' การค้นหาล้มเหลว: {languages}',
+      languagesSkipped: ' ไม่ได้ค้นหา: {languages}',
       partial: 'รายงานนี้ไม่สมบูรณ์: โควตาโทเคนของคุณหมดหรือเขียนบางส่วนไม่ได้ ส่วนด้านล่างเสร็จสมบูรณ์แล้ว',
       addressRemoved: '(ลบที่อยู่แล้ว)',
       notCounted: 'งานนี้ไม่ถูกนับในโควตาของคุณ และเงินที่จ่ายไปแล้วถูกคืนให้',
@@ -578,6 +638,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'เฉพาะข้อความตัดตอนจากการค้นหา',
       ],
       ownership: ['รัฐบาลดำเนินการ', 'สื่อกระแสหลัก', 'อิสระ', 'ไม่ได้จัดประเภท'],
+      marks: ['แหล่งข้อมูลปฐมภูมิ', 'ระบุไว้เช่นกันโดย'],
       card: [
         'การวิจัยเชิงลึกเสร็จแล้ว แต่ละโมเดลตอบจากแหล่งข้อมูลเดียวกันนี้ ด้านล่าง',
         'การวิจัยเชิงลึกไม่พบแหล่งข้อมูลสำหรับคำถามนี้ จึงไม่ได้ถามโมเดลใด',
@@ -607,6 +668,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'پوشش: {searches} جست‌وجو، {links} پیوند دیده‌شده، {read} صفحه خوانده‌شده، {notOpened} باز نشده.',
       coverageLanguages: ' زبان‌ها: {languages}.',
+      languagesNothing: ' بدون نتیجهٔ مرتبط: {languages}.',
+      languagesFailed: ' جست‌وجو ناموفق بود: {languages}.',
+      languagesSkipped: ' جست‌وجو نشد: {languages}.',
       partial:
         'این گزارش ناقص است: سقف توکن شما تمام شد یا نوشتن یک بخش ممکن نشد. بخش‌های زیر کامل‌اند.',
       addressRemoved: '(نشانی حذف شد)',
@@ -621,6 +685,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'فقط گزیدهٔ جست‌وجو',
       ],
       ownership: ['دولتی', 'جریان اصلی', 'مستقل', 'بدون برچسب'],
+      marks: ['منبع دست اول', 'همچنین در'],
       card: [
         'پژوهش عمیق تمام شد. هر مدل از همین منابع پاسخ می‌دهد، در ادامه.',
         'پژوهش عمیق برای این پرسش منبعی نیافت، پس از هیچ مدلی پرسیده نشد.',
@@ -650,6 +715,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         '覆盖范围：搜索 {searches} 次，查看链接 {links} 个，阅读页面 {read} 个，未打开 {notOpened} 个。',
       coverageLanguages: ' 语言：{languages}。',
+      languagesNothing: ' 无相关结果：{languages}。',
+      languagesFailed: ' 搜索失败：{languages}。',
+      languagesSkipped: ' 未搜索：{languages}。',
       partial: '此报告不完整：您的令牌额度已用完，或某一部分无法撰写。以下各部分是完整的。',
       addressRemoved: '（已移除地址）',
       notCounted: '此任务未计入您的额度，已付款项均已退还。',
@@ -663,6 +731,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         '仅搜索摘要',
       ],
       ownership: ['官方背景', '主流', '独立', '未标注'],
+      marks: ['一手来源', '同样见于'],
       card: [
         '深度研究已完成。每个模型都根据下面这些相同的来源作答。',
         '深度研究没有为此问题找到来源，因此没有询问任何模型。',

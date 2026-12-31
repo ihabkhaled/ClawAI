@@ -10,6 +10,7 @@ import {
 import { useTranslation } from '@/lib/i18n';
 import type {
   FallbackAttemptInfo,
+  LaneLiveText,
   LiveFlushStreamEvent,
   RouterProgressStageEvent,
   RouterStreamEvent,
@@ -22,6 +23,7 @@ import type { NarrationEntry } from '@/types/narration.types';
 import { connectSse, isSimpleProgressStreamEvent, logger } from '@/utilities';
 import { applyAnswerSegment } from '@/utilities/answer-segments.utility';
 import { resolveChatStreamError } from '@/utilities/chat-stream-error.utility';
+import { appendLaneDelta } from '@/utilities/lane-live-text.utility';
 import { createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
 /**
@@ -104,6 +106,8 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
   // on the throttled METRICS events to avoid one React render per token.
   const contentRef = useRef('');
   const reasoningRef = useRef('');
+  // A multi-model run's lanes, so their words are never interleaved in the one bubble.
+  const laneTextRef = useRef<Map<string, LaneLiveText>>(new Map());
   // Pending frame for the coalesced content flush. CONTENT_DELTA fires per
   // token; painting each one would be a render per token, and painting none —
   // which is what happened before — means the answer appears in one lump
@@ -140,6 +144,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     setCurrentStageLabel(null);
     contentRef.current = '';
     reasoningRef.current = '';
+    laneTextRef.current = new Map();
     hasPendingFlushRef.current = false;
     progressStagesRef.current = [];
     processedEventIdsRef.current = new Set();
@@ -204,6 +209,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     hasReplayGapRef.current = true;
     contentRef.current = '';
     reasoningRef.current = '';
+    laneTextRef.current = new Map();
     setAnswerSegments([]);
     flushLive(null, true);
     setReplayGapAt(Date.now());
@@ -370,18 +376,35 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             // This round's streamed words are the bubble now, so they leave the live text.
             cancelScheduledFlush();
             contentRef.current = '';
+            laneTextRef.current = new Map();
             flushLive(null, true);
             setAnswerSegments((prev) => applyAnswerSegment(prev, parsed.segment));
             return;
           }
 
           if (parsed.type === StreamEventType.CONTENT_DELTA && !hasReplayGapRef.current) {
-            contentRef.current += parsed.delta ?? '';
+            contentRef.current =
+              parsed.laneId === undefined
+                ? contentRef.current + (parsed.delta ?? '')
+                : appendLaneDelta(
+                    laneTextRef.current,
+                    { ...parsed, laneId: parsed.laneId },
+                    'content',
+                    parsed.delta ?? '',
+                  );
             scheduleLiveFlush();
           }
 
           if (parsed.type === StreamEventType.REASONING_DELTA && !hasReplayGapRef.current) {
-            reasoningRef.current += parsed.reasoningDelta ?? '';
+            reasoningRef.current =
+              parsed.laneId === undefined
+                ? reasoningRef.current + (parsed.reasoningDelta ?? '')
+                : appendLaneDelta(
+                    laneTextRef.current,
+                    { ...parsed, laneId: parsed.laneId },
+                    'reasoning',
+                    parsed.reasoningDelta ?? '',
+                  );
             flushLive(parsed, true);
           }
 
@@ -419,7 +442,12 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
                 : FallbackFailureType.ERROR,
             };
             setFallbackAttempts((prev) => [...prev, attempt]);
-            // The next model starts the turn over; the failed one's bubbles are not its answer.
+            // The next model starts the turn over; the failed one's words and bubbles are not its answer.
+            cancelScheduledFlush();
+            contentRef.current = '';
+            reasoningRef.current = '';
+            laneTextRef.current = new Map();
+            flushLive(null, true);
             setAnswerSegments([]);
             upsertStage(parsed, VisibleProgressStageStatus.ACTIVE);
           }
@@ -449,6 +477,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             cancelScheduledFlush();
             contentRef.current = '';
             reasoningRef.current = '';
+            laneTextRef.current = new Map();
             hasReplayGapRef.current = false;
             setAnswerSegments([]);
             flushLive(null, true);

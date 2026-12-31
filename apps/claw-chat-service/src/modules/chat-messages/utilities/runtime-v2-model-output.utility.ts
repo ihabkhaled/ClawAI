@@ -1,8 +1,17 @@
 import {
+  RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS,
+  RUNTIME_V2_ARABIC_OFFER_PATTERN,
   RUNTIME_V2_ASK_PATTERN,
+  RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS,
+  RUNTIME_V2_BARE_CONTINUE_QUESTIONS,
+  RUNTIME_V2_BARE_CONTINUE_REQUESTS,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
+  RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN,
   RUNTIME_V2_CODE_SPAN_PATTERN,
+  RUNTIME_V2_CONFIRM_REQUEST_PATTERN,
+  RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
+  RUNTIME_V2_CONTINUE_QUESTION_PATTERNS,
   RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE,
   RUNTIME_V2_HOLLOW_COMPLETION_PATTERN,
   RUNTIME_V2_HOLLOW_COMPLETION_REMAINDER_CHARACTERS,
@@ -12,14 +21,17 @@ import {
   RUNTIME_V2_NATIVE_NARRATION_INSTRUCTION,
   RUNTIME_V2_NO_TOOLS_INSTRUCTION,
   RUNTIME_V2_OFFER_PATTERN,
+  RUNTIME_V2_OPENING_TOOL_REQUEST_PATTERN,
   RUNTIME_V2_REPAIR_INSTRUCTION,
   RUNTIME_V2_REPORT_LEAD_IN_PATTERNS,
   RUNTIME_V2_REPORT_OPENING_PATTERN,
+  RUNTIME_V2_RISKY_ACTION_PATTERNS,
   RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS,
   RUNTIME_V2_TOOL_CALL_TAG_PATTERN,
   RUNTIME_V2_TOOL_OBJECT_SCAN_LIMIT,
   RUNTIME_V2_TOOL_REQUEST_KEY_ALIASES,
   RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE,
+  RUNTIME_V2_TRUNCATED_TOOL_REQUEST_AT_OPENING_PATTERN,
   RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN,
   RUNTIME_V2_UNFULFILLED_INTENT_MAX_CHARACTERS,
   RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS,
@@ -39,6 +51,7 @@ import {
 
 export {
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
+  RUNTIME_V2_CONTINUE_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
   RUNTIME_V2_MODEL_INSTRUCTION,
@@ -95,6 +108,57 @@ export function isUnfulfilledIntent(content: string): boolean {
   return announcesWork(sentencesOwedByTheModel(content).join(' '));
 }
 
+/** The reply ends with a bare "shall I continue?" and names no destructive action: safe to answer for the user. */
+export function asksToContinue(content: string): boolean {
+  return !namesRiskyAction(content) && isBareContinue(sentencesOf(content).at(-1) ?? '');
+}
+
+/** The sentence's last clause, without its closing mark, is one of the bare phrases. */
+function isBareContinue(sentence: string): boolean {
+  const clause = (
+    withoutDiacritics(sentence)
+      .split(/[,;:—–،؛]| - /u)
+      .at(-1) ?? ''
+  )
+    .trim()
+    .toLowerCase();
+  const phrase = clause.replace(/[?؟.!]$/u, '').trim();
+  return /[?؟]$/u.test(clause)
+    ? RUNTIME_V2_BARE_CONTINUE_QUESTIONS.has(phrase) ||
+        RUNTIME_V2_BARE_CONTINUE_REQUESTS.has(phrase)
+    : RUNTIME_V2_BARE_CONTINUE_REQUESTS.has(phrase);
+}
+
+/**
+ * The reply asks for something only the user may answer: a question whose ending names a destructive or
+ * out-of-scope action, or a "shall I continue ...?" that is more than the bare one. No correction may push past it.
+ */
+export function waitsForTheUser(content: string): boolean {
+  const ending = withoutDiacritics(sentencesOf(content).slice(-2).join(' '));
+  const asksToGoOn = RUNTIME_V2_CONTINUE_QUESTION_PATTERNS.some((pattern) => pattern.test(ending));
+  return namesRiskyAction(content)
+    ? asksToGoOn || /[?؟]\s*$/u.test(content) || RUNTIME_V2_CONFIRM_REQUEST_PATTERN.test(content)
+    : asksToGoOn && !asksToContinue(content);
+}
+
+function namesRiskyAction(content: string): boolean {
+  const text = withoutDiacritics(content);
+  return RUNTIME_V2_RISKY_ACTION_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+/** The call only reads: the one kind the reply to "shall I continue?" may make without the user. */
+export function isAutoContinueRead(request: {
+  readonly toolName: string;
+  readonly operation: string;
+  readonly arguments: Record<string, unknown>;
+}): boolean {
+  return (
+    !('transaction' in request.arguments) &&
+    (RUNTIME_V2_AUTO_CONTINUE_READ_OPERATIONS.get(request.toolName)?.has(request.operation) ??
+      false)
+  );
+}
+
 /** Whether the reply opens by reporting work as finished: "I created `src/a.ts`." */
 export function reportsFinishedWork(content: string): boolean {
   const opening = RUNTIME_V2_REPORT_LEAD_IN_PATTERNS.reduce(
@@ -117,15 +181,30 @@ export function isUnfulfilledIntentAfterTools(content: string): boolean {
 
 /** The reply's sentences without the offers that wait for the user's answer. */
 function sentencesOwedByTheModel(content: string): string[] {
-  const sentences = content
-    .replaceAll(/\s+/gu, ' ')
-    .trim()
-    .split(/(?<=[.!?]) /u);
+  const sentences = sentencesOf(content);
   return sentences.filter(
     (sentence, index) =>
       !RUNTIME_V2_OFFER_PATTERN.test(sentence) &&
+      !RUNTIME_V2_ARABIC_OFFER_PATTERN.test(withoutDiacritics(sentence)) &&
       !RUNTIME_V2_ASK_PATTERN.test(sentences[index - 1] ?? ''),
   );
+}
+
+function sentencesOf(content: string): string[] {
+  return content
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .split(/(?<=[.!?؟]) /u);
+}
+
+/** Arabic vowel marks are optional in writing, so patterns are matched without them. */
+function withoutDiacritics(text: string): string {
+  return text.replaceAll(/[\u064B-\u0652]/gu, '');
+}
+
+function announcesInArabic(normalized: string): boolean {
+  const ending = withoutDiacritics(sentencesOf(normalized).slice(-2).join(' '));
+  return RUNTIME_V2_ARABIC_ANNOUNCEMENT_PATTERNS.some((pattern) => pattern.test(ending));
 }
 
 function announcesWork(normalized: string): boolean {
@@ -140,7 +219,10 @@ function announcesWork(normalized: string): boolean {
     normalized.length <= RUNTIME_V2_UNFULFILLED_INTENT_MAX_CHARACTERS
       ? normalized
       : normalized.slice(-RUNTIME_V2_UNFULFILLED_INTENT_TAIL_CHARACTERS);
-  return RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS.some((pattern) => pattern.test(inspected));
+  return (
+    RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS.some((pattern) => pattern.test(inspected)) ||
+    announcesInArabic(inspected)
+  );
 }
 
 /**
@@ -265,6 +347,12 @@ function isToolRequestAttempt(document: unknown): boolean {
  * treated as the answer and shown to the user, so the run ends having done
  * nothing while displaying raw tool syntax.
  */
+function assertNotBrokenToolRequest(content: string): void {
+  if (RUNTIME_V2_OPENING_TOOL_REQUEST_PATTERN.test(content.trim())) {
+    throw new Error(RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE);
+  }
+}
+
 function assertNotDialectToolCall(content: string): void {
   const normalized = content.toLowerCase();
   if (
@@ -278,9 +366,56 @@ function assertNotDialectToolCall(content: string): void {
   // parse is a tool request that did not survive, not an answer. glm-5.2 sent
   // one whose object never closed, and half a tool request was shown to the
   // user as the assistant's response.
-  if (RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN.test(content)) {
+  //
+  // The discriminator appearing somewhere is NOT that signal. A finished
+  // answer routinely discusses the protocol, quotes it in backticks or shows a
+  // complete example, and asking only whether the key appears sent those
+  // answers into the repair loop as a request that "did not finish", ending
+  // the run UNREPAIRABLE. So the reply is read the way it is written: code
+  // spans and closed fences are quotation, and what is left counts only when an
+  // object opens on the discriminator and never closes, or the whole reply is
+  // itself an object that never closes.
+  if (isTruncatedToolRequestAttempt(withoutQuotedCode(content))) {
     throw new Error(RUNTIME_V2_TRUNCATED_TOOL_CALL_MESSAGE);
   }
+}
+
+/**
+ * Removes the parts of a reply that quote code rather than make a request:
+ * inline backtick spans and fenced blocks that are opened AND closed.
+ *
+ * An unclosed fence is deliberately kept — a model that opened a fence to hold
+ * its request and ran out of output is still cut off, and dropping the rest of
+ * the reply would hide the very object the guard looks for.
+ */
+function withoutQuotedCode(content: string): string {
+  return content
+    .replaceAll(RUNTIME_V2_CODE_SPAN_PATTERN, ' ')
+    .replaceAll(RUNTIME_V2_CLOSED_CODE_FENCE_PATTERN, ' ');
+}
+
+/**
+ * Whether a reply is a tool OBJECT that starts and never closes.
+ *
+ * Two shapes count, and both need the discriminator at the opening brace so a
+ * model that writes prose starting with another JSON object is still answered:
+ * the reply is one unfinished object, or narration precedes an unfinished
+ * object that opens on the discriminator directly.
+ */
+function isTruncatedToolRequestAttempt(content: string): boolean {
+  const trimmed = content.trim();
+  if (trimmed.length === 0) return false;
+  if (trimmed.startsWith('{')) {
+    return RUNTIME_V2_TRUNCATED_TOOL_REQUEST_PATTERN.test(trimmed) && !hasBalancedObject(trimmed);
+  }
+  const opening = RUNTIME_V2_TRUNCATED_TOOL_REQUEST_AT_OPENING_PATTERN.exec(trimmed);
+  // A closed object that failed to parse is a malformed request, not a cut-off
+  // one, and keeps the single repair an invalid body gets.
+  return opening !== null && firstJsonObject(trimmed.slice(opening.index)) === null;
+}
+
+function hasBalancedObject(text: string): boolean {
+  return firstJsonObject(text) !== null;
 }
 
 /**
@@ -418,6 +553,7 @@ export function parseRuntimeV2ModelOutput(
       // to start with a brace, not an attempt at a tool request, so it is
       // answered rather than repaired.
       assertNotDialectToolCall(content);
+      assertNotBrokenToolRequest(content);
       return { kind: 'final', content };
     }
     document = scanned.value;

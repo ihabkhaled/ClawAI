@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { resolveQuotaHeadroom } from '../utilities/quota-headroom.utility';
 import { tokenDetails } from '../utilities/token-details.utility';
@@ -9,6 +9,7 @@ import {
   QUOTA_WINDOW_MESSAGE,
 } from '../constants/quota-window-error.constants';
 import {
+  type BoughtCreditOptions,
   describeEntitlementsFailure,
   EntitlementsAdapter,
   EntitlementsRequestError,
@@ -19,7 +20,10 @@ import {
   type FileTryTurn,
   hasPermission,
   hasPlanFeature,
+  isCostClassOpen,
   isModelAllowedForUsage,
+  isModelHiddenByPlan,
+  isModelUnlockedByCredit,
   isPaygCreditExhaustedError,
   keepFeatureLease,
   ModelUsageType,
@@ -46,6 +50,7 @@ import {
   PlanModelAccessMode,
   QuotaWindow,
 } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { estimateTextTokens, mediaPriceConnector } from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
@@ -110,6 +115,9 @@ import type {
 import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
 import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
 import { currentClientKind } from '../utilities/client-surface.utility';
+import { holdForAnswer, thinkingOutsideLimit } from '../utilities/thinking-hold.utility';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { claimTurnCharge } from '../utilities/turn-charge.utility';
 import { toCreditGuardMode } from '../utilities/credit-guard.utility';
 import type { CreditGuardFacts } from '../types/credit-fallback.types';
@@ -134,7 +142,11 @@ export class AccessControlService {
   // Tokens each user's lab calls on this replica may still use, until their usage is recorded.
   private readonly labTokensInFlight = new Map<string, number>();
 
-  constructor(private readonly payg: PaygMeter) {
+  constructor(
+    private readonly payg: PaygMeter,
+    // Optional so the specs that build this by hand keep their shape; without it the registry defaults apply.
+    @Optional() private readonly settings?: CachedSettingsReader,
+  ) {
     this.adapter = new EntitlementsAdapter({
       authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
       serviceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
@@ -162,9 +174,19 @@ export class AccessControlService {
   async reserveCredit(input: PaygReserveInput): Promise<PaygHold> {
     await this.assertLocalCallStaysInWindow(input);
     const clientKind = currentClientKind();
+    const room = thinkingOutsideLimit(input)
+      ? readChatSetting(this.settings, chatSettingsRegistry.settings.grokThinkingHoldTokens)
+      : 0;
+    const roomy =
+      room === 0
+        ? input
+        : { ...input, requestedMaxOutputTokens: input.requestedMaxOutputTokens + room };
     try {
       // The app goes along for the usage row (analytics only; auth never prices on it).
-      return await this.payg.reserve(clientKind === undefined ? input : { ...input, clientKind });
+      const hold = await this.payg.reserve(
+        clientKind === undefined ? roomy : { ...roomy, clientKind },
+      );
+      return room === 0 ? hold : holdForAnswer(hold, input.requestedMaxOutputTokens);
     } catch (error: unknown) {
       throw this.toCreditException(error);
     }
@@ -317,6 +339,24 @@ export class AccessControlService {
     }
   }
 
+  // A model with no provider would skip every model check while routing guesses the provider and runs it.
+  private assertModelNamesProvider(
+    ent: UserEntitlements,
+    userId: string,
+    opts: SendMessageAccessOptions,
+  ): void {
+    if (!opts.model || opts.provider || ent.isAdmin) {
+      return;
+    }
+    this.logger.warn(`assertCanSendMessage: model without provider user=${userId} ${opts.model}`);
+    this.metrics.recordDenied(ModelAuthorizationDenialReason.PLAN, 0);
+    throw new BusinessException(
+      'The selected model is not available',
+      'MODEL_NOT_EXPOSED',
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
   async assertCanSendMessage(
     userId: string,
     opts: SendMessageAccessOptions = {},
@@ -329,6 +369,7 @@ export class AccessControlService {
     if (opts.requirePermission !== undefined) {
       this.assertPermissionGranted(ent, opts.requirePermission, userId);
     }
+    this.assertModelNamesProvider(ent, userId, opts);
     if (opts.provider && opts.model) {
       // Timed as one decision because that is what the caller waits on: the
       // plan check is local, the exposure check is a network hop, and only the
@@ -364,7 +405,7 @@ export class AccessControlService {
       throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
     }
     const ent = await this.assertCanSendMessage(userId, { provider, model, promptTokens });
-    await this.assertHighlightPickFacts(ent, userId, pick);
+    await this.assertHighlightPickFacts(ent, userId, pick, { honourBoughtCredit: true });
   }
 
   /**
@@ -383,7 +424,7 @@ export class AccessControlService {
     }
     const ent = await this.resolve(userId);
     try {
-      await this.assertModelAllowed(ent, provider, model, userId);
+      await this.assertModelAllowed(ent, provider, model, userId, undefined, {});
       await this.assertModelExposed(provider, model, userId);
     } catch (error: unknown) {
       if (error instanceof BusinessException && error.getStatus() === 403) {
@@ -398,6 +439,7 @@ export class AccessControlService {
     ent: UserEntitlements,
     userId: string,
     pick: HighlightPickAccessOptions,
+    credit: BoughtCreditOptions = {},
   ): Promise<void> {
     const { provider, model, hasImages } = pick;
     const costClass =
@@ -406,7 +448,7 @@ export class AccessControlService {
         : undefined;
     if (
       isMediaPickLocked(ent, provider) ||
-      !isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass)
+      !isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass, credit)
     ) {
       throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
     }
@@ -519,6 +561,10 @@ export class AccessControlService {
         return true;
       }
       await this.assertCanUsePickedReviewModel(userId, picked);
+      // A model only bought credit opens is the user's own pick, never the platform's (ADR-350).
+      if (isModelUnlockedByCredit(await this.resolve(userId), provider, model)) {
+        return false;
+      }
       if (isPaygExemptProvider(provider)) {
         return true;
       }
@@ -551,7 +597,9 @@ export class AccessControlService {
         : undefined;
     if (
       !isMediaPickLocked(ent, provider) &&
-      isModelAllowedForUsage(ent, provider, model, usage, costClass)
+      isModelAllowedForUsage(ent, provider, model, usage, costClass, {
+        honourBoughtCredit: true,
+      })
     ) {
       return;
     }
@@ -627,10 +675,15 @@ export class AccessControlService {
    * priced it by: a `local-ollama` pick is the catalog's `OLLAMA` row, and
    * routing has no price under `local-ollama`.
    */
-  async assertRoutedAgentModel(userId: string, provider: string, model: string): Promise<void> {
+  async assertRoutedAgentModel(
+    userId: string,
+    provider: string,
+    model: string,
+    credit: BoughtCreditOptions = { honourBoughtCredit: true },
+  ): Promise<void> {
     const ent = await this.resolve(userId);
     const costProvider = provider === OLLAMA_PROVIDER ? OLLAMA_CONNECTOR_PROVIDER : provider;
-    await this.assertModelAllowed(ent, provider, model, userId, costProvider);
+    await this.assertModelAllowed(ent, provider, model, userId, costProvider, credit);
   }
 
   /** The user's live entitlements. Throws what every plan gate throws, an expired trial included. */
@@ -1075,16 +1128,22 @@ export class AccessControlService {
     provider: string,
     model: string,
     costClass: ModelCostClass | null | undefined,
+    credit: BoughtCreditOptions,
   ): boolean {
     const hasAllowedCostClass =
       ent.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES ||
       (!isMediaPickLocked(ent, provider) &&
-        costClass !== null &&
-        costClass !== undefined &&
-        (ent.allowedCostClasses ?? []).includes(costClass));
+        isCostClassOpen(ent, provider, model, costClass, credit));
     return (
       hasAllowedCostClass &&
-      isModelAllowedForUsage(ent, provider, model, ModelUsageType.PRIMARY, costClass ?? undefined)
+      isModelAllowedForUsage(
+        ent,
+        provider,
+        model,
+        ModelUsageType.PRIMARY,
+        costClass ?? undefined,
+        credit,
+      )
     );
   }
 
@@ -1108,7 +1167,8 @@ export class AccessControlService {
     // Always asked: the picker shows the cost band on every plan. One cached, batched call that
     // never throws; an unanswered model simply carries no band.
     const asked = [...priced, ...ollamaCloudPricePairs(models)];
-    const classes = await this.exposure.getCostClasses(asked).catch(() => {
+    const bands = new Map<string, ModelCostClass | null>();
+    const classes = await this.exposure.getCostClasses(asked, bands).catch(() => {
       this.logger.warn('listModelAccess: cost classes unavailable, entries carry no band');
       return new Map<string, ModelCostClass | null>();
     });
@@ -1127,17 +1187,20 @@ export class AccessControlService {
       // A local model the runtime does not have would be refused on send, whatever the plan says.
       const allowed =
         !notInstalled.has(costClassKey(provider, model)) &&
-        this.isPrimaryModelAllowed(ent, provider, model, costClass);
-      const shown = shownCostClass(provider, model, costClass, classes);
+        this.isPrimaryModelAllowed(ent, provider, model, costClass, { honourBoughtCredit: true });
+      const shown = shownCostClass(provider, model, costClass, classes, bands);
       return {
         provider,
         model,
         allowed,
+        ...(isModelHiddenByPlan(ent, provider, model) ? { hidden: true } : {}),
         ...(shown ? { costClass: shown } : {}),
         // Allowed on the plan (or admin) means included, so no credit is spent; a refused model
         // is never "covered". On a plan with a price limit (ADR-162) a model above it is allowed
-        // but not covered: its request would draw credit instead of the free allowance.
-        coveredByAllowance: allowed && !aboveCap.has(key),
+        // but not covered: its request would draw credit instead of the free allowance. The same goes for a
+        // model only the user's bought credit opens (ADR-350).
+        coveredByAllowance:
+          allowed && !aboveCap.has(key) && !isModelUnlockedByCredit(ent, provider, model),
       };
     });
   }
@@ -1160,12 +1223,13 @@ export class AccessControlService {
     model: string,
     userId: string,
     costProvider: string = priceProviderOf(provider),
+    credit: BoughtCreditOptions = { honourBoughtCredit: true },
   ): Promise<void> {
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
         ? await this.exposure.getCostClass(costProvider, model)
         : undefined;
-    if (this.isPrimaryModelAllowed(ent, provider, model, costClass)) {
+    if (this.isPrimaryModelAllowed(ent, provider, model, costClass, credit)) {
       return;
     }
     this.logger.warn(`assertCanSendMessage: forbidden model user=${userId} ${provider}/${model}`);

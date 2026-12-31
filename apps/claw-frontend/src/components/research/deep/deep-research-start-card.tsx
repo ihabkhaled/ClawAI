@@ -2,7 +2,10 @@ import { useSearchParams } from 'next/navigation';
 
 import { DeepResearchAllowanceLine } from '@/components/research/deep/deep-research-allowance-line';
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
+import { DeepResearchDisclosureDialog } from '@/components/research/deep/deep-research-disclosure-dialog';
 import { DeepResearchModelField } from '@/components/research/deep/deep-research-model-field';
+import { DeepResearchScopeFields } from '@/components/research/deep/deep-research-scope-fields';
+import { DeepResearchVoiceStart } from '@/components/research/deep/deep-research-voice-start';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,6 +19,8 @@ import {
 import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
 import { jobNeedsPayment } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetFromQuery } from '@/utilities/deep-research-budget.utility';
+import { quoteBudgetOf } from '@/utilities/deep-research-quote.utility';
+import { plannedQueriesOf } from '@/utilities/deep-research.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 import { textFieldDirection } from '@/utilities/text-direction.utility';
 
@@ -34,11 +39,21 @@ export function DeepResearchStartCard({
   // A job bought with a budget (the monthly jobs are used, or a budget was picked on the billing card) is paid
   // from credit: the "you are not charged money" line is for included jobs only.
   const pickedBudget = budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY));
+  // A quoted person pays from credit: the monthly count says nothing about this job.
+  const quoted = form.quote;
   const buying =
-    allowance !== null &&
-    allowance.budget !== null &&
-    (pickedBudget !== null || jobNeedsPayment(allowance));
-  const extraJob = buying && !jobNeedsPayment(allowance);
+    quoted !== null ||
+    (allowance !== null &&
+      allowance.budget !== null &&
+      (pickedBudget !== null || jobNeedsPayment(allowance)));
+  const extraJob = quoted === null && buying && !jobNeedsPayment(allowance);
+  let consentBudget =
+    allowance === null
+      ? null
+      : budgetChoiceOf(allowance.budget, allowance.creditAvailableMicroUsd, pickedBudget);
+  if (quoted !== null) {
+    consentBudget = quoteBudgetOf(quoted, pickedBudget);
+  }
   return (
     <Card data-testid="deep-research-start">
       <CardHeader>
@@ -68,6 +83,16 @@ export function DeepResearchStartCard({
               onChange={(event) => form.change({ topic: event.target.value })}
             />
           </label>
+          {eligibility.disclosureCheck === true ? (
+            <DeepResearchVoiceStart
+              t={t}
+              onTranscript={(words) =>
+                form.change({
+                  topic: `${form.draft.topic} ${words}`.trim().slice(0, DEEP_RESEARCH_TOPIC_MAX),
+                })
+              }
+            />
+          ) : null}
           <label htmlFor="deep-questions" className="flex flex-col gap-1 text-sm font-medium">
             {t('deepResearch.form.questions')}
             <Textarea
@@ -101,19 +126,22 @@ export function DeepResearchStartCard({
               />
               <p className="text-muted-foreground text-xs">
                 {t('deepResearch.cost.limits', {
-                  queries: (startCaps ?? caps).maxQueries,
+                  queries: plannedQueriesOf(
+                    form.draft.maxQueries,
+                    (startCaps ?? caps).maxQueries,
+                    caps.maxQueries,
+                  ),
                   pages: (startCaps ?? caps).maxPages,
                   minutes: (startCaps ?? caps).maxMinutes,
                 })}
               </p>
-              <p className="text-muted-foreground text-xs">
-                {eligibility.pricesSet
-                  ? t('deepResearch.cost.estimate', {
-                      amount: formatEstimatedUsd(eligibility.estimatedMaxCostMicroUsd, locale),
-                    })
-                  : t('deepResearch.cost.noPrices')}
-              </p>
-              {allowance === null ? null : (
+              {/* A bought job is bounded by the budget picked for it. No amount: customers are sent none. */}
+              {buying ? null : (
+                <p className="text-muted-foreground text-xs" data-testid="deep-spend-stop">
+                  {t('deepResearch.cost.spendStop')}
+                </p>
+              )}
+              {allowance === null || quoted !== null ? null : (
                 <DeepResearchAllowanceLine t={t} allowance={allowance} locale={locale} />
               )}
             </div>
@@ -122,6 +150,12 @@ export function DeepResearchStartCard({
             t={t}
             model={form.draft.model}
             onPick={(model) => form.change({ model })}
+          />
+          <DeepResearchScopeFields
+            t={t}
+            locale={locale}
+            draft={form.draft}
+            onChange={form.change}
           />
           <label htmlFor="deep-focus" className="flex flex-col gap-1 text-sm font-medium">
             {t('deepResearchJobs.form.focus')}
@@ -153,24 +187,19 @@ export function DeepResearchStartCard({
             {form.isStarting ? t('deepResearch.form.starting') : t('deepResearch.form.start')}
           </Button>
         </form>
+        <DeepResearchDisclosureDialog t={t} locale={locale} disclosure={form.disclosure} />
         <DeepResearchConsentDialog
           t={t}
           locale={locale}
           open={form.consentOpen}
           extraJob={extraJob}
-          budget={
-            allowance === null
-              ? null
-              : budgetChoiceOf(
-                  allowance.budget,
-                  allowance.creditAvailableMicroUsd,
-                  budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY)),
-                )
-          }
+          quote={quoted}
+          budget={consentBudget}
           price={allowance === null ? '' : formatEstimatedUsd(allowance.priceMicroUsd, locale)}
           isStarting={form.isStarting}
           onConfirm={form.confirmPaid}
           onClose={form.dismissConsent}
+          options={form.options}
         />
       </CardContent>
     </Card>

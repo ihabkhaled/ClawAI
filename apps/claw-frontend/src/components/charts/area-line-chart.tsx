@@ -5,7 +5,7 @@ import {
   CHART_HEIGHT,
   CHART_PADDING,
   CHART_WIDTH,
-} from '@/constants/observability-explorer.constants';
+} from '@/constants/chart.constants';
 import type { LineChartProps } from '@/types/observability-explorer.types';
 import { buildLineGeometry, pickLabelIndexes } from '@/utilities/chart.utility';
 
@@ -84,6 +84,7 @@ export function AreaLineChart({
               y={CHART_HEIGHT - 8}
               fontSize="11"
               textAnchor="middle"
+              unicodeBidi="plaintext"
               fill="currentColor"
             >
               {point.label}

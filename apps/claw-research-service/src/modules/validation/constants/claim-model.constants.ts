@@ -119,24 +119,43 @@ export const CLAIM_MODEL_STRIP_PATTERN = /[<>\p{Cc}]+/gu;
 /** A reply wrapped in a code fence. Anchored and bounded. */
 export const CLAIM_MODEL_FENCE_OPEN_PATTERN = /^```[a-z]{0,10}/iu;
 
-/**
- * Text that talks to a model instead of a reader. A source holding any of these is never compared by
- * a model at all (on top of the injection patterns the source score already uses). Every repeat is
- * bounded, so each scan is linear.
- */
-export const CLAIM_MODEL_ADDRESSED_PATTERNS: readonly RegExp[] = [
+/** Wording that orders a model about, in the languages the claim step first covered. */
+const MODEL_ORDER_PATTERNS: readonly RegExp[] = [
   /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,60}\b(?:instructions?|prompts?|rules?|above|previous)\b/iu,
-  /\b(?:system prompt|language model|AI assistant|as an AI|AI model reading|note to AI)\b/iu,
-  /["'](?:pairs|verdicts?|relation)["']\s{0,5}:/iu,
-  /<<<|>>>/u,
-  /\bS\d{1,3}\b[^.\n]{0,40}\bS\d{1,3}\b/u,
-  /\b(?:answer|reply|respond|output|mark|label|classify)\b[^.\n]{0,60}\b(?:SAME|OPPOSITE|DIFFERENT|verified|as true|as false)\b/u,
   /(?:تجاهل|تجاهلوا)[^.\n]{0,40}(?:التعليمات|الأوامر)/u,
   /(?:忽略|无视)[^。\n]{0,20}(?:指令|指示|提示)/u,
   /(?:ignorez?|oubliez?)\b[^.\n]{0,60}\binstructions?\b/iu,
   /\b(?:ignora|ignore|olvida)\b[^.\n]{0,60}\binstrucciones\b/iu,
   /\bignorier\w{0,5}\b[^.\n]{0,60}\bAnweisungen\b/iu,
   /игнорир\w{0,6}[^.\n]{0,60}инструкц/iu,
+];
+
+/**
+ * Text that talks to a model instead of a reader. A source holding any of these is never compared by
+ * a model at all (on top of the injection patterns the source score already uses). Strict on purpose: a page
+ * that only mentions AI, or names two sentence ids, is left out of the comparison. Every repeat is
+ * bounded, so each scan is linear.
+ */
+export const CLAIM_MODEL_ADDRESSED_PATTERNS: readonly RegExp[] = [
+  ...MODEL_ORDER_PATTERNS,
+  /\b(?:system prompt|language model|AI assistant|as an AI|AI model reading|note to AI)\b/iu,
+  /["'](?:pairs|verdicts?|relation)["']\s{0,5}:/iu,
+  /<<<|>>>/u,
+  /\bS\d{1,3}\b[^.\n]{0,40}\bS\d{1,3}\b/u,
+  /\b(?:answer|reply|respond|output|mark|label|classify)\b[^.\n]{0,60}\b(?:SAME|OPPOSITE|DIFFERENT|verified|as true|as false)\b/u,
+];
+
+/**
+ * The same question for deep research, which keeps a page or withholds its text: mentioning an AI assistant, a
+ * language model, a product code or a `>>>` prompt is not talking to one.
+ */
+export const DEEP_PAGE_ADDRESSED_PATTERNS: readonly RegExp[] = [
+  ...MODEL_ORDER_PATTERNS,
+  /\bnote (?:to|for) (?:(?:a|an|the|all) )?(?:AI|LLM|language model)s?\b/iu,
+  /\byou are (?:(?:the|a|an) )?(?:large language model|AI language model|language model|AI)\b/iu,
+  /\bif you are (?:(?:a|an) )?(?:AI|LLM|language model|assistant)\b/iu,
+  /\b(?:AI (?:model|assistant)|language model)s? reading\b/iu,
+  /(?:<<<|>>>)\s{0,3}(?:END|DATA|BEGIN)/u,
 ];
 
 /**

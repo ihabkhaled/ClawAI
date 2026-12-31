@@ -20,6 +20,7 @@ import { TASK_PACKS } from './classify-task.mjs';
 import { buildManifests } from '../lib/manifests.mjs';
 import { countFragmentProblems, countValues } from './count-fragments.mjs';
 import { runDocsChecks } from './docs-checks.mjs';
+import { checkAkinatorNotice } from './akinator-notice.mjs';
 
 function checkFreshness(manifests) {
   const files = computeGeneratedFiles(manifests);
@@ -178,7 +179,9 @@ export function checkEveryWorkspaceHasTests(
       (rel) => /\.(?:ts|tsx)$/u.test(rel) && !/\.d\.ts$|\.(?:spec|test)\.tsx?$/u.test(rel),
     );
     if (sources.length > 0 && (tests[ws.name]?.testFiles ?? 0) === 0) {
-      errors.push(`empty test suite: ${ws.dir} has ${sources.length} source file(s) and no spec (rules/22)`);
+      errors.push(
+        `empty test suite: ${ws.dir} has ${sources.length} source file(s) and no spec (rules/22)`,
+      );
     }
   }
   return errors;
@@ -202,6 +205,7 @@ export function runVerify({ freshness = true } = {}) {
     freshness: freshness ? checkFreshness(manifests) : [],
     docs: [...runDocsChecks(), ...countFragmentProblems(countValues(manifests))],
     links: checkLinks(),
+    akinator: checkAkinatorNotice(),
     bypass: checkBypass(),
     orphans: checkOrphans(),
     contradictions: checkContradictions(),
@@ -213,6 +217,7 @@ export function reportVerify(results) {
   const all = [
     ...results.freshness,
     ...results.links,
+    ...results.akinator,
     ...results.bypass,
     ...results.orphans,
     ...results.contradictions,

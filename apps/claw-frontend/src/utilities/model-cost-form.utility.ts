@@ -56,7 +56,8 @@ export function isMissingOwnRates(
  *
  * A stand-in row starts empty. Its numbers are another model's: as editable
  * values, one click on Publish saved them as this model's own price. The cost
- * class is kept, because it is the class gating plan access right now.
+ * class is kept, because it is the class gating plan access right now. A model
+ * with no price version yet has none: the server derives it from the price.
  */
 export function buildModelCostFormState(row: ModelCostCatalogRow | null): ModelCostFormState {
   const own = isStandInPriceRow(row) ? null : row;
@@ -70,7 +71,7 @@ export function buildModelCostFormState(row: ModelCostCatalogRow | null): ModelC
     ),
     longContext: buildLongContextState(own),
     perUnit: buildPerUnitState(own),
-    costClass: toCostClass(row?.costClass),
+    costClass: row === null || row.version === 0 ? null : toCostClass(row.costClass),
   };
 }
 
@@ -161,6 +162,6 @@ export function buildPublishModelCostRequest(
     ),
     ...longContextRequestFields(state.longContext),
     ...perUnitRequestFields(row, state.perUnit),
-    costClass: state.costClass,
+    ...(state.costClass === null ? {} : { costClass: state.costClass }),
   };
 }

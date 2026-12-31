@@ -43,7 +43,10 @@ operator would flip. It does **not** apply to the things in "Constants that stay
    readable and no last-known-good exists; other keys fail to their default. "Registry is down" is a case the key's trade-off
    note answers.
 6. **Every change is audited.** A history table records key, old and new value, actor, reason and time. `PUT` carries
-   `expectedVersion` and a `reason`; `DELETE` resets to the default (and is audited the same way).
+   `expectedVersion` and a `reason`; `DELETE` resets to the default (and is audited the same way). A number that only its
+   editors may see says `confidential: true`, and the owning service hides it in the list, the history and the audit line
+   ([ADR-343](../docs/13-adr/adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md)). A share shown in whole percents
+   says `multipleOf`: `step` only guides the editor.
 7. **One generic admin page.** It reads the definitions and the bounds **from the server**, so a bound is never written in
    the frontend and cannot drift. A new key shows up with no frontend change. No hand-built settings form for a number.
 8. **Permissions.** `ADMIN_SETTINGS_MANAGE` (new, added with the registry) for writes, `ADMIN_SYSTEM_VIEW` for reads, and
@@ -158,6 +161,8 @@ const ceiling = await this.settings.get(FREE_TURN_CEILING_MICRO_USD);
 - **Review checklist** for the cases a token list cannot see: a renamed constant, a number inside a template, a number
   that is a switch in disguise.
 - **Architecture test** that no screen of a setting holds a bound (the page reads definitions from the server).
+
+- Mechanism: `tools/tunables/ratchet.mjs` - a new tunable constant fails.
 
 ## Related skills
 

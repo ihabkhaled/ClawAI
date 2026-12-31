@@ -248,7 +248,7 @@ type JwtPayload = {
 | user.role_changed             | Admin changes role            | none      |
 | rbac.role_assigned            | Role set on create or change  | audit     |
 | rbac.role_permissions_changed | Role created, edited, deleted | audit     |
-| user.deactivated              | Admin deactivates             | audit     |
+| user.deactivated              | Deactivate, ban, auto-block   | research  |
 
 ## Key Dependencies
 
@@ -898,6 +898,9 @@ Both routes are under `internal/credit`, need the service token and are not rout
 - `may-start` refuses only a user whose recorded cost has reached the limit. `expectedCostMicroUsd` is used for one thing:
   whether bought credit covers the work past the limit.
 - A hold is verified against the wallet the atomic step returns and undone if it no longer fits.
+- A hold refused on the grant window is split again between the grant and bought credit, at most
+  `CREDIT_HOLD_SPLIT_TRIES` times. Before (until 2026-12-31): parallel holds that emptied the grant between the read and
+  the atomic step made it refuse a user whose bought credit covered the hold.
 - `isCreditChargingOn(settings, userId)` is the one place that reads the switch: the main switch, else the pilot list.
   `planMoneyLimitMicroUsd(plan)` is the one place that reads the plan's money limit.
 - The pilot list is a system setting (`PUT admin/settings/payg.credit.pilot_user_ids`), not a tunables-registry entry:
@@ -1000,7 +1003,7 @@ in-turn tool calls (only a count) and image generation as a named tool; the
 
 ## Notifications (ADR-164, 2026-10-08)
 
-`modules/notifications`: consumes `user.notification_requested`, writes `user_notifications` (idempotent on user + dedupe key), emails through `AuthEmailAdapter.sendThreadNotification` in the person's language, and serves the signed-in person's list, read marks and channel preferences under `/api/v1/notifications` (own nginx location). Email kinds `THREAD_READY_FOR_REVIEW`, `THREAD_PUBLISHED`, `THREAD_FAILED` and the community kinds `THREAD_COMMENTED`, `THREAD_COMMENT_REPLIED`, `THREAD_MENTIONED`, `THREAD_REACTED`, `THREAD_COMMENT_REACTED`, `THREAD_CHANGE_REQUESTED` (ADR-180) exist in all 13 copy files. The community kinds carry `params { actorName, actorUsername, title, excerpt }` and a link ending in `#comment-<id>` for comment kinds. See ADR-164 and ADR-180. research-service sends `DEEP_RESEARCH_READY` and `DEEP_RESEARCH_FAILED` when a background research job ends: fixed copy, no params, link `/deep-research` ([ADR-281](../13-adr/adr-281-a-finished-deep-research-job-asks-academic-apis-writes-a-cited-report-and-tells-its-owner.md)).
+`modules/notifications`: consumes `user.notification_requested`, writes `user_notifications` (idempotent on user + dedupe key), emails through `AuthEmailAdapter.sendThreadNotification` in the person's language, and serves the signed-in person's list, read marks and channel preferences under `/api/v1/notifications` (own nginx location). Email kinds `THREAD_READY_FOR_REVIEW`, `THREAD_PUBLISHED`, `THREAD_FAILED` and the community kinds `THREAD_COMMENTED`, `THREAD_COMMENT_REPLIED`, `THREAD_MENTIONED`, `THREAD_REACTED`, `THREAD_COMMENT_REACTED`, `THREAD_CHANGE_REQUESTED` (ADR-180) exist in all 13 copy files. The community kinds carry `params { actorName, actorUsername, title, excerpt }` and a link ending in `#comment-<id>` for comment kinds. See ADR-164 and ADR-180. research-service sends `DEEP_RESEARCH_NEEDS_ANSWER` when a job waits at its accepted limit (deploy auth first), and `DEEP_RESEARCH_READY` and `DEEP_RESEARCH_FAILED` when a background research job ends: fixed copy, no params, link `/deep-research` ([ADR-281](../13-adr/adr-281-a-finished-deep-research-job-asks-academic-apis-writes-a-cited-report-and-tells-its-owner.md)).
 
 ### Web Push (ADR-166, 2026-10-11)
 
@@ -1187,7 +1190,7 @@ filter and in sign-in paths). One Redis fixed-window hit (`auth:abuse:sig:<code>
    `auth:abuse:sig-suspend:*`). It refuses administrators, super administrators and accounts already banned, picks the
    rung from the count of this account's un-lifted suspensions inside `escalationWindowDays`, writes the ban columns and
    the `abuse_suspensions` row in ONE transaction (`AbuseSuspensionRepository.apply`), closes every session, publishes
-   the ids to the revocation cache, writes the audit event and publishes `user.updated` (actor
+   the ids to the revocation cache, writes the audit event and publishes `user.deactivated` and `user.updated` (actor
    `system:abuse-defence`). The account's counters are then reset.
 3. With the kill switch OFF: stored and logged once at the crossing, nothing else.
 4. `TOKEN_REUSE` and `BANNED_DEVICE_SIGNIN` are UNCOUNTED: stored and flagged, never suspending.
@@ -1202,8 +1205,14 @@ out to be a replay), `LoginScreeningService.recordSuccess` (a banned device), an
 device rows within `lookbackDays` is banned for `blockDays` (`AUTO_ABUSE:ATTACK_BLOCK`), signed
 out, and its devices get `ATTACK_BLOCK` marks expiring with the ban. Administrators are skipped;
 an already banned account still gets marks; the ordinary unban lifts both. Answer:
-`{ blockedUserIds, markedDevices }`. Accounts sharing an address (office, mobile carrier) are all
+`{ blockedUserIds, accountIds, markedDevices }` (`accountIds`: every account acted on, for the undo). Accounts sharing an address (office, mobile carrier) are all
 blocked: the owner chose this on 2026-12-28.
+
+`POST /api/v1/internal/abuse/attack-unblock` (service token, never proxied), body
+`{ ip, blockedAt, actorUserId, accountIds? }` (at most 200 ids; without them the accounts are found by address), undoes
+one block: the bans that started within a minute of `blockedAt` and those accounts' `ATTACK_BLOCK` marks. Bans from
+another block, another rule or an administrator stay. Safe to repeat. Answer: `{ unblockedUserIds, liftedDevices }`; a
+failure is an error, never a silent partial success.
 
 `POST /api/v1/internal/abuse/signals` (service token, never proxied by nginx):
 
@@ -1269,6 +1278,9 @@ admin ban marks every hash in the account's `user_devices` rows (`BannedDeviceSe
 never throws). `RegistrationScreeningService` refuses a NEW sign-up on a marked device with `403 SIGNUP_UNAVAILABLE`
 (after the bot check, before the email-domain check); `LoginScreeningService` flags an existing account's sign-in on one.
 No foreign key on `source_user_id` on purpose (deleting the account must not free its device).
+The unique key is `(hash_kind, hash_value, source_user_id, reason_code)`. Raw SQL with `ON CONFLICT` (the seeder's
+backfill) must name those four columns: Postgres refuses any other list, which stops the seed on a fresh install
+before the Deep research plan facts, the price-version shares and the first administrator.
 
 ### What the user sees
 
@@ -1435,6 +1447,10 @@ Starter 10, Plus 15, Pro 20, Team 25, Scale 30, Unlimited no cap are unchanged.
   setting `deep_research.public` is `true`** (absent = false). Until the feature launches no plan card may name it;
   turn the setting on in the same release as the main Deep research switch. The admin plan view is never gated.
 - Counting (reserve, consume, release) and the overage price are the allowance slice's, not this one.
+- **2026-12-31:** `POST/PATCH /admin/plans` also take `deepResearchStartAllowed` (boolean or `null`) and
+  `deepResearchRetentionDays` (`0..3650` or `null`; 0 = never deleted, null = the plan's setting), and the audit line
+  records them. Once the price-rule cutover marker exists, the public catalogue adds `deepResearchPayAsYouGo` (never
+  true for the default or a trial plan) and the effective `deepResearchRetentionDays`; before that it adds neither.
 
 ### Thread budget `reserve` refusals (403)
 
@@ -1454,7 +1470,8 @@ Starter 10, Plus 15, Pro 20, Team 25, Scale 30, Unlimited no cap are unchanged.
 
 Cutting off or re-keying one (deactivate, reactivate, activate, status, ban, unban, passwords, sessions) answers
 `403 SUPER_ADMIN_REQUIRED` to an ordinary administrator. `PATCH /users/:id` with a status other than `ACTIVE`
-revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publishes `user.deactivated`.
+revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publishes `user.deactivated`. An admin ban, an
+automatic suspension and an attack block publish it too: research-service removes the account's public share links.
 
 ## Account standing and revocation writes (2026-12-03, ADR-269)
 
@@ -1462,7 +1479,8 @@ revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publish
 
 - `POST /api/v1/internal/users/blocked` (service token, not routed by nginx) takes `{ ids }` (1 to 200, strict) and
   returns `{ blocked }`: ids with a live ban, a status other than `ACTIVE`, or no row. agent-service uses it to end
-  the machine credentials of such accounts.
+  the machine credentials of such accounts. research-service asks it about the owner of a public Deep research link
+  on every read (ADR-355).
 - Sessions are closed in the database before any Redis write. Every revocation and password-change marker write is
   bounded to 2 s (`REVOCATION_WRITE_TIMEOUT_MS`), and startup does not wait for the markers.
 - Self-deletion publishes the closed session ids, so the old web token stops at once.
@@ -1470,7 +1488,8 @@ revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publish
 
 ## Unbilled thinking records (2026-12-03, ADR-267)
 
-[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md).
+[ADR-267](../13-adr/adr-267-hidden-gemini-thinking-is-recorded-and-never-billed.md), narrowed by [ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md):
+the user pays for the thinking of an answer, so new rows are only calls that gave no answer and the research gate.
 `POST /api/v1/internal/quota/unbilled-thinking` (service token, 204, not routed by nginx) takes
 `{userId, provider, model, thinkingTokens (1..10,000,000), estimatedCostMicroUsd (integer or null), context, answered}`
 and writes one row of `unbilled_thinking_records`. It moves no quota, credit or usage row, and no billing or statistics
@@ -1636,10 +1655,40 @@ the `settings.changed` audit line and the key history) and `ClawSettingsReplicas
 No auth Grafana dashboard exists, so no panel was added.
 
 **Audit.** Every change and reset writes the history row in the same transaction, then the structured audit line `settings.changed` (actor id,
-key, change, version, reason, old and new value of a number; never the value of a secret-like key). The line is best effort; the history row is the
-record.
+key, change, version, reason, old and new value of a number; never the value of a secret-like or confidential key, nor a confidential key's
+reason). The line is best effort; the history row is the record.
 
 **Rollback.** `DELETE` a key to return it to its default. An older image ignores both tables and reads the constants it still has.
+
+**Keys of the next Deep research price rule (2026-12-30, no route reads them yet).**
+
+| Key                                         | Default    | Bounds                   | Danger    | Fail mode |
+| ------------------------------------------- | ---------- | ------------------------ | --------- | --------- |
+| `auth.deepResearchWalletPolicyEnabled`      | off        | on or off                | dangerous | refuse    |
+| `auth.deepResearchGrossMarginBps`           | 0, not set | 0 to 9,999, confidential | dangerous | refuse    |
+| `auth.deepResearchOptionRefundThresholdBps` | 3,000      | 0 to 10,000, whole %     | dangerous | refuse    |
+| `auth.deepResearchOptionFullPriceBps`       | 5,000      | 0 to 10,000, whole %     | dangerous | refuse    |
+| `auth.deepResearchSuccessCoverageBps`       | 3,000      | 0 to 10,000, whole %     | dangerous | refuse    |
+
+- `auth.deepResearchUserDailyChargeCapMicroUsd` (50,000,000 micro-USD, 0 to 1,000,000,000; dangerous, refuse) limits what one
+  user is charged in a day; 0 refuses every paid start. `auth.deepResearchMaxExtensionsPerJob` (5, 0 to 50; caution, fails to
+  its default) limits the top-ups of one job. `readDeepResearchLimits` reads both; a null daily limit means refuse. Used by
+  the start and the [top-up](#topping-up-a-running-job-2026-12-30-dark) of a wallet job.
+- `auth.deepResearchPricePhase` (`TRIAL` default, or `FINAL`; caution, fails to its default) says whether the new rule's prices
+  are announced as a trial. It does not drive any notice yet.
+- `auth.deepResearchOptionFullPriceBps` covers the job itself, and a cancel, since 2026-12-31. The key keeps its older name so a stored
+  value survives.
+- The good-result line cannot sit above the full-price line: the registry relation refuses a save that crosses them. The limit
+  range of a job stays `auth.deepResearchBudgetMinMicroUsd` and `auth.deepResearchBudgetMaxMicroUsd`.
+- `readDeepResearchPriceRule` (`deep-research-allowance/utilities/`) reads the settings through `toDeepResearchPriceTerms` and
+  adds the success line. null means a new paid job must be refused: the margin is not set, or the table has never been read.
+- `DEEP_RESEARCH_ELIGIBILITY_REASON_BY_REFUSAL` gives each start refusal its shared wire word.
+
+**Confidential values ([ADR-343](../13-adr/adr-343-a-setting-can-be-confidential-or-move-in-whole-steps.md)).** A key with
+`confidential: true` answers a viewer without `ADMIN_SETTINGS_MANAGE` with no value and `redacted: true`, in the list and in the
+history (the written reason goes too). Its audit line has neither value nor reason. Only auth-service honours the flag, and
+`tools/__tests__/confidential-settings.test.mjs` refuses it elsewhere. Never set the margin from a migration, seed or script, and
+not while a rollback could reach an image that does not know the key: that image lists the row as an orphan, with its value.
 
 ### Money-adjacent constants that stay constants (ADR-299)
 
@@ -1648,6 +1697,30 @@ A three-lens panel judged ten numbers next to money. In auth these four stay con
 reserve), `THREAD_FREE_REFUND_WINDOW_MS` (the denominator of `auth.threadFreeRefundsPerDay`), `CREDIT_GRANT_RENEWAL_INTERVAL_MS` (bound by
 `@Interval` at boot) and `PLAN_TRIAL_DEFAULT_DAYS` (only a fallback; the length is `Plan.trialDurationDays`). Do not turn them into settings
 without reading the ADR.
+
+## Update 2026-12-30 - storage for a versioned Deep research price policy
+
+Storage and one seeder. **Nothing reads or writes the new columns, tables or value in this release**: admit, settle and the
+catalogue behave as before.
+
+- `DeepResearchAdmissionBilling` gains `WALLET`, alone in its migration.
+- `deep_research_admissions` gains the terms one admission freezes, all NULL on every existing row (`price_policy_version`
+  NULL = the existing rules), and `keep_micro_usd`, what a settlement keeps (written since the section on several charges below).
+- New tables `deep_research_admission_lines` (one per admission, attempt and line: the customer price, planned and done
+  units, and the internal cost, which never appears in a customer answer) and `deep_research_budget_extensions` (one per
+  top-up, unique by approval key, by number and by credit request). Both go with their admission.
+- `Plan.deepResearchStartAllowed` (NULL = not decided) and `Plan.deepResearchRetentionDays` (NULL = the setting below,
+  0 = never expires).
+- Seeder `plan-deep-research-access` fills only a NULL switch, so a value an administrator typed stays. It logs every paid
+  plan it switched off (`paidOff=`). A plan created after it ran keeps NULL.
+- Report retention per plan is a registry setting, not a seeded number: `auth.deepResearchRetentionDays` followed by
+  `Starter`, `Plus`, `Pro`, `Team`, `Scale` or `Unlimited` (group Retention, 0 to 3650, 0 = never). Free and custom plans
+  have none and use research-service's platform-wide retention.
+- Read since 2026-12-31: a wallet admission freezes `deep_research_admissions.report_retention_days` (plan column, else
+  the setting, else NULL) and answers it as `reportRetentionDays`; the quote answers `retentionDays`. A replay answers
+  from the row.
+
+Going back past `WALLET`: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).
 
 ## Deep research allowance (ADR-307, 2026-12-17)
 
@@ -1739,11 +1812,191 @@ Tests use an in-memory stand-in for the database that keeps the unique key and t
 (`__tests__/deep-research-allowance.fixture.ts`); `deep-research-allowance.postgres.spec.ts` runs the races against a real
 Postgres when `DEEP_RESEARCH_PG_URL` names a throwaway database (skipped otherwise).
 
+**Pinned behaviour (2026-12-30).** These specs fix today's rules number by number, so a change to any of them shows up as a
+failing test (tag `DR-101`):
+
+- `deep-research-budget.spec.ts`: the spend cap (rounded down) and the kept amount (rounded up, never above the budget) at
+  several margins, the margin setting's bounds, and a budget row with no stored margin (only the spend is kept).
+- `deep-research-allowance.decision.spec.ts`: a plan count of 0 is `PLAN_OFF` before the Free guards and before any credit,
+  a trial follows the Free count, and a job admitted before the switch-off still replays and settles.
+- `deep-research-money-matrix.spec.ts` (opt-in: `DEEP_RESEARCH_MATRIX=1`, throwaway containers): now also buys a budget on
+  every plan and checks the ledger.
+
 Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemSettingAuditService` (action `system-setting.changed`; `security.*` values never logged). `deep_research.public` is switched from the Deep research hub.
 
 ## Deep research bought budget (ADR-311, 2026-12-18)
 
-The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it. `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it to research-service only. It is in neither the plan catalogue nor the entitlements answer, and the budget terms carry no margin and open on the lowest budget (2026-12-30). `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+
+### One refund for a job with several charges (2026-12-30)
+
+A budget and its top-ups are separate charges in the ledger. The [top-up](#topping-up-a-running-job-2026-12-30-dark) writes them; no released image does yet.
+
+- **The kept amount is stored once.** `settleBudget` moves the row to CONSUMED and writes `keep_micro_usd` in one transaction, over
+  the budget plus the APPLIED top-ups. Every repeat uses the stored amount, whatever spend it names. A row an earlier image
+  ended has none; it is worked out from the spend, as before.
+- **The refund is one batch.** `refundUnused` names every charge and the key `dr-settle:<admission>:<attempt>`. The planner sorts the
+  charges, keeps plan credit of all of them first, then bought credit, and plans nothing when any charge was already returned.
+  The first ledger row of the batch carries `job-refund:<that key>`, so a second batch is refused whole.
+- **One charge keeps its old key** (`job-refund:<reservationId>`). An earlier image that settles the same job during a rollout
+  writes that key too, so only one of them lands. Do not "tidy" this into the job key.
+- **An undecided (PENDING) top-up** makes a CONSUME answer `refundPending` and move nothing. RELEASE returns the settled charges at
+  once, each whole under its own key, and answers pending until the top-up is decided.
+- `keepMicroUsd` and `batchKey` go together in `CreditJobRefundInput`: a refund that keeps a part without a key does not compile.
+- **A top-up must** join only a row it has locked and found ACTIVE, and give its own charge back when it ends REFUSED.
+
+Tests: `credit-job-refund.service.spec.ts`; on a real database `deep-research-topup-refund.postgres.spec.ts` (opt-in, same
+variables as the money matrix) and, beside the previous release, `deep-research-row-compat.postgres.spec.ts`.
+
+## Deep research second price policy (2026-12-30, not in use)
+
+Pure functions in `modules/deep-research-allowance/utilities/`, tested and not called by any route, setting or row. The policy of
+ADR-311 above still decides, charges and settles every job. All money is BigInt micro-USD.
+
+**Price** (`deep-research-price-policy.utility.ts`)
+
+- `toDeepResearchPriceTerms` checks the three terms (margin, good-result line, full-price line, in basis points). Anything missing,
+  fractional or out of range answers null, and null means no paid job. A margin of 0 is "not set", never "sell at cost".
+- The margin is a share of the price, so it is not the markup of ADR-311: `cap = floor(price * (10000 - m) / 10000)` and
+  `charge = min(ceiling, ceil(cost * 10000 / (10000 - m)))`.
+- `priceDeepResearchJob` prices a whole job from its lines: one base line, and one line for each option the user added.
+
+| End of the job         | A line at or below the full-price line | A line above it |
+| ---------------------- | -------------------------------------- | --------------- |
+| Delivered              | its used work                          | its full price  |
+| Cancelled by the owner | its used work                          | its full price  |
+| Our fault              | nothing                                | nothing         |
+
+- The base line is the job itself (2026-12-31): its price is the accepted limit plus the top-ups, less the option prices. Each line
+  is compared with its own price only, so a dear option cannot push the job over the line, nor the other way round.
+- `failedOnUs` keeps a line at its used work even above the full-price line. The wallet sets it when the whole job is at or under the
+  success line, or when none of that line's own units was answered.
+  It never lifts the limit of the line: work worth more than the price still pays the price, and the platform carries the rest.
+
+- The line is compared in whole numbers before rounding: `cost * 10000 * 10000 > price * line * (10000 - m)`. Exactly on the line
+  still pays only the used work. The good-result line changes a word on the screen, never an amount.
+- The job is rounded once. Options show their part rounded down and the base line carries the leftover micro-dollars.
+- A line that cost more than its own cap pays its price and no more. The rest is `overrunCostMicroUsd`: the platform carries it, and
+  a value above 0 means a cap was passed.
+- Null means the numbers do not add up (no base line, a repeated key, a cost on a line that never ran, prices above the budget):
+  move no money.
+
+**Start** (`deep-research-start-policy.utility.ts`), three questions asked in this order:
+
+1. `startEligibility`: account active, email verified, a plan that is neither the default nor a trial, and the plan's own start
+   switch. A switch nobody has set refuses. The monthly included count and the credit are not asked.
+2. `paymentModeOf`: an administrator is exempt; everyone else pays a confirmed budget inside the allowed range from credit. No
+   confirmed budget answers `BUDGET_NEEDED`, which is a question to the user.
+3. `safetyLimitRefusal`: the user's daily limit, then credit that covers the whole budget. It only reads; the charge itself
+   decides a race between two starts. Active-job, platform and vendor limits stay in research-service.
+
+**Which rule a row follows** (`deep-research-price-policy.service.ts`, 2026-12-30)
+
+- A row says its rule in `price_policy_version`; empty means the rules of ADR-311. This image runs rule 1 only
+  (`DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES`). Nothing starts a job of a newer rule yet.
+- `admit` and `settle` take an optional `pricePolicyVersion`. A newer rule is written as `WALLET` with its number at the first
+  insert, before any money moves, so a process that dies later leaves a row an older image cannot take for a normal one.
+- 409 `DEEP_RESEARCH_PRICE_POLICY_UNKNOWN`: this image does not run the rule. 409 `DEEP_RESEARCH_PRICE_POLICY_MISMATCH`: the caller
+  settles under another rule than the row. Both come before the state changes, so the row stays owed. A RELEASE is never
+  refused for its rule: giving everything back needs no price.
+- 409 `DEEP_RESEARCH_SETTLE_FACTS_MISSING`: a `WALLET` row is consumed without why it ended and what it used. Refused before any
+  write, so it stays owed. Spending above such a budget keeps the budget and logs an alert.
+- **After the switch** (any stored value under `deep_research.price_policy_cutover_at`) a start under the old rules is refused as
+  `PLAN_UNREADABLE`, which research-service shows as "try again"; an administrator's own job still starts. Nothing writes the key yet.
+
+Tests: `deep-research-price-policy-fence.spec.ts`, and `deep-research-row-compat.postgres.spec.ts` on a real database with the previous
+release's own code (`DEEP_RESEARCH_COMPAT_PG_URL`, `DEEP_RESEARCH_COMPAT_REDIS_URL`, `DEEP_RESEARCH_PREVIOUS_AUTH_SRC`; throwaway only).
+
+Tests: `deep-research-price-policy.spec.ts` (10,000 random amounts for each margin and 10,000 random jobs, checked without the
+formula) and `deep-research-start-policy.spec.ts`.
+
+### Update 2026-12-30 - a wallet job from start to refund (dark)
+
+No released image answers rule 2, so nothing below runs yet. `deep-research-wallet.service.ts` decides,
+`deep-research-wallet.utility.ts` computes and the allowance service moves the money.
+
+- **Start.** `admit` with rule 2, a confirmed budget and optional `options` (`{key, priceMicroUsd, plannedUnits}`, inside the
+  budget, never on top). The whole budget is charged; terms, three percentages and one row per price line are copied to
+  the job, so a later settings change never reaches it. The daily limit is counted again under a per-user lock. A
+  refusal carries `eligibility`, and a missing price rule or daily limit refuses every start. The setting
+  `auth.deepResearchWalletPolicyEnabled` must also be on.
+- **End.** A CONSUME needs `cause` and `lines` (`{key, usedCostMicroUsd, ran, countedUnits, doneUnits}`): facts, never an amount.
+
+| End                                               | Charged                                                                        | Returned   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ | ---------- |
+| The owner cancels                                 | the work used; the job itself or an option past the full-price line: its price | the rest   |
+| Report delivered, answered above the success line | the work used; the job itself or an option past that line: its price           | the rest   |
+| Report delivered, answered at or under that line  | nothing (our fault)                                                            | everything |
+| No report, a failure, a stop by the platform      | nothing (RELEASE)                                                              | everything |
+
+- **A cancel** is never compensated. Its price is the price of a delivered report, except when the answers failed on us: at or under the
+  success line (job searches and option units together) every part pays only its use, and so does a part with no unit of its own answered.
+- **"Used" is settled work only.** A call that failed, timed out or has no known end is not in the facts, so a failure of ours cannot
+  carry a job over the line ([research guide](service-guide-research.md#update-2026-12-30---ending-and-showing-a-job-with-an-accepted-limit)).
+- `chargedInFull` of the money view is true for the base line as well: while the job runs it means "past the line now".
+- In a delivered report an option that never ran, was not reported, or whose every unit failed costs nothing.
+- The three shares are admin settings: `auth.deepResearchSuccessCoverageBps`, `auth.deepResearchOptionFullPriceBps`,
+  `auth.deepResearchOptionRefundThresholdBps` (only decides the words "good result").
+- 409 `DEEP_RESEARCH_SETTLE_FACTS_MISSING` (no cause or lines) and `DEEP_RESEARCH_SETTLE_FACTS_INVALID` (they do not add up)
+  replace `DEEP_RESEARCH_SPEND_MISSING`. Both come before any write: the job stays owed.
+- **`POST internal/deep-research/money`** (service token) `{userId, requestId, pricePolicyVersion, heldCostMicroUsd, lines}` answers
+  `{money: DeepResearchMoneyView | null}`: limit, used, held, left, each line, and what was charged and returned once
+  settled. All at the customer's price; no margin and no vendor cost. It only reads.
+- Tests: `deep-research-wallet.spec.ts`, `deep-research-wallet.postgres.spec.ts`.
+
+### Quote, options and a cap for each (2026-12-30, dark)
+
+- **`POST internal/deep-research/quote`** (service token) `{userId, pricePolicyVersion}` answers `{quote, reason}`: the options
+  on sale, the limits this person can accept now (never above their credit or what is left of today's limit; the suggestion is the
+  smallest) and their credit. Both null when the rule is not on for this caller or for an administrator. It only reads.
+- **On sale** = listed in `DEEP_RESEARCH_IMPLEMENTED_OPTIONS` (what the search can run; **empty today**) and priced above 0 in
+  `auth.deepResearchOption{Video,Languages,Exhaustive,SecondReview}PriceMicroUsd` (default 0 = not offered; 0 to 100,000,000;
+  dangerous, refuse). A setting alone never sells an option.
+- **At the start** every chosen option must be on sale at exactly the price and units shown, else `OPTIONS_CHANGED` and nothing is
+  taken. The smallest budget must remain for the job itself on top of the options.
+- **Caps.** The admit answer of a wallet job with options carries `optionCaps` (each option's price less the frozen margin), for
+  research-service only.
+- Tests: `deep-research-quote.spec.ts`.
+
+### Topping up a running job (2026-12-30, dark)
+
+**`POST internal/deep-research/extend`** (service token) `{userId, requestId, pauseId, approvalKey, addMicroUsd,
+expectedTotalMicroUsd}`. Only a running `WALLET` job can be topped up. Code: `deep-research-extension.service.ts` and
+`deep-research-extension.repository.ts`.
+
+- **200 is a decision**: `{applied: true, totalBudgetMicroUsd, maxCostMicroUsd, optionCaps?}` or `{applied: false, refusal}`.
+  **A 5xx is not one** (`DEEP_RESEARCH_EXTENSION_UNDECIDED`, 503): ask again with the same key.
+- **Steps.** Lock the user's day and the admission, check, write the row PENDING; charge under `dr:<row>:<attempt>:x<n>`; lock the
+  admission again: still ACTIVE gives APPLIED, else REFUSED and the charge goes back.
+- **One key, one decision, at most one charge.** Only the call that wrote the row charges. Equal calls wait
+  (`auth.deepResearchClaimWaitSeconds`), then get the stored answer. A refusal is stored too (`refusal`, migration
+  `20261231100000`), so **after a refusal a new approval needs a new key**, also when credit was added meanwhile.
+- **The new limits** come from the terms frozen on the row and the whole new budget. The top-up goes to the base line; option caps do
+  not move. `budget_micro_usd` on the row is never raised: the settlement adds the APPLIED top-ups to it.
+
+| Refusal       | When                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOT_ACTIVE`  | no such job for this user, an included, flat-price, older budget or administrator job, a job that ended (also while the charge was taken), a key of an earlier attempt               |
+| `CONFLICT`    | another total than the row gives, a used key with other figures, or the first call died before it charged                                                                            |
+| `NO_CREDIT`   | the wallet cannot pay, or credit is not charged for this account (metering off, now an administrator)                                                                                |
+| `NOT_ALLOWED` | the account is not active any more, or its plan has no Deep research; read again for every top-up                                                                                    |
+| `LIMIT`       | less than `auth.deepResearchTopUpMinMicroUsd`, a whole budget above `auth.deepResearchBudgetMaxMicroUsd`, `auth.deepResearchMaxExtensionsPerJob` APPLIED top-ups, or the daily limit |
+
+- **The daily limit** counts a top-up on the day it was made, from PENDING on, under the lock a start takes. The refund of a job
+  that started on an earlier day comes off today's top-ups first.
+- **A dead call.** A PENDING row older than `auth.deepResearchClaimStaleSeconds` is decided from the ledger: paid is APPLIED while the
+  job runs, unpaid is refused. It is never charged again, because its first caller may only be slow; that one finds the
+  refusal and returns its own charge.
+- **At settlement** a stale PENDING top-up is refused and every refused one, of earlier attempts too, returns its charge again
+  (it moves money once). A young one, or a hold still open, answers `refundPending`; a repeat finishes it.
+- **The sweep** (`DeepResearchTopUpSweeperService`, every 5 minutes, one replica) looks once at every refused top-up that is older than the
+  stale time plus the life of a credit hold, and returns a charge that landed after the refusal. `refund_checked_at` marks it done
+  (migration `20261231110000`); an open hold or a failure is tried again in the next pass.
+- **At the start** `admit` takes an optional `secondLimitMicroUsd`; outside the budget range, or not above the budget, it answers
+  `BUDGET_OUT_OF_RANGE` before anything is taken.
+- **A released job stays released.** Any later settlement of it only finishes the same refund and answers `RELEASED`; it never keeps money.
+- Tests: `deep-research-extension.postgres.spec.ts` (opt-in, the variables of the money matrix),
+  `deep-research-internal.endpoint.spec.ts`.
 
 ## Late settle, media margin and the media quote (2026-12-24)
 
@@ -1761,6 +2014,23 @@ The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`)
 `payg.credit.enabled` switch (never the pilot list) and the setting `auth.freeCreditNoticeDate` (YYYYMMDD, 0 = not set).
 The pricing page reads it server side and the Free user billing page from the browser. Business rule:
 [rollout and notice](../business/rollout-and-notice.md).
+
+## Testing and tuning phase notice (2026-12-30)
+
+`GET /api/v1/credit/pricing-stage` is public and read only, with the usual rate limit. It answers `{ notice, deepResearchRule }`. `notice` is the
+value of `auth.billing.pricingStageNotice.enabled` (Bool, default on, Billing group, Live). Off hides the notice on every
+public and in-app surface within about a minute (the settings reader's cache). `deepResearchRule` is null until `deep_research.price_policy_cutover_at` exists (read from the database, not the
+cache), then `{ goodResultBps, fullPriceBps, deliveredBps }` from the two option shares and
+`auth.deepResearchSuccessCoverageBps`; an unreadable value also gives null. Changing any of the three changes what
+every page says; a job already running keeps the numbers it froze at its start.
+The rule also carries the price facts, all from settings: `limitMinMicroUsd` and `limitMaxMicroUsd`
+(`auth.deepResearchBudgetMin/MaxMicroUsd`), `optionsPriced` (any option price above 0) and `trialPrices`
+(`auth.deepResearchPricePhase` is TRIAL). The same cutover makes the plan catalogue serve
+`deepResearchJobsPerMonth: 0` and `deepResearchOveragePriceMicroUsd: 0`, so no plan card promises included jobs.
+The setting changes words only: no price,
+limit or entitlement. It reuses the `/api/v1/credit` nginx location. The web app shows the notice when the route cannot be
+read ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)). Deploy auth-service with or before
+the web app; an older auth-service answers 404, which also shows the notice.
 
 ## What a buyer is charged (2026-12-25)
 
@@ -1860,10 +2130,43 @@ auth-service must be live before research-service sends this surface: an older o
 ## Expiring attack marks (`ATTACK_BLOCK`, 2026-12-28)
 
 `banned_device_marks` now carries a nullable `expires_at` and a new reason, `ATTACK_BLOCK`. A device with an
-unexpired `ATTACK_BLOCK` mark is refused sign-in **before the password check** and refused sign-up; the refusal is
-the same generic one as before, so it names no device and gives no reason. Lifetime-ban marks behave as they did:
+unexpired `ATTACK_BLOCK` mark is refused sign-in **after the password check and before a session exists**, except for an
+administrator, who is never blocked, and refused sign-up. The refusal is the same generic one as before, so it names no
+device and gives no reason. A request with no `device` is refused when a blocked device was used by that account or was
+last seen on that address. Lifetime-ban marks behave as they did:
 they refuse sign-up and only flag existing accounts. Unbanning the source account lifts the marks.
 
-Nothing creates `ATTACK_BLOCK` marks yet — the watchdog caller is the next change. Known limits: a script or a
+Migration: `20261228150000_banned_device_mark_expiry` (adds `expires_at`; one mark per device hash, source account and
+reason, so an attack block and a lifetime ban never overwrite each other). The marks are created by
+`internal/abuse/attack-block` (above), which the security watchdog calls when it blocks an attacking address automatically. Known limits: a script or a
 faked browser sends no matching signature, so it can go unmarked; identical devices can share a fingerprint, so a
 mark can catch an innocent device alongside the abuser.
+
+A release of an ACTIVE `WALLET` admission gives the money back like a `PAID` one (2026-12-30). Admit writes `WALLET`
+only for a job of a price rule above 1, and no image runs such a rule yet.
+
+## Plan model affordability (2026-12-30)
+
+[ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), off by default. `GET /api/v1/admin/plan-model-affordability?tokens&inputShareBps&periodDays` previews every live
+plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hide}` saves the overrides. Both need
+`ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`, or `*` for every model
+when no price list was ever read) and `creditUnlockedModels`: every model open only because of unspent bought
+credit, inside the plan's cost classes or outside them. `PlanAffordabilityService.accessFor` computes both on every read from the plan's monthly
+credit plus `readBoughtCredit`, which answers 0 when the wallet is unreadable or credit charging is off. The admin
+preview shows plans, so it counts no bought credit. Prices come from
+routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.
+
+A model forced off stays hidden with no price row or price list, and under its media adapter names.
+
+## Entitlements: default plan flag (2026-12-30)
+
+The entitlements plan now carries `isDefault`. research-service counts a trial or default plan as Free for the Deep
+research queue cap ([ADR-341](../13-adr/adr-341-deep-research-jobs-run-first-come-first-served-and-never-pay-for-each-others-wait.md)).
+
+Bought credit opens no model on a provider that takes no credit hold or is not metered (ADR-350).
+
+## Update 2026-12-31 - the top-up range on the money view (dark)
+
+`GET internal/deep-research/money` answers `topUp {minMicroUsd, maxMicroUsd} | null` for a running wallet job: the least of
+the largest budget, what the day still allows and the usable credit, null under the smallest amount or after the last
+allowed top-up. It is a hint for the screen; the top-up itself checks everything again.

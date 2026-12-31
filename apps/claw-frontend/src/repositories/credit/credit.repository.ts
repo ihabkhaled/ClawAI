@@ -8,7 +8,9 @@ import type {
   CreditTopupRequest,
   CreditTopupSessionView,
 } from '@/types/credit.types';
+import type { PricingStage } from '@/types/pricing-stage.types';
 import { parseCreditNotice } from '@/utilities/credit-notice.utility';
+import { readPricingStage } from '@/utilities/pricing-stage.utility';
 
 // The only place the browser talks to the credit API.
 //
@@ -31,6 +33,11 @@ class CreditRepository {
   async getNotice(): Promise<CreditNotice | null> {
     const response = await apiClient.get<unknown>(`${CREDIT_API_BASE}/notice`);
     return parseCreditNotice(response.data);
+  }
+
+  async getPricingStage(): Promise<PricingStage> {
+    const response = await apiClient.get<unknown>(`${CREDIT_API_BASE}/pricing-stage`);
+    return readPricingStage(response.data);
   }
 
   // `cursor` is an opaque row id from the previous page, never an offset: rows

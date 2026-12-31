@@ -60,6 +60,7 @@ export function useEscalationPoll(threadId: string | null): UseEscalationPollRes
     const state: EscalationChainSynthesisState = {
       content: found.content,
       metadata: found.metadata as EscalationChainMetadata,
+      message: found,
     };
     return state;
   })();

@@ -14,6 +14,7 @@ import { RobotsTxtAdapter } from './adapters/robots-txt.adapter';
 import { TlsImpersonateFetchAdapter } from './adapters/tls-impersonate-fetch.adapter';
 import { FetchController } from './controllers/fetch.controller';
 import { FetchInternalController } from './controllers/fetch-internal.controller';
+import { PagePicturesInternalController } from './controllers/page-pictures-internal.controller';
 import { FetchStrategyController } from './controllers/fetch-strategy.controller';
 import { FetchJobRepository } from './repositories/fetch-job.repository';
 import { FetchStrategyConfigRepository } from './repositories/fetch-strategy-config.repository';
@@ -30,7 +31,13 @@ import { SidecarHealthService } from './services/sidecar-health.service';
 
 @Module({
   imports: [TunableSettingsModule],
-  controllers: [FetchController, FetchInternalController, FetchStrategyController],
+  controllers: [
+    FetchController,
+    FetchInternalController,
+    // ADR-359: which cited pages name a picture (picture cards in chat).
+    PagePicturesInternalController,
+    FetchStrategyController,
+  ],
   providers: [
     OfficialApiFetchAdapter,
     HttpFetchAdapter,

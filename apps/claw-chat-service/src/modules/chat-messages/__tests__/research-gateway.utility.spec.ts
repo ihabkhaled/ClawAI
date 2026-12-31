@@ -114,8 +114,13 @@ describe('research gateway error mapping', () => {
     const [auto, explicit] = mockedHttp.mock.calls.map(([call]) => call);
     expect(auto?.timeoutMs).toBe(RESEARCH_GATEWAY_SEARCH_TIMEOUT_MS);
     expect(auto?.url).toBe('http://research.test/api/v1/research/search');
-    expect(auto?.body).toEqual({ query: 'q', maxResults: 5 });
-    expect(explicit?.body).toEqual({ query: 'q', maxResults: 5, providerId: 'prov-1' });
+    expect(auto?.body).toEqual({ query: 'q', maxResults: 5, forModel: true });
+    expect(explicit?.body).toEqual({
+      query: 'q',
+      maxResults: 5,
+      providerId: 'prov-1',
+      forModel: true,
+    });
   });
 
   it('internal search: no usable run is UNAVAILABLE', async () => {

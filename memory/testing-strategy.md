@@ -108,3 +108,7 @@ modules. Start the built image once before calling a service done.
 - A chat test pins its model with the `provider` and `model` fields. `forcedProvider` and `forcedModel` are ignored, and the run silently
   uses AUTO (2026-10-07).
 - A short page test does not prove a fetch helper stable. Watch an hour of load before calling it fixed (2026-12-22).
+
+### A spec that passes locally and fails in CI on the environment (2026-12-29)
+
+CI exports many `*_SERVICE_URL` variables. In the security watchdog that filled the host allowlist, so six log-window client tests read `service-unreachable` against the test host. A spec of a client that checks its target host sets the same variable production sets (`vi.stubEnv`, then `vi.unstubAllEnvs`); it never relies on the variable being absent. Example: `apps/claw-security-watchdog/src/evidence/__tests__/server-logs-window.client.spec.ts`.

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConnectorPolicyClient } from '../credit/clients/connector-policy.client';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { PlansController } from './controllers/plans.controller';
@@ -12,10 +13,14 @@ import { PlanBillingRepository } from './repositories/plan-billing.repository';
 import { BuyerPriceRepository } from './repositories/buyer-price.repository';
 import { BuyerPriceService } from './services/buyer-price.service';
 import { ExposedModelClient } from './clients/exposed-model.client';
+import { ModelTokenPriceClient } from './clients/model-token-price.client';
+import { PlanAffordabilityController } from './controllers/plan-affordability.controller';
+import { PlanAffordabilityRepository } from './repositories/plan-affordability.repository';
+import { PlanAffordabilityService } from './services/plan-affordability.service';
 
 @Module({
   imports: [SystemSettingsModule, TunableSettingsModule],
-  controllers: [PlansController, PlansInternalController],
+  controllers: [PlansController, PlansInternalController, PlanAffordabilityController],
   providers: [
     PlansService,
     PlanCatalogService,
@@ -26,8 +31,14 @@ import { ExposedModelClient } from './clients/exposed-model.client';
     PlansRepository,
     PlanBillingRepository,
     ExposedModelClient,
+    ModelTokenPriceClient,
+    PlanAffordabilityRepository,
+    PlanAffordabilityService,
+    // Stateless (Redis-cached); importing CreditModule here would close a cycle.
+    ConnectorPolicyClient,
   ],
   exports: [
+    PlanAffordabilityService,
     PlansService,
     PlanCatalogService,
     PlanIntervalPricingService,

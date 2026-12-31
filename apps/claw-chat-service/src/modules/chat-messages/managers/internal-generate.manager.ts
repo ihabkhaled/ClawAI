@@ -14,18 +14,18 @@ import {
 } from '../constants/internal-generate.constants';
 import { computeDefaultMaxTokensForProvider } from '../constants/output-token-bounds.constants';
 import { PAYG_WORKFLOW_INTERNAL_GENERATE } from '../constants/payg.constants';
+import { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
 import type { AccessControlService } from '../services/access-control.service';
 import type {
   InternalGenerateArgs,
+  InternalGenerateEffortDefaults,
   InternalGenerateResponse,
   InternalGenerateStreamOptions,
   PreparedInternalGenerate,
   ProviderConfigResolver,
 } from '../types/internal-generate.types';
-import {
-  internalGenerateThinking,
-  internalGenerateWithinAnswerBudget,
-} from '../utilities/internal-generate-thinking.utility';
+import { internalGenerateThinking } from '../utilities/internal-generate-thinking.utility';
+import { isEffortRejection } from '../utilities/turn-effort.utility';
 import { normalizePaygProvider, paygUnmeteredHold } from '../utilities/payg-metering.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import type { InternalGenerateSettlementManager } from './internal-generate-settlement.manager';
@@ -44,6 +44,7 @@ export class InternalGenerateManager {
     private readonly resolveProviderConfig: ProviderConfigResolver,
     private readonly transport: InternalGenerateTransportManager,
     private readonly settlement: InternalGenerateSettlementManager,
+    private readonly effortDefaults?: InternalGenerateEffortDefaults,
   ) {}
 
   /**
@@ -62,18 +63,21 @@ export class InternalGenerateManager {
    * read from the settled outcome - never an estimate.
    */
   async generateOnce(args: InternalGenerateArgs): Promise<InternalGenerateResponse> {
-    const prepared = await this.prepareInternalGenerate(args);
-    const parsed = await this.transport.postGenerateOnce({
-      prepared,
-      body: this.transport.buildInternalGenerateBody(prepared, args.thinking, false),
-      startTime: Date.now(),
-      timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
+    return this.withEffortRetry(args, async (request, bare) => {
+      const prepared = await this.prepareInternalGenerate(request, bare);
+      return {
+        prepared,
+        answer: async () => {
+          const parsed = await this.transport.postGenerateOnce({
+            prepared,
+            body: this.transport.buildInternalGenerateBody(prepared, request.thinking, false),
+            startTime: Date.now(),
+            timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
+          });
+          return this.settlement.settleInternalGenerate(request, prepared.hold, parsed);
+        },
+      };
     });
-    return this.settlement.settleInternalGenerate(
-      args,
-      prepared.hold,
-      internalGenerateWithinAnswerBudget(parsed, prepared),
-    );
   }
 
   /**
@@ -94,22 +98,72 @@ export class InternalGenerateManager {
     args: InternalGenerateArgs,
     options: InternalGenerateStreamOptions,
   ): Promise<InternalGenerateResponse> {
-    const prepared = await this.prepareInternalGenerate(args);
-    const startTime = Date.now();
-    const response = prepared.streaming
-      ? await this.transport.streamGenerateOnce({ prepared, request: args, startTime, options })
-      : await this.transport.postGenerateOnce({
-          prepared,
-          body: this.transport.buildInternalGenerateBody(prepared, args.thinking, false),
-          startTime,
-          timeoutMs: INTERNAL_GENERATE_BUFFERED_MAX_MS,
-          clientSignal: options.signal,
-        });
-    return this.settlement.settleInternalGenerate(
-      args,
-      prepared.hold,
-      internalGenerateWithinAnswerBudget(response, prepared),
-    );
+    return this.withEffortRetry(args, async (request, bare) => {
+      const prepared = await this.prepareInternalGenerate(request, bare);
+      return {
+        prepared,
+        answer: async () => {
+          const startTime = Date.now();
+          const response = prepared.streaming
+            ? await this.transport.streamGenerateOnce({ prepared, request, startTime, options })
+            : await this.transport.postGenerateOnce({
+                prepared,
+                body: this.transport.buildInternalGenerateBody(prepared, request.thinking, false),
+                startTime,
+                timeoutMs: INTERNAL_GENERATE_BUFFERED_MAX_MS,
+                clientSignal: options.signal,
+              });
+          return this.settlement.settleInternalGenerate(request, prepared.hold, response);
+        },
+      };
+    });
+  }
+
+  /**
+   * One more attempt, with no effort field and its own hold, when the provider refused the level this call chose
+   * by itself. The refused attempt's hold was already released by the transport.
+   */
+  private async withEffortRetry(
+    args: InternalGenerateArgs,
+    start: (
+      request: InternalGenerateArgs,
+      bare: boolean,
+    ) => Promise<{
+      prepared: PreparedInternalGenerate;
+      answer: () => Promise<InternalGenerateResponse>;
+    }>,
+  ): Promise<InternalGenerateResponse> {
+    const first = await start(args, false);
+    const sent = first.prepared.defaultEffort;
+    try {
+      return await first.answer();
+    } catch (error: unknown) {
+      if (sent === undefined || !isEffortRejection(error, sent)) {
+        throw error;
+      }
+      this.logger.warn(
+        `generateOnce: ${args.provider}/${args.model} refused effort "${sent}"; asking again without it`,
+      );
+      this.effortDefaults?.refused(args.provider, args.model, sent);
+      const again = await start(
+        args.requestId === undefined ? args : { ...args, requestId: `${args.requestId}:no-effort` },
+        true,
+      );
+      return again.answer();
+    }
+  }
+
+  /** Nothing for a call that asked to think, that already carries a level, or that its caller settles. */
+  private async defaultEffortFor(
+    args: InternalGenerateArgs,
+    pinned: string | undefined,
+  ): Promise<string | undefined> {
+    const leftAlone =
+      args.thinking === true ||
+      pinned !== undefined ||
+      args.provider === OLLAMA_CONNECTOR_PROVIDER ||
+      args.settlement === InternalGenerateSettlement.CALLER;
+    return leftAlone ? undefined : this.effortDefaults?.resolve(args.provider, args.model);
   }
 
   // Surfaces with no model check upstream pass chat's own send gate before any money is held; a quota-only
@@ -153,6 +207,7 @@ export class InternalGenerateManager {
    */
   private async prepareInternalGenerate(
     args: InternalGenerateArgs,
+    bare: boolean,
   ): Promise<PreparedInternalGenerate> {
     const { provider, model, systemPrompt, userPrompt, maxTokens } = args;
     const { baseUrl, apiKey, gatewayHeaders, supportsStreaming } =
@@ -170,15 +225,22 @@ export class InternalGenerateManager {
     const effectiveMaxTokens =
       maxTokens ??
       computeDefaultMaxTokensForProvider(provider, estimateTokensFromText(promptTextForEstimate));
-    const requestedMaxTokens = Math.min(effectiveMaxTokens, HARD_MAX_OUTPUT_TOKENS);
     const thinkingSetting = internalGenerateThinking(args);
+    const defaultEffort = bare
+      ? undefined
+      : await this.defaultEffortFor(args, thinkingSetting.reasoningEffort);
+    // A model that cannot turn thinking off gets room for it. The user pays for thinking, so the room is held.
+    const requestedMaxTokens = Math.min(
+      effectiveMaxTokens + thinkingSetting.extraOutputTokens,
+      HARD_MAX_OUTPUT_TOKENS,
+    );
     const hold = await this.reserveInternalHold(args, promptTokens, requestedMaxTokens);
     return {
       hold,
       ...(thinkingSetting.reasoningEffort === undefined
         ? {}
         : { reasoningEffort: thinkingSetting.reasoningEffort }),
-      thinkingRoomTokens: thinkingSetting.extraOutputTokens,
+      ...(defaultEffort === undefined ? {} : { defaultEffort }),
       provider,
       model,
       // Cloud Ollama (and any other provider routed through the OLLAMA

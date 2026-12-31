@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  DEEP_RESEARCH_REPORT_CHARS_CEILING,
   type DeepResearchEvidence,
   DeepResearchJobSize,
   DeepResearchOwnershipLabel,
@@ -47,6 +48,10 @@ const sourceSchema = z.object({
     .nativeEnum(DeepResearchOwnershipLabel)
     .catch(DeepResearchOwnershipLabel.UNKNOWN),
   publishedAt: text(40).nullable().default(null),
+  sameOriginAs: z.number().int().min(1).max(100_000).optional().catch(undefined),
+  primary: z.boolean().optional().catch(undefined),
+  corroboratedBy: z.array(z.number().int().min(1).max(100_000)).max(20).optional().catch(undefined),
+  differsFrom: z.array(z.number().int().min(1).max(100_000)).max(20).optional().catch(undefined),
 });
 
 const evidenceSchema = z.object({
@@ -68,7 +73,19 @@ const evidenceSchema = z.object({
     linksSeen: z.number().int().nonnegative().default(0),
     pagesRead: z.number().int().nonnegative().default(0),
     pagesNotOpened: z.number().int().nonnegative().default(0),
-    languages: z.array(text(35)).max(40).default([]),
+    // A job may search every supported language (54 and any an option adds); a bad list never costs the report.
+    languages: z.array(text(35)).max(200).default([]).catch([]),
+    // Absent from an older research-service; an unreadable list reads as absent and the report still goes out.
+    languageOutcomes: z
+      .array(
+        z.object({
+          language: text(35),
+          outcome: z.enum(['USEFUL', 'NOTHING_FOUND', 'SEARCH_FAILED', 'NOT_SEARCHED']),
+        }),
+      )
+      .max(200)
+      .optional()
+      .catch(undefined),
   }),
   model: z
     .object({ provider: text(64), model: text(255) })
@@ -76,6 +93,10 @@ const evidenceSchema = z.object({
     .default(null),
   threadId: z.string().max(255).nullable().default(null),
   assistantMessageId: z.string().max(255).nullable().default(null),
+  // The longest report research-service can be set to keep, so a stored report always arrives whole.
+  reportMarkdown: text(DEEP_RESEARCH_REPORT_CHARS_CEILING).optional(),
+  // Not caught: an unreadable price rule fails the read, so it can never pass as the old rule.
+  pricePolicyVersion: z.number().int().min(1).optional(),
 });
 
 const startedSchema = z
@@ -85,15 +106,15 @@ const startedSchema = z
   })
   .passthrough();
 
-/** The range of a bought budget as research-service passes it on (ADR-311); anything else is dropped. */
-const budgetTermsSchema = z
-  .object({
-    minMicroUsd: z.number().int().min(0),
-    maxMicroUsd: z.number().int().min(0),
-    defaultMicroUsd: z.number().int().min(0),
-    marginBps: z.number().int().min(0),
-  })
-  .strict();
+/**
+ * The range of a bought budget as research-service passes it on (ADR-311). Only these three reach the browser:
+ * anything else, such as the margin an older release still sends, is removed.
+ */
+const budgetTermsSchema = z.object({
+  minMicroUsd: z.number().int().min(0),
+  maxMicroUsd: z.number().int().min(0),
+  defaultMicroUsd: z.number().int().min(0),
+});
 
 const errorSchema = z
   .object({
@@ -207,6 +228,17 @@ export class DeepResearchClient {
       return null;
     }
     return parsed.data;
+  }
+
+  /** Tells research-service a report is still being written. A missing route or a refusal is not an error. */
+  async reportProgress(jobId: string, userId: string, timeoutMs: number): Promise<void> {
+    await httpRequest<unknown>({
+      url: `${AppConfig.get().RESEARCH_SERVICE_URL}${DEEP_RESEARCH_JOBS_PATH}/${encodeURIComponent(jobId)}/writing`,
+      method: HttpMethod.POST,
+      headers: { Authorization: buildInterServiceAuthHeader() },
+      body: { userId },
+      timeoutMs,
+    });
   }
 
   /** The finished report (or the failure) of one job. Returns false when research-service did not take it. */

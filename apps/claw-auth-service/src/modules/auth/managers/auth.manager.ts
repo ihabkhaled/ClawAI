@@ -161,6 +161,7 @@ export class AuthManager {
     email: string,
     password: string,
     client: SessionClient = UNKNOWN_SESSION_CLIENT,
+    beforeSession?: (user: User) => Promise<void>,
   ): Promise<LoginResult> {
     this.logger.log(`login: looking up user by email=${email}`);
     const user = await this.authRepository.findUserByEmail(email);
@@ -194,6 +195,10 @@ export class AuthManager {
     if (user.status !== UserStatus.ACTIVE) {
       throw new InvalidCredentialsException();
     }
+
+    // Checks that depend on WHO signs in (the device block spares administrators). A throw here
+    // leaves no session behind.
+    await beforeSession?.(user);
 
     this.logger.debug(`login: credentials verified for user ${user.id}, issuing tokens`);
     const tokens = await this.tokenSessionManager.issue(user, client);

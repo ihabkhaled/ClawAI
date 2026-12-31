@@ -1,19 +1,29 @@
 import { ArrowLeft, MessageSquare, Square } from 'lucide-react';
 import Link from 'next/link';
 
-import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
+import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
+import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchOwnerPauseControls } from '@/components/research/deep/deep-research-owner-pause-controls';
+import { DeepResearchPauseControls } from '@/components/research/deep/deep-research-pause-controls';
+import { DeepResearchReportExpiry } from '@/components/research/deep/deep-research-report-expiry';
+import { DeepResearchReportPanel } from '@/components/research/deep/deep-research-report-panel';
 import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
 import { DeepResearchResultCard } from '@/components/research/deep/deep-research-result-card';
+import { DeepResearchShareDialog } from '@/components/research/deep/deep-research-share-dialog';
 import { DeepResearchSourceGroups } from '@/components/research/deep/deep-research-source-groups';
 import { DeepResearchStatusBadge } from '@/components/research/deep/deep-research-status-badge';
+import { DeepResearchWithdrawConsent } from '@/components/research/deep/deep-research-withdraw-consent';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DEEP_RESEARCH_STOP_KEYS } from '@/constants/deep-research.constants';
 import { ROUTES } from '@/constants/routes.constants';
-import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
-import { MarkdownRenderer } from '@/lib/markdown';
 import type { DeepResearchJobDetailProps } from '@/types/deep-research-jobs.types';
-import { deepJobDurationMs, isCancellableDeepJob } from '@/utilities/deep-research-jobs.utility';
+import {
+  deepJobDurationMs,
+  deepJobEmptyReportKey,
+  isCancellableDeepJob,
+} from '@/utilities/deep-research-jobs.utility';
+import { deepPauseReasonKey } from '@/utilities/deep-research-status.utility';
 import { formatDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
@@ -29,6 +39,7 @@ export function DeepResearchJobDetail({
 }: DeepResearchJobDetailProps): React.ReactElement {
   const markdown = job.reportMarkdown ?? '';
   const hasMarkdown = markdown.trim() !== '';
+  const pauseKey = deepPauseReasonKey(job);
   return (
     <div className="flex max-w-full min-w-0 flex-col gap-4" data-testid="deep-job-detail">
       <Button asChild variant="ghost" size="sm" className="self-start">
@@ -52,6 +63,19 @@ export function DeepResearchJobDetail({
             })}
           </span>
         </div>
+        {pauseKey === null ? null : (
+          <p className="text-sm" data-testid="deep-detail-pause">
+            {t(pauseKey)}
+          </p>
+        )}
+        <DeepResearchReportExpiry
+          t={t}
+          locale={locale}
+          reportExpiresAt={job.reportExpiresAt}
+          reportNeverExpires={job.reportNeverExpires}
+        />
+        <DeepResearchMoneyBlock job={job} />
+        <DeepResearchPauseControls job={job} />
         {job.stopReason === null ? null : (
           <p className="text-muted-foreground text-xs">
             {t(DEEP_RESEARCH_STOP_KEYS[job.stopReason])}
@@ -69,6 +93,8 @@ export function DeepResearchJobDetail({
               </Link>
             </Button>
           )}
+          {job.consentActive === true ? <DeepResearchWithdrawConsent jobId={job.id} /> : null}
+          <DeepResearchShareDialog t={t} jobId={job.id} />
           {isCancellableDeepJob(job) && !job.cancelRequested ? (
             <Button
               variant="outline"
@@ -81,38 +107,35 @@ export function DeepResearchJobDetail({
               {t('deepResearchJobs.actions.cancel')}
             </Button>
           ) : null}
+          <DeepResearchOwnerPauseControls job={job} />
         </div>
+        {isCancellableDeepJob(job) && !job.cancelRequested ? (
+          <PortalDeepResearchPriceRules />
+        ) : null}
       </header>
-      <Card data-testid="deep-detail-report">
-        <CardHeader className="flex-row items-start justify-between gap-2">
-          <div>
+      {hasMarkdown ? (
+        <DeepResearchReportPanel t={t} jobId={job.id} written={markdown} />
+      ) : (
+        <Card data-testid="deep-detail-report">
+          <CardHeader>
             <CardTitle>{t('deepResearchJobs.detail.report')}</CardTitle>
             <CardDescription>{t('deepResearchJobs.detail.reportNote')}</CardDescription>
-          </div>
-          {hasMarkdown ? <AnswerExportMenu content={markdown} t={t} /> : null}
-        </CardHeader>
-        <CardContent>
-          {hasMarkdown ? (
-            <div className="min-w-0 break-words" data-testid="deep-detail-markdown">
-              <MarkdownRenderer content={markdown} />
-            </div>
-          ) : null}
-          {!hasMarkdown && job.report ? <DeepResearchReportView t={t} report={job.report} /> : null}
-          {!hasMarkdown && !job.report ? (
-            <p
-              role="status"
-              className="text-muted-foreground text-sm"
-              data-testid="deep-detail-no-report"
-            >
-              {t(
-                job.status === DeepResearchJobStatus.WRITING
-                  ? 'deepResearchJobs.detail.writing'
-                  : 'deepResearchJobs.detail.noReport',
-              )}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            {job.report ? (
+              <DeepResearchReportView t={t} report={job.report} />
+            ) : (
+              <p
+                role="status"
+                className="text-muted-foreground text-sm"
+                data-testid="deep-detail-no-report"
+              >
+                {t(deepJobEmptyReportKey(job.status, job.finishedAt))}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
       <DeepResearchSourceGroups t={t} sources={job.sources ?? []} />
       <DeepResearchResultCard
         t={t}

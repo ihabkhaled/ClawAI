@@ -7,7 +7,10 @@ export type AccountDeletionCounts = {
   sources: number;
   runs: number;
   jobSources: number;
+  jobCharges: number;
   jobs: number;
+  /** Jobs only a newer image can settle: emptied of their text and kept until they are settled. */
+  jobsKeptForSettlement: number;
   crawlPages: number;
   crawlRuns: number;
   searchRuns: number;

@@ -88,8 +88,38 @@ describe('ActorRunClient lifecycle', () => {
     expect(out.costMicroUsd).toBe(12_300);
     const calls = callsOf(mock);
     expect(calls[0]?.path).toBe('/v2/acts/apidojo~tweet-scraper/runs');
-    expect(calls.at(-1)?.path).toBe(`/v2/datasets/${DATASET}/items`);
-    expect(polls).toBe(3);
+    expect(calls.at(-2)?.path).toBe(`/v2/datasets/${DATASET}/items`);
+    expect(calls.at(-1)?.path).toBe(`/v2/actor-runs/${RUN_ID}`);
+    expect(polls).toBe(4);
+  });
+
+  it('books the charge the vendor posts only after the run has ended', async () => {
+    let reads = 0;
+    install((url, init) => {
+      if (init.method === 'POST') return jsonResponse(run('RUNNING'));
+      if (url.pathname.startsWith('/v2/actor-runs/')) {
+        reads += 1;
+        return jsonResponse(run('SUCCEEDED', reads === 1 ? 0 : 0.00605));
+      }
+      return jsonResponse([{ url: 'https://x.com/a/status/1', text: 'hello' }]);
+    });
+    const out = await client.run(FAKE_KEY, ACTOR, 'q', SETTINGS);
+    expect(out.costMicroUsd).toBe(6_050);
+  });
+
+  it('keeps the results and books the run cap when the settled charge cannot be read', async () => {
+    let reads = 0;
+    install((url, init) => {
+      if (init.method === 'POST') return jsonResponse(run('RUNNING'));
+      if (url.pathname.startsWith('/v2/actor-runs/')) {
+        reads += 1;
+        return reads === 1 ? jsonResponse(run('SUCCEEDED', 0)) : jsonResponse({}, 500);
+      }
+      return jsonResponse([{ url: 'https://x.com/a/status/1', text: 'hello' }]);
+    });
+    const out = await client.run(FAKE_KEY, ACTOR, 'q', SETTINGS);
+    expect(out.items).toHaveLength(1);
+    expect(out.costMicroUsd).toBe(100_000);
   });
 
   it('sends the money cap, the run limit and the words as a JSON value, and the key only in a header', async () => {

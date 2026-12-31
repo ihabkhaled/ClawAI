@@ -64,6 +64,7 @@ export function usePipelinePoll(threadId: string | null): UsePipelinePollResult 
     const result: PipelineResult = {
       content: found.content,
       metadata: found.metadata as PipelineMetadata,
+      message: found,
     };
     return result;
   })();

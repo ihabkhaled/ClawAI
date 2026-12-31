@@ -1,5 +1,7 @@
 # Routing module notes
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../../../../rules/65-akinator-runs-on-every-change.md)).**
+
 ## Short file requests (file understanding v2)
 
 One classifier (`TurnIntentManager`), no second planner. It fills the `FileIntent` contract of

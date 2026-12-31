@@ -1,3 +1,4 @@
+import { MS_PER_SECOND } from '@/constants/thread-generation-progress.constants';
 import type { ChatMessage } from '@/types';
 
 /**
@@ -18,4 +19,17 @@ export function getStoredReasoning(message: ChatMessage): string | null {
   }
   const trimmed = stored.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * The measured thinking time in whole seconds, or null when unknown. Under half a second reads as null:
+ * the panel never says "0 seconds".
+ */
+export function getStoredReasoningSeconds(message: ChatMessage): number | null {
+  const stored = message.metadata?.['reasoningDurationMs'];
+  if (typeof stored !== 'number' || !Number.isFinite(stored)) {
+    return null;
+  }
+  const seconds = Math.round(stored / MS_PER_SECOND);
+  return seconds > 0 ? seconds : null;
 }

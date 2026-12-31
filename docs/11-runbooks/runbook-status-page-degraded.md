@@ -47,7 +47,7 @@ container (`./scripts/claw.sh logs <service>`).
   not answer, or the highlight worker stopped reporting. Runbook:
   [runbook-highlight-worker.md](runbook-highlight-worker.md), "Scanner health on the status page".
 - **Local models is Down in production.** Production runs no
-  `ollama-service` (see `memory/project_router_candidates_and_window_fit.md`);
+  `ollama-service` (see [rule 51](../../rules/51-router-candidates-and-model-window-fit.md));
   if `llamacpp-service` is also absent the component is Down permanently. That
   is the truth, not a bug in the page. It also keeps **Overall** at Degraded.
 - **Every component Unknown.** health-service could not produce a snapshot.

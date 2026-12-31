@@ -126,3 +126,33 @@ test('submit refuses bad settings and an empty pass before sending anything', as
     assert.doesNotMatch(result.output, /invalid|127\.0\.0\.1|fake/);
   }
 });
+
+test('send signs and submits in one step and prints no pass', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'own-pass-send-'));
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  assert.equal(spawnSync(process.execPath, [script, 'keygen', 'claude'], { env }).status, 0);
+  let sent = '';
+  const server = createServer(async (request, response) => {
+    for await (const chunk of request) sent += chunk;
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end('{}');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const child = spawn(process.execPath, [script, 'send', 'claude', 'server', '30'], {
+    env: {
+      ...env,
+      OWN_PASS_BASE_URL: `http://127.0.0.1:${server.address().port}`,
+      OWN_PASS_ADMIN_TOKEN: 'test.access.value',
+    },
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => (output += chunk));
+  child.stderr.on('data', (chunk) => (output += chunk));
+  const status = await new Promise((resolve) => child.on('close', resolve));
+  server.close();
+  rmSync(home, { recursive: true, force: true });
+  assert.equal(status, 0);
+  const { token } = JSON.parse(sent);
+  assert.equal(output, 'accepted\n');
+  assert.equal(token.split('.').length, 2);
+});

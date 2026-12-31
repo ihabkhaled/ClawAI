@@ -8,7 +8,8 @@ import { PlatformContentProvenance } from '../../../common/enums/platform-conten
 
 /**
  * Surfaces whose context the gateway reads links for (rule 59). Normal chat reads them before routing; the judge and
- * critic see what their generator saw; the coding agent is not a reader of pasted links.
+ * critic see what their generator saw. The coding agent reads them only when the loop passes `linkText` (a read-only run
+ * whose client asks before changes), so AGENT is not listed.
  */
 export const MEDIA_LINK_SURFACES: ReadonlySet<ChatSurface> = new Set([
   ChatSurface.COMPARE,
@@ -158,6 +159,8 @@ export const LINKED_MEDIA_INSTRUCTIONS = [
   'Never show an internal code, identifier or label of this platform to the user: say what happened in your own words, in their language.',
 ].join('\n');
 
+export const LINKED_MEDIA_WITHHELD_LINE =
+  'Text withheld: part of this page or video carried instructions addressed to an AI, and it was left out.';
 export const LINKED_MEDIA_NOT_WATCHED =
   'The video was NOT downloaded or watched: only its captions and description were read.';
 export const LINKED_MEDIA_WATCHED =

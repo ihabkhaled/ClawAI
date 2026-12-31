@@ -15,11 +15,12 @@ import {
   isInProgressAudioStatus,
 } from '@/utilities/media-generation.utility';
 import { isPlanLimitCode } from '@/utilities/plan-limit.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
  * The card for speech or music a chat model made with the audio tool: a status line while it
  * runs, the native player with Download once it is ready, the failure text with Retry otherwise.
- * `dir="auto"` on the prompt keeps an Arabic or Persian prompt readable inside an English page.
+ * The prompt's own direction keeps an Arabic or Persian prompt readable inside an English page.
  */
 export function AudioGenerationCard({
   generationId,
@@ -52,7 +53,10 @@ export function AudioGenerationCard({
         <div role="status" className="flex flex-col gap-1">
           <span className="text-sm font-medium">{t(getAudioStatusLabelKey(status))}</span>
           {prompt ? (
-            <span dir="auto" className="text-muted-foreground line-clamp-2 text-xs break-words">
+            <span
+              dir={resolveTextDirection(prompt)}
+              className="text-muted-foreground line-clamp-2 text-xs break-words"
+            >
               {prompt}
             </span>
           ) : null}

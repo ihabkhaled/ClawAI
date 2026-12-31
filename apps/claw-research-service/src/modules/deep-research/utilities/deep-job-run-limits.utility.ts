@@ -29,6 +29,7 @@ export function readDeepJobRunLimits(reader?: CachedSettingsReader): DeepJobRunL
     jobTtlMs: read(deepJobSettings.jobTtlHours) * MS_PER_HOUR,
     jobListLimit: read(deepJobSettings.jobListLimit),
     sourcesShownLimit: read(deepJobSettings.sourcesShownLimit),
+    budgetDecisionHours: read(deepJobSettings.budgetDecisionHours),
   };
 }
 

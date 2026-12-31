@@ -501,6 +501,15 @@ CORS is enforced at both Nginx and NestJS levels for defense in depth.
 | Detection     | Certificate transparency monitoring                   |
 | Residual risk | Low when HTTPS is properly configured.                |
 
+### Threat: Accounts behind an attacking address
+
+| Aspect        | Detail                                                                                                                                                                                                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Attack        | An attacker signs in, or makes new accounts, from an address or device used in an attack                                                                                                                                                                                                                                                                      |
+| Mitigation    | When the security watchdog blocks an address automatically, auth-service bans the non-administrator accounts seen on it in the last 30 days for 7 days and marks their devices; a marked device is refused sign-in before the password check, and sign-up, until the mark expires ([ADR-233](../13-adr/adr-233-abuse-auto-suspension-and-token-hardening.md)) |
+| Guard rails   | The watchdog skips private networks, the platform's own addresses, search crawlers and recent administrator addresses, and caps blocks. The endpoint needs a service token and is not proxied by nginx                                                                                                                                                        |
+| Residual risk | A shared address can ban an innocent account (owner decision; unban lifts the ban and marks). A script or faked browser sends no matching device signature; identical devices can share a fingerprint                                                                                                                                                         |
+
 ---
 
 ## Security Checklist for New Features

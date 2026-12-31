@@ -41,3 +41,37 @@ describe('the ready notice', () => {
     expect(rabbit.publishConfirmed).not.toHaveBeenCalled();
   });
 });
+
+describe('the waiting notice', () => {
+  const setup = () => {
+    const rabbit = { publishConfirmed: vi.fn(async () => {}) };
+    return { rabbit, service: new DeepJobNoticeService(rabbit as never) };
+  };
+
+  it('is one per pause and opens the job', async () => {
+    const { rabbit, service } = setup();
+    const job = makeJob({
+      id: 'job1',
+      userId: 'u1',
+      status: ResearchJobStatus.PAUSED_BUDGET,
+      pauseId: 'p1',
+    });
+    service.notifyPausedInBackground(job);
+    await vi.waitFor(() => expect(rabbit.publishConfirmed).toHaveBeenCalled());
+    expect(rabbit.publishConfirmed).toHaveBeenCalledWith(
+      EventPattern.USER_NOTIFICATION_REQUESTED,
+      expect.objectContaining({
+        dedupeKey: expect.stringContaining('job1:paused:p1'),
+        userId: 'u1',
+        kind: UserNotificationKind.DEEP_RESEARCH_NEEDS_ANSWER,
+        link: '/deep-research/job1',
+      }),
+    );
+  });
+
+  it('says nothing for a job that does not wait for money', () => {
+    const { rabbit, service } = setup();
+    service.notifyPausedInBackground(makeJob({ status: ResearchJobStatus.RUNNING }));
+    expect(rabbit.publishConfirmed).not.toHaveBeenCalled();
+  });
+});

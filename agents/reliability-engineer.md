@@ -1,5 +1,7 @@
 # Reliability Engineer
 
+> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../rules/65-akinator-runs-on-every-change.md)).**
+
 **Role** — Failure-path and resilience reviewer for async flows, SSE, retries,
 and idempotency.
 

@@ -27,6 +27,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **Rich answers in the 13 languages:** a shared chat page counts messages in each language's plural
+  form and no longer shows its dates back to front in Arabic and Persian; live speed and first-token
+  time keep their order there; token counts on the compare cards and the live panel follow the app
+  language in Latin digits, not the browser's; the Role Pack and Repair cards name the team and the
+  repair types in words; the Japanese advertisement label is back; Arabic says one and two seconds
+  correctly; two Persian file messages use Latin digits.
+
 ### Added
 
 - **Deep research operations (not available to users; the feature stays switched off):**

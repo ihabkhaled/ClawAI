@@ -26,6 +26,8 @@ Starter plan could reach models that cost $30 per million output tokens.
 - Production gains 474 callable models on its next deploy; Free sees only those under $6 output.
 - Estimates can be wrong: they are labelled in the ledger and a synced or admin price replaces them.
 - Starter users lose PREMIUM and ULTRA models they could pick before; the picker shows them dimmed.
+- Since 2026-12-30, credit a user bought can open single models above these classes
+  ([ADR-350, amendment](adr-350-a-plan-shows-the-models-its-credit-can-afford.md)).
 
 Ledger: [model-price-ledger-2026-10-31](../03-architecture/model-price-ledger-2026-10-31.md).
 

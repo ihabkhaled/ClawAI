@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import Script from 'next/script';
 
 import { GA_SCRIPT_SRC } from '@/constants/analytics.constants';
+import { PRIVATE_PAGE_HEADER } from '@/constants/private-page.constants';
 import { getAnalyticsConfig } from '@/lib/analytics/analytics-config';
 import { buildGaBootstrapScript, buildGtmBootstrapScript } from '@/utilities/analytics.utility';
 
@@ -48,7 +49,12 @@ export async function AnalyticsHead(): Promise<React.ReactElement | null> {
     return null;
   }
 
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const requestHeaders = await headers();
+  // A shared report is private: its address and text reach no measurement tool.
+  if (requestHeaders.get(PRIVATE_PAGE_HEADER) === '1') {
+    return null;
+  }
+  const nonce = requestHeaders.get('x-nonce') ?? undefined;
 
   return (
     <>

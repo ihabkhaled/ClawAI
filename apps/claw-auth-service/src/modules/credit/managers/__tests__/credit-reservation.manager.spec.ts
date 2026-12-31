@@ -21,6 +21,7 @@ import { RESERVE_QUOTA_LUA } from '../../../quota/constants/quota-redis.constant
 import { type WeightedUsageRepository } from '../../../quota/repositories/weighted-usage.repository';
 import { type SystemSettingService } from '../../../system-settings/services/system-setting.service';
 import { type ConnectorPolicyClient } from '../../clients/connector-policy.client';
+import { CREDIT_HOLD_SPLIT_TRIES } from '../../constants/credit.constants';
 import { type ModelRateClient } from '../../clients/model-rate.client';
 import { type CreditLedgerRepository } from '../../repositories/credit-ledger.repository';
 import { type CreditBillingModeService } from '../../services/credit-billing-mode.service';
@@ -560,6 +561,38 @@ describe('CreditReservationManager', () => {
       await expect(manager.reserve(makeInput())).rejects.toMatchObject({
         code: BillingErrorCode.PAYG_CREDIT_EXHAUSTED,
       });
+      expect(usage['createReservation']).not.toHaveBeenCalled();
+    });
+
+    it('splits again when holds taken in between emptied the grant, so bought credit pays', async () => {
+      grants['ensureCurrentPeriod'].mockResolvedValue({
+        wallet: makeWallet({ grantMicroUsd: 50_000n, purchasedMicroUsd: 1_000_000n }),
+        availableMicroUsd: 1_050_000n,
+      });
+      // The first read sees a free grant; by the atomic step others hold all of it.
+      client.mget.mockResolvedValueOnce([null, null]).mockResolvedValue(['50000', null]);
+      client.eval.mockResolvedValueOnce([0, 'CREDIT_GRANT', '50000', '50000']);
+
+      await expect(manager.reserve(makeInput())).resolves.toMatchObject({ metered: true });
+      expect(client.eval).toHaveBeenCalledTimes(2);
+    });
+
+    it('splits again when the hold that filled the grant was given back before the second read', async () => {
+      client.mget.mockResolvedValue([null, null]);
+      client.eval.mockResolvedValueOnce([0, 'CREDIT_GRANT', '50000', '50000']);
+
+      await expect(manager.reserve(makeInput())).resolves.toMatchObject({ metered: true });
+      expect(client.eval).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops after a fixed number of tries and holds nothing', async () => {
+      client.mget.mockResolvedValue([null, null]);
+      client.eval.mockResolvedValue([0, 'CREDIT_GRANT', '50000', '50000']);
+
+      await expect(manager.reserve(makeInput())).rejects.toMatchObject({
+        code: BillingErrorCode.PAYG_CREDIT_EXHAUSTED,
+      });
+      expect(client.eval).toHaveBeenCalledTimes(CREDIT_HOLD_SPLIT_TRIES);
       expect(usage['createReservation']).not.toHaveBeenCalled();
     });
 

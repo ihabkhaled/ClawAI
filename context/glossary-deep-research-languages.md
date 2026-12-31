@@ -43,3 +43,5 @@ English is always "State-run", "Mainstream", "Independent", "Not labelled" as th
 - ru Государственные СМИ / Крупные СМИ / Независимые СМИ / Без метки
 - th ของรัฐ / สื่อกระแสหลัก / อิสระ / ไม่มีป้าย
 - zh 官方背景 / 主流媒体 / 独立媒体 / 无标签
+
+Review when: a deep research or search provider text is added or reworded.

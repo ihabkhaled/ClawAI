@@ -185,6 +185,18 @@ describe('RuntimeV2LoopManager unfulfilled-intent correction', () => {
     await expect(nudge(callProvider, ANNOUNCEMENT, true)).rejects.toThrow(/nothing ran/u);
   });
 
+  it('returns a corrected reply that asks to confirm a deletion, without pushing again', async () => {
+    const question = 'I will delete the old migrations folder next. Should I delete it?';
+    const callProvider = vi.fn().mockResolvedValue({ content: question });
+
+    await expect(nudge(callProvider)).resolves.toMatchObject({
+      output: { kind: 'final', content: question },
+    });
+    expect(callProvider).toHaveBeenCalledTimes(1);
+    const correction = (callProvider.mock.calls[0]?.[2] as { systemPrompt: string }).systemPrompt;
+    expect(correction).toContain('This confirms nothing destructive or out of scope');
+  });
+
   it('never accepts a second announcement as the answer', async () => {
     const callProvider = vi.fn().mockResolvedValue({ content: ANNOUNCEMENT });
 

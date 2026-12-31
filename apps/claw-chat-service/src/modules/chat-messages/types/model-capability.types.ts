@@ -22,6 +22,8 @@ export type ModelsSnapshotEntry = {
   promptCaching?: boolean;
   /** The vendor reports that this model takes function tools. Absent from an older connector-service. */
   supportsTools?: boolean;
+  /** Reasoning-effort values the model accepts; absent or empty = none known. */
+  effortValues?: string[];
 };
 
 /** The snapshot keyed by `modelMatchKey(provider, modelKey)`. */

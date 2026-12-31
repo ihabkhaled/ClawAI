@@ -74,6 +74,8 @@ async create(
 - **Knowledge check** — `.ai/manifests/{api-endpoints,nginx-routes}.json` must
   list any new route.
 
+- Mechanism: `tools/lint/architecture/rules/controller-no-logic.mjs` - no logic in controllers.
+
 ## Related skills
 
 - [02-service-scaffold](../skills/02-service-scaffold.md)
