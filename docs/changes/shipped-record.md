@@ -5,10 +5,15 @@ One row per commit. `app` is this repository, `agent` the coding agent. "yes" me
 document (QA evidence and generated files do not count). Rule: [rules/63](../../rules/63-docs-move-with-code.md).
 Newer than this file: `npm run record`.
 
-450 changes since 2026-12-20: 365 documented, 85 with no document.
+453 changes since 2026-12-20: 367 documented, 86 with no document.
+
+## 2027-01-01
+
+- yes `app` `ff61d3ba52` fix: never use a model an administrator switched off on a plan | docs: docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-routing.md, docs/06-data/plan-and-quota-specification.md, +4 more
 
 ## 2026-12-31
 
+- NO `app` `1b0687e007` chore(coding-agent): move the pointer to 1.197.0 | docs: none (a submodule pointer only)
 - yes `app` `4984e95d2d` fix: refuse a picture model a plan switches off under any of its provider names | docs: docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-image.md, docs/13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md, docs/changes/2026-12-31-automatic-model-picks-follow-the-plan.md, +2 more
 - yes `app` `01131a8a67` fix: check every automatic model pick against the plan and close the finish round gaps | docs: apps/claw-chat-service/CLAUDE.md, apps/claw-image-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, apps/claw-routing-service/CLAUDE.md, +27 more
 - NO `app` `a357709395` chore(agents): regenerate the router mirrors from AGENTS.md | docs: none
@@ -49,6 +54,7 @@ Newer than this file: `npm run record`.
 - yes `app` `7a935815c7` fix(chat): an agent run keeps its effort and its web sources | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/15-ai-context/ai-context-pack.md, +2 more
 - yes `app` `6cb9679429` fix(research): close the money gaps of the pause, the top-up and the paid report, not switched on | docs: context/deep-research-price-rule-map.md, context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, +10 more
 - yes `app` `fb87183235` feat(research): pause, top up and pay the report from the job, not switched on | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, +13 more
+- yes `agent` `0aa1650a64` fix: test the attachment refusal with a type that is still refused, and ship 1.197.0 | docs: CHANGELOG.md, README.md, docs/changes/2026-12-31-attachment-types-and-chat-labels.md, docs/qa/2026-12-31-release-1.196.0.md, +3 more
 - yes `agent` `38bbb2b4d8` fix: accept the server's attachment types, translate chat labels and align the donut legend | docs: CHANGELOG.md, README.md, docs/changes/2026-12-31-attachment-types-and-chat-labels.md, docs/guide/files-and-attachments.md, +3 more
 - yes `agent` `6e960e15a3` fix: keep the destructive check quick on long text with many "down" words | docs: CHANGELOG.md, README.md, docs/changes/2026-12-31-removals-empty-runs-slow-uploads.md, docs/qa/2026-12-31-release-1.194.0.md, +3 more
 - yes `agent` `8deb605cb1` fix: ask before package removals, fail silent runs and clean up slow uploads | docs: CHANGELOG.md, README.md, context/module-map.md, docs/API_CONTRACTS.md, +10 more
