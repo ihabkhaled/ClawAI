@@ -184,4 +184,20 @@ export type DeepGaugeSnapshot = {
   k1PageSuccess7d: number | null;
   k2SearchSuccess7d: number | null;
   k3JobSuccess7d: number | null;
+} & DeepGaugeAlertCounts;
+
+/** The counts behind the single-job alerts. */
+export type DeepGaugeAlertCounts = {
+  stuckJobs: number;
+  overspentJobs: number;
+  underSuccessLineJobs: number;
+  platformFaultRefunds: number;
+};
+
+/** When a job is worth an alert (`research.deepAlerts.*`). */
+export type DeepAlertThresholds = {
+  stuckAfterMinutes: number;
+  overspendTolerancePercent: number;
+  successLinePercent: number;
+  windowHours: number;
 };

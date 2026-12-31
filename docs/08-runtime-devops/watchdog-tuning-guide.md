@@ -229,6 +229,12 @@ A snapshot older than 2 minutes makes the watcher idle, not "all fine". That lim
 | `WATCHDOG_MONGO_AUTH_FAILURE_BURST_WINDOW_MS` | `60000`                                                                                                                           | Window for the count above                          | Rarely                               |
 | `WATCHDOG_MONGO_BULK_OP_DOC_THRESHOLD`        | `10000`                                                                                                                           | One operation touching this many documents is large | Known batch jobs                     |
 
+## Metric alerts
+
+| Variable                  | Default                                      | Effect                                                                        | When to change             |
+| ------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------- |
+| `WATCHDOG_PROMETHEUS_URL` | unset (idle; compose sets `prometheus:9090`) | Firing Prometheus alerts are read here and mailed; empty turns forwarding off | Prometheus moves or is off |
+
 ## MCP watcher
 
 | Variable                                    | Default                       | Effect                                                       | When to change                |

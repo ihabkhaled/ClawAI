@@ -206,3 +206,8 @@ On `/deep-research/[jobId]` a written report is drawn by `DeepResearchReportPane
   The page asks every few seconds, a bounded number of times. A failure shows the original and says so.
 - **Download as** exports the text on screen. A report with no written text keeps the old view.
 - The chat card is unchanged: it shows the report as written.
+
+## Alert settings and watchdog job name (2026-12-31)
+
+The settings screen names the four `research.deepAlerts.*` thresholds, and the watchdog operations screen lists the
+`metric-alerts` job (ADR-353).

@@ -10,6 +10,7 @@ import {
 
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 import { deepAdmissionSettings } from './deep-admission.settings';
+import { deepAlertSettings } from './deep-alerts.settings';
 import { deepDiscoverySettings } from './deep-discovery.settings';
 import { deepFreeSettings } from './deep-free.settings';
 import { deepDisclosureSettings } from './deep-disclosure.settings';
@@ -625,6 +626,7 @@ export const researchSettingsRegistry = defineRegistry(
     ...vendorReadSettingDefinitions,
     // ---- Deep research admission and settlement (2026-12-17): job-size bounds, start limit, retention.
     ...deepAdmissionSettings,
+    ...deepAlertSettings,
     // ---- Deep research planner, notes, gaps and report hand-over (2026-12-17).
     ...deepPlannerSettings,
     ...deepReuseSettings,

@@ -469,6 +469,9 @@ bash scripts/backup/restore-proof.sh                    # made-up data, all four
 node --test tools/__tests__/backup-scripts.test.mjs     # fakes only: names, CLI, discovery, coverage, retention, restore
 ```
 
+The proof also builds the research and auth schemas from their real migrations with made-up jobs and money, compares
+them row by row after the restore and prints the recovery time ([Deep research restore](runbook-deep-research-alerts.md#restore)).
+
 **Restore is never tested against a real database.** The proof runs inside its own nested Docker daemon
 (`cbproof-dind-<pid>`, privileged): the host daemon only gets that one container, so the backup and the restore inside it
 cannot see or touch any other container or volume. It checks that the nested daemon is another, empty one, and refuses

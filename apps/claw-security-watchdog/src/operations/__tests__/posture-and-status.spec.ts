@@ -35,16 +35,15 @@ const watcher = (domain: string, over: Partial<WatcherSnapshot> = {}): WatcherSn
 });
 const allJobs = (at: Date = NOW): Map<OperationJob, OperationJobStatus> =>
   new Map(
-    (['exposure-check', 'deployment-markers', 'exploit-watch'] as const).map((job) => [
-      job,
-      { state: 'active', reason: null, message: 'ok', at },
-    ]),
+    (['exposure-check', 'deployment-markers', 'exploit-watch', 'metric-alerts'] as const).map(
+      (job) => [job, { state: 'active', reason: null, message: 'ok', at }],
+    ),
   );
 
 describe('watcher status', () => {
   it('says everything is reporting only when every watcher and job is', () => {
     const status = summariseWatcherStatus([watcher('log')], allJobs(), NOW, HOUR);
-    expect(status).toMatchObject({ allReporting: true, total: 4, reporting: 4, problems: [] });
+    expect(status).toMatchObject({ allReporting: true, total: 5, reporting: 5, problems: [] });
   });
 
   it('names the ones that are not, silent first', () => {
@@ -72,6 +71,7 @@ describe('watcher status', () => {
       HOUR,
     );
     expect(stale.problems.map((row) => row.reason)).toEqual([
+      'heartbeat-stale',
       'heartbeat-stale',
       'heartbeat-stale',
       'heartbeat-stale',

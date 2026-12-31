@@ -62,6 +62,32 @@ export function adminJobWhere(
   };
 }
 
+/** Ended jobs that delivered nothing on the platform's side: failed, no report, or no search answered. */
+function undeliveredJobs(): Prisma.ResearchJobWhereInput[] {
+  return [
+    { status: ResearchJobStatus.FAILED },
+    {
+      status: { in: [ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL] },
+      OR: [
+        { reportMarkdown: null },
+        { reportMarkdown: '' },
+        // every search it sent failed: no research happened, so the count and the dollar went back
+        { searchesAnswered: 0, failedQueries: { gt: 0 } },
+      ],
+    },
+  ];
+}
+
+/** Jobs ended since `since` that gave their owner the count and the price back because of us. A cancel is not one. */
+export function platformFaultRefundWhere(since: Date): Prisma.ResearchJobWhereInput {
+  return {
+    finishedAt: { gte: since },
+    requestKey: { not: null },
+    billing: { not: ResearchJobBilling.EXEMPT },
+    OR: undeliveredJobs(),
+  };
+}
+
 /**
  * Jobs whose count (and price) went back to their owner: the rule of `settleDecisionOf` (no report delivered, a failed
  * job, a cancel before an answered search; under a newer price rule, a stop that was not the owner's), for jobs that ever held something (not EXEMPT, with a key). The
@@ -73,16 +99,7 @@ export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
     requestKey: { not: null },
     billing: { not: ResearchJobBilling.EXEMPT },
     OR: [
-      { status: ResearchJobStatus.FAILED },
-      {
-        status: { in: [ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL] },
-        OR: [
-          { reportMarkdown: null },
-          { reportMarkdown: '' },
-          // every search it sent failed: no research happened, so the count and the dollar went back
-          { searchesAnswered: 0, failedQueries: { gt: 0 } },
-        ],
-      },
+      ...undeliveredJobs(),
       {
         status: ResearchJobStatus.CANCELLED,
         AND: [

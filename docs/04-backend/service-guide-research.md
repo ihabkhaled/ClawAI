@@ -1686,6 +1686,9 @@ is needed; if the table grows past a few million rows a `(status, createdAt)` in
 (`claw_research_deep_*`, `claw_research_search_providers_out_of_credit`, `claw_research_database_size_bytes`) to `GET /api/v1/metrics` of the API: it serves
 the last snapshot and starts one read when the snapshot is older than 30 s. See `docs/08-runtime-devops/metrics-and-dashboards.md`.
 
+Four of them count single jobs at the `research.deepAlerts.*` settings: stuck, overspent, delivered under the success line,
+and refunded because of the platform ([alerts runbook](../11-runbooks/runbook-deep-research-alerts.md)).
+
 ## Update 2026-12-17 - Deep research discovery and fair reading (plan items S05 and P7)
 
 - **Every engine, a few pages.** `DeepJobEnginesManager` sends each query to every enabled `SEARCH` row a job may use

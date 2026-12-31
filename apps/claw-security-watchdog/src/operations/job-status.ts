@@ -1,11 +1,13 @@
 /**
- * What the three scheduled operations jobs (ADR-284) say about themselves, so the watcher status can
+ * What the scheduled operations jobs (ADR-284) say about themselves, so the watcher status can
  * name one that stopped. In memory, like the watcher heartbeat registry.
  */
 export const OPERATION_JOB_INTERVAL_MS = {
   'exposure-check': 6 * 3_600_000,
   'deployment-markers': 60_000,
   'exploit-watch': 15 * 60_000,
+  // invariant(wire): one read a minute of Prometheus on the compose network, like the other job cadences here.
+  'metric-alerts': 60_000,
 } as const;
 
 export type OperationJob = keyof typeof OPERATION_JOB_INTERVAL_MS;

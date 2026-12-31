@@ -163,6 +163,7 @@ const SCOPES: readonly ScopeRow[] = [
       'vendor-read.settings.ts',
       'deep-admission.settings.ts',
       'deep-planner.settings.ts',
+      'deep-alerts.settings.ts',
       'deep-disclosure.settings.ts',
       'deep-reuse.settings.ts',
       'deep-report.settings.ts',

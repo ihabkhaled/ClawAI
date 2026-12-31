@@ -1,13 +1,20 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
-import { DEEP_GAUGES_MAX_AGE_MS, DEEP_GAUGES_RATIO_DAYS } from '../constants/deep-gauges.constants';
+import {
+  DEEP_GAUGES_MAX_AGE_MS,
+  DEEP_GAUGES_MS_PER_HOUR,
+  DEEP_GAUGES_MS_PER_MINUTE,
+  DEEP_GAUGES_RATIO_DAYS,
+} from '../constants/deep-gauges.constants';
 import { DEEP_DASHBOARD_MS_PER_DAY } from '../constants/deep-dashboard.constants';
 import { ResearchJobDashboardRepository } from '../repositories/research-job-dashboard.repository';
 import { ResearchJobGaugesRepository } from '../repositories/research-job-gauges.repository';
+import { readDeepAlertThresholds } from '../utilities/deep-alert-thresholds.utility';
 import { renderGauges, secondsSince } from '../utilities/deep-gauges.utility';
 import { endedShares, foldStatusCounts, ratio } from '../utilities/deep-dashboard.utility';
-import type { DeepGaugeSnapshot } from '../types/deep-dashboard.types';
+import type { DeepGaugeAlertCounts, DeepGaugeSnapshot } from '../types/deep-dashboard.types';
 
 /**
  * The Deep research gauges on research-service's `/api/v1/metrics`. The scrape is synchronous, so the section
@@ -26,6 +33,7 @@ export class DeepGaugesService implements OnModuleInit {
     private readonly metrics: ResearchMetricsService,
     private readonly dashboard: ResearchJobDashboardRepository,
     private readonly gauges: ResearchJobGaugesRepository,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   onModuleInit(): void {
@@ -56,6 +64,21 @@ export class DeepGaugesService implements OnModuleInit {
     } finally {
       this.reading = false;
     }
+  }
+
+  /** The per-job alerts, at the thresholds the admin holds now. */
+  private async alertCounts(now: Date): Promise<DeepGaugeAlertCounts> {
+    const limits = readDeepAlertThresholds(this.settings);
+    const since = new Date(now.getTime() - limits.windowHours * DEEP_GAUGES_MS_PER_HOUR);
+    const cutoff = new Date(now.getTime() - limits.stuckAfterMinutes * DEEP_GAUGES_MS_PER_MINUTE);
+    const [stuckJobs, overspentJobs, underSuccessLineJobs, platformFaultRefunds] =
+      await Promise.all([
+        this.gauges.stuckJobs(cutoff),
+        this.gauges.overspentJobs(since, limits.overspendTolerancePercent),
+        this.gauges.underSuccessLine(since, limits.successLinePercent),
+        this.gauges.platformFaultRefunds(since),
+      ]);
+    return { stuckJobs, overspentJobs, underSuccessLineJobs, platformFaultRefunds };
   }
 
   private async read(now: Date): Promise<DeepGaugeSnapshot> {
@@ -89,6 +112,7 @@ export class DeepGaugesService implements OnModuleInit {
       k1PageSuccess7d: ratio(coverage.pagesRead, coverage.pagesAttempted),
       k2SearchSuccess7d: ratio(coverage.searchesAnswered, coverage.searchesSent),
       k3JobSuccess7d: endedShares(folded.byStatus).k3,
+      ...(await this.alertCounts(now)),
     };
   }
 }
