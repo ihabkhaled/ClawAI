@@ -10,11 +10,11 @@
 #
 # Judgment call (documented per rules/25): this is ONE role that both runs migrations and serves the
 # app, rather than splitting "migrate" and "runtime" credentials the way the Highlight worker splits
-# claw_highlight_worker from its gateway. Every service's prisma7.config.ts and PrismaService read the
+# claw_highlight_worker from its gateway. Every service's prisma.config.ts and PrismaService read the
 # SAME single <SERVICE>_DATABASE_URL env var (confirmed by reading both), so a real migrate/runtime
 # split would mean changing ~20 services' config and PrismaService in the same change — a much larger
 # and riskier edit than this security fix calls for. Owning its own schema (GRANT ... ON SCHEMA
-# public, not database-wide superuser) is still enough to run `prisma7 migrate deploy` AND to close the
+# public, not database-wide superuser) is still enough to run `prisma migrate deploy` AND to close the
 # COPY PROGRAM / lo_import / untrusted-C-extension escalation, because none of those are available to
 # a non-superuser regardless of schema ownership. Extensions this instance's migrations need
 # (pgvector, pg_trgm, unaccent) are created HERE, by the superuser, before the app role ever connects,

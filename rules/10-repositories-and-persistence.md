@@ -20,7 +20,7 @@ Mongoose schemas (audit / client-logs / server-logs).
 4. **Explicit return types** — do not rely on inferred Prisma types leaking out.
 5. **A repository touches only its own service's DB.** No cross-service queries
    (see [03](03-microservice-boundaries.md)).
-6. **Schema changes ship with a Prisma migration** (`npx prisma7 migrate dev --name <name>`)
+6. **Schema changes ship with a Prisma migration** (`npx prisma migrate dev --name <name>`)
    and, if new default data is needed, a seed update. Migrations are additive/reversible.
 7. **No secrets returned in plain form** — encrypted columns (e.g. connector
    `encryptedConfig`) stay encrypted; decryption is a service/adapter concern.

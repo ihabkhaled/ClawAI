@@ -29,7 +29,7 @@ function servicesWithSchema() {
 
 function run(service, args) {
   const cwd = join(APPS_DIR, service);
-  execFileSync('npx', ['prisma7', ...args], {
+  execFileSync('npx', ['prisma', ...args], {
     cwd,
     stdio: 'inherit',
     shell: process.platform === 'win32',

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // kg item 6: Postgres cuts an identifier at 63 bytes. A unique key or an index whose name Prisma would build is longer
-// than that must name itself with `map:` to the name the migration really created, or `prisma7 migrate diff` wants a
+// than that must name itself with `map:` to the name the migration really created, or `prisma migrate diff` wants a
 // rename that never ends. A migration that already ran is never edited, so the schema follows it.
 
 // invariant(protocol): the longest identifier Postgres keeps (NAMEDATALEN - 1).

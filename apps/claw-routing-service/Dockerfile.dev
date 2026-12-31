@@ -32,7 +32,7 @@ RUN cd packages/shared-auth && npm run build
 RUN cd packages/shared-entitlements && npm run build
 
 WORKDIR /app/apps/claw-routing-service
-RUN npx prisma7 generate
+RUN npx prisma generate
 RUN chmod +x docker-entrypoint.dev.sh
 
 EXPOSE 4004

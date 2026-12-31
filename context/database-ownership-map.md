@@ -59,9 +59,9 @@ compose files).
 Run inside the owning service directory:
 
 ```bash
-npm run migrate:dev      # prisma7 migrate dev --name <name>  (authoring)
-npm run migrate          # prisma7 migrate deploy             (entrypoint)
-npm run prisma:generate  # prisma7 generate
+npm run migrate:dev      # prisma migrate dev --name <name>  (authoring)
+npm run migrate          # prisma migrate deploy             (entrypoint)
+npm run prisma:generate  # prisma generate
 ```
 
 A schema change requires a **container rebuild** — the migration runs in the

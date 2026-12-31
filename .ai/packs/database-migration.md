@@ -10,7 +10,7 @@ Prisma/Mongoose schema or migration change.
 - `agents/migration-reviewer.md`
 
 ## Validation lane
-- `cd apps/<service> && npx prisma7 migrate dev --name <name>`
+- `cd apps/<service> && npx prisma migrate dev --name <name>`
 - `git commit, then git push — the hooks gate this change for its type (rules/23 gate matrix)`
 
 ## Known pitfalls

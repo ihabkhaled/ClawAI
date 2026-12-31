@@ -163,7 +163,7 @@ Seeds live under `prisma/`:
 
 ```bash
 cd apps/claw-routing-service
-npm run migrate      # prisma7 migrate deploy
+npm run migrate      # prisma migrate deploy
 npm run seed         # prisma/seed.cjs — model cost versions, read from the built dist/
 ```
 

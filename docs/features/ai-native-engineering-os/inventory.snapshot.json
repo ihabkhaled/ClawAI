@@ -11835,7 +11835,7 @@
           "file": "rules/05-frontend-components-and-hooks.md"
         },
         {
-          "bytes": 16406,
+          "bytes": 16405,
           "file": "rules/05-infra-rules.md"
         },
         {
@@ -11871,7 +11871,7 @@
           "file": "rules/09-refactor-rules.md"
         },
         {
-          "bytes": 3092,
+          "bytes": 3091,
           "file": "rules/10-repositories-and-persistence.md"
         },
         {
@@ -11927,7 +11927,7 @@
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
-          "bytes": 6185,
+          "bytes": 6184,
           "file": "rules/24-generated-files-and-knowledge-freshness.md"
         },
         {
@@ -12039,7 +12039,7 @@
           "file": "rules/51-router-candidates-and-model-window-fit.md"
         },
         {
-          "bytes": 1166,
+          "bytes": 1163,
           "file": "rules/52-every-schema-ships-a-migration.md"
         },
         {
@@ -12119,7 +12119,7 @@
           "file": "rules/71-admins-choose-models-from-the-shared-picker.md"
         },
         {
-          "bytes": 3068,
+          "bytes": 3067,
           "file": "rules/72-production-images-install-from-the-lockfile.md"
         },
         {
@@ -12173,11 +12173,11 @@
           "file": "skills/01-codebase-navigation.md"
         },
         {
-          "bytes": 5936,
+          "bytes": 5934,
           "file": "skills/02-service-scaffold.md"
         },
         {
-          "bytes": 9596,
+          "bytes": 9595,
           "file": "skills/03-feature-scaffold.md"
         },
         {
@@ -12193,7 +12193,7 @@
           "file": "skills/06-docker-toolkit.md"
         },
         {
-          "bytes": 6080,
+          "bytes": 6071,
           "file": "skills/07-database-toolkit.md"
         },
         {
@@ -12217,7 +12217,7 @@
           "file": "skills/add-a-catalog-plugin.md"
         },
         {
-          "bytes": 6636,
+          "bytes": 6635,
           "file": "skills/add-a-fetch-strategy.md"
         },
         {
@@ -12229,7 +12229,7 @@
           "file": "skills/add-a-grafana-dashboard.md"
         },
         {
-          "bytes": 9069,
+          "bytes": 9068,
           "file": "skills/add-a-helper-model-role.md"
         },
         {
@@ -12245,7 +12245,7 @@
           "file": "skills/add-a-motion-scene-or-style.md"
         },
         {
-          "bytes": 27530,
+          "bytes": 27529,
           "file": "skills/add-a-new-service.md"
         },
         {
@@ -12297,7 +12297,7 @@
           "file": "skills/add-an-admin-usage-dimension.md"
         },
         {
-          "bytes": 3126,
+          "bytes": 3125,
           "file": "skills/add-an-answer-export-format.md"
         },
         {
@@ -12305,7 +12305,7 @@
           "file": "skills/add-an-archive-format.md"
         },
         {
-          "bytes": 7298,
+          "bytes": 7297,
           "file": "skills/add-an-openai-compatible-provider.md"
         },
         {
@@ -12333,7 +12333,7 @@
           "file": "skills/add-library-adapter.md"
         },
         {
-          "bytes": 4959,
+          "bytes": 4953,
           "file": "skills/add-migration.md"
         },
         {
@@ -12345,7 +12345,7 @@
           "file": "skills/add-permission.md"
         },
         {
-          "bytes": 4051,
+          "bytes": 4047,
           "file": "skills/add-prisma-model.md"
         },
         {
@@ -12613,11 +12613,11 @@
           "file": "skills/reuse-before-creating.md"
         },
         {
-          "bytes": 8273,
+          "bytes": 8272,
           "file": "skills/run-coding-agent-release-rounds.md"
         },
         {
-          "bytes": 6705,
+          "bytes": 6704,
           "file": "skills/run-gates-once-and-land.md"
         },
         {

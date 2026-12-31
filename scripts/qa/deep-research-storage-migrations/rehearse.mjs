@@ -91,7 +91,7 @@ async function recreateDatabase(service, database, drop = false) {
 }
 
 function prisma(service, database, args) {
-  const cli = requireFrom(service).resolve('@prisma/prisma7/build/prisma7.js');
+  const cli = requireFrom(service).resolve('prisma/build/index.js');
   return execFileSync(process.execPath, [cli, ...args], {
     cwd: service.dir,
     env: { ...process.env, [service.env]: `${SERVER}/${database}` },

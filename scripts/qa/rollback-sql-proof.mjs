@@ -9,7 +9,7 @@
 //   3. negative control: the client from before release 1 must fail on those rows, or this proof proves nothing
 //   4. back to before release 1: run the rollback file twice, with the command of
 //      docs/11-runbooks/runbook-convert-worker.md ("Rollback"); that client then runs the queries its image runs
-//   5. roll forward (`prisma7 migrate deploy`, as the entrypoint does): every row is back byte for byte
+//   5. roll forward (`prisma migrate deploy`, as the entrypoint does): every row is back byte for byte
 //
 // Release 1 is the commit that added its migration. While that is uncommitted, ROLLBACK_PROOF_RELEASE_1 names a folder
 // with release 1's files, and HEAD is the release before it.
@@ -43,7 +43,7 @@ import { repoPath } from '../../tools/lib/repo.mjs';
 const IMAGE = process.env.ROLLBACK_PROOF_IMAGE ?? 'pgvector/pgvector:pg16-bookworm';
 const CONTAINER = `rollback-proof-${randomBytes(4).toString('hex')}`;
 const PASSWORD = randomBytes(12).toString('hex');
-const PRISMA_CLI = repoPath('node_modules/@prisma/prisma7/build/prisma7.js');
+const PRISMA_CLI = repoPath('node_modules/prisma/build/index.js');
 const require = createRequire(import.meta.url);
 
 // Under node_modules, so the generated clients find @prisma/client.
@@ -101,8 +101,8 @@ function releaseFolder(name, schema, migrations, url) {
     cpSync(migrations, join(dir, 'prisma/migrations'), { recursive: true });
   }
   writeFileSync(
-    join(dir, 'prisma7.config.ts'),
-    `import { defineConfig } from '@prisma/prisma7/config';\nexport default defineConfig({ schema: './prisma/schema.prisma', datasource: { url: ${JSON.stringify(url)} } });\n`,
+    join(dir, 'prisma.config.ts'),
+    `import { defineConfig } from 'prisma/config';\nexport default defineConfig({ schema: './prisma/schema.prisma', datasource: { url: ${JSON.stringify(url)} } });\n`,
   );
   prisma(dir, ['generate']);
   const { PrismaClient } = require(join(dir, 'client'));

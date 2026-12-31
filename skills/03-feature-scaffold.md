@@ -27,7 +27,7 @@ model NewEntity {
 Then migrate:
 
 ```bash
-cd apps/claw-<service> && npx prisma7 migrate dev --name add_new_entity
+cd apps/claw-<service> && npx prisma migrate dev --name add_new_entity
 ```
 
 ### 2. Enums

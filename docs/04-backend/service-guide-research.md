@@ -1144,7 +1144,7 @@ until the slices that use them land.
   `creditExhaustedAt`, `archivedAt`. Existing rows keep every value they have.
 - New tables: `search_provider_templates` (ready set-ups, never a key), `research_catalog_sources`, `research_catalog_probes`.
 - New enum values: job status `WRITING` and `COMPLETED_PARTIAL`, provider kind `ACTOR_RUN`.
-- The generated column and the three GIN indexes exist only in SQL, as Prisma cannot express them. `prisma7 migrate dev`
+- The generated column and the three GIN indexes exist only in SQL, as Prisma cannot express them. `prisma migrate dev`
   therefore proposes to drop them: delete those lines from any migration it writes.
 
 **Operations**
@@ -1915,7 +1915,7 @@ Update 2026-12-30 (slice `dr-schema-parity`): `schema.prisma` now says what thes
 `maxConcurrentJobs` 1, so an administrator's first save on a fresh database wrote 1; and it did not declare the three
 search indexes or the generated `searchDocument` expression, so the next generated migration would have dropped the
 indexes and failed on `DROP DEFAULT` of a generated column. No migration and no stored row changes. Guard:
-`__tests__/deep-job-schema-parity.spec.ts`; `prisma7 migrate diff` against a migrated database is empty
+`__tests__/deep-job-schema-parity.spec.ts`; `prisma migrate diff` against a migrated database is empty
 ([change record](../changes/2026-12-30-research-schema-parity.md)).
 
 ## Update 2026-12-18 - catalogue probe job, block list and the worker beat

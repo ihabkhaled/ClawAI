@@ -19,7 +19,7 @@ knowledge pack `database-migration`.
 **Review sequence**
 
 1. Confirm a migration exists for every schema change and was generated via
-   `npx prisma7 migrate dev --name <name>` (not hand-edited into drift).
+   `npx prisma migrate dev --name <name>` (not hand-edited into drift).
 2. Classify each statement: additive (safe) vs destructive (drop/rename/narrow).
    Destructive changes require a documented expand→migrate→contract plan.
 3. For renames/drops of live columns, confirm a dual-write or backfill window

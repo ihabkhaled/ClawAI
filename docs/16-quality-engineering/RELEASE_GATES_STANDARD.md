@@ -432,10 +432,10 @@ git checkout <previous-release-tag>
 # The service must show (healthy)
 
 # Step 6: If a DB migration was applied — a rollback migration is required
-# NEVER run prisma7 migrate reset in production — it deletes data
+# NEVER run prisma migrate reset in production — it deletes data
 # Write a manual migration that reverses the schema change:
 cd apps/<service>
-npx prisma7 migrate dev --name rollback_<feature-name>
+npx prisma migrate dev --name rollback_<feature-name>
 # This creates a forward migration that reverses the previous migration's changes
 ```
 
@@ -451,7 +451,7 @@ After rollback:
 
 ### DB Rollback Rule
 
-**NEVER use `prisma7 migrate reset` in production.** It drops and recreates the entire database. Data is lost permanently.
+**NEVER use `prisma migrate reset` in production.** It drops and recreates the entire database. Data is lost permanently.
 
 For schema rollback: write a forward migration that reverses the changes. For example, if the failed migration added a column `suspiciousCount`, the rollback migration drops that column.
 

@@ -142,7 +142,7 @@ COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/package.js
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma ./prisma
 # The QA fixture stream (real speech, ADR-221); read relative to WORKDIR /app.
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/fixtures ./fixtures
-COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma7.config.ts ./prisma7.config.ts
+COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma.config.ts ./prisma.config.ts
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/claw-live-service/node_modules ./dist/node_modules
 RUN chown -R nestjs:nestjs /app/node_modules/@prisma/engines

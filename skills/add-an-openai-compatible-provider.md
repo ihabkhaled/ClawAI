@@ -137,7 +137,7 @@ Format` values cannot express**, extend `provider-model-list.utility.ts`'s
 ## Validation commands
 
 ```bash
-cd apps/claw-connector-service && npx prisma7 generate && cd -
+cd apps/claw-connector-service && npx prisma generate && cd -
 # The hooks gate the change for its type (rules/23-git-commits-hooks-and-release-gates.md, gate matrix)
 git add <explicit paths>
 git commit -m "<type>(<scope>): <subject>" -m "Docs: updated <what>"

@@ -22,7 +22,7 @@ if [ "$MIGRATE_AND_SEED" = "1" ]; then
   # invariant(bootstrap): shell retry count and delay mirror scripts/docker-entrypoint.prod.sh; Postgres may still be booting.
   attempt=1
   max_attempts=10
-  until npx prisma7 migrate deploy 2>&1; do
+  until npx prisma migrate deploy 2>&1; do
     if [ "$attempt" -ge "$max_attempts" ]; then
       echo "[entrypoint] migrate deploy failed after ${max_attempts} attempts — exiting"
       exit 1

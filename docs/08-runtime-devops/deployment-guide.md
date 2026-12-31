@@ -296,7 +296,7 @@ Prisma migrations run automatically on container startup. For manual migrations 
 directory is `/app`). chat-service has no fixed container name, so its replicas are `claw-chat-service-1`, `-2` and so on:
 
 ```bash
-docker exec claw-chat-service-1 ./node_modules/.bin/prisma7 migrate deploy
+docker exec claw-chat-service-1 ./node_modules/.bin/prisma migrate deploy
 ```
 
 ### Log Rotation

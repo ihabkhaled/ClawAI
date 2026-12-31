@@ -15,7 +15,7 @@ import { ResearchJobListRepository } from '../repositories/research-job-list.rep
  * The job list against a REAL PostgreSQL that has the research migrations applied (full text, trigrams, generated
  * column). Skipped unless `DEEP_JOBS_TEST_DATABASE_URL` points at a throwaway database holding made-up data:
  *   docker run -d -p 55433:5432 -e POSTGRES_PASSWORD=throwaway postgres:16
- *   RESEARCH_DATABASE_URL=... npx prisma7 migrate deploy
+ *   RESEARCH_DATABASE_URL=... npx prisma migrate deploy
  */
 const URL = process.env['DEEP_JOBS_TEST_DATABASE_URL'];
 const ME = 'it-owner';

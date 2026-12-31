@@ -57,7 +57,7 @@ Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/s
 
 1. Add the `model` block to `schema.prisma` — explicit `@id`, timestamps (`createdAt`/`updatedAt`), relations, and indexes.
 2. Prefer additive columns (nullable or defaulted) so the migration is reversible; see [`./add-migration.md`](./add-migration.md).
-3. Run `npx prisma7 generate` then `npx prisma7 migrate dev --name <name>` inside the service dir.
+3. Run `npx prisma generate` then `npx prisma migrate dev --name <name>` inside the service dir.
 4. Add a repository (`<name>.repository.ts`) exposing one DB op per method, returning data-or-null, stripping sensitive fields — per [`./create-repository.md`](./create-repository.md).
 5. Add explicit types to `types/` (do not export raw Prisma types across the service boundary if they leak fields).
 6. If a service is user-facing, sync the FE type in `apps/claw-frontend/src/types/` to mirror BE field names verbatim.
@@ -70,14 +70,14 @@ Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/s
 
 ## Failure modes
 
-- Editing schema but forgetting `prisma7 generate`/`migrate` → runtime client mismatch.
+- Editing schema but forgetting `prisma generate`/`migrate` → runtime client mismatch.
 - Destructive column drop/rename without a backfill → data loss on deploy.
 - Returning the raw model with sensitive fields intact.
 
 ## Validation commands
 
 ```bash
-cd apps/claw-<service>-service && npx prisma7 generate && cd -
+cd apps/claw-<service>-service && npx prisma generate && cd -
 # The hooks gate the change for its type (rules/23-git-commits-hooks-and-release-gates.md, gate matrix)
 git add <explicit paths>
 git commit -m "<type>(<scope>): <subject>" -m "Docs: updated <what>"

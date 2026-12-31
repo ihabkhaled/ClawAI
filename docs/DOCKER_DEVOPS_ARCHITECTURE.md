@@ -114,9 +114,9 @@ Health checks enforce startup order via `depends_on` with `condition: service_he
 
 ## Prisma Auto-Migration
 
-- Service entrypoints run `npx prisma7 migrate deploy` before starting
+- Service entrypoints run `npx prisma migrate deploy` before starting
 - Migrations applied automatically on container start
-- Prisma client generated at build time via `npx prisma7 generate`
+- Prisma client generated at build time via `npx prisma generate`
 
 ---
 

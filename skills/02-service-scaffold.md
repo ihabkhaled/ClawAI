@@ -168,7 +168,7 @@ location /api/v1/<name>/ {
 
 # In Prisma generate step:
 - name: Generate <name> Prisma client
-  run: cd apps/claw-<name>-service && npx prisma7 generate
+  run: cd apps/claw-<name>-service && npx prisma generate
 
 # In test env vars:
 env:
@@ -212,7 +212,7 @@ apps/claw-frontend/src/lib/i18n/locales/{en,ar,de,es,fr,hi,it,pt,ru}.ts
 cd apps/claw-<name>-service && npm run build
 
 # 2. Run Prisma migration
-cd apps/claw-<name>-service && npx prisma7 migrate dev --name init
+cd apps/claw-<name>-service && npx prisma migrate dev --name init
 
 # 3. Start the service
 ./scripts/claw.sh service:rebuild claw-<name>-service

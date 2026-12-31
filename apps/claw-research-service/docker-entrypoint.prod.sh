@@ -9,7 +9,7 @@
 #
 # Migrations and seeds belong to the API container: api, all or unset hands over to the generic Prisma
 # entrypoint (migrate deploy, optional seed, then node). The worker must never migrate: two containers
-# racing `prisma7 migrate deploy` on every deploy is how a half-applied migration happens. It starts the same
+# racing `prisma migrate deploy` on every deploy is how a half-applied migration happens. It starts the same
 # node process; compose starts it only after research-service is healthy, so the tables exist.
 set -e
 

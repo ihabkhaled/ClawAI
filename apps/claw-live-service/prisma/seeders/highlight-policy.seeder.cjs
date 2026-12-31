@@ -6,7 +6,7 @@
 // `activeKey = 'active'` is the emulated partial unique index that marks the one live version.
 //
 // Run by `npm run seed` (live-policy.seeder.cjs calls it, so the dev entrypoint and
-// `prisma7 db seed` in production seed both policies).
+// `prisma db seed` in production seed both policies).
 
 const ACTIVE_KEY = 'active';
 const SEED_NOTE = 'seed v1 (owner and lead decisions 2026-11-29): feature off';

@@ -34,7 +34,7 @@
 **Purpose**: Type-safe PostgreSQL ORM. Each service has its own `schema.prisma` and generates its own client.  
 **Client location**: `src/generated/prisma/` (gitignored, regenerated in Docker entrypoint)  
 **Gotcha**: Never use raw SQL. Never import the generated client outside of repositories.  
-**Migration command**: `npx prisma7 migrate dev --name <name>`
+**Migration command**: `npx prisma migrate dev --name <name>`
 
 ### `@nestjs/mongoose` + `mongoose`
 

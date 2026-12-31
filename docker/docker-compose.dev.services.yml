@@ -1166,7 +1166,7 @@ services:
     volumes:
       - ../apps/claw-threads-service/package.json:/app/apps/claw-threads-service/package.json:ro
       - ../apps/claw-threads-service/prisma:/app/apps/claw-threads-service/prisma:ro
-      - ../apps/claw-threads-service/prisma7.config.ts:/app/apps/claw-threads-service/prisma7.config.ts:ro
+      - ../apps/claw-threads-service/prisma.config.ts:/app/apps/claw-threads-service/prisma.config.ts:ro
       - ../apps/claw-threads-service/tsconfig.json:/app/apps/claw-threads-service/tsconfig.json:ro
       - ../apps/claw-threads-service/tsconfig.build.json:/app/apps/claw-threads-service/tsconfig.build.json:ro
       - ../apps/claw-threads-service/src:/app/apps/claw-threads-service/src
@@ -1217,7 +1217,7 @@ services:
     volumes:
       - ../apps/claw-thread-generation-service/package.json:/app/apps/claw-thread-generation-service/package.json:ro
       - ../apps/claw-thread-generation-service/prisma:/app/apps/claw-thread-generation-service/prisma:ro
-      - ../apps/claw-thread-generation-service/prisma7.config.ts:/app/apps/claw-thread-generation-service/prisma7.config.ts:ro
+      - ../apps/claw-thread-generation-service/prisma.config.ts:/app/apps/claw-thread-generation-service/prisma.config.ts:ro
       - ../apps/claw-thread-generation-service/tsconfig.json:/app/apps/claw-thread-generation-service/tsconfig.json:ro
       - ../apps/claw-thread-generation-service/tsconfig.build.json:/app/apps/claw-thread-generation-service/tsconfig.build.json:ro
       - ../apps/claw-thread-generation-service/src:/app/apps/claw-thread-generation-service/src
@@ -1270,7 +1270,7 @@ services:
     volumes:
       - ../apps/claw-plugin-service/package.json:/app/apps/claw-plugin-service/package.json:ro
       - ../apps/claw-plugin-service/prisma:/app/apps/claw-plugin-service/prisma:ro
-      - ../apps/claw-plugin-service/prisma7.config.ts:/app/apps/claw-plugin-service/prisma7.config.ts:ro
+      - ../apps/claw-plugin-service/prisma.config.ts:/app/apps/claw-plugin-service/prisma.config.ts:ro
       - ../apps/claw-plugin-service/tsconfig.json:/app/apps/claw-plugin-service/tsconfig.json:ro
       - ../apps/claw-plugin-service/tsconfig.build.json:/app/apps/claw-plugin-service/tsconfig.build.json:ro
       - ../apps/claw-plugin-service/src:/app/apps/claw-plugin-service/src
@@ -1325,7 +1325,7 @@ services:
     volumes:
       - ../apps/claw-incident-service/package.json:/app/apps/claw-incident-service/package.json:ro
       - ../apps/claw-incident-service/prisma:/app/apps/claw-incident-service/prisma:ro
-      - ../apps/claw-incident-service/prisma7.config.ts:/app/apps/claw-incident-service/prisma7.config.ts:ro
+      - ../apps/claw-incident-service/prisma.config.ts:/app/apps/claw-incident-service/prisma.config.ts:ro
       - ../apps/claw-incident-service/tsconfig.json:/app/apps/claw-incident-service/tsconfig.json:ro
       - ../apps/claw-incident-service/tsconfig.build.json:/app/apps/claw-incident-service/tsconfig.build.json:ro
       - ../apps/claw-incident-service/src:/app/apps/claw-incident-service/src
@@ -1390,7 +1390,7 @@ services:
     volumes:
       - ../apps/claw-live-service/package.json:/app/apps/claw-live-service/package.json:ro
       - ../apps/claw-live-service/prisma:/app/apps/claw-live-service/prisma:ro
-      - ../apps/claw-live-service/prisma7.config.ts:/app/apps/claw-live-service/prisma7.config.ts:ro
+      - ../apps/claw-live-service/prisma.config.ts:/app/apps/claw-live-service/prisma.config.ts:ro
       - ../apps/claw-live-service/tsconfig.json:/app/apps/claw-live-service/tsconfig.json:ro
       - ../apps/claw-live-service/tsconfig.build.json:/app/apps/claw-live-service/tsconfig.build.json:ro
       - ../apps/claw-live-service/src:/app/apps/claw-live-service/src

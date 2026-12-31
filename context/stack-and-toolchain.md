@@ -154,10 +154,10 @@ locally (CI pins 8.30.1); optional local tools: `osv-scanner` (`OSV_SCANNER_BIN`
 Run inside the service directory (e.g. `apps/claw-chat-service`):
 
 ```bash
-npm run prisma:generate      # prisma7 generate
-npm run migrate:dev          # prisma7 migrate dev   (creates a migration)
-npm run migrate              # prisma7 migrate deploy (applies in entrypoint)
-npm run db:reset             # prisma7 migrate reset --force
+npm run prisma:generate      # prisma generate
+npm run migrate:dev          # prisma migrate dev   (creates a migration)
+npm run migrate              # prisma migrate deploy (applies in entrypoint)
+npm run db:reset             # prisma migrate reset --force
 ```
 
 Schema changes require a **container rebuild** (migration runs in the

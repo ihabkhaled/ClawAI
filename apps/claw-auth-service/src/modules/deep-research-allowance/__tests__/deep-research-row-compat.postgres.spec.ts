@@ -4,7 +4,7 @@
 //   DEEP_RESEARCH_COMPAT_PG_URL       a THROWAWAY database with this release's auth migrations applied
 //   DEEP_RESEARCH_COMPAT_REDIS_URL    a throwaway Redis (it is flushed)
 //   DEEP_RESEARCH_PREVIOUS_AUTH_SRC   optional: `src` of claw-auth-service checked out at the previous release, with
-//                                     its client generated from ITS schema (git archive <tag>, then prisma7 generate)
+//                                     its client generated from ITS schema (git archive <tag>, then prisma generate)
 // Skipped without the first two; the previous-release cases are skipped without the third. Never prod or dev data.
 import {
   DeepResearchPriceLineKey,

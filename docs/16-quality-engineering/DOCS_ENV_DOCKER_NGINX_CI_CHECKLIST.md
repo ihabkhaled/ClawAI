@@ -324,7 +324,7 @@ npm run typecheck
 ```bash
 # Check the Prisma generate loop
 grep 'NEW_SERVICE_NAME\|claw-new-service' .github/workflows/ci.yml
-# Must appear in the prisma7 generate step and test env vars
+# Must appear in the prisma generate step and test env vars
 
 # Verify CI passes locally by running the same commands
 npm run lint
@@ -353,7 +353,7 @@ npm run build
 ```bash
 # Run migration in dev
 cd apps/claw-routing-service
-npx prisma7 migrate dev --name add_replay_run_table
+npx prisma migrate dev --name add_replay_run_table
 
 # Verify migration file was created
 ls prisma/migrations/
@@ -365,7 +365,7 @@ docker logs --tail 20 claw-routing-service
 # Must show: "All migrations have been successfully applied."
 
 # Verify Prisma client was regenerated
-npx prisma7 generate
+npx prisma generate
 npm run typecheck --workspace=apps/claw-routing-service
 # Must return 0 errors
 ```
@@ -380,14 +380,14 @@ npm run typecheck --workspace=apps/claw-routing-service
 
 ```bash
 # GOOD
-npx prisma7 migrate dev --name add_replay_run_and_case_tables
-npx prisma7 migrate dev --name add_confidence_score_to_routing_decision
-npx prisma7 migrate dev --name remove_deprecated_routing_policy_field
+npx prisma migrate dev --name add_replay_run_and_case_tables
+npx prisma migrate dev --name add_confidence_score_to_routing_decision
+npx prisma migrate dev --name remove_deprecated_routing_policy_field
 
 # BAD
-npx prisma7 migrate dev --name update
-npx prisma7 migrate dev --name fix
-npx prisma7 migrate dev --name migration1
+npx prisma migrate dev --name update
+npx prisma migrate dev --name fix
+npx prisma migrate dev --name migration1
 ```
 
 ---
@@ -592,7 +592,7 @@ These are the items most frequently missed in ClawAI development. Treat them as 
 
 1. **i18n: added English key, forgot 7 others.** Caught by TypeScript only if `i18n.types.ts` is maintained. Always update all 8 at once.
 
-2. **Prisma migration committed but not the migration file.** Running `prisma7 migrate dev` generates the file locally but it must be committed. Check `git status` for `prisma/migrations/`.
+2. **Prisma migration committed but not the migration file.** Running `prisma migrate dev` generates the file locally but it must be committed. Check `git status` for `prisma/migrations/`.
 
 3. **New env variable in service code but not in the `environment:` block of `docker/docker-compose.dev.services.yml`.** The service reads from `.env` via `env_file:` but some variables need explicit override. Confirm with `docker compose config` that the variable resolves.
 

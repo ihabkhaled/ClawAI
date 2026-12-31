@@ -3,7 +3,7 @@
 // manager, wallet, ledger, grant, allowance, late-settle and price/policy clients, on a REAL PostgreSQL and Redis.
 // Faked: routing-service (prices) and connector-service (which providers are billed) as two local HTTP stubs, and the
 // event bus. No vendor is ever called. Made-up users only.
-// Opt-in: PAYG_PROOF_PG_URL (an empty database with `prisma7 migrate deploy` applied) and PAYG_PROOF_REDIS_URL, both
+// Opt-in: PAYG_PROOF_PG_URL (an empty database with `prisma migrate deploy` applied) and PAYG_PROOF_REDIS_URL, both
 // throwaway: the Redis is flushed. Without them the file is skipped.
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';

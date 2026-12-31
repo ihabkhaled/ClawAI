@@ -2245,7 +2245,7 @@ containers_created_since_snapshot() {
 }
 
 # `<service>: <migration>` for every migration a new container logged applying
-# (the entrypoint runs `prisma7 migrate deploy` before the service starts).
+# (the entrypoint runs `prisma migrate deploy` before the service starts).
 applied_migrations() {
   local service="$1" cid
   shift
