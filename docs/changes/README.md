@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [The limit card in Compare and the labs is brought into view](2026-12-31-limit-card-in-view.md)                                                                             |
 | 2026-12-31 | [The default effort is really sent](2026-12-31-lowest-effort-by-default.md)                                                                                                 |
 | 2026-12-31 | [Deep research: a private live share link](2026-12-31-deep-research-private-share-link.md)                                                                                  |
 | 2026-12-31 | [Deep research: past the full-price share the job itself is charged in full, also on a cancel](2026-12-31-deep-research-full-price-of-the-job.md)                           |

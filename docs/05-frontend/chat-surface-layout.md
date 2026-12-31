@@ -645,3 +645,9 @@ value 0 to 1e15, no all-zero donut). Anything else, including a block still bein
 chunk is lazy (rules/47) and reuses `components/charts/`. Every value is real text (bar list, or "Show values"), labels
 take their own direction, digits are Latin, and the block's source can be copied. `PublicMarkdownRenderer` leaves the
 fence as code.
+
+## The limit card in Compare and the labs (2026-12-31)
+
+These pages scroll as a whole, so a new card can be outside the visible screen. `useScrollIntoViewWhen(shown, 'nearest')`
+scrolls just far enough to show it and focuses its named group; the jump is never animated. A thread needs none of this:
+its list follows the bottom edge.

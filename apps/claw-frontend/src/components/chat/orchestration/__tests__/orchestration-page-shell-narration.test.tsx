@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { Sparkles } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -128,5 +128,27 @@ describe('OrchestrationPageShell limit notice', () => {
 
     expect(screen.getByTestId('limit-card')).toHaveTextContent('chat.limits.dailyTokensTitle');
     expect(screen.queryByText('failed')).toBeNull();
+  });
+});
+
+describe('OrchestrationPageShell limit card is brought into view', () => {
+  it('scrolls to the card and focuses it when a refusal arrives, without smooth motion', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    useSurfaceLimitNoticeStore.getState().setNotice(null);
+    renderShell({});
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    act(() =>
+      useSurfaceLimitNoticeStore
+        .getState()
+        .setNotice(resolveChatLimitNoticeFromCode('QUOTA_DAILY_EXCEEDED')),
+    );
+
+    const region = screen.getByRole('group', { name: 'chat.limits.dailyTokensTitle' });
+    // No `behavior`: the jump is instant, so reduced motion is respected.
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrollIntoView.mock.contexts[0]).toBe(region);
+    expect(region).toHaveFocus();
   });
 });

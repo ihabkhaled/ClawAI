@@ -30,6 +30,7 @@ import { ResearchSurface } from '@/enums/research-surface.enum';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
 import { useSurfaceLimitNotice } from '@/hooks/chat/use-surface-limit-notice';
+import { useScrollIntoViewWhen } from '@/hooks/highlights/use-scroll-into-view-when';
 import { cn } from '@/lib/utils';
 import type { OrchestrationPageShellProps } from '@/types/orchestration.types';
 import { hasSendableInput } from '@/utilities/composer-send.utility';
@@ -105,6 +106,7 @@ export function OrchestrationPageShell({
 
   // A plan limit explains the refused run, so it replaces the generic error line.
   const limitNotice = useSurfaceLimitNotice(isPending);
+  const limitNoticeRef = useScrollIntoViewWhen(limitNotice !== null, 'nearest');
   const hasError = errorMessage !== undefined && errorMessage !== null && errorMessage !== '';
   const hasResult = resultSlot !== undefined && resultSlot !== null && !isPending && !hasError;
   const showEmpty = !isPending && !hasError && !hasResult;
@@ -316,7 +318,17 @@ export function OrchestrationPageShell({
             {/* A platform tool can ask while the run waits: connect it, or allow this action. */}
             {isPending ? <PluginPromptsHost conversationId={conversationId} /> : null}
 
-            {limitNotice === null ? null : <ChatLimitNoticeCard notice={limitNotice} />}
+            {limitNotice === null ? null : (
+              <div
+                ref={limitNoticeRef}
+                role="group"
+                aria-label={t(limitNotice.titleKey)}
+                tabIndex={-1}
+                className="focus-visible:ring-ring scroll-m-4 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <ChatLimitNoticeCard notice={limitNotice} />
+              </div>
+            )}
 
             {hasError && limitNotice === null ? (
               <Alert
