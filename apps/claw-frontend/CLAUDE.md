@@ -2576,4 +2576,5 @@ name: the card is stretched beside the usage card, so a bare header reads as a b
 
 Draw a chat answer with `AnswerBody`, other model text with `AnswerText` (`components/chat/answer-body/`). Never
 import `@/lib/markdown` in a chat component. Read what an answer shows from metadata only in
-`utilities/answer-body.utility.ts`. A new result card goes into `answer-renderer-parity.test.ts`.
+`utilities/answer-body.utility.ts`. A new result card goes into `answer-renderer-parity.test.ts`. Pass the stored
+message as `message=`, or the answer has no picture cards (ADR-359).

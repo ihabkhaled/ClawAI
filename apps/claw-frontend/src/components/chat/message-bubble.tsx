@@ -429,7 +429,12 @@ function MessageBubbleBase({
           {/* The answer itself, the same body every surface draws (rules/59): delivered files, text,
               media. Sources are drawn below the bubble. */}
           {isUser ? null : (
-            <AnswerBody metadata={metadata} textSlot={answerTextSlot} showSources={false} />
+            <AnswerBody
+              metadata={metadata}
+              message={message}
+              textSlot={answerTextSlot}
+              showSources={false}
+            />
           )}
           {/* A lab answer whose media was refused: the answer stays, the reason goes under it. */}
           {mediaContentRefusal === null ? null : (

@@ -51,6 +51,7 @@ export function VerifyResultCard({
         <AnswerBody
           content={result.content}
           metadata={result.metadata}
+          message={result.message}
           textClassName="bg-muted text-foreground min-w-0 rounded-md p-3 text-sm"
         />
         <EffortNoticeLine metadata={result.metadata} />

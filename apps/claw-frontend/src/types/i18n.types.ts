@@ -12,6 +12,7 @@ import type { AdminPriceNoticeTranslation } from '@/types/admin-price-notice-i18
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
 import type { AdminTopupRefundsTranslation } from '@/types/admin-topup-refunds-i18n.types';
 import type { AnswerChartLocaleTranslation } from '@/types/answer-chart.types';
+import type { AnswerPicturesTranslation } from '@/types/answer-pictures-i18n.types';
 import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
@@ -91,6 +92,8 @@ export type TranslationDictionary = {
   markdownTable: MarkdownTableLocaleTranslation;
   /** "Use this reply" on a comparison (reply-choice-translations.ts). */
   replyChoice: ReplyChoiceTranslation;
+  /** Pictures from the pages an answer used (answer-pictures-translations.ts). */
+  answerPictures: AnswerPicturesTranslation;
   reasoningDuration: ReasoningDurationTranslation;
   /** Words around a chart drawn in an answer (answer-chart-translations.ts). */
   answerChart: AnswerChartLocaleTranslation;

@@ -1870,6 +1870,11 @@
           "source": "apps/claw-chat-service/src/modules/file-turn/controllers/file-turn.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/chat-messages/:messageId/pictures",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/chat-messages/admin/provider-breakers",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/provider-breaker-admin.controller.ts"
@@ -1923,6 +1928,11 @@
           "method": "POST",
           "route": "/chat-messages/parallel",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/chat-messages/pictures/settings",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
         },
         {
           "method": "POST",
@@ -2694,6 +2704,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/files/read-web-picture",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/files/scan",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
         },
@@ -2721,6 +2736,11 @@
           "method": "POST",
           "route": "/internal/files/store-image",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/files/store-web-picture",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
         },
         {
           "method": "POST",
@@ -4986,6 +5006,11 @@
           "method": "POST",
           "route": "/internal/research/fetch",
           "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/page-pictures",
+          "source": "apps/claw-research-service/src/modules/fetch/controllers/page-pictures-internal.controller.ts"
         },
         {
           "method": "POST",
@@ -12718,7 +12743,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6595
+        "value": 6596
       },
       "localeCount": 13,
       "locales": [
@@ -16141,7 +16166,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 793
+        "testFiles": 798
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16153,7 +16178,7 @@
       },
       "claw-convert-worker": {
         "runner": "vitest",
-        "testFiles": 57
+        "testFiles": 58
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -16161,11 +16186,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 213
+        "testFiles": 214
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1652
+        "testFiles": 1654
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16205,7 +16230,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 408
+        "testFiles": 410
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17300,7 +17325,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1338,
+    "endpointCount": 1343,
     "envVarCount": 439,
     "eventCount": 201,
     "frontendRouteCount": 232,
@@ -17312,7 +17337,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5904,
+    "totalTestFiles": 5915,
     "workspaceCount": 36
   }
 }

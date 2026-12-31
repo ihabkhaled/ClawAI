@@ -212,6 +212,8 @@ export function OrchestrationPageShell({
                       deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.LAB]}
                       threadId={null}
                       draft={prompt}
+                      // The lab runs one picked model, so Effort greys what that model lacks, as in chat.
+                      effortModel={selectedModel}
                       onInsertPrompt={(text: string) => onPromptChange(appendToDraft(prompt, text))}
                       draftContextPacks={{
                         selectedIds: composer.contextPackIds,

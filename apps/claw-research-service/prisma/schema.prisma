@@ -216,12 +216,16 @@ model PageCache {
   title      String?
   content    String
   links      String[] @default([])
+  /// The picture the page names for itself (og:image, twitter:image). An address only, never fetched here.
+  pictureUrl String?
   byteSize   Int
   fetchedAt  DateTime @default(now())
   /// TTL expires-at; consumers must re-fetch beyond this instant.
   expiresAt  DateTime
 
   @@index([url])
+  /// Hash: an address after redirects can be longer than a B-tree entry may be.
+  @@index([finalUrl], type: Hash)
   @@index([expiresAt])
   @@map("page_cache")
 }

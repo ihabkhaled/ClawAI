@@ -21,6 +21,11 @@ vi.mock('@/components/chat/research-transcript-panel', () => ({
     <div data-testid="sources">{transcript.sources.map((s) => s.url).join(',')}</div>
   ),
 }));
+vi.mock('@/components/chat/answer-body/picture-cards', () => ({
+  PictureCards: ({ message }: { message: { id: string } }) => (
+    <div data-testid="pictures">{message.id}</div>
+  ),
+}));
 vi.mock('@/components/chat/attachments/attachment-delivery-chip', () => ({
   AttachmentDeliveryChip: () => null,
 }));
@@ -52,7 +57,7 @@ const LANE = {
 };
 
 function laneWith(metadata: Record<string, unknown>, content: string) {
-  return { ...LANE, content, message: { metadata } as never };
+  return { ...LANE, content, message: { id: 'm-1', metadata } as never };
 }
 
 describe('AnswerBody', () => {
@@ -110,6 +115,7 @@ describe('the surfaces that used to lose parts of an answer', () => {
     expect(screen.getByTestId('sources')).toBeInTheDocument();
     expect(screen.getByTestId('files')).toHaveTextContent('file-1');
     expect(screen.getByTestId('media')).toHaveTextContent('img-1');
+    expect(screen.getByTestId('pictures')).toHaveTextContent('m-1');
   });
 
   it('a Compare lane still shows the provider search pages', () => {

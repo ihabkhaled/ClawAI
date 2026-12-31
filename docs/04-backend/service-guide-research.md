@@ -604,6 +604,9 @@ Documented in `.claude/Integrations/search-orchestration__MASTER_PLAN.md`. Summa
 
 ## Update 2026-09-19 — internal route, crawl budget, bare domains
 
+- `POST /api/v1/internal/research/page-pictures` (`PagePicturesInternalController`, [ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)): `{urls}` (at most 50)
+  -> `{pictures: [{url, pictureUrl}]}`, the picture each page names for itself (`page_cache.pictureUrl`, filled by
+  `pagePictureUrl`). Cache only: it opens no page and spends no allowance. The operator's domain list applies to both addresses.
 - `POST /api/v1/internal/research/runs` (`ResearchInternalController`):
   `@Public()` + `ServiceTokenGuard`, body = the run DTO plus `userId`. This is
   how chat-service runs research for ordinary users; the user route

@@ -52,6 +52,12 @@ import { ContextSaveChoiceService } from './services/context-save-choice.service
 import { ContextSaveProposalService } from './services/context-save-proposal.service';
 import { MessageSaveToContextService } from './services/message-save-to-context.service';
 import { ReplyChoiceController } from './controllers/reply-choice.controller';
+import { AnswerPicturesController } from './controllers/answer-pictures.controller';
+import { WebPictureClient } from './clients/web-picture.client';
+import { AnswerPicturesManager } from './managers/answer-pictures.manager';
+import { PictureCheckManager } from './managers/picture-check.manager';
+import { AnswerPicturesRepository } from './repositories/answer-pictures.repository';
+import { AnswerPicturesService } from './services/answer-pictures.service';
 import { ReplyChoiceRepository } from './repositories/reply-choice.repository';
 import { ReplyChoiceService } from './services/reply-choice.service';
 import { ContextSaveController } from './controllers/context-save.controller';
@@ -202,6 +208,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
   controllers: [
     ContextSaveController,
     ReplyChoiceController,
+    AnswerPicturesController,
     ChatMessagesController,
     ModelAccessController,
     ChatStreamController,
@@ -302,6 +309,12 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     MessageSaveToContextService,
     ReplyChoiceRepository,
     ReplyChoiceService,
+    // ADR-359: picture cards from the pages an answer cites.
+    WebPictureClient,
+    AnswerPicturesRepository,
+    PictureCheckManager,
+    AnswerPicturesManager,
+    AnswerPicturesService,
     // Registered because ChatContextGatewayManager injects it. Everywhere
     // else in this service it is built with `new` — its cache is static, so an
     // instance carries no state — and it had therefore never needed to be a

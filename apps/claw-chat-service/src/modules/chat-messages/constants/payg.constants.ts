@@ -89,6 +89,8 @@ export const PAYG_CLAMPED_STAGE_ID = 'payg:clamped';
 export const PAYG_WORKFLOW_VISION_PROMPT = 'vision-prompt';
 /** The helper that describes an image for a lane that cannot see (PaygSurface.VISION_HELPER). */
 export const PAYG_WORKFLOW_VISION_HELPER = 'vision-helper';
+/** The look at every web picture before it becomes a card (ADR-359), on the same surface as helper vision. */
+export const PAYG_WORKFLOW_PICTURE_CHECK = 'picture-check';
 export const PAYG_WORKFLOW_FILE_CONTENT = 'file-content';
 /** The exact edits of an Office file, and the short summary under a platform video. */
 export const PAYG_WORKFLOW_OFFICE_EDIT_PLAN = 'office-edit-plan';

@@ -430,6 +430,15 @@ the URL is not http(s). Answers without citations render exactly as before.
 cards; `AnswerText` draws sub-answers, reviews, the expand dialog and interim text. `StreamLiveAnswer` draws the
 streaming answer as markdown in parts (`splitLiveMarkdown`), with a cursor after the last block.
 
+## Picture cards (ADR-359, switched off)
+
+`PictureCards` (`components/chat/answer-body/picture-cards.tsx`) draws up to `chat.answerPictures.maxCards` small pictures
+between the media and the sources. A click opens a dialog over the page with the larger copy, the source link and a
+download. Finished cards are read from `metadata.answerPictures`; a fresh answer without them asks
+`POST /chat-messages/:id/pictures` every 5 s until it is done or `workMaxSeconds` is over. Bytes come through
+`useFileThumbnailBlob` (our own file route, a `blob:` URL), so the content security policy is unchanged. An expired or
+unreadable copy leaves the title and the source link. Off, or without web sources, nothing is asked and nothing is drawn.
+
 ## Quoting a selection (ADR-131)
 
 Every message bubble carries `data-quote-source-id`. Selecting text inside ONE

@@ -1843,6 +1843,11 @@
         "source": "apps/claw-chat-service/src/modules/file-turn/controllers/file-turn.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/chat-messages/:messageId/pictures",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/chat-messages/admin/provider-breakers",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/provider-breaker-admin.controller.ts"
@@ -1896,6 +1901,11 @@
         "method": "POST",
         "route": "/chat-messages/parallel",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/chat-messages/pictures/settings",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/answer-pictures.controller.ts"
       },
       {
         "method": "POST",
@@ -2667,6 +2677,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/files/read-web-picture",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/files/scan",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
@@ -2694,6 +2709,11 @@
         "method": "POST",
         "route": "/internal/files/store-image",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/store-web-picture",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-web-picture-internal.controller.ts"
       },
       {
         "method": "POST",
@@ -4962,6 +4982,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/research/page-pictures",
+        "source": "apps/claw-research-service/src/modules/fetch/controllers/page-pictures-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/research/runs",
         "source": "apps/claw-research-service/src/modules/research/controllers/research-internal.controller.ts"
       },
@@ -6738,5 +6763,5 @@
     ]
   },
   "generated": true,
-  "total": 1338
+  "total": 1343
 }

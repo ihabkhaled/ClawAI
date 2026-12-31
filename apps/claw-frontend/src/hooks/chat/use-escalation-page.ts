@@ -13,6 +13,7 @@ import type {
   UseEscalationPageReturn,
 } from '@/types';
 import { hasSendableInput } from '@/utilities/composer-send.utility';
+import { uniqueChainSteps } from '@/utilities/escalation.utility';
 
 export function useEscalationPage(): UseEscalationPageReturn {
   const { t } = useTranslation();
@@ -59,10 +60,14 @@ export function useEscalationPage(): UseEscalationPageReturn {
     errorMessage = t('escalation.sendFailed');
   }
 
+  // A step that repeats step 1 (or an earlier step) is left out: the server refuses a duplicate, and
+  // the run would only show "failed to start" without naming it.
+  const fullChainModels = uniqueChainSteps(selectedModel, additionalChainModels);
+
   // The PRIMARY model is step 1 of the chain (picked in the shell's
   // single-model select). additionalChainModels are subsequent escalation
   // steps. Combined length must satisfy BE bounds [MIN_CHAIN_STEPS, MAX_CHAIN_STEPS].
-  const totalChainLength = (selectedModel === null ? 0 : 1) + additionalChainModels.length;
+  const totalChainLength = fullChainModels.length;
 
   // Surface validation copy in the chain-builder column. We show the
   // min-steps warning only after the user has picked the primary model
@@ -144,10 +149,10 @@ export function useEscalationPage(): UseEscalationPageReturn {
     // Deep research is ONE job for the whole run, so it rides the same way (the mode on every step) and its
     // request id and paid confirmation sit once on the request, never per step. It asks first (warnings, the
     // price); the draft stays until the send goes out.
-    const fullChain: EscalationChainStep[] = [
-      { provider: selectedModel.provider, model: selectedModel.model },
-      ...additionalChainModels,
-    ].map((step) => ({ ...step, ...composer.researchPayload }));
+    const fullChain: EscalationChainStep[] = fullChainModels.map((step) => ({
+      ...step,
+      ...composer.researchPayload,
+    }));
     composer.guardedSend(
       (deepResearchExtra) => {
         send({
@@ -161,7 +166,7 @@ export function useEscalationPage(): UseEscalationPageReturn {
       },
       { topic: prompt.trim(), onRedacted: (text) => setPrompt(text.topic) },
     );
-  }, [canSubmit, send, prompt, selectedModel, additionalChainModels, composer]);
+  }, [canSubmit, send, prompt, selectedModel, fullChainModels, composer]);
 
   return {
     threadId,

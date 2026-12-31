@@ -59,6 +59,11 @@ Answer drawing (ADR-349): every surface, live lane text included, goes through `
 place, `readAnswerBodyView`. Public share pages and Thread articles keep their own safe renderers. Guard:
 `answer-renderer-parity.test.ts`.
 
+**Picture cards (ADR-359), behind `chat.answerPictures.enabled`.** Every surface that draws `AnswerBody` passes its stored
+message (`message=`), so normal chat, Compare and the nine lab cards have them; one route, `POST
+/chat-messages/:id/pictures`, serves all. Not covered: judge and critic, sub-answers, public shares, Thread articles, the
+coding agent. Guard: `answer-renderer-parity.test.ts`.
+
 Source links (ADR-348): every surface stores `researchTranscript` and its numbered `citations` through
 `surfaceResearchMetaPart` (chat-service `utilities/stored-citations.utility.ts`). Guard: `orchestration-parity.spec.ts`.
 

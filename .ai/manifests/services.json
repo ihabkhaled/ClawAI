@@ -147,7 +147,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-chat-service",
-      "endpointCount": 90,
+      "endpointCount": 92,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 793,
+      "testFiles": 798,
       "testRunner": "vitest"
     },
     {
@@ -267,7 +267,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-file-service",
-      "endpointCount": 55,
+      "endpointCount": 57,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -294,7 +294,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 213,
+      "testFiles": 214,
       "testRunner": "vitest"
     },
     {
@@ -650,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 112,
+      "endpointCount": 113,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -704,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 408,
+      "testFiles": 410,
       "testRunner": "vitest"
     },
     {

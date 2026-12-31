@@ -38,6 +38,7 @@ import type {
   SendVerifyResult,
   ThreadsListResponse,
 } from '@/types';
+import type { AnswerPicturesResponse, AnswerPicturesSettings } from '@/types/answer-pictures.types';
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
 import type { EffortModel, EffortOptions } from '@/types/composer-effort.types';
 import type { DeepResearchDisclosureDecision } from '@/types/deep-research-disclosure.types';
@@ -263,6 +264,21 @@ export const chatRepository = {
     const response = await apiClient.post<ReplyChoiceResult>(
       `/chat-messages/thread/${threadId}/reply-choice`,
       { messageId },
+    );
+    return response.data;
+  },
+
+  async getAnswerPicturesSettings(): Promise<AnswerPicturesSettings> {
+    const response = await apiClient.get<AnswerPicturesSettings>(
+      '/chat-messages/pictures/settings',
+    );
+    return response.data;
+  },
+
+  /** The picture cards of an answer; the first ask of a fresh one starts making them. */
+  async openAnswerPictures(messageId: string): Promise<AnswerPicturesResponse> {
+    const response = await apiClient.post<AnswerPicturesResponse>(
+      `/chat-messages/${messageId}/pictures`,
     );
     return response.data;
   },

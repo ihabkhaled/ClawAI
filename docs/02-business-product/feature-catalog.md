@@ -295,17 +295,18 @@ What each kind of file can become, the limits and what is left out on purpose: [
 
 Built 2026-12-24. On v1.334.0 read aloud, pictures, single video clips and music are live; read aloud (Grok, Google), pictures and clips were tried with real vendors, music and the ElevenLabs voice were not. Videos of several scenes are on for users: a filmed two-scene one and a drawn one passed live. Vendor web search and code tools are on for paid plans and are proven live only with an OpenAI model (2026-12-24); the Gemini code tool is not reliable yet, and Grok and Claude were not tried. "Scaffolded" below means the code and tests exist and the path is OFF or unproven. Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md).
 
-| #     | Feature                                | Status     | Description                                                                                               |
-| ----- | -------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
-| F-230 | Multi-scene video project              | Beta       | Storyboard, scenes, assemble, check, deliver; one card in chat; switch `media.video.projectsEnabled`      |
-| F-231 | Filmed scene ladder and drawn fallback | Scaffolded | Grok then Google for filmed scenes; a dearer vendor is never used silently, the scene is drawn instead    |
-| F-232 | Free-plan drawn video                  | Scaffolded | One 15-second drawn video per month with the ClawAI end card; needs `media.video.motionEnabled`           |
-| F-233 | Per-step money holds and media margin  | Scaffolded | Each paid step holds its own money; 20% margin on filmed video, music and pictures, added in auth-service |
-| F-234 | Voice chain with admin slots           | Scaffolded | Four slots tried in order; the answer names the voice that spoke                                          |
-| F-235 | Music with a backup model              | Scaffolded | Lyria 4 first, Lyria 3.5 as backup                                                                        |
-| F-236 | Speech-to-text provider chain          | Scaffolded | Gemini, Groq, OpenAI in an admin-set order; word times kept for Highlights                                |
-| F-237 | Vendor web search and code runs        | Scaffolded | The chat model's vendor searches or runs code during an answer; metered; CHAT and COMPARE only            |
-| F-238 | Admin settings for all media tools     | Scaffolded | `media.*`, `chat.vendor*`, `file.compose.*`, `file.stt.*` in the settings registry                        |
+| #     | Feature                                | Status     | Description                                                                                                                             |
+| ----- | -------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| F-230 | Multi-scene video project              | Beta       | Storyboard, scenes, assemble, check, deliver; one card in chat; switch `media.video.projectsEnabled`                                    |
+| F-231 | Filmed scene ladder and drawn fallback | Scaffolded | Grok then Google for filmed scenes; a dearer vendor is never used silently, the scene is drawn instead                                  |
+| F-232 | Free-plan drawn video                  | Scaffolded | One 15-second drawn video per month with the ClawAI end card; needs `media.video.motionEnabled`                                         |
+| F-233 | Per-step money holds and media margin  | Scaffolded | Each paid step holds its own money; 20% margin on filmed video, music and pictures, added in auth-service                               |
+| F-234 | Voice chain with admin slots           | Scaffolded | Four slots tried in order; the answer names the voice that spoke                                                                        |
+| F-235 | Music with a backup model              | Scaffolded | Lyria 4 first, Lyria 3.5 as backup                                                                                                      |
+| F-236 | Speech-to-text provider chain          | Scaffolded | Gemini, Groq, OpenAI in an admin-set order; word times kept for Highlights                                                              |
+| F-237 | Vendor web search and code runs        | Scaffolded | The chat model's vendor searches or runs code during an answer; metered; CHAT and COMPARE only                                          |
+| F-238 | Admin settings for all media tools     | Scaffolded | `media.*`, `chat.vendor*`, `file.compose.*`, `file.stt.*` in the settings registry                                                      |
+| F-239 | Picture cards from cited pages         | Scaffolded | Small checked pictures under an answer, enlarged in place, with download and source link; needs `chat.answerPictures.enabled` (ADR-359) |
 
 ---
 
@@ -327,5 +328,5 @@ Built 2026-12-24. On v1.334.0 read aloud, pictures, single video clips and music
 | Audit & Observability | 6      | 0     | 0          | 0       | 6       |
 | Settings              | 5      | 0     | 0          | 0       | 5       |
 | Infrastructure        | 5      | 0     | 0          | 0       | 5       |
-| Media tools           | 0      | 0     | 9          | 0       | 9       |
-| **Total**             | **95** | **1** | **9**      | **0**   | **105** |
+| Media tools           | 0      | 0     | 10         | 0       | 10      |
+| **Total**             | **95** | **1** | **10**     | **0**   | **106** |

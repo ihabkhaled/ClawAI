@@ -60,6 +60,7 @@ export function useConsensusPoll(threadId: string | null): UseConsensusPollResul
     const state: ConsensusSynthesisState = {
       content: found.content,
       metadata: found.metadata as ConsensusMetadata,
+      message: found,
     };
     return state;
   })();

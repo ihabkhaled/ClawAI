@@ -8,6 +8,7 @@ import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translatio
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
 import { ANSWER_CHART_TRANSLATIONS } from './answer-chart-translations';
+import { ANSWER_PICTURES_TRANSLATIONS } from './answer-pictures-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -98,6 +99,7 @@ export const es: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.es,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.es,
   replyChoice: REPLY_CHOICE_TRANSLATIONS.es,
+  answerPictures: ANSWER_PICTURES_TRANSLATIONS.es,
   reasoningDuration: REASONING_DURATION_TRANSLATIONS.es,
   answerChart: ANSWER_CHART_TRANSLATIONS.es,
   chatQuestions: QUESTION_PANEL_TRANSLATIONS.es,

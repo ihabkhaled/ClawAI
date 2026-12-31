@@ -8,6 +8,7 @@ import { AUTH_PRICE_NOTICE_SETTING_TEXT } from '@/lib/i18n/locales/registry-sett
 import { AUTH_PRICING_STAGE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-pricing-stage';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
+import { CHAT_ANSWER_PICTURES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-answer-pictures';
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
 import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
 import { CHAT_PLATFORM_CONNECT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-platform-connect';
@@ -30,6 +31,7 @@ import { FILE_RENDER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-te
 import { FILE_TRANSFORM_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-transform';
 import { FILE_TRANSLATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-translation';
 import { FILE_VISUALS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-visuals';
+import { FILE_WEB_PICTURES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-web-pictures';
 import { INCIDENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/incident';
 import { MEDIA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/media';
 import { OUTPUT_VERIFY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/output-verify';
@@ -76,6 +78,8 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
   ...CHAT_LINK_FILES_SETTING_TEXT,
   ...CHAT_REPLY_CHOICE_SETTING_TEXT,
+  ...CHAT_ANSWER_PICTURES_SETTING_TEXT,
+  ...FILE_WEB_PICTURES_SETTING_TEXT,
   ...CHAT_QUESTIONS_SETTING_TEXT,
   ...CHAT_PLATFORM_CONNECT_SETTING_TEXT,
   ...THREADS_SETTING_TEXT,

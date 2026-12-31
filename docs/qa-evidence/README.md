@@ -820,3 +820,6 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-bought-credit-never-automatic](2026-12-31-bought-credit-never-automatic.md)                                                 | PARTIAL |
 | [2026-12-31-policy-wording](2026-12-31-policy-wording.md)                                                                               | PARTIAL |
 | [2026-12-31-thinking-gaps-and-ultra-label](2026-12-31-thinking-gaps-and-ultra-label.md)                                                 | PARTIAL |
+| [2026-12-31-research-card-privacy-warning](2026-12-31-research-card-privacy-warning.md)                                                 | PARTIAL |
+| [2026-12-31-browser-compare-labs](2026-12-31-browser-compare-labs.md)                                                                   | PARTIAL |
+| [2026-12-31-picture-cards](2026-12-31-picture-cards.md)                                                                                 | PARTIAL |

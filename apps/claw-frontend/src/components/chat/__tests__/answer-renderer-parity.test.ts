@@ -74,6 +74,22 @@ describe('every chat surface draws its answer through the shared body (rules/59)
     expect(read(join(CHAT, file))).toContain("from '@/components/chat/answer-body/answer-body'");
   });
 
+  it.each(FULL_ANSWER_SURFACES)('%s names its stored message, so it gets picture cards', (file) => {
+    expect(read(join(CHAT, file))).toMatch(/<AnswerBody[^>]*?\smessage=\{/s);
+  });
+
+  it('every lab poll hands its stored message to the card', () => {
+    const hooks = join(SRC, 'hooks/chat');
+    const polls = readdirSync(hooks).filter((name) => /^use-.+-poll\.ts$/.test(name));
+    const building = polls.filter((name) =>
+      read(join(hooks, name)).includes('content: found.content'),
+    );
+    expect(building).toHaveLength(9);
+    expect(building.filter((name) => !read(join(hooks, name)).includes('message: found'))).toEqual(
+      [],
+    );
+  });
+
   it.each(TEXT_SURFACES)('%s uses AnswerText', (file) => {
     expect(read(join(CHAT, file))).toContain("from '@/components/chat/answer-body/answer-text'");
   });

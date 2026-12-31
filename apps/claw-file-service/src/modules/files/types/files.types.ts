@@ -44,7 +44,7 @@ export type SiblingStoredFile = Pick<CreateFileData, 'userId' | 'filename' | 'mi
 export type SiblingStoredExtra = Partial<
   Pick<
     CreateFileData,
-    'id' | 'ingestionStatus' | 'extractedText' | 'provenance' | 'retentionExpiresAt'
+    'id' | 'ingestionStatus' | 'extractedText' | 'provenance' | 'retentionExpiresAt' | 'purpose'
   >
 >;
 

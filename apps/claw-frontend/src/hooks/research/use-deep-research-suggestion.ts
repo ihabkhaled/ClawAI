@@ -98,9 +98,12 @@ export function useDeepResearchSuggestion(
           throw new Error('no question');
         }
         const asked = { topic: question };
-        if (!guard.intercept({ mode: ResearchMode.DEEP, scope }, start(question), asked)) {
-          start(question)(null);
+        if (guard.intercept({ mode: ResearchMode.DEEP, scope }, start(question), asked)) {
+          // A box is open now, and closing it sends nothing: the button must work again.
+          setBusy(false);
+          return;
         }
+        start(question)(null);
       })
       .catch(() => {
         setBusy(false);

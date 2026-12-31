@@ -64,6 +64,7 @@ export function useRepairPoll(threadId: string | null): UseRepairPollResult {
     const state: RepairResultState = {
       content: found.content,
       metadata: found.metadata as RepairMetadata,
+      message: found,
     };
     return state;
   })();

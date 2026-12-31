@@ -65,7 +65,7 @@ export function EscalationResultCard({
         <div className="space-y-1.5">
           <p className="text-muted-foreground text-xs font-medium">{t('escalation.finalAnswer')}</p>
           <div className="bg-muted/30 min-w-0 rounded-md border p-3 text-sm">
-            <AnswerBody content={result.content} metadata={metadata} />
+            <AnswerBody content={result.content} metadata={metadata} message={result.message} />
             <EffortNoticeLine metadata={result.metadata} />
           </div>
         </div>

@@ -39,7 +39,12 @@ export function RepairResultCard({
       </CardHeader>
       <CardContent>
         <div className="bg-muted/40 min-w-0 rounded-md p-3">
-          <AnswerBody content={result.content} metadata={result.metadata} textClassName="text-sm" />
+          <AnswerBody
+            content={result.content}
+            metadata={result.metadata}
+            message={result.message}
+            textClassName="text-sm"
+          />
           <EffortNoticeLine metadata={result.metadata} />
         </div>
       </CardContent>

@@ -13,6 +13,7 @@ import type { ConsensusSynthesisCardProps } from '@/types/component.types';
 export function ConsensusSynthesisCard({
   synthesis,
   metadata,
+  message,
   onViewInThread,
   t,
 }: ConsensusSynthesisCardProps) {
@@ -60,6 +61,7 @@ export function ConsensusSynthesisCard({
         <AnswerBody
           content={synthesis.finalAnswer}
           metadata={metadata}
+          message={message}
           textClassName="min-w-0 text-sm leading-relaxed"
         />
 

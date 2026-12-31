@@ -8,6 +8,9 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Lab effort list and repeated escalation models](2026-12-31-browser-compare-labs.md)                                                                                        |
+| 2026-12-31 | [Picture cards under an answer (switched off)](2026-12-31-picture-cards.md)                                                                                                 |
+| 2026-12-31 | [The chat's Deep research card shows the privacy warning](2026-12-31-research-card-privacy-warning.md)                                                                      |
 | 2026-12-31 | [Two missed thinking reports are billed, and the fifth effort level is called Ultra](2026-12-31-thinking-gaps-and-ultra-label.md)                                           |
 | 2026-12-31 | [The refund page reads the trial length, and budget texts stop promising a refund](2026-12-31-refund-page-trial-length-and-budget-wording.md)                               |
 | 2026-12-31 | [Deep research: the start card follows the quote; plan pages and the plan form](2026-12-31-deep-research-start-card-and-plan-pages.md)                                      |

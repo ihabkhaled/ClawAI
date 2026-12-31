@@ -68,6 +68,7 @@ export function useDecomposePoll(threadId: string | null): UseDecomposePollResul
     const state: DecompositionResultState = {
       content: found.content,
       metadata: found.metadata as DecompositionMetadata,
+      message: found,
     };
     return state;
   })();

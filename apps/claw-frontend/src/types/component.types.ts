@@ -51,6 +51,7 @@ import type {
   RequestEmailChangeFormValues,
 } from '@/lib/validation/email-change.schema';
 import type { VirtuosoHandle, FollowOutputCallback } from '@/lib/virtuoso';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type {
   OwnerChatShare,
   PublicChatShareAsset,
@@ -2209,6 +2210,7 @@ export type ConsensusSynthesisFinalAnswer = {
 export type ConsensusSynthesisCardProps = {
   /** The stored synthesis message metadata: media, files and sources are read from it. */
   metadata?: unknown;
+  message?: AnswerMessageRef;
   synthesis: ConsensusSynthesisFinalAnswer;
   onViewInThread: () => void;
   t: TranslateFunction;

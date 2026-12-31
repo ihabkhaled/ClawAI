@@ -94,6 +94,11 @@ export const queryKeys = {
     listInfinite: (filters: Record<string, unknown>) =>
       [...queryKeys.threads.lists(), 'infinite', filters] as const,
   },
+  answerPictures: {
+    all: ['answer-pictures'] as const,
+    settings: () => [...queryKeys.answerPictures.all, 'settings'] as const,
+    answer: (messageId: string) => [...queryKeys.answerPictures.all, 'answer', messageId] as const,
+  },
   connectors: {
     all: ['connectors'] as const,
     lists: () => [...queryKeys.connectors.all, 'list'] as const,

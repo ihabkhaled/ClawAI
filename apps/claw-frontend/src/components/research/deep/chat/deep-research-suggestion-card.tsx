@@ -58,6 +58,7 @@ export function DeepResearchSuggestionCard({
           open={view.guard.isOpen}
           onConfirm={view.guard.confirm}
           onClose={view.guard.close}
+          disclosure={view.guard.disclosure}
         />
       ) : null}
     </aside>

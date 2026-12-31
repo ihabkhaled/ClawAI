@@ -37,23 +37,23 @@ An upload or video sound-track transcription is paid once per attachment, provid
 
 ### File
 
-| Column          | Type                | Notes                                     |
-| --------------- | ------------------- | ----------------------------------------- |
-| id              | String              | CUID primary key                          |
-| userId          | String              | Owner                                     |
-| filename        | String              | Original filename                         |
-| mimeType        | String              | MIME type (e.g., text/plain)              |
-| sizeBytes       | Int                 | File size in bytes                        |
-| storagePath     | String              | Local filesystem path                     |
-| content         | String?             | base64 of the ORIGINAL bytes — NOT text   |
-| extractedText   | String?             | The readable text a model is shown        |
-| extractionError | String?             | Why extraction failed, when it did        |
-| ingestionStatus | FileIngestionStatus | PENDING, PROCESSING, COMPLETED, FAILED    |
-| parentFileId    | String?             | The archive this file was extracted from  |
-| isExtracted     | Boolean             | True for a file extracted from an archive |
-| archivePath     | String?             | Path inside that archive, e.g. docs/a.md  |
-| purpose         | FilePurpose         | LIBRARY (default) or IMAGE_MASK           |
-| provenance      | Json?               | Origin; null is an ordinary upload        |
+| Column          | Type                | Notes                                        |
+| --------------- | ------------------- | -------------------------------------------- |
+| id              | String              | CUID primary key                             |
+| userId          | String              | Owner                                        |
+| filename        | String              | Original filename                            |
+| mimeType        | String              | MIME type (e.g., text/plain)                 |
+| sizeBytes       | Int                 | File size in bytes                           |
+| storagePath     | String              | Local filesystem path                        |
+| content         | String?             | base64 of the ORIGINAL bytes — NOT text      |
+| extractedText   | String?             | The readable text a model is shown           |
+| extractionError | String?             | Why extraction failed, when it did           |
+| ingestionStatus | FileIngestionStatus | PENDING, PROCESSING, COMPLETED, FAILED       |
+| parentFileId    | String?             | The archive this file was extracted from     |
+| isExtracted     | Boolean             | True for a file extracted from an archive    |
+| archivePath     | String?             | Path inside that archive, e.g. docs/a.md     |
+| purpose         | FilePurpose         | LIBRARY (default), IMAGE_MASK or WEB_PICTURE |
+| provenance      | Json?               | Origin; null is an ordinary upload           |
 
 > `content` and `extractedText` are not interchangeable, and the difference is
 > the whole of ADR-095. `content` is base64 of the bytes as uploaded — correct
@@ -514,6 +514,18 @@ This service also stores and serves the settings of the worker (`convert.*`, `of
 
 `modules/file-manage` (`internal/file-manage/search`, `delete-preview`, `delete-confirm`) lets chat find and delete the user's own
 files; a delete needs the token of the list the user said yes to.
+
+## Pictures of cited web pages (ADR-359)
+
+| Method | Path                              | Auth          | Does                                                                            |
+| ------ | --------------------------------- | ------------- | ------------------------------------------------------------------------------- |
+| POST   | /internal/files/read-web-picture  | service token | `{url}`: fetch, scan, re-encode; answers a small JPEG or a miss, stores nothing |
+| POST   | /internal/files/store-web-picture | service token | `{userId, base64}`: scan again and keep the copy as a hidden, expiring file     |
+
+`WebPictureService` ([ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)) works in this order: pinned download, type from the bytes, scan, size from
+the header, isolated convert worker. A site can only cause a miss (`WebPictureMiss`), never an error, and its address is not
+logged. The stored row has `purpose: WEB_PICTURE`: it is in no file list, has no extraction job and cannot be made
+through the public upload. Settings: `file.webPictures.*`.
 
 ## Delivering a linked or owned file (ADR-315)
 

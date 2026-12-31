@@ -28,6 +28,7 @@ export function PipelineResultCard({ result, onViewInThread, t }: PipelineResult
           <AnswerBody
             content={result.content}
             metadata={result.metadata}
+            message={result.message}
             textClassName="text-foreground min-w-0 text-sm"
           />
           <EffortNoticeLine metadata={result.metadata} />

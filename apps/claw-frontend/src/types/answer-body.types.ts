@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { MessageCitation } from '@/types/chat.types';
 import type { MediaGenerationView } from '@/types/media-generation.types';
 import type { QuestionSetView } from '@/types/question-set.types';
@@ -39,6 +40,8 @@ export type AnswerBodyProps = {
   content?: string;
   /** The stored message metadata; anything that is not an object is ignored. */
   metadata?: unknown;
+  /** The stored message; without it the answer has no picture cards. */
+  message?: AnswerMessageRef;
   /**
    * Replaces the text for a surface with its own states (stored error, no visible answer, a card that
    * stands for the text). `null` shows no text.

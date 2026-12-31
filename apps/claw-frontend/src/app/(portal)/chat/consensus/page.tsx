@@ -85,6 +85,7 @@ export default function ConsensusPage(): React.ReactElement {
                 agreementScore: synthesisMessage.metadata.agreementScore,
               }}
               metadata={synthesisMessage.metadata}
+              message={synthesisMessage.message}
               onViewInThread={handleViewInThread}
               t={t}
             />

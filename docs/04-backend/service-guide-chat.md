@@ -93,6 +93,8 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 | GET    | /thread/:threadId              | List messages (paginated)                                                                                                                                                    |
 | POST   | /                              | Send new message (triggers flow); optional `quotes` (ADR-131) and `questionAnswers`                                                                                          |
 | PATCH  | /:id/feedback                  | Submit feedback on a message                                                                                                                                                 |
+| GET    | /pictures/settings             | `{enabled, windowMinutes, workMaxSeconds}` of the picture cards (ADR-359)                                                                                                    |
+| POST   | /:messageId/pictures           | Picture cards of the caller's answer: `{state, items}`; the first ask of a fresh answer starts the work; owner-only (404) (ADR-359)                                          |
 | POST   | /thread/:threadId/reply-choice | Pick the reply of a comparison the chat goes on with: `{messageId}`; owner-only (404), 409 once a later message exists, 403 while `chat.replyChoiceEnabled` is off (ADR-351) |
 | POST   | /:id/context-save/confirm      | Confirm a PROPOSED save with the (edited) form `{memory, pack}`; owner-only, atomic, saves once; failure returns the card to PROPOSED with `proposalError` (ADR-168)         |
 | POST   | /:id/context-save/dismiss      | Dismiss a PROPOSED save; owner-only, idempotent (ADR-168)                                                                                                                    |
@@ -3162,6 +3164,21 @@ With `chat.replyChoiceEnabled` on (default off), the user can pick one lane of a
   `REPLY_CHOICE_CLOSED` (a later message exists), 409 `REPLY_NOT_PICKABLE` (not a finished lane, or a lane alone).
 - No model call and no charge.
 
+## Picture cards (ADR-359, switched off)
+
+`AnswerPicturesService.open` ([ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)) serves `POST /chat-messages/:messageId/pictures`.
+
+- Refuses another user's message with 404. Answers `NONE`, at no cost, when the switch is off, the chat or turn is local
+  only, the answer is older than `chat.answerPictures.windowMinutes` or used no pages, the plan has no helper vision, or
+  no `VISION_HELPER` model can see.
+- `AnswerPicturesRepository.claim` is one `UPDATE`: one tab or replica does the work, and a run older than
+  `workMaxSeconds` may be taken over. `finish` writes only for the run that holds the token.
+- `AnswerPicturesManager.build` runs after the reply: research-service names the pictures, file-service copies them,
+  `PictureCheckManager` has one model look at all of them, file-service keeps the allowed ones. Any failure ends as `NONE`.
+- Money: `generateOnce` on `PaygSurface.VISION_HELPER`, workflow `picture-check`: held, settled on measured use, token
+  quota checked and counted. The next model is tried only after a failed call, not after a slow one.
+- Settings: `chat.answerPictures.*` (switch, cards, pictures checked, window, call timeout, work limit).
+
 ## Picker cost mark from the price (2026-12-30)
 
 `listModelAccess` shows routing's `priceBand` (the model's own published price), not the stored plan class; `allowed`
@@ -3210,6 +3227,10 @@ Six levels can be picked: Instant (`MINIMAL`), `LOW`,
 | Applied | `ChatExecutionManager.withTurnEffortOptions`                     | `resolveEffort` against the connector model's `effortValues`, stepping down, never up.                          |
 | Told    | `metadata.effortNotice` on the ASSISTANT message                 | `{ requested, applied }`, only when they differ; `applied: null` means the model or path has no effort setting. |
 | Retried | `ProviderRecoveryManager`                                        | A 400 or 422 naming reasoning, effort or thinking is retried once without the field, only when one was sent.    |
+
+**In the web picker** the chat composer and the nine lab pages grey the levels the picked model lacks. Compare runs
+several models at once, so it offers every level and each answer card says when its model ran another one. The
+Escalation lab leaves out a step that repeats the primary model or an earlier step, which the server would refuse.
 
 **Instant** asks for thinking off where the catalog lists `none` or `minimal`. Elsewhere it takes the lowest listed
 level. For Ollama nothing is sent. Instant with no effort setting on the model leaves no notice.

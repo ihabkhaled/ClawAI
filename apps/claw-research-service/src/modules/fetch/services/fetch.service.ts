@@ -27,11 +27,13 @@ import { FetchJobRepository } from '../repositories/fetch-job.repository';
 import { PageCacheRepository } from '../repositories/page-cache.repository';
 import { evaluateDomainPolicy } from '../utilities/domain-policy.utility';
 import { loggablePath } from '../utilities/escalation-helpers.utility';
+import { pagePictureUrl } from '../utilities/page-picture.utility';
 import { FetchStrategyOrchestratorService } from './fetch-strategy-orchestrator.service';
 import { RobotsPolicyService } from './robots-policy.service';
 import { type FetchJob, FetchJobStatus, FetchStrategyKind } from '../../../generated/prisma';
 import type { EscalationOptions } from '../types/fetch-strategy.types';
 import type { FetchPageExtra, FetchResult, ToolFetchView } from '../types/fetch.types';
+import type { PagePicture } from '../types/page-picture.types';
 import type { RobotsDecision } from '../types/robots-policy.types';
 import type { FetchRequestDto } from '../dto/fetch-request.dto';
 
@@ -208,6 +210,36 @@ export class FetchService {
       extraction: result.extraction ?? null,
       thinContent: result.thinContent === true,
     };
+  }
+
+  /** The picture each page names for itself, from the page cache only. The operator's domain list applies to both. */
+  async findPagePictures(urls: readonly string[]): Promise<PagePicture[]> {
+    const pages = [...new Set(urls)].flatMap((url) =>
+      URL.canParse(url) ? [{ url, key: sha256Hex(this.normalizeUrl(url)) }] : [],
+    );
+    const found = await this.cache.findPictures(
+      pages.map(({ key }) => key),
+      pages.map(({ url }) => url),
+    );
+    return pages.flatMap(({ url, key }) => {
+      const page =
+        found.find((row) => row.key === key) ?? found.find((row) => row.finalUrl === url);
+      const pictureUrl = page?.pictureUrl;
+      return pictureUrl !== undefined &&
+        this.isDomainAllowed(url) &&
+        this.isDomainAllowed(pictureUrl)
+        ? [{ url, pictureUrl }]
+        : [];
+    });
+  }
+
+  private isDomainAllowed(url: string): boolean {
+    try {
+      this.enforceDomainPolicy(url);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async getJob(id: string, userId: string): Promise<FetchJob> {
@@ -406,6 +438,7 @@ export class FetchService {
       title: withoutNul(result.title),
       content: withoutNul(result.content),
       links: result.links,
+      pictureUrl: pagePictureUrl(result.metadata, result.finalUrl),
       byteSize: result.byteSize,
       fetchedAt: new Date(),
       expiresAt: new Date(Date.now() + FETCH_CACHE_TTL_MS),

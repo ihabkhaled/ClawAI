@@ -25,6 +25,7 @@ export const SECRET_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
       /\b(?:api[_-]?key|password|secret)\s{0,3}:\s{0,3}(?=[^\s'"<>,;\d]{0,200}\d)[^\s'"<>,;]{6,}/gi,
   },
   { id: 'sk-key', pattern: /\bsk-[A-Za-z0-9_-]{16,}/g },
+  { id: 'stripe-key', pattern: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g },
   { id: 'google-api-key', pattern: /\bAIza[0-9A-Za-z_-]{30,}/g },
   { id: 'slack-token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
   // Authorization headers

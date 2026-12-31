@@ -232,7 +232,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(111);
+    expect(chatSettingsRegistry.definitions).toHaveLength(117);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -379,6 +379,12 @@ describe('chat settings registry', () => {
       'chat.agentToolResultMaxChars',
       'chat.agentToolResultsMaxTokens',
       'chat.agentToolResultsWindowPercent',
+      'chat.answerPictures.callTimeoutMs',
+      'chat.answerPictures.enabled',
+      'chat.answerPictures.maxCards',
+      'chat.answerPictures.maxChecked',
+      'chat.answerPictures.windowMinutes',
+      'chat.answerPictures.workMaxSeconds',
       'chat.archiveHistoryMessages',
       'chat.archiveIngestionPollMs',
       'chat.archiveIngestionWaitMs',

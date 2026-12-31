@@ -30,7 +30,8 @@ export const uploadFileSchema = z
       .max(MAX_FILE_SIZE, `File size must be at most ${MAX_FILE_SIZE} bytes (50MB)`),
     content: z.string().max(70000000, 'Content must be at most 70000000 characters').optional(),
     // An IMAGE_MASK is scanned and owned like every upload; only the owner's list leaves it out.
-    purpose: z.nativeEnum(FilePurpose).optional(),
+    // WEB_PICTURE is not a choice here: only the internal store route makes one.
+    purpose: z.enum([FilePurpose.LIBRARY, FilePurpose.IMAGE_MASK]).optional(),
     // Optional speech hints for an audio or video upload (2026-12-16): the spoken language as a BCP-47 tag and
     // short background text (a title, recent thread text). Untrusted: cleaned and bounded before any model sees it.
     sttLanguageHint: z.string().max(STT_LANGUAGE_HINT_WIRE_MAX_CHARS).optional(),

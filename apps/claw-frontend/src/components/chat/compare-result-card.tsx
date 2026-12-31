@@ -168,6 +168,7 @@ export function CompareResultCard({
         <AnswerBody
           content={hasContent ? response.content : ''}
           metadata={answerMetadata}
+          message={response.message}
           isRaw={!isMarkdown}
           textClassName="max-h-96 overflow-y-auto"
           markdownClassName="prose prose-sm dark:prose-invert max-w-none"

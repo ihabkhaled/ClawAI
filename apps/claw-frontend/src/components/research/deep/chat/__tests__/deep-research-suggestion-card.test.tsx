@@ -9,7 +9,11 @@ import type { DeepResearchSuggestion } from '@/types/deep-research-chat.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 
 const chat = vi.hoisted(() => ({ createMessage: vi.fn(), getMessagesPaginated: vi.fn() }));
-const research = vi.hoisted(() => ({ eligibility: vi.fn(), preflight: vi.fn() }));
+const research = vi.hoisted(() => ({
+  eligibility: vi.fn(),
+  preflight: vi.fn(),
+  checkDisclosure: vi.fn(),
+}));
 vi.mock('@/repositories/chat/chat.repository', () => ({ chatRepository: chat }));
 vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: research,
@@ -76,6 +80,25 @@ describe('the AUTO suggestion card', () => {
     chat.getMessagesPaginated.mockReset().mockResolvedValue({ data: [question], meta: {} });
     research.eligibility.mockReset();
     research.preflight.mockReset();
+  });
+
+  it('shows the privacy warning for a flagged question, and closing it frees the button', async () => {
+    research.checkDisclosure.mockResolvedValue({
+      findings: [{ category: 'PERSONAL', excerpt: 'ja…' }],
+      revision: 'r1',
+      recipients: ['SEARCH_ENGINES'],
+      sendAsWrittenAllowed: true,
+      redacted: { topic: '[removed]', questions: [], focus: null },
+    });
+    show({ ...eligibility({}), disclosureCheck: true });
+    await screen.findByText(/3 of 5 included jobs left/);
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Run Deep research' });
+    fireEvent.click(button);
+    expect(await screen.findByTestId('deep-disclosure')).toBeTruthy();
+    fireEvent.keyDown(screen.getByTestId('deep-disclosure'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('deep-disclosure')).toBeNull());
+    expect(button.disabled).toBe(false);
+    expect(chat.createMessage).not.toHaveBeenCalled();
   });
 
   it('says how many jobs are left and that it uses one, and starts nothing by itself', async () => {

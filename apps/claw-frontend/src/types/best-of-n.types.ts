@@ -1,3 +1,4 @@
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
@@ -30,6 +31,7 @@ export type BestOfNMetadata = {
 export type BestOfNResultState = {
   content: string;
   metadata: BestOfNMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type BestOfNRequest = AdvancedModelSelectionPayload &

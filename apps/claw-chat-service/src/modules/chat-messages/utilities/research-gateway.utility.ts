@@ -19,13 +19,19 @@
 
 import { Logger } from '@nestjs/common';
 
+import { pagePicturesReplySchema } from '../dto/answer-pictures.dto';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   RESEARCH_GATEWAY_FETCH_TIMEOUT_MS,
   RESEARCH_GATEWAY_SEARCH_TIMEOUT_MS,
 } from '../../../common/constants/research-client.constants';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
-import { fetchPageViaResearch, httpRequest, runResearch } from '../../../common/utilities';
+import {
+  buildInterServiceAuthHeader,
+  fetchPageViaResearch,
+  httpRequest,
+  runResearch,
+} from '../../../common/utilities';
 import {
   RESEARCH_GATEWAY_FETCH_CONCURRENCY,
   RESEARCH_GATEWAY_MAX_NARRATED_PROVIDERS,
@@ -378,4 +384,32 @@ export async function gatewayToolFetch(
   baseUrl: string = AppConfig.get().RESEARCH_SERVICE_URL,
 ): Promise<ResearchToolFetchOutcome> {
   return fetchPageViaResearch(baseUrl, request);
+}
+
+/**
+ * The picture each page names for itself (ADR-359), by page address. research-service answers from pages it
+ * already read, so nothing is opened or paid. Never throws: no answer is no pictures.
+ */
+export async function gatewayPagePictures(
+  urls: readonly string[],
+  timeoutMs: number,
+  baseUrl: string = AppConfig.get().RESEARCH_SERVICE_URL,
+): Promise<Map<string, string>> {
+  try {
+    const response = await httpRequest<unknown>({
+      url: `${baseUrl}/api/v1/internal/research/page-pictures`,
+      method: 'POST',
+      headers: { Authorization: buildInterServiceAuthHeader() },
+      body: { urls },
+      timeoutMs,
+    });
+    const reply = pagePicturesReplySchema.safeParse(response.data);
+    if (response.ok && reply.success) {
+      return new Map(reply.data.pictures.map(({ url, pictureUrl }) => [url, pictureUrl]));
+    }
+    logger.warn(`pagePictures: no usable answer, status=${String(response.status)}`);
+  } catch (error: unknown) {
+    logger.warn(`pagePictures: failed (${error instanceof Error ? error.name : 'unknown'})`);
+  }
+  return new Map();
 }

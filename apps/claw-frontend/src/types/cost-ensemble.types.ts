@@ -1,4 +1,5 @@
 import type { CostTier } from '@/enums';
+import type { AnswerMessageRef } from '@/types/answer-pictures.types';
 import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
@@ -36,6 +37,7 @@ export type CostEnsembleMetadata = {
 export type CostEnsembleResult = {
   content: string;
   metadata: CostEnsembleMetadata;
+  message?: AnswerMessageRef;
 };
 
 export type SendCostEnsemblePayload = AdvancedModelSelectionPayload &

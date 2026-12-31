@@ -40,6 +40,8 @@ describe('local detector', () => {
     [TYPED_LOGIN, DeepDisclosureCategory.CREDENTIAL],
     [`write to ${EMAIL}`, DeepDisclosureCategory.PERSONAL],
     ['call +20 100 123 4567', DeepDisclosureCategory.PERSONAL],
+    [`is sk_live_${'A1b2'.repeat(6)} leaked`, DeepDisclosureCategory.CREDENTIAL],
+    [`rk_test_${'A1b2'.repeat(6)}`, DeepDisclosureCategory.CREDENTIAL],
     ['card 4111 1111 1111 1111', DeepDisclosureCategory.PERSONAL],
     ['my diagnosis and my salary', DeepDisclosureCategory.HEALTH_MONEY],
     ['this memo is confidential', DeepDisclosureCategory.CONFIDENTIAL],

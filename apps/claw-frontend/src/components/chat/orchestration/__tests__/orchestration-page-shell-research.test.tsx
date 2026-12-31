@@ -14,14 +14,17 @@ vi.mock('@/components/chat/composer-plus-menu', () => ({
   ComposerPlusMenu: ({
     canResearch,
     threadId,
+    effortModel,
   }: {
     canResearch: boolean;
     threadId: string | null;
+    effortModel?: { provider: string; model: string } | null;
   }) => (
     <div
       data-testid="composer-plus-menu"
       data-can-research={String(canResearch)}
       data-thread-id={String(threadId)}
+      data-effort-model={effortModel?.model ?? ''}
     />
   ),
 }));
@@ -82,13 +85,16 @@ function buildComposer(
   };
 }
 
-function renderShell(composer: UseOrchestrationComposerReturn | undefined): void {
+function renderShell(
+  composer: UseOrchestrationComposerReturn | undefined,
+  selectedModel: OrchestrationPageShellProps['selectedModel'] = null,
+): void {
   const props: OrchestrationPageShellProps = {
     conversationId: 'thread-1',
     headerIcon: Sparkles,
     headerTitle: 'Lab',
     headerDescription: 'Lab description',
-    selectedModel: null,
+    selectedModel,
     onModelChange: vi.fn(),
     composer,
     prompt: '',
@@ -135,6 +141,17 @@ describe('OrchestrationPageShell — research control', () => {
     expect(screen.queryByTestId('research-chip')).not.toBeInTheDocument();
     // The rest of the attachment row is unaffected by the research gate.
     expect(screen.getByTestId('orchestration-attachments')).toBeInTheDocument();
+  });
+
+  it('hands the picked model to the menu, so Effort greys what it lacks', () => {
+    hasFeatureMock.mockReturnValue(false);
+
+    renderShell(buildComposer(), { provider: 'OPENAI', model: 'gpt-4.1', displayName: 'GPT 4.1' });
+
+    expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute(
+      'data-effort-model',
+      'gpt-4.1',
+    );
   });
 
   it('renders no menu and no chip for a page that passes no composer', () => {
