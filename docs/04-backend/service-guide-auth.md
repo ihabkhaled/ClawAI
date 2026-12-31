@@ -2170,6 +2170,10 @@ routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a 
 
 A model forced off stays hidden with no price row or price list, and under its media adapter names.
 
+**Models switched off on the plan's model-access page (2027-01-01).** `allowedModels` carries only `isAllowed` rows, so on
+an `ALLOW_COST_CLASSES` or `ALLOW_LIST` plan the switched-off ones travel on `hiddenModels` too (`switchedOffModelKeys`),
+whether the price rule is on or off. Runtime admission refuses them through the same list.
+
 ## Entitlements: default plan flag (2026-12-30)
 
 The entitlements plan now carries `isDefault`. research-service counts a trial or default plan as Free for the Deep

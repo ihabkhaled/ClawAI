@@ -1,4 +1,6 @@
 import { type DeepResearchJobSize } from '@claw/shared-types';
+import { PlanModelAccessMode } from '../../../generated/prisma';
+import { modelKeysOf } from '../../plans/utilities/plan-affordability.utility';
 import { type ThreadAllowanceLimits } from '../../quota/types/quota.types';
 import { type PlanWithAccess } from '../../plans/types/plans.types';
 
@@ -8,6 +10,18 @@ import { type PlanWithAccess } from '../../plans/types/plans.types';
 // DENY_ALL policy restrictive downstream.
 export function pickAllowedModelAccess(plan: PlanWithAccess | null): PlanWithAccess['modelAccess'] {
   return (plan?.modelAccess ?? []).filter((m) => m.isAllowed);
+}
+
+/**
+ * The models an administrator switched off on this plan (`isAllowed: false` rows), under every provider name.
+ * `pickAllowedModelAccess` drops those rows, and on a cost-class plan a missing row means "allowed by its class", so
+ * they travel on `hiddenModels`, which every gate already refuses. The open modes read no rows.
+ */
+export function switchedOffModelKeys(plan: PlanWithAccess | null): string[] {
+  return plan?.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES &&
+    plan?.modelAccessMode !== PlanModelAccessMode.ALLOW_LIST
+    ? []
+    : modelKeysOf(plan.modelAccess.filter((row) => !row.isAllowed));
 }
 
 // The dearest model the plan's free credit-connector requests cover (ADR-162).

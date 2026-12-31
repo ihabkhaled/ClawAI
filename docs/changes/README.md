@@ -8,6 +8,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2027-01-01 | [A model switched off on a plan is never used](2027-01-01-switched-off-models-never-picked.md)                                                                              |
 | 2026-12-31 | [Picture and file models follow the plan, also when ClawAI picks them](2026-12-31-automatic-model-picks-follow-the-plan.md)                                                 |
 | 2026-12-31 | [Voice answers to questions, and the limit reset in local time](2026-12-31-voice-answers-and-local-reset-time.md)                                                           |
 | 2026-12-31 | [Deep research: hidden vendor errors, a new focus on resume, and a notice before a report goes](2026-12-31-deep-research-sources-focus-and-notice.md)                       |

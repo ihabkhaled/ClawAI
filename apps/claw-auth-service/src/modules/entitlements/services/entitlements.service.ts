@@ -29,6 +29,7 @@ import {
   pickDeepResearchAllowance,
   pickThreadAllowance,
   resolveFreeCreditCeiling,
+  switchedOffModelKeys,
 } from '../utilities/entitlement-projection.utility';
 import { isTrialOver } from '../../plans/utilities/trial-over.utility';
 import { isCreditChargingOn } from '../../credit/utilities/credit-metering.utility';
@@ -100,15 +101,21 @@ export class EntitlementsService {
 
   /**
    * What the plan's model credit plus the user's unspent bought credit hides and opens (ADR-350). An administrator
-   * has no plan here, so nothing is ever hidden from one.
+   * has no plan here, so nothing is ever hidden from one. A model switched off on the plan is hidden too, whatever
+   * credit was bought: a hidden key wins over an unlocked one.
    */
   private async creditModelAccess(
     userId: string,
     plan: PlanWithAccess | null,
   ): Promise<CreditModelAccess> {
-    return plan === null
-      ? { hiddenModels: [], creditUnlockedModels: [] }
-      : this.affordability.accessFor(plan, () => this.readBoughtCredit(userId));
+    if (plan === null) {
+      return { hiddenModels: [], creditUnlockedModels: [] };
+    }
+    const access = await this.affordability.accessFor(plan, () => this.readBoughtCredit(userId));
+    return {
+      ...access,
+      hiddenModels: [...new Set([...access.hiddenModels, ...switchedOffModelKeys(plan)])],
+    };
   }
 
   private async resolveQuota(

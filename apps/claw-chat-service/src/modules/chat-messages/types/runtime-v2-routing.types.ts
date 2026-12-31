@@ -21,7 +21,7 @@ export interface RuntimeV2AutoPlanFields extends CreditModelAccessFields {
   readonly freeModelPriceCap: number | null;
 }
 
-/** What the user's credit hides from the plan and opens beside it (ADR-350), as routing reads it. */
+/** What the plan refuses (credit, switched-off and not-primary rows) and bought credit opens (ADR-350), for routing. */
 export interface CreditModelAccessFields {
   readonly deniedModels: string[];
   readonly creditUnlockedModels: string[];

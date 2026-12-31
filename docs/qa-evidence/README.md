@@ -10,6 +10,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 
 | Record                                                                                                                                  | Verdict |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| [2027-01-01-switched-off-models-never-picked](2027-01-01-switched-off-models-never-picked.md)                                           | PARTIAL |
 | [2026-12-30-agent-answer-preview](2026-12-30-agent-answer-preview.md)                                                                   | PARTIAL |
 | [2026-12-30-agent-go-on-fails-closed](2026-12-30-agent-go-on-fails-closed.md)                                                           | PARTIAL |
 | [2026-12-30-apify-run-cost](2026-12-30-apify-run-cost.md)                                                                               | PARTIAL |

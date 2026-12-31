@@ -1,4 +1,10 @@
-import { allowedModelKeys, type UserEntitlements } from '@claw/shared-entitlements';
+import {
+  allowedModelKeys,
+  planModelKey,
+  planRefusedRows,
+  type UserEntitlements,
+} from '@claw/shared-entitlements';
+import { mediaProviderAliases } from '@claw/shared-utilities';
 
 import { HttpStatus } from '@nestjs/common';
 
@@ -16,13 +22,28 @@ export function isAutoRouteSentinel(value: string): boolean {
   return value.trim().toUpperCase() === RUNTIME_V2_AUTO_ROUTE_SENTINEL;
 }
 
-/** Every `message.created` carries these, or routing swaps a model the user's bought credit opened (ADR-350). */
+/** The models a plan row refuses as the main one, under every name of their provider: a no under any name wins. */
+function refusedModelKeys(entitlements: UserEntitlements): string[] {
+  return planRefusedRows(entitlements).flatMap(({ provider, model }) =>
+    mediaProviderAliases(provider.trim().toUpperCase()).map((name) => planModelKey(name, model)),
+  );
+}
+
+/**
+ * Every `message.created` carries these, or routing swaps a model the user's bought credit opened, or picks one the
+ * plan refuses: on a cost-class plan routing sees classes only, never the rows (ADR-350).
+ */
 export function creditModelAccessFields(
   entitlements: UserEntitlements | null,
 ): CreditModelAccessFields {
+  if (entitlements === null) {
+    return { deniedModels: [], creditUnlockedModels: [] };
+  }
   return {
-    deniedModels: entitlements?.hiddenModels ?? [],
-    creditUnlockedModels: entitlements?.creditUnlockedModels ?? [],
+    deniedModels: [
+      ...new Set([...(entitlements.hiddenModels ?? []), ...refusedModelKeys(entitlements)]),
+    ],
+    creditUnlockedModels: entitlements.creditUnlockedModels ?? [],
   };
 }
 

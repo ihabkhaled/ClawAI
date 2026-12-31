@@ -148,3 +148,16 @@ body, routing let picture routes pass its plan gate, and chat-service took file 
    plan check passes each one, and a plain picture retry checks the job's model again.
 5. One picture model has several names (`GEMINI`, `IMAGE_GEMINI`). A plan row that refuses it under any of them refuses it
    under all (`isModelRefusedByPlanRow`), in image-service and at chat's gate.
+
+## Amendment, 2027-01-01: a model switched off on the plan is refused everywhere
+
+auth-service left `isAllowed: false` rows out of the entitlements. On a cost-class plan a missing row means "allowed by its
+class", so no gate ever saw the switch: AUTO, picture routes, file writers and a hand pick could all use the model.
+
+1. auth-service puts every switched-off model on `hiddenModels`, under each provider name, for cost-class and allow-list
+   plans. Every gate already refuses that list, bought credit never opens it, and the pickers leave the model out.
+2. The rows are not put back on `allowedModels`: older clients read an empty list of allowed rows there as "every model".
+3. chat-service adds the rows that are not for primary use to `deniedModels` for routing (`planRefusedRows`), so an
+   automatic pick refuses exactly what the send gate refuses. A model kept only as a fallback is therefore not used by
+   automatic routing either: no separate fallback right exists on the event, and the strict reading is the safe one.
+4. This is not the price rule: it holds while `auth.billing.modelAffordability.enabled` is off.
