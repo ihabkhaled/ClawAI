@@ -143,6 +143,8 @@ export const ES_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'Cada plan incluye un número de trabajos al mes, que se muestra en directo en la sección de planes de esta página y en la página de precios. Se te dice el precio antes de cualquier trabajo que no esté incluido.',
     },
   ],
+  costAnswerPaid:
+    'Cada informe se paga con tu crédito en un plan de pago, hasta un límite que aceptas antes de que empiece. En esta página se muestran los importes actuales y lo que cuesta cancelar.',
   closingTitle: 'Haz la pregunta que necesita más de una búsqueda',
   closingBody:
     'Empieza una investigación profunda desde un chat o desde su página y sigue con tu día.',

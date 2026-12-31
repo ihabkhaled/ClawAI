@@ -8,6 +8,10 @@ import type { DeepResearchRuleTranslation } from '@/types/pricing-stage.types';
 export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTranslation> = {
   [Locale.AR]: {
     title: 'البحث المعمّق: ما تدفعه عند الإلغاء ومقابل الإضافات',
+    price:
+      'يُدفع ثمن التقرير من رصيدك ضمن خطة مدفوعة. قبل أن يبدأ تختار أقصى ما يمكن أن يكلّفه، من {minPrice} إلى {maxPrice}، ولا تدفع أبدًا أكثر من الحدود التي توافق عليها.',
+    trialPrices:
+      'أسعار البحث المعمّق في مرحلة اختبار: ليست نهائية وقد ترتفع أو تنخفض. نرحّب باقتراحاتكم.',
     cancel:
       'إذا ألغيت، فإنك تدفع مقابل العمل المنجز بالفعل. نتوقف فورًا، ونخصم بالضبط ما استهلكه تقريرك حتى تلك اللحظة، ولو كان قليلًا جدًا، ونعيد الباقي إلى رصيدك. لا نعوّض عن الإلغاء: ما خُصم مقابل العمل المنجز لا يُردّ أبدًا.',
     cancelUpToFullPrice:
@@ -33,6 +37,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.DE]: {
     title: 'Deep Research: was Sie beim Abbrechen und für Optionen bezahlen',
+    price:
+      'Ein Bericht wird in einem kostenpflichtigen Tarif aus Ihrem Guthaben bezahlt. Vor dem Start wählen Sie, was er höchstens kosten darf, von {minPrice} bis {maxPrice}, und Sie zahlen nie mehr als die von Ihnen akzeptierten Limits.',
+    trialPrices:
+      'Die Preise für Deep Research sind in einer Erprobungsphase: Sie sind nicht endgültig und können steigen oder sinken. Vorschläge sind willkommen.',
     cancel:
       'Wenn Sie abbrechen, bezahlen Sie die bereits geleistete Arbeit. Wir stoppen sofort, berechnen genau das, was Ihr Bericht bis zu diesem Moment verbraucht hat, auch wenn es sehr wenig ist, und schreiben den Rest Ihrem Guthaben gut. Für das Abbrechen gibt es keine Entschädigung: Was für geleistete Arbeit berechnet wurde, wird nie zurückgezahlt.',
     cancelUpToFullPrice:
@@ -59,6 +67,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.EN]: {
     title: 'Deep research: what you pay if you cancel, and for options',
+    price:
+      'A report is paid from your credit on a paid plan. Before it starts you choose the most it may cost, from {minPrice} to {maxPrice}, and you never pay more than the limits you accept.',
+    trialPrices:
+      'Deep research prices are in a testing phase: they are not final and may go up or down. Suggestions are welcome.',
     cancel:
       'If you cancel, you pay for the work already done. We stop at once, charge exactly what your report used up to that moment, even if it is very little, and return the rest to your credit. Cancelling is not compensated: what was charged for work done is never returned.',
     cancelUpToFullPrice:
@@ -84,6 +96,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.ES]: {
     title: 'Investigación a fondo: qué pagas si cancelas y por las opciones',
+    price:
+      'Un informe se paga con tu crédito en un plan de pago. Antes de empezar eliges cuánto puede costar como máximo, de {minPrice} a {maxPrice}, y nunca pagas más que los límites que aceptas.',
+    trialPrices:
+      'Los precios de Investigación profunda están en fase de prueba: no son definitivos y pueden subir o bajar. Las sugerencias son bienvenidas.',
     cancel:
       'Si cancelas, pagas el trabajo ya hecho. Paramos de inmediato, cobramos exactamente lo que tu informe consumió hasta ese momento, aunque sea muy poco, y devolvemos el resto a tu saldo. Cancelar no da derecho a compensación: lo cobrado por el trabajo hecho nunca se devuelve.',
     cancelUpToFullPrice:
@@ -110,6 +126,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.FA]: {
     title: 'پژوهش عمیق: هزینهٔ لغو و گزینه‌ها',
+    price:
+      'هزینهٔ گزارش در طرح پولی از اعتبار شما پرداخت می‌شود. پیش از شروع، بیشترین هزینهٔ ممکن را از {minPrice} تا {maxPrice} انتخاب می‌کنید و هرگز بیش از سقف‌هایی که می‌پذیرید پرداخت نمی‌کنید.',
+    trialPrices:
+      'قیمت‌های پژوهش عمیق در مرحلهٔ سنجش هستند: نهایی نیستند و ممکن است بالا یا پایین بروند. از پیشنهادهای شما استقبال می‌کنیم.',
     cancel:
       'اگر لغو کنید، هزینهٔ کار انجام‌شده را می‌پردازید. بی‌درنگ متوقف می‌شویم، دقیقاً همان مقداری را که گزارش شما تا آن لحظه مصرف کرده است، حتی اگر بسیار کم باشد، کسر می‌کنیم و باقی را به اعتبار شما برمی‌گردانیم. لغو کردن جبران نمی‌شود: مبلغی که برای کار انجام‌شده کسر شده است هرگز بازگردانده نمی‌شود.',
     cancelUpToFullPrice:
@@ -135,6 +155,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.FR]: {
     title: "Recherche approfondie : ce que vous payez en cas d'annulation et pour les options",
+    price:
+      "Un rapport est payé avec votre crédit, sur une offre payante. Avant le démarrage, vous choisissez ce qu'il peut coûter au maximum, de {minPrice} à {maxPrice}, et vous ne payez jamais plus que les limites que vous acceptez.",
+    trialPrices:
+      'Les prix de la Recherche approfondie sont en phase de rodage : ils ne sont pas définitifs et peuvent augmenter ou baisser. Vos suggestions sont les bienvenues.',
     cancel:
       "Si vous annulez, vous payez le travail déjà réalisé. Nous arrêtons immédiatement, facturons exactement ce que votre rapport a consommé jusqu'à cet instant, même très peu, et rendons le reste à votre crédit. L'annulation n'est pas dédommagée : ce qui a été facturé pour le travail réalisé n'est jamais rendu.",
     cancelUpToFullPrice:
@@ -161,6 +185,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.HI]: {
     title: 'गहन शोध: रद्द करने पर और विकल्पों के लिए आप क्या देते हैं',
+    price:
+      'रिपोर्ट का भुगतान सशुल्क प्लान में आपके क्रेडिट से होता है। शुरू होने से पहले आप चुनते हैं कि वह ज़्यादा से ज़्यादा कितने की हो सकती है, {minPrice} से {maxPrice} तक, और आप अपनी स्वीकार की हुई सीमाओं से अधिक कभी नहीं देते।',
+    trialPrices:
+      'डीप रिसर्च की कीमतें अभी परीक्षण के दौर में हैं: वे अंतिम नहीं हैं और बढ़ या घट सकती हैं। आपके सुझावों का स्वागत है।',
     cancel:
       'रद्द करने पर आप हो चुके काम का भुगतान करते हैं। हम तुरंत रुकते हैं, आपकी रिपोर्ट ने उस क्षण तक जो खर्च किया ठीक वही लेते हैं, चाहे वह बहुत कम हो, और बाकी आपके क्रेडिट में लौटा देते हैं। रद्द करने पर कोई मुआवज़ा नहीं मिलता: हो चुके काम के लिए ली गई रकम कभी वापस नहीं होती।',
     cancelUpToFullPrice:
@@ -186,6 +214,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.IT]: {
     title: 'Ricerca approfondita: quanto paghi se annulli e per le opzioni',
+    price:
+      'Un report si paga con il tuo credito in un piano a pagamento. Prima che inizi scegli quanto può costare al massimo, da {minPrice} a {maxPrice}, e non paghi mai più dei limiti che accetti.',
+    trialPrices:
+      'I prezzi della Ricerca approfondita sono in fase di prova: non sono definitivi e possono salire o scendere. I suggerimenti sono benvenuti.',
     cancel:
       'Se annulli, paghi il lavoro già svolto. Ci fermiamo subito, addebitiamo esattamente ciò che il tuo rapporto ha consumato fino a quel momento, anche se è pochissimo, e restituiamo il resto al tuo credito. Annullare non dà diritto a un risarcimento: quanto addebitato per il lavoro svolto non viene mai restituito.',
     cancelUpToFullPrice:
@@ -212,6 +244,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.JA]: {
     title: '詳細リサーチ: キャンセル時とオプションのお支払い',
+    price:
+      'レポートの料金は、有料プランでクレジットから支払います。開始前に上限額を{minPrice}から{maxPrice}の範囲で選びます。承諾した上限を超えて支払うことはありません。',
+    trialPrices:
+      'ディープリサーチの料金は試験段階です。確定ではなく、値上げや値下げの可能性があります。ご提案をお待ちしています。',
     cancel:
       'キャンセルした場合も、実行済みの作業分はお支払いいただきます。直ちに停止し、その時点までにレポートが使った分を、ごくわずかでもそのまま請求し、残りはクレジットに戻します。キャンセルに対する補償はありません。実行済みの作業分として請求した金額が戻ることはありません。',
     cancelUpToFullPrice:
@@ -237,6 +273,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.PT]: {
     title: 'Pesquisa aprofundada: o que você paga ao cancelar e pelas opções',
+    price:
+      'Um relatório é pago com o seu crédito num plano pago. Antes de começar, você escolhe o máximo que ele pode custar, de {minPrice} a {maxPrice}, e nunca paga mais do que os limites que aceita.',
+    trialPrices:
+      'Os preços da Pesquisa profunda estão em fase de testes: não são definitivos e podem subir ou descer. Sugestões são bem-vindas.',
     cancel:
       'Se você cancelar, paga pelo trabalho já feito. Paramos imediatamente, cobramos exatamente o que seu relatório consumiu até aquele momento, mesmo que seja muito pouco, e devolvemos o restante ao seu crédito. O cancelamento não é compensado: o valor cobrado pelo trabalho feito nunca é devolvido.',
     cancelUpToFullPrice:
@@ -263,6 +303,10 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.RU]: {
     title: 'Глубокое исследование: что вы платите при отмене и за опции',
+    price:
+      'Отчёт на платном тарифе оплачивается из вашего кредита. До запуска вы выбираете, сколько он может стоить максимум, от {minPrice} до {maxPrice}, и никогда не платите больше принятых вами лимитов.',
+    trialPrices:
+      'Цены на глубокое исследование находятся на этапе тестирования: они не окончательны и могут расти или снижаться. Мы рады предложениям.',
     cancel:
       'Если вы отменяете задачу, вы платите за уже выполненную работу. Мы сразу останавливаемся, списываем ровно то, что отчёт израсходовал к этому моменту, даже если это совсем немного, и возвращаем остаток на ваш баланс. Отмена не компенсируется: списанное за выполненную работу никогда не возвращается.',
     cancelUpToFullPrice:
@@ -289,6 +333,9 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.TH]: {
     title: 'การวิจัยเชิงลึก: ค่าใช้จ่ายเมื่อยกเลิกและค่าตัวเลือกเสริม',
+    price:
+      'ค่ารายงานหักจากเครดิตของคุณบนแพ็กเกจแบบชำระเงิน ก่อนเริ่ม คุณเลือกได้ว่าจะให้มีค่าใช้จ่ายสูงสุดเท่าใด ตั้งแต่ {minPrice} ถึง {maxPrice} และคุณจะไม่ต้องจ่ายเกินวงเงินที่คุณยอมรับ',
+    trialPrices: 'ราคาของการวิจัยเชิงลึกอยู่ในช่วงทดสอบ ยังไม่ใช่ราคาสุดท้าย และอาจปรับขึ้นหรือลงได้ ยินดีรับข้อเสนอแนะ',
     cancel:
       'หากคุณยกเลิก คุณต้องจ่ายค่างานที่ทำไปแล้ว เราจะหยุดทันที คิดเงินตามที่รายงานของคุณใช้ไปจนถึงขณะนั้นพอดี แม้จะน้อยมาก และคืนส่วนที่เหลือเข้าเครดิตของคุณ การยกเลิกไม่มีการชดเชย เงินที่คิดสำหรับงานที่ทำไปแล้วจะไม่มีการคืน',
     cancelUpToFullPrice:
@@ -313,6 +360,9 @@ export const DEEP_RESEARCH_RULE_TRANSLATIONS: Record<Locale, DeepResearchRuleTra
   },
   [Locale.ZH]: {
     title: '深度研究：取消时以及可选项如何收费',
+    price:
+      '报告费用在付费套餐中从您的额度支付。开始前，您可在 {minPrice} 到 {maxPrice} 之间选择最高费用，您支付的金额绝不会超过您接受的上限。',
+    trialPrices: '深度研究的价格处于测试阶段：并非最终价格，可能上调或下调。欢迎提出建议。',
     cancel:
       '如果您取消，需要为已经完成的工作付费。我们会立即停止，按报告截至该时刻的实际消耗收费（即使很少），并将余额退回您的额度。取消不予补偿：已就完成的工作收取的费用绝不退还。',
     cancelUpToFullPrice:

@@ -11,6 +11,10 @@ export type PricingStageTranslation = {
 /** The words of the Deep research cancel and full-price rule, in one language. */
 export type DeepResearchRuleTranslation = {
   title: string;
+  /** The amounts one job may cost, filled from the admin settings. */
+  price: string;
+  /** The Deep research prices are in a trial phase. */
+  trialPrices: string;
   /** A cancel when the full price is never charged. */
   cancel: string;
   cancelUpToFullPrice: string;
@@ -31,6 +35,11 @@ export type DeepResearchPublicRule = {
   goodResultBps: number;
   fullPriceBps: number;
   deliveredBps: number;
+  /** Absent from an older auth-service: the sentences that need them are then left out. */
+  limitMinMicroUsd?: number;
+  limitMaxMicroUsd?: number;
+  optionsPriced?: boolean;
+  trialPrices?: boolean;
 };
 
 export type PricingStage = {

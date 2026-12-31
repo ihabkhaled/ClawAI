@@ -1,12 +1,14 @@
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { DeepResearchPricePhase } from '@claw/shared-types';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { DEEP_RESEARCH_CUTOVER_SETTING_KEY } from '../../deep-research-allowance/constants/deep-research-price-policy.constants';
+import { deepResearchOptionPriceByLine } from '../../deep-research-allowance/settings/deep-research-option.settings';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { type DeepResearchPublicRule, type PricingStageView } from '../types/pricing-stage.types';
 
-/** Read only: these are words. It never changes a price, a limit or an entitlement. */
+/** Read only: it describes prices. It never changes a price, a limit or an entitlement. */
 @Injectable()
 export class PricingStageService {
   private readonly logger = new Logger(PricingStageService.name);
@@ -37,6 +39,13 @@ export class PricingStageService {
             goodResultBps: this.tunables.get(settings.deepResearchOptionRefundThresholdBps),
             fullPriceBps: this.tunables.get(settings.deepResearchOptionFullPriceBps),
             deliveredBps: this.tunables.get(settings.deepResearchSuccessCoverageBps),
+            limitMinMicroUsd: this.tunables.get(settings.deepResearchBudgetMinMicroUsd),
+            limitMaxMicroUsd: this.tunables.get(settings.deepResearchBudgetMaxMicroUsd),
+            optionsPriced: Object.values(deepResearchOptionPriceByLine).some(
+              (price) => this.tunables.get(price) > 0,
+            ),
+            trialPrices:
+              this.tunables.get(settings.deepResearchPricePhase) === DeepResearchPricePhase.TRIAL,
           };
     } catch {
       this.logger.warn('readDeepResearchRule: unreadable, the rule is left out');

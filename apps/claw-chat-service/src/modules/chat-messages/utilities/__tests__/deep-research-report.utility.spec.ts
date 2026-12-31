@@ -227,6 +227,39 @@ describe('the fixed text of a report in the report language', () => {
   });
 });
 
+describe('the languages that gave nothing', () => {
+  const coverage = {
+    searches: 4,
+    linksSeen: 9,
+    pagesRead: 2,
+    pagesNotOpened: 0,
+    languages: ['en', 'de'],
+    languageOutcomes: [
+      { language: 'en', outcome: 'USEFUL' as const },
+      { language: 'de', outcome: 'NOTHING_FOUND' as const },
+      { language: 'ar', outcome: 'SEARCH_FAILED' as const },
+      { language: 'fa', outcome: 'NOT_SEARCHED' as const },
+    ],
+  };
+
+  it('says why, never calling a failed search "nothing found"', () => {
+    const line = coverageLine(coverage);
+    expect(line).toContain(
+      'Languages: en, de. No relevant result: de. Search failed: ar. Not searched: fa.',
+    );
+  });
+
+  it('says it in every report language and adds nothing without outcomes', () => {
+    for (const text of DEEP_RESEARCH_REPORT_TEXT.values()) {
+      for (const key of ['languagesNothing', 'languagesFailed', 'languagesSkipped'] as const) {
+        expect(text[key]).toContain('{languages}');
+      }
+    }
+    const plain = coverageLine({ ...coverage, languageOutcomes: undefined });
+    expect(plain.endsWith('Languages: en, de.')).toBe(true);
+  });
+});
+
 describe('joinContinuedSections', () => {
   it('joins the passes of one sub-question under its first heading', () => {
     const joined = joinContinuedSections([

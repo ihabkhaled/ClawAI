@@ -9,6 +9,13 @@ export interface DeepResearchPublicRule {
   fullPriceBps: number;
   /** A finished report that delivered more than this share of its planned work is not refunded. Basis points. */
   deliveredBps: number;
+  /** The smallest and largest amount one job may be allowed to cost: the admin's price settings. */
+  limitMinMicroUsd: number;
+  limitMaxMicroUsd: number;
+  /** True when an admin has priced at least one option. */
+  optionsPriced: boolean;
+  /** `auth.deepResearchPricePhase` is TRIAL: these prices are not final. */
+  trialPrices: boolean;
 }
 
 /** What the public pages and the plan screens say about prices. */

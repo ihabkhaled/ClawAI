@@ -57,6 +57,28 @@ describe('DeepResearchPriceRules', () => {
     expect(deepResearchRuleLines(shares)).toEqual(keys.map(last));
   });
 
+  it('adds the amounts and the trial line from the settings, and drops options nobody can buy', () => {
+    const full = {
+      ...rule(3_000, 5_000),
+      limitMinMicroUsd: 1_000_000,
+      limitMaxMicroUsd: 20_000_000,
+      optionsPriced: false,
+      trialPrices: true,
+    };
+    render(<DeepResearchPriceRules rule={full} />);
+
+    const box = screen.getByTestId('deep-research-price-rules');
+    expect(box).toHaveTextContent('billing.deepResearchRule.price 30% 50% 30% $1.00 $20.00');
+    expect(box).toHaveTextContent('billing.deepResearchRule.trialPrices');
+    expect(box).not.toHaveTextContent('billing.deepResearchRule.neverRan');
+    expect(deepResearchRuleLines({ ...full, optionsPriced: true, trialPrices: false })).toEqual(
+      expect.arrayContaining([last('neverRan'), last('price')]),
+    );
+    expect(deepResearchRuleLines({ ...full, trialPrices: false })).not.toContain(
+      last('trialPrices'),
+    );
+  });
+
   it('writes the percentage the way the language does', () => {
     expect(formatShare(3_000, 'de')).toMatch(/30\s%/);
   });
@@ -73,6 +95,8 @@ describe('DeepResearchPriceRules', () => {
       expect(words.goodResult).toContain('{fromPercent}');
       expect(words.delivered.match(/\{successPercent\}/g)).toHaveLength(2);
       expect(words.today).not.toMatch(/\{/);
+      expect(words.price.match(/\{\w+\}/g)?.sort()).toEqual(['{maxPrice}', '{minPrice}']);
+      expect(words.trialPrices).not.toMatch(/\{/);
       expect(Object.values(words).join(' ')).not.toMatch(/\d/);
     }
   });

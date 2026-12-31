@@ -18,7 +18,14 @@ vi.mock('@/components/billing/deep-research-price-rules', () => ({
   DeepResearchPriceRules: () => <aside data-testid="deep-research-price-rules" />,
 }));
 
-const state = vi.hoisted(() => ({ launched: true, facts: null as DeepResearchPlanFacts | null }));
+const state = vi.hoisted(() => ({
+  launched: true,
+  facts: null as DeepResearchPlanFacts | null,
+  paidRule: null as object | null,
+}));
+vi.mock('@/lib/pricing/pricing-stage-api', () => ({
+  fetchPricingStage: async () => ({ notice: true, deepResearchRule: state.paidRule }),
+}));
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -49,6 +56,7 @@ const LINKING_PAGES: ReadonlyArray<readonly [string, string]> = [
 
 beforeEach(() => {
   state.launched = true;
+  state.paidRule = null;
   state.facts = {
     plans: [
       { slug: 'free', name: 'Free', jobsPerMonth: 5 },
@@ -100,6 +108,14 @@ describe('DeepResearchTeaser', () => {
         'After the included runs, buy a further run with a budget you choose; the listed price is $1.00, and what it does not spend comes back.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('draws no per-plan line once jobs are paid from credit', async () => {
+    state.paidRule = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
+    render(await renderTeaser({ locale: Locale.EN, showPlanLine: true }));
+
+    expect(screen.queryByText(/Free:/u)).toBeNull();
+    expect(screen.queryByText(/After the included runs/u)).toBeNull();
   });
 
   it.each(LINKING_PAGES)('%s renders the teaser', (file, usage) => {

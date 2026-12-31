@@ -44,6 +44,8 @@ export function toFeatureRuleView(rule: PlanFeatureRule): PlanFeatureRuleView {
  *
  * The Deep research fields and the overage price (the plan's own, else the global one) are published only when `deepResearchPublic` is true (the
  * `deep_research.public` setting): until the feature launches no plan card may mention it.
+ * After the Deep research price cutover (`olderRuleOver`) the plan's count is served as 0 and no flat
+ * price is served, so no card or page keeps promising included jobs.
  * The plan's per-job spending cap is never published: it is our own cost limit, not a customer promise.
  */
 export function toCatalogEntry(
@@ -52,6 +54,7 @@ export function toCatalogEntry(
   features: PlanFeatureRuleView[],
   deepResearchPublic = false,
   deepResearchOveragePriceMicroUsd = 0,
+  olderRuleOver = false,
 ): PlanCatalogEntry {
   const {
     deepResearchJobsPerMonth,
@@ -90,10 +93,12 @@ export function toCatalogEntry(
     ...featureFields,
     ...(deepResearchPublic
       ? {
-          deepResearchJobsPerMonth,
+          deepResearchJobsPerMonth: olderRuleOver ? 0 : deepResearchJobsPerMonth,
           deepResearchJobSize,
           // The price this plan pays: its own when set, else the one global price.
-          deepResearchOveragePriceMicroUsd: planPriceMicroUsd ?? deepResearchOveragePriceMicroUsd,
+          deepResearchOveragePriceMicroUsd: olderRuleOver
+            ? 0
+            : (planPriceMicroUsd ?? deepResearchOveragePriceMicroUsd),
         }
       : {}),
     creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,

@@ -175,7 +175,7 @@ export function evidenceOf(
       languages: searchedLanguagesOf(planned, searched, language),
       ...(Object.keys(searched).length === 0
         ? {}
-        : { languageOutcomes: languageOutcomesOf(planned, searched) }),
+        : { languageOutcomes: languageOutcomesOf(planned, searched, language) }),
     },
     model:
       job.reportProvider !== null && job.reportModel !== null

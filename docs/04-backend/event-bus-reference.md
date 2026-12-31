@@ -64,7 +64,7 @@ export enum EventPattern {
 | `user.role_changed`             | auth                | none           | Role enum moved                                                               |
 | `rbac.role_assigned`            | auth                | audit          | Who gave which role (ADR-240)                                                 |
 | `rbac.role_permissions_changed` | auth                | audit          | Who changed a role (ADR-240)                                                  |
-| `user.deactivated`              | auth                | audit          | Audit deactivation                                                            |
+| `user.deactivated`              | auth                | research       | Suspension or ban: the account's public research links are removed            |
 | `plugin.installed`              | plugin              | audit          | Who installed which plugin                                                    |
 | `plugin.uninstalled`            | plugin              | audit          | Who removed which plugin                                                      |
 | `plugin.invoked`                | plugin              | audit          | One row per tool call                                                         |

@@ -361,7 +361,10 @@ set, `billing.pricingStage.*`, in 13 languages (`lib/i18n/locales/pricing-stage-
 (home, pricing, features), the buy card, the Deep research page, the paid start boxes (page and chat) and the job page
 while the job can be cancelled. While the answer carries no `deepResearchRule` it draws one sentence only, true today:
 a cancel after searching started does not undo the charge or the count, and is not compensated. Once it carries one, it
-states the percentages from the admin settings. A page never writes its own percentage. The chat cancel box keeps its
+states the percentages from the admin settings, the smallest and largest amount one report may cost, the trial
+phase line while `auth.deepResearchPricePhase` is TRIAL, and drops the "option never ran" line while no option is
+priced. A page never writes its own percentage or amount. With a rule, the Deep research page and teaser also drop the
+per-plan counts and the flat price, and the page's cost answer becomes `costAnswerPaid`. The chat cancel box keeps its
 own longer words until then. The notice is also on the Deep research page and the paid start boxes.
 
 A failed read shows the notice; in the app nothing is drawn until the answer arrives. A new page or screen that states a

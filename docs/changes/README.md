@@ -6,6 +6,8 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [Deep research public prices follow the price switch](2026-12-31-deep-research-prices-after-the-switch.md)                                                                  |
+| 2026-12-31 | [Deep research: every language gets a first search, and the report says why one is missing](2026-12-31-deep-research-language-stop-rules.md)                                |
 | 2026-12-30 | [Attack blocks never stop an administrator, and Unblock frees the accounts too](2026-12-30-watchdog-admin-never-blocked.md)                                                 |
 | 2026-12-30 | [A live Compare run keeps each model's words apart](2026-12-30-compare-live-lanes.md)                                                                                       |
 | 2026-12-30 | [Security dependency bumps: js-yaml, minimatch, tar](2026-12-30-security-dependency-bumps.md)                                                                               |

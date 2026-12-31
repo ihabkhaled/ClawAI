@@ -119,6 +119,8 @@ export const ZH_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         '每个套餐每月包含一定数量的任务，实时显示在本页的套餐部分和定价页。对于不包含在内的任务，我们会在开始前告知价格。',
     },
   ],
+  costAnswerPaid:
+    '每份报告在付费套餐中从您的额度支付，不超过您在开始前接受的上限。当前金额和取消费用显示在本页面。',
   closingTitle: '提出一个一次搜索不够的问题',
   closingBody: '从聊天或它自己的页面开始一次深度研究，然后继续你的一天。',
 };

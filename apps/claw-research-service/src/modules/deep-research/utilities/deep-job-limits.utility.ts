@@ -2,6 +2,7 @@ import { DEEP_JOB_ACADEMIC_CALLS } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
 import { ownBoundsOf } from './deep-job-bounds.utility';
+import { initialCoverageMet } from './deep-initial-coverage.utility';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { stopReasonOf } from './deep-stop-reason.utility';
@@ -87,7 +88,8 @@ function exhaustionOf(
   if (job.consecutiveFailures >= limits.maxConsecutiveFailures) {
     return DeepJobStopReason.PROVIDERS_UNAVAILABLE;
   }
-  return planStateOf(job.planState).dryQueries >= limits.maxDryQueries
+  const state = planStateOf(job.planState);
+  return state.dryQueries >= limits.maxDryQueries && initialCoverageMet(state)
     ? DeepJobStopReason.SATURATED
     : null;
 }

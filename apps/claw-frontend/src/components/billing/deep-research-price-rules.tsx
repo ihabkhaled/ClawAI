@@ -7,12 +7,12 @@ import { cn } from '@/lib/utils';
 import type { DeepResearchPriceRulesProps } from '@/types/pricing-stage.types';
 import {
   deepResearchRuleLines,
-  deepResearchRuleShares,
+  deepResearchRuleParams,
 } from '@/utilities/deep-research-price-rule.utility';
 
 /**
  * What a Deep research job costs on cancel, per report and per option. One key set for every page; the
- * percentages come from the admin settings, never from the text. Until the newer price rule is in force
+ * percentages and amounts come from the admin settings, never from the text. Until the newer price rule is in force
  * it says only what a cancel does today: no number, no price and nothing that is not on sale.
  */
 export function DeepResearchPriceRules({
@@ -23,7 +23,7 @@ export function DeepResearchPriceRules({
   const title = t(
     rule === null ? 'billing.deepResearchRule.todayTitle' : 'billing.deepResearchRule.title',
   );
-  const shares = rule === null ? undefined : deepResearchRuleShares(rule, locale);
+  const params = rule === null ? undefined : deepResearchRuleParams(rule, locale);
   const lines = rule === null ? ['billing.deepResearchRule.today'] : deepResearchRuleLines(rule);
   return (
     <aside
@@ -37,7 +37,7 @@ export function DeepResearchPriceRules({
       <p className="text-foreground font-semibold">{title}</p>
       {lines.map((key) => (
         <p key={key} className="mt-2">
-          {t(key, shares)}
+          {t(key, params)}
         </p>
       ))}
     </aside>

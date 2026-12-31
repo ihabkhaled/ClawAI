@@ -145,6 +145,8 @@ export const FR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'Chaque forfait inclut un nombre de tâches par mois, affiché en direct dans la section des forfaits de cette page et sur la page des tarifs. Le prix vous est annoncé avant toute tâche non incluse.',
     },
   ],
+  costAnswerPaid:
+    "Chaque rapport est payé avec votre crédit, sur une offre payante, jusqu'à une limite que vous acceptez avant le démarrage. Les montants actuels et le coût d'une annulation sont affichés sur cette page.",
   closingTitle: 'Posez la question qui demande plus qu’une recherche',
   closingBody:
     'Lancez une recherche approfondie depuis un chat ou depuis sa page, puis reprenez votre journée.',

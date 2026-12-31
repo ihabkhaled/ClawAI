@@ -15,12 +15,13 @@ const state = vi.hoisted(() => ({
   launched: true,
   facts: null as DeepResearchPlanFacts | null,
   stageNotice: true,
+  paidRule: null as { goodResultBps: number; fullPriceBps: number; deliveredBps: number } | null,
 }));
 vi.mock('@/components/billing/pricing-stage-notice', () => ({
   PricingStageNotice: () => <aside data-testid="pricing-stage-notice" />,
 }));
 vi.mock('@/lib/pricing/pricing-stage-api', () => ({
-  fetchPricingStage: async () => ({ notice: state.stageNotice, deepResearchRule: null }),
+  fetchPricingStage: async () => ({ notice: state.stageNotice, deepResearchRule: state.paidRule }),
 }));
 
 vi.mock('next/headers', () => ({
@@ -58,6 +59,7 @@ beforeEach(() => {
   state.launched = true;
   state.facts = null;
   state.stageNotice = true;
+  state.paidRule = null;
 });
 
 describe('DeepResearchOverviewPage, not launched', () => {
@@ -136,6 +138,20 @@ describe('DeepResearchOverviewPage, launched', () => {
         'After the included runs, buy a further run with a budget you choose; the listed price is $2.00, and what it does not spend comes back.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('promises no included run or flat price once jobs are paid from credit', async () => {
+    state.paidRule = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
+    state.facts = {
+      plans: [{ slug: 'pro', name: 'Pro', jobsPerMonth: 7 }],
+      overagePriceMicroUsd: 2_000_000,
+    };
+    const { container } = render(await DeepResearchOverviewPage());
+
+    expect(screen.queryByTestId('deep-research-plan-limits')).toBeNull();
+    expect(screen.queryByRole('heading', { name: english.plansTitle })).toBeNull();
+    expect(screen.getByText(english.costAnswerPaid)).toBeInTheDocument();
+    expect(container.textContent).not.toContain('includes a number of runs');
   });
 
   it('emits FAQ structured data built from the registry helper, with the visible questions', async () => {

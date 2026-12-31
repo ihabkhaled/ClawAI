@@ -33,8 +33,8 @@ would put a bearer secret into the edge log, the frontend log and analytics, and
   (60 a minute in the service, counted after routing so no spelling of the path avoids it, and 60 at nginx) and per
   link (600). There is no service-wide ceiling. Where IPv6
   visitors reach nginx as one gateway address, they share the 60.
-- `research.deepShare.enabled` is off by default and takes every link down when turned off. A suspended account's
-  links are removed.
+- `research.deepShare.enabled` is off by default and takes every link down when turned off. A suspended or banned account's
+  links are removed, and lifting the ban does not bring them back.
 - An administrator takes one down by the reported link's token (in the body) or by job id. It blocks that job from
   being shared again and writes an audit event. There is no unblock route and no button.
 - Addresses written in the report are cleaned of user names, passwords and token-like values, like the source list.

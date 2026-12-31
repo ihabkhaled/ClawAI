@@ -147,6 +147,14 @@ describe('AbuseSuspensionService', () => {
       expect(revoke).toHaveBeenCalledWith(['s1', 's2']);
     });
 
+    it('announces the cut-off, so public share links are removed (ADR-355)', async () => {
+      await service.suspend(REQUEST, SETTINGS, NOW);
+      expect(publish).toHaveBeenCalledWith(
+        EventPattern.USER_DEACTIVATED,
+        expect.objectContaining({ userId: 'user-1', deactivatedBy: 'system:abuse-defence' }),
+      );
+    });
+
     it('leaves an audit entry and a user-updated event naming the system, not a person', async () => {
       await service.suspend(REQUEST, SETTINGS, NOW);
       expect(audit.suspended).toHaveBeenCalledWith(

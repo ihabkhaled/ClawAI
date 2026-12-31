@@ -9,6 +9,8 @@ type Options = {
   full?: number;
   delivered?: number;
   cutover?: unknown;
+  videoPrice?: number;
+  phase?: string;
 };
 
 function build(options: Options = {}): {
@@ -21,6 +23,13 @@ function build(options: Options = {}): {
     [settings.deepResearchOptionRefundThresholdBps.key, options.good ?? 3_000],
     [settings.deepResearchOptionFullPriceBps.key, options.full ?? 5_000],
     [settings.deepResearchSuccessCoverageBps.key, options.delivered ?? 3_000],
+    [settings.deepResearchBudgetMinMicroUsd.key, 1_000_000],
+    [settings.deepResearchBudgetMaxMicroUsd.key, 20_000_000],
+    [settings.deepResearchOptionVideoPriceMicroUsd.key, options.videoPrice ?? 0],
+    [settings.deepResearchOptionLanguagesPriceMicroUsd.key, 0],
+    [settings.deepResearchOptionExhaustivePriceMicroUsd.key, 0],
+    [settings.deepResearchOptionSecondReviewPriceMicroUsd.key, 0],
+    [settings.deepResearchPricePhase.key, options.phase ?? 'TRIAL'],
   ]);
   const tunables = { get: vi.fn((definition: { key: string }) => values.get(definition.key)) };
   const find = vi.fn().mockResolvedValue(options.cutover ?? null);
@@ -53,8 +62,24 @@ describe('PricingStageController', () => {
 
     await expect(controller.read()).resolves.toStrictEqual({
       notice: true,
-      deepResearchRule: { goodResultBps: 2_000, fullPriceBps: 8_000, deliveredBps: 4_000 },
+      deepResearchRule: {
+        goodResultBps: 2_000,
+        fullPriceBps: 8_000,
+        deliveredBps: 4_000,
+        limitMinMicroUsd: 1_000_000,
+        limitMaxMicroUsd: 20_000_000,
+        optionsPriced: false,
+        trialPrices: true,
+      },
     });
+  });
+
+  it('says when an option is priced and when the trial phase is over', async () => {
+    const { controller } = build({ cutover: { value: '' }, videoPrice: 500_000, phase: 'FINAL' });
+
+    const view = await controller.read();
+
+    expect(view.deepResearchRule).toMatchObject({ optionsPriced: true, trialPrices: false });
   });
 
   it('keeps the notice answer when the switch time cannot be read', async () => {

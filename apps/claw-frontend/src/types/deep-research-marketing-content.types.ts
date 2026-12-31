@@ -57,6 +57,8 @@ export type DeepResearchMarketingDictionary = {
   plansPricingCta: string;
   faqTitle: string;
   faq: readonly DeepResearchMarketingFaqEntry[];
+  /** Replaces the answer of the last question (cost) once jobs are paid from credit. */
+  costAnswerPaid: string;
   closingTitle: string;
   closingBody: string;
 };

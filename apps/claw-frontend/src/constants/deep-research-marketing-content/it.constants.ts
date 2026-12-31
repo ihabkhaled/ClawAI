@@ -144,6 +144,8 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'Ogni piano include un numero di lavori di ricerca al mese, mostrato in diretta nella sezione piani di questa pagina e nella pagina dei prezzi. Il prezzo ti viene comunicato prima di ogni lavoro non incluso.',
     },
   ],
+  costAnswerPaid:
+    'Ogni report si paga con il tuo credito in un piano a pagamento, fino a un limite che accetti prima che inizi. In questa pagina trovi gli importi attuali e quanto costa annullare.',
   closingTitle: 'Fai la domanda che richiede più di una ricerca',
   closingBody:
     'Avvia una ricerca approfondita da una chat o dalla sua pagina, poi torna alla tua giornata.',

@@ -105,6 +105,25 @@ export class AbuseSuspensionService {
       now,
     );
     await this.revocationCache.revoke(closed);
+    await this.publishCutOff(userId, ABUSE_SYSTEM_ACTOR);
+  }
+
+  /**
+   * A banned account keeps no public page: the same event a suspension by status sends, on which
+   * research-service removes the account's share links (ADR-355). Never throws: the ban holds.
+   */
+  async publishCutOff(userId: string, actorId: string): Promise<void> {
+    try {
+      await this.rabbitMQService.publish(EventPattern.USER_DEACTIVATED, {
+        userId,
+        deactivatedBy: actorId,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `publishCutOff: user ${userId} cut-off event not published: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
   }
 
   /**

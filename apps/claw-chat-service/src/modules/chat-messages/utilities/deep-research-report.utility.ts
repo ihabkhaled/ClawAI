@@ -51,8 +51,31 @@ export function coverageLine(
       .replace('{searches}', String(coverage.searches))
       .replace('{links}', String(coverage.linksSeen))
       .replace('{read}', String(coverage.pagesRead))
-      .replace('{notOpened}', String(coverage.pagesNotOpened)) + languages
+      .replace('{notOpened}', String(coverage.pagesNotOpened)) +
+    languages +
+    languageGaps(coverage, language)
   );
+}
+
+/** Why a planned language gave nothing: one short sentence per reason, none for a language that helped. */
+function languageGaps(
+  coverage: DeepResearchEvidence['coverage'],
+  language?: string | null,
+): string {
+  const text = reportTextFor(language);
+  const reasons = [
+    ['NOTHING_FOUND', text.languagesNothing],
+    ['SEARCH_FAILED', text.languagesFailed],
+    ['NOT_SEARCHED', text.languagesSkipped],
+  ] as const;
+  return reasons
+    .map(([outcome, sentence]) => {
+      const tags = (coverage.languageOutcomes ?? [])
+        .filter((entry) => entry.outcome === outcome)
+        .map((entry) => entry.language);
+      return tags.length === 0 ? '' : sentence.replace('{languages}', tags.join(', '));
+    })
+    .join('');
 }
 
 /**

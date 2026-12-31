@@ -28,7 +28,10 @@ import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { fetchPricingStage } from '@/lib/pricing/pricing-stage-api';
 import { getSiteUrl } from '@/lib/site/site-config';
 import { getPageBySlugAndLocale } from '@/utilities/content-registry.utility';
-import { getDeepResearchMarketingContent } from '@/utilities/deep-research-marketing-content.utility';
+import {
+  deepResearchFaq,
+  getDeepResearchMarketingContent,
+} from '@/utilities/deep-research-marketing-content.utility';
 import { getHtmlLanguage, isSupportedLocale, localisePath } from '@/utilities/locale.utility';
 import { buildPublicFaqJsonLd, serializeJsonLd } from '@/utilities/structured-data.utility';
 
@@ -48,8 +51,12 @@ export async function DeepResearchOverviewPage(): Promise<React.ReactElement> {
   const content = getDeepResearchMarketingContent(locale);
   const registryEntry = getPageBySlugAndLocale(DEEP_RESEARCH_SLUG, locale);
   const ids = DEEP_RESEARCH_SECTION_IDS;
-  const facts = await getDeepResearchPlanFacts();
+  const planFacts = await getDeepResearchPlanFacts();
   const stage = await fetchPricingStage();
+  // Under the newer price rule no plan includes a run: the counts and the flat price are not drawn.
+  const paidFromCredit = stage.deepResearchRule !== null;
+  const facts = paidFromCredit ? null : planFacts;
+  const faq = deepResearchFaq(content, paidFromCredit);
 
   const canonicalUrl = new URL(
     localisePath(DEEP_RESEARCH_MARKETING_PATH, locale),
@@ -73,7 +80,7 @@ export async function DeepResearchOverviewPage(): Promise<React.ReactElement> {
     description: registryEntry?.description ?? content.intro,
     canonicalUrl,
     language: getHtmlLanguage(locale),
-    faq: content.faq,
+    faq,
   });
 
   return (
@@ -133,7 +140,7 @@ export async function DeepResearchOverviewPage(): Promise<React.ReactElement> {
           </ComparisonSection>
 
           <ComparisonSection id={ids.faq} title={content.faqTitle}>
-            <ComparisonFaq title={content.faqTitle} entries={content.faq} />
+            <ComparisonFaq title={content.faqTitle} entries={faq} />
           </ComparisonSection>
 
           <section aria-label={content.closingTitle} className="editorial-comparison__cta">

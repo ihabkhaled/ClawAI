@@ -248,7 +248,7 @@ type JwtPayload = {
 | user.role_changed             | Admin changes role            | none      |
 | rbac.role_assigned            | Role set on create or change  | audit     |
 | rbac.role_permissions_changed | Role created, edited, deleted | audit     |
-| user.deactivated              | Admin deactivates             | audit     |
+| user.deactivated              | Deactivate, ban, auto-block   | research  |
 
 ## Key Dependencies
 
@@ -1187,7 +1187,7 @@ filter and in sign-in paths). One Redis fixed-window hit (`auth:abuse:sig:<code>
    `auth:abuse:sig-suspend:*`). It refuses administrators, super administrators and accounts already banned, picks the
    rung from the count of this account's un-lifted suspensions inside `escalationWindowDays`, writes the ban columns and
    the `abuse_suspensions` row in ONE transaction (`AbuseSuspensionRepository.apply`), closes every session, publishes
-   the ids to the revocation cache, writes the audit event and publishes `user.updated` (actor
+   the ids to the revocation cache, writes the audit event and publishes `user.deactivated` and `user.updated` (actor
    `system:abuse-defence`). The account's counters are then reset.
 3. With the kill switch OFF: stored and logged once at the crossing, nothing else.
 4. `TOKEN_REUSE` and `BANNED_DEVICE_SIGNIN` are UNCOUNTED: stored and flagged, never suspending.
@@ -1463,7 +1463,8 @@ Starter 10, Plus 15, Pro 20, Team 25, Scale 30, Unlimited no cap are unchanged.
 
 Cutting off or re-keying one (deactivate, reactivate, activate, status, ban, unban, passwords, sessions) answers
 `403 SUPER_ADMIN_REQUIRED` to an ordinary administrator. `PATCH /users/:id` with a status other than `ACTIVE`
-revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publishes `user.deactivated`.
+revokes every session (`ACCOUNT_DEACTIVATED`) and, for a new suspension, publishes `user.deactivated`. An admin ban, an
+automatic suspension and an attack block publish it too: research-service removes the account's public share links.
 
 ## Account standing and revocation writes (2026-12-03, ADR-269)
 
@@ -2013,6 +2014,10 @@ public and in-app surface within about a minute (the settings reader's cache). `
 cache), then `{ goodResultBps, fullPriceBps, deliveredBps }` from the two option shares and
 `auth.deepResearchSuccessCoverageBps`; an unreadable value also gives null. Changing any of the three changes what
 every page says; a job already running keeps the numbers it froze at its start.
+The rule also carries the price facts, all from settings: `limitMinMicroUsd` and `limitMaxMicroUsd`
+(`auth.deepResearchBudgetMin/MaxMicroUsd`), `optionsPriced` (any option price above 0) and `trialPrices`
+(`auth.deepResearchPricePhase` is TRIAL). The same cutover makes the plan catalogue serve
+`deepResearchJobsPerMonth: 0` and `deepResearchOveragePriceMicroUsd: 0`, so no plan card promises included jobs.
 The setting changes words only: no price,
 limit or entitlement. It reuses the `/api/v1/credit` nginx location. The web app shows the notice when the route cannot be
 read ([ADR-342](../13-adr/adr-342-one-admin-switch-shows-the-testing-phase-notice.md)). Deploy auth-service with or before

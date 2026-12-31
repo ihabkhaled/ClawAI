@@ -45,6 +45,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 
 2026-12-31: Deep research job types gained the owner pause fields (ADR-347).
 
+2026-12-31: the public pricing-stage response gained the Deep research price range and trial fields (ADR-342).
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

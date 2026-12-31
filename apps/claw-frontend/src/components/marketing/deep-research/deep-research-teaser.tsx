@@ -28,9 +28,10 @@ export async function DeepResearchTeaser({
   if (!(await isDeepResearchPubliclyLaunched())) {
     return null;
   }
-  const facts = showPlanLine ? await getDeepResearchPlanFacts() : null;
   const content = getDeepResearchMarketingContent(locale);
   const { deepResearchRule } = await fetchPricingStage();
+  // Under the newer price rule no plan includes a run, so there is no per-plan line to draw.
+  const facts = showPlanLine && deepResearchRule === null ? await getDeepResearchPlanFacts() : null;
   const count = (jobs: number | null): string => {
     if (jobs === null) {
       return content.plansUnlimited;

@@ -3263,3 +3263,8 @@ every new report.
 When the job bought it and the report is whole, `DeepResearchSecondReviewManager` asks one model other than the writer
 to check the sections against the sources they cite, granted on the option's price line. The answer is placed before the
 sources. No other writer model, no money or no usable answer: the report goes out without it. A rewrite does not include it.
+
+## Deep research report: languages with no result (2026-12-31)
+
+chat-service keeps `coverage.languageOutcomes` from research-service, and the report's last line names the languages
+with no result, a failed search or no search, in the 13 report languages.

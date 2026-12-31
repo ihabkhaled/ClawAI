@@ -145,6 +145,8 @@ export const DE_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
         'Jeder Tarif enthält eine Anzahl Aufträge pro Monat, live im Tarifbereich dieser Seite und auf der Preisseite angezeigt. Den Preis erfährst du vor jedem Auftrag, der nicht enthalten ist.',
     },
   ],
+  costAnswerPaid:
+    'Jeder Bericht wird in einem kostenpflichtigen Tarif aus Ihrem Guthaben bezahlt, bis zu einem Limit, das Sie vor dem Start akzeptieren. Die aktuellen Beträge und die Kosten eines Abbruchs stehen auf dieser Seite.',
   closingTitle: 'Stelle die Frage, für die eine Suche nicht reicht',
   closingBody:
     'Starte eine Tiefenrecherche im Chat oder auf der eigenen Seite und mach dann mit deinem Tag weiter.',

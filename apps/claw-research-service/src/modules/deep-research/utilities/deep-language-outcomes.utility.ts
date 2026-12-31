@@ -48,16 +48,19 @@ function outcomeOfTally(tally: DeepJobLanguageTally | undefined): DeepResearchLa
   return tally.found > 0 ? 'USEFUL' : 'NOTHING_FOUND';
 }
 
-/** Every planned language, and any other that was searched, with its outcome. */
+/**
+ * Every planned language, and any other that was searched, with its outcome. The report's own language is never
+ * "not searched": the topic and the code-written queries carry no language tag.
+ */
 export function languageOutcomesOf(
   planned: readonly string[],
   tallies: Tallies,
+  own?: string,
 ): Array<{ language: string; outcome: DeepResearchLanguageOutcome }> {
   const byLanguage = new Map(Object.entries(tallies));
-  return [...new Set([...planned, ...byLanguage.keys()])].map((language) => ({
-    language,
-    outcome: outcomeOfTally(byLanguage.get(language)),
-  }));
+  return [...new Set([...planned, ...byLanguage.keys()])]
+    .map((language) => ({ language, outcome: outcomeOfTally(byLanguage.get(language)) }))
+    .filter((entry) => entry.language !== own || entry.outcome !== 'NOT_SEARCHED');
 }
 
 /**

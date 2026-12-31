@@ -20,6 +20,25 @@ describe('readPricingStage', () => {
     expect(readPricingStage({ deepResearchRule: rule }).deepResearchRule).toEqual(rule);
   });
 
+  it('reads the sound price facts and leaves out the others', () => {
+    const shares = { goodResultBps: 3_000, fullPriceBps: 5_000, deliveredBps: 3_000 };
+    const prices = {
+      limitMinMicroUsd: 1_000_000,
+      limitMaxMicroUsd: 20_000_000,
+      optionsPriced: false,
+      trialPrices: true,
+    };
+
+    expect(
+      readPricingStage({ deepResearchRule: { ...shares, ...prices } }).deepResearchRule,
+    ).toEqual({ ...shares, ...prices });
+    expect(
+      readPricingStage({
+        deepResearchRule: { ...shares, limitMinMicroUsd: 9, limitMaxMicroUsd: 1, trialPrices: 'y' },
+      }).deepResearchRule,
+    ).toEqual(shares);
+  });
+
   it.each([
     { goodResultBps: 3_000 },
     { goodResultBps: 3_000, fullPriceBps: 5_000 },

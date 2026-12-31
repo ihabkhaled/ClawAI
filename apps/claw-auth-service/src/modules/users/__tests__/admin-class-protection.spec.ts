@@ -35,7 +35,7 @@ describe('administrator-class accounts held through a custom role', () => {
       { revoke: h.revoke, requirePasswordChange: vi.fn() } as never,
       { publish: h.publish } as never,
       { markForLifetimeBan: vi.fn(), liftForUser: vi.fn() } as never,
-      { liftForUser: vi.fn() } as never,
+      { liftForUser: vi.fn(), publishCutOff: vi.fn() } as never,
     );
   });
 

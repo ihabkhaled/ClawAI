@@ -29,6 +29,10 @@ export type DeepResearchReportText = {
   sources: string;
   coverage: string;
   coverageLanguages: string;
+  /** The planned languages that gave nothing, by why (plan 6.4). A failed search is never "nothing found". */
+  languagesNothing: string;
+  languagesFailed: string;
+  languagesSkipped: string;
   partial: string;
   addressRemoved: string;
   failed: string;
@@ -58,6 +62,9 @@ type Words = {
   parts: readonly [string, string, string, string];
   coverage: string;
   coverageLanguages: string;
+  languagesNothing: string;
+  languagesFailed: string;
+  languagesSkipped: string;
   partial: string;
   addressRemoved: string;
   failed: string;
@@ -84,6 +91,9 @@ function textOf(words: Words): DeepResearchReportText {
     sources: words.parts[3],
     coverage: words.coverage,
     coverageLanguages: words.coverageLanguages,
+    languagesNothing: words.languagesNothing,
+    languagesFailed: words.languagesFailed,
+    languagesSkipped: words.languagesSkipped,
     partial: words.partial,
     addressRemoved: words.addressRemoved,
     failed: words.failed,
@@ -109,6 +119,9 @@ const ENGLISH = textOf({
   coverage:
     'Coverage: {searches} searches, {links} links seen, {read} pages read, {notOpened} not opened.',
   coverageLanguages: ' Languages: {languages}.',
+  languagesNothing: ' No relevant result: {languages}.',
+  languagesFailed: ' Search failed: {languages}.',
+  languagesSkipped: ' Not searched: {languages}.',
   partial: DEEP_RESEARCH_PARTIAL_NOTE,
   addressRemoved: '(address removed)',
   notCounted:
@@ -158,6 +171,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'التغطية: {searches} عمليات بحث، و{links} رابطًا ظهر، و{read} صفحة قُرئت، و{notOpened} لم تُفتح.',
       coverageLanguages: ' اللغات: {languages}.',
+      languagesNothing: ' بلا نتيجة ذات صلة: {languages}.',
+      languagesFailed: ' فشل البحث: {languages}.',
+      languagesSkipped: ' لم يُبحث بها: {languages}.',
       partial: 'هذا التقرير جزئي: نفدت حصة الرموز لديك أو تعذّرت كتابة قسم. الأقسام أدناه مكتملة.',
       addressRemoved: '(تم حذف العنوان)',
       notCounted: 'لم تُحتسب هذه المهمة من حصتك، وأُعيد إليك أي مبلغ دُفع عنها.',
@@ -200,6 +216,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Couverture : {searches} recherches, {links} liens vus, {read} pages lues, {notOpened} non ouvertes.',
       coverageLanguages: ' Langues : {languages}.',
+      languagesNothing: ' Aucun résultat pertinent : {languages}.',
+      languagesFailed: ' Recherche échouée : {languages}.',
+      languagesSkipped: ' Non recherchées : {languages}.',
       partial:
         "Ce rapport est partiel : votre limite de jetons est épuisée ou une section n'a pas pu être rédigée. Les sections ci-dessous sont complètes.",
       addressRemoved: '(adresse supprimée)',
@@ -250,6 +269,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Copertura: {searches} ricerche, {links} link visti, {read} pagine lette, {notOpened} non aperte.',
       coverageLanguages: ' Lingue: {languages}.',
+      languagesNothing: ' Nessun risultato pertinente: {languages}.',
+      languagesFailed: ' Ricerca non riuscita: {languages}.',
+      languagesSkipped: ' Non cercate: {languages}.',
       partial:
         'Questo rapporto è parziale: il tuo limite di token è esaurito o una sezione non ha potuto essere scritta. Le sezioni qui sotto sono complete.',
       addressRemoved: '(indirizzo rimosso)',
@@ -300,6 +322,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Abdeckung: {searches} Suchen, {links} Links gesehen, {read} Seiten gelesen, {notOpened} nicht geöffnet.',
       coverageLanguages: ' Sprachen: {languages}.',
+      languagesNothing: ' Kein passendes Ergebnis: {languages}.',
+      languagesFailed: ' Suche fehlgeschlagen: {languages}.',
+      languagesSkipped: ' Nicht durchsucht: {languages}.',
       partial:
         'Dieser Bericht ist unvollständig: Ihr Token-Limit ist aufgebraucht oder ein Abschnitt konnte nicht geschrieben werden. Die Abschnitte unten sind vollständig.',
       addressRemoved: '(Adresse entfernt)',
@@ -345,6 +370,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Cobertura: {searches} búsquedas, {links} enlaces vistos, {read} páginas leídas, {notOpened} sin abrir.',
       coverageLanguages: ' Idiomas: {languages}.',
+      languagesNothing: ' Sin resultados pertinentes: {languages}.',
+      languagesFailed: ' La búsqueda falló: {languages}.',
+      languagesSkipped: ' Sin buscar: {languages}.',
       partial:
         'Este informe es parcial: se agotó tu límite de tokens o no se pudo redactar una sección. Las secciones de abajo están completas.',
       addressRemoved: '(dirección eliminada)',
@@ -389,6 +417,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Охват: поисков {searches}, увидено ссылок {links}, прочитано страниц {read}, не открыто {notOpened}.',
       coverageLanguages: ' Языки: {languages}.',
+      languagesNothing: ' Нет подходящих результатов: {languages}.',
+      languagesFailed: ' Поиск не удался: {languages}.',
+      languagesSkipped: ' Поиск не проводился: {languages}.',
       partial:
         'Этот отчёт неполный: исчерпан лимит токенов или не удалось написать раздел. Разделы ниже завершены.',
       addressRemoved: '(адрес удалён)',
@@ -433,6 +464,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'Cobertura: {searches} buscas, {links} links vistos, {read} páginas lidas, {notOpened} não abertas.',
       coverageLanguages: ' Idiomas: {languages}.',
+      languagesNothing: ' Sem resultados relevantes: {languages}.',
+      languagesFailed: ' A pesquisa falhou: {languages}.',
+      languagesSkipped: ' Não pesquisados: {languages}.',
       partial:
         'Este relatório é parcial: seu limite de tokens acabou ou uma seção não pôde ser escrita. As seções abaixo estão completas.',
       addressRemoved: '(endereço removido)',
@@ -477,6 +511,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       parts: ['सारांश', 'जहाँ स्रोत असहमत हैं', 'जिसकी पुष्टि नहीं हो सकी', 'स्रोत'],
       coverage: 'कवरेज: {searches} खोजें, {links} लिंक देखे गए, {read} पृष्ठ पढ़े गए, {notOpened} नहीं खुले।',
       coverageLanguages: ' भाषाएँ: {languages}।',
+      languagesNothing: ' कोई प्रासंगिक परिणाम नहीं: {languages}।',
+      languagesFailed: ' खोज विफल रही: {languages}।',
+      languagesSkipped: ' खोज नहीं की गई: {languages}।',
       partial:
         'यह रिपोर्ट आंशिक है: आपकी टोकन सीमा समाप्त हो गई या कोई खंड नहीं लिखा जा सका। नीचे के खंड पूर्ण हैं।',
       addressRemoved: '(पता हटाया गया)',
@@ -521,6 +558,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'カバー範囲: 検索 {searches} 件、確認したリンク {links} 件、読んだページ {read} 件、未開封 {notOpened} 件。',
       coverageLanguages: ' 言語: {languages}。',
+      languagesNothing: ' 関連する結果なし：{languages}。',
+      languagesFailed: ' 検索失敗：{languages}。',
+      languagesSkipped: ' 未検索：{languages}。',
       partial:
         'このレポートは一部のみです。トークン上限に達したか、セクションを作成できませんでした。以下のセクションは完成しています。',
       addressRemoved: '(アドレスを削除)',
@@ -565,6 +605,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'ขอบเขต: ค้นหา {searches} ครั้ง เห็นลิงก์ {links} รายการ อ่าน {read} หน้า ไม่ได้เปิด {notOpened} หน้า',
       coverageLanguages: ' ภาษา: {languages}',
+      languagesNothing: ' ไม่พบผลลัพธ์ที่เกี่ยวข้อง: {languages}',
+      languagesFailed: ' การค้นหาล้มเหลว: {languages}',
+      languagesSkipped: ' ไม่ได้ค้นหา: {languages}',
       partial: 'รายงานนี้ไม่สมบูรณ์: โควตาโทเคนของคุณหมดหรือเขียนบางส่วนไม่ได้ ส่วนด้านล่างเสร็จสมบูรณ์แล้ว',
       addressRemoved: '(ลบที่อยู่แล้ว)',
       notCounted: 'งานนี้ไม่ถูกนับในโควตาของคุณ และเงินที่จ่ายไปแล้วถูกคืนให้',
@@ -607,6 +650,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         'پوشش: {searches} جست‌وجو، {links} پیوند دیده‌شده، {read} صفحه خوانده‌شده، {notOpened} باز نشده.',
       coverageLanguages: ' زبان‌ها: {languages}.',
+      languagesNothing: ' بدون نتیجهٔ مرتبط: {languages}.',
+      languagesFailed: ' جست‌وجو ناموفق بود: {languages}.',
+      languagesSkipped: ' جست‌وجو نشد: {languages}.',
       partial:
         'این گزارش ناقص است: سقف توکن شما تمام شد یا نوشتن یک بخش ممکن نشد. بخش‌های زیر کامل‌اند.',
       addressRemoved: '(نشانی حذف شد)',
@@ -650,6 +696,9 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverage:
         '覆盖范围：搜索 {searches} 次，查看链接 {links} 个，阅读页面 {read} 个，未打开 {notOpened} 个。',
       coverageLanguages: ' 语言：{languages}。',
+      languagesNothing: ' 无相关结果：{languages}。',
+      languagesFailed: ' 搜索失败：{languages}。',
+      languagesSkipped: ' 未搜索：{languages}。',
       partial: '此报告不完整：您的令牌额度已用完，或某一部分无法撰写。以下各部分是完整的。',
       addressRemoved: '（已移除地址）',
       notCounted: '此任务未计入您的额度，已付款项均已退还。',

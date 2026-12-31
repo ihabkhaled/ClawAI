@@ -24,8 +24,8 @@ Both calls write an audit event (`share_takedown`) and a row in `research_job_sh
 
 ## The same content comes back
 
-A block covers one job only. The owner can paste the same text into another report and share that. Suspend the account:
-all its links are removed.
+A block covers one job only. The owner can paste the same text into another report and share that. Suspend or ban the
+account: all its links are removed.
 
 ## Many links at once
 

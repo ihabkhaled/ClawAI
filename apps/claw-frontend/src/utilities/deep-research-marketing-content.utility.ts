@@ -17,6 +17,18 @@ export function getDeepResearchMarketingContent(locale: Locale): DeepResearchMar
   );
 }
 
+/** The questions, with the cost answer (always the last one) of the price rule in force. */
+export function deepResearchFaq(
+  content: DeepResearchMarketingDictionary,
+  paidFromCredit: boolean,
+): DeepResearchMarketingDictionary['faq'] {
+  return paidFromCredit
+    ? content.faq.map((entry, index) =>
+        index === content.faq.length - 1 ? { ...entry, answer: content.costAnswerPaid } : entry,
+      )
+    : content.faq;
+}
+
 /** The "How we read the web" copy for one locale. */
 export function getReadingTheWebContent(locale: Locale): ReadingTheWebDictionary {
   return (

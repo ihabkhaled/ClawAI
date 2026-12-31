@@ -2320,7 +2320,8 @@ Threats and their tests (`deep-research/__tests__/deep-share.spec.ts`):
 6. Token in logs: it is never in a URL; `req.body.token` is redacted.
 
 7. Harmful content: `research.deepShare.enabled` (off by default) turns every link off; `user.deactivated` removes a
-   suspended user's links.
+   suspended or banned user's links (status suspension, admin ban, automatic suspension, attack block). Lifting the
+   ban does not bring them back.
 8. A reported link: the admin takedown takes the token from the link (or the job id), removes the link, blocks the
    job from being shared again (`research_job_share_blocks`, no unblock route) and writes an audit event. `blocked:
 false` means nothing was found, for example because the owner had already replaced that link.
@@ -2333,3 +2334,12 @@ Once the owner has saved a version, the public view says `edited: true` (the pag
 shared it" instead of the AI line) and lists only the sources the saved text still cites, by `[n]` or by address. An
 address is cleaned from `http` to the next space, so a bracket cannot hide a token. Takedown and unblock:
 [runbook](../11-runbooks/runbook-deep-research-shared-link-takedown.md).
+
+## Update 2026-12-31 - saturation waits for every language, and the report says why a language is missing
+
+- **Stop rule.** A job ends as `SATURATED` only after `research.deepJob.maxDryQueries` searches in a row found nothing
+  new **and** no planned language is still waiting for its first search (`deep-initial-coverage.utility.ts`). A search
+  that was sent and failed counts as tried. The query, time, money and page caps still end a job as before.
+- **Report line.** chat-service now keeps `coverage.languageOutcomes` (its schema used to drop it) and the code-written
+  coverage line names, in the report's language, the languages with no relevant result, with a failed search and never
+  searched. The report's own language is never listed as not searched.

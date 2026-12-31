@@ -71,6 +71,17 @@ const evidenceSchema = z.object({
     pagesRead: z.number().int().nonnegative().default(0),
     pagesNotOpened: z.number().int().nonnegative().default(0),
     languages: z.array(text(35)).max(40).default([]),
+    // Absent from an older research-service; an unreadable list reads as absent and the report still goes out.
+    languageOutcomes: z
+      .array(
+        z.object({
+          language: text(35),
+          outcome: z.enum(['USEFUL', 'NOTHING_FOUND', 'SEARCH_FAILED', 'NOT_SEARCHED']),
+        }),
+      )
+      .max(100)
+      .optional()
+      .catch(undefined),
   }),
   model: z
     .object({ provider: text(64), model: text(255) })

@@ -32,7 +32,8 @@ product also has a Free trial, so the words must not be read as that plan.
 8. Since 2026-12-31 the full-price sentence covers the job itself, and a cancel, options included
    ([ADR-347](adr-347-a-new-deep-research-price-rule-lands-dark-behind-version-fences.md) decision 15).
 
-`auth.deepResearchPricePhase` (TRIAL or FINAL, not read yet) stays for the price rule's terms version. The notice here
+`auth.deepResearchPricePhase` (TRIAL or FINAL) adds its own trial line to the Deep research rule once that rule is in
+force. The notice here
 covers every price, not only Deep research, so it keeps its own switch.
 
 ## Consequences
