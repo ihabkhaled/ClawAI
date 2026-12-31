@@ -31,7 +31,7 @@ import { SearchProviderSeedService } from './services/search-provider-seed.servi
 import { SearchProviderTemplateService } from './services/search-provider-template.service';
 import { SearchProviderService } from './services/search-provider.service';
 import { SearchResultCacheService } from './services/search-result-cache.service';
-import { SerpApiDailyBudgetService } from './services/serpapi-daily-budget.service';
+import { SearchDailyBudgetService } from './services/search-daily-budget.service';
 
 @Module({
   imports: [TunableSettingsModule, VendorCoreModule],
@@ -53,7 +53,7 @@ import { SerpApiDailyBudgetService } from './services/serpapi-daily-budget.servi
     SearchExecutionService,
     SearchProviderHealthService,
     SearchResultCacheService,
-    SerpApiDailyBudgetService,
+    SearchDailyBudgetService,
     SearchAdapterFactory,
     TavilyAdapter,
     OllamaWebSearchAdapter,

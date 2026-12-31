@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DEEP_RESEARCH_LANGUAGES } from '@claw/shared-types';
+import { DEEP_RESEARCH_LANGUAGES, DEEP_RESEARCH_REPORT_CHARS_CEILING } from '@claw/shared-types';
 import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { afterAll, beforeAll, vi } from 'vitest';
 
@@ -273,6 +273,25 @@ describe('DeepResearchClient against a small research-service', () => {
     expect(evidence?.sources[0]?.sourceType).toBe('OTHER');
     expect(seen[0]?.url).toBe('/api/v1/internal/research/deep/jobs/job-1/evidence?userId=user-1');
   });
+
+  it.each([
+    ['Latin', 'a'],
+    ['Thai, three bytes a character', '\u0E01'],
+  ])(
+    'reads back the longest report research-service may keep, whole (%s)',
+    async (_name, letter) => {
+      const reportMarkdown = letter.repeat(DEEP_RESEARCH_REPORT_CHARS_CEILING);
+      respond = () => ({
+        status: 200,
+        body: { jobId: 'job-1', topic: 'T', sources: [], coverage: {}, reportMarkdown },
+      });
+
+      const evidence = await client.readEvidence('job-1', 'user-1', 15_000);
+
+      expect(evidence?.reportMarkdown?.length).toBe(DEEP_RESEARCH_REPORT_CHARS_CEILING);
+      expect(evidence?.reportMarkdown === reportMarkdown).toBe(true);
+    },
+  );
 
   it('returns null for another user job (404) and for evidence that fails its schema', async () => {
     respond = () => ({ status: 404, body: {} });

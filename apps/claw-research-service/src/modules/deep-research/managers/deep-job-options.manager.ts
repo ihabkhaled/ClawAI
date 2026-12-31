@@ -50,6 +50,7 @@ import {
 } from '../utilities/deep-option-work.utility';
 import { planDocumentOf } from '../utilities/deep-plan-document.utility';
 import { languagesPrompt } from '../utilities/deep-plan-prompt.utility';
+import { renewSliceLease } from '../utilities/deep-slice-lease.utility';
 import { DeepJobEnginesManager } from './deep-job-engines.manager';
 import { DeepJobSearchManager } from './deep-job-search.manager';
 
@@ -195,8 +196,11 @@ export class DeepJobOptionsManager {
       queriesPerLanguage: limits.optionQueriesPerLanguage,
     };
     try {
-      const session = await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs);
-      if (session === null) {
+      // This turn can follow a plan that used up most of the lease.
+      const session = (await renewSliceLease(this.jobs, context))
+        ? await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs)
+        : null;
+      if (session === null || !(await renewSliceLease(this.jobs, context))) {
         return [];
       }
       // Fixed per job, so a restarted worker repeats the call's id and not its payment.

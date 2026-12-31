@@ -2642,7 +2642,7 @@ A spoken word with a dot before two or more letters, or a dotted number group, i
    because the broker closes a consumer that holds one for 30 minutes. (e) A failed section waits
    `chat.deepResearchSectionRetryDelayMs` (30 s, growing) between its `chat.deepResearchSectionRetries` (3) tries.
    **Use in a new chat.** `POST /api/v1/deep-research/threads/:threadId/jobs/:jobId` (own thread and own job only,
-   repeat-safe) stores the job's question and report as the first turn (`DeepResearchThreadSeedService`), so
+   repeat-safe) stores the job's question and the whole report (up to `DEEP_RESEARCH_REPORT_CHARS_CEILING`) as the first turn (`DeepResearchThreadSeedService`), so
    `DeepResearchFollowUpManager` gives every later turn the job's sources. It tells the model to answer from them first and
    never to cite a memory or another chat as a source. No model is called and no daily message is counted.
 8. Start body: exactly the contract fields (the research schema is strict); the job key is `chat:<userMessageId>` and a retried send derives the same message ids from `clientRequestId`. A timeout on start says it could not confirm the start; pressing again never charges twice.

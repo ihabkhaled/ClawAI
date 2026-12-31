@@ -31,6 +31,7 @@ import type {
   SearchResponse,
   SearchResult,
 } from '../types/search.types';
+import { describeSecretBearingFailureForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 
 /**
  * The adapter of a GENERIC_HTTP row: one adapter for any search API, driven only by the row's
@@ -76,7 +77,9 @@ export class GenericHttpAdapter implements SearchAdapter {
           };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Custom provider health check failed: ${message}`);
+      this.logger.warn(
+        `Custom provider health check failed: ${describeSecretBearingFailureForLog(error)}`,
+      );
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }

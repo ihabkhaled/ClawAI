@@ -23,6 +23,7 @@ import type { ResearchRunRepository } from '../../repositories/research-run.repo
 import type { ResearchUsageService } from '../../../../common/services/research-usage.service';
 import type { SiteAuditManager } from '../site-audit.manager';
 import type { SiteCrawlManager } from '../site-crawl.manager';
+import { UNLIMITED_DAILY_BUDGET } from '../../../search/services/__tests__/support/unlimited-daily-budget';
 
 /**
  * Wave 7, D1. The Ollama web search provider times out (10 s on the local one: seen twice on live
@@ -132,6 +133,11 @@ describe('a search provider that never answers (Ollama web search timeout)', () 
       { reserve: vi.fn(async () => {}), settle: vi.fn(async () => {}) } as never,
       new SearchProviderHealthService(),
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      UNLIMITED_DAILY_BUDGET,
     );
     manager = new ResearchManager(
       runs as unknown as ResearchRunRepository,

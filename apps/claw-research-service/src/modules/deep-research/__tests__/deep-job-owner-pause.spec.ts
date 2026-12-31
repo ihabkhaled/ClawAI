@@ -219,6 +219,25 @@ describe('an owner pausing their own job', () => {
     await expect(decisions.resume('user-1', 'job-1', dto)).rejects.toMatchObject(DECIDED);
   });
 
+  it('paused in its last hour and never resumed, ends at its own deadline and not a day later', async () => {
+    // The lifetime is moved by a pause on purpose (brief section 3); what bounds the job is the pause's deadline.
+    switchOn(harness);
+    add({ expiresAt: new Date(START.getTime() + HOUR) });
+    await pauseDuringFirstSearch();
+    for (const hours of [2, 12, 23]) {
+      vi.setSystemTime(START.getTime() + hours * HOUR);
+      expect(await harness.worker.processNext()).toBe(false);
+      await harness.pauses.sweep();
+      expect(harness.store.job().status).toBe(PAUSED_OWNER);
+    }
+    const searches = harness.executeExpansion.mock.calls.length;
+    vi.setSystemTime(START.getTime() + 24 * HOUR);
+    await harness.pauses.sweep();
+    expect(harness.store.job().finishedAt).not.toBeNull();
+    expect(harness.executeExpansion.mock.calls.length).toBe(searches);
+    expect(settle).toHaveBeenCalledTimes(1);
+  });
+
   it('gives the money back when it lapses before any search', async () => {
     switchOn(harness);
     add();

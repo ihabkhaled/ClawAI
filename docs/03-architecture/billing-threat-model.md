@@ -408,6 +408,13 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - **Attack:** top up from a stale or forged screen. **Control:** the screen's range is a hint; the server checks pause id,
   revision, expected total and every limit again.
 
+### Deep research planning and the worker lease (2026-12-31)
+
+- **Gap closed:** planning in every language outlasted the worker's lease, so a second worker could take the job and pay
+  for the same plan again. **Control:** the lease is renewed before every lookup and paid planning call, and a worker that
+  lost the job, or whose owner cancelled, makes no further call (`deep-planning-lease.spec.ts`).
+- **Residual:** a worker that dies while planning leaves its calls paid, and the next worker plans again.
+
 ### Deep research pause by the owner (2026-12-31, switch off)
 
 | Threat                                        | Answer                                                                                                    |

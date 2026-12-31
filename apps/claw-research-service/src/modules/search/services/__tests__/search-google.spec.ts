@@ -9,6 +9,7 @@ import { searchCacheKey } from '../../utilities/search-cache-key.utility';
 import { SearchExecutionService } from '../search-execution.service';
 import { SearchProviderHealthService } from '../search-provider-health.service';
 import type { SearchAdapterContext, SearchRequest } from '../../types/search.types';
+import { UNLIMITED_DAILY_BUDGET } from './support/unlimited-daily-budget';
 
 type Row = ReturnType<typeof provider>;
 
@@ -93,6 +94,11 @@ const build = (rows: Row[], options: { failKinds?: string[]; cached?: unknown } 
     { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
     health,
     cache as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    UNLIMITED_DAILY_BUDGET,
   );
   const kindsCalled = (): string[] => calls.map((call) => call.kind).sort();
   return { service, calls, recordUsage, cache, health, kindsCalled };

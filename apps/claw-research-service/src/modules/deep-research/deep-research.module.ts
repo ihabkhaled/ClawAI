@@ -23,6 +23,7 @@ import { PublicDeepShareController } from './controllers/public-deep-share.contr
 import { ResearchJobShareRepository } from './repositories/research-job-share.repository';
 import { DeepShareService } from './services/deep-share.service';
 import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
+import { DeepShareOwnerClient } from './clients/deep-share-owner.client';
 import { DeepAllowanceClient } from './clients/deep-allowance.client';
 import { DeepReportRateClient } from './clients/deep-report-rate.client';
 import { DeepWriterPreflightClient } from './clients/deep-writer-preflight.client';
@@ -167,6 +168,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepResearchAdmissionService,
     DeepResearchJobsService,
     ResearchJobShareRepository,
+    DeepShareOwnerClient,
     DeepShareService,
     DeepShareThrottleGuard,
     DeepShareSuspensionConsumer,

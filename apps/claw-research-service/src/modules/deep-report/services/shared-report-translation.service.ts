@@ -10,6 +10,7 @@ import {
   DEEP_SHARE_NOT_FOUND_CODE,
   DEEP_SHARE_NOT_FOUND_MESSAGE_KEY,
 } from '../../deep-research/constants/deep-share.constants';
+import { DeepShareOwnerClient } from '../../deep-research/clients/deep-share-owner.client';
 import { ResearchJobShareRepository } from '../../deep-research/repositories/research-job-share.repository';
 import { FINISHED_JOB_STATUSES } from '../../deep-research/utilities/deep-job-queries.utility';
 import { findLiveShare } from '../../deep-research/utilities/deep-share-link.utility';
@@ -29,6 +30,7 @@ export class SharedReportTranslationService {
     private readonly shares: ResearchJobShareRepository,
     private readonly translations: DeepReportTranslationService,
     private readonly reader: CachedSettingsReader,
+    private readonly owners: DeepShareOwnerClient,
   ) {}
 
   async request(userId: string, token: string, locale: string): Promise<ReportTranslationView> {
@@ -51,7 +53,7 @@ export class SharedReportTranslationService {
 
   private async sharedJob(token: string): Promise<ReportTranslationJob> {
     const isOn = readResearchSetting(this.reader, deepShareSettings.shareEnabled);
-    const live = await findLiveShare(this.shares, token, isOn);
+    const live = await findLiveShare(this.shares, this.owners, token, isOn);
     if (live === null) {
       throw new BusinessException(
         DEEP_SHARE_NOT_FOUND_MESSAGE_KEY,

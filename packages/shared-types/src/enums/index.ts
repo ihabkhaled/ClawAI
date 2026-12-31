@@ -95,6 +95,7 @@ export {
   DeepResearchSourceType,
   DeepResearchStage,
   DEEP_RESEARCH_LANGUAGES,
+  DEEP_RESEARCH_REPORT_CHARS_CEILING,
   DeepResearchDateScope,
   DeepResearchLanguageScope,
 } from './deep-research.enum';

@@ -8,6 +8,10 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [The upload complete route reads as long as its client waits](2026-12-31-upload-complete-timeout.md)                                                                        |
+| 2026-12-31 | [Paid search vendors are capped per day, and keys stay out of logs](2026-12-31-search-cap-audit.md)                                                                         |
+| 2026-12-31 | [Deep research shared links: a suspended owner is checked on the read](2026-12-31-deep-research-share-gaps.md)                                                              |
+| 2026-12-31 | [Deep research: planning keeps its lease, and a long report arrives whole](2026-12-31-deep-research-lease-and-report-length.md)                                             |
 | 2026-12-31 | [Stopped answers are marked, and maths is drawn](2026-12-31-stopped-answers-and-maths.md)                                                                                   |
 | 2026-12-31 | [Credit: a hold is split again when parallel holds emptied the plan grant](2026-12-31-credit-hold-resplits-under-parallel-use.md)                                           |
 | 2026-12-31 | [Deep research: a delete before the settlement keeps the price facts](2026-12-31-deep-research-delete-keeps-price-facts.md)                                                 |

@@ -1126,7 +1126,8 @@ the row stays as the money record ([below](#update-2026-12-30---the-money-of-a-j
 - Claim order: first come, first served by the time the job was accepted, whatever the plan (ADR-341;
   `research-job.repository` and `research-job.postgres` specs).
 - Lifetime: `expiresAt` is admission plus `research.deepJob.jobTtlHours` (24), queue time included
-  (`deep-admission`, `deep-job-run-limits` specs).
+  (`deep-admission`, `deep-job-run-limits` specs). A pause moves it by the time it took, on purpose; a pause nobody
+  answers ends at its own deadline, so a paused job may end after the 24 hours (`deep-job-owner-pause.spec.ts`).
 - Settlement: every status, included and paid alike, queued to finished, with the exact body auth-service receives
   (`deep-job-settlement.spec.ts`, tag `DR-102`).
 
@@ -2304,6 +2305,22 @@ Before this, the writeback answered 413 for a long report and chat-service count
 lost. The writeback goes service to service; nginx answers 404 for `/api/v1/internal/*` and allows 75 MB elsewhere.
 Raising the setting above its default does not raise the edit limit.
 
+The ceiling is `DEEP_RESEARCH_REPORT_CHARS_CEILING` (2,000,000, `@claw/shared-types`): the setting's maximum, and what
+chat-service reads back with the evidence. It used to cut a report at 500,000.
+
+## Deep research: the lease while planning (2026-12-31)
+
+A lease is `research.deepWorker.leaseMs` (120 s) plus the search interval of every job the worker runs: 122 s by
+default. Planning in every language takes up to five model calls of `research.deepPlanner.callTimeoutMs` (30 s) each and
+two rounds of model lookups, so it outlasts one lease.
+
+- `renewSliceLease` (`utilities/deep-slice-lease.utility.ts`) gives a full lease before every lookup and every paid call
+  of the planner and of the added-languages option. The gap round uses the notes step's `keepLease`.
+- It answers false when the job was taken over, cancelled or told to finish: no further model call is paid. A job taken
+  over writes nothing (`savePlan` is fenced); a cancelled one ends at its next check.
+- Keep the call time well under the lease: one call is not renewed while it runs.
+- Tests: `deep-planning-lease.spec.ts`, `deep-job-options.spec.ts`, `research-job.postgres.spec.ts`.
+
 ## Update 2026-12-31 - video option and second-review holds (dark)
 
 - `DeepJobVideoManager` runs when the job's own searching is over: it picks the unread YouTube links it found, reads one
@@ -2348,7 +2365,10 @@ Threats and their tests (`deep-research/__tests__/deep-share.spec.ts`):
 
 7. Harmful content: `research.deepShare.enabled` (off by default) turns every link off; `user.deactivated` removes a
    suspended or banned user's links (status suspension, admin ban, automatic suspension, attack block). Lifting the
-   ban does not bring them back.
+   ban does not bring them back. The event can be lost (`publish` drops it when the broker channel is down), so every
+   read of an otherwise live link, translations included, also asks auth-service `POST /internal/users/blocked`
+   (`DeepShareOwnerClient`, timeout `research.deepAdmission.allowanceTimeoutMs`). A blocked owner is the same 404 and
+   the links are removed then. No answer from auth-service is a 503 `DEEP_SHARE_UNAVAILABLE`, never a page.
 8. A reported link: the admin takedown takes the token from the link (or the job id), removes the link, blocks the
    job from being shared again (`research_job_share_blocks`, no unblock route) and writes an audit event. `blocked:
 false` means nothing was found, for example because the owner had already replaced that link.
@@ -2394,3 +2414,18 @@ address is cleaned from `http` to the next space, so a bracket cannot hide a tok
 
 `verifiedSourceTypeOf` grants the mark from the curated host table and government or academic suffixes only,
 never from words in a host name.
+
+## Update 2026-12-31 - a daily cap on every paid search vendor
+
+The cap above covered SerpAPI only, and a search built without the counter asked every row. Now `SearchDailyBudgetService` takes one call from the vendor's day before any paid row is asked, and with no counter a paid row is not asked.
+
+| Row                                          | Counted against                                   | Setting                                           |
+| -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| SerpAPI                                      | `research:serpapi:calls:<date>` (unchanged)       | `research.search.serpApiDailyCallCap` (8)         |
+| Tavily, Exa, Firecrawl, Brave                | `research:search:calls:<KIND>:<date>`             | `research.search.paidProviderDailyCallCap` (5000) |
+| Generic HTTP                                 | `research:search:calls:<vendor or row id>:<date>` | `research.search.paidProviderDailyCallCap` (5000) |
+| SearXNG, Ollama web with no price on the row | not counted                                       | -                                                 |
+
+The cap is per vendor, not one total. 0 asks no such vendor. An unreadable counter leaves every paid vendor out, so a Redis outage leaves only the free providers. Connection tests, the admin "try this provider" search, the out-of-credit recheck and the paid platform reads of a Deep research job (`vendor-read`) are not counted here.
+
+Logs: a failed adapter health check and `search.provider_error` log the error's name and a fixed sentence, never its own text, which can quote a key (an invalid header value names it).

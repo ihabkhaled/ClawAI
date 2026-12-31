@@ -21,6 +21,7 @@ import { enginesOf } from '../utilities/deep-job-engines.utility';
 import type { SpendScope, UnitCosts } from '../../governance/types/research-governance.types';
 import type { SearchAdapterContext, SearchRequest } from '../../search/types/search.types';
 import type { SearchProvider } from '../../../generated/prisma';
+import { UNLIMITED_DAILY_BUDGET } from '../../search/services/__tests__/support/unlimited-daily-budget';
 
 const PRICE = 600;
 
@@ -116,6 +117,10 @@ function build(replies: Reply[]) {
       setBounded: async (key: string, value: string) => void stored.set(key, value),
     } as never),
     spend,
+    undefined,
+    undefined,
+    undefined,
+    UNLIMITED_DAILY_BUDGET,
   );
   const fake = fakeRows();
   const manager = new DeepJobEnginesManager(

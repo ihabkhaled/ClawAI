@@ -11907,7 +11907,7 @@
           "file": "rules/18-error-handling-and-reliability.md"
         },
         {
-          "bytes": 8207,
+          "bytes": 8414,
           "file": "rules/19-logging-observability-and-redaction.md"
         },
         {
@@ -13340,6 +13340,12 @@
         "location": "~",
         "port": 4002,
         "service": "chat-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "~",
+        "port": 4006,
+        "service": "file-service",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -16230,7 +16236,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 411
+        "testFiles": 415
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17330,14 +17336,14 @@
     "eventCount": 201,
     "frontendRouteCount": 232,
     "localeCount": 13,
-    "nginxRouteCount": 96,
+    "nginxRouteCount": 97,
     "permissionCount": 100,
     "portCount": 21,
     "portCoverageGapCount": 2,
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5919,
+    "totalTestFiles": 5923,
     "workspaceCount": 36
   }
 }

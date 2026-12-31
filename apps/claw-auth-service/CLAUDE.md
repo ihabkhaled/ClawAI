@@ -1056,8 +1056,8 @@ for forced and ordinary changes alike: a forced change must not "rotate" to the 
 
 - Close sessions in the database first, then publish. `SessionRevocationCacheService` bounds every write (2 s): the
   client queues commands for as long as Redis is down, so an unbounded await hangs the request.
-- `POST internal/users/blocked` tells agent-service which accounts are banned, not `ACTIVE` or gone. A new way to
-  block an account must show up in `findBlockedIds`.
+- `POST internal/users/blocked` tells agent-service and research-service (public Deep research links, ADR-355) which
+  accounts are banned, not `ACTIVE` or gone. A new way to block an account must show up in `findBlockedIds`.
 - Publish `user.deleted` with `publishConfirmed`, never `publish`.
 
 ## Unbilled thinking records (ADR-267, narrowed by ADR-357)

@@ -23,6 +23,7 @@ import type { SearchAdapterContext } from '../../../search/types/search.types';
 import type { SearchExecutionResult } from '../../../search/types/search-execution-result.types';
 import type { ExecuteResearchDto } from '../../dto/execute-research.dto';
 import type { EvidenceBundle, ResearchTraceEntry } from '../../types/evidence-bundle.types';
+import { UNLIMITED_DAILY_BUDGET } from '../../../search/services/__tests__/support/unlimited-daily-budget';
 
 const platform = (
   slug: string,
@@ -550,6 +551,11 @@ describe('cost rule: round >= 2 runs the PRIMARY on expansion providers only', (
       } as never,
       new SearchProviderHealthService(),
       { read: vi.fn(async () => null), write: vi.fn(async () => {}) } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      UNLIMITED_DAILY_BUDGET,
     );
     const manager = new MultiQuerySearchManager(service, {} as never);
     const state = {

@@ -20,6 +20,14 @@ export function describeErrorForLog(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown error';
 }
 
+/**
+ * For a LOG line about a call that carried a credential: the error's name and a fixed sentence, never its own text.
+ * A driver error can quote the request: an invalid header value names the key, a bad URL names its query.
+ */
+export function describeSecretBearingFailureForLog(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${describeFetchFailure(error)}` : 'Unknown error';
+}
+
 /** A raw error text as one of the fixed, host-free sentences. A sentence maps to itself. */
 export function failureSentenceOf(raw: string): string {
   const status = FAILURE_HTTP_STATUS_PATTERN.exec(raw)?.[1];

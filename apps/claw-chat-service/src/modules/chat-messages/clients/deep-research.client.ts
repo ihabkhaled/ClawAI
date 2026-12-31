@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  DEEP_RESEARCH_REPORT_CHARS_CEILING,
   type DeepResearchEvidence,
   DeepResearchJobSize,
   DeepResearchOwnershipLabel,
@@ -19,7 +20,6 @@ import {
   DEEP_RESEARCH_MAX_EVIDENCE_SOURCES,
   DEEP_RESEARCH_MAX_EXCERPT_CHARS,
   DEEP_RESEARCH_MAX_NOTE_CHARS,
-  DEEP_RESEARCH_MAX_REPORT_CHARS,
   DEEP_RESEARCH_MAX_SUBQUESTIONS,
   DEEP_RESEARCH_MAX_TOPIC_CHARS,
 } from '../constants/deep-research.constants';
@@ -93,7 +93,8 @@ const evidenceSchema = z.object({
     .default(null),
   threadId: z.string().max(255).nullable().default(null),
   assistantMessageId: z.string().max(255).nullable().default(null),
-  reportMarkdown: text(DEEP_RESEARCH_MAX_REPORT_CHARS).optional(),
+  // The longest report research-service can be set to keep, so a stored report always arrives whole.
+  reportMarkdown: text(DEEP_RESEARCH_REPORT_CHARS_CEILING).optional(),
   // Not caught: an unreadable price rule fails the read, so it can never pass as the old rule.
   pricePolicyVersion: z.number().int().min(1).optional(),
 });

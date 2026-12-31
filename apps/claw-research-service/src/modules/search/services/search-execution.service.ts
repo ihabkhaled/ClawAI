@@ -7,7 +7,6 @@ import { ResearchSpendService } from '../../governance/services/research-spend.s
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 
 import {
-  GOOGLE_PROVIDER_KIND,
   PROVIDER_RESULTS_CEILING,
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_DEFAULT_TIMEOUT_MS,
@@ -25,8 +24,8 @@ import { evaluateDomainPolicy } from '../../fetch/utilities/domain-policy.utilit
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { ResearchUsageService } from '../../../common/services/research-usage.service';
 import {
-  describeErrorForLog,
   describeFetchFailure,
+  describeSecretBearingFailureForLog,
 } from '../../../common/utilities/describe-fetch-failure.utility';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { paidRequestGate } from '../../../common/utilities/paid-request-scope.utility';
@@ -43,7 +42,8 @@ import { SearchProviderCreditService } from './search-provider-credit.service';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import { SearchProviderService } from './search-provider.service';
 import { SearchResultCacheService } from './search-result-cache.service';
-import { SerpApiDailyBudgetService } from './serpapi-daily-budget.service';
+import { SearchDailyBudgetService } from './search-daily-budget.service';
+import { isPaidSearchProvider } from '../utilities/paid-search-provider.utility';
 import { isJobOnlyProvider } from '../utilities/job-only-provider.utility';
 import { classifySearchError, httpStatusOf } from '../utilities/classify-search-error.utility';
 import {
@@ -91,7 +91,7 @@ export class SearchExecutionService {
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly settings?: CachedSettingsReader,
     @Optional() private readonly credit?: SearchProviderCreditService,
-    @Optional() private readonly serpApiBudget?: SerpApiDailyBudgetService,
+    @Optional() private readonly dailyBudget?: SearchDailyBudgetService,
   ) {}
 
   async execute(userId: string, dto: ExecuteSearchDto): Promise<SearchExecutionResult> {
@@ -500,13 +500,12 @@ export class SearchExecutionService {
     );
   }
 
-  /** SerpAPI's quota is monthly, so a day's share is taken before the call (never for a cached answer). */
+  /**
+   * A paid call is taken from its vendor's share of the day before it is sent (never for a cached answer). With no
+   * counter to take from, a paid row is not asked.
+   */
   private async isOverDailyCap(provider: SearchProvider): Promise<boolean> {
-    return (
-      String(provider.kind) === GOOGLE_PROVIDER_KIND &&
-      this.serpApiBudget !== undefined &&
-      !(await this.serpApiBudget.tryTake())
-    );
+    return isPaidSearchProvider(provider) && (await this.dailyBudget?.tryTake(provider)) !== true;
   }
 
   /** The row is not asked: no unit is held and its breaker learns nothing. */
@@ -680,9 +679,9 @@ export class SearchExecutionService {
     });
     this.observe(run, outcome);
     // A timeout reads the same whoever raised it (our bound or the adapter's own signal): fixed text.
-    // The raw text stays in the log; the warning is stored and shown, so it is a fixed sentence.
+    // The raw text can quote the key, so neither the log nor the stored warning carries it.
     this.logger.warn(
-      `search.provider_error provider=${provider.name} ${describeErrorForLog(error)}`,
+      `search.provider_error provider=${provider.name} ${describeSecretBearingFailureForLog(error)}`,
     );
     warnings.push(
       classified.status === SearchProviderRunStatus.TIMEOUT

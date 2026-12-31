@@ -7,6 +7,13 @@ export enum DeepResearchLanguageScope {
   ALL = 'ALL',
 }
 
+/**
+ * The longest report research-service can ever be set to keep, in characters. chat-service reads a report back up to
+ * the same length, so raising the setting never cuts one.
+ */
+// invariant(wire): both sides of the evidence contract size their text by this number.
+export const DEEP_RESEARCH_REPORT_CHARS_CEILING = 2_000_000;
+
 /** The languages of the "all supported languages" scope, and the ones a person may pick from. */
 export const DEEP_RESEARCH_LANGUAGES: readonly string[] = [
   'en',

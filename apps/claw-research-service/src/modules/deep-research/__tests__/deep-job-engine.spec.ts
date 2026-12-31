@@ -142,11 +142,17 @@ async function startedJob(e: ReturnType<typeof makeEngine>, plannerContent: stri
     queriesUsed: 0,
   } as ResearchJob;
   e.rows.set(claimed.id, claimed);
-  const context = { job: claimed, leaseToken: 'lease-1' } as unknown as DeepJobSliceContext;
+  const context = {
+    job: claimed,
+    leaseToken: 'lease-1',
+    settings: { searchIntervalMs: 2_000 },
+    limits: { leaseMs: 120_000, jobsAtOnce: 1 },
+  } as unknown as DeepJobSliceContext;
   const plannerManager = new DeepJobPlannerManager(
     models(plannerContent) as never,
     e.evidence,
     new DeepPlannerLimitsService(),
+    { heartbeat: async () => ({ cancelRequested: false, finishing: false }) } as never,
   );
   await plannerManager.ensure(context);
   // Search and notes are the other slices' work; here their result is what they store on the rows.

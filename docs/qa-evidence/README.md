@@ -825,3 +825,7 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-picture-cards](2026-12-31-picture-cards.md)                                                                                 | PARTIAL |
 | [2026-12-31-deep-research-heavy-load](2026-12-31-deep-research-heavy-load.md)                                                           | PARTIAL |
 | [2026-12-31-narrow-screens-maths-stopped](2026-12-31-narrow-screens-maths-stopped.md)                                                   | PARTIAL |
+| [2026-12-31-deep-research-lease-and-report-length](2026-12-31-deep-research-lease-and-report-length.md)                                 | PARTIAL |
+| [2026-12-31-upload-complete-timeout](2026-12-31-upload-complete-timeout.md)                                                             | PARTIAL |
+| [2026-12-31-search-cap-audit](2026-12-31-search-cap-audit.md)                                                                           | PARTIAL |
+| [2026-12-31-deep-research-share-gaps](2026-12-31-deep-research-share-gaps.md)                                                           | PARTIAL |

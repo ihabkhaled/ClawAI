@@ -29,6 +29,10 @@ const session: DeepModelSession = {
   ledgerKey: 'run:run-1',
 };
 
+/** A worker that keeps its job. */
+const holder = { heartbeat: async () => ({ cancelRequested: false, finishing: false }) } as never;
+const keepLease = async (): Promise<boolean> => true;
+
 const reply = (content: string | null) => ({
   content,
   spend: { calls: 1, inputTokens: 10, outputTokens: 10, costMicroUsd: 20 },
@@ -67,8 +71,8 @@ const context = (job: ResearchJob): DeepJobSliceContext =>
   ({
     job,
     leaseToken: 'lease-1',
-    settings: {} as never,
-    limits: {} as never,
+    settings: { searchIntervalMs: 2_000 } as never,
+    limits: { leaseMs: 120_000, jobsAtOnce: 1 } as never,
     prices: {} as never,
     startedAt: 0,
   }) as never;
@@ -91,7 +95,7 @@ describe('stage PLANNING', () => {
   });
 
   const planner = (models: ReturnType<typeof fakeModels>) =>
-    new DeepJobPlannerManager(models.service as never, evidence as never, limits);
+    new DeepJobPlannerManager(models.service as never, evidence as never, limits, holder);
 
   const job = makeJob({
     topic: 'solar panel recycling in Europe',
@@ -209,6 +213,7 @@ describe('stage PLANNING', () => {
       {
         current: () => ({ ...LIMITS, plannerEnabled: false }),
       } as never,
+      holder,
     );
     saved.length = 0;
     models.service.open.mockClear();
@@ -442,6 +447,7 @@ describe('stage GAPS', () => {
       'lease-1',
       doc(),
       { ...LIMITS, gapMaxRounds: 2 },
+      keepLease,
     );
 
     expect(next).not.toBeNull();
@@ -459,7 +465,7 @@ describe('stage GAPS', () => {
   });
 
   it('still adds the code queries when the planner role is empty', async () => {
-    const next = await gaps(fakeModels([], null)).round(job, 'lease-1', doc(), LIMITS);
+    const next = await gaps(fakeModels([], null)).round(job, 'lease-1', doc(), LIMITS, keepLease);
 
     expect(next).not.toBeNull();
     const [{ document }] = evidence['savePlan']!.mock.calls[0] as [
@@ -477,7 +483,7 @@ describe('stage GAPS', () => {
       { host: 'c.test', text: 'pays recycling solar' },
     ]);
 
-    const next = await gaps(fakeModels([])).round(job, 'lease-1', doc(), LIMITS);
+    const next = await gaps(fakeModels([])).round(job, 'lease-1', doc(), LIMITS, keepLease);
 
     expect(next).toBeNull();
     expect(
@@ -488,13 +494,16 @@ describe('stage GAPS', () => {
 
   it('runs at most the set number of rounds, and none with 0', async () => {
     expect(
-      await gaps(fakeModels([])).round(job, 'l', doc({ gapRounds: 2 }), {
-        ...LIMITS,
-        gapMaxRounds: 2,
-      }),
+      await gaps(fakeModels([])).round(
+        job,
+        'l',
+        doc({ gapRounds: 2 }),
+        { ...LIMITS, gapMaxRounds: 2 },
+        keepLease,
+      ),
     ).toBeNull();
     expect(
-      await gaps(fakeModels([])).round(job, 'l', doc(), { ...LIMITS, gapMaxRounds: 0 }),
+      await gaps(fakeModels([])).round(job, 'l', doc(), { ...LIMITS, gapMaxRounds: 0 }, keepLease),
     ).toBeNull();
     expect(evidence['savePlan']).not.toHaveBeenCalled();
   });
@@ -502,13 +511,15 @@ describe('stage GAPS', () => {
   it('is skipped when the job has no queries left', async () => {
     const spent = makeJob({ maxQueries: 10, queriesUsed: 10 });
 
-    expect(await gaps(fakeModels([])).round(spent, 'l', doc(), LIMITS)).toBeNull();
+    expect(await gaps(fakeModels([])).round(spent, 'l', doc(), LIMITS, keepLease)).toBeNull();
   });
 
   it('never throws', async () => {
     evidence['evidenceTexts']?.mockRejectedValue(new Error('db down'));
 
-    await expect(gaps(fakeModels([])).round(job, 'l', doc(), LIMITS)).resolves.toBeNull();
+    await expect(
+      gaps(fakeModels([])).round(job, 'l', doc(), LIMITS, keepLease),
+    ).resolves.toBeNull();
   });
 });
 

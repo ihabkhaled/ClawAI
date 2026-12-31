@@ -1,10 +1,10 @@
-import { Locale } from '@claw/shared-types';
+import { DEEP_RESEARCH_REPORT_CHARS_CEILING, Locale } from '@claw/shared-types';
 import { z } from 'zod';
 
 /** `PUT research/deep/jobs/:id/report`. The longest text is checked by the service against the registry setting. */
 export const saveReportSchema = z
   .object({
-    markdown: z.string().trim().min(1).max(2_000_000),
+    markdown: z.string().trim().min(1).max(DEEP_RESEARCH_REPORT_CHARS_CEILING),
     baseRevision: z.number().int().min(0),
   })
   .strict();

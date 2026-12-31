@@ -22,6 +22,7 @@ import type {
 } from '../types/search.types';
 
 import { publishedRangeOf } from '../utilities/search-date-filter.utility';
+import { describeSecretBearingFailureForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 
 @Injectable()
 export class TavilyAdapter implements SearchAdapter {
@@ -57,7 +58,7 @@ export class TavilyAdapter implements SearchAdapter {
           };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Tavily health check failed: ${message}`);
+      this.logger.warn(`Tavily health check failed: ${describeSecretBearingFailureForLog(error)}`);
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }

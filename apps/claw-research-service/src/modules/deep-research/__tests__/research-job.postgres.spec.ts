@@ -346,6 +346,28 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
       expect(taken.filter((id) => id === null)).toHaveLength(1);
     });
 
+    it('keeps a second worker away while the lease is renewed, and refuses the renewal of a lost one', async () => {
+      // Only this job may be due: the ones above were left with leases that run out.
+      await prisma.researchJob.updateMany({
+        where: { status: ResearchJobStatus.RUNNING },
+        data: { status: ResearchJobStatus.CANCELLED },
+      });
+      const id = await queueJob('pro', minutesBefore(4));
+      const at = (seconds: number): Date => new Date(LATER.getTime() + seconds * 1000);
+      const claimAt = (token: string, seconds: number) =>
+        repo.claimNext(token, at(seconds), at(seconds + 122), 100);
+
+      expect((await claimAt('planning', 0))?.id).toBe(id);
+      // Planning in every language: a renewal before every 30 second call, well past the first lease.
+      for (const seconds of [30, 60, 90, 120, 150]) {
+        expect(await repo.heartbeat(id, 'planning', at(seconds + 122))).not.toBeNull();
+        expect(await claimAt('second', seconds + 29)).toBeNull();
+      }
+      // Without one the job goes to the next worker, and the first may no longer pay for anything.
+      expect((await claimAt('second', 273))?.id).toBe(id);
+      expect(await repo.heartbeat(id, 'planning', at(400))).toBeNull();
+    });
+
     it('gives a job with no plan fact its turn by arrival, in the database too', async () => {
       const noPlan = await queueJob(null, minutesBefore(10));
       const paid = await queueJob('pro', minutesBefore(1));

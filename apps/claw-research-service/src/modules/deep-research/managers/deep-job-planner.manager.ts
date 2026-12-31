@@ -5,6 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { DEEP_PLANNER_ROLE } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
+import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepModelCallService } from '../services/deep-model-call.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { documentFromDraft } from '../utilities/deep-plan-document.utility';
@@ -14,6 +15,7 @@ import { emptyPlanState, planStateOf } from '../utilities/deep-job-plan-state.ut
 import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
 import { languageQueriesOf, primaryOf } from '../utilities/deep-option-work.utility';
 import { wantedLanguagesOf } from '../utilities/deep-research-scope.utility';
+import { renewSliceLease } from '../utilities/deep-slice-lease.utility';
 import type { DeepResearchScope } from '../types/deep-research-scope.types';
 import {
   catalogQueriesOf,
@@ -24,6 +26,7 @@ import { codePlanOf, planFromReply } from '../utilities/deep-plan-vetting.utilit
 import type { ResearchJob } from '../../../generated/prisma';
 import type { DeepJobSliceContext } from '../types/deep-research.types';
 import type {
+  DeepModelSession,
   DeepPlanCatalogSite,
   DeepPlanDraft,
   DeepPlannerLimits,
@@ -34,7 +37,9 @@ import type {
  * Stage PLANNING. A platform model reads the topic and the focus the user wrote, and nothing else, and answers with
  * sub-questions, queries, languages and countries. Code vets every query before it can reach a search. A missing
  * role, a slow, broken, huge or empty answer, a held-back call or any error gives the plan the code writes itself,
- * which is today's method. The plan is saved once; a job that is resumed keeps it.
+ * which is today's method. The plan is saved once; a job that is resumed keeps it. Planning every language takes
+ * several calls, longer than one lease: the lease is renewed before each, and a job that was lost, cancelled or told
+ * to finish pays for no further call.
  */
 @Injectable()
 export class DeepJobPlannerManager {
@@ -44,6 +49,7 @@ export class DeepJobPlannerManager {
     private readonly models: DeepModelCallService,
     private readonly evidence: ResearchJobEvidenceRepository,
     private readonly planner: DeepPlannerLimitsService,
+    private readonly jobs: ResearchJobRepository,
   ) {}
 
   /** The job with its plan saved; the same job when it has one or has already searched; null when the lease is lost. */
@@ -55,8 +61,8 @@ export class DeepJobPlannerManager {
     const limits = this.planner.current();
     await this.evidence.saveStage(job.id, context.leaseToken, 'PLANNING');
     const scope = planStateOf(job.planState).scope;
-    const planned = await this.draftOf(job, limits);
-    const draft = await this.scopedDraft(job, planned, scope, limits);
+    const planned = await this.draftOf(context, limits);
+    const draft = await this.scopedDraft(context, planned, scope, limits);
     const sites = await this.sitesOf(draft, limits);
     const catalog = catalogQueriesOf(sites, job.topic, draft.language);
     // The first search of a language the person asked for is never held back for a later round.
@@ -97,7 +103,7 @@ export class DeepJobPlannerManager {
    * stays in the plan, so the report says it was not searched.
    */
   private async scopedDraft(
-    job: ResearchJob,
+    context: DeepJobSliceContext,
     draft: DeepPlanDraft,
     scope: DeepResearchScope | undefined,
     limits: DeepPlannerLimits,
@@ -117,7 +123,7 @@ export class DeepJobPlannerManager {
     });
     const covered = new Set(own.flatMap((query) => query.language ?? []));
     const added = await this.firstSearches(
-      job,
+      context,
       wanted.filter((language) => !covered.has(language)),
       [...covered],
       own,
@@ -132,19 +138,23 @@ export class DeepJobPlannerManager {
   }
 
   private async firstSearches(
-    job: ResearchJob,
+    context: DeepJobSliceContext,
     missing: readonly string[],
     covered: readonly string[],
     own: readonly DeepPlanQuery[],
     limits: DeepPlannerLimits,
   ): Promise<DeepPlanQuery[]> {
+    const { job } = context;
     const added: DeepPlanQuery[] = [];
     if (!limits.plannerEnabled || missing.length === 0) {
       return added;
     }
     try {
-      const session = await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs);
+      const session = await this.openWhileHeld(context, limits);
       for (let at = 0; session !== null && at < missing.length; at += DEEP_SCOPE_LANGUAGE_BATCH) {
+        if (!(await renewSliceLease(this.jobs, context))) {
+          break;
+        }
         const wanted = missing.slice(at, at + DEEP_SCOPE_LANGUAGE_BATCH);
         const ask = { covered, wanted, languages: wanted.length, queriesPerLanguage: 1 };
         const reply = await this.models.call(
@@ -184,6 +194,16 @@ export class DeepJobPlannerManager {
     return added;
   }
 
+  /** The planner's model, looked up under a renewed lease; null = make no call. */
+  private async openWhileHeld(
+    context: DeepJobSliceContext,
+    limits: DeepPlannerLimits,
+  ): Promise<DeepModelSession | null> {
+    return (await renewSliceLease(this.jobs, context))
+      ? this.models.open(context.job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs)
+      : null;
+  }
+
   /** Catalogue outlets of the involved countries, independent ones first. A catalogue that cannot be read adds none. */
   private async sitesOf(
     draft: DeepPlanDraft,
@@ -205,14 +225,18 @@ export class DeepJobPlannerManager {
   }
 
   /** The model's vetted plan, or the code's own. Never throws. */
-  private async draftOf(job: ResearchJob, limits: DeepPlannerLimits): Promise<DeepPlanDraft> {
+  private async draftOf(
+    context: DeepJobSliceContext,
+    limits: DeepPlannerLimits,
+  ): Promise<DeepPlanDraft> {
+    const { job } = context;
     // The off switch is read before anything is looked up or paid for.
     if (!limits.plannerEnabled) {
       return codePlanOf(job, limits);
     }
     try {
-      const session = await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs);
-      if (session === null) {
+      const session = await this.openWhileHeld(context, limits);
+      if (session === null || !(await renewSliceLease(this.jobs, context))) {
         return codePlanOf(job, limits);
       }
       const prompt = planPrompt(job, randomUUID());

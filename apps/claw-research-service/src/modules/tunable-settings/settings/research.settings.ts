@@ -277,6 +277,17 @@ export const researchSettingsRegistry = defineRegistry(
         'The most SerpAPI searches sent in one day (UTC), all SerpAPI engines together. After that SerpAPI is left out until the next day and the other search providers answer alone. 8 a day keeps the Free plan (250 a month) alive the whole month; raise it for a paid plan. 0 never asks SerpAPI. Connection tests are not counted.',
       appliesAt: SettingAppliesAt.Live,
     }),
+    paidProviderDailyCallCap: intSetting({
+      key: 'research.search.paidProviderDailyCallCap',
+      default: 5_000,
+      min: 0,
+      max: 1_000_000,
+      unit: 'calls',
+      group: 'Search',
+      description:
+        'The most searches sent to one paid search vendor in one day (UTC): Tavily, Exa, Firecrawl, Brave and each custom provider vendor are counted separately. SerpAPI has its own limit. After that the vendor is left out until the next day and the other providers answer alone. 0 never asks any of these vendors. If the counter cannot be read, paid vendors are left out. Connection tests are not counted.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
     creditRecheckMinutes: intSetting({
       key: 'research.search.creditRecheckMinutes',
       default: 360,

@@ -10,6 +10,7 @@ import {
   DEEP_SHARE_NOT_SHARED,
   DEEP_SHARE_TOKEN_PATTERN,
 } from '../constants/deep-share.constants';
+import { DeepShareOwnerClient } from '../clients/deep-share-owner.client';
 import { ResearchJobShareRepository } from '../repositories/research-job-share.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { deepReportSettings } from '../../tunable-settings/settings/deep-report.settings';
@@ -43,6 +44,7 @@ export class DeepShareService {
     private readonly jobs: ResearchJobRepository,
     private readonly shares: ResearchJobShareRepository,
     private readonly events: DeepJobEventsService,
+    private readonly owners: DeepShareOwnerClient,
     @Optional() private readonly reader?: CachedSettingsReader,
   ) {}
 
@@ -110,7 +112,7 @@ export class DeepShareService {
 
   /** Read from the database every time, so a stop holds on every replica at once. */
   async read(token: string): Promise<DeepSharePublicView> {
-    const live = await findLiveShare(this.shares, token, this.isOn());
+    const live = await findLiveShare(this.shares, this.owners, token, this.isOn());
     if (live === null) {
       throw this.notFound();
     }

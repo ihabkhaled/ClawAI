@@ -484,3 +484,31 @@ describe('the numbers of an option', () => {
     expect(optionWorkOf(planStateOf(stored), Key.EXHAUSTIVE_SEARCH).done).toBe(1);
   });
 });
+
+describe('the lease before the paid call that writes the languages', () => {
+  it('is renewed after the model lookups, so they never run it out', async () => {
+    const t = build({ optionCaps: [LANGUAGES] as never });
+    const heartbeat = vi.spyOn(t.harness.store, 'heartbeat');
+    let renewedBeforeCall = 0;
+    const call = t.models.call.getMockImplementation();
+    t.models.call.mockImplementation(async (...args) => {
+      renewedBeforeCall = heartbeat.mock.calls.length;
+      return (await call?.(...args)) ?? null;
+    });
+
+    await t.run();
+
+    expect(t.models.call).toHaveBeenCalledTimes(1);
+    expect(renewedBeforeCall).toBeGreaterThan(0);
+  });
+
+  it('pays nothing for a job another worker has taken', async () => {
+    const t = build({ optionCaps: [LANGUAGES] as never });
+    vi.spyOn(t.harness.store, 'heartbeat').mockResolvedValue(null);
+
+    await t.harness.worker.processNext();
+
+    expect(t.models.call).not.toHaveBeenCalled();
+    expect(t.asked).toEqual([]);
+  });
+});

@@ -23,7 +23,10 @@ All backend `*.service.ts`, `*.manager.ts`, `*.adapter.ts`, `*.utility.ts`,
    rethrow/fallback. A method with zero logs is a blocker.
 3. **Never log secrets** — tokens, passwords, refresh tokens, API keys, encrypted
    config, or full request/response bodies that may contain them. Use `safeStringify`,
-   not raw `JSON.stringify`, for untrusted objects.
+   not raw `JSON.stringify`, for untrusted objects. The error of a call that
+   carried a credential is not safe either (an invalid header value quotes the
+   key): log its name and a fixed sentence
+   (research-service `describeSecretBearingFailureForLog`).
 4. **Extend the Pino redaction config, don't bypass it.** Redacted keys include
    `authorization`, `password`, `refreshToken`, `apiKey`, `token`, `secret` — add
    new sensitive keys there.

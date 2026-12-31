@@ -33,3 +33,9 @@ export type ProviderCallEntry = {
   /** Set when the plan's allowance, not the provider, stopped this call. */
   refusal: BusinessException | null;
 };
+
+/** The fields of a row that say whether a call to it costs money, and whose account pays. */
+export type BilledProviderRow = Pick<
+  SearchProvider,
+  'id' | 'kind' | 'vendor' | 'costMicroUsdPerCall'
+>;

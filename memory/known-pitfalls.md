@@ -426,3 +426,9 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **What happened.** The Docker disk file was 511 GB for 297 GB of data; a push container held 100 GB of old copies.
 - **Lesson.** Remove temp copies in the task that made them; space returns to Windows only by compacting the disk file.
 - **Related.** [rules/81](../rules/81-the-developer-disk-is-kept-clean.md).
+
+## A step that grew longer than its lease paid twice (2026-12-31)
+
+- **What happened.** Planning in every language became a chain of calls of about 150 s under a 122 s worker lease nobody renewed.
+- **Lesson.** When a step gains a loop of slow calls, renew the lease before each one and stop paying when it is refused.
+- **Related.** [change record](../docs/changes/2026-12-31-deep-research-lease-and-report-length.md).

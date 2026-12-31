@@ -14,6 +14,8 @@ Dynamic search, fetch, scrape, repo-clone, and evidence orchestration service. O
 - RabbitMQ (event publishing)
 - Zod (DTO validation)
 - AES-256-GCM for secret-at-rest (shared encryption key)
+- A public page that shows a user's content never relies on `user.deactivated` alone (it can be lost): ask
+  `DeepShareOwnerClient` on the read and refuse when auth-service does not answer (ADR-355).
 - JWT via `@claw/shared-auth`
 
 ## Architecture
@@ -38,6 +40,12 @@ Controller → Service → Repository (data access)
   evidence store (research engine B1, see below).
 - `ResearchPlatform` — the platform registry (research engine B3, see below).
 - `ResearchCatalogSource`, `ResearchCatalogProbe` — the source catalogue (see "Source catalogue" below).
+
+## Paid search has a daily cap per vendor
+
+- Every paid row takes one call from `SearchDailyBudgetService` before it is asked; no counter means not asked. A new free kind goes into `RESEARCH_FREE_WHEN_UNPRICED_KINDS`.
+- A test that builds `SearchExecutionService` by hand passes `UNLIMITED_DAILY_BUDGET`.
+- An adapter never logs a caught error's own text (rule 19): use `describeSecretBearingFailureForLog`.
 
 ## Who pays for a direct search or fetch
 
@@ -725,6 +733,8 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
   that is not fenced lets a dead worker overwrite a live one.
 - Every lease comes from `leaseUntilFor(searchIntervalMs)`; a longer step must stay well under it between two
   heartbeats. `release` refuses a job with a cancel waiting: end it, never re-queue it.
+- **Renew before every slow or paid call** in a loop or a chain of calls: `renewSliceLease(jobs, context)`; false = pay for nothing
+  more. Planning in every language outlasted the lease before this (2026-12-31).
 - Searches: `executeExpansion(..., NO_GOOGLE_ROUTE)` only. Pages: `FetchService.fetchPage` only, no link following.
 - Queries are code-written: a derived query is the topic head plus ONE title word. Never put page text, a URL or a
   model's output into a query here without a new decision (injection).

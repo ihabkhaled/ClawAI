@@ -16,6 +16,7 @@ import { ResearchManager } from '../research.manager';
 import type { SearchAdapterContext, SearchRequest } from '../../../search/types/search.types';
 import type { ExecuteResearchDto } from '../../dto/execute-research.dto';
 import type { EvidenceBundle } from '../../types/evidence-bundle.types';
+import { UNLIMITED_DAILY_BUDGET } from '../../../search/services/__tests__/support/unlimited-daily-budget';
 
 const row = (kind: SearchProviderKind, publicConfig: Record<string, unknown> = {}) => ({
   id: `p-${kind}`,
@@ -125,6 +126,11 @@ const harness = (rows: Array<ReturnType<typeof row>>, options: Options = {}) => 
     { reserve: recordUsage, settle: vi.fn(async () => {}) } as never,
     health,
     cache as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    UNLIMITED_DAILY_BUDGET,
   );
   const runs = {
     create: vi.fn(async () => ({ id: 'run-1' })),

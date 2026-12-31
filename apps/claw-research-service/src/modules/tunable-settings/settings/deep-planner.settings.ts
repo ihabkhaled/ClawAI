@@ -5,6 +5,7 @@ import {
   SettingFailMode,
   SettingType,
 } from '@claw/shared-settings';
+import { DEEP_RESEARCH_REPORT_CHARS_CEILING } from '@claw/shared-types';
 
 const GROUP = 'Deep research planner and notes';
 
@@ -386,7 +387,7 @@ export const deepPlannerSettings = {
     key: 'research.deepHandover.reportMaxChars',
     default: 400_000,
     min: 10_000,
-    max: 2_000_000,
+    max: DEEP_RESEARCH_REPORT_CHARS_CEILING,
     unit: 'characters',
     description: 'Longest report text accepted back from the writer.',
   }),

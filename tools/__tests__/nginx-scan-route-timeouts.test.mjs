@@ -220,3 +220,34 @@ test('the contact route carries the frontend catch-all proxy settings', async ()
     );
   }
 });
+
+// Completing a chunked upload assembles, scans and stores the file in one request, and the client learns the file
+// id from that answer alone: a 504 leaves a stored file nobody holds. Clients wait up to 180 s, so it reads longer.
+const UPLOAD_COMPLETE_ROUTE = '~ ^/api/v1/files/upload/chunked/[^/]+/complete/?$';
+const UPLOAD_CLIENT_WAIT_SECONDS = 180;
+
+test('a chunked upload complete outlasts the client that waits for it', async () => {
+  const pattern = new RegExp(UPLOAD_COMPLETE_ROUTE.slice(2), 'u');
+  assert.match('/api/v1/files/upload/chunked/u1/complete', pattern);
+  for (const uri of [
+    '/api/v1/files/upload/chunked/init',
+    '/api/v1/files/upload/chunked/u1/status',
+    '/api/v1/files/upload/chunked/u1/chunks/0',
+  ]) {
+    assert.doesNotMatch(uri, pattern);
+  }
+  for (const [name, blocks] of Object.entries(await loadBoth())) {
+    const body = blocks.get(UPLOAD_COMPLETE_ROUTE);
+    assert.notEqual(body, undefined, `${name} has no location for a chunked upload complete`);
+    const seconds = toSeconds(directive(body, 'proxy_read_timeout') ?? '60s');
+    assert.ok(
+      seconds >= UPLOAD_CLIENT_WAIT_SECONDS + 30,
+      `${name}: a chunked upload complete reads for ${String(seconds)} s, the client waits ${String(UPLOAD_CLIENT_WAIT_SECONDS)} s`,
+    );
+    // Same upstream as the rest of the files routes.
+    const generic = blocks.get('/api/v1/files');
+    const upstream = (value) => /set\s+(\$\S+\s+[^;]+);/u.exec(value)?.[1];
+    assert.equal(upstream(body), upstream(generic));
+    assert.equal(directive(body, 'proxy_pass'), directive(generic, 'proxy_pass'));
+  }
+});

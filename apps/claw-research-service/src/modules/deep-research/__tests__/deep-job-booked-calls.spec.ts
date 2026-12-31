@@ -17,7 +17,7 @@ import { ResearchSpendService } from '../../governance/services/research-spend.s
 import { SearchExecutionService } from '../../search/services/search-execution.service';
 import { SearchProviderHealthService } from '../../search/services/search-provider-health.service';
 import { SearchResultCacheService } from '../../search/services/search-result-cache.service';
-import { SerpApiDailyBudgetService } from '../../search/services/serpapi-daily-budget.service';
+import { SearchDailyBudgetService } from '../../search/services/search-daily-budget.service';
 import { DeepJobEnginesManager } from '../managers/deep-job-engines.manager';
 import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
 import { enginesOf } from '../utilities/deep-job-engines.utility';
@@ -101,7 +101,11 @@ function build(kindPrices: Record<string, number> = {}, serpApiUsedToday = 0) {
     setBounded: async (key: string, value: string) => {
       stored.set(key, value);
     },
-    addToCounterBounded: async () => {
+    addToCounterBounded: async (key: string) => {
+      // Only SerpAPI's day can be spent here: the other paid rows of these cases always have room.
+      if (!key.startsWith('research:serpapi:')) {
+        return 1;
+      }
       used += 1_000_000;
       return used;
     },
@@ -142,7 +146,7 @@ function build(kindPrices: Record<string, number> = {}, serpApiUsedToday = 0) {
     undefined,
     undefined,
     undefined,
-    new SerpApiDailyBudgetService(redis as never),
+    new SearchDailyBudgetService(redis as never),
   );
   const manager = new DeepJobEnginesManager(service, undefined, spend);
 

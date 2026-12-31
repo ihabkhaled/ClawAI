@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
-import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
+import {
+  describeFetchFailure,
+  describeSecretBearingFailureForLog,
+} from '../../../common/utilities/describe-fetch-failure.utility';
 import {
   HEALTH_CHECK_TIMEOUT_MS,
   OLLAMA_WEB_SEARCH_DEFAULT_BASE,
@@ -120,7 +123,9 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Ollama web health check failed: ${message}`);
+      this.logger.warn(
+        `Ollama web health check failed: ${describeSecretBearingFailureForLog(error)}`,
+      );
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }

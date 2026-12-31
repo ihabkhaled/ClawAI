@@ -29,6 +29,7 @@ async function planOf(
     { open: vi.fn(async () => ({})), call } as never,
     { saveStage: vi.fn(), savePlan, catalogRows: vi.fn(async () => []) } as never,
     new DeepPlannerLimitsService(),
+    { heartbeat: async () => ({ cancelRequested: false, finishing: false }) } as never,
   );
   const job = {
     id: 'job-1',
@@ -42,7 +43,12 @@ async function planOf(
     researchPlan: null,
     planState: { ...emptyPlanState(), scope },
   } as unknown as ResearchJob;
-  await manager.ensure({ job, leaseToken: 'lease-1' } as unknown as DeepJobSliceContext);
+  await manager.ensure({
+    job,
+    leaseToken: 'lease-1',
+    settings: { searchIntervalMs: 2_000 },
+    limits: { leaseMs: 120_000, jobsAtOnce: 1 },
+  } as unknown as DeepJobSliceContext);
   const saved = savePlan.mock.calls[0];
   if (saved === undefined) {
     throw new Error('no plan was saved');

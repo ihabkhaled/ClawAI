@@ -24,8 +24,6 @@ export const DEEP_RESEARCH_MAX_EVIDENCE_SOURCES = 400;
 // invariant(abuse-bound): per-field caps on text that came from the open web.
 export const DEEP_RESEARCH_MAX_NOTE_CHARS = 4_000;
 export const DEEP_RESEARCH_MAX_EXCERPT_CHARS = 20_000;
-// invariant(security): the stored report read back with the evidence; a longer one is cut.
-export const DEEP_RESEARCH_MAX_REPORT_CHARS = 500_000;
 // invariant(security): the planner's sub-questions come back as untrusted data and are capped before they become sections.
 export const DEEP_RESEARCH_MAX_SUBQUESTIONS = 30;
 export const DEEP_RESEARCH_MAX_TOPIC_CHARS = 2_000;

@@ -10,6 +10,7 @@ import { GlobalExceptionFilter } from '../../../app/filters/global-exception.fil
 import { ResearchJobStatus } from '../../../generated/prisma';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { FakeUserGuard } from '../../deep-research/__tests__/deep-share.fixture';
+import { DeepShareOwnerClient } from '../../deep-research/clients/deep-share-owner.client';
 import { DeepShareThrottleGuard } from '../../deep-research/guards/deep-share-throttle.guard';
 import { ResearchJobShareRepository } from '../../deep-research/repositories/research-job-share.repository';
 import { ResearchJobRepository } from '../../deep-research/repositories/research-job.repository';
@@ -116,6 +117,9 @@ const redis = {
   }),
 };
 
+const owners = { isBlocked: vi.fn(async (_userId: string) => false) };
+const deleteByUser = vi.fn(async () => 1);
+
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100_000 }])],
   controllers: [SharedReportTranslationController],
@@ -125,7 +129,8 @@ const redis = {
     DeepReportTranslationCache,
     DeepShareThrottleGuard,
     Reflector,
-    { provide: ResearchJobShareRepository, useValue: shares },
+    { provide: ResearchJobShareRepository, useValue: { ...shares, deleteByUser } },
+    { provide: DeepShareOwnerClient, useValue: owners },
     { provide: ResearchJobRepository, useValue: {} },
     { provide: DeepReportRepository, useValue: reports },
     { provide: ClaimModelClient, useValue: models },
@@ -192,6 +197,14 @@ describe('translating a shared report over HTTP', () => {
     settings.clear();
     settings.set('research.deepShare.enabled', true);
     settings.set('research.deepReport.translationEnabled', true);
+  });
+
+  it("gives no translation of a suspended owner's report, even with the event lost", async () => {
+    owners.isBlocked.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+    await expect(ask('reader')).resolves.toMatchObject({ status: 404 });
+    await expect(check('reader')).resolves.toMatchObject({ status: 404 });
+    expect(deleteByUser).toHaveBeenCalledWith('owner');
+    expect(models.complete).not.toHaveBeenCalled();
   });
 
   it('refuses an anonymous caller on both routes, before the link or a model is looked at', async () => {

@@ -35,6 +35,12 @@ would put a bearer secret into the edge log, the frontend log and analytics, and
   visitors reach nginx as one gateway address, they share the 60.
 - `research.deepShare.enabled` is off by default and takes every link down when turned off. A suspended or banned account's
   links are removed, and lifting the ban does not bring them back.
+- The removal does not depend on the event alone: the event can be lost, so research-service asks auth-service about
+  the owner on every read of a live link and removes a blocked owner's links there. While auth-service is away, shared
+  pages answer 503 (refused, not shown). A link nobody read during a suspension whose event was lost still works after
+  the suspension is lifted.
+- The admin routes have their own edge location (64k body) in both nginx configs; they are not closed at the edge, since
+  the takedown runbook calls them over the public address.
 - An administrator takes one down by the reported link's token (in the body) or by job id. It blocks that job from
   being shared again and writes an audit event. There is no unblock route and no button.
 - Addresses written in the report are cleaned of user names, passwords and token-like values, like the source list.

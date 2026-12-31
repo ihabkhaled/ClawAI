@@ -30,6 +30,12 @@ export const DEEP_SHARE_CITATION = /\[([\d\s,]{1,300})\]/gu;
 export const DEEP_SHARE_NOT_FOUND_CODE = 'DEEP_SHARE_NOT_FOUND';
 export const DEEP_SHARE_NOT_FOUND_MESSAGE_KEY = 'research.deepShare.notFound';
 
+export const DEEP_SHARE_UNAVAILABLE_CODE = 'DEEP_SHARE_UNAVAILABLE';
+export const DEEP_SHARE_UNAVAILABLE_MESSAGE_KEY = 'research.deepShare.unavailable';
+
+/** auth-service: which of these accounts is banned, not active or gone. Internal, service token. */
+export const DEEP_SHARE_OWNER_CHECK_PATH = '/api/v1/internal/users/blocked';
+
 export const DEEP_SHARE_NOT_SHARED: Omit<DeepShareStatus, 'available'> = {
   active: false,
   createdAt: null,

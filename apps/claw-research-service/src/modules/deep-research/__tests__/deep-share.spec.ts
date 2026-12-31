@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AppConfig } from '../../../app/config/app.config';
 import { GlobalExceptionFilter } from '../../../app/filters/global-exception.filter';
 import { ResearchJobStatus } from '../../../generated/prisma';
+import { DeepShareOwnerClient } from '../clients/deep-share-owner.client';
 import { DeepJobEventsService } from '../services/deep-job-events.service';
 import { DeepShareSuspensionConsumer } from '../consumers/deep-share-suspension.consumer';
 import { DeepShareAdminController } from '../controllers/deep-share-admin.controller';
@@ -118,6 +119,7 @@ const rabbit = {
   }),
 };
 const adapter = { getEntitlements: vi.fn() };
+const owners = { isBlocked: vi.fn(async (_userId: string) => false) };
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100_000 }])],
@@ -126,6 +128,7 @@ const adapter = { getEntitlements: vi.fn() };
     DeepShareService,
     { provide: ResearchJobRepository, useValue: jobs },
     { provide: ResearchJobShareRepository, useValue: shareRepository },
+    { provide: DeepShareOwnerClient, useValue: owners },
     { provide: CachedSettingsReader, useValue: reader },
     { provide: RabbitMQService, useValue: rabbit },
     DeepShareThrottleGuard,
@@ -219,6 +222,7 @@ describe('deep research private links over HTTP', () => {
     rabbit.publishConfirmed.mockClear();
     settings.clear();
     settings.set('research.deepShare.enabled', true);
+    owners.isBlocked.mockReset().mockResolvedValue(false);
     job = makeJob({
       status: ResearchJobStatus.COMPLETED,
       topic: 'PRIVATE-QUESTION',
@@ -341,6 +345,24 @@ describe('deep research private links over HTTP', () => {
     const status = await call('GET', sharePath(), undefined, owner());
     expect(JSON.parse(status.text)).toMatchObject({ available: false, active: false });
     expect((await call('DELETE', sharePath(), undefined, owner())).status).toBe(204);
+  });
+
+  it("takes a suspended owner's link down on the read when the event never arrived", async () => {
+    const token = await create();
+    expect((await read(token)).status).toBe(200);
+    owners.isBlocked.mockResolvedValue(true);
+    const answer = await read(token);
+    expect(answer.status).toBe(404);
+    expect(answer.text).not.toContain('# Findings');
+    expect(owners.isBlocked).toHaveBeenLastCalledWith(owner());
+    // Lifting the suspension does not bring the link back.
+    owners.isBlocked.mockResolvedValue(false);
+    expect((await read(token)).status).toBe(404);
+  });
+
+  it('asks about the owner only for a link that is otherwise live', async () => {
+    expect((await read('A'.repeat(43))).status).toBe(404);
+    expect(owners.isBlocked).not.toHaveBeenCalled();
   });
 
   it('takes the links down when the account is suspended', async () => {

@@ -38,6 +38,7 @@ import type {
   SearchResult,
 } from '../types/search.types';
 import { braveFreshnessOf, publishedRangeOf } from '../utilities/search-date-filter.utility';
+import { describeSecretBearingFailureForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 
 @Injectable()
 export class BraveAdapter implements SearchAdapter {
@@ -64,7 +65,7 @@ export class BraveAdapter implements SearchAdapter {
         : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.warn(`Brave health check failed: ${message}`);
+      this.logger.warn(`Brave health check failed: ${describeSecretBearingFailureForLog(error)}`);
       return { healthy: false, latencyMs: Date.now() - start, errorMessage: message };
     }
   }

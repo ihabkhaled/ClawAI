@@ -33,3 +33,21 @@ for (const edge of EDGES) {
     assert.doesNotMatch(location, /add_header/u);
   });
 }
+
+for (const { locations } of EDGES) {
+  test(`${locations}: the Deep research admin routes take a small body and stay limited`, () => {
+    const found = [...read(locations).matchAll(/location ~\* (\S+) \{([^}]*)\}/gu)].find((match) =>
+      match[1].includes('deep/admin'),
+    );
+    assert.ok(found, 'the location is missing');
+    const [, pattern, location] = found;
+    const path = new RegExp(pattern, 'iu');
+    for (const route of ['', '/shares/takedown', '/jobs/abc/share']) {
+      assert.match(`/api/v1/Research/deep/admin${route}`, path);
+    }
+    assert.doesNotMatch('/api/v1/research/deep/administrator', path);
+    assert.match(location, /client_max_body_size 64k;/u);
+    assert.match(location, /limit_req zone=claw_general /u);
+    assert.match(location, /limit_req zone=claw_crawler /u);
+  });
+}

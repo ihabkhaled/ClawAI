@@ -9,6 +9,7 @@ import type { SearchAdapterFactory } from '../../adapters/search-adapter.factory
 import type { SearchProviderRepository } from '../../repositories/search-provider.repository';
 import type { SearchRunRepository } from '../../repositories/search-run.repository';
 import type { SearchProviderService } from '../search-provider.service';
+import { UNLIMITED_DAILY_BUDGET } from './support/unlimited-daily-budget';
 
 const row = (over: Record<string, unknown>) => ({
   enabled: true,
@@ -102,6 +103,7 @@ describe('a custom provider that is out of credit', () => {
       undefined,
       undefined,
       credit,
+      UNLIMITED_DAILY_BUDGET,
     );
   });
 

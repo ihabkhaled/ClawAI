@@ -282,3 +282,7 @@ chat, in-thread Compare, Compare and the labs) and on the AUTO suggestion card. 
 `dateTo`; automatic sends none of them. Chosen languages with none ticked, or custom dates with no date, send nothing
 and toast `deepResearch.scope.incomplete` (`useDeepResearchSendGuard`). Like the focus, the choice resets after a
 normal-chat send and stays on a lab or Compare page.
+
+## Deep research lease and report length (2026-12-31)
+
+Admin settings text covers the paid search daily call cap. No screen changes its behaviour.

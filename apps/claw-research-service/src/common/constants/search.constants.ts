@@ -95,8 +95,10 @@ export const BRAVE_SEARCH_COUNTRIES: ReadonlySet<string> = new Set([
 ]);
 /** The Redis counter of SerpAPI searches sent in one UTC day (the date is appended). */
 export const SERPAPI_DAILY_KEY_PREFIX = 'research:serpapi:calls:';
-// invariant(unit): two days in seconds; the counter only has to outlive its own day.
-export const SERPAPI_DAILY_KEY_TTL_SECONDS = 172_800;
+/** The same counter for every other paid search vendor: the vendor and the date are appended. */
+export const SEARCH_DAILY_KEY_PREFIX = 'research:search:calls:';
+// invariant(unit): two days in seconds; a counter only has to outlive its own day.
+export const SEARCH_DAILY_KEY_TTL_SECONDS = 172_800;
 /** SerpApi Google Search API. */
 export const SERPAPI_DEFAULT_BASE = 'https://serpapi.com';
 export const SERPAPI_SEARCH_PATH = '/search.json';

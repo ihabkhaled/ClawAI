@@ -1479,7 +1479,8 @@ automatic suspension and an attack block publish it too: research-service remove
 
 - `POST /api/v1/internal/users/blocked` (service token, not routed by nginx) takes `{ ids }` (1 to 200, strict) and
   returns `{ blocked }`: ids with a live ban, a status other than `ACTIVE`, or no row. agent-service uses it to end
-  the machine credentials of such accounts.
+  the machine credentials of such accounts. research-service asks it about the owner of a public Deep research link
+  on every read (ADR-355).
 - Sessions are closed in the database before any Redis write. Every revocation and password-change marker write is
   bounded to 2 s (`REVOCATION_WRITE_TIMEOUT_MS`), and startup does not wait for the markers.
 - Self-deletion publishes the closed session ids, so the old web token stops at once.

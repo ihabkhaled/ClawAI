@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { DeepShareOwnerClient } from '../deep-research/clients/deep-share-owner.client';
 import { DeepShareThrottleGuard } from '../deep-research/guards/deep-share-throttle.guard';
 import { ResearchJobShareRepository } from '../deep-research/repositories/research-job-share.repository';
 import { ResearchJobRepository } from '../deep-research/repositories/research-job.repository';
@@ -29,6 +30,7 @@ import { SharedReportTranslationService } from './services/shared-report-transla
     DeepReportTranslationCache,
     ResearchJobShareRepository,
     DeepShareThrottleGuard,
+    DeepShareOwnerClient,
     SharedReportTranslationService,
   ],
 })

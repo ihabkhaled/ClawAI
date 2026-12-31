@@ -290,7 +290,9 @@ export class DeepJobSliceManager {
     // A job that has used its time never starts another gap round: the time cap holds across the whole job.
     const mayLookForGaps = searchedOut && plan !== null && fresh.activeMs < timeMs;
     const gapsStartedAt = Date.now();
-    const gapped = mayLookForGaps ? await this.gaps.round(fresh, leaseToken, plan, limits) : null;
+    const gapped = mayLookForGaps
+      ? await this.gaps.round(fresh, leaseToken, plan, limits, keepLease)
+      : null;
     if (mayLookForGaps) {
       await this.countTime(context, job.id, gapsStartedAt);
     }
