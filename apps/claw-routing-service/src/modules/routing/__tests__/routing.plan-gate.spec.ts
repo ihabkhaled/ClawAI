@@ -395,6 +395,17 @@ describe('routing plan gate, message.created to message.routed', () => {
       expect(models).not.toContain(OPENAI_IMAGE);
     });
 
+    it('is not one a cost-class plan switched off, although its class is on the plan', async () => {
+      const { route } = await harness();
+      const classes = ['FREE', 'CHEAP', 'STANDARD', 'PREMIUM', 'ULTRA'];
+      const plan = { ...FREE_PLAN, allowedCostClasses: classes, content: DRAW };
+
+      expect(dialled(await route(plan))).toContain(GEMINI_IMAGE);
+      const { route: routeOff } = await harness();
+      const models = dialled(await routeOff({ ...plan, deniedModels: HIDE_GEMINI }));
+      expect(models).not.toContain(GEMINI_IMAGE);
+    });
+
     it('is allowed by a list that names it under its connector', async () => {
       const { route } = await harness();
 

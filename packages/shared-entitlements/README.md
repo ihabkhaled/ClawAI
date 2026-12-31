@@ -99,6 +99,11 @@ costs the user nothing. Sent only when true; never for a call a user can ask for
 
 A GET that gets no response, or a 502, 503 or 504, is tried twice more (400 ms, then 1200 ms), which covers an auth-service restart. A POST is never retried. Any other answer stands.
 
+## Models switched off on the plan (2027-01-01)
+
+`allowedModels` never holds a switched-off row: auth-service lists those on `hiddenModels`. `planRefusedRows(ent)` returns the
+rows that refuse a model as the main one, for a caller that sends the plan to routing.
+
 ## A plan row refuses a model under every name (2026-12-31)
 
 `isModelRefusedByPlanRow(ent, providers, model)`: true when a row under any of the given provider names is off or not for the main

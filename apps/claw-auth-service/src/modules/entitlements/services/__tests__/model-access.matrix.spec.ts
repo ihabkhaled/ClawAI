@@ -73,15 +73,20 @@ const planRow = (seed: SeededPlan): object => ({
   pinnedPrice: null,
 });
 
-type Scenario = { bought: bigint; tokens?: number; role?: UserRole };
+type Scenario = { bought: bigint; tokens?: number; role?: UserRole; off?: ModelTokenPrice };
 
-async function world(slug: string, { bought, tokens, role = UserRole.USER }: Scenario) {
+async function world(slug: string, { bought, tokens, role = UserRole.USER, off }: Scenario) {
   const rows = [storedRow(INSTALL.planModelAffordabilityEnabled.key, 'true')];
   if (tokens !== undefined) {
     rows.push(storedRow(INSTALL.planModelAffordabilityTokens.key, String(tokens)));
   }
   const tunables = await createLoadedSettingsReader(async () => rows);
-  const plan = planRow(plans.find((entry) => entry.slug === slug) ?? plans[0]!);
+  const plan = {
+    ...planRow(plans.find((entry) => entry.slug === slug) ?? plans[0]!),
+    ...(off === undefined
+      ? {}
+      : { modelAccess: [{ provider: off.provider, model: off.model, isAllowed: false }] }),
+  };
   const affordability = new PlanAffordabilityService(
     tunables,
     { list: () => Promise.resolve([astra, mini]) } as never,
@@ -188,6 +193,20 @@ describe('model access by plan price and bought credit (ADR-350), every user typ
       const included = { open: true, openedByCredit: false, admitted: true };
       expect(await accessTo(slug, { bought: 0n })).toEqual(included);
       expect(await accessTo(slug, { bought: 40_000_000n })).toEqual(included);
+    },
+  );
+
+  it.each(plans.filter((plan) => plan.modelAccessMode === 'ALLOW_COST_CLASSES').map((p) => p.slug))(
+    '%s: a model an administrator switched off stays shut, bought credit or not',
+    async (slug) => {
+      for (const [bought, model] of [
+        [0n, mini],
+        [40_000_000n, mini],
+        [40_000_000n, astra],
+      ] as const) {
+        const access = await accessTo(slug, { bought, off: model }, model);
+        expect(access).toMatchObject({ open: false, admitted: false });
+      }
     },
   );
 

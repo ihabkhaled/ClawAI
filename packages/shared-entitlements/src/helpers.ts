@@ -56,6 +56,16 @@ export function isModelHiddenByPlan(
   return hidden.includes(ALL_MODELS_HIDDEN_KEY) || hidden.includes(planModelKey(provider, model));
 }
 
+/** The plan rows that say no to a model as the main one: off, or not for primary use. The open modes read no rows. */
+export function planRefusedRows(ent: UserEntitlements): UserEntitlements['allowedModels'] {
+  const readsRows =
+    ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES ||
+    ent.modelAccessMode === PlanModelAccessMode.ALLOW_LIST;
+  return ent.isAdmin || !readsRows
+    ? []
+    : ent.allowedModels.filter((row) => !(row.isAllowed && row.allowAsPrimary));
+}
+
 /**
  * A plan row under ANY of these provider names says no to the model as the main one. One model can be asked for as
  * `GEMINI` or `IMAGE_GEMINI`, and `isModelAllowedForUsage` reads the row of one name only, so a caller that knows
@@ -66,18 +76,8 @@ export function isModelRefusedByPlanRow(
   providers: readonly string[],
   model: string,
 ): boolean {
-  if (
-    ent.isAdmin ||
-    (ent.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES &&
-      ent.modelAccessMode !== PlanModelAccessMode.ALLOW_LIST)
-  ) {
-    return false;
-  }
   const keys = new Set(providers.map((provider) => planModelKey(provider, model)));
-  return ent.allowedModels.some(
-    (row) =>
-      keys.has(planModelKey(row.provider, row.model)) && !(row.isAllowed && row.allowAsPrimary),
-  );
+  return planRefusedRows(ent).some((row) => keys.has(planModelKey(row.provider, row.model)));
 }
 
 /** Bought credit pays for this model although the plan's cost classes leave it out (ADR-350). */

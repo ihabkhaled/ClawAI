@@ -133,8 +133,8 @@ export type UserEntitlements = {
   } | null;
   modelAccessMode?: PlanModelAccessMode;
   allowedCostClasses?: ModelCostClass[];
-  // `PROVIDER/bare-model` keys the plan credit plus bought credit cannot afford (ADR-350). Absent or empty = none
-  // hidden; `ALL_MODELS_HIDDEN_KEY` = every model, because auth could not read the prices.
+  // `PROVIDER/bare-model` keys the plan credit plus bought credit cannot afford (ADR-350), and the models an
+  // administrator switched off on the plan. Absent or empty = none hidden; `ALL_MODELS_HIDDEN_KEY` = every model, because auth could not read the prices.
   hiddenModels?: string[];
   // Keys of models outside `allowedCostClasses` that the user's unspent bought credit pays for (ADR-350). Read only
   // under ALLOW_COST_CLASSES. Absent or empty = none.

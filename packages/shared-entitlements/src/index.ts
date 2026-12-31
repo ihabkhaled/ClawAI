@@ -45,6 +45,7 @@ export {
   isModelHiddenByPlan,
   isModelRefusedByPlanRow,
   planModelKey,
+  planRefusedRows,
   resolveEntitlementFeatureAccess,
   resolvePlanLimit,
 } from './helpers';

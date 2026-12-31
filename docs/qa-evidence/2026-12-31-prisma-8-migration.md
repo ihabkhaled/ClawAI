@@ -75,6 +75,8 @@ now the ordinary Prisma 8 migration `20261231T2238_deep_job_expiry_notice`. All 
 - **Tests of the changed files:** auth 1,937, chat 8,774 (10 skipped), file 39, image 782, routing 540, frontend 11,298 (one
   timed out while the PC was busy, passed alone). Typecheck of all nine touched workspaces passes.
 - **Image:** `npm run qa:start-image -- research-service` PASS. It first failed because this worktree has no certificates.
+- **`v1.367.6`** was merged after these runs: no database change, no new query. Its changed files were tested on this branch.
+- Shared packages: all ten suites pass in a Linux container (3,079 tests); Windows blocked the `swc` binary here.
 - Not run: `v1.367.5` as a running service on an upgraded database, rows in the other 18 databases, a browser, the full stack.
 
 ## Open gaps

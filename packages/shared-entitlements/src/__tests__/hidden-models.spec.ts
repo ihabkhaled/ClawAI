@@ -5,6 +5,7 @@ import {
   isModelHiddenByPlan,
   isModelRefusedByPlanRow,
   planModelKey,
+  planRefusedRows,
 } from '../helpers';
 import { ModelUsageType, type UserEntitlements } from '../types';
 
@@ -146,6 +147,13 @@ describe('a plan row that refuses a model under another provider name', () => {
     expect(refused({ isAllowed: false }, { modelAccessMode: PlanModelAccessMode.ALLOW_LIST })).toBe(
       true,
     );
+  });
+
+  it('lists the refusing rows, never the allowing ones', () => {
+    const rows = [...row({}), ...row({ isAllowed: false }), ...row({ allowAsPrimary: false })];
+    const plan = { modelAccessMode: PlanModelAccessMode.ALLOW_COST_CLASSES, allowedModels: rows };
+    expect(planRefusedRows(ent(plan))).toEqual(rows.slice(1));
+    expect(planRefusedRows(ent({ ...plan, isAdmin: true }))).toEqual([]);
   });
 
   it('says nothing for an allowing row, no row, an open plan or an administrator', () => {

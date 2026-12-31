@@ -63,7 +63,7 @@ release `v1.367.4`, plus a `README.md`. It is a pure rename: no file content cha
 that carries this change is the first with the folder. Keep the tag **and its release images**: they are how an older
 database is brought up to date. Nobody changed any tag setting, so nothing but this note protects them.
 
-**What came after it.** `v1.367.5` was still on Prisma 7 and added one migration,
+**What came after it.** `v1.367.5` and `v1.367.6` were still on Prisma 7. The first added one migration,
 `20261231210000_deep_job_expiry_notice` in research-service (one nullable column). The history stays frozen at `v1.367.4`,
 so that file is not in the folder nor in `adoption.json`. Its column is the ordinary Prisma 8 migration
 `20261231T2238_deep_job_expiry_notice`, which adds it where it is missing and skips it where production already has it.

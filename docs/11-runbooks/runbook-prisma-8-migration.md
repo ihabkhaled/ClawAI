@@ -16,7 +16,7 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 - **No user data moves.** An existing database is _signed_: Prisma compares the real tables with the baseline
   contract and writes its own records. Then one small migration tidies list columns.
 - **Nobody runs anything by hand.** Every container runs `tools/prisma/migrate-service.mjs` before it starts.
-- **Prerequisite: release `v1.367.4` or a later Prisma 7 release (`v1.367.5`) must have started once** on that database.
+- **Prerequisite: release `v1.367.4` or a later Prisma 7 release (up to `v1.367.6`) must have started once** on that database.
   An older database is refused (exit 2), not guessed at. Keep those tags and their release images.
   [Rehearsal runbook](runbook-old-prisma-7-database.md).
 
@@ -73,8 +73,8 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 - **Seeds run again when auth, routing and live start in production.** Compare plans, prices and credit packs before and after the release.
 - **New ids are `cuid2`.** While old and new code run side by side, or after going back, old code that checks an id with `cuid()` may refuse a new one.
 - **Never run `scripts/rollback/*.sql` on a signed database.**
-- **Keep the tags `v1.367.4` and `v1.367.5` and their images.** The first is the way forward for an older database, the second the way back for production.
-- **If `main` gets another database change before the merge,** recheck the lists in `prisma/adoption.json` and the baselines first. Done for `v1.367.5`: [one migration](#a-migration-written-for-prisma-7-on-another-branch).
+- **Keep the tag `v1.367.4` and the last Prisma 7 release (`v1.367.6`), with their images.** The first is the way forward for an older database, the second the way back for production.
+- **If `main` gets another database change before the merge,** recheck the lists in `prisma/adoption.json` and the baselines first. Done up to `v1.367.6`: [one migration](#a-migration-written-for-prisma-7-on-another-branch).
 
 ## During the release
 
@@ -86,7 +86,7 @@ Nothing to type. Per service, look for:
 [entrypoint] migrations applied
 ```
 
-research-service also logs `applied 20261231T2238_deep_job_expiry_notice`. On a database that ran `v1.367.5` the column is
+research-service also logs `applied 20261231T2238_deep_job_expiry_notice`. On a database that ran `v1.367.5` or later the column is
 already there, so that migration is only recorded.
 
 Replicas that start together wait for each other on an advisory lock; the later ones log `prisma-8`.
@@ -114,8 +114,8 @@ schema change is lists `NOT NULL`, with their old default. The `v1.367.4` images
 were also started on an upgraded database: healthy, and sign-in worked. Three limits:
 
 - **Go back to the release the database came from.** A research database that went from `v1.367.4` straight to Prisma 8 cannot
-  start `v1.367.5`: Prisma 7 tries to add `expiryNoticeAt` again and stops with `P3018` (column already exists). Use
-  `v1.367.4` there. Production ran `v1.367.5`, so it goes back to `v1.367.5`.
+  start `v1.367.5` or `v1.367.6`: Prisma 7 tries to add `expiryNoticeAt` again and stops with `P3018` (column already exists). Use
+  `v1.367.4` there. Production ran `v1.367.5`, so it goes back to its last release before this one.
 - Rows created meanwhile have `cuid2` ids. Where the older code validated an id with `cuid()`, it can refuse one
   that does not start with `c`. Prefer fixing forward once users have written data.
 - `scripts/rollback/*.sql` belong to Prisma 7 releases. They remove a row from the Prisma 7 ledger so that the next

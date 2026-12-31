@@ -3319,6 +3319,8 @@ for a shorter request.
 
 Every `message.created` and Runtime V2 AUTO start carries `deniedModels` from the entitlements `hiddenModels`
 ([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). The send gate and the picker refuse them through the shared access check.
+The list also holds the models switched off on the plan (auth puts them on `hiddenModels`) and, added here by
+`creditModelAccessFields`, the plan rows that are not for primary use, under every provider name (2027-01-01).
 
 ## Deep research: copied sources (2026-12-30)
 

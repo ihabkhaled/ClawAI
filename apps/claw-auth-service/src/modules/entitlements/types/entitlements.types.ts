@@ -56,8 +56,8 @@ export type UserEntitlements = {
   // allow-list or deny-all policy.
   modelAccessMode: PlanModelAccessMode;
   allowedCostClasses: ModelCostClass[];
-  // `PROVIDER/bare-model` keys the plan's model credit plus unspent bought credit cannot afford (ADR-350). Empty
-  // while the rule is off; `ALL_MODELS_HIDDEN_KEY` alone when the prices could not be read.
+  // `PROVIDER/bare-model` keys the plan's model credit plus unspent bought credit cannot afford (ADR-350; none while
+  // that rule is off, `ALL_MODELS_HIDDEN_KEY` when the prices could not be read), and the models switched off on the plan.
   hiddenModels: string[];
   // Models outside `allowedCostClasses` that unspent bought credit pays for (ADR-350). Empty while the rule is off.
   creditUnlockedModels: string[];

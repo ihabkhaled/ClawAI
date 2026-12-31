@@ -46,6 +46,20 @@ describe('PlanRoutingAccessManager.allowedKeys', () => {
     expect([...(keys ?? [])].sort()).toEqual(['GEMINI/gemini-2.5-flash', 'OLLAMA/glm-5.2']);
   });
 
+  it('never offers a model the plan switched off, although its class is on the plan', async () => {
+    const { manager } = withCosts();
+    const keys = await manager.allowedKeys(
+      {
+        ...base,
+        allowedModels: [DENY_ALL],
+        allowedCostClasses: ['FREE', 'STANDARD'],
+        deniedModels: ['GEMINI/gemini-2.5-flash', 'IMAGE_GEMINI/gemini-2.5-flash'],
+      },
+      CANDIDATES,
+    );
+    expect([...(keys ?? [])]).toEqual(['OLLAMA/glm-5.2']);
+  });
+
   it('never offers an unpriced model to a cost-class plan, as the send gate refuses it', async () => {
     const { manager } = withCosts();
     const keys = await manager.allowedKeys(

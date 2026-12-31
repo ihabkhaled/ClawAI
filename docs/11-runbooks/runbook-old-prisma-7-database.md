@@ -6,12 +6,12 @@ hand. Background: [runbook-prisma-8-migration.md](runbook-prisma-8-migration.md)
 [ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md).
 
 Never run anything from `apps/<service>/deprecated-prisma7-migrations/`. That folder is reference only. Everything
-here comes from the tag `v1.367.4`. `v1.367.5` still ran Prisma 7 too. It adds one column in research-service, which the upgrade adds by itself.
+here comes from the tag `v1.367.4`. `v1.367.5` and `v1.367.6` still ran Prisma 7 too. They add one column in research-service, which the upgrade adds by itself.
 
 ## 1. When it applies
 
 - A server that was not updated for a while, an old backup that was restored, or an old development volume.
-- Not needed when the service already ran `v1.367.4` or `v1.367.5` successfully.
+- Not needed when the service already ran `v1.367.4` or a later release successfully.
 
 ## 2. How to see it
 
