@@ -17,3 +17,8 @@ export const PLAN_DEEP_RESEARCH_COST_MAX = 50_000_000;
  * form and the plan's own stored values are never affected.
  */
 export const DEEP_RESEARCH_PUBLIC_SETTING_KEY = 'deep_research.public';
+
+// invariant(db-column): the bounds of the CHECK on `plans.deep_research_retention_days`.
+export const PLAN_DEEP_RESEARCH_RETENTION_MIN = 0;
+// invariant(db-column): the upper bound of the same CHECK.
+export const PLAN_DEEP_RESEARCH_RETENTION_MAX = 3650;

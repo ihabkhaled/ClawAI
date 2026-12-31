@@ -1,3 +1,5 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
+
 import { DEEP_RESEARCH_ERROR_KEYS } from '@/constants/deep-research-chat.constants';
 import {
   DEEP_RESEARCH_ACTIVE_STATUSES,
@@ -69,6 +71,27 @@ export function plannedQueriesOf(
     : startMaxQueries;
 }
 
+/** The language and date part of a start; automatic sends nothing. Null while a choice is incomplete. */
+function scopeFieldsOf(draft: DeepResearchFormDraft): Partial<StartDeepResearchRequest> | null {
+  const chosen = draft.languageScope === DeepResearchLanguageScope.CHOSEN;
+  const custom = draft.dateScope === DeepResearchDateScope.CUSTOM;
+  const { dateFrom, dateTo } = draft;
+  const noDate = dateFrom === '' && dateTo === '';
+  const backwards = dateFrom !== '' && dateTo !== '' && dateFrom > dateTo;
+  if ((chosen && draft.researchLanguages.length === 0) || (custom && (noDate || backwards))) {
+    return null;
+  }
+  return {
+    ...(draft.languageScope === DeepResearchLanguageScope.AUTOMATIC
+      ? {}
+      : { languageScope: draft.languageScope }),
+    ...(chosen ? { researchLanguages: draft.researchLanguages } : {}),
+    ...(draft.dateScope === DeepResearchDateScope.AUTO ? {} : { dateScope: draft.dateScope }),
+    ...(custom && dateFrom !== '' ? { dateFrom } : {}),
+    ...(custom && dateTo !== '' ? { dateTo } : {}),
+  };
+}
+
 /** The request the form stands for; null while it is not complete. */
 export function startRequestOf(
   draft: DeepResearchFormDraft,
@@ -79,7 +102,8 @@ export function startRequestOf(
   const askedValid =
     asked === null ||
     (Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed);
-  if (topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid) {
+  const scope = scopeFieldsOf(draft);
+  if (topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid || scope === null) {
     return null;
   }
   const questions = questionsOf(draft.questions);
@@ -90,6 +114,7 @@ export function startRequestOf(
     ...(focus === '' ? {} : { focus }),
     ...(questions.length > 0 ? { questions } : {}),
     ...(asked === null ? {} : { maxQueries: asked }),
+    ...scope,
   };
 }
 

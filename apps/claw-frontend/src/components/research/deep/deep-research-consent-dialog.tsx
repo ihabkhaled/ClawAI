@@ -4,6 +4,7 @@ import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-r
 import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
 import { DeepResearchOptionList } from '@/components/research/deep/deep-research-option-list';
+import { DeepResearchRetentionLine } from '@/components/research/deep/deep-research-retention-line';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -33,6 +34,7 @@ export function DeepResearchConsentDialog({
   onConfirm,
   onClose,
   options = null,
+  quote = null,
 }: DeepResearchConsentDialogProps): React.ReactElement {
   // Reset to the server's start value each time the box opens.
   const [picked, setPicked] = useState<{ start: number; value: number } | null>(null);
@@ -60,6 +62,10 @@ export function DeepResearchConsentDialog({
       price: formatEstimatedUsd(value, locale),
     });
   }
+  if (budget !== null && quote !== null) {
+    title = t('deepResearchJobs.quote.title');
+    body = t('deepResearchJobs.quote.body');
+  }
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent className="max-w-md" data-testid="deep-research-consent">
@@ -79,6 +85,7 @@ export function DeepResearchConsentDialog({
             onChange={(next) => setPicked({ start: startValue, value: next })}
           />
         )}
+        <DeepResearchRetentionLine t={t} days={quote?.retentionDays} />
         <PortalPricingStageNotice />
         <PortalDeepResearchPriceRules />
         <DialogFooter className="gap-2">

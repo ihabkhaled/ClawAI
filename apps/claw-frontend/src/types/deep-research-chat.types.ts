@@ -1,4 +1,9 @@
-import type { DeepResearchMoneyView } from '@claw/shared-types';
+import type {
+  DeepResearchMoneyView,
+  DeepResearchQuote,
+  DeepResearchQuoteAnswer,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
 
 import type {
   DeepResearchPreflightWarning,
@@ -240,6 +245,8 @@ export type DeepResearchGateView = {
   smallerReportWords?: number;
   /** One-click other writers whose full report fits; empty or absent: none to offer. */
   otherModels?: DeepResearchOtherModel[];
+  /** The server's quote, when this person pays under it: the range, the options and the retention. */
+  quote?: DeepResearchQuote;
 };
 
 export type DeepResearchGateInput = {
@@ -248,6 +255,8 @@ export type DeepResearchGateInput = {
   preflight: DeepResearchPreflight | null;
   /** Set on a surface with several models: every weak model is named, and the allowance is the sum of all runs. */
   surfacePreflight?: DeepResearchSurfacePreflight | null;
+  /** The quote answer; absent or null (an older server, a failed read) keeps the allowance's answer. */
+  quoteAnswer?: DeepResearchQuoteAnswer | null;
   locale: string;
 };
 
@@ -279,6 +288,8 @@ export type DeepResearchSendCallback = (
 export type DeepResearchSendChoice = {
   /** The budget picked (micro-USD) when the job is bought with a budget; it is also the price agreed to. */
   budgetMicroUsd?: number;
+  /** The options ticked, at the quoted prices; paid inside the budget. */
+  deepResearchOptions?: DeepResearchQuoteLine[];
   smallerReport?: boolean;
   /** Write the report with this model instead of the picked one. */
   model?: { provider: string; model: string };

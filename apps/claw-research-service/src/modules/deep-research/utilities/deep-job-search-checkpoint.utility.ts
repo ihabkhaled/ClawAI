@@ -2,6 +2,7 @@ import { sliceLeaseUntil } from './deep-job-limits.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { afterUnitSearch, optionWorkOf, withOptionWork } from './deep-option-work.utility';
 import { addedTallies } from './deep-language-outcomes.utility';
+import { addedEngineStats } from './deep-routing.utility';
 import { mergeHits } from './deep-job-sources.utility';
 import { hasNewerPricePolicy } from './deep-price-policy.utility';
 import type { DeepResearchPriceLineKey } from '@claw/shared-types';
@@ -63,6 +64,8 @@ export function checkpointAfterSearch(
       inflight: [],
       pending: [...unsent, ...state.pending],
       dryQueries: phase.dryQueries,
+      drySiteQueries: phase.drySiteQueries,
+      engines: addedEngineStats(state.engines ?? {}, phase.engines),
       cachedSearches: state.cachedSearches + phase.cachedSearches,
       languages: addedTallies(state.languages ?? {}, phase.languages),
       providersUsed: [...new Set([...state.providersUsed, ...phase.providersUsed])],
@@ -111,6 +114,7 @@ export function checkpointAfterOptionSearch(
         ...state,
         cachedSearches: state.cachedSearches + phase.cachedSearches,
         languages: addedTallies(state.languages ?? {}, phase.languages),
+        engines: addedEngineStats(state.engines ?? {}, phase.engines),
         providersUsed: [...new Set([...state.providersUsed, ...phase.providersUsed])],
       },
       key,

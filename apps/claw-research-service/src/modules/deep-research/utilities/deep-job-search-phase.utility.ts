@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { withLanguageTally } from './deep-language-outcomes.utility';
+import { addedEngineStats } from './deep-routing.utility';
 import type { DeepJobQueryAnswer } from '../types/deep-discovery.types';
 import type { DeepJobPlanState, DeepJobSearchPhase } from '../types/deep-research.types';
 
@@ -21,6 +22,8 @@ export function emptySearchPhase(
     untried: [],
     hits: [],
     dryQueries: state.dryQueries,
+    drySiteQueries: state.drySiteQueries ?? 0,
+    engines: {},
     foundSomething: false,
     failed: 0,
     consecutiveFailures,
@@ -47,7 +50,9 @@ export function noteQuery(
   answer: DeepJobQueryAnswer,
   knownKeys: Set<string>,
   language?: string | null,
+  knownHosts?: Set<string>,
 ): void {
+  noteEngines(phase, answer, knownKeys);
   const found = new Set(
     answer.hits.map((hit) => hit.canonicalKey).filter((key) => !knownKeys.has(key)),
   ).size;
@@ -73,10 +78,66 @@ export function noteQuery(
   }
   phase.hits.push(...answer.hits);
   phase.dryQueries = fresh.length === 0 ? phase.dryQueries + 1 : 0;
+  if (knownHosts !== undefined) {
+    const sites = fresh.filter((hit) => !knownHosts.has(hit.host)).map((hit) => hit.host);
+    for (const site of sites) {
+      knownHosts.add(site);
+    }
+    phase.drySiteQueries = sites.length === 0 ? phase.drySiteQueries + 1 : 0;
+  }
   phase.foundSomething = phase.foundSomething || fresh.length > 0;
   phase.consecutiveFailures = 0;
   phase.cachedSearches += answer.cached;
   phase.providersUsed = [...new Set([...phase.providersUsed, ...answer.engines])];
+}
+
+/** Two askings of one query (the routed rows, then the rest) as one answer. */
+export function mergedAnswers(
+  first: DeepJobQueryAnswer,
+  next: DeepJobQueryAnswer,
+): DeepJobQueryAnswer {
+  return {
+    hits: [...first.hits, ...next.hits],
+    sent: first.sent + next.sent,
+    answered: first.answered + next.answered,
+    cached: first.cached + next.cached,
+    engines: [...new Set([...first.engines, ...next.engines])],
+    rateLimited: first.rateLimited || next.rateLimited,
+    allowanceRefused: first.allowanceRefused || next.allowanceRefused,
+    moneyRefused: first.moneyRefused || next.moneyRefused,
+    byEngine: [...(first.byEngine ?? []), ...(next.byEngine ?? [])],
+  };
+}
+
+/** Adds each row's work to the phase; a link counts for a row only when it alone found it and the job lacks it. */
+function noteEngines(
+  phase: DeepJobSearchPhase,
+  answer: DeepJobQueryAnswer,
+  knownKeys: ReadonlySet<string>,
+): void {
+  const rows = answer.byEngine ?? [];
+  const finders = new Map<string, number>();
+  for (const row of rows) {
+    for (const key of new Set(row.keys)) {
+      finders.set(key, (finders.get(key) ?? 0) + 1);
+    }
+  }
+  phase.engines = addedEngineStats(
+    phase.engines,
+    Object.fromEntries(
+      rows.map((row) => [
+        row.rowId,
+        {
+          sent: row.sent,
+          answered: row.answered,
+          unique: [...new Set(row.keys)].filter(
+            (key) => finders.get(key) === 1 && !knownKeys.has(key),
+          ).length,
+          ms: row.ms,
+        },
+      ]),
+    ),
+  );
 }
 
 /**

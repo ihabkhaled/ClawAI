@@ -6,6 +6,7 @@ import {
   DEEP_CHAT_REQUEST_KEY_PREFIX,
   DEEP_PAGE_REQUEST_KEY_PREFIX,
 } from '../constants/deep-admission.constants';
+import { scopeOf } from './deep-research-scope.utility';
 import type { InternalStartDeepJobDto, StartDeepJobDto } from '../dto/deep-job.dto';
 import type { DeepJobStartRequest } from '../types/deep-admission.types';
 
@@ -14,7 +15,15 @@ import type { DeepJobStartRequest } from '../types/deep-admission.types';
  * another user's job by choosing the same text. Without a client key every call is a new start.
  */
 export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJobStartRequest {
+  const scope = scopeOf({
+    ...(dto.languageScope === undefined ? {} : { languageScope: dto.languageScope }),
+    ...(dto.researchLanguages === undefined ? {} : { languages: dto.researchLanguages }),
+    ...(dto.dateScope === undefined ? {} : { dateScope: dto.dateScope }),
+    ...(dto.dateFrom === undefined ? {} : { dateFrom: dto.dateFrom }),
+    ...(dto.dateTo === undefined ? {} : { dateTo: dto.dateTo }),
+  });
   return {
+    ...(scope === undefined ? {} : { scope }),
     userId,
     origin: DeepResearchJobOrigin.PAGE,
     requestKey: `${DEEP_PAGE_REQUEST_KEY_PREFIX}${userId}:${dto.requestKey ?? randomUUID()}`,
@@ -60,6 +69,7 @@ export function chatStartRequestOf(dto: InternalStartDeepJobDto): DeepJobStartRe
     confirmedPaid: dto.confirmedPaid,
     confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd ?? null,
     budgetMicroUsd: dto.budgetMicroUsd ?? null,
+    ...(dto.options === undefined ? {} : { options: dto.options }),
     ...(dto.disclosureConsent === undefined ? {} : { disclosureConsent: dto.disclosureConsent }),
     requested: {},
   };

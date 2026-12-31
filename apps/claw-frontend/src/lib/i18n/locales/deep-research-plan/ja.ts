@@ -2,11 +2,22 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanJa: DeepResearchPlanTranslation = {
   line: {
+    credit: 'ディープリサーチ: クレジットからの従量払い',
+    creditKept: 'ディープリサーチ: クレジットからの従量払い。レポートの保存日数: {days}',
+    creditKeptForever: 'ディープリサーチ: クレジットからの従量払い。自動的な期限なし',
     limited: '月間のディープリサーチジョブ数: {count}',
     limitedWithPrice: '月間のディープリサーチジョブ数: {count}、超過分は1ジョブあたり{price}',
     unlimited: 'ディープリサーチ無制限',
   },
   admin: {
+    startAllowed: 'ディープリサーチを開始できる（クレジット払い）',
+    startAllowedHelp:
+      'ディープリサーチがクレジット払いになったときに使われます。無料プランと試用プランは開始できません。',
+    retentionDays: 'レポートの保存日数',
+    retentionHelp:
+      '空欄はこのプランの既定値、0 は自動的な期限なしです。変更は以降のジョブにのみ適用されます。',
+    retentionForever: '自動的な期限はありません。',
+    retentionInvalid: '0 から 3650 の整数を入力するか、空欄にしてください。',
     jobsPerMonth: '月間のディープリサーチジョブ数',
     maxCostPerJob: '1 ジョブあたりの調査予算 (USD)',
     maxCostHelp:

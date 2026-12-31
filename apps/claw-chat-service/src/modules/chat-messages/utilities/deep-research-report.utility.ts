@@ -22,7 +22,15 @@ export function sourceListMarkdown(
       const label =
         text.ownership.get(source.ownershipLabel) ?? ownershipText(source.ownershipLabel);
       const how = text.readHow.get(source.readRoute) ?? text.readHow.get('SNIPPET');
-      return `- [${String(source.index)}] ${title} - ${source.host} (${label}; ${how ?? ''}) ${safeUrl(source.url)}`;
+      const marks = [
+        ...(source.primary === true ? [text.primarySource] : []),
+        ...(source.corroboratedBy === undefined
+          ? []
+          : [`${text.alsoStatedBy} ${source.corroboratedBy.map(String).join(', ')}`]),
+      ]
+        .map((mark) => `; ${mark}`)
+        .join('');
+      return `- [${String(source.index)}] ${title} - ${source.host} (${label}; ${how ?? ''}${marks}) ${safeUrl(source.url)}`;
     })
     .join('\n');
 }

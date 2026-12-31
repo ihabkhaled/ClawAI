@@ -4,6 +4,7 @@ import { DeepResearchAllowanceLine } from '@/components/research/deep/deep-resea
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
 import { DeepResearchDisclosureDialog } from '@/components/research/deep/deep-research-disclosure-dialog';
 import { DeepResearchModelField } from '@/components/research/deep/deep-research-model-field';
+import { DeepResearchScopeFields } from '@/components/research/deep/deep-research-scope-fields';
 import { DeepResearchVoiceStart } from '@/components/research/deep/deep-research-voice-start';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,6 +19,7 @@ import {
 import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
 import { jobNeedsPayment } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetFromQuery } from '@/utilities/deep-research-budget.utility';
+import { quoteBudgetOf } from '@/utilities/deep-research-quote.utility';
 import { plannedQueriesOf } from '@/utilities/deep-research.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 import { textFieldDirection } from '@/utilities/text-direction.utility';
@@ -37,11 +39,21 @@ export function DeepResearchStartCard({
   // A job bought with a budget (the monthly jobs are used, or a budget was picked on the billing card) is paid
   // from credit: the "you are not charged money" line is for included jobs only.
   const pickedBudget = budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY));
+  // A quoted person pays from credit: the monthly count says nothing about this job.
+  const quoted = form.quote;
   const buying =
-    allowance !== null &&
-    allowance.budget !== null &&
-    (pickedBudget !== null || jobNeedsPayment(allowance));
-  const extraJob = buying && !jobNeedsPayment(allowance);
+    quoted !== null ||
+    (allowance !== null &&
+      allowance.budget !== null &&
+      (pickedBudget !== null || jobNeedsPayment(allowance)));
+  const extraJob = quoted === null && buying && !jobNeedsPayment(allowance);
+  let consentBudget =
+    allowance === null
+      ? null
+      : budgetChoiceOf(allowance.budget, allowance.creditAvailableMicroUsd, pickedBudget);
+  if (quoted !== null) {
+    consentBudget = quoteBudgetOf(quoted, pickedBudget);
+  }
   return (
     <Card data-testid="deep-research-start">
       <CardHeader>
@@ -129,7 +141,7 @@ export function DeepResearchStartCard({
                   {t('deepResearch.cost.spendStop')}
                 </p>
               )}
-              {allowance === null ? null : (
+              {allowance === null || quoted !== null ? null : (
                 <DeepResearchAllowanceLine t={t} allowance={allowance} locale={locale} />
               )}
             </div>
@@ -138,6 +150,12 @@ export function DeepResearchStartCard({
             t={t}
             model={form.draft.model}
             onPick={(model) => form.change({ model })}
+          />
+          <DeepResearchScopeFields
+            t={t}
+            locale={locale}
+            draft={form.draft}
+            onChange={form.change}
           />
           <label htmlFor="deep-focus" className="flex flex-col gap-1 text-sm font-medium">
             {t('deepResearchJobs.form.focus')}
@@ -175,15 +193,8 @@ export function DeepResearchStartCard({
           locale={locale}
           open={form.consentOpen}
           extraJob={extraJob}
-          budget={
-            allowance === null
-              ? null
-              : budgetChoiceOf(
-                  allowance.budget,
-                  allowance.creditAvailableMicroUsd,
-                  budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY)),
-                )
-          }
+          quote={quoted}
+          budget={consentBudget}
           price={allowance === null ? '' : formatEstimatedUsd(allowance.priceMicroUsd, locale)}
           isStarting={form.isStarting}
           onConfirm={form.confirmPaid}

@@ -121,6 +121,9 @@ export const useThreadDataController = ({
                     ...(research.budgetMicroUsd !== undefined
                       ? { budgetMicroUsd: research.budgetMicroUsd }
                       : {}),
+                    ...(research.deepResearchOptions !== undefined
+                      ? { deepResearchOptions: research.deepResearchOptions }
+                      : {}),
                   }
                 : {}),
               ...(research.clientRequestId !== undefined

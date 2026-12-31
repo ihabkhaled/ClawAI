@@ -220,6 +220,14 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     buyCta: 'Choose a topic and start',
     buyNoCredit: 'Add credit to buy a Deep research.',
   },
+  quote: {
+    title: 'Start Deep research',
+    body: 'Pick a spending limit: it is held from your credit, the job stops at it and still writes its report from what it found, and any unused part is refunded. A service fee applies to what is spent.',
+    kept: 'Days your report is kept: {days}',
+    keptForever: 'Your report has no automatic expiry.',
+    dailyLimit: "You reached today's spending limit for Deep research. Try again tomorrow.",
+    unavailable: 'Deep research cannot be started right now. Nothing was taken.',
+  },
   refusal: {
     noCreditOrLimit:
       'You have no credit or monthly limit left for Deep research. Add credit to start a job.',

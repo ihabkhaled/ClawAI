@@ -41,6 +41,8 @@ export const PLAN_FORM_DEFAULTS: PlanFormState = {
   // A new plan includes no Deep research until an administrator decides (the server's default).
   deepResearchJobsPerMonth: '0',
   deepResearchMaxCostPerJob: '',
+  deepResearchStartAllowed: null,
+  deepResearchRetentionDays: '',
   deepResearchJobSize: DeepResearchJobSize.STANDARD,
   // Blank = the plan uses the one global price (the server's default).
   deepResearchOveragePriceUsd: '',
@@ -159,6 +161,9 @@ export const PLAN_FEATURE_GATE_FIELDS: ReadonlyArray<{
 /** Upper bound on the plan editor's video length, matching the auth-service DTO (ten hours). */
 /** The most Threads a plan may include, per month or in total (auth's DTO bound). */
 export const PLAN_THREAD_ALLOWANCE_LIMIT = 100_000;
+
+// invariant(db-column): the CHECK's own bound on a plan's report retention, in days.
+export const PLAN_DEEP_RESEARCH_RETENTION_LIMIT = 3650;
 
 // invariant(db-column): the most Deep research jobs a plan may include in a month, matching auth's DTO bound; a field bound, never a plan's own number.
 export const PLAN_DEEP_RESEARCH_JOBS_LIMIT = 100_000;

@@ -118,6 +118,12 @@ export type PlanCatalogEntry = {
   deepResearchJobSize?: DeepResearchJobSize;
   /** What one job costs above the monthly count, micro-USD; the plan's own price when it has one, else the one global admin setting. Same switch. */
   deepResearchOveragePriceMicroUsd?: number;
+  /**
+   * Set only once Deep research is paid from credit: may this plan start a job, and the days a report is kept
+   * (0 = never deleted, null = the server says no number).
+   */
+  deepResearchPayAsYouGo?: boolean;
+  deepResearchRetentionDays?: number | null;
   /** Free requests per credit connector per UTC month. Null = unlimited, 0 = none. */
   creditConnectorFreeRequestsPerMonth: number | null;
   featureGates: PlanFeatureGatesView;

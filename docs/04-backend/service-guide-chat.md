@@ -2658,6 +2658,9 @@ Research-service checks the report allowance for page and API starts through the
 
 `budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker (the range only: a `marginBps` an older release sends is removed). See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
 
+2026-12-31: every Deep research body also takes `deepResearchOptions` (the quoted option lines, shape checked only) and
+forwards them as `options` with the budget; auth-service refuses a line that is not offered at that price.
+
 ## Update 2026-12-18 - The writer's credit allowance is checked before any search
 
 Production job (Free plan): the search ran (153 sources, vendor money spent) and the report was then refused with `PAYG_FREE_ALLOWANCE_EXHAUSTED` because the free credit-model requests were used up. The writer is the user's chosen model and counts against the user's own limits (owner decisions 5 and 7), so the start now refuses what the write would refuse.

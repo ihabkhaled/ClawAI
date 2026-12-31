@@ -80,6 +80,7 @@ export class DeepJobEnginesManager {
       answer.moneyRefused = answer.moneyRefused || part.moneyRefused;
     }
     answer.engines = [...new Set(answer.engines)];
+    answer.byEngine = answers.flatMap((part) => part.byEngine ?? []);
     return answer;
   }
 
@@ -91,7 +92,22 @@ export class DeepJobEnginesManager {
     request: DeepJobQueryRequest,
     engines: readonly DeepJobEngine[],
   ): Promise<DeepJobQueryAnswer[]> {
-    const settled = await Promise.allSettled(engines.map((engine) => this.askRow(request, engine)));
+    const settled = await Promise.allSettled(
+      engines.map(async (engine) => {
+        const startedAt = request.now();
+        const answer = await this.askRow(request, engine);
+        answer.byEngine = [
+          {
+            rowId: engine.row.id,
+            sent: answer.sent,
+            answered: answer.answered,
+            keys: answer.hits.map((hit) => hit.canonicalKey),
+            ms: Math.max(0, request.now() - startedAt),
+          },
+        ];
+        return answer;
+      }),
+    );
     const answers: DeepJobQueryAnswer[] = [];
     const broken: unknown[] = [];
     for (const [index, result] of settled.entries()) {
@@ -143,7 +159,7 @@ export class DeepJobEnginesManager {
             {
               query: request.query,
               maxResults: tunables.resultsPerPage,
-              filters: engineFiltersOf(request.meta),
+              filters: engineFiltersOf(request.meta, request.window),
               start: (page - 1) * tunables.resultsPerPage,
             },
             row,

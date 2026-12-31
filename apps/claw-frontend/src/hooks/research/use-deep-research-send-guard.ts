@@ -73,7 +73,20 @@ export function useDeepResearchSendGuard({
       const eligibility = queryClient.getQueryData<DeepResearchEligibility>(
         queryKeys.deepResearch.eligibility(),
       );
+      // Read every time: credit and today's limit move. A failed read keeps the allowance's answer.
+      const quoteAnswer =
+        (eligibility?.allowance ?? null) === null
+          ? null
+          : await queryClient
+              .fetchQuery({
+                queryKey: queryKeys.deepResearch.quote(),
+                queryFn: () => deepResearchRepository.quote(),
+                staleTime: 0,
+                retry: false,
+              })
+              .catch(() => null);
       const view = buildDeepResearchGate({
+        quoteAnswer,
         eligibleAllowance: eligibility?.allowance ?? null,
         preflight,
         surfacePreflight,

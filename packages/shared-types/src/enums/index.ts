@@ -94,6 +94,9 @@ export {
   DeepResearchReportCallRefusal,
   DeepResearchSourceType,
   DeepResearchStage,
+  DEEP_RESEARCH_LANGUAGES,
+  DeepResearchDateScope,
+  DeepResearchLanguageScope,
 } from './deep-research.enum';
 export {
   DeepResearchBudgetChoice,

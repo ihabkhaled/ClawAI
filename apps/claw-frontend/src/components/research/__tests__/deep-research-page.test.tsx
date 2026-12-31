@@ -1,3 +1,4 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -5,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DeepResearchPage from '@/app/(portal)/deep-research/page';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
+import { DEEP_RESEARCH_EMPTY_FORM } from '@/constants/deep-research.constants';
 import {
   DeepResearchAvailability,
   DeepResearchJobStatus,
@@ -474,6 +476,7 @@ describe('the composer link', () => {
 
 describe('the start request', () => {
   const draft = {
+    ...DEEP_RESEARCH_EMPTY_FORM,
     topic: 'solar panels',
     focus: '',
     model: null,
@@ -485,6 +488,25 @@ describe('the start request', () => {
     expect(startRequestOf(draft, 100)?.questions).toEqual(['cost?']);
     expect(startRequestOf({ ...draft, maxQueries: '500' }, 100)).toBeNull();
     expect(startRequestOf({ ...draft, maxQueries: '2' }, 100)).toBeNull();
+  });
+
+  it('sends nothing for automatic and only a complete language or date choice', () => {
+    expect(startRequestOf(draft, 100)).not.toHaveProperty('languageScope');
+    const chosen = { ...draft, languageScope: DeepResearchLanguageScope.CHOSEN };
+    expect(startRequestOf(chosen, 100)).toBeNull();
+    expect(startRequestOf({ ...chosen, researchLanguages: ['sw'] }, 100)).toMatchObject({
+      languageScope: 'CHOSEN',
+      researchLanguages: ['sw'],
+    });
+    const custom = { ...draft, dateScope: DeepResearchDateScope.CUSTOM };
+    expect(startRequestOf(custom, 100)).toBeNull();
+    expect(
+      startRequestOf({ ...custom, dateFrom: '2026-02-01', dateTo: '2026-01-01' }, 100),
+    ).toBeNull();
+    expect(startRequestOf({ ...custom, dateFrom: '2026-01-01' }, 100)).toMatchObject({
+      dateScope: 'CUSTOM',
+      dateFrom: '2026-01-01',
+    });
   });
 });
 

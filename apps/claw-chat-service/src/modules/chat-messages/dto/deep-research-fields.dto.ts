@@ -1,3 +1,4 @@
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { DEEP_RESEARCH_FOCUS_MAX_CHARS } from '../constants/deep-research.constants';
@@ -18,7 +19,23 @@ export const disclosureConsentField = z
   })
   .optional();
 
+/**
+ * The options a person added to their budget, as quoted. Only the shape is checked here: auth-service refuses a
+ * line that is not offered at this price.
+ */
+export const deepResearchOptionsField = z
+  .array(
+    z.strictObject({
+      key: z.enum(DeepResearchPriceLineKey).exclude([DeepResearchPriceLineKey.BASE]),
+      priceMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+      plannedUnits: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    }),
+  )
+  .max(Object.keys(DeepResearchPriceLineKey).length)
+  .optional();
+
 export const deepResearchFields = {
+  deepResearchOptions: deepResearchOptionsField,
   // The user saw the price of one Deep research job above their monthly count and agreed.
   confirmedPaid: z.boolean().optional(),
   // Believed only together with confirmedPaid, and only when it equals the price research-service served.

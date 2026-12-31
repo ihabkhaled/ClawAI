@@ -76,6 +76,9 @@ export function useDeepResearchSuggestion(
           ...(choice?.budgetMicroUsd === undefined
             ? {}
             : { budgetMicroUsd: choice.budgetMicroUsd }),
+          ...(choice?.deepResearchOptions === undefined
+            ? {}
+            : { deepResearchOptions: choice.deepResearchOptions }),
         });
       };
     void chatRepository

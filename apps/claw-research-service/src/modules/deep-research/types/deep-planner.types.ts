@@ -1,3 +1,4 @@
+import type { DeepPlanDateHint } from './deep-research-scope.types';
 import type { DeepResearchSourceType } from '@claw/shared-types';
 
 import type { ResearchJob, ResearchJobSource } from '../../../generated/prisma';
@@ -38,6 +39,7 @@ export type DeepPlannerLimits = {
   gapMaxRounds: number;
   gapQueriesPerRound: number;
   gapMinNotes: number;
+  minNewSitesPerRound: number;
   followUpSharePercent: number;
   copyOverlapPercent: number;
   windowMinutes: number;
@@ -97,6 +99,8 @@ export type DeepHandoverLimits = Pick<
 >;
 
 /** The job's `researchPlan` column: what the planner decided and where the later steps stand. */
+export type DeepRoundRecord = { sites: number; conflicts: number; weak: number };
+
 export type DeepResearchPlanDocument = {
   version: 1;
   /** MODEL when the planner answer passed the vetting, CODE when the job runs on its own queries. */
@@ -110,10 +114,14 @@ export type DeepResearchPlanDocument = {
   reserve: DeepPlanQuery[];
   languages: string[];
   countries: string[];
+  /** What the planner inferred about time; absent on an older plan or a code plan. */
+  dateHint?: DeepPlanDateHint;
   catalogSites: DeepPlanCatalogSite[];
   /** How many queries the plan handed to search (`queries.length` when the plan was saved). */
   scheduled: number;
   gapRounds: number;
+  /** What the job held when each follow-up round started. */
+  rounds?: DeepRoundRecord[];
   handover: DeepPlanHandover | null;
 };
 

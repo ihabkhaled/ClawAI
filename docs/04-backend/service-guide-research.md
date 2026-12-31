@@ -2124,7 +2124,8 @@ Code: `DeepJobDecisionsService.pause/resume`, `DeepJobPauseManager`, `ResearchJo
 
 - `GET research/deep/quote` (signed in, `RESEARCH_USE`) passes auth-service's quote on. It answers `{quote: null, reason: null}`
   while this image runs only rule 1, for a user with no access, and when auth-service cannot answer.
-- `POST research/deep/jobs` takes `options` with `budgetMicroUsd`; without a budget they are never sent. Chat starts send none.
+- `POST research/deep/jobs` takes `options` with `budgetMicroUsd`; without a budget they are never sent. Since 2026-12-31 the
+  internal chat start takes them too.
 - The admit answer's `optionCaps` are stored on `research_jobs.optionCaps` (migration `20261231090000_deep_job_option_caps`,
   nullable) and never appear in a user answer.
 - **Holds.** An option holds at most its cap (calls in flight and unknown ones count at their hold). The job's own line never
@@ -2353,3 +2354,19 @@ address is cleaned from `http` to the next space, so a bracket cannot hide a tok
 - **Report line.** chat-service now keeps `coverage.languageOutcomes` (its schema used to drop it) and the code-written
   coverage line names, in the report's language, the languages with no relevant result, with a failed search and never
   searched. The report's own language is never listed as not searched.
+
+## Update 2026-12-31 - routing, language and date scope, stop rules, source marks
+
+- **Scope.** `POST /research/deep/jobs` accepts `languageScope` (`SINGLE`, `AUTOMATIC`, `CHOSEN` with
+  `researchLanguages`, `ALL`), `dateScope` (`AUTO`, `DAY`, `WEEK`, `MONTH`, `YEAR`, `ALL_TIME`, `CUSTOM` with
+  `dateFrom`/`dateTo`). Stored in `planState.scope`; a scoped job takes no reused addresses. The internal chat start
+  has no such fields.
+- **Languages.** `DEEP_RESEARCH_LANGUAGES` (shared-types) is the "all" list. Missing languages are asked of the planner
+  role in batches, inside the job's money cap; first searches are never held back for a later round.
+- **Dates.** `deep-research-scope.utility.ts`; the planner reply may carry `recency` and `eventDate`. Filters
+  `publishedFrom`/`publishedTo` are part of the search cache key.
+- **Routing.** `research.deepRouting.adaptiveEnabled` (off), `.sampleQueries`, `.enginesPerQuery`
+  (`deep-routing.utility.ts`). Options' searches always ask every row.
+- **Stop.** `research.deepStop.maxQueriesWithoutNewSite`, `research.deepStop.minNewSitesPerRound`; each round's sites,
+  conflicts and weak sub-questions are kept in the plan's `rounds`.
+- **Marks.** `deep-source-agreement.utility.ts`: evidence sources carry `primary`, `corroboratedBy`, `differsFrom`.

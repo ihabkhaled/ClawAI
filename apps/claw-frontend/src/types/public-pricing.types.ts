@@ -92,6 +92,9 @@ type PublicPlanCoreFields = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
+  /** Set only once Deep research is paid from credit. */
+  deepResearchPayAsYouGo?: boolean;
+  deepResearchRetentionDays?: number | null;
   prices: readonly PublicPlanPrice[];
   features: readonly PublicPlanFeature[];
 };

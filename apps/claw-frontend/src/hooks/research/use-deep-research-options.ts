@@ -21,6 +21,7 @@ export function useDeepResearchOptions(enabled: boolean): UseDeepResearchOptions
   });
   const choice = enabled && !answer.isError ? optionsChoiceOf(answer.data?.quote, picked) : null;
   return {
+    quote: enabled && !answer.isError ? (answer.data?.quote ?? null) : null,
     choice:
       choice === null
         ? null

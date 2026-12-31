@@ -37,6 +37,7 @@ import type {
   SearchResponse,
   SearchResult,
 } from '../types/search.types';
+import { braveFreshnessOf, publishedRangeOf } from '../utilities/search-date-filter.utility';
 
 @Injectable()
 export class BraveAdapter implements SearchAdapter {
@@ -78,6 +79,13 @@ export class BraveAdapter implements SearchAdapter {
     const url = llmContext
       ? this.contextUrl(context.baseUrl, request.query, request.maxResults, this.countryOf(request))
       : this.webUrl(context.baseUrl, request.query, request.maxResults, this.countryOf(request));
+    const freshness = braveFreshnessOf(
+      publishedRangeOf(request.filters),
+      new Date().toISOString().slice(0, 10),
+    );
+    if (freshness !== null) {
+      url.searchParams.set('freshness', freshness);
+    }
     await context.onNetworkCall?.();
     const response = await fetch(url, {
       headers: this.buildHeaders(context),

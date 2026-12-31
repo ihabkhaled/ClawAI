@@ -187,6 +187,9 @@ export const useMessageComposerState = ({
               ...(choice?.budgetMicroUsd === undefined
                 ? {}
                 : { budgetMicroUsd: choice.budgetMicroUsd }),
+              ...(choice?.deepResearchOptions === undefined
+                ? {}
+                : { deepResearchOptions: choice.deepResearchOptions }),
             };
       const maskFileId = consumeMaskFor(sentFileIds);
       const sentPluginRefs = pluginMentions.payload.pluginRefs;

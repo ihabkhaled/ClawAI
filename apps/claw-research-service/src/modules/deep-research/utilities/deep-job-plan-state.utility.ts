@@ -1,3 +1,4 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { ResearchSourceType } from '../../../generated/prisma';
@@ -38,6 +39,27 @@ const planStateSchema = z.object({
     .default({}),
   searchUnits: z
     .object({ answered: z.number().int().min(0), failed: z.number().int().min(0) })
+    .optional(),
+  drySiteQueries: z.number().int().min(0).optional(),
+  engines: z
+    .record(
+      z.string(),
+      z.object({
+        sent: z.number().min(0),
+        answered: z.number().min(0),
+        unique: z.number().min(0),
+        ms: z.number().min(0),
+      }),
+    )
+    .optional(),
+  scope: z
+    .object({
+      languageScope: z.enum(DeepResearchLanguageScope).optional(),
+      languages: z.array(z.string()).optional(),
+      dateScope: z.enum(DeepResearchDateScope).optional(),
+      dateFrom: z.string().optional(),
+      dateTo: z.string().optional(),
+    })
     .optional(),
   optionWork: z
     .record(

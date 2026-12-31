@@ -582,10 +582,10 @@ export class DeepResearchAdmissionService {
       startedByAdmin: context.facts.isAdmin,
       caps,
       reserveMicroUsd: reserveFor(caps, context.prices),
-      planState: initialPlanState({
-        topic: request.topic,
-        questions: request.questions,
-      }),
+      planState: initialPlanState(
+        { topic: request.topic, questions: request.questions },
+        request.scope,
+      ),
       now,
       expiresAt: this.expiryOf(now),
     };

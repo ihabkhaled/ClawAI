@@ -148,6 +148,22 @@ describe('PlanCatalogService', () => {
         ]);
       });
 
+      it('says who pays from credit only once the newer price rule is in force', async () => {
+        settings.isEnabled.mockResolvedValue(true);
+        plans.findAll.mockResolvedValue([
+          plan({ deepResearchStartAllowed: true, deepResearchRetentionDays: 0 }),
+          plan({ id: 'f', slug: 'f', isDefault: true, deepResearchStartAllowed: true }),
+        ] as never);
+        const before = await service.listCatalog();
+        settings.find.mockResolvedValue({ value: '2026-12-31' });
+        const after = await service.listCatalog();
+
+        expect(before.some((e) => 'deepResearchPayAsYouGo' in e)).toBe(false);
+        expect(after.map((e) => e.deepResearchPayAsYouGo)).toEqual([true, false]);
+        expect(after[0]?.deepResearchRetentionDays).toBe(0);
+        expect(after[0]).not.toHaveProperty('deepResearchStartAllowed');
+      });
+
       it('leaves them out until the feature has launched', async () => {
         plans.findAll.mockResolvedValue([plan({})] as never);
 

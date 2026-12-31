@@ -29,6 +29,9 @@ export type DeepResearchReportText = {
   sources: string;
   coverage: string;
   coverageLanguages: string;
+  /** Marks beside a source in the list, decided by code. `alsoStatedBy` is followed by source numbers. */
+  primarySource: string;
+  alsoStatedBy: string;
   /** The planned languages that gave nothing, by why (plan 6.4). A failed search is never "nothing found". */
   languagesNothing: string;
   languagesFailed: string;
@@ -75,6 +78,8 @@ type Words = {
   readHow: readonly string[];
   /** State-run, mainstream, independent, not labelled. */
   ownership: readonly string[];
+  /** Primary source, also stated by. */
+  marks: readonly [string, string];
 };
 
 const mapOf = (keys: readonly string[], values: readonly string[]): ReadonlyMap<string, string> =>
@@ -103,6 +108,8 @@ function textOf(words: Words): DeepResearchReportText {
     cardRunRefused: `${words.card[2]} ${words.notCounted}`,
     readHow: mapOf(READ_ROUTES, words.readHow),
     ownership: mapOf(OWNERSHIP, words.ownership),
+    primarySource: words.marks[0],
+    alsoStatedBy: words.marks[1],
   };
 }
 
@@ -141,6 +148,7 @@ const ENGLISH = textOf({
     'search snippet only',
   ],
   ownership: ['state-run', 'mainstream', 'independent', 'not labelled'],
+  marks: ['primary source', 'also stated by'],
 });
 
 /**
@@ -187,6 +195,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'مقتطف البحث فقط',
       ],
       ownership: ['تديره الدولة', 'إعلام رئيسي', 'مستقل', 'بلا تصنيف'],
+      marks: ['مصدر أولي', 'يذكره أيضًا'],
       card: [
         'اكتمل البحث العميق. يجيب كل نموذج من هذه المصادر نفسها، أدناه.',
         'لم يجد البحث العميق مصادر لهذا السؤال، لذا لم يُسأل أي نموذج.',
@@ -235,6 +244,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'extrait de recherche seulement',
       ],
       ownership: ["d'État", 'grand public', 'indépendant', 'non classé'],
+      marks: ['source primaire', 'confirmé aussi par'],
       card: [
         'La recherche approfondie est terminée. Chaque modèle répond à partir de ces mêmes sources, ci-dessous.',
         "La recherche approfondie n'a trouvé aucune source pour cette question, aucun modèle n'a donc été interrogé.",
@@ -288,6 +298,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'solo estratto di ricerca',
       ],
       ownership: ['statale', 'mainstream', 'indipendente', 'non classificata'],
+      marks: ['fonte primaria', 'riportato anche da'],
       card: [
         'La ricerca approfondita è terminata. Ogni modello risponde da queste stesse fonti, qui sotto.',
         'La ricerca approfondita non ha trovato fonti per questa domanda, quindi nessun modello è stato interrogato.',
@@ -341,6 +352,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'nur Suchauszug',
       ],
       ownership: ['staatlich', 'Mainstream', 'unabhängig', 'nicht eingestuft'],
+      marks: ['Primärquelle', 'auch genannt von'],
       card: [
         'Die Tiefenrecherche ist abgeschlossen. Jedes Modell antwortet aus denselben Quellen, unten.',
         'Die Tiefenrecherche hat für diese Frage keine Quellen gefunden, daher wurde kein Modell gefragt.',
@@ -388,6 +400,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'solo fragmento de búsqueda',
       ],
       ownership: ['estatal', 'convencional', 'independiente', 'sin clasificar'],
+      marks: ['fuente primaria', 'también lo afirman'],
       card: [
         'La investigación profunda ha terminado. Cada modelo responde a partir de estas mismas fuentes, abajo.',
         'La investigación profunda no encontró fuentes para esta pregunta, así que no se consultó a ningún modelo.',
@@ -435,6 +448,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'только фрагмент из поиска',
       ],
       ownership: ['государственный', 'массовый', 'независимый', 'без метки'],
+      marks: ['первоисточник', 'то же у'],
       card: [
         'Глубокое исследование завершено. Каждая модель отвечает по этим же источникам, ниже.',
         'Глубокое исследование не нашло источников по этому вопросу, поэтому ни одна модель не спрашивалась.',
@@ -483,6 +497,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'apenas trecho da busca',
       ],
       ownership: ['estatal', 'convencional', 'independente', 'sem classificação'],
+      marks: ['fonte primária', 'também afirmado por'],
       card: [
         'A pesquisa profunda terminou. Cada modelo responde a partir destas mesmas fontes, abaixo.',
         'A pesquisa profunda não encontrou fontes para esta pergunta, então nenhum modelo foi consultado.',
@@ -529,6 +544,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'केवल खोज अंश',
       ],
       ownership: ['सरकारी', 'मुख्यधारा', 'स्वतंत्र', 'अवर्गीकृत'],
+      marks: ['प्राथमिक स्रोत', 'यह भी कहा है'],
       card: [
         'गहन शोध पूरा हुआ। हर मॉडल इन्हीं स्रोतों से उत्तर देता है, नीचे।',
         'गहन शोध को इस प्रश्न के लिए कोई स्रोत नहीं मिला, इसलिए किसी मॉडल से नहीं पूछा गया।',
@@ -576,6 +592,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         '検索スニペットのみ',
       ],
       ownership: ['国営', '主流', '独立系', 'ラベルなし'],
+      marks: ['一次情報源', '同様の記述'],
       card: [
         'ディープリサーチが完了しました。各モデルは下の同じ情報源から回答します。',
         'ディープリサーチはこの質問の情報源を見つけられなかったため、どのモデルにも質問していません。',
@@ -621,6 +638,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'เฉพาะข้อความตัดตอนจากการค้นหา',
       ],
       ownership: ['รัฐบาลดำเนินการ', 'สื่อกระแสหลัก', 'อิสระ', 'ไม่ได้จัดประเภท'],
+      marks: ['แหล่งข้อมูลปฐมภูมิ', 'ระบุไว้เช่นกันโดย'],
       card: [
         'การวิจัยเชิงลึกเสร็จแล้ว แต่ละโมเดลตอบจากแหล่งข้อมูลเดียวกันนี้ ด้านล่าง',
         'การวิจัยเชิงลึกไม่พบแหล่งข้อมูลสำหรับคำถามนี้ จึงไม่ได้ถามโมเดลใด',
@@ -667,6 +685,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         'فقط گزیدهٔ جست‌وجو',
       ],
       ownership: ['دولتی', 'جریان اصلی', 'مستقل', 'بدون برچسب'],
+      marks: ['منبع دست اول', 'همچنین در'],
       card: [
         'پژوهش عمیق تمام شد. هر مدل از همین منابع پاسخ می‌دهد، در ادامه.',
         'پژوهش عمیق برای این پرسش منبعی نیافت، پس از هیچ مدلی پرسیده نشد.',
@@ -712,6 +731,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
         '仅搜索摘要',
       ],
       ownership: ['官方背景', '主流', '独立', '未标注'],
+      marks: ['一手来源', '同样见于'],
       card: [
         '深度研究已完成。每个模型都根据下面这些相同的来源作答。',
         '深度研究没有为此问题找到来源，因此没有询问任何模型。',

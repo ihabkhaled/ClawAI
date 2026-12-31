@@ -12,6 +12,10 @@ const { settings } = researchSettingsRegistry;
  */
 export function readDeepDiscoveryTunables(reader?: CachedSettingsReader): DeepDiscoveryTunables {
   return {
+    adaptiveRoutingEnabled: readResearchSetting(reader, settings.adaptiveRoutingEnabled),
+    routingSampleQueries: readResearchSetting(reader, settings.routingSampleQueries),
+    routingEnginesPerQuery: readResearchSetting(reader, settings.routingEnginesPerQuery),
+    maxQueriesWithoutNewSite: readResearchSetting(reader, settings.maxQueriesWithoutNewSite),
     pagesPerQuery: readResearchSetting(reader, settings.pagesPerQuery),
     resultsPerPage: readResearchSetting(reader, settings.resultsPerPage),
     rateLimitBackoffMs: readResearchSetting(reader, settings.rateLimitBackoffMs),

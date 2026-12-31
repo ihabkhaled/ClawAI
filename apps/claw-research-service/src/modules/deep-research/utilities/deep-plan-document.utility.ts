@@ -21,6 +21,12 @@ const documentShape = z.object({
   reserve: z.array(queryShape).default([]),
   languages: z.array(z.string()),
   countries: z.array(z.string()),
+  dateHint: z
+    .object({
+      recency: z.enum(['day', 'week', 'month', 'year', 'all']),
+      eventDate: z.string().nullable(),
+    })
+    .optional(),
   catalogSites: z.array(
     z.object({
       domain: z.string(),
@@ -31,6 +37,9 @@ const documentShape = z.object({
   ),
   scheduled: z.number().int().min(0),
   gapRounds: z.number().int().min(0),
+  rounds: z
+    .array(z.object({ sites: z.number(), conflicts: z.number(), weak: z.number() }))
+    .optional(),
   handover: z
     .object({
       requestedAt: z.string(),

@@ -46,6 +46,7 @@ import { RESEARCH_DEEP_NOTES_SETTING_TEXT } from '@/lib/i18n/locales/registry-se
 import { RESEARCH_DEEP_PLANNER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-planner';
 import { RESEARCH_DEEP_REPORT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-report';
 import { RESEARCH_DEEP_REUSE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-reuse';
+import { RESEARCH_DEEP_ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-routing';
 import { RESEARCH_HEADLESS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-headless';
 import { RESEARCH_VENDOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-vendor';
 import { RESEARCH_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-worker';
@@ -91,6 +92,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...RESEARCH_ADMISSION_SETTING_TEXT,
   ...RESEARCH_DEEP_REPORT_SETTING_TEXT,
   ...RESEARCH_DEEP_PLANNER_SETTING_TEXT,
+  ...RESEARCH_DEEP_ROUTING_SETTING_TEXT,
   ...RESEARCH_DEEP_REUSE_SETTING_TEXT,
   ...RESEARCH_DEEP_NOTES_SETTING_TEXT,
   ...RESEARCH_CATALOG_SETTING_TEXT,

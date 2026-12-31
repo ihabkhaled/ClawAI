@@ -223,6 +223,14 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     buyCta: 'テーマを選んで開始',
     buyNoCredit: 'ディープリサーチを購入するにはクレジットを追加してください。',
   },
+  quote: {
+    title: 'ディープリサーチを開始',
+    body: '利用上限を選んでください。クレジットから確保され、ジョブは上限で停止して、それまでの情報でレポートを作成します。未使用分は返金されます。利用分にはサービス料がかかります。',
+    kept: 'レポートの保存日数: {days}',
+    keptForever: 'レポートに自動的な期限はありません。',
+    dailyLimit: '本日のディープリサーチの利用上限に達しました。明日もう一度お試しください。',
+    unavailable: '現在ディープリサーチを開始できません。料金は引かれていません。',
+  },
   refusal: {
     noCreditOrLimit:
       'ディープリサーチに使えるクレジットも月間上限も残っていません。ジョブを始めるにはクレジットを追加してください。',

@@ -37,6 +37,7 @@ import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import { allowanceLineOf } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetTermsOf } from '@/utilities/deep-research-budget.utility';
+import { quoteBudgetOf, quoteRefusalOf } from '@/utilities/deep-research-quote.utility';
 import { deepJobPollDelayMs, isDeepJobOver } from '@/utilities/deep-research-status.utility';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -157,11 +158,45 @@ function preflightNotices(input: DeepResearchGateInput): DeepResearchGateNotice[
     ]);
 }
 
+/**
+ * The box of a person who pays under the server's quote: its answer replaces the monthly count. Null when
+ * the server quotes nothing and refuses nothing (the older price rule, an administrator).
+ */
+function quotedGate(input: DeepResearchGateInput): DeepResearchGateView | null {
+  const quote = input.quoteAnswer?.quote ?? null;
+  const reason = input.quoteAnswer?.reason ?? null;
+  if (reason !== null) {
+    const refusal = quoteRefusalOf(reason);
+    return {
+      kind: refusal.kind,
+      notices: refusal.kind === DeepResearchGateKind.NO_CREDIT ? [] : [{ key: refusal.noticeKey }],
+      price: null,
+      priceMicroUsd: null,
+    };
+  }
+  const budget = quote === null ? null : quoteBudgetOf(quote);
+  if (quote === null || budget === null) {
+    return null;
+  }
+  return {
+    kind: DeepResearchGateKind.PAID,
+    notices: preflightNotices(input),
+    price: formatMicroUsd(budget.initialMicroUsd, input.locale),
+    priceMicroUsd: budget.initialMicroUsd,
+    budget,
+    quote,
+  };
+}
+
 /** What the box before sending must say, from the latest answers. `NONE` means send at once. */
 export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearchGateView {
   const { eligibleAllowance: allowance, surfacePreflight, preflight, locale } = input;
   if (allowance === null) {
     return { kind: DeepResearchGateKind.NONE, notices: [], price: null, priceMicroUsd: null };
+  }
+  const quoted = quotedGate(input);
+  if (quoted !== null) {
+    return quoted;
   }
   const price = formatMicroUsd(allowance.priceMicroUsd, locale);
   if (allowance.blockedBy === DeepResearchBlockReason.NO_CREDIT_OR_LIMIT) {

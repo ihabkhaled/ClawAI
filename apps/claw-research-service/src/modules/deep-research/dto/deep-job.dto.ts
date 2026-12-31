@@ -1,8 +1,14 @@
-import { DeepResearchBudgetChoice, DeepResearchPriceLineKey } from '@claw/shared-types';
+import {
+  DeepResearchBudgetChoice,
+  DeepResearchDateScope,
+  DeepResearchLanguageScope,
+  DeepResearchPriceLineKey,
+} from '@claw/shared-types';
 import { z } from 'zod';
 
 import { RESEARCH_THREAD_ID_MAX_LENGTH } from '../../../common/constants/research-engine.constants';
 import {
+  DEEP_CHOSEN_LANGUAGES_MAX,
   DEEP_CONTEXT_SUMMARY_MAX_CHARS,
   DEEP_FOCUS_MAX_CHARS,
   DEEP_JOB_OPTION_UNITS_MAX,
@@ -119,6 +125,12 @@ export const startDeepJobSchema = z
     questions: questionsSchema.optional(),
     focus: focusSchema.optional(),
     language: languageSchema.optional(),
+    /** Which languages to search; independent of `language`, which is what the report is written in. */
+    languageScope: z.enum(DeepResearchLanguageScope).optional(),
+    researchLanguages: z.array(languageSchema).min(1).max(DEEP_CHOSEN_LANGUAGES_MAX).optional(),
+    dateScope: z.enum(DeepResearchDateScope).optional(),
+    dateFrom: z.iso.date().optional(),
+    dateTo: z.iso.date().optional(),
     /** Optional: without one chat-service writes the report with the user's default model, then the admin writer list. */
     model: deepJobModelSchema.optional(),
     requestKey: requestKeySchema.optional(),
@@ -143,6 +155,19 @@ export const startDeepJobSchema = z
     acknowledgeUsage: z.boolean().optional(),
   })
   .strict()
+  .refine(
+    ({ languageScope, researchLanguages }) =>
+      (languageScope === DeepResearchLanguageScope.CHOSEN) === (researchLanguages !== undefined),
+    { path: ['researchLanguages'], message: 'goes with the chosen languages, and only with them' },
+  )
+  .refine(
+    ({ dateScope, dateFrom, dateTo }) =>
+      dateScope === DeepResearchDateScope.CUSTOM
+        ? (dateFrom !== undefined || dateTo !== undefined) &&
+          (dateFrom === undefined || dateTo === undefined || dateFrom <= dateTo)
+        : dateFrom === undefined && dateTo === undefined,
+    { path: ['dateFrom'], message: 'custom dates need a start or an end, in order' },
+  )
   .refine(
     ({ budgetChoice, budgetMicroUsd, secondLimitMicroUsd }) =>
       budgetChoice === DeepResearchBudgetChoice.CONTINUE_TO_SECOND_LIMIT
@@ -188,6 +213,8 @@ export const internalStartDeepJobSchema = z
     confirmedPaid: z.boolean().default(false),
     confirmedPriceMicroUsd: priceSchema.optional(),
     budgetMicroUsd: budgetSchema.optional(),
+    /** Options added to a bought budget, at the price shown by the quote. */
+    options: optionsSchema.optional(),
     /** The optional focus box of a chat send: it steers the plan and is part of the text consent covers. */
     focus: focusSchema.optional(),
     disclosureConsent: disclosureConsentSchema.optional(),

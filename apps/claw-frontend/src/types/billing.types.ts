@@ -51,6 +51,9 @@ export type BillingPlan = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
+  /** Set only once Deep research is paid from credit. */
+  deepResearchPayAsYouGo?: boolean;
+  deepResearchRetentionDays?: number | null;
   // Connector-credit rate in basis points. Optional because an older
   // payment-service omits it; 0 and absent both mean "grants none", and the
   // card says so rather than deriving a figure from undefined.

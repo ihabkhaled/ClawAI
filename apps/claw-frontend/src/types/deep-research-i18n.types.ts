@@ -13,6 +13,25 @@ export type DeepResearchLocaleTranslation = {
     start: string;
     starting: string;
   };
+  scope: {
+    advanced: string;
+    languages: string;
+    languageAutomatic: string;
+    languageSingle: string;
+    languageChosen: string;
+    languageAll: string;
+    languagesHint: string;
+    dates: string;
+    dateAuto: string;
+    dateDay: string;
+    dateWeek: string;
+    dateMonth: string;
+    dateYear: string;
+    dateAll: string;
+    dateCustom: string;
+    from: string;
+    to: string;
+  };
   disclosure: {
     withdraw: string;
     withdrawTitle: string;

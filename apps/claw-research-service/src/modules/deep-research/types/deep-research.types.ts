@@ -7,6 +7,7 @@ import type {
   DeepResearchMoneyView,
   DeepResearchPause,
 } from '@claw/shared-types';
+import type { DeepResearchScope } from './deep-research-scope.types';
 import type {
   ResearchJob,
   ResearchJobStatus,
@@ -17,7 +18,7 @@ import type {
 } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
-import type { DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
+import type { DeepEngineStats, DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
 import type { DeepJobOptionTerms, DeepJobOptionWork } from './deep-job-option.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import type { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
@@ -150,6 +151,12 @@ export type DeepJobPlanState = {
   searchUnits?: DeepJobSearchUnits;
   /** The work of the options a person added, by price line. Absent on a job without options. */
   optionWork?: Record<string, DeepJobOptionWork>;
+  /** Answered searches in a row that brought no new website. */
+  drySiteQueries?: number;
+  /** What each engine row did for this job; adaptive routing ranks them with it. */
+  engines?: Record<string, DeepEngineStats>;
+  /** The language and date choices of the person; absent = automatic. */
+  scope?: DeepResearchScope;
 };
 
 /** One unit = one search, however many engines and result pages it was sent to. */
@@ -414,6 +421,8 @@ export type DeepJobSliceContext = {
 };
 
 export type DeepJobSearchPhase = {
+  drySiteQueries: number;
+  engines: Record<string, DeepEngineStats>;
   attempted: string[];
   /** Charged but never sent: given back. */
   untried: string[];

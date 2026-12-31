@@ -1,3 +1,5 @@
+import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
+
 import {
   DeepResearchDisclosureCategory,
   DeepResearchAvailability,
@@ -48,7 +50,33 @@ export const DEEP_RESEARCH_EMPTY_FORM: DeepResearchFormDraft = {
   model: null,
   questions: '',
   maxQueries: '',
+  languageScope: DeepResearchLanguageScope.AUTOMATIC,
+  researchLanguages: [],
+  dateScope: DeepResearchDateScope.AUTO,
+  dateFrom: '',
+  dateTo: '',
 };
+
+export const DEEP_RESEARCH_LANGUAGE_SCOPE_KEYS: ReadonlyArray<
+  readonly [DeepResearchLanguageScope, string]
+> = [
+  [DeepResearchLanguageScope.AUTOMATIC, 'deepResearch.scope.languageAutomatic'],
+  [DeepResearchLanguageScope.SINGLE, 'deepResearch.scope.languageSingle'],
+  [DeepResearchLanguageScope.CHOSEN, 'deepResearch.scope.languageChosen'],
+  [DeepResearchLanguageScope.ALL, 'deepResearch.scope.languageAll'],
+];
+
+export const DEEP_RESEARCH_DATE_SCOPE_KEYS: ReadonlyArray<
+  readonly [DeepResearchDateScope, string]
+> = [
+  [DeepResearchDateScope.AUTO, 'deepResearch.scope.dateAuto'],
+  [DeepResearchDateScope.DAY, 'deepResearch.scope.dateDay'],
+  [DeepResearchDateScope.WEEK, 'deepResearch.scope.dateWeek'],
+  [DeepResearchDateScope.MONTH, 'deepResearch.scope.dateMonth'],
+  [DeepResearchDateScope.YEAR, 'deepResearch.scope.dateYear'],
+  [DeepResearchDateScope.ALL_TIME, 'deepResearch.scope.dateAll'],
+  [DeepResearchDateScope.CUSTOM, 'deepResearch.scope.dateCustom'],
+];
 
 export const DEEP_RESEARCH_ACTIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
   DeepResearchJobStatus.QUEUED,

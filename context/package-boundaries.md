@@ -49,6 +49,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 
 2026-12-31: `UserNotificationKind` gained the paused deep research job notice and the pricing type the amounts shown before cancel or finish.
 
+2026-12-31: deep research types gained the start card options (language and date scope), source marks and the matching enums.
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

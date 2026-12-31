@@ -104,17 +104,22 @@ export class ResearchJobEvidenceRepository {
   }
 
   /** What the job's pages say, one string per page read: its note, or its title and the start of its text. */
-  async evidenceTexts(jobId: string, snippetChars: number): Promise<string[]> {
+  async evidenceTexts(
+    jobId: string,
+    snippetChars: number,
+  ): Promise<Array<{ host: string; text: string }>> {
     const rows = await this.prisma.researchJobSource.findMany({
       where: { jobId, fetched: true },
-      select: { note: true, title: true, snippet: true },
+      select: { host: true, note: true, title: true, snippet: true },
       take: DEEP_EVIDENCE_TEXT_ROWS,
     });
-    return rows.map((row) =>
-      row.note !== null && row.note !== ''
-        ? `${row.title ?? ''} ${row.note}`
-        : `${row.title ?? ''} ${row.snippet.slice(0, snippetChars)}`,
-    );
+    return rows.map((row) => ({
+      host: row.host,
+      text:
+        row.note !== null && row.note !== ''
+          ? `${row.title ?? ''} ${row.note}`
+          : `${row.title ?? ''} ${row.snippet.slice(0, snippetChars)}`,
+    }));
   }
 
   /**

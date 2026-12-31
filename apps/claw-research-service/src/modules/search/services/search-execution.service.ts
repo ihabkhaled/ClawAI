@@ -52,6 +52,7 @@ import {
   withoutGoogleProviders,
 } from '../utilities/expansion-provider.utility';
 import { isAskableProvider } from '../utilities/provider-askable.utility';
+import { publishedRangeOf } from '../utilities/search-date-filter.utility';
 import { languageFilterOf, searchCacheKey } from '../utilities/search-cache-key.utility';
 import type { ExecuteSearchDto } from '../dto/execute-search.dto';
 import type { Prisma, SearchProvider, SearchRun } from '../../../generated/prisma';
@@ -276,6 +277,7 @@ export class SearchExecutionService {
             mergeCap,
             languageFilterOf(dto.filters),
             dto.start ?? 0,
+            publishedRangeOf(dto.filters),
           )
         : null;
     const cached = key === null ? null : await this.cache.read(key);

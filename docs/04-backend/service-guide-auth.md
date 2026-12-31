@@ -1444,6 +1444,10 @@ Starter 10, Plus 15, Pro 20, Team 25, Scale 30, Unlimited no cap are unchanged.
   setting `deep_research.public` is `true`** (absent = false). Until the feature launches no plan card may name it;
   turn the setting on in the same release as the main Deep research switch. The admin plan view is never gated.
 - Counting (reserve, consume, release) and the overage price are the allowance slice's, not this one.
+- **2026-12-31:** `POST/PATCH /admin/plans` also take `deepResearchStartAllowed` (boolean or `null`) and
+  `deepResearchRetentionDays` (`0..3650` or `null`; 0 = never deleted, null = the plan's setting), and the audit line
+  records them. Once the price-rule cutover marker exists, the public catalogue adds `deepResearchPayAsYouGo` (never
+  true for the default or a trial plan) and the effective `deepResearchRetentionDays`; before that it adds neither.
 
 ### Thread budget `reserve` refusals (403)
 

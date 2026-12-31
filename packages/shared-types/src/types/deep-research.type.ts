@@ -168,6 +168,12 @@ export type DeepResearchEvidenceSource = {
   publishedAt: string | null;
   /** Code-computed: the lower-numbered source this one mostly repeats. Never web text. */
   sameOriginAs?: number;
+  /** Code-computed from the address: an official or academic record. */
+  primary?: boolean;
+  /** Code-computed: sources of other sites whose note states the same. Absent is not "unsupported". */
+  corroboratedBy?: number[];
+  /** Code-computed: sources of other sites that give different figures for the same thing. */
+  differsFrom?: number[];
 };
 
 /** What the owner is told about the job's own reading. */

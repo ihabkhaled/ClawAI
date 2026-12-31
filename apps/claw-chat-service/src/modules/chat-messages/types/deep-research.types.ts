@@ -3,6 +3,7 @@ import type {
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
   DeepResearchJobSize,
+  DeepResearchQuoteLine,
   DeepResearchReportWriteback,
   PaygFreeAllowanceView,
   PaygWalletSnapshot,
@@ -34,6 +35,8 @@ export type DeepResearchStartBody = {
   confirmedPriceMicroUsd?: number;
   /** Buy this job with a budget, micro-USD (ADR-311). */
   budgetMicroUsd?: number;
+  /** The options added to that budget, as quoted. */
+  options?: DeepResearchQuoteLine[];
   /** The person's answer to the privacy warning (ADR-352). */
   disclosureConsent?: DeepResearchDisclosureConsent;
 };
@@ -141,6 +144,8 @@ export type DeepResearchStartInput = {
   confirmedPriceMicroUsd?: number;
   /** Buy this job with a budget, micro-USD; sent with confirmedPaid and the same amount as the price (ADR-311). */
   budgetMicroUsd?: number;
+  /** The options added to that budget, as quoted. */
+  options?: DeepResearchQuoteLine[];
   /** The thread's recent turns before this one, for the planner's context summary and the report's language. */
   recentTurns: ReadonlyArray<{ role: string; content: string }>;
   /** The user's smaller-report choice (N1). Absent = the full report of the plan's size. */

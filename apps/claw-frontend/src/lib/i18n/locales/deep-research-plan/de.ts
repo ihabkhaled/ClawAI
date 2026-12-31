@@ -2,11 +2,24 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanDe: DeepResearchPlanTranslation = {
   line: {
+    credit: 'Tiefenrecherche: nach Verbrauch aus deinem Guthaben',
+    creditKept:
+      'Tiefenrecherche: nach Verbrauch aus deinem Guthaben. Aufbewahrung der Berichte in Tagen: {days}',
+    creditKeptForever:
+      'Tiefenrecherche: nach Verbrauch aus deinem Guthaben. Kein automatischer Ablauf',
     limited: 'Tiefenrecherche-Aufträge pro Monat: {count}',
     limitedWithPrice: 'Tiefenrecherche-Aufträge pro Monat: {count}, danach je {price}',
     unlimited: 'Unbegrenzte Tiefenrecherche',
   },
   admin: {
+    startAllowed: 'Darf Tiefenrecherche starten (aus Guthaben bezahlt)',
+    startAllowedHelp:
+      'Gilt, sobald Tiefenrecherche aus Guthaben bezahlt wird. Kostenlose und Testtarife können nie eine starten.',
+    retentionDays: 'Aufbewahrung eines Berichts in Tagen',
+    retentionHelp:
+      'Leer verwendet den Standard dieses Tarifs; 0 bedeutet kein automatischer Ablauf. Eine Änderung gilt nur für spätere Aufträge.',
+    retentionForever: 'Kein automatischer Ablauf.',
+    retentionInvalid: 'Gib eine ganze Zahl von 0 bis 3650 ein oder lass das Feld leer.',
     jobsPerMonth: 'Tiefenrecherche-Aufträge pro Monat',
     maxCostPerJob: 'Recherchebudget pro Auftrag (USD)',
     maxCostHelp:

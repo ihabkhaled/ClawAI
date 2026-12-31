@@ -8,6 +8,7 @@ import { CachedSettingsReader } from '@claw/shared-settings';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { DEEP_RESEARCH_PUBLIC_SETTING_KEY } from '../constants/plan-deep-research.constants';
 import { DEEP_RESEARCH_CUTOVER_SETTING_KEY } from '../../deep-research-allowance/constants/deep-research-price-policy.constants';
+import { reportRetentionDaysOf } from '../../deep-research-allowance/utilities/deep-research-retention.utility';
 import { PlanIntervalPricingService } from './plan-interval-pricing.service';
 import { PlanBillingRepository } from '../repositories/plan-billing.repository';
 import { PlansRepository } from '../repositories/plans.repository';
@@ -77,6 +78,7 @@ export class PlanCatalogService {
           deepResearchPublic,
           deepResearchPrice,
           olderRuleOver,
+          olderRuleOver ? { retentionDays: reportRetentionDaysOf(plan, this.tunables) } : null,
         );
       }),
     );

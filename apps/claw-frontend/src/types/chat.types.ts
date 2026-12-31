@@ -1,4 +1,8 @@
-import type { ContextSaveMode, ContextSaveProposal } from '@claw/shared-types';
+import type {
+  ContextSaveMode,
+  ContextSaveProposal,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
 
 import type {
   AiReasoningVisibility,
@@ -212,6 +216,8 @@ export type CreateMessageRequest = {
   confirmedPriceMicroUsd?: number;
   /** The budget bought for this Deep research job (micro-USD); the server holds it from credit. */
   budgetMicroUsd?: number;
+  /** The options added to that budget, at the quoted prices. */
+  deepResearchOptions?: DeepResearchQuoteLine[];
   /** Idempotency key made once per press of Send. */
   clientRequestId?: string;
   /** Deep research: what the report should look at most closely. */

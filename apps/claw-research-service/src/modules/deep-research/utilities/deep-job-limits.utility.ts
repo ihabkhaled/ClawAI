@@ -89,9 +89,11 @@ function exhaustionOf(
     return DeepJobStopReason.PROVIDERS_UNAVAILABLE;
   }
   const state = planStateOf(job.planState);
-  return state.dryQueries >= limits.maxDryQueries && initialCoverageMet(state)
-    ? DeepJobStopReason.SATURATED
-    : null;
+  const noNewSites = bounds.maxDrySiteQueries ?? 0;
+  const saturated =
+    state.dryQueries >= limits.maxDryQueries ||
+    (noNewSites > 0 && (state.drySiteQueries ?? 0) >= noNewSites);
+  return saturated && initialCoverageMet(state) ? DeepJobStopReason.SATURATED : null;
 }
 
 /** The first bound the job has hit, checked before every slice; null = it may go on. */

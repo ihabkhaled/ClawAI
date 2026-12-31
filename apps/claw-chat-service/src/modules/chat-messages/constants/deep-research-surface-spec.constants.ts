@@ -101,6 +101,7 @@ export const DEEP_RESEARCH_SURFACE_SEND_ONLY_FIELDS: readonly string[] = [
   'confirmedPaid',
   'confirmedPriceMicroUsd',
   'budgetMicroUsd',
+  'deepResearchOptions',
   'clientRequestId',
   'smallerReport',
   'focus',

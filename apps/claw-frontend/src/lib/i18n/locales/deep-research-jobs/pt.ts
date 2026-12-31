@@ -223,6 +223,15 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     buyCta: 'Escolher um tema e começar',
     buyNoCredit: 'Adicione crédito para comprar uma pesquisa aprofundada.',
   },
+  quote: {
+    title: 'Iniciar pesquisa aprofundada',
+    body: 'Escolha um limite de gasto: ele é reservado do seu crédito, o trabalho para nele e ainda escreve o relatório com o que encontrou, e a parte não usada é devolvida. Há uma taxa de serviço sobre o que for gasto.',
+    kept: 'Dias em que seu relatório é mantido: {days}',
+    keptForever: 'Seu relatório não expira automaticamente.',
+    dailyLimit:
+      'Você atingiu o limite de gasto de hoje para pesquisa aprofundada. Tente novamente amanhã.',
+    unavailable: 'Não é possível iniciar a pesquisa aprofundada agora. Nada foi cobrado.',
+  },
   refusal: {
     noCreditOrLimit:
       'Você não tem crédito nem limite mensal para a pesquisa aprofundada. Adicione crédito para iniciar um trabalho.',

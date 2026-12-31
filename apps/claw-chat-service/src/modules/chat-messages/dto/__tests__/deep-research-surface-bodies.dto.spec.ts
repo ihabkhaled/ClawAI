@@ -103,6 +103,16 @@ describe('Deep research on every surface body', () => {
     },
   );
 
+  it.each(Object.entries(bodies))('%s keeps quoted options only', (_name, [schema, body]) => {
+    const option = { key: 'SECOND_REVIEW', priceMicroUsd: 500_000, plannedUnits: 1 };
+    const kept = schema.safeParse({ ...body, deepResearchOptions: [option] });
+
+    expect(kept.success && kept.data).toMatchObject({ deepResearchOptions: [option] });
+    expect(
+      schema.safeParse({ ...body, deepResearchOptions: [{ ...option, key: 'BASE' }] }).success,
+    ).toBe(false);
+  });
+
   it.each(Object.entries(bodies))('%s refuses a malformed request id', (_name, [schema, body]) => {
     expect(schema.safeParse({ ...body, clientRequestId: 'not-a-uuid' }).success).toBe(false);
   });

@@ -6,7 +6,9 @@ import {
   planDeepResearchJobsSchema,
   planDeepResearchMaxCostSchema,
   planDeepResearchPriceSchema,
+  planDeepResearchRetentionSchema,
   planDeepResearchSizeSchema,
+  planDeepResearchStartAllowedSchema,
   planFeatureAccessSchema,
   planThreadAllowanceSchema,
 } from './plan-feature-access.dto';
@@ -68,6 +70,9 @@ export const createPlanSchema = z
     // create = 0 jobs and STANDARD, so a new plan never gives research away.
     deepResearchJobsPerMonth: planDeepResearchJobsSchema.optional(),
     deepResearchJobSize: planDeepResearchSizeSchema.optional(),
+    // Pay-as-you-go: may this plan start a job, and how long its reports are kept.
+    deepResearchStartAllowed: planDeepResearchStartAllowedSchema.optional(),
+    deepResearchRetentionDays: planDeepResearchRetentionSchema.optional(),
     // null = the one global price (the auth.deepResearchOveragePriceMicroUsd setting).
     deepResearchOveragePriceMicroUsd: planDeepResearchPriceSchema.optional(),
     // The most one included job may spend, micro-USD (null or omitted = the plan sets none).

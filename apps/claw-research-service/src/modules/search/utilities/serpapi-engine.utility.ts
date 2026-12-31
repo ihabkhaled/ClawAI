@@ -10,6 +10,7 @@ import {
   SERPAPI_RESULTS_PER_PAGE,
 } from '../../../common/constants/search.constants';
 import { RESEARCH_LANGUAGE_CODE_PATTERN } from '../../../common/constants/research-engine.constants';
+import { googleDateRangeOf, publishedRangeOf } from './search-date-filter.utility';
 import type { SerpApiEngineSpec } from '../types/serpapi-engine.types';
 import type { SearchAdapterPublicConfig, SearchRequest } from '../types/search.types';
 
@@ -95,6 +96,13 @@ export function buildSerpApiParams(
     SERPAPI_COUNTRY_PATTERN.test(country)
   ) {
     params.set(spec.countryParam, country);
+  }
+  const range =
+    choice.engine === SERPAPI_DEFAULT_ENGINE
+      ? googleDateRangeOf(publishedRangeOf(request.filters))
+      : null;
+  if (range !== null) {
+    params.set('tbs', range);
   }
   return params;
 }

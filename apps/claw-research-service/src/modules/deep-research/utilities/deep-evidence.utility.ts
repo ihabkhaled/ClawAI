@@ -8,6 +8,8 @@ import {
   type DeepResearchSourceType,
 } from '@claw/shared-types';
 
+import { DEEP_AGREEMENT_MAX_MARKS } from '../constants/deep-evidence.constants';
+import { agreementsOf } from './deep-source-agreement.utility';
 import { DEEP_REUSE_PROVIDER_KIND } from '../constants/deep-reuse.constants';
 import { originFinder } from './deep-copy-text.utility';
 import { optionCapsOf } from './deep-job-money.utility';
@@ -16,6 +18,9 @@ import { planStateOf } from './deep-job-plan-state.utility';
 import { pageAddressesAModel, plainWebText } from './deep-notes.utility';
 import type { ResearchJob, ResearchJobSource } from '../../../generated/prisma';
 import type { DeepPlannerLimits, DeepResearchPlanDocument } from '../types/deep-planner.types';
+
+/** Records of those who did or measured the thing, decided from the address (never from what a page claims). */
+const PRIMARY_SOURCE_TYPES: ReadonlySet<string> = new Set(['OFFICIAL', 'ACADEMIC']);
 
 const hasNote = (source: Pick<ResearchJobSource, 'note'>): boolean =>
   source.note !== null && source.note !== '';
@@ -151,6 +156,16 @@ export function evidenceOf(
     )
     .sort((a, b) => a.index - b.index);
   const origins = originsOf(numbered, limits.copyOverlapPercent);
+  const agreement = agreementsOf(
+    numbered.map(({ source, index }) => ({
+      id: index,
+      host: source.host,
+      text: hasNote(source) && !pageAddressesAModel(source) ? (source.note ?? '') : '',
+      originId: origins.get(index),
+    })),
+  );
+  const marks = (map: ReadonlyMap<number, number[]>, index: number): number[] | undefined =>
+    map.get(index)?.slice(0, DEEP_AGREEMENT_MAX_MARKS);
   return {
     jobId: job.id,
     topic: job.topic,
@@ -161,7 +176,15 @@ export function evidenceOf(
     sources: numbered.map(({ source, index }) => {
       const entry = evidenceSourceOf(source, index, limits);
       const origin = origins.get(index);
-      return origin === undefined ? entry : { ...entry, sameOriginAs: origin };
+      const corroboratedBy = marks(agreement.corroboratedBy, index);
+      const differsFrom = marks(agreement.differsFrom, index);
+      return {
+        ...entry,
+        ...(origin === undefined ? {} : { sameOriginAs: origin }),
+        ...(PRIMARY_SOURCE_TYPES.has(entry.sourceType) ? { primary: true } : {}),
+        ...(corroboratedBy === undefined ? {} : { corroboratedBy }),
+        ...(differsFrom === undefined ? {} : { differsFrom }),
+      };
     }),
     coverage: {
       searches:

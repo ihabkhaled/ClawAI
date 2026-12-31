@@ -15,13 +15,21 @@ import { deepResearchPlanLine } from '@/utilities/deep-research-plan-line.utilit
 export function PlanDeepResearchLine({
   jobsPerMonth,
   overagePriceMicroUsd,
+  payAsYouGo,
+  retentionDays,
 }: PlanDeepResearchLineProps): ReactElement | null {
   const { t } = useTranslation();
   const formatMoney = useMoneyFormatter();
   // Shown in the visitor's display currency (rule 45); the charge itself stays USD, the wallet's currency.
   const formatPrice = (microUsd: number): string =>
     formatMoney(Math.round(microUsd / MICRO_USD_PER_MINOR_UNIT), CREDIT_WALLET_CURRENCY);
-  const line = deepResearchPlanLine({ jobsPerMonth, overagePriceMicroUsd, formatPrice });
+  const line = deepResearchPlanLine({
+    jobsPerMonth,
+    overagePriceMicroUsd,
+    payAsYouGo,
+    retentionDays,
+    formatPrice,
+  });
   if (line === null) {
     return null;
   }

@@ -1,4 +1,5 @@
 import type { DeepLedgerJob } from './deep-ledger.types';
+import type { DeepDateWindow } from './deep-research-scope.types';
 import type {
   ResearchJobSource,
   ResearchReadRoute,
@@ -10,6 +11,10 @@ import type { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
 
 /** Every number discovery uses, read once per slice from the registry (`research.deepDiscovery.*`). */
 export type DeepDiscoveryTunables = {
+  adaptiveRoutingEnabled: boolean;
+  routingSampleQueries: number;
+  routingEnginesPerQuery: number;
+  maxQueriesWithoutNewSite: number;
   pagesPerQuery: number;
   resultsPerPage: number;
   rateLimitBackoffMs: number;
@@ -54,6 +59,8 @@ export type DeepJobBounds = {
   maxMinutes: number;
   maxPages: number;
   maxLinks: number;
+  /** Answered searches in a row with no new website before the job is saturated; 0 or absent = no such rule. */
+  maxDrySiteQueries?: number;
   /** Null = no money cap. */
   maxCostMicroUsd: number | null;
 };
@@ -145,7 +152,20 @@ export type DeepJobReadTotals = {
 };
 
 /** What every engine answered for one query. */
+/** What one engine row did for a job: requests, answers, links the job did not have, time. */
+export type DeepEngineStats = { sent: number; answered: number; unique: number; ms: number };
+
+/** One row's part of one query. */
+export type DeepEngineAnswer = {
+  rowId: string;
+  sent: number;
+  answered: number;
+  keys: string[];
+  ms: number;
+};
+
 export type DeepJobQueryAnswer = {
+  byEngine?: DeepEngineAnswer[];
   hits: DeepJobHit[];
   /** Result-page requests sent and answered (a cache hit counts as answered). */
   sent: number;
@@ -162,6 +182,8 @@ export type DeepJobQueryAnswer = {
 };
 
 export type DeepJobQueryRequest = {
+  /** Publication window the engines are asked for; absent = any date. */
+  window?: DeepDateWindow | null;
   /** Set for a job that holds money before every paid call. */
   ledger?: DeepLedgerJob;
   /** The price line that pays; absent = the job itself. */
@@ -196,6 +218,8 @@ export type DeepJobProviderReadOptions = {
 };
 
 export type DeepJobSearchInput = {
+  /** Websites the job already has, for the new-site stop rule; absent = not counted. */
+  knownHosts?: Set<string>;
   /** The queries charged to this slice, in order. */
   queries: readonly string[];
   /** What the planner said about a queued query, by `queryKeyOf(query)`. */

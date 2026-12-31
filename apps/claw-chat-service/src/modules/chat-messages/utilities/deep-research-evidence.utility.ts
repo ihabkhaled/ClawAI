@@ -21,6 +21,10 @@ export function deepResearchTokens(text: string): number {
 }
 
 /** The source as the writer sees it: numbered, labelled, fenced as hostile web text. */
+function citationsOf(numbers: readonly number[]): string {
+  return numbers.map((index) => `[${String(index)}]`).join(' ');
+}
+
 export function fenceEvidenceSource(
   source: DeepResearchEvidenceSource,
   maxTextChars: number,
@@ -33,6 +37,13 @@ export function fenceEvidenceSource(
     ...(source.sameOriginAs === undefined
       ? []
       : [`Same origin as [${String(source.sameOriginAs)}]: one origin, not a second witness`]),
+    ...(source.primary === true ? ['Primary source: an official or academic record'] : []),
+    ...(source.corroboratedBy === undefined
+      ? []
+      : [`Also stated by other sites: ${citationsOf(source.corroboratedBy)}`]),
+    ...(source.differsFrom === undefined
+      ? []
+      : [`Gives different figures than: ${citationsOf(source.differsFrom)}; say who says what`]),
     ...(source.publishedAt === null ? [] : [`Published: ${source.publishedAt}`]),
     ...(source.language === null ? [] : [`Language: ${source.language}`]),
   ];

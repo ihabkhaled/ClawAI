@@ -1,6 +1,9 @@
 /** The plan line and the admin plan fields of Deep research (13 languages, locales/deep-research-plan). */
 export type DeepResearchPlanTranslation = {
   line: {
+    credit: string;
+    creditKept: string;
+    creditKeptForever: string;
     /** {count} jobs a month. */
     limited: string;
     /** {count} jobs a month, then {price} each. */
@@ -8,6 +11,12 @@ export type DeepResearchPlanTranslation = {
     unlimited: string;
   };
   admin: {
+    startAllowed: string;
+    startAllowedHelp: string;
+    retentionDays: string;
+    retentionHelp: string;
+    retentionForever: string;
+    retentionInvalid: string;
     jobsPerMonth: string;
     maxCostPerJob: string;
     maxCostHelp: string;

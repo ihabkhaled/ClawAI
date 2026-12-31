@@ -58,6 +58,9 @@ export function useDeepResearchSurfaceSend({
           ...(choice?.budgetMicroUsd === undefined
             ? {}
             : { budgetMicroUsd: choice.budgetMicroUsd }),
+          ...(choice?.deepResearchOptions === undefined
+            ? {}
+            : { deepResearchOptions: choice.deepResearchOptions }),
         });
       const held: DeepResearchSendSubject = {
         topic: subject.topic,

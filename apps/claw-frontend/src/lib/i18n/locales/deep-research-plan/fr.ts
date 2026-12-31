@@ -2,11 +2,24 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanFr: DeepResearchPlanTranslation = {
   line: {
+    credit: "Recherche approfondie : paiement à l'usage avec votre crédit",
+    creditKept:
+      "Recherche approfondie : paiement à l'usage avec votre crédit. Nombre de jours de conservation des rapports : {days}",
+    creditKeptForever:
+      "Recherche approfondie : paiement à l'usage avec votre crédit. Aucune expiration automatique",
     limited: 'Tâches de recherche approfondie par mois : {count}',
     limitedWithPrice: 'Tâches de recherche approfondie par mois : {count}, puis {price} chacune',
     unlimited: 'Recherche approfondie illimitée',
   },
   admin: {
+    startAllowed: 'Peut lancer la recherche approfondie (payée avec le crédit)',
+    startAllowedHelp:
+      "Sert dès que la recherche approfondie est payée avec le crédit. Les forfaits gratuits et d'essai ne peuvent jamais en lancer.",
+    retentionDays: 'Nombre de jours de conservation d’un rapport',
+    retentionHelp:
+      'Vide : valeur par défaut de ce forfait ; 0 : aucune expiration automatique. Un changement ne concerne que les tâches suivantes.',
+    retentionForever: 'Aucune expiration automatique.',
+    retentionInvalid: 'Saisissez un nombre entier de 0 à 3650, ou laissez vide.',
     jobsPerMonth: 'Tâches de recherche approfondie par mois',
     maxCostPerJob: 'Budget de recherche par tâche (USD)',
     maxCostHelp:

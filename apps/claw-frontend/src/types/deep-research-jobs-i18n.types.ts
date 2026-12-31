@@ -217,6 +217,14 @@ export type DeepResearchJobsLocaleTranslation = {
     buyCta: string;
     buyNoCredit: string;
   };
+  quote: {
+    title: string;
+    body: string;
+    kept: string;
+    keptForever: string;
+    dailyLimit: string;
+    unavailable: string;
+  };
   refusal: {
     noCreditOrLimit: string;
     emailNotVerified: string;

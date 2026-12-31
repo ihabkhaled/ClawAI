@@ -1,3 +1,4 @@
+import type { DeepResearchScope } from './deep-research-scope.types';
 import type {
   DeepResearchAdmissionResult,
   DeepResearchAllowanceSnapshot,
@@ -65,6 +66,8 @@ export type DeepJobStartRequest = {
   requested: { maxQueries?: number; maxPages?: number; maxMinutes?: number };
   /** The person's answer to the privacy warning, bound to the exact text. */
   disclosureConsent?: DeepDisclosureDecision;
+  /** Which languages to search and which publication dates; absent = automatic. */
+  scope?: DeepResearchScope;
 };
 
 /** What auth-service decided, once the start may go on. */

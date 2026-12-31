@@ -712,8 +712,12 @@ export class ChatMessagesService implements OnModuleInit {
     reportLength?: DeepResearchReportLength;
     focus?: string;
     disclosureConsent?: CreateMessageDto['disclosureConsent'];
+    budgetMicroUsd?: number;
+    options?: CreateMessageDto['deepResearchOptions'];
   } {
     return {
+      ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
+      ...(dto.deepResearchOptions === undefined ? {} : { options: dto.deepResearchOptions }),
       ...(dto.smallerReport === true ? { reportLength: DeepResearchReportLength.SMALL } : {}),
       ...(dto.focus === undefined ? {} : { focus: dto.focus }),
       ...(dto.disclosureConsent === undefined ? {} : { disclosureConsent: dto.disclosureConsent }),
@@ -761,7 +765,6 @@ export class ChatMessagesService implements OnModuleInit {
       ...(dto.confirmedPriceMicroUsd === undefined
         ? {}
         : { confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd }),
-      ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
       recentTurns: redactArchiveHistory(recent),
       storeUserMessage: (messageId) =>
         this.storeUserMessage(

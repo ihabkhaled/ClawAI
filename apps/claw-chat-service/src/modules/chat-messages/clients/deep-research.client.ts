@@ -49,6 +49,9 @@ const sourceSchema = z.object({
     .catch(DeepResearchOwnershipLabel.UNKNOWN),
   publishedAt: text(40).nullable().default(null),
   sameOriginAs: z.number().int().min(1).max(100_000).optional().catch(undefined),
+  primary: z.boolean().optional().catch(undefined),
+  corroboratedBy: z.array(z.number().int().min(1).max(100_000)).max(20).optional().catch(undefined),
+  differsFrom: z.array(z.number().int().min(1).max(100_000)).max(20).optional().catch(undefined),
 });
 
 const evidenceSchema = z.object({

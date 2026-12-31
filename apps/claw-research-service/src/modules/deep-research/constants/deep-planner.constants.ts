@@ -67,7 +67,8 @@ export const DEEP_PLAN_SYSTEM = [
   'Write queries in the languages a good researcher would search in: the language of the topic, English, and the languages of the countries the topic involves. Name the countries (ISO 3166 two-letter codes) that the topic involves, if any.',
   'reportLanguage is the language the topic itself is written in (BCP 47, for example "en" or "ar").',
   'type is one of NEWS, AGENCY, FORUM, BLOG, SOCIAL, VIDEO, ACADEMIC, OFFICIAL, REFERENCE, OTHER, or leave it out.',
-  'Reply with JSON only, no other text: {"reportLanguage":"en","subQuestions":["..."],"countries":["DE"],"languages":["en","de"],"queries":[{"q":"...","lang":"en","country":"DE","type":"NEWS","sub":1}]}. "sub" is the 1-based number of the sub-question a query serves, or leave it out.',
+  'recency is how recently the useful sources were published: day, week, month, year or all. Use all for history and when unsure. eventDate is the date (YYYY-MM-DD) of the event the topic is about, only if the topic names or clearly implies it; it is not a publication date.',
+  'Reply with JSON only, no other text: {"reportLanguage":"en","recency":"all","subQuestions":["..."],"countries":["DE"],"languages":["en","de"],"queries":[{"q":"...","lang":"en","country":"DE","type":"NEWS","sub":1}]}. "sub" is the 1-based number of the sub-question a query serves, or leave it out.',
 ].join('\n');
 
 export const DEEP_GAP_SYSTEM = [

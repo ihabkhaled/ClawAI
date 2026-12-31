@@ -458,6 +458,7 @@ export class DeepJobSliceManager {
             queries: stage.taken,
             meta: planState.meta ?? {},
             knownKeys: stage.knownKeys,
+            knownHosts: new Set(stage.seedHosts),
             engines,
             tunables: rules.tunables,
             maxMinutes: rules.bounds.maxMinutes,
@@ -470,7 +471,10 @@ export class DeepJobSliceManager {
             seedHosts: stage.seedHosts,
           }) ?? { hits: [], providersUsed: [] },
           // Once per job, at its first search: addresses an equal job opened (`research.deepReuse.enabled`).
-          (stage.social ? this.reuse?.find(context.job) : undefined) ?? {
+          // A job with its own language or date choice does not take another job's addresses.
+          (stage.social && planState.scope === undefined
+            ? this.reuse?.find(context.job)
+            : undefined) ?? {
             hits: [],
             providersUsed: [],
           },

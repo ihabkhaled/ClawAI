@@ -216,6 +216,14 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     buyCta: '选择主题并开始',
     buyNoCredit: '请先充值，再购买深度研究。',
   },
+  quote: {
+    title: '开始深度研究',
+    body: '选择支出上限：该金额从您的余额中预留，任务达到上限即停止，并仍根据已找到的内容撰写报告，未使用部分将退还。已支出部分会收取服务费。',
+    kept: '报告保留天数：{days}',
+    keptForever: '您的报告不会自动过期。',
+    dailyLimit: '您已达到今天深度研究的支出上限，请明天再试。',
+    unavailable: '目前无法开始深度研究，未扣除任何费用。',
+  },
   refusal: {
     noCreditOrLimit: '你没有可用于深度研究的余额或月度额度。请充值后再发起任务。',
     emailNotVerified: '请先验证邮箱地址，再发起任务。',

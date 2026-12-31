@@ -228,6 +228,16 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     buyCta: 'Choisir un sujet et démarrer',
     buyNoCredit: 'Ajoutez du crédit pour acheter une recherche approfondie.',
   },
+  quote: {
+    title: 'Lancer la recherche approfondie',
+    body: "Choisissez un plafond de dépense : il est réservé sur votre crédit, la tâche s'arrête à ce montant et rédige quand même son rapport avec ce qu'elle a trouvé, et la part non utilisée est remboursée. Des frais de service s'appliquent au montant dépensé.",
+    kept: 'Nombre de jours de conservation de votre rapport : {days}',
+    keptForever: "Votre rapport n'expire pas automatiquement.",
+    dailyLimit:
+      'Vous avez atteint le plafond de dépense du jour pour la recherche approfondie. Réessayez demain.',
+    unavailable:
+      "La recherche approfondie ne peut pas démarrer pour le moment. Rien n'a été prélevé.",
+  },
   refusal: {
     noCreditOrLimit:
       'Il ne vous reste ni crédit ni limite mensuelle pour la recherche approfondie. Ajoutez du crédit pour lancer une tâche.',

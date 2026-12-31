@@ -203,7 +203,21 @@ or of an option is charged past the share, also on a cancel. The rules box adds 
    is disabled.
 3. The chosen lines are sent with `POST /research/deep/jobs` exactly as quoted (`options`). A refused start reads the
    quote again.
-4. Start page only; chat and compare do not have the picker.
+4. The chat box has the same picker (see below).
+
+## The quote decides the box (2026-12-31)
+
+1. Before a Deep research send (chat, suggestion card, Compare, in-thread Compare, labs, message edit) and on the
+   start page, the web reads `GET /research/deep/quote`.
+2. A quote means the person pays from credit: the box shows the quoted range and suggestion, the options and how long
+   the report is kept, and says nothing about monthly included jobs. It opens even when the old count has jobs left.
+3. A refusal reason shows the top-up offer (no credit) or one sentence saying why nothing can start.
+4. No quote and no reason (today's answer), or a failed read, changes nothing.
+5. Chat sends carry the ticked lines as `deepResearchOptions`; chat-service passes them to research-service as
+   `options`. No option is on sale yet.
+6. Plan cards say "pay as you go from your credit" and the days reports are kept once the catalogue carries
+   `deepResearchPayAsYouGo`; the admin plan form has the access switch and the retention days.
+   ([record](../changes/2026-12-31-deep-research-start-card-and-plan-pages.md))
 
 ## Privacy step and voice start (2026-12-31, off until the server's `disclosureCheck` is true)
 
@@ -249,3 +263,9 @@ The settings screen names the four `research.deepAlerts.*` thresholds, and the w
 - While a link is live, the report editor and the dialog warn that saving publishes at once
   (`useDeepResearchShareOffered().isLive`).
 - Copy: `deepResearchShare.*`, 13 locales.
+
+## Advanced choices on the start page (2026-12-31)
+
+`DeepResearchScopeFields` (collapsed): research languages and source dates, independent of the interface and report
+language. Automatic sends nothing; "chosen" needs at least one language and custom dates need a start or an end, else
+Start stays disabled (`startRequestOf`). Chat, Compare and the labs do not offer it yet.

@@ -171,6 +171,9 @@ export class DeepResearchStartManager {
             ? { confirmedPriceMicroUsd: input.confirmedPriceMicroUsd }
             : {}),
           ...(input.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: input.budgetMicroUsd }),
+          ...(input.budgetMicroUsd === undefined || input.options === undefined
+            ? {}
+            : { options: input.options }),
           ...(input.disclosureConsent === undefined
             ? {}
             : { disclosureConsent: input.disclosureConsent }),

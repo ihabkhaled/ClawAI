@@ -21,11 +21,24 @@ import { markProviderReads } from '../utilities/deep-job-provider-read.utility';
 import { sourceTypeOf } from '../utilities/deep-job-sources.utility';
 import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
-import { emptySearchPhase, noteQuery } from '../utilities/deep-job-search-phase.utility';
+import {
+  emptySearchPhase,
+  mergedAnswers,
+  noteQuery,
+} from '../utilities/deep-job-search-phase.utility';
+import { planDocumentOf } from '../utilities/deep-plan-document.utility';
+import { dateWindowOf, isOutsideWindow } from '../utilities/deep-research-scope.utility';
+import { addedEngineStats, routeEngines } from '../utilities/deep-routing.utility';
 import { hostLaneKey } from '../../research/utilities/fetch-batch.utility';
 import { canonicalUrlKey } from '../../research/utilities/fetch-targets.utility';
 import { DeepJobEnginesManager } from './deep-job-engines.manager';
-import type { DeepDiscoveryTunables, DeepJobSearchInput } from '../types/deep-discovery.types';
+import type {
+  DeepDiscoveryTunables,
+  DeepJobEngine,
+  DeepJobQueryAnswer,
+  DeepJobSearchInput,
+} from '../types/deep-discovery.types';
+import type { DeepDateWindow } from '../types/deep-research-scope.types';
 import type {
   DeepJobHit,
   DeepJobSearchPhase,
@@ -59,14 +72,20 @@ export class DeepJobSearchManager {
       return phase;
     }
     const pausedUntil = new Map<string, number>();
+    const window = dateWindowOf(
+      state.scope,
+      planDocumentOf(context.job.researchPlan)?.dateHint,
+      context.job.createdAt,
+    );
     for (const [index, query] of input.queries.entries()) {
       if (!(await this.mayContinue(context, phase, input))) {
         phase.untried = input.queries.slice(index);
         break;
       }
-      await this.searchOne(context, query, input, phase, pausedUntil);
+      await this.searchOne(context, query, input, phase, { pausedUntil, window });
     }
-    const addressed = await this.withArticleAddresses(context, input.tunables, phase.hits);
+    const dated = phase.hits.filter((hit) => !isOutsideWindow(hit.publishedAt, window));
+    const addressed = await this.withArticleAddresses(context, input.tunables, dated);
     phase.hits = await this.withProviderReads(context, addressed);
     return phase;
   }
@@ -124,23 +143,42 @@ export class DeepJobSearchManager {
     query: string,
     input: DeepJobSearchInput,
     phase: DeepJobSearchPhase,
-    pausedUntil: Map<string, number>,
+    shared: { pausedUntil: Map<string, number>; window: DeepDateWindow | null },
   ): Promise<void> {
     phase.attempted.push(query);
-    const answer = await this.engines.ask({
-      userId: context.job.userId,
-      query,
-      meta: input.meta[queryKeyOf(query)],
-      weight: query === context.job.topic ? DEEP_JOB_PRIMARY_WEIGHT : 1,
-      engines: input.engines,
-      tunables: input.tunables,
-      pausedUntil,
-      now: Date.now,
-      ...(this.ledger?.appliesTo(context.job) === true
-        ? { ledger: { ...context.job, leaseToken: context.leaseToken } }
-        : {}),
-      ...(input.lineKey === undefined ? {} : { lineKey: input.lineKey }),
-    });
+    const state = planStateOf(context.job.planState);
+    // An option's searches are bought to be wide: they are never routed away from a row.
+    const route =
+      input.tunables.adaptiveRoutingEnabled && input.lineKey === undefined
+        ? routeEngines({
+            engines: input.engines,
+            stats: addedEngineStats(state.engines ?? {}, phase.engines),
+            sent: context.job.queriesUsed - input.queries.length + phase.attempted.length - 1,
+            sampleQueries: input.tunables.routingSampleQueries,
+            perQuery: input.tunables.routingEnginesPerQuery,
+          })
+        : { asked: [...input.engines], rest: [] };
+    const ask = (engines: readonly DeepJobEngine[]): Promise<DeepJobQueryAnswer> =>
+      this.engines.ask({
+        userId: context.job.userId,
+        query,
+        meta: input.meta[queryKeyOf(query)],
+        weight: query === context.job.topic ? DEEP_JOB_PRIMARY_WEIGHT : 1,
+        engines,
+        tunables: input.tunables,
+        pausedUntil: shared.pausedUntil,
+        window: shared.window,
+        now: Date.now,
+        ...(this.ledger?.appliesTo(context.job) === true
+          ? { ledger: { ...context.job, leaseToken: context.leaseToken } }
+          : {}),
+        ...(input.lineKey === undefined ? {} : { lineKey: input.lineKey }),
+      });
+    const first = await ask(route.asked);
+    const answer =
+      first.answered > 0 || first.moneyRefused || first.allowanceRefused || route.rest.length === 0
+        ? first
+        : mergedAnswers(first, await ask(route.rest));
     // The cap is full: the query counts as sent and the slice stops asking.
     phase.moneyCapped = phase.moneyCapped || answer.moneyRefused;
     if (answer.allowanceRefused && answer.answered === 0) {
@@ -148,7 +186,13 @@ export class DeepJobSearchManager {
       phase.requestsSent += answer.sent;
       return;
     }
-    noteQuery(phase, answer, input.knownKeys, input.meta[queryKeyOf(query)]?.language);
+    noteQuery(
+      phase,
+      answer,
+      input.knownKeys,
+      input.meta[queryKeyOf(query)]?.language,
+      input.knownHosts,
+    );
     if (phase.rateLimited) {
       this.pacer.penalize(input.tunables.rateLimitBackoffMs);
     }

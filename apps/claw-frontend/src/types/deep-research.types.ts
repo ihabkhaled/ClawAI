@@ -1,4 +1,10 @@
-import type { DeepResearchMoneyView, DeepResearchQuoteLine } from '@claw/shared-types';
+import type {
+  DeepResearchDateScope,
+  DeepResearchLanguageScope,
+  DeepResearchMoneyView,
+  DeepResearchQuote,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type {
@@ -160,6 +166,11 @@ export type StartDeepResearchRequest = {
   maxQueries?: number;
   maxPages?: number;
   maxMinutes?: number;
+  languageScope?: DeepResearchLanguageScope;
+  researchLanguages?: string[];
+  dateScope?: DeepResearchDateScope;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 export type DeepResearchSettings = {
@@ -211,6 +222,19 @@ export type DeepResearchFormDraft = {
   model: { provider: string; model: string } | null;
   questions: string;
   maxQueries: string;
+  /** Which languages are searched; not the interface language and not the report language. */
+  languageScope: DeepResearchLanguageScope;
+  researchLanguages: string[];
+  dateScope: DeepResearchDateScope;
+  dateFrom: string;
+  dateTo: string;
+};
+
+export type DeepResearchScopeFieldsProps = {
+  t: TranslateFunction;
+  locale: string;
+  draft: DeepResearchFormDraft;
+  onChange: (patch: Partial<DeepResearchFormDraft>) => void;
 };
 
 export type DeepResearchSettingsDraft = Record<DeepResearchSettingField, string> & {
@@ -230,6 +254,8 @@ export type UseDeepResearchFormReturn = {
   /** The paid-job box is open: the monthly count is used and the job costs credit. */
   consentOpen: boolean;
   /** The user agreed to pay, this time. */
+  /** The server's quote; null when this person does not pay under one. */
+  quote: DeepResearchQuote | null;
   confirmPaid: (budgetMicroUsd?: number) => void;
   /** Null when the server offers no extras: nothing extra is shown or sent. */
   options: DeepResearchOptionsChoice | null;

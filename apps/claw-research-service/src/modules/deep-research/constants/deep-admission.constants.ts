@@ -112,3 +112,6 @@ export const DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE = 'P2028';
 
 // invariant(wire): how often a repeated press re-reads the first press's row while it waits (the wait itself is the setting).
 export const DEEP_PENDING_POLL_MS = 250;
+
+/** Languages a person may pick one by one; "all" has its own list. */
+export const DEEP_CHOSEN_LANGUAGES_MAX = 60; // invariant(security): bounds the list one request can make the planner work through

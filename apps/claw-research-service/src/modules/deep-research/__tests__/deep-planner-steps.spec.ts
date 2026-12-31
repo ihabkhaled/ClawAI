@@ -472,9 +472,9 @@ describe('stage GAPS', () => {
 
   it('skips when no sub-question is weak, and counts the round so the job ends', async () => {
     evidence['evidenceTexts']?.mockResolvedValue([
-      'Who pays for recycling solar panels: the producers pay',
-      'Solar panels recycling is paid by whom: producers',
-      'pays recycling solar',
+      { host: 'a.test', text: 'Who pays for recycling solar panels: the producers pay' },
+      { host: 'b.test', text: 'Solar panels recycling is paid by whom: producers' },
+      { host: 'c.test', text: 'pays recycling solar' },
     ]);
 
     const next = await gaps(fakeModels([])).round(job, 'lease-1', doc(), LIMITS);

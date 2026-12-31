@@ -1,4 +1,8 @@
-import type { DeepResearchPriceLineKey, DeepResearchQuoteLine } from '@claw/shared-types';
+import type {
+  DeepResearchPriceLineKey,
+  DeepResearchQuote,
+  DeepResearchQuoteLine,
+} from '@claw/shared-types';
 
 import type {
   DeepResearchExportFormat,
@@ -161,6 +165,8 @@ export type DeepResearchOptionsChoice = {
 };
 
 export type UseDeepResearchOptionsReturn = {
+  /** Set when the server quotes this person: they pay under it. */
+  quote: DeepResearchQuote | null;
   choice: DeepResearchOptionsChoice | null;
   reset: () => void;
 };
@@ -171,7 +177,15 @@ export type DeepResearchOptionListProps = {
   options: DeepResearchOptionsChoice;
 };
 
+export type DeepResearchRetentionLineProps = {
+  t: TranslateFunction;
+  /** Days a report is kept: 0 = never deleted; null or absent: the server did not say. */
+  days: number | null | undefined;
+};
+
 export type DeepResearchConsentDialogProps = {
+  /** Set when the server quoted this job: the box no longer speaks of included jobs. */
+  quote?: DeepResearchQuote | null;
   /** Extras offered for this job; absent or null shows none. */
   options?: DeepResearchOptionsChoice | null;
   t: TranslateFunction;

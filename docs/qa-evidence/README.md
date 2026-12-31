@@ -792,3 +792,5 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-deep-research-prices-after-the-switch](2026-12-31-deep-research-prices-after-the-switch.md)                                 | PARTIAL |
 | [2026-12-31-deep-research-share-ban-cutoff](2026-12-31-deep-research-share-ban-cutoff.md)                                               | PARTIAL |
 | [2026-12-31-deep-research-pause-notice](2026-12-31-deep-research-pause-notice.md)                                                       | PARTIAL |
+
+| [2026-12-31-deep-research-routing-scope-evidence](2026-12-31-deep-research-routing-scope-evidence.md) | PARTIAL |

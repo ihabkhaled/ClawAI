@@ -8,7 +8,13 @@ import { ResearchJobEvidenceRepository } from '../repositories/research-job-evid
 import { DeepModelCallService } from '../services/deep-model-call.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { documentFromDraft } from '../utilities/deep-plan-document.utility';
-import { planPrompt } from '../utilities/deep-plan-prompt.utility';
+import { languagesPrompt, planPrompt } from '../utilities/deep-plan-prompt.utility';
+import { DEEP_SCOPE_LANGUAGE_BATCH } from '../constants/deep-research-scope.constants';
+import { emptyPlanState, planStateOf } from '../utilities/deep-job-plan-state.utility';
+import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
+import { languageQueriesOf } from '../utilities/deep-option-work.utility';
+import { wantedLanguagesOf } from '../utilities/deep-research-scope.utility';
+import type { DeepResearchScope } from '../types/deep-research-scope.types';
 import {
   catalogQueriesOf,
   catalogSitesOf,
@@ -48,16 +54,22 @@ export class DeepJobPlannerManager {
     }
     const limits = this.planner.current();
     await this.evidence.saveStage(job.id, context.leaseToken, 'PLANNING');
-    const draft = await this.draftOf(job, limits);
+    const scope = planStateOf(job.planState).scope;
+    const planned = await this.draftOf(job, limits);
+    const draft = await this.scopedDraft(job, planned, scope, limits);
     const sites = await this.sitesOf(draft, limits);
     const catalog = catalogQueriesOf(sites, job.topic, draft.language);
-    const held = draft.queries.length - scheduledCountOf(draft.queries.length, limits);
+    // The first search of a language the person asked for is never held back for a later round.
+    const own = draft.queries.filter((query) => !draft.added.has(query));
+    const held = own.length - scheduledCountOf(own.length, limits);
     const queries: DeepPlanQuery[] = [
-      ...draft.queries.slice(0, draft.queries.length - held),
+      ...own.slice(0, own.length - held),
+      ...draft.added,
       ...catalog,
     ];
-    const reserve = draft.queries.slice(draft.queries.length - held);
-    const document = documentFromDraft(draft, {
+    const reserve = own.slice(own.length - held);
+    const { added: _added, ...plain } = draft;
+    const document = documentFromDraft(plain, {
       catalogSites: sites,
       scheduled: queries.length,
       queries,
@@ -69,11 +81,98 @@ export class DeepJobPlannerManager {
       document,
       columns: {
         language: draft.language,
-        languages: [...new Set([...job.languages, ...draft.languages])],
+        languages:
+          scope?.languageScope === undefined
+            ? [...new Set([...job.languages, ...draft.languages])]
+            : draft.languages,
         countries: [...new Set([...job.countries, ...draft.countries])],
       },
       stage: 'SEARCHING',
     });
+  }
+
+  /**
+   * The plan held to the person's language choice: queries in other languages are dropped, and each asked language
+   * the planner wrote nothing for gets a native first search from the planner model. A language that still has none
+   * stays in the plan, so the report says it was not searched.
+   */
+  private async scopedDraft(
+    job: ResearchJob,
+    draft: DeepPlanDraft,
+    scope: DeepResearchScope | undefined,
+    limits: DeepPlannerLimits,
+  ): Promise<DeepPlanDraft & { added: ReadonlySet<DeepPlanQuery> }> {
+    const wanted = wantedLanguagesOf(scope, draft.language);
+    if (wanted === null) {
+      return { ...draft, added: new Set() };
+    }
+    const asked = new Set(wanted);
+    const own = draft.queries.filter(
+      (query) => query.language === null || asked.has(query.language),
+    );
+    const covered = new Set(own.flatMap((query) => query.language ?? []));
+    const added = await this.firstSearches(
+      job,
+      wanted.filter((language) => !covered.has(language)),
+      [...covered],
+      own,
+      limits,
+    );
+    return {
+      ...draft,
+      languages: wanted,
+      queries: [...own, ...added],
+      added: new Set(added),
+    };
+  }
+
+  private async firstSearches(
+    job: ResearchJob,
+    missing: readonly string[],
+    covered: readonly string[],
+    own: readonly DeepPlanQuery[],
+    limits: DeepPlannerLimits,
+  ): Promise<DeepPlanQuery[]> {
+    const added: DeepPlanQuery[] = [];
+    if (!limits.plannerEnabled || missing.length === 0) {
+      return added;
+    }
+    try {
+      const session = await this.models.open(job, DEEP_PLANNER_ROLE, limits.planCallTimeoutMs);
+      for (let at = 0; session !== null && at < missing.length; at += DEEP_SCOPE_LANGUAGE_BATCH) {
+        const wanted = missing.slice(at, at + DEEP_SCOPE_LANGUAGE_BATCH);
+        const ask = { covered, wanted, languages: wanted.length, queriesPerLanguage: 1 };
+        const reply = await this.models.call(
+          job,
+          session,
+          {
+            ...languagesPrompt(job, ask, randomUUID()),
+            maxOutputTokens: limits.planMaxOutputTokens,
+            timeoutMs: limits.planCallTimeoutMs,
+          },
+          limits,
+        );
+        const used = [...own, ...added].map((query) => queryKeyOf(query.query));
+        const state = { ...emptyPlanState(), used };
+        added.push(
+          ...languageQueriesOf(reply?.content ?? '', ask, state, limits)
+            .flat()
+            .filter((query) => wanted.includes(query.language ?? ''))
+            .map((query) => ({
+              ...query,
+              country: null,
+              sourceType: null,
+              subQuestion: null,
+              origin: 'MODEL' as const,
+            })),
+        );
+      }
+    } catch (error) {
+      this.logger.warn(
+        `research.deep languages failed job=${job.id}: ${describeErrorForLog(error)}`,
+      );
+    }
+    return added;
   }
 
   /** Catalogue outlets of the involved countries, independent ones first. A catalogue that cannot be read adds none. */

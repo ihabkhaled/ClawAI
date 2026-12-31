@@ -1,3 +1,4 @@
+import type { DeepResearchQuoteLine } from '@claw/shared-types';
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 
@@ -81,8 +82,6 @@ export class DeepResearchSurfaceStartManager {
       const recent = redactArchiveHistory(
         (await this.messages.findRecentByThreadId(thread.id, 6)).reverse(),
       );
-      const confirmedPrice = send.request['confirmedPriceMicroUsd'];
-      const budget = send.request['budgetMicroUsd'];
       // Its shape was checked by the surface's DTO (`deepResearchFields`).
       const consent = send.request['disclosureConsent'] as
         DeepResearchDisclosureConsent | undefined;
@@ -93,8 +92,7 @@ export class DeepResearchSurfaceStartManager {
         provider: pick?.provider,
         model: pick?.model,
         confirmedPaid: send.request['confirmedPaid'] === true,
-        ...(typeof confirmedPrice === 'number' ? { confirmedPriceMicroUsd: confirmedPrice } : {}),
-        ...(typeof budget === 'number' ? { budgetMicroUsd: budget } : {}),
+        ...this.moneyOf(send.request),
         ...(typeof send.request['focus'] === 'string' ? { focus: send.request['focus'] } : {}),
         ...(consent === undefined ? {} : { disclosureConsent: consent }),
         ...(send.request['smallerReport'] === true
@@ -125,6 +123,22 @@ export class DeepResearchSurfaceStartManager {
       }
       throw error;
     }
+  }
+
+  /** The price, budget and options the person agreed to. Their shape was checked by the surface's DTO. */
+  private moneyOf(request: DeepResearchSurfaceRequest): {
+    confirmedPriceMicroUsd?: number;
+    budgetMicroUsd?: number;
+    options?: DeepResearchQuoteLine[];
+  } {
+    const confirmedPrice = request['confirmedPriceMicroUsd'];
+    const budget = request['budgetMicroUsd'];
+    const options = request['deepResearchOptions'] as DeepResearchQuoteLine[] | undefined;
+    return {
+      ...(typeof confirmedPrice === 'number' ? { confirmedPriceMicroUsd: confirmedPrice } : {}),
+      ...(typeof budget === 'number' ? { budgetMicroUsd: budget } : {}),
+      ...(options === undefined ? {} : { options }),
+    };
   }
 
   private assertCanStart(send: DeepResearchSurfaceSend): void {

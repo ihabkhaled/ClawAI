@@ -1,3 +1,4 @@
+import { DeepResearchPriceLineKey } from '@claw/shared-types';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +40,37 @@ describe('Deep research gate', () => {
     expect(screen.getByTestId('pricing-stage-notice')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pay $1.00 and start' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the quoted options and retention, and confirms with what was ticked', () => {
+    const { onConfirm } = show({
+      kind: DeepResearchGateKind.PAID,
+      notices: [],
+      price: '$2.00',
+      priceMicroUsd: 2_000_000,
+      budget: { minMicroUsd: 1_000_000, maxMicroUsd: 5_000_000, initialMicroUsd: 1_000_000 },
+      quote: {
+        policyVersion: 2,
+        options: [
+          { key: DeepResearchPriceLineKey.SECOND_REVIEW, priceMicroUsd: 500_000, plannedUnits: 1 },
+        ],
+        limit: { minMicroUsd: 1_000_000, maxMicroUsd: 5_000_000, suggestedMicroUsd: 1_000_000 },
+        creditAvailableMicroUsd: 5_000_000,
+        retentionDays: 30,
+      },
+    });
+    expect(screen.getByTestId('deep-research-retention')).toBeTruthy();
+    fireEvent.click(
+      screen.getByTestId(`deep-research-option-${DeepResearchPriceLineKey.SECOND_REVIEW}`),
+    );
+    fireEvent.click(screen.getByTestId('deep-research-gate-confirm'));
+    // The ticked extra raises the smallest budget by its price.
+    expect(onConfirm).toHaveBeenCalledWith({
+      budgetMicroUsd: 1_500_000,
+      deepResearchOptions: [
+        { key: DeepResearchPriceLineKey.SECOND_REVIEW, priceMicroUsd: 500_000, plannedUnits: 1 },
+      ],
+    });
   });
 
   it('shows warnings and lets the user start anyway or cancel', () => {

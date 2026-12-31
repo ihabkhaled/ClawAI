@@ -227,6 +227,16 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     buyCta: 'Thema wählen und starten',
     buyNoCredit: 'Lade Guthaben auf, um eine Tiefenrecherche zu kaufen.',
   },
+  quote: {
+    title: 'Tiefenrecherche starten',
+    body: 'Wähle ein Ausgabenlimit: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt trotzdem den Bericht aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf den ausgegebenen Betrag fällt eine Servicegebühr an.',
+    kept: 'Aufbewahrung deines Berichts in Tagen: {days}',
+    keptForever: 'Dein Bericht läuft nicht automatisch ab.',
+    dailyLimit:
+      'Du hast das heutige Ausgabenlimit für Tiefenrecherche erreicht. Versuche es morgen erneut.',
+    unavailable:
+      'Die Tiefenrecherche kann gerade nicht gestartet werden. Es wurde nichts abgebucht.',
+  },
   refusal: {
     noCreditOrLimit:
       'Du hast weder Guthaben noch ein Monatslimit für Tiefenrecherche übrig. Lade Guthaben auf, um einen Auftrag zu starten.',

@@ -11,6 +11,10 @@ import type { DeepResearchPlanLine, DeepResearchPlanLineInput } from '@/types/fe
 export function deepResearchPlanLine(
   input: DeepResearchPlanLineInput,
 ): DeepResearchPlanLine | null {
+  // Paid from credit: the monthly count and its price are no longer how anyone buys a job.
+  if (input.payAsYouGo !== undefined && input.payAsYouGo !== null) {
+    return input.payAsYouGo ? payAsYouGoLine(input.retentionDays) : null;
+  }
   const count = input.jobsPerMonth;
   if (count === undefined) {
     return null;
@@ -29,6 +33,15 @@ export function deepResearchPlanLine(
     };
   }
   return { key: 'deepResearchPlan.line.limited', params: { count } };
+}
+
+function payAsYouGoLine(days: number | null | undefined): DeepResearchPlanLine {
+  if (days === 0) {
+    return { key: 'deepResearchPlan.line.creditKeptForever' };
+  }
+  return typeof days === 'number' && Number.isInteger(days) && days > 0
+    ? { key: 'deepResearchPlan.line.creditKept', params: { days } }
+    : { key: 'deepResearchPlan.line.credit' };
 }
 
 /** A job size from a form control; anything unknown keeps the current (or the safe STANDARD). */

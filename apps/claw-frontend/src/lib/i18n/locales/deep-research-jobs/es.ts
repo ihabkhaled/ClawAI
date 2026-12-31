@@ -222,6 +222,15 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     buyCta: 'Elegir un tema y empezar',
     buyNoCredit: 'Añade crédito para comprar una investigación profunda.',
   },
+  quote: {
+    title: 'Iniciar investigación profunda',
+    body: 'Elige un límite de gasto: se retiene de tu crédito, el trabajo se detiene ahí y aun así redacta el informe con lo que encontró, y la parte no usada se devuelve. Se aplica una tarifa de servicio a lo gastado.',
+    kept: 'Días que se conserva tu informe: {days}',
+    keptForever: 'Tu informe no caduca automáticamente.',
+    dailyLimit:
+      'Has alcanzado el límite de gasto de hoy para la investigación profunda. Vuelve a intentarlo mañana.',
+    unavailable: 'Ahora no se puede iniciar la investigación profunda. No se ha cobrado nada.',
+  },
   refusal: {
     noCreditOrLimit:
       'No te queda crédito ni límite mensual para la investigación profunda. Añade crédito para iniciar un trabajo.',

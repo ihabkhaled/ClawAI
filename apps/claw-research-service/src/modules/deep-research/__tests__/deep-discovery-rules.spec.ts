@@ -83,6 +83,7 @@ describe('job size bounds', () => {
       maxPages: 500,
       maxLinks: 3000,
       maxCostMicroUsd: 750_000,
+      maxDrySiteQueries: tunables.maxQueriesWithoutNewSite,
     });
     const large = deepJobBoundsOf(largeJob, tunables);
     expect(large.maxPages).toBe(1500);

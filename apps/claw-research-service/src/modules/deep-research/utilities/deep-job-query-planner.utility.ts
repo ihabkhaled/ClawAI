@@ -11,6 +11,7 @@ import {
 } from '../constants/deep-research.constants';
 import { DEFAULT_DEEP_JOB_RUN_LIMITS } from './deep-job-run-limits.utility';
 import { emptyPlanState } from './deep-job-plan-state.utility';
+import type { DeepResearchScope } from '../types/deep-research-scope.types';
 import type {
   DeepJobPlanState,
   DeepJobRefillInput,
@@ -77,9 +78,9 @@ export function schedule(state: DeepJobPlanState, queries: readonly string[]): D
 }
 
 /** The state of a new job: its owner's own words, in order, each once. */
-export function initialPlanState(seeds: DeepJobSeeds): DeepJobPlanState {
+export function initialPlanState(seeds: DeepJobSeeds, scope?: DeepResearchScope): DeepJobPlanState {
   return schedule(
-    emptyPlanState(),
+    { ...emptyPlanState(), ...(scope === undefined ? {} : { scope }) },
     [seeds.topic, ...seeds.questions].map((seed) => clampSearchQuery(seed).query),
   );
 }

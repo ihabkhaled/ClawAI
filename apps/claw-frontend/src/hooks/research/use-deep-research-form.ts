@@ -41,8 +41,8 @@ export function useDeepResearchForm(
   const [consentOpen, setConsentOpen] = useState(false);
   // The request the privacy step cleared; the paid box sends this one, never a newer text.
   const [cleared, setCleared] = useState<StartDeepResearchRequest | null>(null);
-  // Asked only while the box that can buy with a budget is open.
-  const options = useDeepResearchOptions(consentOpen && (allowance?.budget ?? null) !== null);
+  // Read with the form: a quote means the job is paid under it, whatever the monthly count says.
+  const options = useDeepResearchOptions(allowance !== null);
   const start = useMutation({
     mutationFn: (body: StartDeepResearchRequest) => deepResearchRepository.start(body),
     onSuccess: async () => {
@@ -76,7 +76,8 @@ export function useDeepResearchForm(
     // Paid jobs are agreed to every time, never remembered. With no credit for even the smallest
     // budget there is nothing to agree to: the server's refusal (with the top-up link) answers.
     const buying = buyRequested && allowance !== null && allowance.budget !== null;
-    if ((jobNeedsPayment(allowance) || buying) && !noCreditForBudget(allowance)) {
+    const owed = (jobNeedsPayment(allowance) || buying) && !noCreditForBudget(allowance);
+    if (options.quote !== null || owed) {
       setConsentOpen(true);
       return;
     }
@@ -102,6 +103,7 @@ export function useDeepResearchForm(
     consentOpen,
     disclosure: privacy.disclosure,
     options: options.choice,
+    quote: options.quote,
     dismissConsent: () => setConsentOpen(false),
     confirmPaid: (budgetMicroUsd) => {
       // A server that asks for consent only here (an older page) has nothing cleared yet.
