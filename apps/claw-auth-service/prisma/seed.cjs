@@ -298,7 +298,7 @@ const SYSTEM_PLANS = [
 
 const connectionString = process.env.AUTH_DATABASE_URL;
 if (!connectionString) {
-  throw new Error('AUTH_DATABASE_URL must be set when running prisma db seed');
+  throw new Error('AUTH_DATABASE_URL must be set when running prisma7 db seed');
 }
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });

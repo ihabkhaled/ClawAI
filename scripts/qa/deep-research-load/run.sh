@@ -36,7 +36,7 @@ build() {
 
 auth_up() {
   docker rm -f $P-auth >/dev/null 2>&1 || true
-  docker run -d --name $P-auth --network $PRIV --network-alias auth-service --cpus 2 --memory 1500m $COMMON -e AUTH_DATABASE_URL=postgresql://claw:st-local-only@$P-pg:5432/auth -e AUTH_PORT=4001 -e THROTTLE_LIMIT=1000000 -e ADMIN_EMAIL=admin@drload.example.com -e ADMIN_USERNAME=drloadadmin -e ADMIN_PASSWORD=St-local-only-pw-0001 --entrypoint sh $P-auth -c 'cd /app/apps/claw-auth-service && until npx --no-install prisma migrate deploy; do sleep 3; done && (npx --no-install prisma db seed || echo SEEDFAIL) && rm -rf dist/generated && mkdir -p dist/generated && cp -R src/generated/. dist/generated/ && exec node dist/main.js' >/dev/null
+  docker run -d --name $P-auth --network $PRIV --network-alias auth-service --cpus 2 --memory 1500m $COMMON -e AUTH_DATABASE_URL=postgresql://claw:st-local-only@$P-pg:5432/auth -e AUTH_PORT=4001 -e THROTTLE_LIMIT=1000000 -e ADMIN_EMAIL=admin@drload.example.com -e ADMIN_USERNAME=drloadadmin -e ADMIN_PASSWORD=St-local-only-pw-0001 --entrypoint sh $P-auth -c 'cd /app/apps/claw-auth-service && until npx --no-install prisma7 migrate deploy; do sleep 3; done && (npx --no-install prisma7 db seed || echo SEEDFAIL) && rm -rf dist/generated && mkdir -p dist/generated && cp -R src/generated/. dist/generated/ && exec node dist/main.js' >/dev/null
   health $P-auth 4001
 }
 
@@ -63,7 +63,7 @@ up() {
   sleep 3
   echo 'CREATE DATABASE auth' | sql research
   auth_up
-  docker create --name $P-api --network $PRIV --cpus 1 --memory 1g $COMMON -e RESEARCH_DATABASE_URL=postgresql://claw:st-local-only@$P-pg:5432/research -e RESEARCH_ROLE=api $P-research sh -c "cd /app/apps/claw-research-service && npx --no-install prisma migrate deploy && node dist/main.js" >/dev/null
+  docker create --name $P-api --network $PRIV --cpus 1 --memory 1g $COMMON -e RESEARCH_DATABASE_URL=postgresql://claw:st-local-only@$P-pg:5432/research -e RESEARCH_ROLE=api $P-research sh -c "cd /app/apps/claw-research-service && npx --no-install prisma7 migrate deploy && node dist/main.js" >/dev/null
   docker network connect $PUB $P-api
   docker start $P-api >/dev/null
   health $P-api 4016

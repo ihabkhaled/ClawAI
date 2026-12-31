@@ -126,7 +126,7 @@ sandbox: real customers must never reach a gateway that will not settle.
 
 Startup still migrates and seeds. Both are made **provably once**:
 
-1. `prisma migrate deploy` consults the `_prisma_migrations` ledger and applies
+1. `prisma7 migrate deploy` consults the `_prisma_migrations` ledger and applies
    only what is unapplied, so a container restart applies nothing new.
 2. A PostgreSQL **advisory lock** serializes concurrent replicas: exactly one
    evaluates and applies while the others wait and observe the finished state.
@@ -352,7 +352,7 @@ no refund message is sent to the customer.
 
 The Refunds page shows the state as a badge (`PENDING`, `NEEDS_ATTENTION`) and disables the button when nothing is left to return.
 The races are proven against a real Postgres by `second-purchase.postgres.spec.ts`, switched on with `PAYMENT_RACE_PG_URL`
-(a throwaway database with `prisma migrate deploy` applied). CI does not set it.
+(a throwaway database with `prisma7 migrate deploy` applied). CI does not set it.
 
 ### Refund status writes and credit top-up refunds (2026-12-25)
 

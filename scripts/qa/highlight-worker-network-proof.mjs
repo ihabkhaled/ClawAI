@@ -159,7 +159,7 @@ function buildProject(certs, secrets) {
       command: [
         // The CLI is in the workspace's own node_modules on some images and hoisted to the repository root on others
         // (`$$` is compose's escape for a literal dollar sign).
-        'P=./node_modules/.bin/prisma; [ -x "$$P" ] || P=../../node_modules/.bin/prisma; "$$P" migrate deploy >/dev/null && node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
+        'P=./node_modules/.bin/prisma7; [ -x "$$P" ] || P=../../node_modules/.bin/prisma7; "$$P" migrate deploy >/dev/null && node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
       ],
       environment: {
         NODE_ENV: 'production',
@@ -184,7 +184,7 @@ function buildProject(certs, secrets) {
       volumes: [
         ...code,
         `${slashes(repoPath('apps/claw-live-service/prisma'))}:${APP}/prisma:ro`,
-        `${slashes(repoPath('apps/claw-live-service/prisma.config.ts'))}:${APP}/prisma.config.ts:ro`,
+        `${slashes(repoPath('apps/claw-live-service/prisma7.config.ts'))}:${APP}/prisma7.config.ts:ro`,
         `${certs}:/certs:ro`,
       ],
       // Production publishes 127.0.0.1:4022 from this container: a second, internal network must not break it.

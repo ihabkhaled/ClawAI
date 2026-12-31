@@ -6,7 +6,8 @@ How to create, apply, and manage database migrations across ClawAI's 13 PostgreS
 
 ## Overview
 
-- **ORM**: Prisma 5.22
+- **ORM**: Prisma 7.10. Its CLI is `prisma7` (package `@prisma/prisma7`) and its config `prisma7.config.ts`; the plain
+  `prisma` name is kept free for Prisma 8 ([ADR-360](../13-adr/adr-360-prisma-7-runs-under-its-own-name.md))
 - **13 PostgreSQL databases**: claw_auth, claw_chat, claw_connectors, claw_routing, claw_memory, claw_files, claw_ollama, claw_images, claw_file_generations
 - **3 MongoDB databases**: claw_audit, claw_client_logs, claw_server_logs (no migrations — schema-on-write)
 - Each service has its own Prisma schema at `apps/claw-<service>/prisma/schema.prisma`
@@ -27,7 +28,7 @@ apps/claw-<service>/prisma/schema.prisma
 
 ```bash
 cd apps/claw-<service>
-npx prisma migrate dev --name <descriptive-name>
+npx prisma7 migrate dev --name <descriptive-name>
 ```
 
 Naming conventions:
@@ -42,7 +43,7 @@ Example:
 
 ```bash
 cd apps/claw-chat-service
-npx prisma migrate dev --name add_feedback_to_messages
+npx prisma7 migrate dev --name add_feedback_to_messages
 ```
 
 ### 3. Generate Prisma Client
@@ -50,7 +51,7 @@ npx prisma migrate dev --name add_feedback_to_messages
 After migration, regenerate the client:
 
 ```bash
-npx prisma generate
+npx prisma7 generate
 ```
 
 This creates typed client code in `src/generated/prisma/`.
@@ -61,14 +62,14 @@ This creates typed client code in `src/generated/prisma/`.
 
 ### Development (Local)
 
-Migrations are applied automatically via `prisma migrate dev` during development.
+Migrations are applied automatically via `prisma7 migrate dev` during development.
 
 ### Docker (Dev and Prod)
 
 Each service's Docker entrypoint runs:
 
 ```bash
-npx prisma migrate deploy
+npx prisma7 migrate deploy
 ```
 
 This applies any pending migrations on container startup. No interactive prompts.
@@ -77,7 +78,7 @@ This applies any pending migrations on container startup. No interactive prompts
 
 ```bash
 cd apps/claw-<service>
-npx prisma migrate deploy
+npx prisma7 migrate deploy
 ```
 
 ---
@@ -93,13 +94,13 @@ Prisma does not have built-in rollback. To undo a migration:
 # If you added a column and need to remove it
 cd apps/claw-chat-service
 # Edit schema.prisma to remove the column
-npx prisma migrate dev --name remove_bad_column
+npx prisma7 migrate dev --name remove_bad_column
 ```
 
 For emergencies, you can reset the database (DESTROYS ALL DATA):
 
 ```bash
-npx prisma migrate reset
+npx prisma7 migrate reset
 ```
 
 ---
@@ -111,11 +112,11 @@ npx prisma migrate reset
 ```bash
 cd apps/claw-<service>
 npm run seed            # node prisma/seed.cjs — where the service has one
-npx prisma db seed      # the same command, via migrations.seed in prisma.config.ts
+npx prisma7 db seed      # the same command, via migrations.seed in prisma7.config.ts
 ```
 
 Release lane: `npm run seed:versioned` (part of `npm run release:prepare`) runs
-`npx prisma db seed` in every workspace that ships `prisma/seed.cjs`, `seed.js` or `seed.ts`.
+`npx prisma7 db seed` in every workspace that ships `prisma/seed.cjs`, `seed.js` or `seed.ts`.
 
 ### Existing Seeds
 
@@ -132,7 +133,7 @@ Release lane: `npm run seed:versioned` (part of `npm run release:prepare`) runs
    (`apps/claw-routing-service/prisma/seed.cjs` explains why and is the template).
 2. Construct the Prisma client with its driver adapter, as `PrismaService` does.
 3. Use `prisma.$transaction` for atomic operations; make every write idempotent (upsert).
-4. Declare it in `prisma.config.ts` — Prisma 7 ignores the old `"prisma": { "seed" }` field in `package.json`:
+4. Declare it in `prisma7.config.ts` — Prisma 7 ignores the old `"prisma": { "seed" }` field in `package.json`:
 
 ```typescript
 export default defineConfig({
@@ -167,7 +168,7 @@ For development, reset a database completely:
 
 ```bash
 cd apps/claw-<service>
-npx prisma migrate reset
+npx prisma7 migrate reset
 ```
 
 This:
@@ -214,7 +215,7 @@ pg-<service>:
 
 ## Best Practices
 
-1. **Always use `prisma migrate dev`** for creating migrations — never write SQL by hand
+1. **Always use `prisma7 migrate dev`** for creating migrations — never write SQL by hand
 2. **Test migrations** on a fresh database before deploying
 3. **Use `upsert`** in seed scripts to make them idempotent
 4. **Never edit** existing migration files — create new ones
@@ -223,7 +224,7 @@ pg-<service>:
 7. **One schema change per migration** when possible for easier rollback
 8. **Add indexes** for any column used in WHERE, ORDER BY, or JOIN
 9. **Use cascade deletes** in schema for parent-child relationships
-10. **Run `prisma generate`** after schema changes to update the TypeScript client
+10. **Run `prisma7 generate`** after schema changes to update the TypeScript client
 
 ---
 
@@ -234,7 +235,7 @@ pg-<service>:
 If two developers create migrations from the same base:
 
 ```bash
-npx prisma migrate resolve --applied <migration-name>
+npx prisma7 migrate resolve --applied <migration-name>
 ```
 
 ### Drift detection
@@ -242,14 +243,14 @@ npx prisma migrate resolve --applied <migration-name>
 Check if schema matches database:
 
 ```bash
-npx prisma migrate diff --from-schema-datamodel prisma/schema.prisma --to-schema-datasource prisma/schema.prisma
+npx prisma7 migrate diff --from-schema-datamodel prisma/schema.prisma --to-schema-datasource prisma/schema.prisma
 ```
 
 ### Database doesn't exist
 
 ```bash
-npx prisma migrate dev --create-only
+npx prisma7 migrate dev --create-only
 # Then manually create the database
 createdb -U claw claw_<service>
-npx prisma migrate deploy
+npx prisma7 migrate deploy
 ```

@@ -34,7 +34,7 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD":/src:ro -w /work "node:$(cat .nvmrc
    cd /work && npm ci --ignore-scripts >/dev/null && \
    (npm run build --workspace=@claw/shared-types --workspace=@claw/shared-constants \
      --workspace=@claw/shared-utilities >/dev/null || true) && \
-   cd apps/<service> && npx prisma generate >/dev/null 2>&1; npx vitest run <spec paths>'
+   cd apps/<service> && npx prisma7 generate >/dev/null 2>&1; npx vitest run <spec paths>'
 ```
 
 Proven 2026-11-28 on `apps/claw-auth-service` (`hashing.utility.spec.ts`, which loads argon2):

@@ -55,7 +55,7 @@ The plugin-service certificate must be a SAN of `certs/claw.crt` (manifest rule 
 4. **Pre-release backup.** Three new `migration.sql` files are in the release, so the script takes a backup after the build and
    before any container moves, and **aborts the deploy if it fails** (a missing `/etc/claw-backup` only warns). See
    [runbook-backups](runbook-backups.md). `CLAW_DEPLOY_SKIP_BACKUP=1` is the emergency way past a broken tool, not for this release.
-5. Recreates services. The plugin-service entrypoint (`scripts/docker-entrypoint.prod.sh`) runs `prisma migrate deploy` first
+5. Recreates services. The plugin-service entrypoint (`scripts/docker-entrypoint.prod.sh`) runs `prisma7 migrate deploy` first
    (retries 10 times, 3 seconds apart), then starts Node. So **migrations run at container start, forward only**.
 6. Reloads nginx (`reload_nginx`); if the bind mounts are stale it recreates nginx. The new config adds
    `location ^~ /api/v1/plugins/oauth/callback` with its own access log format `claw_plugin_oauth`: the log line has a fixed path with

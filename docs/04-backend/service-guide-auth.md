@@ -275,7 +275,7 @@ and `createUserSchema` has no such field, so the only writers are the seed
 
 **Known debt.** Prisma cannot express a partial unique index, so
 `schema.prisma`'s `User` block does not declare it and a future
-`prisma migrate dev` diff can propose dropping it. It is the only structural
+`prisma7 migrate dev` diff can propose dropping it. It is the only structural
 guarantee that exactly one super administrator exists. If a migration ever
 proposes that drop, reject it.
 

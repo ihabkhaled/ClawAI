@@ -145,7 +145,7 @@ export async function startDatabases(): Promise<StackUrls> {
       'select 1',
     ]);
   });
-  await run('npx', ['prisma', 'migrate', 'deploy'], {
+  await run('npx', ['prisma7', 'migrate', 'deploy'], {
     cwd: AUTH_ROOT,
     env: { ...process.env, AUTH_DATABASE_URL: pg },
     shell: process.platform === 'win32',

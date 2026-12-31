@@ -115,7 +115,7 @@ Production **fails fast** on configured-but-sandbox PayPal.
 
 Startup migrates and seeds, but **exactly once**:
 
-- `prisma migrate deploy` consults the `_prisma_migrations` ledger, so a restart
+- `prisma7 migrate deploy` consults the `_prisma_migrations` ledger, so a restart
   applies nothing new.
 - A PostgreSQL advisory lock serializes concurrent replicas — one applies, the
   rest wait and observe.
@@ -235,7 +235,7 @@ npm run typecheck        # tsgo --noEmit
 npm run lint             # Oxlint
 npm run test             # vitest run
 npm run test:cov         # vitest run --coverage (92% floor enforced)
-npm run migrate          # prisma migrate deploy
+npm run migrate          # prisma7 migrate deploy
 npm run prisma:generate  # regenerate Prisma client
 ```
 

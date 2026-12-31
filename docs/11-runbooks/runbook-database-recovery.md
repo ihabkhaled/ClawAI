@@ -92,17 +92,17 @@ docker start claw-chat-service-1
 ### Prisma Migration Rollback
 
 If a migration caused issues. The commands below are for the development stack. A production image has no `npx`
-([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): use `./node_modules/.bin/prisma`
+([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): use `./node_modules/.bin/prisma7`
 in its place, with `--prod`.
 
 ```bash
 # Check current migration status
 docker exec claw-chat-service-1 \
-  npx prisma migrate status
+  npx prisma7 migrate status
 
 # List applied migrations
 docker exec claw-chat-service-1 \
-  npx prisma migrate status --schema=prisma/schema.prisma
+  npx prisma7 migrate status --schema=prisma/schema.prisma
 
 # Mark a migration as rolled back (manual SQL required)
 # 1. Write the reverse SQL
@@ -333,5 +333,5 @@ Firecrawl's own Redis, RabbitMQ and PostgreSQL are in the **services** file, so 
 - Schedule daily backups of all PostgreSQL databases
 - MongoDB logs have a 30-day TTL and do not need regular backups
 - Test restore procedures quarterly
-- Never run `prisma migrate dev` in production -- use `prisma migrate deploy`
+- Never run `prisma7 migrate dev` in production -- use `prisma7 migrate deploy`
 - Keep migration files in version control -- never delete applied migrations

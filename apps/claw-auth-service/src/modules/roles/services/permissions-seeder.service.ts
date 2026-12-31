@@ -15,7 +15,7 @@ import { planSystemRoleReconcile } from '../utilities/system-role-reconcile.util
 // so operators can roll a permission change out without a full redeploy.
 //
 // Why this exists: prisma/seed.{js,ts} only executes during the initial
-// container boot (entrypoint runs `prisma db seed` when the DB is fresh, or
+// container boot (entrypoint runs `prisma7 db seed` when the DB is fresh, or
 // SEED_ON_START=true in prod). Permissions added to USER_DEFAULT_PERMISSIONS
 // AFTER that first run never reach existing role_permissions rows, so the
 // UI silently denies new features for upgraded installs.
@@ -43,7 +43,7 @@ export class PermissionsSeederService implements OnModuleInit {
       );
     } catch (error) {
       // Startup must not crash if the DB is briefly unreachable — the entry-
-      // point already retries `prisma migrate deploy` 10 times before this
+      // point already retries `prisma7 migrate deploy` 10 times before this
       // module ever boots, but we still soft-fail so a transient blip doesn't
       // take the whole auth service down.
       this.logger.error(`onModuleInit: reconciliation failed — ${(error as Error).message}`);

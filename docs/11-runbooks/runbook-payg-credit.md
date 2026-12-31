@@ -150,11 +150,11 @@ through a rollback of the images.
 Both entrypoints swallow a non-zero seed exit:
 
 ```sh
-# scripts/docker-entrypoint.prod.sh  (PRISMA=./node_modules/.bin/prisma)
+# scripts/docker-entrypoint.prod.sh  (PRISMA=./node_modules/.bin/prisma7)
 "$PRISMA" db seed || echo "[entrypoint] seed reported a non-zero exit (continuing)"
 
 # apps/claw-auth-service/docker-entrypoint.dev.sh:17
-npx prisma db seed 2>&1 || echo "Seed skipped or already applied"
+npx prisma7 db seed 2>&1 || echo "Seed skipped or already applied"
 ```
 
 Both then print a cheerful next line and the service boots. **Verification must

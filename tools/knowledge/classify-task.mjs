@@ -104,7 +104,7 @@ const PACKS = [
     summary: 'Prisma/Mongoose schema or migration change',
     reviewers: ['database-reviewer', 'migration-reviewer'],
     validation: [
-      'cd apps/<service> && npx prisma migrate dev --name <name>',
+      'cd apps/<service> && npx prisma7 migrate dev --name <name>',
       HOOK_LANE,
     ],
     pitfalls: [

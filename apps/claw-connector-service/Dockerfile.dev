@@ -33,7 +33,7 @@ RUN cd packages/shared-settings && npm run build
 RUN cd packages/shared-settings-nest && npm run build
 
 WORKDIR /app/apps/claw-connector-service
-RUN npx prisma generate
+RUN npx prisma7 generate
 RUN chmod +x docker-entrypoint.dev.sh
 
 EXPOSE 4003

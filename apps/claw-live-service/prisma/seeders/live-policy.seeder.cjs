@@ -5,7 +5,7 @@
 // Two exceptions, also idempotent: the 2026-11-24 and 2026-11-26 upgrades (see `upgrade`).
 // `activeKey = 'active'` is the emulated partial unique index that marks the one live version.
 //
-// Run: `npm run seed` (dev entrypoint, `prisma db seed` when SEED_ON_START=true in prod). It also
+// Run: `npm run seed` (dev entrypoint, `prisma7 db seed` when SEED_ON_START=true in prod). It also
 // seeds the Highlight Studio policy (highlight-policy.seeder.cjs), so there is one seed entrypoint.
 
 const fs = require('node:fs');

@@ -15,7 +15,7 @@ same moment, and a failed migration aborts the release rather than half-starting
 the fleet.
 
 ```bash
-npm run migrate:all       # prisma migrate deploy for all 14 database-owning services
+npm run migrate:all       # prisma7 migrate deploy for all 14 database-owning services
 npm run seed:versioned    # versioned data seeders, exactly once each
 npm run release:prepare   # both, in order
 ```

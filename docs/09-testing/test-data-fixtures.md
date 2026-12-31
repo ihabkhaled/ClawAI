@@ -291,8 +291,8 @@ cd apps/claw-ollama-service && npm run seed:catalog
 # Seed catalog (ollama service): restart it — the catalog seeds at boot
 docker restart claw-ollama-service
 
-# Run the Prisma seed (migrations.seed in prisma.config.ts)
-docker exec claw-auth-service npx prisma db seed
+# Run the Prisma seed (migrations.seed in prisma7.config.ts)
+docker exec claw-auth-service npx prisma7 db seed
 ```
 
 ---

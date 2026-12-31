@@ -66,7 +66,7 @@ function serviceSources(context, dockerfile) {
         .map((name) => readFileSync(join(configDir, name), 'utf8'))
         .join('\n')
     : '';
-  const prisma = join(serviceDir, 'prisma.config.ts');
+  const prisma = join(serviceDir, 'prisma7.config.ts');
   return { config, all: `${config}\n${existsSync(prisma) ? readFileSync(prisma, 'utf8') : ''}` };
 }
 

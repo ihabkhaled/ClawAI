@@ -33,7 +33,7 @@ RUN cd packages/shared-auth && npm run build
 RUN cd packages/shared-entitlements && npm run build
 
 WORKDIR /app/apps/claw-research-service
-RUN npx prisma generate
+RUN npx prisma7 generate
 RUN chmod +x docker-entrypoint.dev.sh
 
 # HeadlessFetchAdapter's Chromium, driven by Patchright (ADR-094, ADR-121).

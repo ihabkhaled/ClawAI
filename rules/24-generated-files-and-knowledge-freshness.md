@@ -26,7 +26,7 @@ keeps generated state fresh and never hand-edited.
    `knowledge:verify` must pass — they detect manifest ⇄ code drift (hashes in
    `.ai/manifests/hashes.json`).
 5. **Prisma clients are regenerated, not edited** — schema change → migration →
-   `prisma generate`; the generated client is never patched by hand.
+   `prisma7 generate`; the generated client is never patched by hand.
 6. **Manifests are read-only inputs to reasoning**, not a place to record intent —
    put intent in the plan (`.claude/Integrations/…`) and let generation reflect it.
 

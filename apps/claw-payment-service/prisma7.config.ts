@@ -1,10 +1,10 @@
 // Prisma 7 moved the datasource URL out of schema.prisma. This file feeds
-// prisma migrate / prisma db push with the connection string at CLI time.
+// prisma7 migrate / prisma7 db push with the connection string at CLI time.
 // Runtime PrismaClient gets the URL via the driver adapter in PrismaService.
-import { defineConfig } from 'prisma/config';
+import { defineConfig } from '@prisma/prisma7/config';
 
 // Throwaway database Prisma replays migrations into when generating a diff
-// (`prisma migrate diff --from-migrations`) or running `migrate dev`. Only ever
+// (`prisma7 migrate diff --from-migrations`) or running `migrate dev`. Only ever
 // set by a developer or CI.
 //
 // The key is OMITTED entirely when unset: Prisma rejects an empty string with

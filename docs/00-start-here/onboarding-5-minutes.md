@@ -117,11 +117,11 @@ Password: $ADMIN_PASSWORD (from your local .env)
 
 ### Database
 
-| Command                                | What It Does                                        |
-| -------------------------------------- | --------------------------------------------------- |
-| `npx prisma migrate dev --name <name>` | Create a new migration (run from service directory) |
-| `npx prisma studio`                    | Open Prisma Studio GUI (run from service directory) |
-| `npx prisma generate`                  | Regenerate Prisma client after schema changes       |
+| Command                                 | What It Does                                        |
+| --------------------------------------- | --------------------------------------------------- |
+| `npx prisma7 migrate dev --name <name>` | Create a new migration (run from service directory) |
+| `npx prisma7 studio`                    | Open Prisma Studio GUI (run from service directory) |
+| `npx prisma7 generate`                  | Regenerate Prisma client after schema changes       |
 
 ### Per-Service Commands
 

@@ -31,7 +31,7 @@ hands over with `exec`, so `npm` is PID 1 and receives the container's signals:
 
 ```bash
 # docker-entrypoint.dev.sh
-npx prisma migrate deploy    # Prisma services only
+npx prisma7 migrate deploy    # Prisma services only
 exec npm run dev             # every service
 ```
 
@@ -137,7 +137,7 @@ Shared packages (`packages/shared-*`) are NOT mounted as volumes. They are copie
 
 # 2. Generate and apply migration
 cd apps/claw-chat-service
-npx prisma migrate dev --name add_new_field
+npx prisma7 migrate dev --name add_new_field
 
 # 3. The migration file is created in prisma/migrations/
 # 4. Rebuild the container to apply
@@ -146,7 +146,7 @@ npx prisma migrate dev --name add_new_field
 
 ### Automatic Migration on Container Start
 
-The dev entrypoint runs `npx prisma migrate deploy` before starting the application. This applies any pending migrations automatically when:
+The dev entrypoint runs `npx prisma7 migrate deploy` before starting the application. This applies any pending migrations automatically when:
 
 - The container is rebuilt (`docker compose up -d --build`)
 - A new migration file is added to the `prisma/` directory (which is mounted)
@@ -155,13 +155,13 @@ The dev entrypoint runs `npx prisma migrate deploy` before starting the applicat
 
 ```bash
 # Check migration status
-docker exec claw-chat-service-1 npx prisma migrate status
+docker exec claw-chat-service-1 npx prisma7 migrate status
 
 # Reset database (DESTRUCTIVE)
-docker exec claw-chat-service-1 npx prisma migrate reset --force
+docker exec claw-chat-service-1 npx prisma7 migrate reset --force
 
 # Apply migrations manually
-docker exec claw-chat-service-1 npx prisma migrate deploy
+docker exec claw-chat-service-1 npx prisma7 migrate deploy
 ```
 
 ---
@@ -182,7 +182,7 @@ Nothing to do. nodemon rebuilds and restarts the service.
 
 ```bash
 # Create migration locally
-cd apps/claw-<service> && npx prisma migrate dev --name description
+cd apps/claw-<service> && npx prisma7 migrate dev --name description
 
 # Rebuild container to apply
 ./scripts/claw.sh service:rebuild <service-name>

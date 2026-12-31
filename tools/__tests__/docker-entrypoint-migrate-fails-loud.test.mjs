@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { repoPath } from '../lib/repo.mjs';
 
-// Every docker-entrypoint*.sh that runs `prisma migrate deploy` must fail loud: a broken
+// Every docker-entrypoint*.sh that runs `prisma7 migrate deploy` must fail loud: a broken
 // migration may never be swallowed (`|| echo`, `|| true`, `|| :`), or the service boots on a
 // stale schema.
 function entrypoints() {
@@ -34,9 +34,9 @@ test('every dev entrypoint that migrates retries a bounded number of times, then
   let migrating = 0;
   for (const file of dev) {
     const source = readFileSync(file, 'utf8');
-    if (!/prisma migrate deploy/u.test(source)) continue;
+    if (!/prisma7 migrate deploy/u.test(source)) continue;
     migrating += 1;
-    assert.match(source, /until npx prisma migrate deploy/u, `${file} must retry in an until loop`);
+    assert.match(source, /until npx prisma7 migrate deploy/u, `${file} must retry in an until loop`);
     assert.match(source, /max_attempts=\d+/u, `${file} must bound the retries`);
     assert.match(source, /migrate deploy failed after \$\{max_attempts\} attempts — exiting/u, `${file} must say why it exits`);
     assert.match(source, /exit 1/u, `${file} must exit non-zero`);

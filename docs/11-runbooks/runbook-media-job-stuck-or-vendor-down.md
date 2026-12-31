@@ -123,7 +123,7 @@ The settings `media.marginPercent` and `media.vendorTools.*` were removed on 202
 
 ## Migration order
 
-All media migrations are idempotent. All but two only add tables or columns, which old code ignores; the two exceptions are the data migrations named in steps 2 and 5, which change rows. Roll out in this order and check each is applied (`prisma migrate deploy` runs on container start):
+All media migrations are idempotent. All but two only add tables or columns, which old code ignores; the two exceptions are the data migrations named in steps 2 and 5, which change rows. Roll out in this order and check each is applied (`prisma7 migrate deploy` runs on container start):
 
 1. auth: `20261224120000_credit_late_settles`, `20261224130000_media_margin_columns`.
 2. routing: `20261224120000_model_cost_code_run_rate`, then the seed (version 22 price rows; without them a model is refused). `20261224180000_tts_voice_default_to_speech_chain` is a **data** migration: it deletes the two seeded `TTS_VOICE` rows when they are untouched, so the role is empty and Read aloud uses the speech list. Ship it together with the chat-service build that reads the speech list, and know that it cannot be undone by turning a switch off (re-add the two rows by hand to go back).

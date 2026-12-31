@@ -178,7 +178,7 @@ function creditAllowanceProjection(definition) {
 }
 
 // Mirrors POPULAR_PLAN_KEY in src/modules/plans/constants/popular-plan.constants.ts.
-// The seeder is plain JS run by `prisma db seed` and cannot import the TS source.
+// The seeder is plain JS run by `prisma7 db seed` and cannot import the TS source.
 const POPULAR_PLAN_KEY = 'popular';
 
 function planColumns(definition) {

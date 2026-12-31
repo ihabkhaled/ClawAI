@@ -283,7 +283,7 @@ Phase 4: Frontend
 # Check that all Prisma migrations are applied
 for service in auth chat connector routing memory file ollama image file-generation; do
   echo "=== $service ==="
-  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) npx prisma migrate status 2>&1 | tail -3
+  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) npx prisma7 migrate status 2>&1 | tail -3
 done
 ```
 
@@ -391,7 +391,7 @@ docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --s
 # For each PostgreSQL service, verify schema matches Prisma model
 for service in auth chat connector routing memory file ollama image file-generation; do
   echo "=== $service ==="
-  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) npx prisma validate 2>&1
+  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) npx prisma7 validate 2>&1
 done
 ```
 

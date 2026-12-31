@@ -171,10 +171,10 @@ Playwright resolves from
    open the external website?" — click **Open**, which opens a real tab. Log in
    at claw.local, then click **"Authorize VS Code"**. The extension uses a
    loopback callback server, so this completes without any manual token work.
-4. **`prisma generate` after a schema change.** A dev container's
+4. **`prisma7 generate` after a schema change.** A dev container's
    `dist/generated/prisma` is COPIED, not compiled. A new model shows up as
    "Property 'passwordResetToken' does not exist on type 'PrismaService'".
-   Run `npx prisma generate` inside the container and restart it.
+   Run `npx prisma7 generate` inside the container and restart it.
 5. **A bad write by the agent can brick the agent.** Its first repository file
    had a wrong import path, which broke the auth-service build; the runtime
    depends on auth-service for admissions, so the agent could no longer run.

@@ -166,7 +166,7 @@ All images use **`node:<.nvmrc>-bookworm-slim`** (Debian/glibc), **never Alpine*
 the native compiler and llama.cpp release binaries are glibc-linked and will not
 run on musl. Dev `Dockerfile.dev` installs deps at the **workspace root**
 (`npm install --ignore-scripts`), builds each shared package the service uses
-with `RUN cd packages/<pkg> && npm run build`, runs `prisma generate`, then the
+with `RUN cd packages/<pkg> && npm run build`, runs `prisma7 generate`, then the
 entrypoint runs migrations and `npm run dev`. Prod backend Dockerfiles are
 multi-stage (base → manifests → deps and prod-deps → builder → runner): both
 installs are `npm ci` from `package-lock.json`, the builder runs `npm run build`,

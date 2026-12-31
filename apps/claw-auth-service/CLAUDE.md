@@ -908,7 +908,7 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 
 ## Credit fallback mode is a PREFERENCE (ADR-161 amendment, 2026-11-02)
 
-- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `ASK` (default for new accounts since 2026-12-12), `FALLBACK` (shown as Auto-free; every account that existed before keeps it) or `STOP`. Column added by `20261102100000_add_user_credit_fallback_mode`; `ASK` by `20261212100000_credit_fallback_mode_add_ask` and the new default by `20261212100100_credit_fallback_mode_new_accounts_ask` (two files on purpose: a value added in a transaction cannot be used in it). A dev database whose types are owned by the old superuser needs the `ALTER TYPE` run as the owner, then `prisma migrate resolve --applied`.
+- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `ASK` (default for new accounts since 2026-12-12), `FALLBACK` (shown as Auto-free; every account that existed before keeps it) or `STOP`. Column added by `20261102100000_add_user_credit_fallback_mode`; `ASK` by `20261212100000_credit_fallback_mode_add_ask` and the new default by `20261212100100_credit_fallback_mode_new_accounts_ask` (two files on purpose: a value added in a transaction cannot be used in it). A dev database whose types are owned by the old superuser needs the `ALTER TYPE` run as the owner, then `prisma7 migrate resolve --applied`.
 - Written through `PATCH /users/me/preferences` (`creditFallbackMode`, validated in `update-preferences.dto.ts`), returned on `/auth/me` and in `GET /internal/users/:id/entitlements` as the optional `UserEntitlements.creditFallbackMode`. Absent means `FALLBACK`, so an old caller keeps today's behaviour.
 - Entitlements are read fresh per call; nothing caches the mode. chat-service reads it only after the first 402 of a turn.
 - `STOP` ends the turn with the original credit refusal; `FALLBACK` answers from an included model with a notice; `ASK` does the same swap and tells the user. The payload also carries `paygWallet` (`grantAvailableMicroUsd` = grant bucket net of holds, `purchasedMicroUsd`; null for an admin, with metering off or unreadable) for chat-service's AUTO credit guard (`utilities/payg-wallet-figures.utility.ts`). See [ADR-161](../../docs/13-adr/adr-161-used-up-credit-falls-back-to-an-included-model.md).
@@ -1028,7 +1028,7 @@ before. Tests: `credit-cache-write.spec.ts` ("cached audio"), `model-rate.client
   (`pickFeatureRefusalFields`).
 - **Administrator authority is the role, not the enum:** use `assertSuperAdminForAdminTarget`, never
   `user.role === ADMIN`, before cutting off or re-keying an account.
-- Run `prisma format` on nothing: it realigns the whole schema file. Edit the lines by hand.
+- Run `prisma7 format` on nothing: it realigns the whole schema file. Edit the lines by hand.
 
 ## Long-prompt price tier in the credit path (2026-11-30)
 

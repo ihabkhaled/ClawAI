@@ -12,43 +12,43 @@
 cd apps/claw-<service>-service
 
 # Create and apply migration
-npx prisma migrate dev --name <descriptive_name>
+npx prisma7 migrate dev --name <descriptive_name>
 
 # Examples:
-npx prisma migrate dev --name add_model_lifecycle_field
-npx prisma migrate dev --name add_connector_base_url
-npx prisma migrate dev --name create_routing_policy_table
+npx prisma7 migrate dev --name add_model_lifecycle_field
+npx prisma7 migrate dev --name add_connector_base_url
+npx prisma7 migrate dev --name create_routing_policy_table
 ```
 
 ### Apply Existing Migrations (Production/Docker)
 
 ```bash
 # This runs automatically in the service Dockerfile entrypoint
-npx prisma migrate deploy
+npx prisma7 migrate deploy
 
 # Manual run inside container
-docker exec claw-chat-service npx prisma migrate deploy
+docker exec claw-chat-service npx prisma7 migrate deploy
 ```
 
 ### Reset DB (Dev only — destroys all data)
 
 ```bash
 cd apps/claw-<service>-service
-npx prisma migrate reset
+npx prisma7 migrate reset
 ```
 
 ### Generate Prisma Client (after schema changes)
 
 ```bash
 cd apps/claw-<service>-service
-npx prisma generate
+npx prisma7 generate
 ```
 
 ### View DB in Prisma Studio
 
 ```bash
 cd apps/claw-<service>-service
-npx prisma studio
+npx prisma7 studio
 # Opens at http://localhost:5555
 ```
 

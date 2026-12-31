@@ -514,7 +514,7 @@ service, a SIGTERM or the orphan guard.
 | `THE OLDER IMAGE CANNOT READ the rows`          | The way back goes past the release that added the value, so that image fails on the rows   | Run the `scripts/rollback` file it names, at once          |
 
 A migration that failed half way can stop the previous image from starting too
-(`prisma migrate deploy` refuses a database with a failed migration). That shows
+(`prisma7 migrate deploy` refuses a database with a failed migration). That shows
 as `ROLLBACK FAILED` and needs the database fixed by hand
 ([database recovery](11-runbooks/runbook-database-recovery.md)).
 
@@ -632,7 +632,7 @@ db:up` / `ollama:up` by hand. Automatic deployment must never risk taking a
   database down. (`clamav`, which is a scanner and not a database, is the one
   service of that file it recreates: §2.3a.)
 - **Prisma migrations**: `scripts/docker-entrypoint.prod.sh` already runs
-  `prisma migrate deploy` (forward-only) on every container start. This
+  `prisma7 migrate deploy` (forward-only) on every container start. This
   automation does not add, remove, or reverse that behavior. A migration must
   stay backward-compatible with the previous release, because the rollback of a
   failed deployment (§2.5a) starts the previous image against the migrated

@@ -76,7 +76,7 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-output-verify && npm run build \
  && cd /app/packages/shared-entitlements && npm run build \
  && cd /app/packages/shared-auth && npm run build
-RUN npx --no-install prisma generate
+RUN npx --no-install prisma7 generate
 RUN npm run build
 RUN mkdir -p dist/generated && cp -r src/generated/prisma dist/generated/prisma
 RUN cp -r src/generated dist/generated 2>/dev/null || true
@@ -110,7 +110,7 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/claw-file-generation-service/node_modules ./dist/node_modules
 COPY --from=builder /app/apps/claw-file-generation-service/package.json ./package.json
 COPY --from=builder /app/apps/claw-file-generation-service/prisma ./prisma
-COPY --from=builder /app/apps/claw-file-generation-service/prisma.config.ts ./prisma.config.ts
+COPY --from=builder /app/apps/claw-file-generation-service/prisma7.config.ts ./prisma7.config.ts
 COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
 # Fails the build if any shipped import (lazy ones too) has no package in this production-only tree.

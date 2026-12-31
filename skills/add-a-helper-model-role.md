@@ -92,7 +92,7 @@ exactly), migration `20260925230000_add_tts_voice_role`.
    seeds on existing installs and never overrides an admin's choice. Name only
    aliases the catalog really holds; order first the provider a typical install
    has configured.
-4. `npx prisma generate`, then a spec in `__tests__/assistant-model-seed.constants.spec.ts`
+4. `npx prisma7 generate`, then a spec in `__tests__/assistant-model-seed.constants.spec.ts`
    asserting the seeded list and that the migration file exists.
 
 Nothing else in routing changes: `GET/PUT /routing/assistant-models/:role`

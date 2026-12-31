@@ -88,7 +88,7 @@ RUN addgroup --system --gid 1001 nestjs && adduser --system --uid 1001 nestjs
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-threads-service/dist ./dist
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-threads-service/package.json ./package.json
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-threads-service/prisma ./prisma
-COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-threads-service/prisma.config.ts ./prisma.config.ts
+COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-threads-service/prisma7.config.ts ./prisma7.config.ts
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/claw-threads-service/node_modules ./dist/node_modules
 RUN chown -R nestjs:nestjs /app/node_modules/@prisma/engines

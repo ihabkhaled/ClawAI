@@ -4,9 +4,9 @@
 // WHY THIS FILE EXISTS
 // --------------------
 // `tools/release/seed-versioned.mjs` picks a workspace by the presence of
-// `prisma/seed.cjs|js|ts` and runs `npx prisma db seed` in it. routing-service had
+// `prisma/seed.cjs|js|ts` and runs `npx prisma7 db seed` in it. routing-service had
 // `seed-router-models.ts`, `seed-taxonomy.ts` and `seed-workflows.ts` — none of
-// them named `seed.js`/`seed.cjs`, and `prisma.config.ts` declared no `migrations.seed` —
+// them named `seed.js`/`seed.cjs`, and `prisma7.config.ts` declared no `migrations.seed` —
 // so the documented release lane (`npm run release:prepare` -> `seed:versioned`)
 // SKIPPED routing-service entirely.
 //

@@ -120,14 +120,14 @@ If `package.json` or `Dockerfile` changed:
 
 If the crash is caused by a schema mismatch. The commands below are for the development stack. A production image
 has no `npx` ([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): use
-`./node_modules/.bin/prisma` in its place, with `--prod`.
+`./node_modules/.bin/prisma7` in its place, with `--prod`.
 
 ```bash
 # Check migration status
-docker exec claw-chat-service-1 npx prisma migrate status
+docker exec claw-chat-service-1 npx prisma7 migrate status
 
 # Run pending migrations
-docker exec claw-chat-service-1 npx prisma migrate deploy
+docker exec claw-chat-service-1 npx prisma7 migrate deploy
 ```
 
 ### OOM Kill Recovery

@@ -12,4 +12,4 @@ COPY apps/claw-${SERVICE}/src /app/apps/claw-${SERVICE}/src
 COPY apps/claw-${SERVICE}/prisma /app/apps/claw-${SERVICE}/prisma
 COPY apps/claw-${SERVICE}/*.* /app/apps/claw-${SERVICE}/
 RUN cd /app && for p in shared-constants shared-types shared-utilities shared-auth shared-settings shared-entitlements shared-rabbitmq shared-settings-nest; do (cd packages/$p && npm run build >/tmp/b.log 2>&1) || { echo "FAIL $p"; cat /tmp/b.log; exit 1; }; done
-RUN cd /app/apps/claw-${SERVICE} && npx --no-install prisma generate && npm run build
+RUN cd /app/apps/claw-${SERVICE} && npx --no-install prisma7 generate && npm run build

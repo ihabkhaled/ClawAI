@@ -142,7 +142,7 @@ export function buildImage(log = console.log) {
   }
   const svc = join(ctx, 'service');
   mkdirSync(svc, { recursive: true });
-  for (const item of ['dist', 'prisma', 'prisma.config.ts', 'package.json'])
+  for (const item of ['dist', 'prisma', 'prisma7.config.ts', 'package.json'])
     cpSync(join(SERVICE, item), join(svc, item), { recursive: true });
   writeFileSync(
     join(ctx, 'Dockerfile'),
@@ -382,7 +382,7 @@ export function migrate() {
       'sh',
       IMAGE,
       '-c',
-      'npx prisma migrate deploy',
+      'npx prisma7 migrate deploy',
     ],
     { timeout: 300_000 },
   );

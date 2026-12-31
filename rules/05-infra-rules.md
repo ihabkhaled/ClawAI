@@ -204,7 +204,7 @@ Every new service must be added to:
    ```yaml
    - name: Generate Prisma clients
      run: |
-       cd apps/claw-<new-service> && npx prisma generate
+       cd apps/claw-<new-service> && npx prisma7 generate
    ```
 
 2. **Test environment variables** — so test runner has DB connection string:

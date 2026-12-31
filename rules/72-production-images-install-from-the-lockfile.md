@@ -26,7 +26,7 @@ Every production `apps/*/Dockerfile`. `Dockerfile.dev` is not shipped and is out
    workspace dependencies. Never from `builder` or `deps`.
 4. **Keep the runtime import check.** It is what proves rule 3 did not drop a package. A missing package is
    fixed by declaring it in `dependencies`, never by weakening the check or copying the build tree.
-5. **A Prisma service downloads its engine in `prod-deps`** and calls `./node_modules/.bin/prisma`.
+5. **A Prisma service downloads its engine in `prod-deps`** and calls `./node_modules/.bin/prisma7`.
 6. **The runner runs `apt-get upgrade` and removes `npm` and `npx`.** Nothing at runtime may need them.
 7. **The last `USER` is not root.** Only `file-service` and `llamacpp-service` are started with `user: '0:0'` in
    production compose, for an entrypoint that repairs a volume and then drops to `nestjs`.

@@ -542,7 +542,7 @@ test('development: the same rule, and the dev server is exec-ed so signals reach
   assert.equal(all.status, 0, all.output);
   assert.deepEqual(all.commands, [
     'npm run prisma:generate',
-    'npx prisma migrate deploy',
+    'npx prisma7 migrate deploy',
     'node prisma/seeders/live-policy.seeder.cjs',
     'npm run dev',
   ]);
@@ -552,7 +552,7 @@ test('development: the same rule, and the dev server is exec-ed so signals reach
   for (const role of ['api', '']) {
     const run = runEntrypoint(entry, role);
     assert.equal(run.status, 0, run.output);
-    assert.ok(run.commands.includes('npx prisma migrate deploy'), `LIVE_ROLE='${role}' migrates`);
+    assert.ok(run.commands.includes('npx prisma7 migrate deploy'), `LIVE_ROLE='${role}' migrates`);
   }
   const unknown = runEntrypoint(entry, 'api-and-worker');
   assert.equal(unknown.status, 64, 'an unknown role refuses to start, before any migration');

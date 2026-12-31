@@ -671,10 +671,10 @@ All PostgreSQL schema changes use Prisma Migrate:
 ```bash
 # Create a new migration
 cd apps/claw-<service>
-npx prisma migrate dev --name <descriptive-name>
+npx prisma7 migrate dev --name <descriptive-name>
 
 # Apply in production (runs automatically on container start)
-npx prisma migrate deploy
+npx prisma7 migrate deploy
 ```
 
 **Rules:**
@@ -682,7 +682,7 @@ npx prisma migrate deploy
 - Every schema change MUST have a corresponding migration.
 - Migration names are descriptive: `add-feedback-to-messages`, `create-image-generations`.
 - Migrations are committed to source control.
-- Docker containers run `prisma migrate deploy` in their entrypoint scripts.
+- Docker containers run `prisma7 migrate deploy` in their entrypoint scripts.
 
 ### MongoDB
 

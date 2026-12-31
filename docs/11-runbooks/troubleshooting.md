@@ -148,11 +148,11 @@ docker restart claw-auth-service claw-chat-service-1 claw-connector-service claw
 
 These commands are for the development stack. A production image has no `npx`
 ([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): replace `npx prisma` with
-`./node_modules/.bin/prisma`. Never run `migrate reset` in production.
+`./node_modules/.bin/prisma7`. Never run `migrate reset` in production.
 
 ```bash
 # Check migration status from inside the container
-docker exec -it claw-auth-service npx prisma migrate status
+docker exec -it claw-auth-service npx prisma7 migrate status
 
 # View migration files
 ls apps/claw-auth-service/prisma/migrations/
@@ -163,13 +163,13 @@ ls apps/claw-auth-service/prisma/migrations/
 **Failed migration**: Reset the database (DESTRUCTIVE):
 
 ```bash
-docker exec -it claw-auth-service npx prisma migrate reset --force
+docker exec -it claw-auth-service npx prisma7 migrate reset --force
 ```
 
 **Schema drift**: The database schema does not match the Prisma schema. Deploy pending migrations:
 
 ```bash
-docker exec -it claw-auth-service npx prisma migrate deploy
+docker exec -it claw-auth-service npx prisma7 migrate deploy
 ```
 
 **Database not reachable during migration**: Ensure the PostgreSQL container is healthy before the service starts. The `docker-entrypoint.dev.sh` script runs migrations before starting the app.

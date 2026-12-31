@@ -153,8 +153,8 @@ npm run build            # Production build
 npm run typecheck        # Type check
 npm run lint             # Oxlint
 npm run test             # Unit tests
-npx prisma migrate dev   # Run migrations
-npx prisma generate      # Regenerate Prisma client
+npx prisma7 migrate dev   # Run migrations
+npx prisma7 generate      # Regenerate Prisma client
 npm run seed:catalog     # Seed model catalog by hand
 ```
 
