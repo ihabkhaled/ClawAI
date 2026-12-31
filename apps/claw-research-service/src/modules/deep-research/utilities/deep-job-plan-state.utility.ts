@@ -1,8 +1,9 @@
 import { DeepResearchDateScope, DeepResearchLanguageScope } from '@claw/shared-types';
 import { z } from 'zod';
 
-import { ResearchSourceType } from '../../../generated/prisma';
+import { type ResearchJob, ResearchSourceType } from '../../../generated/prisma';
 import type { DeepJobPlanState } from '../types/deep-research.types';
+import { planDocumentOf } from './deep-plan-document.utility';
 
 const planStateSchema = z.object({
   pending: z.array(z.string()),
@@ -16,6 +17,7 @@ const planStateSchema = z.object({
   academicAsked: z.boolean().default(false),
   // The one social round was charged (absent on a job started before it existed).
   socialAsked: z.boolean().default(false),
+  socialFollowUp: z.object({ query: z.string(), round: z.number().int().min(1) }).optional(),
   // What the planner said about a queued query (language, country, source type), by query key.
   meta: z
     .record(
@@ -61,6 +63,7 @@ const planStateSchema = z.object({
       dateTo: z.string().optional(),
     })
     .optional(),
+  replan: z.object({ gapRounds: z.number().int().min(0) }).optional(),
   optionWork: z
     .record(
       z.string(),
@@ -95,6 +98,26 @@ export const emptyPlanState = (): DeepJobPlanState => ({
   meta: {},
   languages: {},
 });
+
+/**
+ * The state of a job its owner pointed at something else: the searches still waiting are dropped, everything already
+ * searched stays known, and the job plans once more. The dry count starts again, because the new questions are new.
+ */
+export function redirectedPlanState(
+  job: Pick<ResearchJob, 'planState' | 'researchPlan'>,
+): DeepJobPlanState {
+  const { socialFollowUp: _followUp, ...state } = planStateOf(job.planState);
+  return {
+    ...state,
+    pending: [],
+    inflight: [],
+    dryQueries: 0,
+    drySiteQueries: 0,
+    replan: {
+      gapRounds: planDocumentOf(job.researchPlan)?.gapRounds ?? state.replan?.gapRounds ?? 0,
+    },
+  };
+}
 
 /** The stored JSON as a plan state; a row that cannot be read gives an empty one. */
 export function planStateOf(stored: unknown): DeepJobPlanState {

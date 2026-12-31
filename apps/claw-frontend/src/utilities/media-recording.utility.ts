@@ -115,3 +115,13 @@ export function resolveRecorderBlockedKey(
 export function resolveRecordingMaxMinutes(maxMs: number = MEDIA_RECORDING_MAX_MS): number {
   return Math.max(1, Math.round(maxMs / 60_000));
 }
+
+/** Whether this browser can record at all; false during server rendering. */
+export function isMediaRecordingSupported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.MediaRecorder !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    typeof navigator.mediaDevices?.getUserMedia === 'function'
+  );
+}

@@ -64,6 +64,9 @@ Image generation microservice for the Claw platform. Orchestrates image generati
    (chat-service's code/message). Fails CLOSED: auth-service unreachable →
    `503 ENTITLEMENTS_UNAVAILABLE`; `PLAN_TRIAL_EXPIRED` passes through. ADMIN
    bypasses. A new generation entry point must call it too.
+   **A model that did not come from chat's send gate is checked as well (2026-12-31)**: `assertCanUseModel` for one the
+   user names in `retry-alternate` and for the job's own model on `retry`, `firstAllowedModel` for one this service picks (AUTO fallback, no model named).
+   Never start an attempt on another model without one of the two. Spec: `image-generation-model-access.spec.ts`.
 
 7. **A job that moves to a new row links to it** (batch 10a). AUTO fallback and
    retry-alternate create the successor ONLY through

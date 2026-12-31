@@ -73,5 +73,6 @@ starts and stop it when the work ends. `--watch` prints only on a change, so it 
 
 - Reading a high bar as nearly done. A step says what was reached; checking can still send work back to writing.
 - A row called `t08b`. Write "Command-line limits".
+- A row for a process step or a deploy. The board lists real tasks only.
 - Two rows with the same log: one agent is then counted twice and another is missing.
 - Saying "done" at 100% while the parts are not combined, tested together and released.

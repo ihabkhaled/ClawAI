@@ -168,7 +168,7 @@ const build = (
     executionManager,
     { publish: vi.fn() } as never,
     { publish: vi.fn().mockResolvedValue(undefined) } as never,
-    new ImagePlanGateManager({ getEntitlements } as never),
+    new ImagePlanGateManager({ getEntitlements } as never, { getCostClass: vi.fn() } as never),
     settings,
     safety,
   );

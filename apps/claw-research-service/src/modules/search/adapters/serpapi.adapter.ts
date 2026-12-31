@@ -23,6 +23,7 @@ import { researchSettingsRegistry } from '../../tunable-settings/settings/resear
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
+import { healthOfReply, serpApiReplyFailure } from '../utilities/provider-reply-error.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -55,10 +56,7 @@ export class SerpApiAdapter implements SearchAdapter {
           redirect: 'error',
         },
       );
-      const latencyMs = Date.now() - start;
-      return response.ok
-        ? { healthy: true, latencyMs }
-        : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
+      return await healthOfReply('SerpApi', response, start, serpApiReplyFailure);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`SerpApi health check failed: ${describeSecretBearingFailureForLog(error)}`);
@@ -91,6 +89,10 @@ export class SerpApiAdapter implements SearchAdapter {
     const envelope = serpApiReplySchemaFor(choice.spec.resultsKey).safeParse(body);
     if (!envelope.success) {
       throw unreadableReply('SerpApi');
+    }
+    const failure = envelope.data.length === 0 ? serpApiReplyFailure(body) : null;
+    if (failure !== null) {
+      throw failure;
     }
     const rows = usableRows(
       envelope.data.map((item) => normalizeSerpApiRow(item, choice.spec)),

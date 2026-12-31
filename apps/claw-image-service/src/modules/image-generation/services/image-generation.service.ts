@@ -37,6 +37,7 @@ import {
   type ImageGenerationLatestSummary,
   type ImageGenerationRecord,
   type ImageGenerationView,
+  type ImageModelRef,
   type ImageReference,
   type ImageSuccessorSpawner,
   TERMINAL_STATUSES,
@@ -318,8 +319,9 @@ export class ImageGenerationService {
     const record = await this.getById(generationId);
     this.assertChainHead(record);
     // A retry is a new paid run for the job's owner; a plan that lost the
-    // feature since (downgrade, expired trial) must not re-run it.
+    // feature or this model since (downgrade, expired trial) must not re-run it.
     await this.planGate.assertCanGenerate(record.userId);
+    await this.planGate.assertCanUseModel(record.userId, record);
     if (record.status === ImageGenerationStatus.CANCELLED) {
       return this.retryCancelled(record);
     }
@@ -361,7 +363,11 @@ export class ImageGenerationService {
     const record = await this.getById(generationId);
     this.assertChainHead(record);
     await this.planGate.assertCanGenerate(record.userId);
-    const { targetProvider, targetModel } = this.resolveAlternateModel(record, provider, model);
+    const { provider: targetProvider, model: targetModel } = await this.resolveAlternateModel(
+      record,
+      provider,
+      model,
+    );
     const newRecord = await this.cloneAsAlternate(record, targetProvider, targetModel);
 
     this.logger.log(
@@ -579,23 +585,33 @@ export class ImageGenerationService {
     });
   }
 
-  private resolveAlternateModel(
+  /** The model the caller named, or the next of the chain; either way only one the owner's plan allows. */
+  private async resolveAlternateModel(
     record: ImageGenerationRecord,
     provider?: string,
     model?: string,
-  ): { targetProvider: string; targetModel: string } {
+  ): Promise<ImageModelRef> {
     if (provider && model) {
-      return { targetProvider: provider, targetModel: model };
+      await this.planGate.assertCanUseModel(record.userId, { provider, model });
+      return { provider, model };
     }
     const currentKey = `${record.provider}/${record.model}`;
     const currentIdx = IMAGE_FALLBACK_CHAIN.findIndex(
       (c) => `${c.provider}/${c.model}` === currentKey,
     );
-    const next = IMAGE_FALLBACK_CHAIN[currentIdx + 1] ?? IMAGE_FALLBACK_CHAIN[0];
-    if (!next || `${next.provider}/${next.model}` === currentKey) {
+    // From the next one on, then around to the start.
+    const others = [
+      ...IMAGE_FALLBACK_CHAIN.slice(currentIdx + 1),
+      ...IMAGE_FALLBACK_CHAIN.slice(0, currentIdx + 1),
+    ].filter((c) => `${c.provider}/${c.model}` !== currentKey);
+    if (others.length === 0) {
       throw new BusinessException('No alternate image model available', 'NO_ALTERNATE_MODEL');
     }
-    return { targetProvider: next.provider, targetModel: next.model };
+    const next = await this.planGate.firstAllowedModel(record.userId, others);
+    if (next === undefined) {
+      throw this.planGate.modelNotOnPlan();
+    }
+    return next;
   }
 
   private async cloneAsAlternate(
@@ -707,7 +723,7 @@ export class ImageGenerationService {
     const failedKey = `${failed.provider}/${failed.model}`;
     const next =
       chain.attempts < IMAGE_AUTO_FALLBACK_MAX_ATTEMPTS
-        ? this.findNextFallback(failedKey, chain)
+        ? await this.findAllowedFallback(failed.userId, failedKey, chain)
         : undefined;
     if (!next) {
       this.logger.warn('All auto-fallback attempts exhausted');
@@ -730,18 +746,31 @@ export class ImageGenerationService {
     return successor.id;
   }
 
+  /** The next rung the owner's plan allows. A plan that cannot be read allows none, so the chain ends. */
+  private async findAllowedFallback(
+    userId: string,
+    currentKey: string,
+    chain: ImageFallbackChainState,
+  ): Promise<ImageModelRef | undefined> {
+    try {
+      return await this.planGate.firstAllowedModel(userId, this.fallbacksAfter(currentKey, chain));
+    } catch (error: unknown) {
+      this.logger.warn(
+        `findAllowedFallback: plan not readable, no fallback - ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      return undefined;
+    }
+  }
+
   /**
-   * The next rung of the chain this job may use: local only after a credit
+   * The next rungs of the chain this job may use: local only after a credit
    * refusal; for an edit only providers that use the reference (a text-only
    * rung would ignore the user's image) and take as many pictures as were attached;
    * for a masked edit only mask-capable.
    */
-  private findNextFallback(
-    currentKey: string,
-    chain: ImageFallbackChainState,
-  ): { provider: string; model: string } | undefined {
+  private fallbacksAfter(currentKey: string, chain: ImageFallbackChainState): ImageModelRef[] {
     const idx = IMAGE_FALLBACK_CHAIN.findIndex((c) => `${c.provider}/${c.model}` === currentKey);
-    return IMAGE_FALLBACK_CHAIN.slice(idx + 1).find(
+    return IMAGE_FALLBACK_CHAIN.slice(idx + 1).filter(
       (c) =>
         (!chain.paidBlocked || IMAGE_LOCAL_PROVIDERS.includes(c.provider)) &&
         (!chain.requiresEdit || supportsImageEdit(c.provider)) &&

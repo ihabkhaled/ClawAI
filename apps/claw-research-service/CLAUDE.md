@@ -1123,3 +1123,11 @@ bytes, and a non-Latin case in `body-parser.utility.spec.ts`. The default is 100
 
 Anything a Deep research wave starts asks `renewSliceLease` first (`mayStart` in `DeepJobPagesManager`); what never
 started is DEFERRED and gives its place back.
+
+## Deep research: small rules of 2026-12-31
+
+- A provider's HTTP 200 with no rows and an error is a failure: `replyCarriesError`, asked only when there are no rows.
+- A new focus on resume goes through `ResearchJobPauseRepository.resumeOwner` only, after the privacy check; `planState.replan`
+  makes the planner plan again. Never edit `focus` or `researchPlan` of a job elsewhere.
+- `research.deepAdmission.expiryNoticeDays` and `research.deepGaps.socialRounds` are 0 (off). `expiryNoticeAt` is written only
+  after the notice was handed over.

@@ -1,6 +1,7 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, RefObject } from 'react';
 import type { z } from 'zod';
 
+import type { MediaRecordingKind } from '@/enums/media-recording-kind.enum';
 import type { questionsBlockSchema } from '@/lib/validation/question-set.schema';
 import type { MessageCitation } from '@/types/chat.types';
 
@@ -60,6 +61,38 @@ export type QuestionPanelItemProps = {
   otherPlaceholder: string;
   onToggle: (item: QuestionItem, optionId: string) => void;
   onOtherChange: (item: QuestionItem, text: string) => void;
+  voiceLabel: string;
+  onVoice: (item: QuestionItem, words: string) => void;
+  onVoicePending: (delta: number) => void;
+};
+
+export type QuestionVoiceButtonProps = {
+  label: string;
+  disabled: boolean;
+  onTranscript: (words: string) => void;
+  /** +1 when a recording starts being read, -1 when that ends: Send waits for it. */
+  onPending: (delta: number) => void;
+};
+
+export type QuestionVoiceTranscript = {
+  text: string;
+};
+
+export type UseQuestionVoiceAnswerReturn = {
+  isRecording: boolean;
+  elapsedMs: number;
+  stream: MediaStream | null;
+  isTranscribing: boolean;
+  errorKey: string | null;
+  pendingKind: MediaRecordingKind | null;
+  ask: () => void;
+  stop: () => void;
+  discard: () => void;
+  confirm: () => void;
+  dismiss: () => void;
+  setConsentOpen: (open: boolean) => void;
+  confirmRef: RefObject<HTMLButtonElement | null>;
+  focusConfirmOnOpen: (event: Event) => void;
 };
 
 export type QuestionsBlockViewProps = {
@@ -75,6 +108,9 @@ export type UseQuestionPanelReturn = {
   toggle: (item: QuestionItem, optionId: string) => void;
   setOther: (item: QuestionItem, text: string) => void;
   setNote: (text: string) => void;
+  appendOther: (item: QuestionItem, words: string) => void;
+  appendNote: (words: string) => void;
+  holdSend: (delta: number) => void;
   toggleHidden: () => void;
   submit: (event: FormEvent<HTMLFormElement>) => void;
 };
@@ -91,4 +127,9 @@ export type QuestionPanelTranslation = {
   hide: string;
   show: string;
   preparing: string;
+  voiceAnswer: string;
+  voiceAll: string;
+  voiceHint: string;
+  transcribing: string;
+  voiceFailed: string;
 };

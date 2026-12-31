@@ -16,6 +16,7 @@ function setup(
   const access = {
     reserveFeature: vi.fn().mockResolvedValue({ allowed: true, reservationId }),
     settleFeature: vi.fn(),
+    allowedAutomaticModels: async (_userId: string, models: unknown[]) => models,
     refundFileTry: vi.fn().mockResolvedValue(refund),
   };
   const callProvider = vi.fn().mockResolvedValue({

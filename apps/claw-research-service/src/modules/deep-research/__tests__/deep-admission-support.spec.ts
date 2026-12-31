@@ -154,6 +154,55 @@ describe('the retention sweep', () => {
   });
 });
 
+describe('the notice before a report is deleted', () => {
+  const build = async (days: string | null, sent: (id: string) => boolean) => {
+    const harness = makeHarness();
+    const store = {
+      emptyExpired: async () => 0,
+      stampReportExpiry: async () => 0,
+      deleteSettledOfGoneAccounts: async () => 0,
+      listExpiring: vi.fn(async () => [makeJob({ id: 'a' }), makeJob({ id: 'b' })]),
+      markExpiryNotice: vi.fn(async () => {}),
+    };
+    Object.assign(harness.store, store);
+    const reader = await createLoadedSettingsReader(async () =>
+      days === null ? [] : [storedRow('research.deepAdmission.expiryNoticeDays', days)],
+    );
+    const notices = { notifyExpiring: vi.fn(async (job: { id: string }) => sent(job.id)) };
+    const worker = new DeepJobWorkerManager(
+      harness.store as never,
+      {} as never,
+      {} as never,
+      harness.slices,
+      harness.finalizer,
+      { sweep: async () => {} } as never,
+      undefined,
+      new DeepAdmissionLimitsService(reader),
+      undefined,
+      undefined,
+      undefined,
+      notices as never,
+    );
+    return { worker, store, notices };
+  };
+
+  it('tells nobody by default', async () => {
+    const { worker, store, notices } = await build(null, () => true);
+    await worker.sweep();
+    expect(store.listExpiring).not.toHaveBeenCalled();
+    expect(notices.notifyExpiring).not.toHaveBeenCalled();
+  });
+
+  it('looks that many days ahead and marks only the owners who were told', async () => {
+    const { worker, store, notices } = await build('3', (id) => id === 'b');
+    await worker.sweep();
+    const [from, until] = store.listExpiring.mock.calls[0] as unknown as [Date, Date];
+    expect(until.getTime() - from.getTime()).toBe(3 * 24 * 60 * 60 * 1000);
+    expect(notices.notifyExpiring).toHaveBeenCalledTimes(2);
+    expect(store.markExpiryNotice.mock.calls.map((call) => (call as unknown[])[0])).toEqual(['b']);
+  });
+});
+
 describe('the queue in the job view', () => {
   it('gives 1 to the next job and null to a job that is not waiting', () => {
     expect(queuePositionOf(['a', 'b', 'c'], 'a')).toBe(1);

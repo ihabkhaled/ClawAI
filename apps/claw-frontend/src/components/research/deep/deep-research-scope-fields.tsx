@@ -18,7 +18,10 @@ import {
   DEEP_RESEARCH_LANGUAGE_SCOPE_KEYS,
 } from '@/constants/deep-research.constants';
 import type { DeepResearchScopeFieldsProps } from '@/types/deep-research.types';
-import { researchLanguageName } from '@/utilities/deep-research-languages.utility';
+import {
+  languageShortfallOf,
+  researchLanguageName,
+} from '@/utilities/deep-research-languages.utility';
 
 /** The collapsed advanced choices: which languages are searched and which publication dates. */
 export function DeepResearchScopeFields({
@@ -26,7 +29,9 @@ export function DeepResearchScopeFields({
   locale,
   draft,
   onChange,
+  searches,
 }: DeepResearchScopeFieldsProps): React.ReactElement {
+  const shortfall = languageShortfallOf(draft, searches);
   return (
     <details className="rounded-md border p-3" data-testid="deep-scope">
       <summary className="cursor-pointer text-sm font-medium">
@@ -80,6 +85,11 @@ export function DeepResearchScopeFields({
             ))}
           </fieldset>
         ) : null}
+        {shortfall === null ? null : (
+          <p role="status" className="text-sm" data-testid="deep-language-shortfall">
+            {t('deepResearch.scope.languagesShortfall', shortfall)}
+          </p>
+        )}
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t('deepResearch.scope.dates')}
           <Select

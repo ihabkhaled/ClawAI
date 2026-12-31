@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const LOCK_KEY = 738_008_001;
 const ORM_CLI = fileURLToPath(new URL('orm-cli.mjs', import.meta.url));
 const RUNBOOK = 'docs/11-runbooks/runbook-prisma-8-migration.md';
-// The last release that runs Prisma 7: the only way forward for a database it has not finished.
+// The Prisma 7 release whose migrations prisma/adoption.json lists: the way forward for a database that lacks one.
 const LAST_PRISMA_7_RELEASE = 'v1.367.4';
 const OLD_DATABASE_RUNBOOK = 'docs/11-runbooks/runbook-old-prisma-7-database.md';
 const OLD_DATABASE_WAY_OUT = `Start release ${LAST_PRISMA_7_RELEASE} once on this database, then upgrade. See ${OLD_DATABASE_RUNBOOK}`;

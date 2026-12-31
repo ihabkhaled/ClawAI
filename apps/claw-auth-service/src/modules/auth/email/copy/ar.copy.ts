@@ -337,6 +337,18 @@ export const AR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'تصلك هذه الرسالة لأنك بدأت بحثًا متعمقًا على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: 'سيُحذف تقرير بحثك المتعمق قريبًا',
+      preheader: 'افتحه واحفظ نسخة قبل تاريخ الحذف.',
+      heading: 'سيُحذف تقرير بحثك المتعمق قريبًا',
+      intro: 'اقترب تاريخ حذف أحد تقارير البحث المتعمق الخاصة بك.',
+      bodyLines: ['افتحه لمعرفة التاريخ وتنزيل نسخة. بعد ذلك التاريخ يُحذف التقرير ومصادره نهائيًا.'],
+      actionLabel: 'افتح بحثي',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك بدأت بحثًا متعمقًا على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'بحثك المتعمق جاهز',
       preheader: 'افتح البحث المتعمق لرؤية النتائج.',

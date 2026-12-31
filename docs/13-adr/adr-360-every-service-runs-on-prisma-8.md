@@ -59,9 +59,16 @@ release `v1.367.4`, plus a `README.md`. It is a pure rename: no file content cha
 - **What CI checks, on images:** `tools/docker/check-image-has-no-old-migrations.sh` refuses a built image that holds the
   history. It runs in `image-scan`, so only for images whose production Dockerfile changed.
 
-**The tag.** `v1.367.4` is the last release with the old layout (`prisma/migrations/<name>/migration.sql`); the release
+**The tag.** `v1.367.4` is the release the history was taken from (`prisma/migrations/<name>/migration.sql`); the release
 that carries this change is the first with the folder. Keep the tag **and its release images**: they are how an older
 database is brought up to date. Nobody changed any tag setting, so nothing but this note protects them.
+
+**What came after it.** `v1.367.5` was still on Prisma 7 and added one migration,
+`20261231210000_deep_job_expiry_notice` in research-service (one nullable column). The history stays frozen at `v1.367.4`,
+so that file is not in the folder nor in `adoption.json`. Its column is the ordinary Prisma 8 migration
+`20261231T2238_deep_job_expiry_notice`, which adds it where it is missing and skips it where production already has it.
+Both were proven with rows; when this is allowed is in
+[the runbook](../11-runbooks/runbook-prisma-8-migration.md#a-migration-written-for-prisma-7-on-another-branch).
 
 **The refusal.** A database that did not finish every old migration is refused (exit 2). The error names the tag
 `v1.367.4` and the runbook: start that release once on the database, then upgrade. A migration that failed halfway must first be marked rolled back.
@@ -70,11 +77,12 @@ Both ways were rehearsed on 2026-12-31 with the real `v1.367.4` images of auth a
 
 ## What a database gets
 
-- **A new installation** runs one or two migrations per service: `*_baseline` makes every table, index, function and
-  built-in row in one step, then `*_lists_never_null` where the service has lists. After that the seeds run as before.
+- **A new installation** runs one to three migrations per service: `*_baseline` makes every table, index, function and
+  built-in row in one step, then `*_lists_never_null` where the service has lists. research-service has a third,
+  `*_deep_job_expiry_notice`. After that the seeds run as before.
 - **An existing production database** does not run the baseline. The runner checks that all old migrations finished,
   compares the real tables with the baseline and writes its own record in the schema `prisma`. Then it runs
-  `*_lists_never_null`. No default row is added, changed or removed, so an administrator's values stay.
+  `*_lists_never_null` and any later migration. No default row is added, changed or removed, so an administrator's values stay.
 
 ## Default data
 
@@ -123,6 +131,7 @@ grant, and highlight results stay 4 hours because the code falls back to 4.
 - The upgrade was never run on the real production databases or on a copy of them. It was run on databases built by all
   the old migrations, with made-up rows. A table changed by hand in production would be refused, not repaired.
 - The timing on large tables was not measured. `*_lists_never_null` checks every row of a table that has lists.
+- Release `v1.367.5` was not started as a service on an upgraded database. Its Prisma 7 command finds nothing to do there.
 - Release `v1.367.4` was started on an upgraded database for auth and connector only (healthy, sign-in worked). For the
   other 17 services the Prisma 7 command and client were run on it, not the image.
 - In CI, 45 opt-in database specs (auth, live, payment, research; money rules among them) are skipped, as before this

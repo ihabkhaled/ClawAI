@@ -2,10 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 
 import { ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { DeepDisclosureService } from '../services/deep-disclosure.service';
 import { DeepJobDecisionsService } from '../services/deep-job-decisions.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
+import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { settleDecisionOf } from '../utilities/deep-job-settlement.utility';
 import { limitJob, makePauseHarness, type PauseHarness } from './deep-job-pause-harness';
+
+vi.hoisted(() => {
+  process.env['ENCRYPTION_KEY'] = 'ab'.repeat(32);
+});
 
 vi.mock('../constants/deep-price-policy.constants', async (original) => ({
   ...(await original<object>()),
@@ -19,7 +25,7 @@ const UNAVAILABLE = { status: 409, code: 'DEEP_RESEARCH_PAUSE_UNAVAILABLE' };
 const DECIDED = { status: 409, code: 'DEEP_RESEARCH_PAUSE_DECIDED' };
 
 /** The owner's side: the decision, cancel and view services on the same in-memory jobs. */
-function ownerOf(harness: PauseHarness) {
+function ownerOf(harness: PauseHarness, disclosure?: DeepDisclosureService) {
   const { store, finalizer, pauses, tuning } = harness;
   const reader = {
     get: (definition: { key: string; default: unknown }) =>
@@ -63,6 +69,7 @@ function ownerOf(harness: PauseHarness) {
     finalizer,
     undefined,
     reader,
+    disclosure,
   );
   return { views, decisions };
 }
@@ -177,6 +184,98 @@ describe('an owner pausing their own job', () => {
     expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'pause');
     expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'resume');
     expect(harness.notifyPaused).not.toHaveBeenCalled();
+  });
+
+  it('shows what is left and takes a new focus without moving any money', async () => {
+    switchOn(harness);
+    add();
+    const { decisions, views } = await pauseDuringFirstSearch();
+    const before = harness.store.job();
+    const dto = { ...answer(), focus: 'only the costs in Egypt' };
+    expect(await views.get('user-1', 'job-1')).toMatchObject({
+      redirect: { searches: 8 - before.queriesUsed, pages: expect.any(Number) },
+    });
+    const view = await decisions.resume('user-1', 'job-1', dto);
+    expect(view.status).toBe(QUEUED);
+    expect(view).not.toHaveProperty('redirect');
+    const after = harness.store.job();
+    expect(after).toMatchObject({
+      focus: dto.focus,
+      researchPlan: null,
+      queriesUsed: before.queriesUsed,
+      costMicroUsd: before.costMicroUsd,
+      priceMicroUsd: before.priceMicroUsd,
+      maxCostMicroUsd: before.maxCostMicroUsd,
+    });
+    const state = planStateOf(after.planState);
+    expect(state).toMatchObject({ pending: [], inflight: [], replan: { gapRounds: 0 } });
+    expect(state.used).toEqual(planStateOf(before.planState).used);
+    expect(harness.extend).not.toHaveBeenCalled();
+    expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'redirect');
+    // The same answer once more is safe; another focus from the same pause is too late.
+    await expect(decisions.resume('user-1', 'job-1', dto)).resolves.toMatchObject({
+      status: QUEUED,
+    });
+    await expect(
+      decisions.resume('user-1', 'job-1', { ...dto, focus: 'something else' }),
+    ).rejects.toMatchObject(DECIDED);
+    expect(harness.store.job().focus).toBe(dto.focus);
+  });
+
+  it('keeps the plan when the focus did not change', async () => {
+    switchOn(harness);
+    add({ focus: 'costs' });
+    const { decisions } = await pauseDuringFirstSearch();
+    await decisions.resume('user-1', 'job-1', { ...answer(), focus: 'costs' });
+    expect(planStateOf(harness.store.job().planState).replan).toBeUndefined();
+    expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'resume');
+  });
+
+  it('refuses a new focus while the switch is off, and the job stays paused', async () => {
+    switchOn(harness);
+    add();
+    const { decisions, views } = ownerOf(harness);
+    await decisions.pause('user-1', 'job-1');
+    delete harness.tuning['research.deepJob.ownerPauseEnabled'];
+    expect(await views.get('user-1', 'job-1')).not.toHaveProperty('redirect');
+    await expect(
+      decisions.resume('user-1', 'job-1', { ...answer(), focus: 'costs' }),
+    ).rejects.toMatchObject(UNAVAILABLE);
+    expect(harness.store.job()).toMatchObject({ status: PAUSED_OWNER, focus: null });
+  });
+
+  it('asks for consent for a sensitive new focus, for exactly that text, before the job moves', async () => {
+    switchOn(harness, { 'research.deepJob.disclosureCheckEnabled': true as never });
+    add();
+    const records: Array<{ inputHash: string }> = [];
+    const disclosure = new DeepDisclosureService(
+      {
+        record: async (row: { inputHash: string }) => {
+          expect(harness.store.job().status).toBe(PAUSED_OWNER);
+          records.push(row);
+        },
+      } as never,
+      {
+        get: (definition: { key: string; default: unknown }) =>
+          harness.tuning[definition.key] ?? definition.default,
+      } as never,
+    );
+    const { decisions } = ownerOf(harness, disclosure);
+    await decisions.pause('user-1', 'job-1');
+    const focus = 'write to someone@example.com about it';
+    const dto = { ...answer(), focus };
+    await expect(decisions.resume('user-1', 'job-1', dto)).rejects.toMatchObject({
+      code: 'DEEP_DISCLOSURE_CONSENT_REQUIRED',
+    });
+    expect(harness.store.job().status).toBe(PAUSED_OWNER);
+    const job = harness.store.job();
+    const { revision } = disclosure.check({ topic: job.topic, questions: job.questions, focus });
+    await decisions.resume('user-1', 'job-1', {
+      ...dto,
+      disclosureConsent: { revision, locale: 'en' },
+    });
+    expect(records).toMatchObject([{ inputHash: revision }]);
+    expect(harness.store.job()).toMatchObject({ status: QUEUED, focus });
   });
 
   it('may still be resumed after the switch is turned off', async () => {

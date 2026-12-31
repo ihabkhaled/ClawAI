@@ -87,6 +87,16 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     confirm: 'Write the report',
     keep: 'Keep it paused',
     failed: 'That did not work. Reload to see where the job stands.',
+    redirect: {
+      open: 'Change focus',
+      title: 'Change what the rest looks at?',
+      body: 'We keep everything found so far and plan the remaining searches again around your new focus. Your spending limit does not change.',
+      label: 'New focus',
+      remaining: 'Still available at most: {searches} searches, {pages} pages, {minutes} minutes.',
+      money: 'Left of your limit: {left}.',
+      confirm: 'Continue with this focus',
+      keep: 'Keep it paused',
+    },
   },
   origin: {
     page: 'This page',

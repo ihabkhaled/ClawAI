@@ -95,11 +95,22 @@ export function pauseStoreOn(
         nextRunAt: new Date(),
       });
     },
-    resumeOwner: async (ref) => {
+    resumeOwner: async (ref, redirect = null) => {
       const job = at(ref, [PAUSED_OWNER]);
       return job === null || overdue(job) || job.cancelRequested
         ? false
-        : write(job.id, { status: QUEUED, nextRunAt: new Date(), ...resumed(job) });
+        : write(job.id, {
+            status: QUEUED,
+            nextRunAt: new Date(),
+            ...resumed(job),
+            ...(redirect === null
+              ? {}
+              : {
+                  focus: redirect.focus,
+                  researchPlan: null,
+                  planState: redirect.planState as never,
+                }),
+          });
     },
     stopAtLimit: async (asked, { limitMicroUsd }) => {
       const job = store.job(asked.jobId);

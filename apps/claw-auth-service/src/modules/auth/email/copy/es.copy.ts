@@ -371,6 +371,21 @@ export const ES_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Recibes este mensaje porque iniciaste una investigación a fondo en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: 'Tu informe de investigación a fondo se borrará pronto',
+      preheader: 'Ábrelo y guarda una copia antes de su fecha de borrado.',
+      heading: 'Tu informe de investigación a fondo se borrará pronto',
+      intro: 'Uno de tus informes de investigación a fondo se acerca a su fecha de borrado.',
+      bodyLines: [
+        'Ábrelo para ver la fecha y descargar una copia. Después de esa fecha, el informe y sus fuentes se borran para siempre.',
+      ],
+      actionLabel: 'Abrir mi investigación',
+      fallbackNote:
+        'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes este mensaje porque iniciaste una investigación a fondo en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'Tu investigación a fondo está lista',
       preheader: 'Abre Investigación a fondo para ver los resultados.',

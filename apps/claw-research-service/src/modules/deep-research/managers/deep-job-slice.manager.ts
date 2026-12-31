@@ -404,7 +404,8 @@ export class DeepJobSliceManager {
       ? [...academicPlatformsOf(platforms), ...openSocialPlatformsOf(platforms)]
       : [];
     const rounds = academic.length > 0 ? 1 : 0;
-    const { state, taken } = takeQueries(refilled, room - rounds);
+    const { state: queued, taken } = takeQueries(refilled, room - rounds);
+    const { socialFollowUp, ...state } = queued;
     if (taken.length === 0) {
       const reason = DeepJobStopReason.NO_NEW_QUERIES;
       return { result: await this.endOrDrain(context, rules, job, reason) };
@@ -429,6 +430,7 @@ export class DeepJobSliceManager {
           knownKeys: new Set(briefs.map((brief) => brief.canonicalKey)),
           academic,
           social: !state.socialAsked,
+          socialFollowUp: state.socialAsked ? (socialFollowUp ?? null) : null,
           seedHosts: [...new Set(briefs.map((brief) => brief.host))],
         };
   }
@@ -452,9 +454,10 @@ export class DeepJobSliceManager {
       scope,
       async () => {
         // Vendor spend counts inside the job's cap, so the social round runs first and the searches see what it cost.
-        const vendor: DeepJobAcademicFound = stage.social
-          ? await this.social.run(context.job, moneyLeft())
-          : { hits: [], providersUsed: [] };
+        const vendor: DeepJobAcademicFound =
+          stage.social || stage.socialFollowUp !== null
+            ? await this.social.run(context.job, moneyLeft(), stage.socialFollowUp)
+            : { hits: [], providersUsed: [] };
         const [searched, academic, freeFound, reusedFound] = await Promise.all([
           this.searches.run(context, {
             queries: stage.taken,

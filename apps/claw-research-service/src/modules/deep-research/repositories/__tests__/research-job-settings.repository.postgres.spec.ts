@@ -74,6 +74,8 @@ describe.skipIf(!specDatabaseUrl)('deep research settings and records on Postgre
 
       expect((await repo.findActive(jobId, userId))?.decision).toBe('second');
       expect(await repo.findActive(jobId, randomUUID())).toBeNull();
+      expect((await repo.findActive(jobId, userId, 'h'))?.decision).toBe('second');
+      expect(await repo.findActive(jobId, userId, 'another text')).toBeNull();
       expect(await repo.withdraw(jobId, userId, new Date('2026-03-01'))).toBe(2);
       expect(await repo.withdraw(jobId, userId, new Date('2026-03-01'))).toBe(0);
       expect(await repo.findActive(jobId, userId)).toBeNull();

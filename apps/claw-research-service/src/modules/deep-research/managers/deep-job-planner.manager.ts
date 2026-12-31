@@ -22,7 +22,7 @@ import {
   catalogSitesOf,
   scheduledCountOf,
 } from '../utilities/deep-plan-schedule.utility';
-import { codePlanOf, planFromReply } from '../utilities/deep-plan-vetting.utility';
+import { codePlanOf, focusQueriesOf, planFromReply } from '../utilities/deep-plan-vetting.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { DeepJobSliceContext } from '../types/deep-research.types';
 import type {
@@ -37,7 +37,7 @@ import type {
  * Stage PLANNING. A platform model reads the topic and the focus the user wrote, and nothing else, and answers with
  * sub-questions, queries, languages and countries. Code vets every query before it can reach a search. A missing
  * role, a slow, broken, huge or empty answer, a held-back call or any error gives the plan the code writes itself,
- * which is today's method. The plan is saved once; a job that is resumed keeps it. Planning every language takes
+ * which is today's method. The plan is saved once; a job that is resumed keeps it, one its owner redirected gets a new one. Planning every language takes
  * several calls, longer than one lease: the lease is renewed before each, and a job that was lost, cancelled or told
  * to finish pays for no further call.
  */
@@ -55,13 +55,18 @@ export class DeepJobPlannerManager {
   /** The job with its plan saved; the same job when it has one or has already searched; null when the lease is lost. */
   async ensure(context: DeepJobSliceContext): Promise<ResearchJob | null> {
     const { job } = context;
-    if (job.researchPlan !== null || job.queriesUsed > 0) {
+    const { scope, replan } = planStateOf(job.planState);
+    if (job.researchPlan !== null || (job.queriesUsed > 0 && replan === undefined)) {
       return job;
     }
     const limits = this.planner.current();
     await this.evidence.saveStage(job.id, context.leaseToken, 'PLANNING');
-    const scope = planStateOf(job.planState).scope;
-    const planned = await this.draftOf(context, limits);
+    const drafted = await this.draftOf(context, limits);
+    // Without a model's plan the new focus still has to be searched for.
+    const planned =
+      replan === undefined || drafted.queries.length > 0
+        ? drafted
+        : { ...drafted, queries: focusQueriesOf(job, limits) };
     const draft = await this.scopedDraft(context, planned, scope, limits);
     const sites = await this.sitesOf(draft, limits);
     const catalog = catalogQueriesOf(sites, job.topic, draft.language);
@@ -75,12 +80,16 @@ export class DeepJobPlannerManager {
     ];
     const reserve = own.slice(own.length - held);
     const { added: _added, ...plain } = draft;
-    const document = documentFromDraft(plain, {
-      catalogSites: sites,
-      scheduled: queries.length,
-      queries,
-      reserve,
-    });
+    const document = {
+      ...documentFromDraft(plain, {
+        catalogSites: sites,
+        scheduled: queries.length,
+        queries,
+        reserve,
+      }),
+      // A redirected job does not get its follow-up rounds a second time.
+      ...(replan === undefined ? {} : { gapRounds: replan.gapRounds }),
+    };
     return this.evidence.savePlan({
       jobId: job.id,
       leaseToken: context.leaseToken,

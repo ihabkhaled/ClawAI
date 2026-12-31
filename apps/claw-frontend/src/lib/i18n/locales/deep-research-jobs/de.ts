@@ -90,6 +90,16 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     confirm: 'Bericht schreiben',
     keep: 'Pausiert lassen',
     failed: 'Das hat nicht geklappt. Lade neu, um den Stand des Auftrags zu sehen.',
+    redirect: {
+      open: 'Schwerpunkt ändern',
+      title: 'Den Rest neu ausrichten?',
+      body: 'Alles bisher Gefundene bleibt erhalten, und die übrigen Suchen werden um deinen neuen Schwerpunkt neu geplant. Dein Ausgabenlimit ändert sich nicht.',
+      label: 'Neuer Schwerpunkt',
+      remaining: 'Noch höchstens verfügbar: {searches} Suchen, {pages} Seiten, {minutes} Minuten.',
+      money: 'Von deinem Limit übrig: {left}.',
+      confirm: 'Mit diesem Schwerpunkt fortsetzen',
+      keep: 'Pausiert lassen',
+    },
   },
   origin: {
     page: 'Diese Seite',

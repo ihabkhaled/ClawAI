@@ -3,6 +3,7 @@ import {
   isCostClassOpen,
   isModelAllowedForUsage,
   isModelHiddenByPlan,
+  isModelRefusedByPlanRow,
   planModelKey,
 } from '../helpers';
 import { ModelUsageType, type UserEntitlements } from '../types';
@@ -120,4 +121,39 @@ describe('a model open only because of bought credit', () => {
       expect(allowed(false)).toBe(false);
     },
   );
+});
+
+describe('a plan row that refuses a model under another provider name', () => {
+  const NAMES = ['IMAGE_GEMINI', 'GEMINI'];
+  const row = (extra: object): UserEntitlements['allowedModels'] =>
+    [
+      { provider: 'GEMINI', model: 'models/Nano', isAllowed: true, allowAsPrimary: true, ...extra },
+    ] as UserEntitlements['allowedModels'];
+  const refused = (extra: object, plan: Partial<UserEntitlements> = {}): boolean =>
+    isModelRefusedByPlanRow(
+      ent({
+        modelAccessMode: PlanModelAccessMode.ALLOW_COST_CLASSES,
+        allowedModels: row(extra),
+        ...plan,
+      }),
+      NAMES,
+      'nano',
+    );
+
+  it('refuses for a row that is off or not for the main model', () => {
+    expect(refused({ isAllowed: false })).toBe(true);
+    expect(refused({ allowAsPrimary: false })).toBe(true);
+    expect(refused({ isAllowed: false }, { modelAccessMode: PlanModelAccessMode.ALLOW_LIST })).toBe(
+      true,
+    );
+  });
+
+  it('says nothing for an allowing row, no row, an open plan or an administrator', () => {
+    expect(refused({})).toBe(false);
+    expect(refused({}, { allowedModels: [] })).toBe(false);
+    expect(refused({ isAllowed: false }, { modelAccessMode: PlanModelAccessMode.ALLOW_ALL })).toBe(
+      false,
+    );
+    expect(refused({ isAllowed: false }, { isAdmin: true })).toBe(false);
+  });
 });

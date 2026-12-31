@@ -21,6 +21,8 @@ export const deepResearchAr: DeepResearchLocaleTranslation = {
     languageSingle: 'لغة التقرير فقط',
     languageChosen: 'لغات أختارها',
     languageAll: 'كل اللغات المدعومة ({count})',
+    languagesShortfall:
+      'عدد اللغات المختارة {languages}، لكن هذه المهمة تُجري {searches} عملية بحث على الأكثر، لذلك لن يُبحث في {missing} منها على الأقل. اختر لغات أقل أو اسمح بعمليات بحث أكثر.',
     languagesHint: 'حد الإنفاق نفسه بلا رسوم إضافية. يذكر التقرير كل لغة لم تُعطِ شيئًا.',
     dates: 'تواريخ المصادر',
     dateAuto: 'تلقائي حسب الموضوع',

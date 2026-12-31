@@ -25,6 +25,9 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-30-effort-reaches-model](2026-12-30-effort-reaches-model.md)                                                                   | PARTIAL |
 | [2026-12-30-research-injection-and-read-counts](2026-12-30-research-injection-and-read-counts.md)                                       | PARTIAL |
 | [2026-12-30-rich-answers-stages](2026-12-30-rich-answers-stages.md)                                                                     | PARTIAL |
+| [2026-12-31-automatic-model-picks-follow-the-plan](2026-12-31-automatic-model-picks-follow-the-plan.md)                                 | PARTIAL |
+| [2026-12-31-deep-research-sources-focus-and-notice](2026-12-31-deep-research-sources-focus-and-notice.md)                               | PARTIAL |
+| [2026-12-31-voice-answers-bottom-bar-and-charts](2026-12-31-voice-answers-bottom-bar-and-charts.md)                                     | PARTIAL |
 | [2026-12-31-deep-report-edit-translate](2026-12-31-deep-report-edit-translate.md)                                                       | PARTIAL |
 | [2026-12-31-deep-research-alerts-security-restore](2026-12-31-deep-research-alerts-security-restore.md)                                 | PARTIAL |
 | [2026-12-31-deep-research-consent-surfaces](2026-12-31-deep-research-consent-surfaces.md)                                               | PARTIAL |

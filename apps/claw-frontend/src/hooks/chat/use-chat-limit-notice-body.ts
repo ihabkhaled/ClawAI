@@ -3,6 +3,7 @@ import { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
 import { useCreditWallet } from '@/hooks/credit/use-credit-wallet';
 import { useTranslation } from '@/lib/i18n';
 import type { ChatLimitNotice } from '@/types/chat-limit-notice.types';
+import { formatLimitResetTime } from '@/utilities/limit-reset-time.utility';
 import { planLimitBody } from '@/utilities/plan-limit-body.utility';
 
 /**
@@ -25,5 +26,6 @@ export function useChatLimitNoticeBody(notice: ChatLimitNotice): string {
   if (notice.kind === ChatLimitKind.PlanUsage) {
     return planLimitBody(notice.bodyKey, wallet, locale, t);
   }
-  return t(notice.bodyKey);
+  const date = formatLimitResetTime(notice.kind, locale);
+  return date === null ? t(notice.bodyKey) : t(notice.bodyKey, { date });
 }

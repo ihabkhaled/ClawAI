@@ -8,7 +8,13 @@ import { ChatMessagesService } from '../chat-messages.service';
  * A file-worded request for a connected platform ("add a file and commit it"): the document maker steps aside and a
  * text model answers. The model the user picked must be that model (live 2026-12-24: it was replaced).
  */
-type Step = { withoutFileRouting: (payload: MessageRoutedData) => Promise<MessageRoutedData> };
+type Step = {
+  withoutFileRouting: (
+    payload: MessageRoutedData,
+    thread: { userId: string } | null,
+  ) => Promise<MessageRoutedData>;
+};
+const THREAD = { userId: 'user-1' };
 
 const WRITER = { provider: 'MIMO', model: 'mimo-v2.6-pro' };
 const PICK = { provider: 'DEEPSEEK', model: 'deepseek-v4.1-flash' };
@@ -33,14 +39,15 @@ function step(): { service: Step; fileWriters: ReturnType<typeof vi.fn> } {
 describe('the model of a turn file work stepped aside from', () => {
   it('is the one the user picked', async () => {
     const { service, fileWriters } = step();
-    const out = await service.withoutFileRouting({ ...routed, fileWriter: PICK });
+    const out = await service.withoutFileRouting({ ...routed, fileWriter: PICK }, THREAD);
     expect(out).toMatchObject({ selectedProvider: PICK.provider, selectedModel: PICK.model });
     expect(fileWriters).not.toHaveBeenCalled();
   });
 
   it("is the admin's first chat writer when the user picked none", async () => {
-    const { service } = step();
-    const out = await service.withoutFileRouting({ ...routed, routingMode: 'AUTO' });
+    const { service, fileWriters } = step();
+    const out = await service.withoutFileRouting({ ...routed, routingMode: 'AUTO' }, THREAD);
     expect(out).toMatchObject({ selectedProvider: WRITER.provider, selectedModel: WRITER.model });
+    expect(fileWriters).toHaveBeenCalledWith('user-1');
   });
 });

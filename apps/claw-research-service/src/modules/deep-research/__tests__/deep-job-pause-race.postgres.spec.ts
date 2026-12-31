@@ -595,4 +595,14 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
     expect(after).toMatchObject({ status: QUEUED, pausedAt: null, decisionDeadlineAt: null });
     expect(after.expiresAt.getTime()).toBeGreaterThan(job.expiresAt.getTime());
   });
+
+  it('owner pause: a new focus and the dropped plan are stored with the resume, or not at all', async () => {
+    const { pauses } = rig();
+    const paused = await ownerPausedJob(HOUR);
+    expect(await pauses.resumeOwner(paused, 'only the costs')).toBe(true);
+    expect(await pauses.resumeOwner(paused, 'too late')).toBe(false);
+    const after = await read(paused.id);
+    expect(after).toMatchObject({ status: QUEUED, focus: 'only the costs', researchPlan: null });
+    expect(after.planState).toMatchObject({ pending: [], replan: { gapRounds: 0 } });
+  });
 });

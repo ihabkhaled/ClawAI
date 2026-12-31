@@ -46,6 +46,15 @@ function mayBeOutOfCredit(kind: SearchProviderKind, status: number): boolean {
   return OUT_OF_CREDIT_RULES.get(kind)?.statuses.includes(status) === true;
 }
 
+/** The typed out-of-credit error, reported as HTTP 402 whatever the vendor's own status was. */
+export function outOfCreditError(label: string, status: number | null = null): Error {
+  return new GenericHttpSearchError(
+    GenericHttpFailure.OUT_OF_CREDIT,
+    `${label} search failed: HTTP ${String(SEARCH_PAYMENT_REQUIRED_STATUS)}`,
+    status,
+  );
+}
+
 /**
  * The error an adapter throws for a non-2xx answer. An out-of-credit answer becomes the typed error (reported as
  * HTTP 402, so the breaker takes its long cool-down and the credit service marks the row); anything else keeps the
@@ -66,11 +75,7 @@ export async function failedSearchError(
       text = null;
     }
     if (isOutOfCreditAnswer(kind, status, text)) {
-      return new GenericHttpSearchError(
-        GenericHttpFailure.OUT_OF_CREDIT,
-        `${label} search failed: HTTP ${String(SEARCH_PAYMENT_REQUIRED_STATUS)}`,
-        status,
-      );
+      return outOfCreditError(label, status);
     }
   }
   return new Error(`${label} search failed: HTTP ${String(status)}`);

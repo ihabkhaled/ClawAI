@@ -5,6 +5,7 @@ import { DeepResearchBudgetChoice, DeepResearchPauseReason } from '@claw/shared-
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import type { PrismaSession } from '../../../generated/prisma/client';
+import { withoutNul, withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
 import { DeepJobApprovalResult } from '../enums/deep-job-approval-result.enum';
 import { addedCostOf, raisedReserveOf } from '../utilities/deep-job-pause.utility';
@@ -30,7 +31,7 @@ import type {
   DeepJobTopUp,
   DeepPlatformLimit,
 } from '../types/deep-job-pause.types';
-import type { DeepJobOwnerStop } from '../types/deep-owner-pause.types';
+import type { DeepJobOwnerStop, DeepJobRedirect } from '../types/deep-owner-pause.types';
 
 /**
  * The pause of a job at its accepted limit. Every change is ONE conditional update on (status, pauseId,
@@ -118,13 +119,22 @@ export class ResearchJobPauseRepository {
     return affectedRows === 1;
   }
 
-  /** The owner goes on, in time: the job takes its old place in the line. No money moves. */
-  resumeOwner(ref: DeepJobPauseRef): Promise<boolean> {
+  /**
+   * The owner goes on, in time: the job takes its old place in the line. No money moves. With a redirect the same
+   * update stores the new focus and drops the old plan, so the job never runs with one and not the other.
+   */
+  resumeOwner(ref: DeepJobPauseRef, redirect: DeepJobRedirect | null = null): Promise<boolean> {
+    const queued = sqlFragment`"status" = ${jobStatusSql(ResearchJobStatus.QUEUED)}, "nextRunAt" = ${DB_NOW_SQL}, ${PAUSE_OVER_SQL}`;
+    const change =
+      redirect === null
+        ? queued
+        : sqlFragment`"focus" = ${withoutNul(redirect.focus)}, "researchPlan" = NULL,
+          "planState" = ${JSON.stringify(withoutNulDeep(redirect.planState))}::jsonb, ${queued}`;
     return this.move(
       this.prisma,
       ref,
       [ResearchJobStatus.PAUSED_OWNER],
-      sqlFragment`"status" = ${jobStatusSql(ResearchJobStatus.QUEUED)}, "nextRunAt" = ${DB_NOW_SQL}, ${PAUSE_OVER_SQL}`,
+      change,
       sqlFragment`"decisionDeadlineAt" > ${DB_NOW_SQL} AND NOT "cancelRequested"`,
     );
   }

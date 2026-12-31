@@ -510,6 +510,8 @@ namespace public {
     /// NULL = the platform-wide retention, 0 = never expires, else whole days.
     reportRetentionDays         Int?
     reportExpiresAt             DateTime(storage: timestamp)?
+    /// When the owner was told the report is close to its delete date. NULL = not told.
+    expiryNoticeAt              DateTime(storage: timestamp)?
     reportRevision              Int                            @default(0)
     charges                     ResearchJobCharge[]
     reportRevisions             ResearchReportRevision[]

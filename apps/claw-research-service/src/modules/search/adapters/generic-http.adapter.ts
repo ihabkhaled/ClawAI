@@ -20,7 +20,11 @@ import { buildGenericCall, planGenericCalls } from '../utilities/generic-http-re
 import { genericBaseUrlError, parseGenericMapping } from '../utilities/generic-http-config.utility';
 import { readGenericPath } from '../utilities/generic-http-path.utility';
 import { genericItems, genericRows } from '../utilities/generic-http-rows.utility';
-import { readReplyBody, unreadableReply } from '../utilities/provider-reply.utility';
+import {
+  readReplyBody,
+  replyCarriesError,
+  unreadableReply,
+} from '../utilities/provider-reply.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type { GenericHttpMapping } from '../schemas/generic-http-mapping.schema';
 import type { GenericCall, GenericRow } from '../types/generic-http.types';
@@ -67,7 +71,11 @@ export class GenericHttpAdapter implements SearchAdapter {
       const response = await this.send(call, mapping, HEALTH_CHECK_TIMEOUT_MS);
       const replyBody = await readReplyBody(response);
       this.assertBodyCode(replyBody, mapping);
-      const readable = replyBody !== null;
+      // A search that answers has its list; a separate health path may answer in any shape that is not an error.
+      const readable =
+        mapping.health?.path === undefined
+          ? genericItems(replyBody, mapping) !== null
+          : replyBody !== null && !replyCarriesError(replyBody);
       return readable
         ? { healthy: true, latencyMs: Date.now() - start }
         : {

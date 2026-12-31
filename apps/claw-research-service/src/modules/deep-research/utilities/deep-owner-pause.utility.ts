@@ -3,8 +3,14 @@ import { type CachedSettingsReader } from '@claw/shared-settings';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import { deepOwnerPauseSettings } from '../../tunable-settings/settings/deep-job.settings';
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
+import { MS_PER_MINUTE } from '../constants/deep-planner.constants';
+import type { DeepJobBounds } from '../types/deep-discovery.types';
 import type { DeepJobPauseCheck } from '../types/deep-job-pause.types';
-import type { DeepOwnerPauseRules, DeepOwnerPauseView } from '../types/deep-owner-pause.types';
+import type {
+  DeepJobRemaining,
+  DeepOwnerPauseRules,
+  DeepOwnerPauseView,
+} from '../types/deep-owner-pause.types';
 import { DRAINABLE_STOP_REASONS, stopReasonBeforeSlice } from './deep-job-limits.utility';
 import { hasAcceptedLimit } from './deep-job-pause.utility';
 import { ACTIVE_JOB_STATUSES, RUNNABLE_JOB_STATUSES } from './deep-job-queries.utility';
@@ -55,13 +61,30 @@ export function pausesForOwner(job: ResearchJob, check: DeepJobPauseCheck): bool
   return end === null || DRAINABLE_STOP_REASONS.has(end);
 }
 
+/** Whether the owner may give the rest of this paused job a new focus. */
+export function mayRedirect(job: ResearchJob, rules: DeepOwnerPauseRules): boolean {
+  return rules.enabled && hasAcceptedLimit(job) && job.status === ResearchJobStatus.PAUSED_OWNER;
+}
+
+/** The most a job may still do inside the limits already accepted; a redirect never raises one. */
+function remainingOf(job: ResearchJob, bounds: DeepJobBounds): DeepJobRemaining {
+  const usedMinutes = Math.ceil(job.activeMs / MS_PER_MINUTE);
+  return {
+    searches: Math.max(0, bounds.maxQueries - job.queriesUsed),
+    pages: Math.max(0, bounds.maxPages - job.pagesUsed),
+    minutes: Math.max(0, bounds.maxMinutes - usedMinutes),
+  };
+}
+
 /** What the job page adds for the owner pause; nothing while the feature does not concern this job. */
 export function ownerPauseViewOf(
   job: ResearchJob,
   rules: DeepOwnerPauseRules,
   now: number,
+  bounds: DeepJobBounds,
 ): DeepOwnerPauseView {
   return {
+    ...(mayRedirect(job, rules) ? { redirect: remainingOf(job, bounds) } : {}),
     ...(mayOwnerPause(job, rules, now) ? { canPause: true } : {}),
     ...(job.ownerPauseRequested && isStillSearching(job) ? { pauseRequested: true } : {}),
     // A pause moved the job's end: the page keeps asking about it until then.

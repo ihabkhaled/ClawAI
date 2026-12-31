@@ -365,6 +365,21 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'このメールは、ClawAI で詳細リサーチを開始したためお送りしています。通知設定でこのメールを停止できます。',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: '詳細リサーチのレポートがまもなく削除されます',
+      preheader: '削除日までに開いてコピーを保存してください。',
+      heading: '詳細リサーチのレポートがまもなく削除されます',
+      intro: '作成した詳細リサーチのレポートの削除日が近づいています。',
+      bodyLines: [
+        '開いて日付を確認し、コピーをダウンロードしてください。その日を過ぎると、レポートと情報源は完全に削除されます。',
+      ],
+      actionLabel: 'リサーチを開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI で詳細リサーチを開始したためお送りしています。通知設定でこのメールを停止できます。',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: '詳細リサーチが完了しました',
       preheader: '詳細リサーチを開いて結果を確認してください。',

@@ -44,6 +44,12 @@ export const DEEP_RESEARCH_THREAD_TITLE_MAX = 80;
 /** invariant(wire): the longest focus text the start route accepts; the server holds the same cap. */
 export const DEEP_RESEARCH_FOCUS_MAX = 300;
 
+/** research-service refused a job's words until the person decides about private details in them. */
+export const DEEP_RESEARCH_PRIVACY_CODES: ReadonlySet<string> = new Set([
+  'DEEP_DISCLOSURE_CONSENT_REQUIRED',
+  'DEEP_DISCLOSURE_CREDENTIAL',
+]);
+
 /** Everything automatic. */
 export const DEEP_RESEARCH_EMPTY_SCOPE: DeepResearchScopeDraft = {
   languageScope: DeepResearchLanguageScope.AUTOMATIC,

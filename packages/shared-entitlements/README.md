@@ -98,3 +98,8 @@ costs the user nothing. Sent only when true; never for a call a user can ask for
 ## Retrying a lookup
 
 A GET that gets no response, or a 502, 503 or 504, is tried twice more (400 ms, then 1200 ms), which covers an auth-service restart. A POST is never retried. Any other answer stands.
+
+## A plan row refuses a model under every name (2026-12-31)
+
+`isModelRefusedByPlanRow(ent, providers, model)`: true when a row under any of the given provider names is off or not for the main
+model. `isModelAllowedForUsage` reads one name only, so ask this first with `mediaProviderAliases` of `@claw/shared-utilities`.

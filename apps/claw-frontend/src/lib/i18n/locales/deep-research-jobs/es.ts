@@ -87,6 +87,17 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     confirm: 'Escribir el informe',
     keep: 'Mantener en pausa',
     failed: 'No ha funcionado. Vuelve a cargar para ver cómo está el trabajo.',
+    redirect: {
+      open: 'Cambiar el enfoque',
+      title: '¿Cambiar lo que mira el resto?',
+      body: 'Conservamos todo lo encontrado y volvemos a planificar las búsquedas restantes según tu nuevo enfoque. Tu límite de gasto no cambia.',
+      label: 'Nuevo enfoque',
+      remaining:
+        'Disponible como máximo: {searches} búsquedas, {pages} páginas, {minutes} minutos.',
+      money: 'Queda de tu límite: {left}.',
+      confirm: 'Continuar con este enfoque',
+      keep: 'Mantener en pausa',
+    },
   },
   origin: {
     page: 'Esta página',

@@ -273,9 +273,6 @@
     "apps/claw-health-service/src/modules/health/utilities/prometheus-text.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-image-service/src/app/config/app.config.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-image-service/src/app/guards/auth.guard.ts": {
       "unicorn/prefer-ternary": 1
     },

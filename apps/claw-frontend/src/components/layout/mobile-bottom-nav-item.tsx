@@ -34,7 +34,7 @@ export function MobileBottomNavItem({
           isActive ? 'scale-110 motion-reduce:scale-100' : 'scale-100',
         )}
       />
-      <span className="line-clamp-2 max-w-full break-words whitespace-normal">
+      <span className="line-clamp-2 max-w-full break-words break-keep whitespace-normal">
         {t(item.labelKey)}
       </span>
     </>

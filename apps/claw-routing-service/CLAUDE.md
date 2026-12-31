@@ -420,8 +420,10 @@ AUTO routing filters primary and fallback candidates through the plan's `allowed
 answered by a model outside the plan. When `mustHonourPlan` (every mode but `MANUAL_MODEL`, and the event carries a
 restricting plan), `PlanUnsatisfiedDecisionManager` takes the first eligible model (plus at most 3 as fallbacks), else
 publishes `UNAVAILABLE/NONE`, empty chain, `routingRefusalCode=MODEL_NOT_ALLOWED_FOR_PLAN`. A local pick is never
-swapped for a cloud model. Do not widen the exceptions: image, video and file routes (`isCapabilityRoute`, gated by
-plan feature where the work runs) and events with no mode and no list. `ALLOW_ALL` and `LEGACY_UNRESTRICTED` are both
+swapped for a cloud model. **A picture route is gated like any model (2026-12-31)**: routing names a real `IMAGE_*` model
+there, so it is checked as an automatic pick (unless it is the user's own pick, `isUserPick`), priced under its connector,
+and never replaced by a chat model. Do not widen the exceptions: video and file routes (`isCapabilityRoute`; they name no
+model, image-service and chat-service gate them) and events with no mode and no list. `ALLOW_ALL` and `LEGACY_UNRESTRICTED` are both
 unrestricted (`isUnrestrictedPlanMode`). The gate matches by `modelMatchKey` and prices `local-ollama` as `OLLAMA`.
 Test: `routing.plan-gate.spec.ts` (real consumer and `RoutingManager`).
 

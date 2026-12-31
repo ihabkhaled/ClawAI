@@ -14,12 +14,20 @@ export class ResearchDisclosureConsentRepository {
     await this.prisma.orm.public.ResearchDisclosureConsent.create(input);
   }
 
-  /** The newest consent of this owner for this job that was not withdrawn. */
-  findActive(jobId: string, userId: string): Promise<ResearchDisclosureConsent | null> {
+  /**
+   * The newest consent of this owner for this job that was not withdrawn. With a hash, only one for exactly that text:
+   * a redirect that lost its race leaves a newer record of a text the job never got.
+   */
+  findActive(
+    jobId: string,
+    userId: string,
+    inputHash?: string,
+  ): Promise<ResearchDisclosureConsent | null> {
     return this.prisma.orm.public.ResearchDisclosureConsent.where({
       jobId,
       userId,
       withdrawnAt: null,
+      ...(inputHash === undefined ? {} : { inputHash }),
     })
       .orderBy((consent) => consent.decidedAt.desc())
       .first();

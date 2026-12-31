@@ -12,6 +12,7 @@ function setup(writerContent: string) {
   const access = {
     reserveFeature: vi.fn().mockResolvedValue({ allowed: true, reservationId: 'r1' }),
     settleFeature: vi.fn(),
+    allowedAutomaticModels: async (_userId: string, models: unknown[]) => models,
   };
   const callProvider = vi.fn().mockResolvedValue({
     content: writerContent,

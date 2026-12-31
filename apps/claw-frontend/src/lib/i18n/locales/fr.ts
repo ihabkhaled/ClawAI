@@ -770,13 +770,13 @@ export const fr: TranslationDictionary = {
         'Vous avez utilisé les {limit} requêtes gratuites aux modèles à crédit de ce mois-ci. Passez à un forfait payant ou ajoutez du crédit pour continuer à les utiliser. Ou choisissez un modèle sans crédit. Les modèles inclus fonctionnent toujours.',
       dailyTokensTitle: 'Vous avez utilisé les jetons du jour',
       dailyTokensBody:
-        'Votre quota quotidien de jetons est épuisé. Il se réinitialise à minuit UTC, ou vous pouvez passer à un forfait supérieur.',
+        'Votre quota quotidien de jetons est épuisé. Réinitialisation le {date}, ou vous pouvez passer à un forfait supérieur.',
       weeklyTokensTitle: 'Vous avez utilisé les jetons de la semaine',
       weeklyTokensBody:
-        'Votre quota hebdomadaire de jetons est épuisé. Il se réinitialise au début de la semaine prochaine, ou vous pouvez passer à un forfait supérieur.',
+        'Votre quota hebdomadaire de jetons est épuisé. Réinitialisation le {date}, ou vous pouvez passer à un forfait supérieur.',
       monthlyTokensTitle: 'Vous avez utilisé les jetons du mois',
       monthlyTokensBody:
-        'Votre quota mensuel de jetons est épuisé. Il se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.',
+        'Votre quota mensuel de jetons est épuisé. Réinitialisation le {date}, ou vous pouvez passer à un forfait supérieur.',
       planUsageTitle: "Limite d'utilisation du mois atteinte",
       planUsageBody:
         "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise au début de votre prochain mois de forfait, ou vous pouvez passer à un forfait supérieur.",
@@ -788,10 +788,10 @@ export const fr: TranslationDictionary = {
         "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Ajoutez du crédit pour continuer maintenant, passez à un forfait supérieur ou attendez : elle se réinitialise le {date}.",
       dailyChatsTitle: "Vous avez ouvert assez de conversations aujourd'hui",
       dailyChatsBody:
-        'Votre forfait autorise un nombre défini de nouvelles conversations par jour. Continuez dans une conversation existante, ou passez à un forfait supérieur.',
+        'Votre forfait autorise un nombre défini de nouvelles conversations par jour. Réinitialisation le {date}. Continuez dans une conversation existante, ou passez à un forfait supérieur.',
       dailyMessagesTitle: "Vous avez envoyé assez de messages aujourd'hui",
       dailyMessagesBody:
-        'Votre forfait autorise un nombre défini de messages par jour. Il se réinitialise à minuit UTC, ou vous pouvez passer à un forfait supérieur.',
+        'Votre forfait autorise un nombre défini de messages par jour. Réinitialisation le {date}, ou vous pouvez passer à un forfait supérieur.',
       trialExpiredTitle: 'Votre essai gratuit est terminé',
       trialExpiredBody:
         'Le forfait gratuit est un essai de durée limitée. Choisissez un forfait pour reprendre là où vous vous êtes arrêté.',

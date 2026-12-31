@@ -2623,15 +2623,18 @@ export class ChatExecutionManager implements OnModuleInit {
   async textReaderFor(
     provider: string,
     model: string,
+    userId: string,
   ): Promise<{ provider: string; model: string } | undefined> {
     return isGenerationProvider(provider)
-      ? this.fileDispatch.firstFileWriter()
+      ? this.fileDispatch.firstFileWriter(userId)
       : { provider, model };
   }
 
-  /** The admin's file writers a step may ask a short question, local ones only on a local-only turn. */
-  async fileWriters(): Promise<{ provider: string; model: string }[]> {
-    return this.fileDispatch.fileWriters({ localOnly: currentLocalOnlyTurn() !== undefined });
+  /** The file writers on this user's plan a step may ask a short question, local ones only on a local-only turn. */
+  async fileWriters(userId: string): Promise<{ provider: string; model: string }[]> {
+    return this.fileDispatch.fileWriters(userId, {
+      localOnly: currentLocalOnlyTurn() !== undefined,
+    });
   }
 
   // The providers that make a file, a video or an image rather than text:

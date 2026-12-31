@@ -55,6 +55,28 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 - 45 auth specs and one each in routing, payment, thread-generation and research that replayed one-time Prisma 7 upgrade
   steps were removed with those migrations.
 
+## Follow-up 2027-01-01: `main` at `v1.367.5` merged in
+
+`v1.367.5` was still on Prisma 7 and added one migration, `20261231210000_deep_job_expiry_notice` in research-service. It is
+now the ordinary Prisma 8 migration `20261231T2238_deep_job_expiry_notice`. All on throwaway PostgreSQL with made-up rows.
+
+- **Adoption lists:** the 19 lists compared with the migrations in `main`: 18 equal, research lacks only that one, on
+  purpose. The frozen history folders, the lists and the baselines did not change.
+- **All 19 services**, databases made by the Prisma 7 of the real `v1.367.5` image (459 migrations): each upgrades with equal
+  row counts (only the rows its migrations make), a second run applies nothing, and the schema equals a new
+  installation's after equal spellings.
+- **research-service with 105,000 rows, real images:** one database from `v1.367.4` and one from `v1.367.5`. The content
+  of every row was unchanged except NULL lists, now empty. 11,111 notice dates already written were kept. About 3 s each.
+  Four at once: one migrates, three find it done. A database 4 migrations behind: refused, exit 2.
+- **Way back:** `v1.367.4` and `v1.367.5` find nothing to do on the database each came from. `v1.367.5` on a database that came
+  from `v1.367.4` fails (`P3018`, column exists). It is in the runbook.
+- **Ported queries:** `listExpiring`, `markExpiryNotice`, the new focus on resume and the consent by text. New specs run
+  them on PostgreSQL in CI. The opt-in research specs, one file at a time: 123 passed, 1 skipped.
+- **Tests of the changed files:** auth 1,937, chat 8,774 (10 skipped), file 39, image 782, routing 540, frontend 11,298 (one
+  timed out while the PC was busy, passed alone). Typecheck of all nine touched workspaces passes.
+- **Image:** `npm run qa:start-image -- research-service` PASS. It first failed because this worktree has no certificates.
+- Not run: `v1.367.5` as a running service on an upgraded database, rows in the other 18 databases, a browser, the full stack.
+
 ## Open gaps
 
 - L04 and L08: closed by the owner's smoke test after the release.

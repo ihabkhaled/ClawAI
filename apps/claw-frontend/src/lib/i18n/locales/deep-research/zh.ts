@@ -21,6 +21,8 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     languageSingle: '仅报告语言',
     languageChosen: '我选择的语言',
     languageAll: '所有支持的语言（{count}）',
+    languagesShortfall:
+      '已选择 {languages} 种语言，但此任务最多进行 {searches} 次搜索，因此至少有 {missing} 种不会被搜索。请减少语言，或允许更多搜索。',
     languagesHint: '支出上限不变，不另收费。没有结果的语言会在报告中列出。',
     dates: '来源日期',
     dateAuto: '自动（根据主题）',

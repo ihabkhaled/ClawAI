@@ -21,6 +21,8 @@ export const deepResearchHi: DeepResearchLocaleTranslation = {
     languageSingle: 'केवल रिपोर्ट की भाषा',
     languageChosen: 'मेरी चुनी हुई भाषाएँ',
     languageAll: 'सभी समर्थित भाषाएँ ({count})',
+    languagesShortfall:
+      '{languages} भाषाएँ चुनी गई हैं, लेकिन यह कार्य अधिकतम {searches} खोजें करता है, इसलिए कम से कम {missing} भाषाओं में खोज नहीं होगी। कम भाषाएँ चुनें या अधिक खोजों की अनुमति दें।',
     languagesHint:
       'वही खर्च सीमा, कोई अतिरिक्त शुल्क नहीं। जिस भाषा से कुछ नहीं मिला, रिपोर्ट उसका नाम बताती है।',
     dates: 'स्रोतों की तारीखें',

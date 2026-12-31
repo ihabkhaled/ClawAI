@@ -16,8 +16,8 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 - **No user data moves.** An existing database is _signed_: Prisma compares the real tables with the baseline
   contract and writes its own records. Then one small migration tidies list columns.
 - **Nobody runs anything by hand.** Every container runs `tools/prisma/migrate-service.mjs` before it starts.
-- **Prerequisite: release `v1.367.4`, the last on Prisma 7, must have started once** on that database. An older
-  database is refused (exit 2), not guessed at. Keep that tag and its release images.
+- **Prerequisite: release `v1.367.4` or a later Prisma 7 release (`v1.367.5`) must have started once** on that database.
+  An older database is refused (exit 2), not guessed at. Keep those tags and their release images.
   [Rehearsal runbook](runbook-old-prisma-7-database.md).
 
 ## What changed, by file
@@ -54,7 +54,7 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 
 ## Before the release
 
-1. Every production service runs release `v1.367.4` and is healthy.
+1. Every production service runs release `v1.367.4` or later and is healthy.
 2. The role in each `<SERVICE>_DATABASE_URL` may create a schema. Check, per database:
 
    ```sql
@@ -73,8 +73,8 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 - **Seeds run again when auth, routing and live start in production.** Compare plans, prices and credit packs before and after the release.
 - **New ids are `cuid2`.** While old and new code run side by side, or after going back, old code that checks an id with `cuid()` may refuse a new one.
 - **Never run `scripts/rollback/*.sql` on a signed database.**
-- **Keep the tag `v1.367.4` and its images.** They are the only way forward for an older database.
-- **If `main` gets any database change before the merge,** recheck the lists in `prisma/adoption.json` and the baselines first.
+- **Keep the tags `v1.367.4` and `v1.367.5` and their images.** The first is the way forward for an older database, the second the way back for production.
+- **If `main` gets another database change before the merge,** recheck the lists in `prisma/adoption.json` and the baselines first. Done for `v1.367.5`: [one migration](#a-migration-written-for-prisma-7-on-another-branch).
 
 ## During the release
 
@@ -85,6 +85,9 @@ Nothing to type. Per service, look for:
 [migrate] applied <timestamp>_lists_never_null
 [entrypoint] migrations applied
 ```
+
+research-service also logs `applied 20261231T2238_deep_job_expiry_notice`. On a database that ran `v1.367.5` the column is
+already there, so that migration is only recorded.
 
 Replicas that start together wait for each other on an advisory lock; the later ones log `prisma-8`.
 
@@ -108,8 +111,11 @@ command line on an upgraded database: the old ledger is untouched and complete, 
 Prisma 7 finds nothing to do. The Prisma 7 client then reads every table of all 19 databases, and adding copies of
 existing rows failed only where a copy has to (a repeated unique value, a missing id, a guard trigger): the only
 schema change is lists `NOT NULL`, with their old default. The `v1.367.4` images of auth and connector
-were also started on an upgraded database: healthy, and sign-in worked. Two limits:
+were also started on an upgraded database: healthy, and sign-in worked. Three limits:
 
+- **Go back to the release the database came from.** A research database that went from `v1.367.4` straight to Prisma 8 cannot
+  start `v1.367.5`: Prisma 7 tries to add `expiryNoticeAt` again and stops with `P3018` (column already exists). Use
+  `v1.367.4` there. Production ran `v1.367.5`, so it goes back to `v1.367.5`.
 - Rows created meanwhile have `cuid2` ids. Where the older code validated an id with `cuid()`, it can refuse one
   that does not start with `c`. Prefer fixing forward once users have written data.
 - `scripts/rollback/*.sql` belong to Prisma 7 releases. They remove a row from the Prisma 7 ledger so that the next
@@ -124,8 +130,15 @@ that deployment rolls back, its summary may not name the migrations that ran: re
 `tools/__tests__/prisma-migrations-present.test.mjs` fails when a `schema.prisma` or a `migration.sql` comes back.
 Put the change in `contract.prisma`, run `npm run migrate:dev -- --name <what_changed>`, copy any data statement
 into the new `migration.ts` as `rawSql`, and delete the Prisma 7 files. If that migration already ran in
-production, it must be part of the baseline instead. Do not add its folder to `deprecated-prisma7-migrations/`:
-that folder is frozen ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)). Ask the owner first.
+production, it must be part of the baseline instead, unless the exception below fits. Do not add its folder to
+`deprecated-prisma7-migrations/`: that folder is frozen ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)). Ask the owner first.
+
+**The exception: a purely additive change, proven on both kinds of database.** Prisma 8 skips an operation whose check
+already holds, and signing accepts an extra nullable column. One case so far: `v1.367.5` added
+`research_jobs."expiryNoticeAt"` with the Prisma 7 migration `20261231210000_deep_job_expiry_notice`. Here it is the
+ordinary migration `20261231T2238_deep_job_expiry_notice`. The baseline, `adoption.json` and the frozen folder did not
+change, so a database at `v1.367.4` gets the column and one at `v1.367.5` keeps it with its values. Before using the
+exception again, upgrade a database of each kind with rows in it and compare them.
 
 ## Behaviour that differs, on purpose
 
@@ -142,9 +155,12 @@ On throwaway PostgreSQL databases, for every service: a database made by the Pri
 migrates with every row count unchanged; running it again does nothing; an empty database ends with the
 same tables, columns, defaults, indexes, constraints, triggers, functions and storage options as the old migrations give
 (`pg_dump` of both, compared after equal spellings such as `now()` and `CURRENT_TIMESTAMP`; the only additions are the
-never-NULL lists with an empty default); four parallel starts are safe; a role without `CREATE`, an old database, an unfinished
+never-NULL lists with an empty default, and `expiryNoticeAt` on a database that came from `v1.367.4`); four parallel starts are safe; a role without `CREATE`, an old database, an unfinished
 migration and an unknown database are each refused. Evidence:
 [2026-12-31-prisma-8-migration](../qa-evidence/2026-12-31-prisma-8-migration.md).
+
+Repeated on 2027-01-01 after `main` reached `v1.367.5`: every service, from databases made by that release, and
+research-service from both releases with 105,000 made-up rows, using the real images. Every row was unchanged except the NULL lists.
 
 The rewritten repositories run their real SQL in CI, on a fresh database per spec file. Writing those specs found
 one serious bug, now fixed: file-service passed an option Prisma 8 refuses, so every upload would have failed.

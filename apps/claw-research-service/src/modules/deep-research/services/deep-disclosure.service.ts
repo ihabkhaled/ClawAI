@@ -136,7 +136,8 @@ export class DeepDisclosureService {
       const latest = await this.consents.findLatest(job.id, job.userId);
       return (latest?.withdrawnAt ?? null) === null;
     }
-    const consent = await this.consents.findActive(job.id, job.userId);
-    return consent !== null && consent.inputHash === disclosureRevisionOf(input);
+    const revision = disclosureRevisionOf(input);
+    const consent = await this.consents.findActive(job.id, job.userId, revision);
+    return consent?.inputHash === revision;
   }
 }

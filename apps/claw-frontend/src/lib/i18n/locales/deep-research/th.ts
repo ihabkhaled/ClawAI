@@ -21,6 +21,8 @@ export const deepResearchTh: DeepResearchLocaleTranslation = {
     languageSingle: 'เฉพาะภาษาของรายงาน',
     languageChosen: 'ภาษาที่ฉันเลือก',
     languageAll: 'ทุกภาษาที่รองรับ ({count})',
+    languagesShortfall:
+      'เลือกไว้ {languages} ภาษา แต่งานนี้ค้นหาได้สูงสุด {searches} ครั้ง จึงมีอย่างน้อย {missing} ภาษาที่จะไม่ถูกค้นหา เลือกภาษาให้น้อยลงหรืออนุญาตให้ค้นหามากขึ้น',
     languagesHint: 'วงเงินใช้จ่ายเท่าเดิม ไม่มีค่าธรรมเนียมเพิ่ม รายงานจะระบุภาษาที่ไม่พบอะไร',
     dates: 'วันที่ของแหล่งข้อมูล',
     dateAuto: 'อัตโนมัติตามหัวข้อ',

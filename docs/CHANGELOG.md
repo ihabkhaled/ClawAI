@@ -30,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Every service runs on Prisma 8.** Self-hosted installations must start release `v1.367.4` once before upgrading;
-  an older database is refused. The database role needs `CREATE` on its own database. `v1.367.4` keeps the old
+  an older database is refused. The database role needs `CREATE` on its own database. `v1.367.4` and `v1.367.5` keep the old
   migration layout; from this release the old migrations are reference-only, in
   `apps/<service>/deprecated-prisma7-migrations/`
   ([ADR-360](13-adr/adr-360-every-service-runs-on-prisma-8.md),

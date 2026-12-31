@@ -71,7 +71,7 @@ This emits the contract and writes `contract.json`, `contract.d.ts`, `index.ts` 
 Every container runs `tools/prisma/migrate-service.mjs` before it starts. Nobody runs anything by hand.
 
 - An empty or Prisma 8 database is migrated (`prisma db migrate`).
-- A database made by the last Prisma 7 release is signed once at the baseline, then migrated.
+- A database made by Prisma 7, at release `v1.367.4` or later, is signed once at the baseline, then migrated.
 - Any other database is refused with exit code 2, and nothing is changed.
 
 One advisory lock covers the run, so replicas that start together wait for each other.

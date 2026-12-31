@@ -769,13 +769,13 @@ export const es: TranslationDictionary = {
         'Has usado las {limit} solicitudes gratuitas a modelos de crédito de este mes. Mejora a un plan de pago o añade crédito para seguir usándolos. O elige un modelo que no use crédito. Los modelos incluidos siguen funcionando.',
       dailyTokensTitle: 'Has usado los tokens de hoy',
       dailyTokensBody:
-        'Tu asignación diaria de tokens se ha agotado. Se restablece a medianoche UTC, o puedes pasar a un plan mayor ahora.',
+        'Tu asignación diaria de tokens se ha agotado. Se restablece el {date}, o puedes pasar a un plan mayor ahora.',
       weeklyTokensTitle: 'Has usado los tokens de esta semana',
       weeklyTokensBody:
-        'Tu asignación semanal de tokens se ha agotado. Se restablece al empezar la próxima semana, o puedes pasar a un plan mayor ahora.',
+        'Tu asignación semanal de tokens se ha agotado. Se restablece el {date}, o puedes pasar a un plan mayor ahora.',
       monthlyTokensTitle: 'Has usado los tokens de este mes',
       monthlyTokensBody:
-        'Tu asignación mensual de tokens se ha agotado. Se restablece al empezar el próximo mes, o puedes pasar a un plan mayor ahora.',
+        'Tu asignación mensual de tokens se ha agotado. Se restablece el {date}, o puedes pasar a un plan mayor ahora.',
       planUsageTitle: 'Has alcanzado el límite de uso de este mes',
       planUsageBody:
         'Has alcanzado el límite de uso mensual de tu plan. Se restablece cuando empiece tu próximo mes de plan, o puedes pasar a un plan mayor ahora.',
@@ -787,10 +787,10 @@ export const es: TranslationDictionary = {
         'Has alcanzado el límite de uso mensual de tu plan. Añade crédito para seguir ahora, pasa a un plan mayor o espera: se restablece el {date}.',
       dailyChatsTitle: 'Has iniciado suficientes chats hoy',
       dailyChatsBody:
-        'Tu plan permite un número determinado de conversaciones nuevas al día. Continúa en una existente, o pasa a un plan mayor.',
+        'Tu plan permite un número determinado de conversaciones nuevas al día. Se restablece el {date}. Continúa en una existente, o pasa a un plan mayor.',
       dailyMessagesTitle: 'Has enviado suficientes mensajes hoy',
       dailyMessagesBody:
-        'Tu plan permite un número determinado de mensajes al día. Se restablece a medianoche UTC, o puedes pasar a un plan mayor ahora.',
+        'Tu plan permite un número determinado de mensajes al día. Se restablece el {date}, o puedes pasar a un plan mayor ahora.',
       trialExpiredTitle: 'Tu prueba gratuita ha terminado',
       trialExpiredBody:
         'El plan gratuito es una prueba de duración limitada. Elige un plan para continuar donde lo dejaste.',

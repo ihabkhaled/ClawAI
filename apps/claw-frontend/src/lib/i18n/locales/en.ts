@@ -760,13 +760,13 @@ export const en: TranslationDictionary = {
         'You have used all {limit} free requests to credit models this month. Upgrade to a paid plan or add credit to keep using them. Or choose a non-credit model instead. Included models still work.',
       dailyTokensTitle: "You have used today's tokens",
       dailyTokensBody:
-        'Your daily token allowance is spent. It resets at midnight UTC, or you can move to a larger plan now.',
+        'Your daily token allowance is spent. It resets on {date}, or you can move to a larger plan now.',
       weeklyTokensTitle: "You have used this week's tokens",
       weeklyTokensBody:
-        'Your weekly token allowance is spent. It resets at the start of next week, or you can move to a larger plan now.',
+        'Your weekly token allowance is spent. It resets on {date}, or you can move to a larger plan now.',
       monthlyTokensTitle: "You have used this month's tokens",
       monthlyTokensBody:
-        'Your monthly token allowance is spent. It resets at the start of next month, or you can move to a larger plan now.',
+        'Your monthly token allowance is spent. It resets on {date}, or you can move to a larger plan now.',
       planUsageTitle: "You have reached this month's usage limit",
       planUsageBody:
         "You have reached this month's usage limit of your plan. It resets when your next plan month starts, or you can move to a larger plan now.",
@@ -778,10 +778,10 @@ export const en: TranslationDictionary = {
         "You have reached this month's usage limit of your plan. Add credit to go on now, move to a larger plan, or wait: it resets on {date}.",
       dailyChatsTitle: 'You have started enough chats today',
       dailyChatsBody:
-        'Your plan allows a set number of new conversations per day. Continue in an existing thread, or move to a larger plan.',
+        'Your plan allows a set number of new conversations per day. It resets on {date}. Continue in an existing thread, or move to a larger plan.',
       dailyMessagesTitle: 'You have sent enough messages today',
       dailyMessagesBody:
-        'Your plan allows a set number of messages per day. It resets at midnight UTC, or you can move to a larger plan now.',
+        'Your plan allows a set number of messages per day. It resets on {date}, or you can move to a larger plan now.',
       trialExpiredTitle: 'Your free trial has ended',
       trialExpiredBody:
         'The free plan is a time-limited trial. Choose a plan to carry on where you left off.',

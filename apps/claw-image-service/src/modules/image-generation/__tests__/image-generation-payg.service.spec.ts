@@ -16,6 +16,7 @@ import {
   flushImageJobs as flush,
   type InMemoryImageRepo,
 } from './fixtures/in-memory-image-repo.fixture';
+import { openPlanGateStub } from './fixtures/plan-gate.fixture';
 
 const creditRefusal = (): BusinessException =>
   new BusinessException(
@@ -43,7 +44,7 @@ describe('ImageGenerationService — PAYG credit failures (U4)', () => {
       { execute, settle, releaseUnpersisted } as unknown as ImageExecutionManager,
       events as unknown as ImageGenerationEventsService,
       { publish: vi.fn().mockResolvedValue(undefined) } as unknown as RabbitMQService,
-      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      openPlanGateStub() as never,
       mediaSettingsStub(),
       contentSafetyStub(),
     );

@@ -276,6 +276,15 @@ export const deepPlannerSettings = {
     unit: 'notes',
     description: 'A sub-question with fewer notes than this has weak evidence.',
   }),
+  gapSocialRounds: plannerSetting({
+    key: 'research.deepGaps.socialRounds',
+    default: 0,
+    min: 0,
+    max: 5,
+    unit: 'rounds',
+    description:
+      'How many gap rounds also ask the paid social rows, with the first new query about a weak sub-question. Each one costs vendor money, inside the money limit of the job. 0 keeps the one social round on the topic.',
+  }),
   optionQueriesPerLanguage: plannerSetting({
     key: 'research.deepOptions.queriesPerLanguage',
     default: 4,

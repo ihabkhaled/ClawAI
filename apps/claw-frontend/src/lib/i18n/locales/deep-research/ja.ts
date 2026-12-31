@@ -22,6 +22,8 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     languageSingle: 'レポートの言語のみ',
     languageChosen: '自分で選ぶ言語',
     languageAll: '対応するすべての言語（{count}）',
+    languagesShortfall:
+      '{languages} 言語が選ばれていますが、このジョブの検索は最大 {searches} 件のため、少なくとも {missing} 言語は検索されません。言語を減らすか、検索数を増やしてください。',
     languagesHint:
       '支出上限は同じで、追加料金はありません。結果がなかった言語はレポートに記載されます。',
     dates: '情報源の日付',

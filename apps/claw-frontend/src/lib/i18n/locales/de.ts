@@ -774,13 +774,13 @@ export const de: TranslationDictionary = {
         'Sie haben in diesem Monat alle {limit} kostenlosen Anfragen an Guthaben-Modelle verbraucht. Wechseln Sie zu einem kostenpflichtigen Tarif oder laden Sie Guthaben auf, um sie weiter zu nutzen. Oder wählen Sie ein Modell ohne Guthaben. Enthaltene Modelle funktionieren weiterhin.',
       dailyTokensTitle: 'Die heutigen Tokens sind aufgebraucht',
       dailyTokensBody:
-        'Ihr Tagesbudget an Tokens ist verbraucht. Es wird um Mitternacht UTC zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
+        'Ihr Tagesbudget an Tokens ist verbraucht. Zurückgesetzt wird am {date}, oder Sie wechseln jetzt zu einem größeren Tarif.',
       weeklyTokensTitle: 'Die Tokens dieser Woche sind aufgebraucht',
       weeklyTokensBody:
-        'Ihr Wochenbudget an Tokens ist verbraucht. Es wird zu Wochenbeginn zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
+        'Ihr Wochenbudget an Tokens ist verbraucht. Zurückgesetzt wird am {date}, oder Sie wechseln jetzt zu einem größeren Tarif.',
       monthlyTokensTitle: 'Die Tokens dieses Monats sind aufgebraucht',
       monthlyTokensBody:
-        'Ihr Monatsbudget an Tokens ist verbraucht. Es wird zu Monatsbeginn zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
+        'Ihr Monatsbudget an Tokens ist verbraucht. Zurückgesetzt wird am {date}, oder Sie wechseln jetzt zu einem größeren Tarif.',
       planUsageTitle: 'Monatliches Nutzungslimit erreicht',
       planUsageBody:
         'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Es wird zurückgesetzt, wenn Ihr nächster Tarifmonat beginnt, oder Sie wechseln jetzt zu einem größeren Tarif.',
@@ -792,10 +792,10 @@ export const de: TranslationDictionary = {
         'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Laden Sie Guthaben auf, um sofort weiterzumachen, wechseln Sie zu einem größeren Tarif oder warten Sie: Das Limit wird am {date} zurückgesetzt.',
       dailyChatsTitle: 'Sie haben heute genug Unterhaltungen begonnen',
       dailyChatsBody:
-        'Ihr Tarif erlaubt eine bestimmte Anzahl neuer Unterhaltungen pro Tag. Schreiben Sie in einer bestehenden weiter, oder wechseln Sie zu einem größeren Tarif.',
+        'Ihr Tarif erlaubt eine bestimmte Anzahl neuer Unterhaltungen pro Tag. Zurückgesetzt wird am {date}. Schreiben Sie in einer bestehenden weiter, oder wechseln Sie zu einem größeren Tarif.',
       dailyMessagesTitle: 'Sie haben heute genug Nachrichten gesendet',
       dailyMessagesBody:
-        'Ihr Tarif erlaubt eine bestimmte Anzahl Nachrichten pro Tag. Zurückgesetzt wird um Mitternacht UTC, oder Sie wechseln jetzt zu einem größeren Tarif.',
+        'Ihr Tarif erlaubt eine bestimmte Anzahl Nachrichten pro Tag. Zurückgesetzt wird am {date}, oder Sie wechseln jetzt zu einem größeren Tarif.',
       trialExpiredTitle: 'Ihre kostenlose Testphase ist beendet',
       trialExpiredBody:
         'Der kostenlose Tarif ist eine zeitlich begrenzte Testphase. Wählen Sie einen Tarif, um dort weiterzumachen, wo Sie aufgehört haben.',

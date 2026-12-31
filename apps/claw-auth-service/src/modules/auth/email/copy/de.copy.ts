@@ -375,6 +375,21 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Sie erhalten diese Nachricht, weil Sie auf ClawAI eine Tiefenrecherche gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: 'Ihr Bericht der Tiefenrecherche wird bald gelöscht',
+      preheader: 'Öffnen Sie ihn und sichern Sie eine Kopie vor dem Löschdatum.',
+      heading: 'Ihr Bericht der Tiefenrecherche wird bald gelöscht',
+      intro: 'Einer Ihrer Berichte aus der Tiefenrecherche nähert sich seinem Löschdatum.',
+      bodyLines: [
+        'Öffnen Sie ihn, um das Datum zu sehen und eine Kopie herunterzuladen. Danach werden der Bericht und seine Quellen endgültig gelöscht.',
+      ],
+      actionLabel: 'Meine Recherche öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI eine Tiefenrecherche gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'Ihre Tiefenrecherche ist fertig',
       preheader: 'Öffnen Sie die Tiefenrecherche, um die Ergebnisse zu sehen.',

@@ -145,6 +145,7 @@ All additive.
   the `SQUARE` rendition shape (only a re-cut makes it) and three `HIGHLIGHT_CLIP_*` error codes.
   `HighlightRefundStatus` says whether a job with no clips was refunded.
 - `DEEP_RESEARCH_READY` and `DEEP_RESEARCH_FAILED` notification kinds. No topic or web text travels with them.
+- `DEEP_RESEARCH_EXPIRING` (2026-12-31): a finished report is close to its delete date. Sent once per job, no topic travels. auth-service must know a new kind before any service sends it: an older one refuses it.
 - The `plugin.*` event payloads (`events/plugin-events.types.ts`, plugin-service to audit-service): ids, names, codes
   and counts only.
 - Plugin OAuth: `CuratedOAuthSettings` (a public client, no secret), `PluginOAuthStartView` and two

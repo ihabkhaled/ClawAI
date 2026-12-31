@@ -16,6 +16,7 @@ import { readResearchSetting } from '../../tunable-settings/utilities/research-t
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
+import { healthOfReply } from '../utilities/provider-reply-error.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -49,10 +50,7 @@ export class ExaAdapter implements SearchAdapter {
         signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS),
         redirect: 'error',
       });
-      const latencyMs = Date.now() - start;
-      return response.ok
-        ? { healthy: true, latencyMs }
-        : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
+      return await healthOfReply('Exa', response, start);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`Exa health check failed: ${describeSecretBearingFailureForLog(error)}`);

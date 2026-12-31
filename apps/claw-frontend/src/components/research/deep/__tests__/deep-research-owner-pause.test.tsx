@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeepResearchOwnerPauseControls } from '@/components/research/deep/deep-research-owner-pause-controls';
 import { DeepResearchChatStatus } from '@/enums/deep-research-chat.enum';
 import { deepResearchOwnerPauseRepository } from '@/repositories/research/deep-research-owner-pause.repository';
+import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
+import { ApiClientError } from '@/services/shared/api-client';
 import type { DeepResearchOwnerPauseJob } from '@/types/deep-research-owner-pause.types';
 import { canCancelDeepJob, toDeepResearchChatJob } from '@/utilities/deep-research-chat.utility';
 import { deepJobPollDelayMs } from '@/utilities/deep-research-status.utility';
@@ -20,6 +22,17 @@ vi.mock('@/repositories/research/deep-research-owner-pause.repository', () => ({
     pause: vi.fn(async () => {}),
     resume: vi.fn(async () => {}),
     finish: vi.fn(async () => {}),
+  },
+}));
+vi.mock('@/repositories/research/deep-research.repository', () => ({
+  deepResearchRepository: {
+    checkDisclosure: vi.fn(async () => ({
+      findings: [{ category: 'PERSONAL', excerpt: 'a named person' }],
+      revision: 'r1',
+      recipients: [],
+      sendAsWrittenAllowed: true,
+      redacted: { topic: 'Solar panels', questions: [], focus: '[removed]' },
+    })),
   },
 }));
 
@@ -88,6 +101,76 @@ describe('the owner pause controls', () => {
         revision: 3,
       }),
     );
+  });
+});
+
+describe('a new focus for the rest of a paused job', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const offered: DeepResearchOwnerPauseJob = {
+    ...paused,
+    topic: 'Solar panels',
+    questions: [],
+    focus: null,
+    redirect: { searches: 41, pages: 120, minutes: 12 },
+  };
+  const ask = (focus: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Change focus' }));
+    fireEvent.change(screen.getByLabelText('New focus'), { target: { value: focus } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with this focus' }));
+  };
+
+  it('is offered only when the server offers it and the words of the job are at hand', () => {
+    show(paused);
+    expect(screen.queryByRole('button', { name: 'Change focus' })).toBeNull();
+    cleanup();
+    show({ ...offered, topic: undefined });
+    expect(screen.queryByRole('button', { name: 'Change focus' })).toBeNull();
+  });
+
+  it('shows what is left before it sends the new focus with the pause it answers', async () => {
+    show(offered);
+    fireEvent.click(screen.getByRole('button', { name: 'Change focus' }));
+    expect(screen.getByTestId('deep-research-redirect').textContent).toContain(
+      '41 searches, 120 pages, 12 minutes',
+    );
+    expect(screen.getByRole('button', { name: 'Continue with this focus' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('New focus'), { target: { value: ' costs ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with this focus' }));
+    await waitFor(() =>
+      expect(deepResearchOwnerPauseRepository.resume).toHaveBeenCalledWith(
+        'job-1',
+        { pauseId: 'pause-1', revision: 3 },
+        { focus: 'costs' },
+      ),
+    );
+  });
+
+  it('asks about private details, then sends the same focus with the answer', async () => {
+    vi.mocked(deepResearchOwnerPauseRepository.resume).mockRejectedValueOnce(
+      new ApiClientError({
+        message: 'refused',
+        status: 409,
+        code: 'DEEP_DISCLOSURE_CONSENT_REQUIRED',
+      }),
+    );
+    show(offered);
+    ask('write to a named person');
+    fireEvent.click(await screen.findByTestId('deep-disclosure-send'));
+    await waitFor(() =>
+      expect(deepResearchOwnerPauseRepository.resume).toHaveBeenLastCalledWith(
+        'job-1',
+        { pauseId: 'pause-1', revision: 3 },
+        {
+          focus: 'write to a named person',
+          disclosureConsent: { revision: 'r1', locale: 'en' },
+        },
+      ),
+    );
+    expect(deepResearchRepository.checkDisclosure).toHaveBeenCalledWith({
+      topic: 'Solar panels',
+      questions: [],
+      focus: 'write to a named person',
+    });
   });
 });
 

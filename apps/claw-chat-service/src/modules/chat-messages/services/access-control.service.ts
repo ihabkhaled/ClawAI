@@ -23,6 +23,7 @@ import {
   isCostClassOpen,
   isModelAllowedForUsage,
   isModelHiddenByPlan,
+  isModelRefusedByPlanRow,
   isModelUnlockedByCredit,
   isPaygCreditExhaustedError,
   keepFeatureLease,
@@ -51,7 +52,11 @@ import {
   QuotaWindow,
 } from '@claw/shared-types';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { estimateTextTokens, mediaPriceConnector } from '@claw/shared-utilities';
+import {
+  estimateTextTokens,
+  mediaPriceConnector,
+  mediaProviderAliases,
+} from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
 import type { LocalModelsAvailability } from '../types/local-models-availability.types';
@@ -686,6 +691,27 @@ export class AccessControlService {
     await this.assertModelAllowed(ent, provider, model, userId, costProvider, credit);
   }
 
+  /**
+   * The models of a platform-made list this user's plan includes, in the same order: who writes a file, which
+   * picture model a follow-up moves to. Bought credit opens a model only for the user who names it, so it is not
+   * read here. Fails closed: unreadable entitlements throw.
+   */
+  async allowedAutomaticModels<T extends { provider: string; model: string }>(
+    userId: string,
+    models: readonly T[],
+  ): Promise<T[]> {
+    if (models.length === 0) {
+      return [];
+    }
+    const ent = await this.resolve(userId);
+    const allowed = await Promise.all(
+      models.map(({ provider, model }) =>
+        this.isModelOnPlan(ent, provider, model, priceProviderOf(provider), {}),
+      ),
+    );
+    return models.filter((_, index) => allowed.at(index) === true);
+  }
+
   /** The user's live entitlements. Throws what every plan gate throws, an expired trial included. */
   async entitlementsFor(userId: string): Promise<UserEntitlements> {
     return this.resolve(userId);
@@ -1136,6 +1162,8 @@ export class AccessControlService {
         isCostClassOpen(ent, provider, model, costClass, credit));
     return (
       hasAllowedCostClass &&
+      // The plan may name a picture model under its connector or its adapter: a no under any name wins.
+      !isModelRefusedByPlanRow(ent, mediaProviderAliases(provider), model) &&
       isModelAllowedForUsage(
         ent,
         provider,
@@ -1217,6 +1245,20 @@ export class AccessControlService {
     return missing;
   }
 
+  private async isModelOnPlan(
+    ent: UserEntitlements,
+    provider: string,
+    model: string,
+    costProvider: string,
+    credit: BoughtCreditOptions,
+  ): Promise<boolean> {
+    const costClass =
+      ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
+        ? await this.exposure.getCostClass(costProvider, model)
+        : undefined;
+    return this.isPrimaryModelAllowed(ent, provider, model, costClass, credit);
+  }
+
   private async assertModelAllowed(
     ent: UserEntitlements,
     provider: string,
@@ -1225,11 +1267,7 @@ export class AccessControlService {
     costProvider: string = priceProviderOf(provider),
     credit: BoughtCreditOptions = { honourBoughtCredit: true },
   ): Promise<void> {
-    const costClass =
-      ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
-        ? await this.exposure.getCostClass(costProvider, model)
-        : undefined;
-    if (this.isPrimaryModelAllowed(ent, provider, model, costClass, credit)) {
+    if (await this.isModelOnPlan(ent, provider, model, costProvider, credit)) {
       return;
     }
     this.logger.warn(`assertCanSendMessage: forbidden model user=${userId} ${provider}/${model}`);

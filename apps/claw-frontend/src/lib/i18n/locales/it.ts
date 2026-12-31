@@ -770,13 +770,13 @@ export const it: TranslationDictionary = {
         'Hai usato tutte le {limit} richieste gratuite ai modelli a credito di questo mese. Passa a un piano a pagamento o aggiungi credito per continuare a usarli. Oppure scegli un modello che non usa credito. I modelli inclusi continuano a funzionare.',
       dailyTokensTitle: 'Hai usato i token di oggi',
       dailyTokensBody:
-        'Il tuo budget giornaliero di token è esaurito. Si azzera a mezzanotte UTC, oppure puoi passare subito a un piano più ampio.',
+        'Il tuo budget giornaliero di token è esaurito. Si azzera il {date}, oppure puoi passare subito a un piano più ampio.',
       weeklyTokensTitle: 'Hai usato i token di questa settimana',
       weeklyTokensBody:
-        "Il tuo budget settimanale di token è esaurito. Si azzera all'inizio della prossima settimana, oppure puoi passare subito a un piano più ampio.",
+        'Il tuo budget settimanale di token è esaurito. Si azzera il {date}, oppure puoi passare subito a un piano più ampio.',
       monthlyTokensTitle: 'Hai usato i token di questo mese',
       monthlyTokensBody:
-        "Il tuo budget mensile di token è esaurito. Si azzera all'inizio del prossimo mese, oppure puoi passare subito a un piano più ampio.",
+        'Il tuo budget mensile di token è esaurito. Si azzera il {date}, oppure puoi passare subito a un piano più ampio.',
       planUsageTitle: 'Hai raggiunto il limite di utilizzo del mese',
       planUsageBody:
         'Hai raggiunto il limite di utilizzo mensile del tuo piano. Si azzera quando inizia il tuo prossimo mese di piano, oppure puoi passare subito a un piano più ampio.',
@@ -788,10 +788,10 @@ export const it: TranslationDictionary = {
         'Hai raggiunto il limite di utilizzo mensile del tuo piano. Aggiungi credito per continuare subito, passa a un piano più ampio oppure aspetta: si azzera il {date}.',
       dailyChatsTitle: 'Hai avviato abbastanza chat oggi',
       dailyChatsBody:
-        'Il tuo piano consente un numero definito di nuove conversazioni al giorno. Prosegui in una conversazione esistente, o passa a un piano più ampio.',
+        'Il tuo piano consente un numero definito di nuove conversazioni al giorno. Si azzera il {date}. Prosegui in una conversazione esistente, o passa a un piano più ampio.',
       dailyMessagesTitle: 'Hai inviato abbastanza messaggi oggi',
       dailyMessagesBody:
-        'Il tuo piano consente un numero definito di messaggi al giorno. Si azzera a mezzanotte UTC, oppure puoi passare subito a un piano più ampio.',
+        'Il tuo piano consente un numero definito di messaggi al giorno. Si azzera il {date}, oppure puoi passare subito a un piano più ampio.',
       trialExpiredTitle: 'La tua prova gratuita è finita',
       trialExpiredBody:
         'Il piano gratuito è una prova a durata limitata. Scegli un piano per continuare da dove eri rimasto.',

@@ -164,6 +164,36 @@ describe.skipIf(!specDatabaseUrl)('ResearchJobPauseRepository on PostgreSQL', ()
     });
   });
 
+  it('stores a new focus and drops the old plan together with the resume, once', async () => {
+    const job = await running({ focus: 'old', researchPlan: { a: 1 }, ownerPauseRequested: true });
+    const stop = { jobId: job.id, leaseToken: 'lease', pauseId: randomUUID(), maxHours: 1 };
+    expect(await repo.stopForOwner(stop)).toBe(true);
+    const ref = await refOf(job.id);
+    const planState = {
+      pending: [],
+      inflight: [],
+      used: ['asked "before"'],
+      siteCursor: 0,
+      dryQueries: 0,
+      cachedSearches: 0,
+      providersUsed: [],
+      academicAsked: false,
+      socialAsked: false,
+    };
+
+    expect(await repo.resumeOwner(ref, { focus: "the owner's\u0000 costs", planState })).toBe(true);
+    expect(await repo.resumeOwner(ref, { focus: 'too late', planState })).toBe(false);
+    expect(await jobOf(job.id)).toMatchObject({
+      status: ResearchJobStatus.QUEUED,
+      focus: "the owner's costs",
+      researchPlan: null,
+      planState,
+    });
+    await database.prisma.orm.public.ResearchJob.where({ id: job.id }).updateAndCount({
+      status: ResearchJobStatus.COMPLETED,
+    });
+  });
+
   it('lets one caller end a paused job, and lists the overdue and cancelled ones', async () => {
     const overdue = await running();
     const waiting = await running();

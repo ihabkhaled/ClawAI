@@ -21,7 +21,8 @@ line. A sub-agent reports to its lead; the window that talks to the owner sends 
    it (owner, repeated 2026-12-24: "must be ruled always in every window"). Draw it with `npm run progress:board -- <board.json>`, in a `text` code
    block. Never draw bars by hand and never type a percentage.
 2. **Every task is on it.** Parent, task and sub-task, finished ones included. New work is added to the board file when it
-   starts, not when it ends.
+   starts, not when it ends. Rows are real tasks only, never process steps or deploys
+   (owner, 2026-12-30).
 3. **A bar is a step, and a step has evidence.** Waiting 0, started 10, writing 30, testing 50, checking 70, finished 100. The
    tool reads the step from the agent's report or activity log. A step typed by hand must be one you saw proven. The bar never
    claims time left.

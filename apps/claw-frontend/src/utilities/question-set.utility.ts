@@ -99,6 +99,14 @@ export function typeQuestionAnswer(
   };
 }
 
+/** A transcript added after what is already typed, within the length the server accepts. */
+export function appendSpokenWords(current: string, words: string, maxChars: number): string {
+  return [current.trim(), words.trim()]
+    .filter((part) => part !== '')
+    .join(' ')
+    .slice(0, maxChars);
+}
+
 /** The send field, or null while nothing is answered. */
 export function buildQuestionAnswers(
   openSet: OpenQuestionSet,

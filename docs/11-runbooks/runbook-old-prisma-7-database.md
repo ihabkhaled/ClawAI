@@ -1,17 +1,17 @@
 # Runbook: a database that stopped before the last Prisma 7 release
 
 Prisma 8 refuses a database that did not finish every Prisma 7 migration. It changes nothing. The way out is to
-run release `v1.367.4` (the last Prisma 7 release) once on that database, then upgrade again. No data is moved by
+run release `v1.367.4` (the last one whose migrations the lists name) once on that database, then upgrade again. No data is moved by
 hand. Background: [runbook-prisma-8-migration.md](runbook-prisma-8-migration.md),
 [ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md).
 
 Never run anything from `apps/<service>/deprecated-prisma7-migrations/`. That folder is reference only. Everything
-here comes from the tag `v1.367.4`.
+here comes from the tag `v1.367.4`. `v1.367.5` still ran Prisma 7 too. It adds one column in research-service, which the upgrade adds by itself.
 
 ## 1. When it applies
 
 - A server that was not updated for a while, an old backup that was restored, or an old development volume.
-- Not needed when the service already ran `v1.367.4` successfully.
+- Not needed when the service already ran `v1.367.4` or `v1.367.5` successfully.
 
 ## 2. How to see it
 

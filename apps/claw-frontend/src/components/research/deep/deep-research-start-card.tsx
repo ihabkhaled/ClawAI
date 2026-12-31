@@ -41,6 +41,10 @@ export function DeepResearchStartCard({
   // The billing card's pick: a starting value only, clamped to the server's range.
   const searchParams = useSearchParams();
   const startCaps = eligibility.startCaps ?? caps;
+  const searches =
+    caps === null
+      ? undefined
+      : plannedQueriesOf(form.draft.maxQueries, (startCaps ?? caps).maxQueries, caps.maxQueries);
   // A job bought with a budget (the monthly jobs are used, or a budget was picked on the billing card) is paid
   // from credit: the "you are not charged money" line is for included jobs only.
   const pickedBudget = budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY));
@@ -143,11 +147,7 @@ export function DeepResearchStartCard({
               )}
               <p className="text-muted-foreground text-xs">
                 {t('deepResearch.cost.limits', {
-                  queries: plannedQueriesOf(
-                    form.draft.maxQueries,
-                    (startCaps ?? caps).maxQueries,
-                    caps.maxQueries,
-                  ),
+                  queries: searches ?? caps.maxQueries,
                   pages: (startCaps ?? caps).maxPages,
                   minutes: (startCaps ?? caps).maxMinutes,
                 })}{' '}
@@ -174,6 +174,7 @@ export function DeepResearchStartCard({
             locale={locale}
             draft={form.draft}
             onChange={form.change}
+            searches={searches}
           />
           <label htmlFor="deep-focus" className="flex flex-col gap-1 text-sm font-medium">
             {t('deepResearchJobs.form.focus')}

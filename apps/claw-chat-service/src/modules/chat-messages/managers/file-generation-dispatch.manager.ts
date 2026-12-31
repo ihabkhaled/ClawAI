@@ -1,8 +1,13 @@
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { isEmptyOrPromptEcho } from '@claw/shared-utilities';
-import { type Logger } from '@nestjs/common';
+import { HttpStatus, type Logger } from '@nestjs/common';
 import { type CachedSettingsReader } from '@claw/shared-settings';
-import { LocalModelRole, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
+import {
+  BillingErrorCode,
+  LocalModelRole,
+  PaygSurface,
+  TokenLedgerContext,
+} from '@claw/shared-types';
 import { BusinessException } from '../../../common/errors';
 import { FILE_GENERATION_PROVIDER } from '../../../common/constants';
 import type { LlmResponse, ThreadSettings } from '../types/execution.types';
@@ -554,7 +559,7 @@ export class FileGenerationDispatchManager {
         work !== undefined && writesJson(work) ? 'JSON' : format,
       ),
     };
-    const contentCandidates = await this.buildFileContentProviderCandidates(fileWriters);
+    const contentCandidates = await this.writersFor(context.userId, fileWriters);
     let contentResponse: LlmResponse | null = null;
     let contentFallbackUsed = false;
     let lastContentError: unknown = null;
@@ -611,21 +616,52 @@ export class FileGenerationDispatchManager {
     return { contentResponse, contentFallbackUsed };
   }
 
+  /** The model that would write a file now: it also reads an oversized file for a file request (ADR-312). */
+  async firstFileWriter(userId: string): Promise<FileContentCandidate | undefined> {
+    return (await this.fileWriters(userId))[0];
+  }
+
+  /** Every model that may write now for this user, in the admin's order. */
+  async fileWriters(
+    userId: string,
+    options: FileContentCandidateOptions = {},
+  ): Promise<FileContentCandidate[]> {
+    const { preferred } = options;
+    const candidates = await this.buildFileContentProviderCandidates(options);
+    // The user's own pick passed the send gate. The others are the platform's choice, which routing never saw.
+    const isPick = ({ provider, model }: FileContentCandidate): boolean =>
+      provider === preferred?.provider && model === preferred.model;
+    const automatic = await this.accessControlService.allowedAutomaticModels(
+      userId,
+      candidates.filter((candidate) => !isPick(candidate)),
+    );
+    return candidates.filter((candidate) => isPick(candidate) || automatic.includes(candidate));
+  }
+
+  /** The writers of one file. Refuses when writers exist but the plan includes none of them. */
+  private async writersFor(
+    userId: string,
+    options: FileContentCandidateOptions | undefined,
+  ): Promise<FileContentCandidate[]> {
+    const writers = await this.fileWriters(userId, options);
+    if (
+      writers.length === 0 &&
+      (await this.buildFileContentProviderCandidates(options)).length > 0
+    ) {
+      throw new BusinessException(
+        'No model that can write this file is available on your plan',
+        BillingErrorCode.MODEL_NOT_ALLOWED_FOR_PLAN,
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    return writers;
+  }
+
   /**
    * Who writes the file: the admin's FILE_WRITER models first (Smart Router,
    * Assistant models), then any local file model. No hard-coded providers:
    * those failed the exposure gate whenever the admin had not exposed them.
    */
-  /** The model that would write a file now: it also reads an oversized file for a file request (ADR-312). */
-  async firstFileWriter(): Promise<FileContentCandidate | undefined> {
-    return (await this.fileWriters())[0];
-  }
-
-  /** Every model that may write now, in the admin's order. */
-  async fileWriters(options?: FileContentCandidateOptions): Promise<FileContentCandidate[]> {
-    return this.buildFileContentProviderCandidates(options);
-  }
-
   private async buildFileContentProviderCandidates(
     fileWriters: FileContentCandidateOptions = {},
   ): Promise<FileContentCandidate[]> {

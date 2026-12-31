@@ -9,6 +9,8 @@ export enum DeepJobAuditEvent {
   PAUSE = 'pause',
   /** The owner resumed their own pause. */
   RESUME = 'resume',
+  /** The owner resumed their own pause with a new focus. */
+  REDIRECT = 'redirect',
   FINISH = 'finish',
   /** An administrator took a job's public link down. */
   SHARE_TAKEDOWN = 'share_takedown',

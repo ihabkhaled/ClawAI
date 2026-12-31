@@ -675,6 +675,10 @@ chunk is lazy (rules/47) and reuses `components/charts/`. Every value is real te
 take their own direction, digits are Latin, and the block's source can be copied. `PublicMarkdownRenderer` leaves the
 fence as code.
 
+Chart text is HTML, never SVG `<text>`: a 640-wide drawing shrinks it to about 5px on a phone. The axis maximum sits
+above the drawing and `ChartAxisLabels` places the x labels under their points. The donut legend drops under the ring
+when it would get less than 14rem beside it.
+
 ## The limit card in Compare and the labs (2026-12-31)
 
 These pages scroll as a whole, so a new card can be outside the visible screen. `useScrollIntoViewWhen(shown, 'nearest')`

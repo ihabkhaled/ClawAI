@@ -1,6 +1,10 @@
 import type { DeepResearchMoneyView } from '@claw/shared-types';
 
-import type { DeepResearchPause } from '@/types/deep-research.types';
+import type {
+  DeepResearchDisclosureDecision,
+  UseDeepResearchDisclosureReturn,
+} from '@/types/deep-research-disclosure.types';
+import type { DeepResearchPause, DeepResearchRemaining } from '@/types/deep-research.types';
 
 /** What the owner pause controls read of a job; the job page's and the chat card's shapes both fit. */
 export type DeepResearchOwnerPauseJob = {
@@ -13,6 +17,34 @@ export type DeepResearchOwnerPauseJob = {
   pauseRequested?: boolean;
   pause?: DeepResearchPause | null;
   money?: DeepResearchMoneyView | null;
+  /** A new focus is offered only where the job's own words are at hand: the privacy check is about all of them. */
+  redirect?: DeepResearchRemaining;
+  topic?: string;
+  questions?: string[];
+  focus?: string | null;
+};
+
+/** One answer with a new focus; `disclosureConsent` is the answer to the privacy warning about it. */
+export type DeepResearchRedirectRequest = {
+  focus: string;
+  disclosureConsent?: DeepResearchDisclosureDecision;
+};
+
+export type DeepResearchRedirectProps = {
+  job: DeepResearchOwnerPauseJob;
+  remaining: DeepResearchRemaining;
+  pauseRef: DeepResearchOwnerPauseRef;
+};
+
+export type UseDeepResearchRedirectReturn = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  focus: string;
+  setFocus: (focus: string) => void;
+  canSend: boolean;
+  send: () => void;
+  isSending: boolean;
+  disclosure: UseDeepResearchDisclosureReturn;
 };
 
 /** The pause an answer belongs to, as the job view showed it. */

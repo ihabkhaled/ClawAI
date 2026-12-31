@@ -87,6 +87,16 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     confirm: 'レポートを作成',
     keep: '停止したままにする',
     failed: '操作できませんでした。再読み込みしてジョブの状態を確認してください。',
+    redirect: {
+      open: '重点を変更',
+      title: '残りの調査の重点を変えますか？',
+      body: 'ここまでに見つかった内容はすべて保持し、残りの検索を新しい重点に合わせて計画し直します。支出の上限は変わりません。',
+      label: '新しい重点',
+      remaining: '残りの上限：検索 {searches} 件、ページ {pages} 件、{minutes} 分。',
+      money: '上限の残り：{left}。',
+      confirm: 'この重点で続ける',
+      keep: '停止したままにする',
+    },
   },
   origin: {
     page: 'このページ',

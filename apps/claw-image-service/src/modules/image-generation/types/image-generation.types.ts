@@ -121,6 +121,9 @@ export type ImageAttemptOptions = {
   spawnSuccessor?: ImageSuccessorSpawner;
 };
 
+/** One picture model, by its adapter provider. */
+export type ImageModelRef = { provider: string; model: string };
+
 /** Mutable state of one AUTO fallback walk, owned by that walk alone. */
 export type ImageFallbackChainState = {
   attempts: number;

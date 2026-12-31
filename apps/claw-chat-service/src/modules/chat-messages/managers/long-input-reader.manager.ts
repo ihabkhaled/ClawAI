@@ -93,7 +93,7 @@ export class LongInputReaderManager {
     // A generator answers with an artefact, so it never reads parts itself; its writer does.
     const generates = isGenerationProvider(selectedProvider);
     const reader = generates
-      ? await this.execution.textReaderFor(selectedProvider, selectedModel)
+      ? await this.execution.textReaderFor(selectedProvider, selectedModel, input.context.userId)
       : { provider: selectedProvider, model: selectedModel };
     if (reader === undefined) {
       return { context: input.context, answer: null };

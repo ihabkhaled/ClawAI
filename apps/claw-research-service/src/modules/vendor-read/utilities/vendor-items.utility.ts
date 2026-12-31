@@ -1,4 +1,5 @@
 import { readGenericPath } from '../../search/utilities/generic-http-path.utility';
+import { replyCarriesError } from '../../search/utilities/provider-reply.utility';
 import type { VendorFields } from '../schemas/vendor-read-config.schema';
 import type { VendorItem, VendorReplySpec, VendorTextLimits } from '../types/vendor-read.types';
 
@@ -144,5 +145,6 @@ export function extractVendorItems(
       }
     }
   }
-  return items;
+  // An HTTP 200 that gave nothing and carries an error is a failure, never "this person posted nothing".
+  return items.length === 0 && replyCarriesError(body) ? null : items;
 }

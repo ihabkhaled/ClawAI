@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import { ChartAxisLabels } from '@/components/charts/chart-axis-labels';
 import {
   CHART_PRIMARY_COLOR,
   CHART_HEIGHT,
@@ -7,7 +8,7 @@ import {
   CHART_WIDTH,
 } from '@/constants/chart.constants';
 import type { LineChartProps } from '@/types/observability-explorer.types';
-import { buildLineGeometry, pickLabelIndexes } from '@/utilities/chart.utility';
+import { buildLineGeometry, chartPercent, pickLabelIndexes } from '@/utilities/chart.utility';
 
 /**
  * Line and area time series in plain SVG, themed with CSS tokens (so dark mode
@@ -29,6 +30,9 @@ export function AreaLineChart({
 
   return (
     <div dir="ltr" className="w-full">
+      <p className="text-xs" style={{ paddingLeft: `${chartPercent(CHART_PADDING)}%` }}>
+        <bdi>{formatValue(geometry.max)}</bdi>
+      </p>
       <svg
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         role="img"
@@ -51,9 +55,6 @@ export function AreaLineChart({
           stroke="hsl(var(--border))"
           strokeDasharray="4 4"
         />
-        <text x={CHART_PADDING} y={CHART_PADDING - 8} fontSize="11" fill="currentColor">
-          {formatValue(geometry.max)}
-        </text>
         <path d={geometry.area} fill={CHART_PRIMARY_COLOR} fillOpacity="0.15" />
         <path d={geometry.line} fill="none" stroke={CHART_PRIMARY_COLOR} strokeWidth="2" />
         {geometry.coordinates.map((c, index) => {
@@ -74,24 +75,14 @@ export function AreaLineChart({
             </circle>
           );
         })}
-        {pickLabelIndexes(points.length).map((index) => {
-          const point = points[index];
-          const c = geometry.coordinates[index];
-          return point === undefined || c === undefined ? null : (
-            <text
-              key={`x-${point.label}`}
-              x={c.x}
-              y={CHART_HEIGHT - 8}
-              fontSize="11"
-              textAnchor="middle"
-              unicodeBidi="plaintext"
-              fill="currentColor"
-            >
-              {point.label}
-            </text>
-          );
-        })}
       </svg>
+      <ChartAxisLabels
+        ticks={pickLabelIndexes(points.length).map((index) => ({
+          key: `x-${points[index]?.label ?? index}`,
+          label: points[index]?.label ?? '',
+          percent: chartPercent(geometry.coordinates[index]?.x ?? 0),
+        }))}
+      />
     </div>
   );
 }

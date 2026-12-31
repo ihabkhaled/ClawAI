@@ -23,8 +23,8 @@ at its first insert. See
 ## The old Prisma 7 migrations are REFERENCE ONLY (VERY STRICT)
 
 `apps/<service>/deprecated-prisma7-migrations/` holds the old Prisma 7 history, at the service root, outside
-`prisma/`. Its files are byte-identical to release `v1.367.4`, the last release with the old layout
-(`prisma/migrations/<name>/migration.sql`). Why: [ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+`prisma/`. Its files are byte-identical to release `v1.367.4`, which had the old layout
+(`prisma/migrations/<name>/migration.sql`). A later Prisma 7 migration does not go in either. Why: [ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
 
 - **NEVER** use, run, edit or add to it.
 - **NEVER** copy it into an image, or into a new service.

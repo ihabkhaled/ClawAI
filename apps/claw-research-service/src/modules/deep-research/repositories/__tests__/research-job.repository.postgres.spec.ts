@@ -516,4 +516,32 @@ describe.skipIf(!specDatabaseUrl)('ResearchJobRepository life cycle on PostgreSQ
       await database.prisma.orm.public.ResearchReportRevision.where({ jobId: mine.id }).all(),
     ).toEqual([]);
   });
+
+  it('lists a report close to its delete date until its owner was told, the nearest first', async () => {
+    const report = { reportMarkdown: '# r' };
+    const later = await seedJob(database.prisma, { ...report, reportExpiresAt: at(1944) });
+    const sooner = await seedJob(database.prisma, {
+      ...report,
+      reportExpiresAt: at(1943),
+      pricePolicyVersion: null,
+    });
+    await seedJob(database.prisma, { ...report, reportExpiresAt: at(1946) });
+    await seedJob(database.prisma, { ...report, reportExpiresAt: at(1941) });
+    await seedJob(database.prisma, { ...report, reportExpiresAt: at(1943), deletedAt: at(1942) });
+    await seedJob(database.prisma, {
+      ...report,
+      reportExpiresAt: at(1943),
+      pricePolicyVersion: 99,
+    });
+    await seedJob(database.prisma, { reportMarkdown: null, reportExpiresAt: at(1943) });
+    const ids = async (take = 50) =>
+      (await repo.listExpiring(at(1942), at(1945), take)).map((job) => job.id);
+
+    expect(await ids()).toEqual([sooner.id, later.id]);
+    expect(await ids(1)).toEqual([sooner.id]);
+    await repo.markExpiryNotice(sooner.id, at(1942));
+    await repo.markExpiryNotice(sooner.id, at(1950));
+    expect(await ids()).toEqual([later.id]);
+    expect((await jobOf(sooner.id))?.expiryNoticeAt).toEqual(at(1942));
+  });
 });

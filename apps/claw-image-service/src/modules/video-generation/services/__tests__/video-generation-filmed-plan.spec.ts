@@ -52,7 +52,10 @@ function build(ent: UserEntitlements) {
   const service = new VideoGenerationService(
     repo as never,
     execution as never,
-    new ImagePlanGateManager({ getEntitlements: vi.fn().mockResolvedValue(ent) } as never),
+    new ImagePlanGateManager(
+      { getEntitlements: vi.fn().mockResolvedValue(ent) } as never,
+      { getCostClass: vi.fn() } as never,
+    ),
     { load: vi.fn() } as never,
     registry,
     limits,
@@ -108,9 +111,12 @@ describe('a filmed video needs a paid plan', () => {
   });
 
   it('leaves pictures on Free as they were', async () => {
-    const gate = new ImagePlanGateManager({
-      getEntitlements: vi.fn().mockResolvedValue(entitlements({})),
-    } as never);
+    const gate = new ImagePlanGateManager(
+      {
+        getEntitlements: vi.fn().mockResolvedValue(entitlements({})),
+      } as never,
+      { getCostClass: vi.fn() } as never,
+    );
 
     await expect(gate.assertCanGenerate('user-1')).resolves.toBeUndefined();
   });

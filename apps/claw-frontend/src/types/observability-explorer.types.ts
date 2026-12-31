@@ -1,6 +1,7 @@
 import type { AdminUsageClientLine } from '@claw/shared-types';
 import type { ReactNode } from 'react';
 
+import type { ChartTickAlign } from '@/enums/chart-tick-align.enum';
 import type { FailureSort } from '@/enums/failure-sort.enum';
 import type { TracingDimension } from '@/enums/tracing-dimension.enum';
 import type { TracingSort } from '@/enums/tracing-sort.enum';
@@ -426,6 +427,17 @@ export type TracingDimensionOption = { dimension: TracingDimension; labelKey: st
 /* ---------- Chart shapes ---------- */
 
 export type ChartPoint = { label: string; value: number };
+
+/** An x-axis label and where its point sits, as a percent of the chart width. */
+export type ChartAxisTick = { key: string; label: string; percent: number };
+
+export type ChartTickPlacement = ChartAxisTick & {
+  left: number;
+  width: number;
+  align: ChartTickAlign;
+};
+
+export type ChartAxisLabelsProps = { ticks: ChartAxisTick[] };
 
 export type ChartSeries = { key: string; label: string; colorIndex: number; values: number[] };
 

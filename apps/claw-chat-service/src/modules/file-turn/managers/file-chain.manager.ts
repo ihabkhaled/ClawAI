@@ -75,7 +75,7 @@ export class FileChainManager {
     solo: boolean,
   ): Promise<StepAnswer> {
     const { userId, locale, startedAt } = turn;
-    const writer = isTranslation(route) ? await this.helper.firstWriter() : undefined;
+    const writer = isTranslation(route) ? await this.helper.firstWriter(userId) : undefined;
     if (isTranslation(route) && writer === undefined) {
       // Said before a slot is taken: no model, no file.
       return this.failed(route.format, FileErrorCode.ENGINE_UNAVAILABLE, sourceNames(route));

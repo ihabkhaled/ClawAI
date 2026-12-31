@@ -6,6 +6,10 @@ export const SEARCH_MAX_QUERY_LENGTH = 500;
 export const SEARCH_MAX_MAX_RESULTS = 25;
 export const SEARCH_DEFAULT_TIMEOUT_MS = 15_000;
 export const HEALTH_CHECK_TIMEOUT_MS = 5_000;
+/** What a provider's HTTP 200 that carries an error is reported as; none of its text is repeated. */
+export const PROVIDER_REPLY_ERROR = 'search failed: the answer was an error';
+/** invariant(vendor-contract): how SerpAPI words a search that worked and matched nothing ("Bing hasn't returned any results for this query."). */
+export const SERPAPI_NO_RESULTS_PATTERN = /returned any results/iu;
 /** After the provider's name when its answer does not have the expected shape. */
 export const PROVIDER_REPLY_UNREADABLE = 'search failed: the answer could not be read';
 

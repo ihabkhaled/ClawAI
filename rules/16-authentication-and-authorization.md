@@ -30,7 +30,8 @@ and the frontend feature-gate hook.
    **Media features are gated by the service that EXECUTES them**
    ([ADR-122](../docs/13-adr/adr-122-media-features-plan-gated-at-the-executing-service.md)):
    `allowImageGeneration` in image-service before any row / PAYG hold / provider
-   call (every entry: generate, retry, retry-alternate), `allowHelperVision` in
+   call (every entry: generate, retry, retry-alternate, which also checks the model it is
+   given), `allowHelperVision` in
    chat-service `VisionHelperManager` (low in the turn — ordinary chat never
    403s), `allowTextToSpeech` in the TTS endpoint, `maxVideoSeconds`
    (`null` unlimited, `0` disabled) in the video path. A courtesy check upstream

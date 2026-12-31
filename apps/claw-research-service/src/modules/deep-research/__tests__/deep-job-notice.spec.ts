@@ -75,3 +75,29 @@ describe('the waiting notice', () => {
     expect(rabbit.publishConfirmed).not.toHaveBeenCalled();
   });
 });
+
+describe('the notice before a report is deleted', () => {
+  const job = makeJob({ id: 'job1', userId: 'u1', topic: 'a private topic' });
+
+  it('is one per job, opens it and carries no topic', async () => {
+    const rabbit = { publishConfirmed: vi.fn(async () => {}) };
+    await expect(new DeepJobNoticeService(rabbit as never).notifyExpiring(job)).resolves.toBe(true);
+    expect(rabbit.publishConfirmed).toHaveBeenCalledWith(
+      EventPattern.USER_NOTIFICATION_REQUESTED,
+      expect.objectContaining({
+        dedupeKey: expect.stringMatching(/job1:expiring$/),
+        kind: UserNotificationKind.DEEP_RESEARCH_EXPIRING,
+        link: '/deep-research/job1',
+        params: { jobId: 'job1' },
+      }),
+    );
+    expect(JSON.stringify(rabbit.publishConfirmed.mock.calls)).not.toContain('private topic');
+  });
+
+  it('says it was not sent when the broker refused it', async () => {
+    const rabbit = { publishConfirmed: vi.fn(async () => Promise.reject(new Error('down'))) };
+    await expect(new DeepJobNoticeService(rabbit as never).notifyExpiring(job)).resolves.toBe(
+      false,
+    );
+  });
+});

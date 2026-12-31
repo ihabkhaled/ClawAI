@@ -20,6 +20,7 @@ export type DeepResearchLocaleTranslation = {
     languageSingle: string;
     languageChosen: string;
     languageAll: string;
+    languagesShortfall: string;
     languagesHint: string;
     dates: string;
     dateAuto: string;

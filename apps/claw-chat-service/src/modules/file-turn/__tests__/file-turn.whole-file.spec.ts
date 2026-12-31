@@ -78,7 +78,11 @@ function lane(answers: Answer[], parts: object = {}) {
   }));
   const manager = new FileGenerationDispatchManager(
     logger as never,
-    { reserveFeature, settleFeature } as never,
+    {
+      reserveFeature,
+      settleFeature,
+      allowedAutomaticModels: async (_userId: string, models: unknown[]) => models,
+    } as never,
     { resolve: async () => [{ provider: 'OLLAMA', model: 'm' }] } as never,
     undefined,
     callProvider as never,

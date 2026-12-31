@@ -40,6 +40,9 @@ const CLASSES: Record<string, string> = {
   'OLLAMA/kimi-k2.6': 'PREMIUM',
   // routing-service prices a local runtime under OLLAMA, never under `local-ollama`.
   'OLLAMA/AUTO': 'FREE',
+  // A picture model is priced under its connector, never under `IMAGE_GEMINI`.
+  'GEMINI/gemini-nano-banana-2.1': 'STANDARD',
+  'OPENAI/gpt-image-2.6-flare': 'STANDARD',
 };
 
 /** What chat-service publishes for a Free user: no model list, three cost classes. */
@@ -328,5 +331,133 @@ describe('routing plan gate, message.created to message.routed', () => {
       .mockRejectedValueOnce(new Error('database down'));
 
     expect(dialled(await route(FREE_PLAN))).toEqual(['UNAVAILABLE/NONE']);
+  });
+
+  describe('a picture model routing chose', () => {
+    const DRAW = 'generate an image of a lighthouse at sunset';
+    const GEMINI_IMAGE = 'IMAGE_GEMINI/gemini-nano-banana-2.1';
+    const OPENAI_IMAGE = 'IMAGE_OPENAI/gpt-image-2.6-flare';
+    const ALL = { modelAccessMode: 'ALLOW_ALL', allowedModels: [] };
+    const HIDE_GEMINI = ['GEMINI/gemini-nano-banana-2.1', GEMINI_IMAGE];
+    const HIDE_OPENAI = ['OPENAI/gpt-image-2.6-flare', OPENAI_IMAGE];
+
+    it('is the usual one on a plan that hides nothing', async () => {
+      const { route } = await harness();
+
+      expect(dialled(await route({ ...ALL, content: DRAW }))[0]).toBe(GEMINI_IMAGE);
+    });
+
+    it('is never a hidden one: an allowed picture model takes its place', async () => {
+      const { route } = await harness();
+
+      const models = dialled(await route({ ...ALL, deniedModels: HIDE_GEMINI, content: DRAW }));
+
+      expect(models[0]).toMatch(/^IMAGE_/u);
+      expect(models).not.toContain(GEMINI_IMAGE);
+    });
+
+    it('leaves a hidden one out of the fallbacks', async () => {
+      const { route } = await harness();
+
+      const models = dialled(await route({ ...ALL, deniedModels: HIDE_OPENAI, content: DRAW }));
+
+      expect(models[0]).toBe(GEMINI_IMAGE);
+      expect(models).not.toContain(OPENAI_IMAGE);
+    });
+
+    it.each([
+      ['everything is hidden', { ...ALL, deniedModels: ['*'] }],
+      ['the plan denies all', { modelAccessMode: 'DENY_ALL', allowedModels: ['X/none'] }],
+      [
+        'the list names no picture model',
+        { modelAccessMode: 'ALLOW_LIST', allowedModels: ['X/y'] },
+      ],
+    ])('refuses when %s, and never answers with a chat model', async (_label, plan) => {
+      const { route, eligibility } = await harness([
+        { id: 'a', provider: 'GEMINI', providerModelId: 'chat-model' },
+      ]);
+
+      const routed = await route({ ...plan, content: DRAW });
+
+      expect(dialled(routed)).toEqual(['UNAVAILABLE/NONE']);
+      expect(routed.routingRefusalCode).toBe('MODEL_NOT_ALLOWED_FOR_PLAN');
+      expect(eligibility.resolveEligibleDeployments).not.toHaveBeenCalled();
+    });
+
+    it('is not one outside the cost classes of the plan', async () => {
+      const { route } = await harness();
+
+      const models = dialled(
+        await route({ ...FREE_PLAN, allowedCostClasses: ['FREE'], content: DRAW }),
+      );
+
+      expect(models).not.toContain(GEMINI_IMAGE);
+      expect(models).not.toContain(OPENAI_IMAGE);
+    });
+
+    it('is allowed by a list that names it under its connector', async () => {
+      const { route } = await harness();
+
+      const routed = await route({
+        modelAccessMode: 'ALLOW_LIST',
+        allowedModels: ['GEMINI/gemini-nano-banana-2.1'],
+        content: DRAW,
+      });
+
+      expect(dialled(routed)).toEqual([GEMINI_IMAGE]);
+    });
+
+    it('is never one that only bought credit opens', async () => {
+      const { route } = await harness();
+
+      const models = dialled(
+        await route({ ...ALL, creditUnlockedModels: HIDE_GEMINI, content: DRAW }),
+      );
+
+      expect(models).not.toContain(GEMINI_IMAGE);
+    });
+
+    it('is checked too when the user picked a chat model that cannot draw and asked for a picture', async () => {
+      const { route } = await harness();
+
+      const turn = {
+        ...ALL,
+        routingMode: RoutingMode.MANUAL_MODEL,
+        forcedProvider: 'COHERE',
+        forcedModel: 'command-r',
+        content: DRAW,
+      };
+      const models = dialled(await route({ ...turn, creditUnlockedModels: HIDE_GEMINI }));
+
+      expect(models[0]).toMatch(/^IMAGE_/u);
+      expect(models).not.toContain(GEMINI_IMAGE);
+    });
+
+    it('stays the one the user picked, also when bought credit opens it', async () => {
+      const { route } = await harness();
+
+      const routed = await route({
+        ...ALL,
+        creditUnlockedModels: HIDE_OPENAI,
+        routingMode: RoutingMode.MANUAL_MODEL,
+        forcedProvider: 'IMAGE_OPENAI',
+        forcedModel: 'gpt-image-2.6-flare',
+        content: DRAW,
+      });
+
+      expect(dialled(routed)[0]).toBe(OPENAI_IMAGE);
+    });
+
+    it('leaves a file request on its route: chat-service checks who writes the file', async () => {
+      const { route } = await harness();
+
+      const routed = await route({
+        ...ALL,
+        deniedModels: HIDE_GEMINI,
+        content: 'create a PDF file with a packing list',
+      });
+
+      expect(routed.selectedProvider).toBe('FILE_GENERATION');
+    });
   });
 });
