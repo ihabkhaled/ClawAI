@@ -762,13 +762,21 @@ describe('VideoGenerationService', () => {
 
     it('a Stop of a job running here leaves the money to that job', async () => {
       execution['settleAbandoned'] = vi.fn().mockResolvedValue(undefined);
-      execution['execute']!.mockReturnValue(new Promise(() => undefined));
+      let finish: (value: unknown) => void = () => undefined;
+      execution['execute']!.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
       repo['findById']!.mockResolvedValue(row({ status: VideoGenerationStatus.GENERATING }));
 
       await service.enqueueGeneration(dto);
       await service.cancelGenerationForUser('gen-1', 'user-1');
 
       expect(execution['settleAbandoned']).not.toHaveBeenCalled();
+      // Workers are shared between spec files: an unfinished job would keep its heartbeat timer into the next ones.
+      finish(RESULT);
+      await flush();
       service.onModuleDestroy();
     });
   });

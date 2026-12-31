@@ -255,20 +255,21 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.test_matrix) }}
     # Repository specs run their real SQL here (tools/vitest/spec-database.setup.mjs). A port of its own:
     # the *_DATABASE_URL values below name no server, on purpose.
+    # Below 32768: Linux hands out 32768-60999 to outgoing connections, and one of them can already hold the port.
     services: &spec-postgres
       postgres:
         image: pgvector/pgvector:pg16-bookworm
         env:
           POSTGRES_PASSWORD: spec
         ports:
-          - 55432:5432
+          - 15432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 2s
           --health-timeout 2s
           --health-retries 30
     env: &test-env
-      CLAW_TEST_PG_URL: postgresql://postgres:spec@127.0.0.1:55432/postgres
+      CLAW_TEST_PG_URL: postgresql://postgres:spec@127.0.0.1:15432/postgres
       NODE_OPTIONS: --max-old-space-size=8192
       JWT_SECRET: this_is_a_test_secret_that_is_32chars_long
       ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef

@@ -91,7 +91,8 @@ qa/test-memory-service.sh   # auth → endpoints → psql verify → log scan �
   The frontend uses the same file and also gives every spec file a new jsdom window (`tests/jsdom-environment.ts`).
   A spec that passes alone and fails in the suite leaks something else: fix the leak or the hygiene file, never
   the assertion. The hygiene file does not stop real timers: an object that repeats work later (a credit meter, a retry
-  queue, a poller) is stopped by the spec that made it, as `testPaygMeter` in claw-live-service does. After a change to the shared setup, prove each suite unchanged with
+  queue, a poller) is stopped by the spec that made it, as `testPaygMeter` in claw-live-service does. A fake job that never ends keeps
+  its heartbeat timer: finish it after the assertion. After a change to the shared setup, prove each suite unchanged with
   `node tools/vitest/verify-suite.mjs --ws=<dir> --ref=<commit before>`.
 - **Tests** — `tools/__tests__/ci-gates.test.mjs`.
 - **Boot wiring** — every workspace with an `AppModule` has `src/app/__tests__/app-di.spec.ts`, which compiles the

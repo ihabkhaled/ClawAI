@@ -77,6 +77,10 @@ now the ordinary Prisma 8 migration `20261231T2238_deep_job_expiry_notice`. All 
 - **Image:** `npm run qa:start-image -- research-service` PASS. It first failed because this worktree has no certificates.
 - **`v1.367.6`** was merged after these runs: no database change, no new query. Its changed files were tested on this branch.
 - Shared packages: all ten suites pass in a Linux container (3,079 tests); Windows blocked the `swc` binary here.
+- **Two red CI jobs after that push, both fixed at the cause.** `Test (incident)`: PostgreSQL could not take host port 55432
+  (`address already in use`), which lies in the range Linux gives to outgoing connections; it is now 15432. `Test (image)`:
+  every test passed, but one video test left a job unfinished, and its 10 s heartbeat then threw in a later spec file.
+  The test now ends its job; its assertion is unchanged. The leak is in `main` too.
 - Not run: `v1.367.5` as a running service on an upgraded database, rows in the other 18 databases, a browser, the full stack.
 
 ## Open gaps
