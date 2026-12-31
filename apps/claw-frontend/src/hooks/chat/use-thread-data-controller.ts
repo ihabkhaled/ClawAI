@@ -22,6 +22,7 @@ import {
 } from '@/utilities/chat-limit-notice.utility';
 import { deepFocusOf } from '@/utilities/deep-research-chat.utility';
 import { researchScopeOf } from '@/utilities/deep-research.utility';
+import { isThreadMissingError } from '@/utilities/thread-missing.utility';
 
 import { useCancelStream } from './use-cancel-stream';
 import { useDeleteThread } from './use-delete-thread';
@@ -239,6 +240,7 @@ export const useThreadDataController = ({
 
   return {
     thread: detail.thread,
+    isThreadMissing: isThreadMissingError(detail.error),
     messages: detail.messages,
     isLoadingThread: detail.isLoadingThread,
     isLoadingMessages: detail.isLoadingMessages,

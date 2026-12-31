@@ -18,7 +18,7 @@ export function useContextPage() {
   const [isAddItemFormOpen, setIsAddItemFormOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const { contextPacks, isLoading, isError, error } = useContextPacks();
+  const { contextPacks, isLoading, isError, error, refetch } = useContextPacks();
   const { createContextPack, isPending: isCreatePending } = useCreateContextPack();
 
   const {
@@ -112,6 +112,7 @@ export function useContextPage() {
     isLoading,
     isError,
     error,
+    retry: () => void refetch(),
     isCreateFormOpen,
     setIsCreateFormOpen,
     handleCreatePack,

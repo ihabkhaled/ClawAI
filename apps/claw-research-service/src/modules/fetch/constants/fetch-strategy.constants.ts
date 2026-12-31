@@ -1,3 +1,4 @@
+import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { FetchStrategyKind } from '../../../generated/prisma';
 import { FetchRenderHint } from '../enums/fetch-render-hint.enum';
 import type { SidecarHealthProbe } from '../types/sidecar.types';
@@ -194,6 +195,13 @@ export const HOST_MEMORY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 export const MACHINE_READABLE_STRATEGIES: ReadonlySet<FetchStrategyKind> = new Set([
   FetchStrategyKind.HTTP_PLAIN,
   FetchStrategyKind.HTTP_TLS_IMPERSONATE,
+]);
+
+/** A page refused by policy after its fetch began: the caller gets this code, not a plain fetch failure. */
+export const FETCH_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  ResearchErrorCode.FETCH_ROBOTS_DISALLOWED,
+  ResearchErrorCode.DOMAIN_BLOCKED,
+  ResearchErrorCode.DOMAIN_NOT_ALLOWED,
 ]);
 
 /** Hard ceiling on strategies tried per fetch — never unbounded retries. */

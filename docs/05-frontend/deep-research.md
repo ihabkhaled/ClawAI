@@ -258,7 +258,8 @@ page offers sign-in instead and sends no translation request.
   right after it is made. The chat card has no share button; "open the job page" is the way there.
 - Public page: `app/(shares)/shares/deep-research` (`DeepResearchSharedView`). The token is the `#fragment`. It is read with a
   bare `fetch` (no bearer token, no login redirect), every 10 s while the research runs and every 60 s after, so a
-  stopped link clears an open page. Model text goes through `PublicMarkdownRenderer`.
+  stopped link clears an open page. Model text goes through `PublicMarkdownRenderer`,
+  with `maxChars` set to `PUBLIC_REPORT_MAX_RENDER_CHARS` (400,000), so a long report is not cut at a chat message's 40,000.
 - `/shares/*`: `noindex, nofollow, noarchive, nosnippet`, `private, no-store`, `no-referrer` (`proxy.ts`), and
   `AnalyticsHead` loads nothing there. The layout adds the full dictionary.
 - The button shows only while `research.deepShare.enabled` is on, or where a link already exists (so it can be stopped).

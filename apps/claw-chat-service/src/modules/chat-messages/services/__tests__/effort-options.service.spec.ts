@@ -9,10 +9,13 @@ import { EffortOptionsService } from '../effort-options.service';
 describe('EffortOptionsService', () => {
   let values: Mock;
 
-  const service = (enabled: boolean): EffortOptionsService =>
+  const service = (enabled: boolean, lowestByDefault = true): EffortOptionsService =>
     new EffortOptionsService(
       { resolveEffortValues: values } as unknown as ModelCapabilityClient,
-      { get: () => enabled } as never,
+      {
+        get: (definition: { key: string }) =>
+          definition.key.includes('lowest') ? lowestByDefault : enabled,
+      } as never,
     );
 
   beforeEach(() => {
@@ -35,10 +38,31 @@ describe('EffortOptionsService', () => {
   });
 
   it('offers Instant plus the levels the picked model lists', async () => {
-    await expect(service(true).resolve('DEEPSEEK', 'deepseek-v4-pro')).resolves.toEqual({
+    await expect(service(true).resolve('DEEPSEEK', 'deepseek-v4-pro')).resolves.toMatchObject({
       enabled: true,
       levels: [ClawEffortProfile.MINIMAL, ClawEffortProfile.LOW, ClawEffortProfile.HIGH],
     });
+  });
+
+  // The level the menu ticks must be the level that is sent and billed (QA B1, 2026-12-31).
+  it.each([
+    ['none,low,medium', 'HIGH', 'MEDIUM'],
+    ['low,medium,high', 'MAX', 'HIGH'],
+    ['low,medium,high', null, 'LOW'],
+    ['low,medium,high', 'MINIMAL', 'LOW'],
+    ['medium,high,xhigh', null, 'MEDIUM'],
+    ['none,low', null, 'MINIMAL'],
+  ])('a model with %s and the pick %s gets %s', async (listed, pick, sent) => {
+    values.mockResolvedValue(listed.split(','));
+    const options = await service(true).resolve('OPENAI', 'm');
+    const level =
+      pick === null ? options.defaultLevel : options.applied?.[pick as ClawEffortProfile];
+    expect(level).toBe(ClawEffortProfile[sent as keyof typeof ClawEffortProfile]);
+  });
+
+  it('says no default is sent while lowest-by-default is off', async () => {
+    const options = await service(true, false).resolve('OPENAI', 'm');
+    expect(options.defaultLevel).toBeNull();
   });
 
   it('refuses an unknown or oversized query field', () => {

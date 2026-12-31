@@ -308,3 +308,26 @@ describe('useInThreadCompare — panel visibility is externally controlled', () 
     expect(sendParallelMock).not.toHaveBeenCalled();
   });
 });
+
+describe('useInThreadCompare: the critic needs a model', () => {
+  it('cannot send with the critic on and no critic model, and can once one is picked', () => {
+    const { result } = renderHook(() => useInThreadCompare({ threadId: 't1' }), { wrapper });
+    act(() => {
+      result.current.handleToggleModel('OPENAI', 'gpt-4o', true);
+      result.current.handleToggleModel('ANTHROPIC', 'claude-sonnet-4', true);
+      result.current.setPrompt('hello');
+      result.current.setJudgeEnabled(true);
+    });
+    expect(result.current.canSend).toBe(true);
+    act(() => result.current.setCriticEnabled(true));
+    expect(result.current.canSend).toBe(false);
+    act(() => result.current.setCriticModel('OPENAI:gpt-4o-mini'));
+    expect(result.current.canSend).toBe(true);
+    // The critic only runs with the judge, so a judge that is off asks for nothing.
+    act(() => {
+      result.current.setCriticModel(null);
+      result.current.setJudgeEnabled(false);
+    });
+    expect(result.current.canSend).toBe(true);
+  });
+});

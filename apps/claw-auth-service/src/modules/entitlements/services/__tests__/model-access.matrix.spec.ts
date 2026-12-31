@@ -46,11 +46,14 @@ const onSale = plans
     version: 1,
   }));
 
-/** Bought credit (micro-USD) each seeded plan needs for one million tokens of astra, $16 blended. */
+/**
+ * Bought credit (micro-USD) each seeded plan needs for one million tokens of astra, $16 blended. Free, Starter and Plus
+ * leave its class out, so the bought credit must cover all of it; Pro includes the class, so its own credit counts too.
+ */
 const NEEDED: Record<string, bigint> = {
-  free: 15_700_000n,
-  starter: 13_200_000n,
-  plus: 10_000_000n,
+  free: 16_000_000n,
+  starter: 16_000_000n,
+  plus: 16_000_000n,
   pro: 6_000_000n,
   team: 0n,
   scale: 0n,

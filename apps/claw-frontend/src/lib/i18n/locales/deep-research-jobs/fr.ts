@@ -275,6 +275,8 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'Ces pages ont été trouvées mais leur texte n’a pas pu être lu ; le rapport ne s’appuie donc pas sur elles.',
     counters: '{searches} recherches · {read} pages lues · {found} trouvées · {duration}',
+    fromSearch:
+      '{count} de ces pages sont arrivées avec les résultats de recherche et ne comptent pas dans la limite de {max} pages.',
     notFoundTitle: 'Tâche introuvable',
     notFoundDescription: 'Elle a peut-être été supprimée.',
     keptUntil: 'Le rapport est conservé jusqu’au {date}, puis supprimé.',

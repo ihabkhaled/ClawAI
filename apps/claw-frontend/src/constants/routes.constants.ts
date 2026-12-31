@@ -160,6 +160,8 @@ export const ROUTES = {
   PLAN: '/plan',
   BILLING: '/billing',
   BILLING_CHECKOUT: '/billing/checkout',
+  /** The Coding Agent page inside the app shell; `/coding-agent` is its public twin. */
+  EDITOR_EXTENSION: '/editor-extension',
   AGENT: '/agent',
   AGENT_TERMINAL: '/agent/terminal',
   AGENT_REPOS: '/agent/repos',

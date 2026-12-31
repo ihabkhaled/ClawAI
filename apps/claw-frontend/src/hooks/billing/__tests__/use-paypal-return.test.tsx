@@ -47,6 +47,21 @@ describe('usePaypalReturn', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  // The server answers 200 while another tab or the webhook still holds the capture.
+  it('does not claim success for a session that is not completed yet', async () => {
+    searchParams.set('session', 'checkout-1');
+    searchParams.set('state', 'a'.repeat(64));
+    searchParams.set('token', '5O190127TN364715T');
+    mockComplete.mockResolvedValue({ id: 'checkout-1', status: 'VERIFIED' });
+    vi.spyOn(window, 'close').mockImplementation(() => undefined);
+
+    const { result } = renderHook(() => usePaypalReturn());
+
+    await waitFor(() => {
+      expect(result.current.phase).toBe(BillingReturnPhase.PENDING);
+    });
+  });
+
   it('completes the bound checkout once and closes the payment window', async () => {
     searchParams.set('session', 'checkout-1');
     searchParams.set('state', 'a'.repeat(64));

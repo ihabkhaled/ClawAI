@@ -250,6 +250,13 @@ When investigating a bug, classify the root cause into one of these categories. 
 
 ---
 
+## When fixing starts
+
+During a test round a bug is recorded and testing continues, whatever its priority; all bugs are then fixed together
+([rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)). A live production outage is not a test round and is handled at once.
+
+---
+
 ## Fix Requirements
 
 Every bug fix must meet all of the following requirements before it can be submitted for retest.

@@ -51,7 +51,7 @@ export function useInThreadCompare({
     selectedFileIds,
     onChange: setSelectedFileIds,
   });
-  const { ingestFiles, isUploading } = attachments;
+  const { ingestFiles, isUploading, hasFailedUpload, refuseSendForFailedUpload } = attachments;
 
   const { reportSendError } = useDeepResearchHandover();
   // The guard checks every lane: the first one and the others.
@@ -130,8 +130,12 @@ export function useInThreadCompare({
   }, []);
 
   // Never while a file is still uploading, or it would go out without it.
+  // The server refuses a critic with no model.
   const canSend =
-    selectedModels.length >= MIN_PARALLEL_MODELS && !mutation.isPending && !isUploading;
+    selectedModels.length >= MIN_PARALLEL_MODELS &&
+    !(judgeEnabled && criticEnabled && criticModel === null) &&
+    !mutation.isPending &&
+    !isUploading;
 
   // The same tray + chip strip as the chat composer: per-file state, Stop
   // processing for a video, cancel for a file still uploading.
@@ -146,6 +150,9 @@ export function useInThreadCompare({
     (promptValue: string) => {
       // Words or files — an attachment alone is a complete request.
       if (!canSend || !hasSendableInput(promptValue, selectedFileIds.length)) {
+        return;
+      }
+      if (refuseSendForFailedUpload()) {
         return;
       }
       // Deep research asks first (warnings, the price); the draft stays until the send goes out.
@@ -187,6 +194,7 @@ export function useInThreadCompare({
       research,
       selectedFileIds,
       pluginMentions.payload,
+      refuseSendForFailedUpload,
     ],
   );
 
@@ -198,12 +206,24 @@ export function useInThreadCompare({
       return;
     }
     handleCompare(prompt);
+    // Refused for a failed file: the draft stays.
+    if (hasFailedUpload) {
+      return;
+    }
     // A Deep research send empties the composer when the job is accepted (see the mutation), not now.
     if (research.mode !== ResearchMode.DEEP) {
       setPrompt('');
       pluginMentions.clear();
     }
-  }, [canSend, prompt, handleCompare, selectedFileIds, pluginMentions, research.mode]);
+  }, [
+    canSend,
+    prompt,
+    handleCompare,
+    selectedFileIds,
+    pluginMentions,
+    research.mode,
+    hasFailedUpload,
+  ]);
 
   return {
     selectedModels,

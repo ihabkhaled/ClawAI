@@ -35,6 +35,15 @@ describe('CompareCriticControls', () => {
     expect(screen.getByText('compare.critic.modelLabel')).toBeInTheDocument();
   });
 
+  it('asks for a model while the critic is ON without one', () => {
+    const { rerender } = render(<CompareCriticControls {...baseProps} criticEnabled />);
+    expect(screen.getByRole('status')).toHaveTextContent('compare.critic.modelRequired');
+    rerender(<CompareCriticControls {...baseProps} criticEnabled criticModel="gemma3:4b" />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    rerender(<CompareCriticControls {...baseProps} />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('calls onCriticEnabledChange when the switch is toggled', () => {
     const onChange = vi.fn();
     render(<CompareCriticControls {...baseProps} onCriticEnabledChange={onChange} />);

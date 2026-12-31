@@ -1,7 +1,7 @@
 # Testing Map
 
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5940<!-- /count --> test files** total),
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5940<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5978<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5978<!-- /count --> test files** total),
 `services.json` (`testRunner`/`testFiles` per service).
 
 ## Runners
@@ -48,7 +48,7 @@ Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5940<!-- /co
 
 ## Running many test rounds
 
-More than a few checks: cut into slices of about 5 to 10 rounds and run many sub-agents at once
+VERY STRICT: split across 8 to 10 agents, test everything, fix all bugs at once, one push, production smoke only
 ([rules/48](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds),
 [skill](../skills/run-parallel-test-rounds.md)).
 

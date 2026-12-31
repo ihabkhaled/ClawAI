@@ -370,6 +370,9 @@ export const fa: TranslationDictionary = {
       'ورود به حساب کامل نشد. لطفاً اتصال اینترنت خود را بررسی کنید و کمی بعد دوباره تلاش کنید.',
     checkEmailTitle: 'تأیید نشانی ایمیل',
     checkEmailSubtitle: 'حساب شما ساخته شد. پیوند تأیید را به این نشانی فرستادیم:',
+    checkEmailSubtitleNotSent:
+      'حساب شما ساخته شد، اما ایمیل تأیید هنوز فرستاده نشده است. نشانی شما:',
+    checkEmailSubtitleNotSentNoAddress: 'حساب شما ساخته شد، اما ایمیل تأیید هنوز فرستاده نشده است.',
     checkEmailSubtitleNoAddress:
       'حساب شما ساخته شد. پیوند تأیید را به همان نشانی‌ای که با آن ثبت‌نام کردید فرستادیم.',
     checkEmailBlockedTitle: 'هنوز نمی‌توانید وارد شوید',
@@ -1306,6 +1309,8 @@ export const fa: TranslationDictionary = {
         genericWithCode: 'مشکلی پیش آمد (کد {code}). لطفاً دوباره تلاش کنید.',
       },
     },
+    threadMissingTitle: 'گفتگو پیدا نشد',
+    threadMissingDescription: 'این گفتگو حذف شده است یا به آن دسترسی ندارید.',
     threadDeleted: 'تاپیک حذف شد',
     threadDeleteFailed: 'موضوع حذف نشد',
     threadUpdateFailed: 'موضوع به روز نشد',
@@ -1320,6 +1325,8 @@ export const fa: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'دوره آزمایشی رایگان شما پایان یافته است. برای ادامه استفاده از هوش مصنوعی یک طرح پولی انتخاب کنید.',
+      attachmentNotFound:
+        'یکی از فایل‌های پیوست در دسترس نیست. آن را بردارید، دوباره پیوست کنید و دوباره بفرستید.',
       messageNotEditable: 'فقط پیام خودتان را می‌توانید ویرایش کنید.',
       messageEditUnchanged: 'پیام تغییری نکرده است.',
       dailyTokenLimitExceeded: 'از محدودیت روزانه توکن عبور کرده‌اید.',
@@ -1462,6 +1469,8 @@ export const fa: TranslationDictionary = {
       videoNote: 'یادداشت ویدیویی',
       video: 'ویدیو',
       stillUploadingRefusal: 'قبل از ارسال، صبر کنید تا بارگذاری پیوست تمام شود.',
+      failedRefusal:
+        'یکی از پیوست‌ها ناموفق بود. قبل از ارسال، آن را حذف کنید یا دوباره پیوست کنید.',
       tooMany: 'در هر پیام حداکثر {max} فایل می‌توانید پیوست کنید.',
       remove: 'حذف {name}',
       cancelUpload: 'لغو بارگذاری {name}',
@@ -1816,6 +1825,8 @@ export const fa: TranslationDictionary = {
     redactedPlaceholder: '(تدوین شده - محتوای پنهان)',
   },
   connectors: {
+    deleteConfirmTitle: 'اتصال‌دهنده حذف شود؟',
+    deleteConfirmDesc: '«{name}» و مدل‌های آن حذف می‌شوند. این کار قابل بازگشت نیست.',
     title: 'اتصال دهنده ها',
     description: 'اتصالات ارائه دهنده هوش مصنوعی خود را مدیریت کنید',
     createConnector: 'ایجاد رابط',
@@ -2012,7 +2023,7 @@ export const fa: TranslationDictionary = {
     uploadFailed: 'فایل آپلود نشد',
     loadFailed: 'فایل ها بارگیری نشد.',
     loadingFiles: 'در حال بارگیری فایل ها...',
-    allTypesAccepted: 'همه انواع فایل پذیرفته شده است',
+    acceptedTypes: 'سند، تصویر، صدا، ویدیو، کد و بایگانی. برخی انواع فایل پشتیبانی نمی‌شوند.',
     chunkIndex: 'تکه #{index}',
     chunksTitle: 'تکه های فایل',
     dropFileHere: 'فایل را اینجا رها کنید',
@@ -2449,6 +2460,9 @@ export const fa: TranslationDictionary = {
     ipAddress: 'آدرس IP',
   },
   admin: {
+    deactivateConfirmTitle: 'کاربر غیرفعال شود؟',
+    deactivateConfirmDesc:
+      '{username} از حساب خارج می‌شود و تا فعال‌سازی دوباره نمی‌تواند وارد شود.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2864,6 +2878,12 @@ export const fa: TranslationDictionary = {
       rename: 'تغییر نام دهید',
       scopesHeading: 'محدوده ها',
       revokedBanner: 'این دستگاه باطل شده است',
+      lastSeen: 'آخرین حضور: {time}',
+      statusActive: 'فعال',
+      statusRevoked: 'لغوشده',
+      hostLabel: 'میزبان',
+      sessionsLabel: 'نشست‌ها',
+      refreshTokensLabel: 'توکن‌های تازه‌سازی',
     },
     langEnglish: 'انگلیسی',
     langArabic: 'عربی',
@@ -3081,6 +3101,7 @@ export const fa: TranslationDictionary = {
         'یک پاس دوم Critic LLM اضافه کنید که پاسخ را نمره می دهد و مسائل را برای داور مشخص می کند.',
       modelLabel: 'مدل انتقادی',
       modelPlaceholder: 'مدل منتقد را انتخاب کنید',
+      modelRequired: 'یک مدل منتقد انتخاب کنید یا بررسی منتقد را خاموش کنید.',
       notRequested: 'منتقد برای این بررسی درخواست نشده است.',
     },
     attachments: {
@@ -3628,6 +3649,7 @@ export const fa: TranslationDictionary = {
       active_runs: 'اجراهای فعال',
       dlq_backlog: 'عقب ماندگی DLQ',
       connectors_title: 'اتصال دهنده ها',
+      never: 'هرگز',
       col: {
         connector: 'رابط',
         freshness: 'تازگی',
@@ -4798,6 +4820,14 @@ export const fa: TranslationDictionary = {
       needsAttention: 'نیاز به توجه دارد',
       hasSuggestion: 'پیشنهاد دارد',
       reset: 'بازنشانی فیلترها',
+      typeLabels: {
+        EMAIL: 'ایمیل',
+        MESSAGE: 'پیام',
+        TICKET: 'تیکت',
+        PULL_REQUEST: 'درخواست ادغام',
+        ISSUE: 'ایشو',
+        MEETING: 'جلسه',
+      },
     },
     row: {
       needsAttention: 'نیاز به توجه دارد',
@@ -5515,6 +5545,8 @@ export const fa: TranslationDictionary = {
     description: 'مدیریت حساب‌های کاربری، نقش‌ها، طرح‌ها، تأییدیه و دسترسی',
   },
   adminRoles: {
+    deleteConfirmTitle: 'نقش حذف شود؟',
+    deleteConfirmDesc: 'نقش «{name}» حذف می‌شود. این کار قابل بازگشت نیست.',
     title: 'نقش ها',
     description: 'نقش های سفارشی و مجوزهای اعطا شده به هر یک را مدیریت کنید.',
     addRole: 'نقش جدید',
@@ -5541,7 +5573,7 @@ export const fa: TranslationDictionary = {
       name: 'نام',
       namePlaceholder: 'ویرایشگر محتوا',
       slug: 'حلزون حرکت کردن',
-      slugHelp: 'حروف کوچک، شناسه کباب.بعدا قابل تغییر نیست',
+      slugHelp: 'حروف بزرگ انگلیسی، عدد و زیرخط. بعداً قابل تغییر نیست.',
       description: 'توضیحات',
       isAssignable: 'قابل تخصیص به کاربران',
     },
@@ -5579,6 +5611,9 @@ export const fa: TranslationDictionary = {
     empty: 'هیچ اطلاعات طرحی در دسترس نیست.',
     dailyQuota: 'سهمیه رمز روزانه',
     allowedModels: 'مدل های مجاز',
+    modelClassesIncluded: 'مدل‌های موجود در طرح شما، بر اساس سطح هزینه:',
+    someModelsNotIncluded:
+      'بعضی مدل‌ها در طرح شما نیستند. فهرست مدل‌ها در گفتگو آن‌ها را مشخص می‌کند.',
     allModelsAllowed: 'همه مدل ها در طرح شما موجود است.',
     featuresIncluded: 'ویژگی های گنجانده شده است',
     noPlanTitle: 'هیچ طرحی تعیین نشده است',
@@ -5854,6 +5889,8 @@ export const fa: TranslationDictionary = {
       buyLater: 'وقتی این تغییر آغاز شود، می‌توانید از صفحه «طرح من» اعتبار بخرید.',
       buyNow: 'می‌توانید از صفحه «طرح من» اعتبار بخرید.',
       buyLink: 'باز کردن «طرح من»',
+      trialEnded:
+        'دوره آزمایشی رایگان شما به پایان رسیده است. این حساب گفت‌وگوی رایگان یا ویدئوی رایگان ندارد. برای ادامه استفاده از هوش مصنوعی یک طرح پولی انتخاب کنید.',
     },
     credit: {
       trialEnded:
@@ -5995,6 +6032,14 @@ export const fa: TranslationDictionary = {
       chargedExactly: 'مبلغ {amount} از شما دریافت خواهد شد.',
       chargedInCurrency: 'پرداخت به {currency} انجام می‌شود. مبلغ دقیق هنگام پرداخت تأیید می‌شود.',
       startFailed: 'ما نتوانستیم تسویه حساب را شروع کنیم.لطفا دوباره امتحان کنید.',
+    },
+    returnPage: {
+      successTitle: 'پرداخت تأیید شد',
+      successDescription:
+        'پرداخت شما انجام شد. برای دیدن طرح و اعتبار خود صفحهٔ صورتحساب را باز کنید. می‌توانید این صفحه را هم ببندید.',
+      unconfirmedTitle: 'نتوانستیم این پرداخت را اینجا تأیید کنیم',
+      unconfirmedDescription:
+        'لطفاً فعلاً دوباره پرداخت نکنید. ابتدا صفحهٔ صورتحساب را باز کنید: اگر پرداخت انجام شده باشد، طرح یا اعتبار شما آنجا دیده می‌شود.',
     },
     gatewayDialog: {
       title: 'تسویه حساب ایمن',

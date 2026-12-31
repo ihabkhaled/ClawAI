@@ -54,3 +54,27 @@ describe('answer export utility', () => {
     expect(cpuMs() - started).toBeLessThan(200);
   });
 });
+
+describe('plain text keeps code and names as written', () => {
+  it('leaves fenced and inline code alone', () => {
+    const code = 'def __init__(self):\n\n    x = a_b * c_d  # keep | pipe\n|---|';
+    expect(markdownToPlainText(`\`\`\`py\n${code}\n\`\`\``)).toBe(code);
+    expect(markdownToPlainText(`~~~\n${code}\n~~~`)).toBe(code);
+    expect(markdownToPlainText(`> \`\`\`\n> a_b_c\n> \`\`\``)).toBe('a_b_c');
+    expect(markdownToPlainText('Call `__init__` or ``a ` b_c_d`` now')).toBe(
+      'Call __init__ or a ` b_c_d now',
+    );
+  });
+
+  it('does not read names or arithmetic as emphasis', () => {
+    expect(markdownToPlainText('snake_case_name and 2 * 3 * 4, **bold** _em_ *it*')).toBe(
+      'snake_case_name and 2 * 3 * 4, bold em it',
+    );
+  });
+
+  it('stays fast on a hostile run of backticks', () => {
+    const started = cpuMs();
+    markdownToPlainText('` `` '.repeat(20_000));
+    expect(cpuMs() - started).toBeLessThan(500);
+  });
+});

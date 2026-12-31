@@ -148,13 +148,12 @@ export class ChatShareManager {
     // its transcript, and the old copies have no retention expiry to reclaim
     // them.
     const previousAssets = await this.shares.listStoredAssetFileIds(share.id);
-    const publishable = await this.shareAssets.attachCopies(withPublicIds(snapshot.messages));
+    const publishable = await this.withPictures(snapshot.messages, input.userId);
     await this.shares.replaceSnapshot(share.id, publishable, {
       snapshotVersion: 1,
       lastSnapshotAt: now,
     });
-    await this.shareAssets.releaseCopies(previousAssets);
-
+    await this.finishReplace(share.id, input.threadId, previousAssets);
     this.logger.log(
       `publish: thread=${input.threadId} published visibility=${visibility} ` +
         `messages=${String(snapshot.messages.length)}`,
@@ -186,6 +185,26 @@ export class ChatShareManager {
     return this.toOwnerView({ ...share, snapshotVersion: 1 }, input.threadId);
   }
 
+  private async finishReplace(
+    shareId: string,
+    threadId: string,
+    previousAssets: Awaited<ReturnType<ChatSharesRepository['listStoredAssetFileIds']>>,
+  ): Promise<void> {
+    await this.shareAssets.releaseCopies(previousAssets);
+    await this.closeIfThreadGone(shareId, threadId);
+  }
+
+  /** A delete that ran while this publish did found no share to close: close it here. */
+  private async closeIfThreadGone(shareId: string, threadId: string): Promise<void> {
+    if ((await this.threads.findById(threadId)) !== null) {
+      return;
+    }
+    const copies = await this.shares.listStoredAssetFileIds(shareId);
+    await this.shares.revokeForThread(threadId);
+    await this.shareAssets.releaseCopies(copies);
+    throw new EntityNotFoundException('ChatThread', threadId);
+  }
+
   /**
    * Republishes the thread's current history as the next snapshot version.
    *
@@ -201,7 +220,7 @@ export class ChatShareManager {
     const now = new Date();
 
     const previousAssets = await this.shares.listStoredAssetFileIds(share.id);
-    const publishable = await this.shareAssets.attachCopies(withPublicIds(snapshot.messages));
+    const publishable = await this.withPictures(snapshot.messages, userId);
     const updated = await this.shares.replaceSnapshot(share.id, publishable, {
       snapshotVersion: share.snapshotVersion + 1,
       title: buildShareTitle(thread.title, DEFAULT_SHARE_TITLE),
@@ -328,6 +347,23 @@ export class ChatShareManager {
     this.events.safetyRejected(identity, safety.reasons, safety.status);
   }
 
+  /** The messages a snapshot of this thread holds right now. */
+  private async readPublishable(
+    threadId: string,
+  ): Promise<ReturnType<typeof buildSnapshotMessages>> {
+    return buildSnapshotMessages(
+      await this.messages.findAllByThreadIdAscending(threadId, MAX_SNAPSHOT_MESSAGES),
+    );
+  }
+
+  /** The messages with their public ids and share-owned copies of the owner's pictures. */
+  private withPictures(
+    messages: ReturnType<typeof buildSnapshotMessages>,
+    ownerUserId: string,
+  ): ReturnType<ShareAssetPublisherService['attachCopies']> {
+    return this.shareAssets.attachCopies(withPublicIds(messages), ownerUserId);
+  }
+
   private async buildSnapshot(threadId: string): Promise<{
     messages: ReturnType<typeof buildSnapshotMessages>;
     description: string | null;
@@ -335,8 +371,7 @@ export class ChatShareManager {
     adsEligible: boolean;
     indexEligible: boolean;
   }> {
-    const raw = await this.messages.findAllByThreadIdAscending(threadId, MAX_SNAPSHOT_MESSAGES);
-    const messages = buildSnapshotMessages(raw);
+    const messages = await this.readPublishable(threadId);
     const safety = evaluateSnapshotSafety(messages);
 
     // evaluateSnapshotSafety reads message TEXT and nothing else, so at publish
@@ -404,7 +439,7 @@ export class ChatShareManager {
   }
 
   private async toOwnerView(share: ChatShare, threadId: string): Promise<OwnerChatShareView> {
-    const liveCount = await this.messages.countByThreadId(threadId, true);
+    const publishable = await this.readPublishable(threadId);
     return this.mapper.toOwnerView(
       share,
       buildPublicShareUrl(
@@ -412,10 +447,10 @@ export class ChatShareManager {
         share.contentLocale,
         share.publicShareId,
       ),
-      // Compared against the private thread's live count so the UI can offer
-      // "update shared version" instead of leaving the owner wondering why
-      // their newest message is missing from the public page.
-      liveCount > share.messageCount,
+      // Compared against what an update would publish, never against every row:
+      // a failed reply or a tool row is not publishable, and counting it kept
+      // "update shared version" on screen for ever.
+      publishable.length > share.messageCount,
     );
   }
 }

@@ -20,6 +20,7 @@ vi.mock('@/repositories/research/deep-research.repository', () => ({
     transcribe: transcribeMock,
   },
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/hooks/files/use-media-recorder', () => ({
   useMediaRecorder: ({ onRecorded }: { onRecorded: (file: File) => void }) => {
     recorded.emit = onRecorded;

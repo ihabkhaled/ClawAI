@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { PublicMarkdownRenderer } from '@/components/chat-shares/public-markdown-renderer';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
+import { PUBLIC_REPORT_MAX_RENDER_CHARS } from '@/constants/public-share-render.constants';
 import { useMathPlugins } from '@/hooks/common/use-math-plugins';
 import { useSharedReportTranslation } from '@/hooks/research/use-shared-report-translation';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/i18n.constants';
@@ -82,6 +83,7 @@ export function DeepResearchSharedReportBody({
         <PublicMarkdownRenderer
           content={translation.content}
           mathPlugins={mathPlugins}
+          maxChars={PUBLIC_REPORT_MAX_RENDER_CHARS}
           truncatedLabel={t('deepResearchShare.truncated')}
           tableLabels={{
             shortened: t('markdownTable.shortened'),

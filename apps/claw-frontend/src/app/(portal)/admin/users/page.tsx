@@ -8,15 +8,25 @@ import { CreateUserDialog } from '@/components/admin/create-user-dialog';
 import { PresenceSummaryCards } from '@/components/admin/presence-summary-cards';
 import { UserFilters } from '@/components/admin/user-filters';
 import { UsersContent } from '@/components/admin/users-content';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { UserRole } from '@/enums';
 import { useAdminUsersPage } from '@/hooks/admin/use-admin-users-page';
+import { useConfirmAction } from '@/hooks/common/use-confirm-action';
 
 export default function AdminUsersPage(): ReactElement {
   const admin = useAdminUsersPage();
   const totalPages = admin.usersMeta?.totalPages ?? 1;
+  const deactivation = useConfirmAction(admin.handleDeactivate, (id) => ({
+    title: admin.t('admin.deactivateConfirmTitle'),
+    description: admin.t('admin.deactivateConfirmDesc', {
+      username: admin.users.find((row) => row.id === id)?.username ?? '',
+    }),
+    confirmLabel: admin.t('admin.deactivate'),
+    cancelLabel: admin.t('common.cancel'),
+  }));
   let content: ReactElement;
   if (admin.user && admin.user.role !== UserRole.ADMIN) {
     return <AccessDenied t={admin.t} />;
@@ -45,7 +55,7 @@ export default function AdminUsersPage(): ReactElement {
           actor={admin.actor}
           pendingId={admin.actionPending}
           onChangeRole={admin.handleChangeRole}
-          onDeactivate={admin.handleDeactivate}
+          onDeactivate={deactivation.request}
           onReactivate={admin.handleReactivate}
           onActivate={admin.handleActivate}
           onAssignPlan={admin.handleAssignPlan}
@@ -116,6 +126,7 @@ export default function AdminUsersPage(): ReactElement {
         setClientFilter={admin.setClientFilter}
       />
       {content}
+      <ConfirmDialog {...deactivation.confirmDialogProps} />
     </div>
   );
 }

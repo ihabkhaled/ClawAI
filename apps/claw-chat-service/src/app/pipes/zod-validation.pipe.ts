@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ZodError, ZodSchema } from 'zod';
 
+import { stripNulBytesDeep } from '../../common/utilities/postgres-safe-text.utility';
 import { VALIDATION_FAILED_CODE } from './zod-validation.constants';
 
 @Injectable()
@@ -16,7 +17,8 @@ export class ZodValidationPipe implements PipeTransform {
   constructor(private readonly schema: ZodSchema) {}
 
   transform(value: unknown, _metadata: ArgumentMetadata): unknown {
-    const result = this.schema.safeParse(value);
+    // PostgreSQL refuses a NUL byte in any text column, which reached the client as a bare 500.
+    const result = this.schema.safeParse(stripNulBytesDeep(value));
     if (!result.success) {
       // Grouped by field so a client sees every rule a field broke, not just
       // the first, and so this matches ApiClientError.errors's
@@ -24,7 +26,8 @@ export class ZodValidationPipe implements PipeTransform {
       // { field, message } the frontend never read, which is why a
       // validation failure anywhere on the platform showed only the generic
       // "Validation failed" with no detail (2026-09-24).
-      const errors: Record<string, string[]> = {};
+      // A Map, not an object: the field path comes from the request.
+      const byField = new Map<string, string[]>();
       // A schema may tag an issue with `params: { code }`; the first one wins
       // and becomes the body's stable `code`, so a client switches on it
       // instead of parsing prose.
@@ -37,8 +40,9 @@ export class ZodValidationPipe implements PipeTransform {
           codeFound = true;
         }
         const field = issue.path.join('.') || '<root>';
-        (errors[field] ??= []).push(issue.message);
+        byField.set(field, [...(byField.get(field) ?? []), issue.message]);
       }
+      const errors: Record<string, string[]> = Object.fromEntries(byField);
       // The response carries these, but nothing ever wrote them down. A client
       // that shows only the top-level "Validation failed" — the coding agent
       // panel does — left every 400 undiagnosable without reproducing it by

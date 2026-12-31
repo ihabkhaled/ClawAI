@@ -48,6 +48,8 @@ export type DeepResearchReportPanelProps = {
   jobId: string;
   /** The report as written, shown until the versions have loaded. */
   written: string;
+  /** False while the text is only the source list the server draws for a job with no report: it has no versions. */
+  isWritten: boolean;
 };
 
 export type DeepResearchReportToolbarProps = {

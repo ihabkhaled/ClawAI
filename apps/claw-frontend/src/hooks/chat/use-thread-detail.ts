@@ -8,6 +8,7 @@ import { useVirtualizedMessages } from '@/hooks/chat/use-virtualized-messages';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import { invalidateThreadMessages, logger } from '@/utilities';
+import { isReplyToEarlierTurn } from '@/utilities/earlier-turn-reply.utility';
 import {
   hasOpenPluginPrompt,
   readCardPauseMs,
@@ -207,6 +208,7 @@ export function useThreadDetail(threadId: string) {
     const hasNewAssistantMessage =
       lastMessage?.role === MessageRole.ASSISTANT &&
       !isPendingSearchPromise(lastMessage) &&
+      !isReplyToEarlierTurn(messagesList) &&
       messagesList.length > messageCountBeforeSend.current;
 
     if (hasNewAssistantMessage) {
@@ -222,7 +224,7 @@ export function useThreadDetail(threadId: string) {
         queryKey: queryKeys.threads.detail(threadId),
       });
     }
-  }, [isWaitingForResponse, lastMessage, messagesList.length, threadId, queryClient]);
+  }, [isWaitingForResponse, lastMessage, messagesList, threadId, queryClient]);
 
   // The promise was stored: show it now, while the answer keeps streaming below it.
   useEffect(() => {
@@ -254,7 +256,9 @@ export function useThreadDetail(threadId: string) {
       messagesList.length > 0 &&
       // A run whose newest row is a hidden tool row is not a question waiting for its answer.
       !virtualizedMessages.isNewestMessageHidden &&
-      (lastMessage?.role === MessageRole.USER || isPendingSearchPromise(lastMessage)) &&
+      (lastMessage?.role === MessageRole.USER ||
+        isPendingSearchPromise(lastMessage) ||
+        isReplyToEarlierTurn(messagesList)) &&
       !virtualizedMessages.isLoading &&
       // Never decide from a transcript that is being replaced. Immediately
       // after a run completes, the list is invalidated and still ends with the
@@ -270,7 +274,7 @@ export function useThreadDetail(threadId: string) {
       setIsWaitingForResponse(true);
     }
   }, [
-    messagesList.length,
+    messagesList,
     lastMessage,
     virtualizedMessages.isLoading,
     virtualizedMessages.isFetching,

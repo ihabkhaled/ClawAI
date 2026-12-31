@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react';
 
+import { WORKSPACE_CONNECTOR_STATUS_I18N_KEY } from '@/constants/workspace-connector.constants';
+import { WORKSPACE_PROVIDER_NAMES } from '@/constants/workspace-provider-name.constants';
 import { useDisplayLocale } from '@/hooks/use-display-locale';
 import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 import type { SyncHealthRowProps } from '../../types/sync-health-component.types';
-import { formatRelativeAge } from '../../utilities/freshness-band.utility';
+import { formatTimeAgo } from '../../utilities/relative-time.utility';
 import { getFreshnessBandLabel } from '../../utilities/sync-band-label.utility';
 
 import { StaleChip } from './stale-chip';
@@ -21,7 +23,7 @@ export function SyncHealthRow({ row, t }: SyncHealthRowProps): ReactElement {
       >
         {row.name}
         <span className="text-muted-foreground ms-2 min-w-0 text-xs break-words">
-          {row.provider}
+          {WORKSPACE_PROVIDER_NAMES[row.provider] ?? row.provider}
         </span>
       </td>
       <td
@@ -34,7 +36,9 @@ export function SyncHealthRow({ row, t }: SyncHealthRowProps): ReactElement {
         data-label={t('workspaceSync.dashboard.col.last_sync')}
         className="touch:before:text-muted-foreground touch:flex touch:flex-wrap touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
-        {formatRelativeAge(row.lastSyncAt)}
+        {row.lastSyncAt === null
+          ? t('workspaceSync.dashboard.never')
+          : formatTimeAgo(row.lastSyncAt, locale)}
       </td>
       <td
         data-label={t('workspaceSync.dashboard.col.cadence')}
@@ -58,7 +62,7 @@ export function SyncHealthRow({ row, t }: SyncHealthRowProps): ReactElement {
         data-label={t('workspaceSync.dashboard.col.status')}
         className="text-muted-foreground touch:flex touch:flex-wrap touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
-        {row.status}
+        {t(WORKSPACE_CONNECTOR_STATUS_I18N_KEY[row.status] ?? 'workspaceConnectors.unknown')}
       </td>
     </tr>
   );

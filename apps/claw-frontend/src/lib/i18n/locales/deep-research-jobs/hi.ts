@@ -264,6 +264,7 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     notOpened: 'खोले नहीं जा सके',
     notOpenedHint: 'ये पृष्ठ मिले पर इनका पाठ पढ़ा नहीं जा सका, इसलिए रिपोर्ट इन पर आधारित नहीं है।',
     counters: '{searches} खोजें · {read} पृष्ठ पढ़े · {found} मिले · {duration}',
+    fromSearch: 'इनमें से {count} पृष्ठ खोज परिणामों के साथ आए और {max} की पृष्ठ सीमा में नहीं गिने जाते।',
     notFoundTitle: 'कार्य नहीं मिला',
     notFoundDescription: 'हो सकता है इसे हटा दिया गया हो।',
     keptUntil: 'रिपोर्ट {date} तक रखी जाएगी, फिर हटा दी जाएगी।',

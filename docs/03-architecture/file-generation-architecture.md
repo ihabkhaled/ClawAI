@@ -52,7 +52,7 @@ flowchart TD
 ## Safety
 
 - Text reaches the PDF compiler (Typst) only as escaped string literals, so code written in an answer is printed.
-- CSV cells that look like formulas are neutralised; workbook cells are never formulas; ZIP paths are cleaned.
+- CSV cells that look like formulas are neutralised; workbook cells are never formulas except a plain sum over the same sheet (ADR-108); ZIP paths are cleaned.
 - A source file is read only after this service itself checks its owner.
 - Half an answer is never saved: text cut inside a table, a code block or a JSON value fails with `CONTENT_TRUNCATED`.
 - What a model wrote is also judged as an answer (not empty, not the request repeated). Exports are not.

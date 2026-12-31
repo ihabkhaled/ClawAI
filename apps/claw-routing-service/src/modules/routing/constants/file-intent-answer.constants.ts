@@ -276,6 +276,7 @@ export const TURN_INTENT_FILE_INSTRUCTION = [
   'A: answer_only (chat answer; reading, questions, complaints about wording, mentions of files), create (a model writes new content), convert (same content, other format), edit (change content or pixels: trim, resize, compress, merge, lock, sort, translate the whole document), fetch [a link’s file, audio or video], archive (zip or unzip), search_files (find or list the user’s own stored files), delete_files (remove stored files), send_file (send a file to the user’s own email or Drive), ask, refuse.',
   'Sources: only the handles listed, or PASTE (text in this message) or THREAD (the last answer). Order: named > described ("the second one") > attached now > pending question > newest in the chat > THREAD.',
   'Choose a sensible default and do not ask when one reading is clearly likelier. Never ask twice. Never invent a format: name what the user asked for, even if it looks unusual.',
+  'Ask for a "value" only when the message names nothing to change. Saying what is wrong, missing or to be added in a file, made here or attached ("the total row is missing, recreate it"), is edit with changesWords.',
   'PENDING_QUESTION is what the assistant asked and the request it was about: a short answer to it completes that request.',
   'Audio or video of a linked video is fetch or convert, not a refusal.',
   'Comparing two files is edit with op compare and both handles, never for a change of one file; letters or certificates from a template and a table is create with op mail_merge and both handles; pictures into one video is create "mp4" with the picture handles; a photo of a table to a sheet is convert "xlsx".',
@@ -299,6 +300,9 @@ export const FILE_ANSWER_MAX_DEPTH = 6;
 export const FILE_ANSWER_NAME_DEPTH = 2;
 
 /** Actions that work on bytes that already exist. */
+/** A spreadsheet formula the user wrote out, "=SUM(B2:B5)": the change is stated. */
+export const STATED_FORMULA = /=\s*[A-Z]{2,12}\(/u;
+
 export const FILE_NEEDS_SOURCE_ACTIONS: ReadonlySet<FileAction> = new Set([
   FileAction.CONVERT,
   FileAction.EDIT,

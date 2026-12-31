@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { type Request } from 'express';
 import { ChatMessagesService } from '../services/chat-messages.service';
 import { FileDeliveryRecordService } from '../services/file-delivery-record.service';
@@ -10,6 +10,7 @@ import {
 import { type EffortOptions } from '../types/effort-options.types';
 import { extractBearer } from '../../../common/utilities';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { AttachmentOwnerGuard } from '../guards/attachment-owner.guard';
 import { type ConsensusMessageDto, consensusMessageSchema } from '../dto/consensus-message.dto';
 import {
   type EscalationChainMessageDto,
@@ -53,6 +54,7 @@ import { type RolePackResponse } from '../types/role-pack.types';
 import { type ChatMessage, type FileDeliveryRecord } from '../../../generated/prisma';
 
 @Controller('chat-messages')
+@UseGuards(AttachmentOwnerGuard)
 export class ChatMessagesController {
   constructor(
     private readonly chatMessagesService: ChatMessagesService,

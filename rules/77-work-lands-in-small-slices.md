@@ -83,7 +83,9 @@ costs it one command.
     that runs everything, on GitHub's machines. If a tool has no scoped mode, fix the tool in the same slice (give it a
     `--scope` or a changed-files list) before running it; never "run it once to be safe".
 15. **Finished work is pushed at once, without asking (owner, 2026-12-04 and 2026-12-24).** Checked and green means pushed, in related
-    batches; it never piles up as hundreds of uncommitted files. Only work that still needs a check waits. Test everything live before the
+    batches; it never piles up as hundreds of uncommitted files. Only work that still needs a check waits. **Exception (owner,
+    2026-12-31):** big testing or long work is not committed or pushed step by step; it goes out once, when the whole batch
+    is satisfactory ([rule 48](48-lint-and-test-only-what-changed.md#parallel-test-rounds) item 5). Test everything live before the
     push, so a batch is one deployment and not a loop of commit, deploy, test.
 16. **Keep going (owner, 2026-09-09, repeated 2026-12-11).** Take the next approved task without stopping between batches. First check that
     a recorded task is still open. What waits on the owner is parked and asked at the end. Work called an experiment is not committed.
@@ -93,13 +95,14 @@ costs it one command.
 18. **`git pull` before doing anything (owner, 2026-12-24).** The session that owns a main folder brings it up to date with origin before
     work starts. With unsaved work it runs `npm run main:pull`, never stash, `reset --hard` or checkout
     ([rules/23](23-git-commits-hooks-and-release-gates.md) item 10).
-19. **Nobody waits idle for a deployment (owner, 2026-12-25).** Finishing is a pipeline, not a chain of steps:
+19. **Nobody waits idle for a deployment (owner, 2026-12-25).** A tested batch follows
+    [rule 48, Parallel test rounds](48-lint-and-test-only-what-changed.md#parallel-test-rounds). Finishing is a pipeline, not a chain of steps:
     - **One subagent follows the release** (CI, release commit, deploy, live check). It writes the live checks while it waits. Its goal is a
       release that **contains** the commit: when a newer version goes out, the lead moves the goal to it, because it holds the older ones.
     - **At the same time other subagents** write code, test locally, review, and prepare the next batches up to a commit that passed every
       hook. With several independent parts that is **10 to 15 subagents in each session** ([rules/64](64-subagent-model-selection.md) names the
       model). One owner per file; each batch agent has its own clone for the rehearsal, and the main folder stays the place where work is seen.
-    - **Tested locally means committed and pushed at once.** The one wait left is the CI run and release commit of the newest `main` commit
+    - **Tested locally means committed and pushed at once** (big testing and long work follow item 15 instead). The one wait left is the CI run and release commit of the newest `main` commit
       (item 7); several finished batches then go out in one push. A running deployment is no reason to wait: deployments queue.
     - **The lead keeps everything moving**: when an agent ends, its result goes to the next step and the agent, or a new one, gets the next
       task in the same turn. A batch that depends on another one is prepared on top of it, and one that does not goes first.

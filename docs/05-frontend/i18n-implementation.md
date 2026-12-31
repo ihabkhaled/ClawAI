@@ -354,3 +354,15 @@ with seconds and US digit grouping to anyone whose browser is set to English.
   pages import and fails on formatting without a language, including a call that leaves a helper's optional `locale`
   out. Admin pages outside that walk still use
   `formatDateTimeSafe` and are not covered.
+
+---
+
+## 10. Text written outside a React component (2026-12-31)
+
+- **The API client's two sentences** (any 5xx, and no response at all) are not dictionary keys: the client runs outside
+  React and must not bundle thirteen dictionaries. They live in `constants/transport-error-text.constants.ts`, one pair
+  per locale, read through `utilities/transport-error-text.utility.ts` for the page's language. A screen that prints
+  `error.message` is therefore translated already.
+- **The root 404** (`app/not-found.tsx`) reads the request's locale with `loadRequestDictionary()`, like the root layout.
+- **A relative time** takes the app locale (`formatTimeAgo(date, locale)`); never write "5m ago" by hand.
+- **Product names** (Gmail, GitHub) are constants; every other enum shown to a reader goes through a dictionary key.

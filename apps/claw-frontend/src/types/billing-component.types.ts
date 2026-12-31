@@ -4,6 +4,7 @@ import type { BillingGateway, BillingInterval } from '@/enums/billing.enum';
 import type {
   BillingPlan,
   BillingUsage,
+  ChargeNotice,
   CheckoutGatewayView,
   CurrentSubscription,
   FeatureAllowance,
@@ -138,7 +139,27 @@ export type GatewaySelectProps = {
   t: TranslateFunction;
 };
 
+export type PlanCheckoutPriceProps = {
+  plan: BillingPlan;
+  interval: BillingInterval;
+  /** The currency the chosen gateway settles in; null when it settles in the plan's own. */
+  settlementCurrency: string | null;
+  t: TranslateFunction;
+  locale: string;
+};
+
+export type PlanCheckoutPriceView = {
+  text: string;
+  chargeNotice: ChargeNotice | null;
+};
+
 export type PlanChangeDialogProps = {
+  /** The billing period a first purchase is made for. */
+  interval: BillingInterval;
+  /** True for an existing subscriber: nothing may be confirmed without a quote. */
+  isQuoteRequired: boolean;
+  /** Why the quote or the checkout failed. */
+  errorMessage: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetPlan: BillingPlan | null;

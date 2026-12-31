@@ -205,9 +205,24 @@ export function useComposerAttachments({
     [onChange],
   );
 
+  // A file that failed or was refused is not attached: sending now would silently go without it.
+  const hasFailedUpload = uploads.entries.some(
+    (entry) =>
+      entry.state === ComposerAttachmentState.Failed ||
+      entry.state === ComposerAttachmentState.Unsupported,
+  );
+  const refuseSendForFailedUpload = useCallback((): boolean => {
+    if (hasFailedUpload) {
+      showToast.error({ title: t('chat.attachment.failedRefusal') });
+    }
+    return hasFailedUpload;
+  }, [hasFailedUpload, t]);
+
   return {
     ingestFiles,
     removeAttachment,
+    hasFailedUpload,
+    refuseSendForFailedUpload,
     isUploading: pendingUploads.length > 0,
     pendingCount: pendingUploads.length,
     pendingUploads,

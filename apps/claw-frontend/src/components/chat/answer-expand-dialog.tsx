@@ -34,7 +34,7 @@ export function AnswerExpandDialog({
           <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex max-h-[90dvh] w-[min(64rem,95vw)] max-w-none flex-col">
+      <DialogContent className="flex max-h-[90dvh] w-[min(64rem,95vw)] max-w-none flex-col sm:w-[min(64rem,95vw)]">
         <DialogHeader>
           <DialogTitle>{t('chat.expandAnswer')}</DialogTitle>
         </DialogHeader>

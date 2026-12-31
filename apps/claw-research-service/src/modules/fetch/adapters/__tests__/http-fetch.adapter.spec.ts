@@ -1,5 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
+import { setAdminBlockedDomains } from '../../utilities/reading-block-registry.utility';
 import { HttpFetchAdapter } from '../http-fetch.adapter';
 
 const pinnedFetchMock = vi.hoisted(() => vi.fn());
@@ -110,6 +111,18 @@ describe('HttpFetchAdapter.fetchPage', () => {
 
     await expect(adapter.fetchPage({ url: 'https://example.com/' })).rejects.toThrow();
     expect(pinnedFetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('never contacts a blocked site a redirect points at', async () => {
+    appConfigGet.mockReturnValue({ RESEARCH_DOMAIN_ALLOWLIST: [], RESEARCH_DOMAIN_BLOCKLIST: [] });
+    setAdminBlockedDomains(['example.org']);
+    pinnedFetchMock.mockReset().mockResolvedValueOnce(redirectTo('https://www.example.org/x'));
+
+    await expect(adapter.fetchPage({ url: 'https://example.com/' })).rejects.toMatchObject({
+      code: 'DOMAIN_BLOCKED',
+    });
+    expect(pinnedFetchMock).toHaveBeenCalledTimes(1);
+    setAdminBlockedDomains([]);
   });
 
   it('follows a safe redirect hop by hop and reports the final URL', async () => {

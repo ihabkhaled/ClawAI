@@ -126,8 +126,17 @@ tells the model to respond to the attachment (rule 42).
 
 ### The menu on small screens, and the version (2026-12-24)
 
-- **One order.** `MOBILE_BOTTOM_NAV_ITEMS` is filtered out of `SIDEBAR_NAV_ITEMS`, so the bottom bar, the drawer and
-  the desktop rail share order, labels and icons. To move a tab, move it in the side navigation.
+- **Cards above the message box (2026-12-31).** The install card and the tour offer call `useRailClearance()` and put
+  its ref on the card, so both sit above any `data-rail-obstacle` furniture. A new floating card does the same.
+- **A tab is as wide as its longest word**, so a word never breaks; a tab focused by keyboard is scrolled fully into
+  view.
+- **Coding Agent** opens `/editor-extension`, the in-app copy of the public `/coding-agent` page, so the bar stays.
+- **One order, one list.** The bottom bar draws the entries `useSidebarVisibleItems` returns, the same ones the drawer
+  and the desktop rail draw (role, permissions, plan, feature switches, service state). To move a tab, move it in
+  `SIDEBAR_NAV_ITEMS`; there is no second list.
+- **Fixed ends, scrolling middle.** Chat is first, More is last; only the list between them swipes sideways, so the
+  page never does. Sub-pages stay in the drawer, and a group tab is marked current on any of them. The current tab is
+  scrolled into view; keyboard focus scrolls to it too. It follows the page direction in RTL.
 - **Four ways to close the drawer:** X, the dark area, the phone's Back button, and a second press on More.
 - **Back** works because opening the drawer adds one history entry (`use-drawer-back-button.ts`); closing it any
   other way removes that entry. The entry copies the router's own state: Next.js reloads the page on an entry it does
@@ -214,7 +223,9 @@ the tray (preview, state line, Stop processing for a video, cancel for a file
 still uploading) and the chip strip (uploads that never got an id — failed, not
 supported). The chat composer, Compare, the in-thread Compare dialog and
 `OrchestrationPageShell` (every lab) all render `ComposerAttachmentTray` +
-`ComposerAttachmentChips` from it. Do not build a second one. The pending tile's
+`ComposerAttachmentChips` from it. Do not build a second one. A chip that failed
+or is not supported blocks Send on all of them until it is removed or retried
+(`refuseSendForFailedUpload`, 2026-12-31). The pending tile's
 cancel calls `dismissUpload`, which aborts the upload (`useChunkedUpload`
 `signal`; no further chunk, one `DELETE /files/upload/chunked/:uploadId`).
 
@@ -509,6 +520,8 @@ image-generation bubble, which already have their own card.
   (`MarkdownRenderer`) and **Raw markdown** tabs, each with a copy button.
 - **Download as**: `answer-export-menu.tsx` plus `use-answer-export.ts`.
   - `.md` and `.txt` are saved in the browser, with no request.
+    `.txt` keeps code blocks and inline code exactly as written, and a `_` or `*` inside a name
+    or a sum is not read as emphasis (`markdown-code-shield.utility.ts`).
   - `.html`, `.docx`, `.pdf`, `.xlsx`, `.pptx` and `.zip` (ADR-108) call
     `POST /file-generations/export`, poll
     (1 s × 30), then download through the owner-only link.
@@ -594,8 +607,15 @@ from it, which stayed for ever and came back on every reopen. A dialog never sho
 
 `ComposerPlusMenu` shows an effort item when `useEffortOptions` says the choice is on (`chat.effortEnabled`, off by
 default). Levels the picked model lacks are disabled. The pick is one per browser (`useComposerEffortStore`, null
-until chosen), and `http-client` sends it as `X-Claw-Effort` on `/chat-` requests only once picked. Before a pick the menu ticks the lowest level the model takes (`shownEffortOf`; Instant while the levels are unknown), which the server applies by itself (ADR-358); nothing is sent. When the server
+until chosen), and `http-client` sends it as `X-Claw-Effort` on `/chat-` requests only once picked. The menu ticks the level the server says it will send to the picked model (`applied` / `defaultLevel` of effort-options, ADR-358; Instant when nothing is sent or the levels are unknown), before a pick too. A pick above Instant also shows as a chip on the composer (`ComposerEffortChip`), which opens the same list. When the server
 steps a level down, `EffortNoticeLine` says so under the answer and on every lab result card.
+
+## Sending while an answer runs
+
+A second send stops the running answer (`StreamCancellationService.register`), so the composer says so while there is
+something to send and a run is on (`replaceNotice`). The thread keeps waiting until the NEW message is answered: a
+reply whose `metadata.sourceMessageId` is an earlier message does not end the wait (`isReplyToEarlierTurn`). The
+opening progress steps ("Request accepted", "Model selected") complete when the first words arrive.
 
 ## Big pastes and the pick-overridden notice (ADR-219, ADR-218, 2026-11-22)
 
@@ -665,3 +685,16 @@ A lab scrolls to the card only after the send has ended (`!isPending`). The refu
 pending, with the skeleton above the card; scrolling then and losing the skeleton afterwards left the card's title above
 the visible area (Consensus, Repair and Escalation at 1366x900, whose tall input column had scrolled the page). Anything
 new drawn above the card only while a run is pending relies on this order.
+
+## Answer links, pictures and pop-ups (2026-12-31)
+
+- A `#` link in an answer (a footnote) scrolls in the same tab; each answer scopes its own ids (`rehype-in-page-links.ts`).
+- A finished image whose picture cannot be fetched shows "no longer available" with Retry (fetches again, generates nothing).
+- A Deep research send with a question under 8 characters says so in the app language and sends nothing (every surface that uses `useDeepResearchSendGuard`).
+- The tour offer card sits under drawers and dialogs and is hidden while the questions panel is open.
+
+## A chat that is gone (2026-12-31)
+
+A 404 or 403 on the thread (`isThreadMissingError`) draws `ChatThreadNotFound`: a title, a line and the way back, no
+composer. A 429, a 5xx or a network failure never does: the chat still exists. In Compare, Critic Review with no critic
+model says so under the picker and Send stays off, because the server refuses it; "Judged by" is shown only with a ranking.

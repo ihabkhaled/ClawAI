@@ -6,6 +6,7 @@ import { type ChatMessagesRepository } from '../../chat-messages/repositories/ch
 import { type RabbitMQService } from '@claw/shared-rabbitmq';
 import { BranchCut, SortOrder } from '../../../common/enums';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import { type ThreadShareRevocationService } from '../../chat-shares/services/thread-share-revocation.service';
 import { type DailyLimitService } from '../../chat-messages/services/daily-limit.service';
 
 const mockThread = {
@@ -80,6 +81,7 @@ describe('ChatThreadsService', () => {
           .fn()
           .mockResolvedValue({ isAdmin: false, plan: { limits: { chatsPerDay: 2 } } }),
       } as unknown as DailyLimitService,
+      { revokeForDeletedThread: vi.fn() } as unknown as ThreadShareRevocationService,
     );
   });
 
@@ -489,6 +491,72 @@ describe('ChatThreadsService', () => {
         'thread-1',
         expect.objectContaining({ qualityThreshold: null, maxReRouteAttempts: null }),
       );
+    });
+
+    describe('turning Judge or Critic on', () => {
+      const limits = { limits: { chatsPerDay: 2 } };
+      const planWith = (gates: object, permissions: string[] = ['JUDGE_USE']): Mock => {
+        const { dailyLimitService } = service as unknown as {
+          dailyLimitService: { resolve: Mock };
+        };
+        return dailyLimitService.resolve.mockResolvedValue({
+          isAdmin: false,
+          permissions,
+          plan: { ...limits, featureGates: gates },
+        });
+      };
+
+      beforeEach(() => {
+        threadsRepo.findById.mockResolvedValue(mockThread);
+        threadsRepo.update.mockResolvedValue(mockThread);
+      });
+
+      it.each([
+        ['Judge', { allowJudgeMode: false }, { judgeEnabled: true }],
+        [
+          'Critic',
+          { allowJudgeMode: true, allowCriticReview: false },
+          { judgeEnabled: true, criticEnabled: true },
+        ],
+      ])('refuses %s the plan leaves out and saves nothing', async (_name, gates, dto) => {
+        planWith(gates);
+
+        await expect(service.updateThread('thread-1', 'user-1', dto)).rejects.toMatchObject({
+          code: 'PLAN_FEATURE_DISABLED',
+        });
+        expect(threadsRepo.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses Judge without the permission', async () => {
+        planWith({ allowJudgeMode: true }, []);
+
+        await expect(
+          service.updateThread('thread-1', 'user-1', { judgeEnabled: true }),
+        ).rejects.toMatchObject({ code: 'INSUFFICIENT_PERMISSIONS' });
+        expect(threadsRepo.update).not.toHaveBeenCalled();
+      });
+
+      it('saves both on a plan that has them', async () => {
+        planWith({ allowJudgeMode: true, allowCriticReview: true });
+
+        await service.updateThread('thread-1', 'user-1', {
+          judgeEnabled: true,
+          criticEnabled: true,
+        });
+
+        expect(threadsRepo.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('lets a thread that already has Judge save other settings, and turn it off', async () => {
+        const resolve = planWith({ allowJudgeMode: false });
+        threadsRepo.findById.mockResolvedValue({ ...mockThread, judgeEnabled: true });
+
+        await service.updateThread('thread-1', 'user-1', { judgeEnabled: true, title: 'New' });
+        await service.updateThread('thread-1', 'user-1', { judgeEnabled: false });
+
+        expect(threadsRepo.update).toHaveBeenCalledTimes(2);
+        expect(resolve).not.toHaveBeenCalled();
+      });
     });
 
     it('should persist critic settings and clear them when judge is disabled', async () => {

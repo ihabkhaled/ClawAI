@@ -118,7 +118,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     invalidClipCount: 'Enter a whole number from 1 to {max}.',
     invalidClipLength: 'Use whole seconds from {min} to {max}, shortest first.',
     invalidCategories: 'Choose at least one kind of moment.',
-    invalidModels: 'Pick at least {min} models to continue.',
+    invalidModels: fillPluralForms({
+      one: 'Pick at least {count} model to continue.',
+      other: 'Pick at least {count} models to continue.',
+    }),
     narratedNote:
       'Clips work best on narrated video. In unscripted talk, such as interviews, podcasts or live shows, a clip can start or end in the middle of a sentence.',
     modelsError: 'The list of models you can use could not be loaded.',

@@ -3,7 +3,13 @@ import { RoutingMode, ThreadOrigin } from '../../../generated/prisma';
 import { repositoryRefSchema } from './repository-ref.dto';
 
 export const createThreadSchema = z.object({
-  title: z.string().max(255, 'Title must be at most 255 characters').optional(),
+  // A blank title is no title: the thread names itself from its first message.
+  title: z
+    .string()
+    .trim()
+    .max(255, 'Title must be at most 255 characters')
+    .transform((title) => (title.length === 0 ? undefined : title))
+    .optional(),
   routingMode: z.nativeEnum(RoutingMode).optional(),
   systemPrompt: z.string().max(10000, 'System prompt must be at most 10000 characters').optional(),
   temperature: z.number().min(0).max(2).optional(),

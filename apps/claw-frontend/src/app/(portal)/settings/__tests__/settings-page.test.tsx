@@ -31,44 +31,48 @@ function formState() {
   };
 }
 
+function hookValue() {
+  return {
+    user: { role: 'USER' },
+    isLoading: false,
+    isPending: false,
+    currentLanguage: UserLanguagePreference.EN,
+    currentAppearance: UserAppearancePreference.SYSTEM,
+    handleLanguageChange: vi.fn(),
+    handleAppearanceChange: vi.fn(),
+    currentTtsVoice: 'Puck',
+    handleTtsVoiceChange: vi.fn(),
+    passwordForm: formState(),
+    handlePasswordSubmit: vi.fn(),
+    isPasswordPending: false,
+    profileForm: formState(),
+    deleteForm: formState(),
+    updateProfile: vi.fn(),
+    deleteAccount: vi.fn(),
+    isProfilePending: false,
+    isDeletePending: false,
+    emailChange: {
+      pendingState: null,
+      requestForm: formState(),
+      otpForm: formState(),
+      submitRequest: vi.fn(),
+      submitOtp: vi.fn(),
+      resendOtp: vi.fn(),
+      cancelChange: vi.fn(),
+      resendCooldownSeconds: 0,
+      t: (key: string) => key,
+      loading: false,
+      isRequesting: false,
+      isVerifying: false,
+      isResending: false,
+      isCancelling: false,
+    },
+  };
+}
+
 describe('SettingsPage mobile layout', () => {
   it('allows appearance choices to wrap within narrow cards', () => {
-    mockSettingsPage.mockReturnValue({
-      user: { role: 'USER' },
-      isLoading: false,
-      isPending: false,
-      currentLanguage: UserLanguagePreference.EN,
-      currentAppearance: UserAppearancePreference.SYSTEM,
-      handleLanguageChange: vi.fn(),
-      handleAppearanceChange: vi.fn(),
-      currentTtsVoice: 'Puck',
-      handleTtsVoiceChange: vi.fn(),
-      passwordForm: formState(),
-      handlePasswordSubmit: vi.fn(),
-      isPasswordPending: false,
-      profileForm: formState(),
-      deleteForm: formState(),
-      updateProfile: vi.fn(),
-      deleteAccount: vi.fn(),
-      isProfilePending: false,
-      isDeletePending: false,
-      emailChange: {
-        pendingState: null,
-        requestForm: formState(),
-        otpForm: formState(),
-        submitRequest: vi.fn(),
-        submitOtp: vi.fn(),
-        resendOtp: vi.fn(),
-        cancelChange: vi.fn(),
-        resendCooldownSeconds: 0,
-        t: (key: string) => key,
-        loading: false,
-        isRequesting: false,
-        isVerifying: false,
-        isResending: false,
-        isCancelling: false,
-      },
-    });
+    mockSettingsPage.mockReturnValue(hookValue());
 
     render(<SettingsPage />);
 
@@ -78,5 +82,20 @@ describe('SettingsPage mobile layout', () => {
     expect(screen.getByRole('combobox', { name: 'settings.ttsVoiceLabel' })).toHaveTextContent(
       'Puck',
     );
+  });
+});
+
+describe('SettingsPage delete account', () => {
+  it('says why nothing happened when the password is empty', () => {
+    const value = hookValue();
+    mockSettingsPage.mockReturnValue({
+      ...value,
+      deleteForm: {
+        ...value.deleteForm,
+        formState: { errors: { currentPassword: { type: 'too_small' } } },
+      },
+    });
+    render(<SettingsPage />);
+    expect(screen.getByText('settings.currentPasswordRequired')).toBeInTheDocument();
   });
 });

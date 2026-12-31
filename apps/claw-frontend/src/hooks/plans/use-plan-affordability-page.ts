@@ -14,7 +14,7 @@ import type {
 } from '@/types/plan-affordability.types';
 import { showToast } from '@/utilities';
 import { groupedModelsToPickerGroups } from '@/utilities/model-selector.utility';
-import { draftToRule } from '@/utilities/plan-affordability.utility';
+import { draftToRule, invalidDraftFields } from '@/utilities/plan-affordability.utility';
 
 const EMPTY_DRAFT: AffordabilityRuleDraft = { tokens: '', inputShare: '', periodDays: '' };
 
@@ -25,6 +25,8 @@ export function usePlanAffordabilityPage() {
   const { groupedModels, isLoading: isLoadingModels } = useAvailableModels();
   const [draft, setDraft] = useState<AffordabilityRuleDraft>(EMPTY_DRAFT);
   const [applied, setApplied] = useState<Partial<AffordabilityRule>>({});
+
+  const [draftErrors, setDraftErrors] = useState<(keyof AffordabilityRuleDraft)[]>([]);
 
   const query = useQuery({
     queryKey: queryKeys.adminPlans.affordability(JSON.stringify(applied)),
@@ -51,7 +53,15 @@ export function usePlanAffordabilityPage() {
     user,
     draft,
     setDraft,
-    onPreview: (): void => setApplied(draftToRule(draft)),
+    draftErrors,
+    onPreview: (): void => {
+      const invalid = invalidDraftFields(draft);
+      setDraftErrors(invalid);
+      // A wrong number is said, never silently replaced by the saved one.
+      if (invalid.length === 0) {
+        setApplied(draftToRule(draft));
+      }
+    },
     data: query.data,
     isLoading: query.isPending,
     isError: query.isError,

@@ -44,12 +44,16 @@ export function buildReasoningMetaPart(llmResponse: LlmResponse): Record<string,
 // `helperExecutions` names the helper models that worked for the lane (the
 // vision helper, ADR-120 batch 5). The message's provider/model stay the
 // conversational model's; they are never overwritten by a helper.
-export function buildFileDeliveryMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
+export function buildFileDeliveryMetaPart(
+  llmResponse: Pick<
+    LlmResponse,
+    'fileDelivery' | 'helperExecutions' | 'videoObservations' | 'imageObservations'
+  >,
+): Record<string, unknown> {
   const helperExecutions = llmResponse.helperExecutions ?? [];
+  const attached = (llmResponse.fileDelivery ?? []).filter((entry) => entry.carried !== true);
   return {
-    ...(llmResponse.fileDelivery === undefined || llmResponse.fileDelivery.length === 0
-      ? {}
-      : { fileDelivery: llmResponse.fileDelivery }),
+    ...(attached.length === 0 ? {} : { fileDelivery: attached }),
     ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
     // What the helpers saw in images and video frames, so a follow-up still knows (rules/42 item 26).
     ...responseAttachmentMemory(llmResponse),

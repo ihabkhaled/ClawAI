@@ -2,10 +2,12 @@ import { ResearchNumberField } from '@/components/research/governance/research-n
 import { Button } from '@/components/ui/button';
 import {
   DEEP_RESEARCH_AVAILABILITY_CHOICES,
+  DEEP_RESEARCH_SETTING_BOUNDS,
   DEEP_RESEARCH_SETTING_LABEL_KEYS,
 } from '@/constants/deep-research.constants';
 import { DeepResearchSettingField } from '@/enums/deep-research.enum';
 import type { DeepResearchAdminSettingsProps } from '@/types/deep-research.types';
+import { outOfRangeMessage } from '@/utilities/deep-research-bounds.utility';
 
 /** The three-state switch and the platform-wide bounds of background research. */
 export function DeepResearchAdminSettings({
@@ -51,7 +53,9 @@ export function DeepResearchAdminSettings({
             id={`deep-setting-${field}`}
             label={t(DEEP_RESEARCH_SETTING_LABEL_KEYS[field])}
             value={draft[field]}
-            min={0}
+            min={DEEP_RESEARCH_SETTING_BOUNDS[field][0]}
+            max={DEEP_RESEARCH_SETTING_BOUNDS[field][1]}
+            error={outOfRangeMessage(draft[field], DEEP_RESEARCH_SETTING_BOUNDS[field], t)}
             onChange={(value) => controller.changeSettings({ [field]: value })}
           />
         ))}

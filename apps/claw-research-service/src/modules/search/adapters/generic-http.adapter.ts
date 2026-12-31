@@ -95,7 +95,7 @@ export class GenericHttpAdapter implements SearchAdapter {
       let page: GenericRow[];
       let announced = false;
       try {
-        await context.onNetworkCall?.();
+        await context.onNetworkCall?.(step.billedPages);
         announced = true;
         const call = buildGenericCall(mapping, context.baseUrl, key, {
           request,

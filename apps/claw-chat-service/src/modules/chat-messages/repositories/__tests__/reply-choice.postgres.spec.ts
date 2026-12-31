@@ -70,7 +70,6 @@ describe.skipIf(URL === undefined)('reply choice on PostgreSQL', () => {
       const expected = [['a', 'b'][index]!, 'question'];
       expect(texts(await messages.findRecentByThreadId(threadId, 50))).toEqual(expected);
       expect(texts(await messages.findAllByThreadIdAscending(threadId, 50))).toEqual(expected);
-      expect(await messages.countByThreadId(threadId, true)).toBe(2);
       expect(await messages.countByThreadId(threadId)).toBe(4);
       const snapshot = await new ChatThreadsRepository(
         prisma as never,

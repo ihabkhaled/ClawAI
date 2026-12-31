@@ -117,7 +117,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     invalidClipCount: '1 से {max} तक पूरी संख्या लिखें।',
     invalidClipLength: '{min} से {max} तक पूरे सेकंड लिखें, छोटा पहले।',
     invalidCategories: 'कम से कम एक तरह का पल चुनें।',
-    invalidModels: 'आगे बढ़ने के लिए कम से कम {min} मॉडल चुनें।',
+    invalidModels: fillPluralForms({
+      other: 'आगे बढ़ने के लिए कम से कम {count} मॉडल चुनें।',
+    }),
     narratedNote:
       'क्लिप नैरेशन वाले वीडियो पर सबसे अच्छी बनती हैं। बिना स्क्रिप्ट की बातचीत, जैसे इंटरव्यू, पॉडकास्ट या लाइव शो में, क्लिप किसी वाक्य के बीच से शुरू या खत्म हो सकती है।',
     modelsError: 'आपके लिए उपलब्ध मॉडलों की सूची लोड नहीं हो सकी।',

@@ -168,8 +168,10 @@ export class PlansService {
     this.assertQuotaWindowsCoherent(
       {
         dailyTokenQuota: dto.dailyTokenQuota ?? current.dailyTokenQuota,
-        weeklyTokenQuota: dto.weeklyTokenQuota ?? current.weeklyTokenQuota,
-        monthlyTokenQuota: dto.monthlyTokenQuota ?? current.monthlyTokenQuota,
+        weeklyTokenQuota:
+          dto.weeklyTokenQuota === undefined ? current.weeklyTokenQuota : dto.weeklyTokenQuota,
+        monthlyTokenQuota:
+          dto.monthlyTokenQuota === undefined ? current.monthlyTokenQuota : dto.monthlyTokenQuota,
       },
       current.slug,
     );

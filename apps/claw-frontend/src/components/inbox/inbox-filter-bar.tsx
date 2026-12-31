@@ -8,6 +8,7 @@ import {
   INBOX_PROVIDER_FILTER_OPTIONS,
   INBOX_TYPE_FILTER_OPTIONS,
 } from '@/constants/inbox.constants';
+import { WORKSPACE_PROVIDER_NAMES } from '@/constants/workspace-provider-name.constants';
 import type { WorkspaceObjectType } from '@/enums/workspace-object-type.enum';
 import type { WorkspaceProvider } from '@/enums/workspace-provider.enum';
 import type { InboxFilterBarProps } from '@/types/workspace-inbox.types';
@@ -32,9 +33,9 @@ export function InboxFilterBar({ filter, onChange, t }: InboxFilterBarProps): Re
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+    <div className="border-border bg-card flex flex-col gap-3 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">
+        <span className="text-muted-foreground text-xs font-semibold">
           {t('inbox.filter.providers')}
         </span>
         {INBOX_PROVIDER_FILTER_OPTIONS.map((provider) => {
@@ -47,13 +48,15 @@ export function InboxFilterBar({ filter, onChange, t }: InboxFilterBarProps): Re
               variant={active ? 'default' : 'outline'}
               onClick={() => toggleProvider(provider)}
             >
-              {provider}
+              {WORKSPACE_PROVIDER_NAMES[provider]}
             </Button>
           );
         })}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">{t('inbox.filter.types')}</span>
+        <span className="text-muted-foreground text-xs font-semibold">
+          {t('inbox.filter.types')}
+        </span>
         {INBOX_TYPE_FILTER_OPTIONS.map((type) => {
           const active = filter.types.includes(type);
           return (
@@ -64,7 +67,7 @@ export function InboxFilterBar({ filter, onChange, t }: InboxFilterBarProps): Re
               variant={active ? 'default' : 'outline'}
               onClick={() => toggleType(type)}
             >
-              {type}
+              {t(`inbox.filter.typeLabels.${type}`)}
             </Button>
           );
         })}

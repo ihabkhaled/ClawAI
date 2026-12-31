@@ -18,8 +18,9 @@ your result looks impossible.
 ## Split the work (owner, 2026-12-30)
 
 Test every site language, 5 to 6 cases per language, one subagent per language
-([rules/49](../rules/49-qa-team-discipline-and-test-evidence.md) section 0a). Split any large test set across 5 to 10
-subagents, never one. Against the live site go slowly and never crawl: a fast headless run gets the address banned.
+([rules/49](../rules/49-qa-team-discipline-and-test-evidence.md) section 0a). Split any large test set across 8 to 10
+subagents, never one (the VERY STRICT order of work:
+[rules/48, Parallel test rounds](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)). Against the live site go slowly and never crawl: a fast headless run gets the address banned.
 
 ## 0. Prove the stack is running YOUR code
 

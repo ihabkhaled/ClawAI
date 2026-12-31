@@ -29,6 +29,9 @@ export const CHECKOUT_POLL_MAX_ATTEMPTS = 150;
 // verified completion can refresh billing without trusting the browser callback.
 export const CHECKOUT_CLOSED_POLL_MAX_ATTEMPTS = 30;
 
+/** The only checkout status that means the money arrived and was applied. */
+export const CHECKOUT_COMPLETED_STATUS = 'COMPLETED';
+
 export const PAYPAL_STATE_PATTERN = /^[a-f0-9]{64}$/;
 
 export const PAYMOB_PIXEL_URL = 'https://cdn.jsdelivr.net/npm/paymob-pixel@1.2.7/main.js';

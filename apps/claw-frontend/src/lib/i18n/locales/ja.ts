@@ -371,6 +371,10 @@ export const ja: TranslationDictionary = {
     checkEmailTitle: 'メールアドレスをご確認ください',
     checkEmailSubtitle:
       'アカウントを作成いたしました。次のアドレス宛に確認用リンクをお送りしております。',
+    checkEmailSubtitleNotSent:
+      'アカウントを作成いたしましたが、確認メールをまだ送信できておりません。ご登録のアドレス：',
+    checkEmailSubtitleNotSentNoAddress:
+      'アカウントを作成いたしましたが、確認メールをまだ送信できておりません。',
     checkEmailSubtitleNoAddress:
       'アカウントを作成いたしました。ご登録いただいたメールアドレス宛に確認用リンクをお送りしております。',
     checkEmailBlockedTitle: 'まだサインインはできません',
@@ -468,9 +472,9 @@ export const ja: TranslationDictionary = {
     workspaceApprovals: '承認',
     workspaceSyncHealth: '同期ヘルス',
     agent: 'エージェント',
-    agentTerminal: '端子',
+    agentTerminal: 'ターミナル',
     agentRepos: 'リポジトリ',
-    agentCapabilities: 'の機能',
+    agentCapabilities: '機能',
     agentActivity: 'アクティビティ',
     agentRecipes: 'レシピ',
     agentMarketplace: 'マーケットプレイス',
@@ -506,7 +510,7 @@ export const ja: TranslationDictionary = {
     adminWebhookDeliveries: 'Webhook 配信',
     adminRefunds: '返金',
     adminPlans: '計画',
-    adminRoles: 'の役割',
+    adminRoles: 'ロール',
     adminRuntimeProgress: 'ランタイム診断',
     adminDeployment: DEPLOYMENT_TRANSLATIONS.ja.navigationLabel,
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ja.navigationLabel,
@@ -520,7 +524,7 @@ export const ja: TranslationDictionary = {
     adminModelCosts: 'モデル料金',
     plan: '私の計画',
     billing: '請求',
-    usage: 'の使用法',
+    usage: '使用状況',
     more: 'もっと見る',
   },
   chat: {
@@ -1309,6 +1313,8 @@ export const ja: TranslationDictionary = {
         genericWithCode: '問題が発生しました（コード {code}）。もう一度お試しください。',
       },
     },
+    threadMissingTitle: 'チャットが見つかりません',
+    threadMissingDescription: '削除されたか、アクセス権がありません。',
     threadDeleted: 'スレッドが削除されました',
     threadDeleteFailed: 'スレッドの削除に失敗しました',
     threadUpdateFailed: 'スレッドの更新に失敗しました',
@@ -1323,6 +1329,8 @@ export const ja: TranslationDictionary = {
     errors: {
       planTrialExpired:
         '無料トライアルは終了しました。AI を引き続き利用するには有料プランを選択してください。',
+      attachmentNotFound:
+        '添付ファイルを利用できません。削除してもう一度添付し、送信し直してください。',
       messageNotEditable: '編集できるのは自分のメッセージだけです。',
       messageEditUnchanged: 'メッセージは変更されていません。',
       dailyTokenLimitExceeded: '1日のトークン上限を超えました。',
@@ -1467,6 +1475,8 @@ export const ja: TranslationDictionary = {
       videoNote: 'ビデオメモ',
       video: '動画',
       stillUploadingRefusal: '添付ファイルのアップロードが完了してから送信してください。',
+      failedRefusal:
+        '添付ファイルに失敗したものがあります。送信する前に削除するか、もう一度添付してください。',
       tooMany: '1 件のメッセージに添付できるファイルは最大 {max} 個です。',
       remove: '{name} を削除',
       cancelUpload: '{name} のアップロードを中止',
@@ -1818,6 +1828,8 @@ export const ja: TranslationDictionary = {
     redactedPlaceholder: '(編集済み - 内容は非表示)',
   },
   connectors: {
+    deleteConfirmTitle: 'コネクタを削除しますか？',
+    deleteConfirmDesc: '「{name}」とそのモデルが削除されます。この操作は元に戻せません。',
     title: 'コネクタ',
     description: 'AI プロバイダー接続を管理する',
     createConnector: 'コネクタの作成',
@@ -2012,7 +2024,8 @@ export const ja: TranslationDictionary = {
     uploadFailed: 'ファイルのアップロードに失敗しました',
     loadFailed: 'ファイルのロードに失敗しました。',
     loadingFiles: 'ファイルをロード中...',
-    allTypesAccepted: 'すべてのファイル タイプが受け入れられます',
+    acceptedTypes:
+      '文書、画像、音声、動画、コード、アーカイブに対応しています。一部のファイル形式には対応していません。',
     chunkIndex: 'チャンク #{index}',
     chunksTitle: 'ファイルチャンク',
     dropFileHere: 'ここにファイルをドロップしてください',
@@ -2451,6 +2464,9 @@ export const ja: TranslationDictionary = {
     ipAddress: 'IP アドレス',
   },
   admin: {
+    deactivateConfirmTitle: 'ユーザーを無効化しますか？',
+    deactivateConfirmDesc:
+      '{username} はサインアウトされ、再有効化されるまでサインインできません。',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2868,6 +2884,12 @@ export const ja: TranslationDictionary = {
       rename: '名前の変更',
       scopesHeading: 'スコープ',
       revokedBanner: 'このデバイスは取り消されました',
+      lastSeen: '最終確認: {time}',
+      statusActive: '有効',
+      statusRevoked: '取り消し済み',
+      hostLabel: 'ホスト',
+      sessionsLabel: 'セッション',
+      refreshTokensLabel: '更新トークン',
     },
     langEnglish: '英語',
     langArabic: 'アラビア語',
@@ -3085,6 +3107,7 @@ export const ja: TranslationDictionary = {
         '解答を採点し、審査員のために問題にフラグを立てる 2 パス目の Critic LLM を追加します。',
       modelLabel: '批評家モデル',
       modelPlaceholder: '批評家モデルを選択してください',
+      modelRequired: '批評家モデルを選ぶか、批評家レビューをオフにしてください。',
       notRequested: 'このレビューには批評家はリクエストされていません。',
     },
     attachments: {
@@ -3631,6 +3654,7 @@ export const ja: TranslationDictionary = {
       active_runs: 'アクティブな実行',
       dlq_backlog: 'DLQ バックログ',
       connectors_title: 'コネクタ',
+      never: 'なし',
       col: {
         connector: 'コネクタ',
         freshness: '鮮度',
@@ -4809,6 +4833,14 @@ export const ja: TranslationDictionary = {
       needsAttention: '注意が必要です',
       hasSuggestion: '提案があります',
       reset: 'フィルターをリセット',
+      typeLabels: {
+        EMAIL: 'メール',
+        MESSAGE: 'メッセージ',
+        TICKET: 'チケット',
+        PULL_REQUEST: 'プルリクエスト',
+        ISSUE: '課題',
+        MEETING: '会議',
+      },
     },
     row: {
       needsAttention: '注意が必要です',
@@ -5522,6 +5554,8 @@ export const ja: TranslationDictionary = {
     description: 'ユーザーアカウント、ロール、プラン、認証、アクセスを管理します',
   },
   adminRoles: {
+    deleteConfirmTitle: 'ロールを削除しますか？',
+    deleteConfirmDesc: 'ロール「{name}」が削除されます。この操作は元に戻せません。',
     title: 'の役割',
     description: 'カスタム ロールとそれぞれに付与された権限を管理します。',
     addRole: '新しい役割',
@@ -5548,7 +5582,7 @@ export const ja: TranslationDictionary = {
       name: '名前',
       namePlaceholder: 'コンテンツ エディター',
       slug: 'ナメクジ',
-      slugHelp: '小文字のケバブケース識別子。後から変更することはできません。',
+      slugHelp: '大文字の英字、数字、アンダースコア。後から変更することはできません。',
       description: '説明',
       isAssignable: 'ユーザーに割り当て可能',
     },
@@ -5586,6 +5620,9 @@ export const ja: TranslationDictionary = {
     empty: '利用可能なプラン情報はありません。',
     dailyQuota: '毎日のトークン割り当て',
     allowedModels: '許可されるモデル',
+    modelClassesIncluded: 'プランに含まれるモデル（コスト区分別）：',
+    someModelsNotIncluded:
+      '一部のモデルはプランに含まれていません。チャットのモデル一覧に表示されます。',
     allModelsAllowed: 'すべてのモデルがプランでご利用いただけます。',
     featuresIncluded: '含まれる機能',
     noPlanTitle: 'プランが割り当てられていません',
@@ -5863,6 +5900,8 @@ export const ja: TranslationDictionary = {
       buyLater: '開始後は「マイプラン」ページでクレジットを購入できます。',
       buyNow: 'クレジットは「マイプラン」ページで購入できます。',
       buyLink: '「マイプラン」を開く',
+      trialEnded:
+        '無料トライアルは終了しました。このアカウントには無料のチャットも無料の動画も含まれません。AIを引き続き利用するには、有料プランを選択してください。',
     },
     credit: {
       trialEnded:
@@ -6003,6 +6042,14 @@ export const ja: TranslationDictionary = {
       chargedExactly: '{amount} が請求されます。',
       chargedInCurrency: '請求は {currency} で行われます。正確な金額はお支払い時に確定します。',
       startFailed: 'チェックアウトを開始できませんでした。もう一度試してください。',
+    },
+    returnPage: {
+      successTitle: 'お支払いを確認しました',
+      successDescription:
+        'お支払いが完了しました。プランとクレジットは「請求」ページでご確認いただけます。このページは閉じてもかまいません。',
+      unconfirmedTitle: 'ここではお支払いを確認できませんでした',
+      unconfirmedDescription:
+        'まだ再度のお支払いはしないでください。先に「請求」ページをご確認ください。お支払いが完了していれば、プランまたはクレジットが表示されます。',
     },
     gatewayDialog: {
       title: '安全なチェックアウト',
@@ -6196,14 +6243,14 @@ export const ja: TranslationDictionary = {
     videos: MARKETING_VIDEOS_TRANSLATIONS.ja,
     header: {
       navLabel: 'メインナビゲーション',
-      navFeatures: 'の特徴',
+      navFeatures: '機能',
       navHowItWorks: '仕組み',
       navArchitecture: 'アーキテクチャ',
       navLocalFirst: '組織向け',
       navPricing: '価格',
       navCompare: '比較',
       navEnterprise: '組織向け',
-      navUseCases: 'の使用例',
+      navUseCases: '活用事例',
       navFaq: 'よくある質問',
       github: 'GitHub',
       login: 'ログイン',

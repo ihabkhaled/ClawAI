@@ -25,20 +25,19 @@ const OLD_BULLET = /^\s*[-*+]\s+/gmu;
 const OLD_BULLET_GROUP = /^\s*([-*+])\s+/gmu;
 const OLD_QUOTE = /^\s*>\s?/gmu;
 
-/** The answer export before 2026-11-29, step for step. */
+/**
+ * The answer export before 2026-11-29, without its code and emphasis rules: those changed on
+ * purpose (2026-12-31, code is kept as written), so the comparison uses inputs without their marks.
+ */
 function oldAnswerToPlainText(markdown: string): string {
   const withoutSeparators = markdown
     .split('\n')
     .filter((line) => !(line.includes('---') && /^[\s|:-]+$/u.test(line)))
     .join('\n');
   return withoutSeparators
-    .replaceAll(/```[a-zA-Z0-9]*\n?/gu, '')
     .replaceAll(OLD_IMAGE, '$1')
     .replaceAll(OLD_LINK, '$1 ($2)')
     .replaceAll(/^#{1,6}\s+/gmu, '')
-    .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
-    .replaceAll(/(\*|_)(.*?)\1/gu, '$2')
-    .replaceAll(/`([^`]+)`/gu, '$1')
     .replaceAll(OLD_BULLET, '• ')
     .replaceAll(OLD_QUOTE, '')
     .replaceAll(/\s*\|\s*/gu, '  ')
@@ -143,9 +142,15 @@ describe('replaceLineMarkers returns what the replaced line regexes returned', (
 
 describe('the plain-text exports are unchanged', () => {
   const inputs = generateTexts(MARKDOWN_TOKENS, 5_000, 16, 9);
+  const withoutCodeAndEmphasis = generateTexts(
+    MARKDOWN_TOKENS.filter((token) => !/[*_`]/u.test(token)),
+    5_000,
+    16,
+    9,
+  );
 
   it('answer export', () => {
-    for (const text of inputs) {
+    for (const text of withoutCodeAndEmphasis) {
       expect(answerToPlainText(text)).toBe(oldAnswerToPlainText(text));
     }
   });

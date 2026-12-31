@@ -74,6 +74,14 @@ describe('the citation rule on every researched turn', () => {
     expect(RESEARCH_CITATION_RULE).toContain('earlier answers');
   });
 
+  it('writes a clickable link when the user asks for one, only with an address from a source', () => {
+    for (const text of [RESEARCH_CITATION_RULE, RESEARCH_GROUNDING_REMINDER]) {
+      expect(text).toMatch(/asks for a link/u);
+      expect(text).toContain('[title](url)');
+      expect(text).toMatch(/never (make up|invent) an address/u);
+    }
+  });
+
   it('a lane whose evidence sits in the system prompt gets the same reminder', () => {
     const context = injectResearchEvidenceIntoContext(
       base(),

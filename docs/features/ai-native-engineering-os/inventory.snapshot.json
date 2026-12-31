@@ -5014,6 +5014,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/research/page-pictures/allowed",
+          "source": "apps/claw-research-service/src/modules/fetch/controllers/page-pictures-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/research/runs",
           "source": "apps/claw-research-service/src/modules/research/controllers/research-internal.controller.ts"
         },
@@ -11297,6 +11302,11 @@
         "route": "/deep-research"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/editor-extension/page.tsx",
+        "kind": "page",
+        "route": "/editor-extension"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/files/page.tsx",
         "kind": "page",
         "route": "/files"
@@ -11735,11 +11745,11 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 15260,
+          "bytes": 15259,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7047,
+          "bytes": 7076,
           "file": "CODEX.md"
         },
         {
@@ -11747,7 +11757,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6087,
+          "bytes": 6116,
           "file": "AGENTS.md"
         },
         {
@@ -11975,7 +11985,7 @@
           "file": "rules/35-super-administrator-and-privilege-boundaries.md"
         },
         {
-          "bytes": 9138,
+          "bytes": 9336,
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
@@ -12023,11 +12033,11 @@
           "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
         },
         {
-          "bytes": 10346,
+          "bytes": 11474,
           "file": "rules/48-lint-and-test-only-what-changed.md"
         },
         {
-          "bytes": 7941,
+          "bytes": 8116,
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
@@ -12087,7 +12097,7 @@
           "file": "rules/63-docs-move-with-code.md"
         },
         {
-          "bytes": 6433,
+          "bytes": 6476,
           "file": "rules/64-subagent-model-selection.md"
         },
         {
@@ -12139,7 +12149,7 @@
           "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
         },
         {
-          "bytes": 15902,
+          "bytes": 16317,
           "file": "rules/77-work-lands-in-small-slices.md"
         },
         {
@@ -12185,7 +12195,7 @@
           "file": "skills/04-debug-toolkit.md"
         },
         {
-          "bytes": 9947,
+          "bytes": 10199,
           "file": "skills/05-qa-toolkit.md"
         },
         {
@@ -12629,7 +12639,7 @@
           "file": "skills/run-parallel-slices.md"
         },
         {
-          "bytes": 1828,
+          "bytes": 2358,
           "file": "skills/run-parallel-test-rounds.md"
         },
         {
@@ -12645,7 +12655,7 @@
           "file": "skills/run-the-file-studio-stack.md"
         },
         {
-          "bytes": 7580,
+          "bytes": 7715,
           "file": "skills/run-the-qa-team.md"
         },
         {
@@ -12689,11 +12699,11 @@
           "file": "skills/upgrade-or-merge-a-dependency-pr.md"
         },
         {
-          "bytes": 6906,
+          "bytes": 7122,
           "file": "skills/verify-a-batch-live.md"
         },
         {
-          "bytes": 4268,
+          "bytes": 4421,
           "file": "skills/verify-a-release-on-production.md"
         },
         {
@@ -12717,7 +12727,7 @@
           "file": "skills/verify-thread-translations-live.md"
         },
         {
-          "bytes": 7134,
+          "bytes": 7328,
           "file": "skills/verify-video-generation-live.md"
         },
         {
@@ -12751,7 +12761,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6598
+        "value": 6633
       },
       "localeCount": 13,
       "locales": [
@@ -16180,7 +16190,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 803
+        "testFiles": 810
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16196,15 +16206,15 @@
       },
       "claw-file-generation-service": {
         "runner": "vitest",
-        "testFiles": 65
+        "testFiles": 66
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 214
+        "testFiles": 215
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1663
+        "testFiles": 1690
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16244,7 +16254,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 416
+        "testFiles": 418
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17338,10 +17348,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1343,
+    "endpointCount": 1344,
     "envVarCount": 439,
     "eventCount": 201,
-    "frontendRouteCount": 232,
+    "frontendRouteCount": 233,
     "localeCount": 13,
     "nginxRouteCount": 97,
     "permissionCount": 100,
@@ -17350,7 +17360,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5940,
+    "totalTestFiles": 5978,
     "workspaceCount": 36
   }
 }

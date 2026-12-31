@@ -266,6 +266,8 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'این صفحه‌ها پیدا شدند اما متنشان قابل خواندن نبود، پس گزارش به آن‌ها تکیه نمی‌کند.',
     counters: '{searches} جست‌وجو · {read} صفحه خوانده شد · {found} یافت شد · {duration}',
+    fromSearch:
+      '{count} صفحه از این‌ها همراه نتایج جست‌وجو رسیده و در سقف {max} صفحه حساب نمی‌شود.',
     notFoundTitle: 'کار پیدا نشد',
     notFoundDescription: 'ممکن است حذف شده باشد.',
     keptUntil: 'گزارش تا {date} نگهداری و سپس حذف می‌شود.',

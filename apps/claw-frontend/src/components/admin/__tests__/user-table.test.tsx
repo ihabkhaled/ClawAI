@@ -595,3 +595,13 @@ describe('UserTable per-row statistics actions', () => {
     expectDisabled(within(menu).getByRole('menuitem', { name: 'admin.editUser' }));
   });
 });
+
+describe('UserTable role badge', () => {
+  it('keeps a long role name on one line, cut with an ellipsis and named in full', () => {
+    const role = 'A very long custom role name that goes on and on';
+    render(<UserTable users={[makeUser({ role: role as AdminUser['role'] })]} {...baseProps} />);
+    const [label] = screen.getAllByText(role);
+    expect(label).toHaveClass('truncate-fixed', 'max-w-48');
+    expect(label).toHaveAttribute('title', role);
+  });
+});

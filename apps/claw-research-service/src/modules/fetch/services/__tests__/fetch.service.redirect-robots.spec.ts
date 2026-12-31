@@ -5,6 +5,7 @@ import { BusinessException } from '../../../../common/errors/business.exception'
 import { FetchStrategyKind } from '../../../../generated/prisma';
 import { FetchPurpose } from '../../enums/fetch-purpose.enum';
 import { RobotsOutcome } from '../../enums/robots-outcome.enum';
+import { setAdminBlockedDomains } from '../../utilities/reading-block-registry.utility';
 import { FetchService } from '../fetch.service';
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -92,6 +93,45 @@ describe('FetchService - a redirect to another host', () => {
     await service.fetchPage('user-1', { url: start });
 
     expect(evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('to a site an admin blocked', () => {
+    beforeEach(() => setAdminBlockedDomains(['blocked.example']));
+    afterEach(() => setAdminBlockedDomains([]));
+
+    it.each([FetchPurpose.PAGE, FetchPurpose.USER_LINK])(
+      'refuses it and keeps nothing for purpose %s',
+      async (purpose) => {
+        build('https://blocked.example/x');
+
+        await expect(codeOf(service.fetchPage('user-1', { url: start }, purpose))).resolves.toBe(
+          ResearchErrorCode.DOMAIN_BLOCKED,
+        );
+
+        expect(cache.upsert).not.toHaveBeenCalled();
+        expect(usage.settle).toHaveBeenCalledWith(null, 'RELEASE');
+      },
+    );
+
+    it('does not serve a page kept from before the block', async () => {
+      build(start);
+      cache.findByKey.mockResolvedValue({
+        finalUrl: 'https://blocked.example/x',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+
+      await expect(
+        codeOf(service.fetchPage('user-1', { url: start }, FetchPurpose.USER_LINK)),
+      ).resolves.toBe(ResearchErrorCode.DOMAIN_BLOCKED);
+    });
+
+    it('answers a sibling which addresses are allowed', () => {
+      build(start);
+
+      expect(
+        service.allowedAddresses(['https://img.blocked.example/1', 'https://ok.example/2', 'x']),
+      ).toEqual(['https://ok.example/2']);
+    });
   });
 
   it('keeps the exception of a link a person handed us', async () => {

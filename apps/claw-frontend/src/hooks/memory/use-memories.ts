@@ -43,5 +43,6 @@ export function useMemories(filters: Record<string, unknown> = {}) {
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   };
 }

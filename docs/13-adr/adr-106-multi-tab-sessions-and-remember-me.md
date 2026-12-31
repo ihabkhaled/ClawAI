@@ -47,6 +47,8 @@ extension signed itself out too. All of the following was reproduced live on
    the family is revoked as before.
    - Reuse after the window still revokes the family.
    - A revoked or expired token, or a suspended account, never gets grace.
+   - Logout ends the whole family (2026-12-31). It used to revoke only the current row, so the token used just
+     before it could still buy a sibling for the rest of the window. The grace is for tabs, not for a sign-out.
    - Siblings log `rotate: refresh token reused within 30000ms; issued a
 sibling in family …` (no token in the line).
 2. **One refresh across tabs, client side** (`lib/session-refresh.ts`):

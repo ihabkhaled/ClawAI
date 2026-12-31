@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useId, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeRaw from 'rehype-raw';
@@ -17,6 +17,7 @@ import { sameCitations } from '@/utilities/message-citation.utility';
 
 import { CitationsContext } from './citations-context';
 import { markdownComponents } from './markdown-components';
+import { rehypeInPageLinks } from './rehype-in-page-links';
 import { rehypeShortenedTables } from './rehype-shortened-tables';
 import { rehypeTextDirection } from './rehype-text-direction';
 import { remarkCitations } from './remark-citations';
@@ -49,6 +50,8 @@ function MarkdownRendererBase({
   const { markdown, tables } = useMemo(() => shortenMarkdownTables(content), [content]);
   const math = useMemo(() => prepareMarkdownMath(markdown), [markdown]);
   const mathPlugins = useMathPlugins(math.hasMath);
+  // Every answer numbers its footnotes from 1, so each gets its own ids.
+  const scope = useId().replaceAll(':', '');
   // `[n]` becomes a link only for a number this answer actually stored
   // (ADR-133). With no citations the plugin list is exactly what it was.
   const remarkPlugins = useMemo(
@@ -69,6 +72,8 @@ function MarkdownRendererBase({
         rehypePlugins={[
           rehypeRaw,
           [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
+          // After sanitising: it renames the ids the sanitiser wrote, and the links to them.
+          [rehypeInPageLinks, { scope }],
           // Draws maths after sanitising: its styles and classes are its own, never the model's.
           ...(mathPlugins?.rehype ?? []),
           rehypeHighlight,

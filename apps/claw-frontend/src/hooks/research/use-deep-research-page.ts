@@ -9,6 +9,7 @@ import { useTranslation } from '@/lib/i18n';
 import type { UseDeepResearchPageReturn } from '@/types/deep-research.types';
 import { allowanceOf } from '@/utilities/deep-research-allowance.utility';
 import { budgetFromQuery } from '@/utilities/deep-research-budget.utility';
+import { isActiveDeepJob } from '@/utilities/deep-research.utility';
 
 /** Controller for `/deep-research`: the start form and the user's jobs table. */
 export function useDeepResearchPage(): UseDeepResearchPageReturn {
@@ -30,6 +31,7 @@ export function useDeepResearchPage(): UseDeepResearchPageReturn {
       budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY)) !== null,
       eligibility.data?.disclosureCheck === true,
     ),
+    runningJobId: list.result?.data.find(isActiveDeepJob)?.id ?? null,
     list,
     rowActions: useDeepResearchRowActions(),
   };

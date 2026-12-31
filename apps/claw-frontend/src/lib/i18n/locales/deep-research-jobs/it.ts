@@ -271,6 +271,8 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'Queste pagine sono state trovate ma il loro testo non si è potuto leggere, quindi il rapporto non si basa su di esse.',
     counters: '{searches} ricerche · {read} pagine lette · {found} trovate · {duration}',
+    fromSearch:
+      '{count} di queste pagine sono arrivate con i risultati di ricerca e non contano nel limite di {max} pagine.',
     notFoundTitle: 'Lavoro non trovato',
     notFoundDescription: 'Potrebbe essere stato eliminato.',
     keptUntil: 'Il rapporto è conservato fino al {date}, poi viene eliminato.',

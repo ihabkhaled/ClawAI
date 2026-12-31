@@ -43,7 +43,7 @@ vi.mock('@/hooks/billing/use-plan-change', () => ({
   usePlanChange: () => ({ gatewaySession: null }),
 }));
 vi.mock('@/hooks/billing/use-start-checkout', () => ({
-  useStartCheckout: () => ({ gatewaySession: null, startCheckout }),
+  useStartCheckout: () => ({ gatewaySession: null, startCheckout, clearError: vi.fn() }),
 }));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),

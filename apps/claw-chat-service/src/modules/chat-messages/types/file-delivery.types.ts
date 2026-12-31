@@ -15,6 +15,9 @@ export type FileDeliveryEntry = {
   // Human / i18n key explaining WHY the file was OMITTED or TRUNCATED.
   // Left undefined for EXTRACTED_TEXT / NATIVE_IMAGE successes.
   reason?: string;
+  // A file of an earlier turn, given to the model again for follow-ups (ADR-152). The answer does not
+  // list it as one of its own files.
+  carried?: true;
   // DERIVED_IMAGE_TEXT only: the helper that described the image (ADR-120
   // batch 5). The entry's provider/model stay the lane's own model.
   helperProvider?: string;

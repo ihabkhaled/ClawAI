@@ -163,6 +163,8 @@ export type UseArchiveSelectionReturn = ArchiveTreeSelection & {
 
 export type UseFileListItemReturn = {
   t: TranslateFunction;
+  /** The app language, for the file age. */
+  locale: string;
   statusLabel: string;
   statusColor: string;
   typeIcon: LucideIcon;

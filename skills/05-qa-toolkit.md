@@ -377,3 +377,8 @@ Engineer: Claude
 
 Screenshots written inside the frontend folder (the browser tool's `.playwright-mcp` output) restart the dev server in a loop. Delete the folder and write them elsewhere
 (2026-11-02).
+
+## Order of work
+
+Test everything, then fix all bugs at once: [rules/48, Parallel test rounds](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds).
+A QA script therefore records a failure and runs on; it never exits at the first one.

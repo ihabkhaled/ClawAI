@@ -11,4 +11,4 @@
 
 ## Not done
 
-Public share pages still show maths source; lab answers carry no stopped mark; not seen in a browser.
+Lab answers carry no stopped mark; not seen in a browser.

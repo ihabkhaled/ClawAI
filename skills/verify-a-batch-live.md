@@ -157,3 +157,8 @@ It does not prove behaviour: other services are not running, so their URLs point
 - **A translated string that renders as the raw key** — `t()` is not type-safe
   against `TranslationDictionary`.
 - **RTL layout collapsing** on `ar`/`fa` while `en` looks perfect.
+
+## Order of work
+
+This is a lane, not the whole workflow. Plan, split, collect, fix, push and smoke check as in
+[rules/48, Parallel test rounds](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds).

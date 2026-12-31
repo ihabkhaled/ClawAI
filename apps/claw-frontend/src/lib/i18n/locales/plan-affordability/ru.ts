@@ -10,6 +10,9 @@ export const planAffordabilityRu: PlanAffordabilityTranslation = {
   tokensLabel: 'Сколько токенов должен покупать кредит',
   inputShareLabel: 'Доля входных токенов в смешанной цене (%)',
   periodLabel: 'Период (дни)',
+  invalidTokens: 'Введите целое число от 1 до 1 000 000 000.',
+  invalidInputShare: 'Введите долю от 0 до 100.',
+  invalidPeriod: 'Введите целое число дней от 1 до 366.',
   preview: 'Предпросмотр',
   settingsLink: 'Открыть настройки',
   pricesUnavailable:

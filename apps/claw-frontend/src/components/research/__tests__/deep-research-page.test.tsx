@@ -166,6 +166,20 @@ describe('deep research page', () => {
         topic: 'solar panel recycling',
       }),
     );
+    // The job's page shows it working; this one would only say "already running".
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/deep-research/job-1'));
+  });
+
+  it.each(['4', '121', '7.5'])('says why %s searches cannot be started', async (typed) => {
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-start-submit');
+    const field = screen.getByLabelText(deepResearchEn.form.maxQueries.replace('{max}', '120'));
+    expect(screen.queryByTestId('deep-queries-error')).toBeNull();
+    fireEvent.change(field, { target: { value: typed } });
+    expect(screen.getByTestId('deep-queries-error').textContent).toBe(
+      'Use a whole number from 5 to 120.',
+    );
+    expect(field.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('draws the form and the list from the caps a customer is sent', async () => {
@@ -406,13 +420,22 @@ describe('deep research page', () => {
     expect(await screen.findByText(deepResearchJobsEn.errors.load)).toBeTruthy();
   });
 
-  it('cancels a working job from its menu', async () => {
+  it('says a job that was asked to stop is stopping, not researching', async () => {
+    repository.listPage.mockResolvedValue(page([{ ...listed, cancelRequested: true }]));
+    render(wrap(<DeepResearchPage />));
+    const badge = await screen.findAllByTestId('deep-job-job-1-status');
+    expect(badge[0]?.textContent).toBe(deepResearchEn.actions.cancelling);
+  });
+
+  it('cancels a working job from its menu, only after the person confirms', async () => {
     repository.listPage.mockResolvedValue(page([listed]));
     repository.cancel.mockResolvedValue({ ...job, bundle: null });
     render(wrap(<DeepResearchPage />));
     const menu = await screen.findAllByTestId('deep-job-job-1-menu');
     fireEvent.pointerDown(menu[0] as HTMLElement, { button: 0, ctrlKey: false });
     fireEvent.click(await screen.findByTestId('deep-job-job-1-cancel'));
+    expect(repository.cancel).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'deepResearchChat.cancel.confirm' }));
     await waitFor(() => expect(repository.cancel).toHaveBeenCalledWith('job-1'));
   });
 
@@ -569,6 +592,24 @@ describe('deep research page for an administrator while it is not on for everyon
     render(wrap(<DeepResearchPage />));
     expect(await screen.findByTestId('deep-unavailable')).toBeTruthy();
     expect(screen.getByTestId('deep-topup-link').getAttribute('href')).toBe('/plan?topup=open');
+  });
+
+  it('links the "already running" notice to the running job', async () => {
+    const row = { ...job, title: 'Solar', origin: 'PAGE', billing: 'INCLUDED', languages: ['en'] };
+    repository.listPage.mockResolvedValue({
+      data: [row],
+      meta: { total: 1, page: 1, limit: 25, totalPages: 1 },
+    });
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      available: false,
+      reason: DeepResearchRefusal.ALREADY_RUNNING,
+      caps: null,
+    });
+    render(wrap(<DeepResearchPage />));
+    expect((await screen.findByTestId('deep-running-link')).getAttribute('href')).toBe(
+      '/deep-research/job-1',
+    );
   });
 
   it('shows no top-up link for another refusal', async () => {

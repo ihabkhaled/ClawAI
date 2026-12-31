@@ -16,6 +16,7 @@ import type {
   UsePlanFormResult,
 } from '@/types';
 import { microUsdToUsdInput } from '@/utilities/micro-usd-input.utility';
+import { clearedPlanLimits } from '@/utilities/plan-cleared-limits.utility';
 import { fileCapToInput, resetFileCaps } from '@/utilities/plan-file-cap.utility';
 import { bpsToPercentText, percentTextToBps } from '@/utilities/plan-share.utility';
 
@@ -208,7 +209,11 @@ export function usePlanForm(initial: PlanView | null): UsePlanFormResult {
   const buildUpdateRequest = useCallback((): UpdatePlanRequest | null => {
     const result = updatePlanSchema.safeParse(buildPayload(state));
     if (result.success) {
-      return { ...result.data, ...resetFileCaps(initial, state) } as UpdatePlanRequest;
+      return {
+        ...result.data,
+        ...resetFileCaps(initial, state),
+        ...clearedPlanLimits(initial, state),
+      } as UpdatePlanRequest;
     }
     collectErrors(result.error.issues);
     return null;

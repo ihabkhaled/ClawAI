@@ -200,6 +200,10 @@ Search, fetch, and extract remain explicit operation counters in
 unlimited lifetime observation bucket without reserving or enforcing a feature
 allowance. They are never converted into invented token equivalents.
 
+The feature rows for Compare, Judge, Research, Critic, Workspaces, Memory and Context packs follow the plan's own
+`allow_*` switch (`PLAN_GATE_BY_FEATURE`, 2026-12-31): a switched-off feature is `allowed: false`, so `/billing` and the
+gate that refuses the request never disagree.
+
 ## JWT Flow
 
 1. User POSTs email + password to `/auth/login`
@@ -207,7 +211,7 @@ allowance. They are never converted into invented token equivalents.
 3. Issues access token (short-lived, configured via `JWT_ACCESS_EXPIRY`) and refresh token (long-lived, `JWT_REFRESH_EXPIRY`)
 4. Refresh token is stored as a Session record in the database
 5. On `/auth/refresh`, the old session is marked used (`usedAt`) and a replacement is created in the same family (rotation). Reuse within 30 s gets a sibling (two tabs, a lost response); reuse after that revokes the family (ADR-106)
-6. On `/auth/logout`, the current session is revoked (`revokedAt`), so its refresh token stops working at once; its access token lives until it expires (≤ 15 min, TD-033)
+6. On `/auth/logout`, the whole session family is revoked (`revokedAt`), so no refresh token of that sign-in works, the reuse grace included; its access token lives until it expires (≤ 15 min, TD-033). A refresh in flight at that moment cannot survive it: the refresh reads its parent session again after creating the new one, and the revoke sweeps the family twice
 
 ### The web app's session (ADR-279)
 
@@ -1302,7 +1306,7 @@ or threshold is on the wire.
 | Single-use reset token       | Password was written before the token was claimed; two requests with one token both rewrote it                                                                                                                     | `password-reset.manager.ts:64`                                                                                                     | **Fixed** (claim first)                                                 |
 | Cookies                      | The only cookie is the Grafana one: `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/grafana`, 15 min, signed with a derived key and checked against the revocation key                                                | `grafana-access-cookie.utility.ts:40-43`                                                                                           | OK                                                                      |
 | CSRF posture                 | Every API route authenticates by `Authorization: Bearer`, which a cross-site request cannot attach. The one cookie route (`GET grafana-access/verify`) changes no state; minting the cookie needs the Bearer token | `grafana-access.controller.ts`                                                                                                     | OK                                                                      |
-| Logout                       | Revokes the session row and publishes its id; another tab's sibling session (ADR-106 grace) stays valid until it expires                                                                                           | `token-session.manager.ts:160-169`                                                                                                 | OK; **recommended**: revoke the family on logout                        |
+| Logout                       | Revokes the session family and publishes the ids; a sibling from the ADR-106 grace ends with it                                                                                                                    | `token-session.manager.ts` `revokeCurrent`                                                                                         | OK; fixed 2026-12-31 (only the current row was revoked before)          |
 | Password hashing             | argon2id, 64 MiB, 3 passes, 4 lanes (above the OWASP minimum); no rehash when the parameters later rise                                                                                                            | `hashing.constants.ts:1-3`, `hashing.utility.ts:11`                                                                                | OK; **recommended**: `argon2.needsRehash` on sign-in                    |
 | Timing-safe compares         | The service token uses `timingSafeEqual` (length leaks only); bearer secrets are looked up by their HMAC, never compared in application code                                                                       | `constant-time-equal.utility.ts`, `service-token.guard.ts:27`                                                                      | OK                                                                      |
 | Enumeration on sign-in       | Password verified first; an unknown address burns an equal argon2 verification                                                                                                                                     | `auth.manager.ts:176-182`                                                                                                          | OK                                                                      |
@@ -1392,6 +1396,9 @@ Decision and migration notes: [ADR-240](../13-adr/adr-240-a-role-change-is-one-l
 | `PATCH /users/:id`                 | optional `role` or `roleId`               | both is 400; other fields commit in the same transaction |
 | `PUT /admin/roles/:id/permissions` | `permissions[]`                           | a custom role with users gaining admin class: super only |
 
+A custom role slug is `^[A-Z0-9_]+$`, 2 to 50 characters; the admin form (`role.schema.ts`) mirrors it.
+A manual credit adjustment for a user id that does not exist answers 404 and creates no wallet.
+
 - Refusals: `SUPER_ADMIN_REQUIRED` (403), `SUPER_ADMIN_IMMUTABLE` / `SUPER_ADMIN_SELF_LOCKED` (403),
   `ENTITY_NOT_FOUND` (404, unknown role id), `ROLE_NOT_ASSIGNABLE` (400), `ROLE_HAS_USERS` (409 on delete).
 - A change of either column revokes every session of that user (`ACCOUNT_CHANGED`); every service then answers 401
@@ -1422,6 +1429,10 @@ Rule: `allowed = platformOpen AND (isAdmin OR (role permission AND plan state EN
 | `GET /auth/me/usage`                                                | a `features[]` row `THREAD_GENERATION`: the cap that leaves the least (`window` `MONTH` or `LIFETIME`)                                                                          |
 
 All `/admin/plans` routes need the ADMIN role and `ADMIN_PLANS_MANAGE`.
+
+**Clearing a limit (`PATCH /admin/plans/:id`).** An omitted field is unchanged. `null` clears `description`,
+`weeklyTokenQuota`, `monthlyTokenQuota`, `maxChatsPerDay`, `maxMessagesPerDay`, `maxWorkspaceConnections`,
+`maxContextPacks` and `maxMemoryItems` back to unlimited (no description). `dailyTokenQuota` cannot be `null`.
 
 ### Deep research allowance on the plan (2026-12-17, not launched)
 
@@ -2149,7 +2160,8 @@ plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hid
 `ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`, or `*` for every model
 when no price list was ever read) and `creditUnlockedModels`: every model open only because of unspent bought
 credit, inside the plan's cost classes or outside them. `PlanAffordabilityService.accessFor` computes both on every read from the plan's monthly
-credit plus `readBoughtCredit`, which answers 0 when the wallet is unreadable or credit charging is off. The admin
+credit plus `readBoughtCredit`, which answers 0 when the wallet is unreadable or credit charging is off. A model outside
+the plan's cost classes opens only when the bought credit alone buys the rule's tokens (2026-12-31). The admin
 preview shows plans, so it counts no bought credit. Prices come from
 routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.
 

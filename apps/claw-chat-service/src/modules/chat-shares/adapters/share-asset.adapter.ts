@@ -30,20 +30,21 @@ import { type ShareAssetCopy } from '../types/chat-shares.types';
 export class ShareAssetAdapter {
   private readonly logger = new Logger(ShareAssetAdapter.name);
 
-  async copyForShare(sourceFileId: string): Promise<ShareAssetCopy | null> {
+  /** `ownerUserId` is the owner of the share: file-service copies nothing that is not theirs. */
+  async copyForShare(sourceFileId: string, ownerUserId: string): Promise<ShareAssetCopy | null> {
     try {
       const config = AppConfig.get();
       const response = await httpRequest<ShareAssetCopy | null>({
         url: `${config.FILE_SERVICE_URL}/api/v1/internal/files/publish-copy`,
         method: 'POST',
         headers: { Authorization: buildInterServiceAuthHeader() },
-        body: { sourceFileId },
+        body: { sourceFileId, ownerUserId },
         timeoutMs: SHARE_ASSET_COPY_TIMEOUT_MS,
       });
 
       if (!response.ok || !response.data) {
         // file-service answers 200 with no body when the source is missing, is
-        // not an image, or is oversized. That is a decision, not a failure.
+        // not the owner's, is not an image, or is oversized. That is a decision, not a failure.
         this.logger.warn(
           `copyForShare: no copy for ${sourceFileId} (status ${String(response.status)})`,
         );

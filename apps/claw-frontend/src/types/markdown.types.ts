@@ -33,3 +33,9 @@ export type CitationLinkProps = {
   citation: MessageCitation;
   children: React.ReactNode;
 };
+
+/** The parts of an HTML tree node that in-page links are read from. */
+export type InPageLinkNode = {
+  properties?: Record<string, unknown>;
+  children?: InPageLinkNode[];
+};

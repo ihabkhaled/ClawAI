@@ -18,14 +18,16 @@ import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.en
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { ResearchFetchOutcome } from '../../metrics/enums/research-metric-outcome.enum';
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
-import { MACHINE_READABLE_STRATEGIES } from '../constants/fetch-strategy.constants';
-import { DomainPolicyOutcome } from '../enums/domain-policy-outcome.enum';
+import {
+  FETCH_REFUSAL_CODES,
+  MACHINE_READABLE_STRATEGIES,
+} from '../constants/fetch-strategy.constants';
 import { FetchPurpose } from '../enums/fetch-purpose.enum';
 import { RobotsOutcome } from '../enums/robots-outcome.enum';
 import { FetchEscalationError } from '../errors/fetch-escalation.error';
 import { FetchJobRepository } from '../repositories/fetch-job.repository';
 import { PageCacheRepository } from '../repositories/page-cache.repository';
-import { evaluateDomainPolicy } from '../utilities/domain-policy.utility';
+import { assertDomainAllowed } from '../utilities/assert-domain-allowed.utility';
 import { loggablePath } from '../utilities/escalation-helpers.utility';
 import { pagePictureUrl } from '../utilities/page-picture.utility';
 import { FetchStrategyOrchestratorService } from './fetch-strategy-orchestrator.service';
@@ -72,7 +74,7 @@ export class FetchService {
     extra: FetchPageExtra = {},
   ): Promise<FetchResult> {
     const normalized = this.normalizeUrl(dto.url);
-    this.enforceDomainPolicy(normalized);
+    assertDomainAllowed(normalized);
     // robots.txt and the cache row are independent lookups, so they run side
     // by side (ADR-211). Robots is still enforced BEFORE anything is served or
     // a job row is written: a Disallow is a refusal even for a cached page.
@@ -81,6 +83,7 @@ export class FetchService {
       this.robots.evaluate(normalized),
       dto.refresh === true ? Promise.resolve(null) : this.cache.findByKey(cacheKey),
     ]);
+    this.assertStoredPageAllowed(cached);
     // One link the user asked for is read whatever robots.txt says; everything else obeys it.
     const isUserLink = purpose === FetchPurpose.USER_LINK;
     if (!isUserLink) {
@@ -108,8 +111,8 @@ export class FetchService {
         { url: normalized, timeoutMs: dto.timeoutMs },
         { ...this.escalationOptions(purpose, robots, extra.excludeKinds), renderHint: dto.render },
       );
-      // A redirect to another host is that host's page: its robots.txt applies before anything is stored or served.
-      await this.enforceRobotsAfterRedirect(normalized, result.finalUrl, purpose);
+      // A redirect to another host is that host's page: the domain lists and its robots.txt apply before anything is stored or served.
+      await this.enforcePolicyAfterRedirect(normalized, result.finalUrl, purpose);
       await this.persist(job.id, result, cacheKey);
       outcome = 'CONSUME';
       this.countFetch(ResearchFetchOutcome.SERVED, result);
@@ -189,7 +192,7 @@ export class FetchService {
   async mayUseProviderText(url: string): Promise<boolean> {
     try {
       const normalized = this.normalizeUrl(url);
-      this.enforceDomainPolicy(normalized);
+      assertDomainAllowed(normalized);
       const robots = await this.robots.evaluate(normalized);
       // UNREACHABLE is a complete Disallow of the origin (RFC 9309), so it is not enough either.
       return robots.outcome === RobotsOutcome.ALLOWED;
@@ -233,9 +236,23 @@ export class FetchService {
     });
   }
 
+  /** A stored page is judged by the site it came from too: that site may have been blocked since. */
+  private assertStoredPageAllowed(
+    cached: { finalUrl: string | null; expiresAt: Date } | null,
+  ): void {
+    if (cached?.finalUrl && cached.expiresAt > new Date()) {
+      assertDomainAllowed(cached.finalUrl);
+    }
+  }
+
+  /** The addresses the operator's domain lists allow (a sibling asks about where its own redirect ended). */
+  allowedAddresses(urls: readonly string[]): string[] {
+    return urls.filter((url) => this.isDomainAllowed(url));
+  }
+
   private isDomainAllowed(url: string): boolean {
     try {
-      this.enforceDomainPolicy(url);
+      assertDomainAllowed(url);
       return true;
     } catch {
       return false;
@@ -276,29 +293,27 @@ export class FetchService {
   }
 
   /**
-   * The same robots.txt rule for the host a redirect ended on. A link a person handed us keeps its exception, and a
-   * same-origin redirect was covered by the check before the fetch.
+   * The same rules for the host a redirect ended on. A link a person handed us keeps its robots.txt exception, never
+   * one from the domain lists; a same-origin redirect was covered by the checks before the fetch.
    */
-  private async enforceRobotsAfterRedirect(
+  private async enforcePolicyAfterRedirect(
     requested: string,
     finalUrl: string | null | undefined,
     purpose: FetchPurpose,
   ): Promise<void> {
-    if (purpose === FetchPurpose.USER_LINK || !finalUrl) {
+    if (!finalUrl || new URL(finalUrl).origin === new URL(requested).origin) {
       return;
     }
-    if (new URL(finalUrl).origin === new URL(requested).origin) {
+    assertDomainAllowed(finalUrl);
+    if (purpose === FetchPurpose.USER_LINK) {
       return;
     }
-    this.enforceDomainPolicy(finalUrl);
     this.enforceRobots(finalUrl, await this.robots.evaluate(finalUrl));
   }
 
-  /** Ends the job row and gives back what `fetchPage` throws: a robots refusal stays one, anything else is a fixed failure. */
+  /** Ends the job row and gives back what `fetchPage` throws: a policy refusal stays one, anything else is a fixed failure. */
   private async failedFetch(jobId: string, normalized: string, error: unknown): Promise<unknown> {
-    const refusal =
-      error instanceof BusinessException &&
-      error.code === ResearchErrorCode.FETCH_ROBOTS_DISALLOWED;
+    const refusal = error instanceof BusinessException && FETCH_REFUSAL_CODES.has(error.code);
     this.countFetch(refusal ? ResearchFetchOutcome.REFUSED : ResearchFetchOutcome.FAILED);
     const failure = await this.failJob(jobId, normalized, error);
     return refusal ? error : failure;
@@ -352,39 +367,6 @@ export class FetchService {
     parsed.hostname = parsed.hostname.toLowerCase();
     parsed.protocol = parsed.protocol.toLowerCase();
     return parsed.href;
-  }
-
-  private enforceDomainPolicy(url: string): void {
-    const config = AppConfig.get();
-    const result = evaluateDomainPolicy(
-      url,
-      config.RESEARCH_DOMAIN_ALLOWLIST,
-      config.RESEARCH_DOMAIN_BLOCKLIST,
-    );
-    if (result.outcome === DomainPolicyOutcome.BLOCKED) {
-      throw new BusinessException(
-        result.reason ?? 'Domain blocked by policy',
-        ResearchErrorCode.DOMAIN_BLOCKED,
-        HttpStatus.FORBIDDEN,
-        { url, host: result.host },
-      );
-    }
-    if (result.outcome === DomainPolicyOutcome.NOT_ALLOWED) {
-      throw new BusinessException(
-        result.reason ?? 'Domain not on allowlist',
-        ResearchErrorCode.DOMAIN_NOT_ALLOWED,
-        HttpStatus.FORBIDDEN,
-        { url, host: result.host },
-      );
-    }
-    if (result.outcome === DomainPolicyOutcome.INVALID_URL) {
-      throw new BusinessException(
-        result.reason ?? 'Invalid URL',
-        ResearchErrorCode.UNSAFE_URL,
-        HttpStatus.BAD_REQUEST,
-        { url },
-      );
-    }
   }
 
   private async completeFromCache(

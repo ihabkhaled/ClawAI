@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import {
   DEEP_RESEARCH_CONSENT_CODE,
   DEEP_RESEARCH_EMPTY_FORM,
 } from '@/constants/deep-research.constants';
+import { ROUTES } from '@/constants/routes.constants';
 import { useDeepResearchDisclosure } from '@/hooks/research/use-deep-research-disclosure';
 import { useDeepResearchOptions } from '@/hooks/research/use-deep-research-options';
 import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
@@ -36,6 +38,7 @@ export function useDeepResearchForm(
   disclosureEnabled = false,
 ): UseDeepResearchFormReturn {
   const client = useQueryClient();
+  const router = useRouter();
   const [draft, setDraft] = useState(DEEP_RESEARCH_EMPTY_FORM);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
@@ -45,7 +48,9 @@ export function useDeepResearchForm(
   const options = useDeepResearchOptions(allowance !== null);
   const start = useMutation({
     mutationFn: (body: StartDeepResearchRequest) => deepResearchRepository.start(body),
-    onSuccess: async () => {
+    onSuccess: async (job) => {
+      // The job's own page shows it working; staying here would only say "already running".
+      router.push(`${ROUTES.DEEP_RESEARCH}/${encodeURIComponent(job.id)}`);
       setDraft(DEEP_RESEARCH_EMPTY_FORM);
       setConsentOpen(false);
       options.reset();

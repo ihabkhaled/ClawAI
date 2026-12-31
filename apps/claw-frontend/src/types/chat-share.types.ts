@@ -65,6 +65,9 @@ export type PublicChatShareMessage = {
   createdAt: string;
   /** Published images. Empty for a message that carried none. */
   assets: PublicChatShareAsset[];
+  /** The answer did not finish. Absent from a server older than this page. */
+  answerStopped?: boolean;
+  answerTruncated?: boolean;
 };
 
 /**

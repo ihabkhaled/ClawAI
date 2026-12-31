@@ -13,6 +13,9 @@ export const ATTACHMENT_LOOKUP_TIMEOUT_MS = 2_000;
 export const FILE_INGESTION_STATE_PATH =
   '/api/v1/internal/files/{FILE_ID}/ingestion-state?userId={USER_ID}';
 
+/** The user does not have this file. Any other failure (a refused service token, a limit, an outage) is no verdict. */
+export const FILE_REFUSED_STATUSES: ReadonlySet<number> = new Set([403, 404]);
+
 /** file-service's content endpoint without the bytes — for the research digest's text only. */
 export const FILE_TEXT_ONLY_CONTENT_PATH =
   '/api/v1/internal/files/{FILE_ID}/content?userId={USER_ID}&includeContent=false';

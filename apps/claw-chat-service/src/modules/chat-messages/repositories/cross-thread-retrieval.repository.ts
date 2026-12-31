@@ -14,6 +14,7 @@ import {
   type CrossThreadMessageRow,
   type TermHit,
 } from '../types/cross-thread-retrieval.types';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { findUnusedReplyIds } from '../utilities/reply-choice.utility';
 
 /**
@@ -90,6 +91,9 @@ export class CrossThreadRetrievalRepository {
       terms.map(async (term) =>
         this.prisma.orm.public.ChatMessage.where((message) =>
           and(
+            // A chat that turned memory or "use relevant previous chats" off
+            // is not a SOURCE for other chats either (SEC-006) — the switch
+            // used to guard only what the chat itself read.
             message.thread.some((thread) =>
               and(
                 thread.userId.eq(userId),
@@ -100,7 +104,7 @@ export class CrossThreadRetrievalRepository {
               ),
             ),
             message.role.in(['USER', 'ASSISTANT']),
-            message.content.ilike(`%${term}%`),
+            message.content.ilike(`%${escapeLikePattern(term)}%`),
           ),
         )
           .select('threadId')

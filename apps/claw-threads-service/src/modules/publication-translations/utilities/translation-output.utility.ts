@@ -18,6 +18,7 @@ import {
   TRANSLATION_WWW_PATTERN,
 } from '../constants/publication-translation.constants';
 import { definitionDestinations } from './definition-destinations.utility';
+import { countTables, hasOpenBlock } from './translation-blocks.utility';
 
 function isLinkTrailingCharacter(codePoint: string): boolean {
   return codePoint.length === 1 && TRANSLATION_LINK_TRAILING_CHARACTERS.includes(codePoint);
@@ -76,7 +77,8 @@ export function parseBodyChunk(reply: string): string | null {
 
 /**
  * Cheap sanity checks on a whole translation: not empty, a plausible length next to the source,
- * and the code fences still pair up. They catch refusals, truncation and chatter, not nuance.
+ * the code and maths blocks still pair up, and no table was dropped. They catch refusals,
+ * truncation and chatter, not nuance.
  */
 export function isPlausibleTranslation(source: string, translated: string): boolean {
   const ratio = translated.length / Math.max(source.length, 1);
@@ -84,7 +86,9 @@ export function isPlausibleTranslation(source: string, translated: string): bool
     translated.trim() !== '' &&
     ratio >= TRANSLATION_MIN_LENGTH_RATIO &&
     ratio <= TRANSLATION_MAX_LENGTH_RATIO &&
-    countFences(source) % 2 === countFences(translated) % 2
+    countFences(source) % 2 === countFences(translated) % 2 &&
+    hasOpenBlock(source) === hasOpenBlock(translated) &&
+    countTables(translated) >= countTables(source)
   );
 }
 

@@ -160,6 +160,24 @@ export function selectableEfforts(supported: readonly string[]): readonly ClawEf
   );
 }
 
+/** The level each pick really sends to a model with these values (null = nothing), for the picker to show. */
+export function sentLevelsByPick(
+  provider: string,
+  supported: readonly string[],
+): Partial<Record<ClawEffortProfile, ClawEffortProfile | null>> {
+  return Object.fromEntries(
+    PICKABLE_EFFORTS.map((level) => [level, appliedEffort(provider, level, supported)]),
+  );
+}
+
+/** The level a model gets when nothing is picked (null = nothing is sent). */
+export function defaultSentLevel(
+  provider: string,
+  supported: readonly string[],
+): ClawEffortProfile | null {
+  return appliedEffort(provider, DEFAULT_TURN_EFFORT, supported);
+}
+
 /** The same options with no effort on them. */
 export function withoutEffortOptions(
   options: ExecutionOptions | undefined,

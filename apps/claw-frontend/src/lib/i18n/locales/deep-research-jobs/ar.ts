@@ -263,6 +263,7 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     notOpenedHint: 'عُثر على هذه الصفحات لكن تعذّرت قراءة نصها، لذلك لا يعتمد التقرير عليها.',
     counters:
       'عمليات البحث: {searches} · الصفحات المقروءة: {read} · المصادر التي عُثر عليها: {found} · {duration}',
+    fromSearch: '{count} من هذه الصفحات وصلت مع نتائج البحث ولا تُحتسب من حد الصفحات البالغ {max}.',
     notFoundTitle: 'المهمة غير موجودة',
     notFoundDescription: 'ربما حُذفت.',
     keptUntil: 'يبقى التقرير محفوظاً حتى {date} ثم يُحذف.',

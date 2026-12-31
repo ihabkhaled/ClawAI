@@ -12,4 +12,5 @@ export type CreditNoticeView = {
 
 export type FreeCreditNoticeProps = {
   notice: CreditNotice | null;
+  isTrialEnded?: boolean;
 };

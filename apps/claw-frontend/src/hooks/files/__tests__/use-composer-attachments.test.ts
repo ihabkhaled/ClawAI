@@ -532,4 +532,30 @@ describe('useComposerAttachments — cap, concurrency and tiles', () => {
 
     expect(sink.value()).toEqual(['a', 'c']);
   });
+
+  it('refuses a send while a failed upload is still in the composer, until it is dismissed', async () => {
+    mockUpload.mockRejectedValue(new Error('Network error'));
+    const onChange = stateSink([]).onChange;
+    const { result } = renderHook(
+      () => useComposerAttachments({ selectedFileIds: [], onChange, disabled: false }),
+      { wrapper: makeWrapper() },
+    );
+
+    expect(result.current.hasFailedUpload).toBe(false);
+    act(() => {
+      result.current.ingestFiles([pngFile()]);
+    });
+    await waitFor(() => {
+      expect(result.current.hasFailedUpload).toBe(true);
+    });
+    vi.mocked(showToast.error).mockClear();
+    expect(result.current.refuseSendForFailedUpload()).toBe(true);
+    expect(showToast.error).toHaveBeenCalledWith({ title: 'chat.attachment.failedRefusal' });
+
+    act(() => {
+      result.current.dismissUpload(result.current.uploads[0]?.localId ?? '');
+    });
+    expect(result.current.hasFailedUpload).toBe(false);
+    expect(result.current.refuseSendForFailedUpload()).toBe(false);
+  });
 });

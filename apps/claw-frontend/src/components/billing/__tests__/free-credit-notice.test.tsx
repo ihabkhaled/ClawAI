@@ -35,4 +35,13 @@ describe('FreeCreditNotice', () => {
     expect(screen.getByText('billing.creditNotice.buyNow', { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/plan?topup=open');
   });
+
+  it('tells an account whose trial ended the truth: no free chat, no credit push, no reason', () => {
+    render(<FreeCreditNotice notice={{ charging: true, startDate: 0 }} isTrialEnded />);
+    expect(screen.getByText('billing.creditNotice.trialEnded')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/staysFree|active|paidPlans|buyNow|buyLater/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
 });

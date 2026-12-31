@@ -78,6 +78,7 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
       'このジョブは最大{queries}回の検索と最大{pages}ページの読み込みを行い、最長{minutes}分動きます。',
     spendStop:
       '1件のジョブの支出上限に達すると、すべての検索を使い切る前に終了することもあります。',
+    searchTexts: '検索結果と一緒に本文が届いたページは、ページ数の上限に含まれません。',
     usedThisMonth: '今月のジョブ：{used}/{monthly}件。',
   },
   jobs: {
@@ -154,6 +155,8 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     load: 'バックグラウンド調査を読み込めませんでした。',
   },
   admin: {
+    outOfRange: '{min}～{max} の整数を入力してください。',
+    onlyValue: '{max} を入力するか、空欄のままにしてください。',
     title: 'バックグラウンド調査',
     description:
       'ディープリサーチジョブの上限: 同時に動かす数、1件あたりの大きさ、月間予算。プランごとの月間ジョブ数と価格は「管理」の「プラン」で設定します。',

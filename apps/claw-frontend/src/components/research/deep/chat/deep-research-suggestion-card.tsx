@@ -12,7 +12,7 @@ import type { DeepResearchSuggestionCardProps } from '@/types/deep-research-chat
 export function DeepResearchSuggestionCard({
   message,
   suggestion,
-}: DeepResearchSuggestionCardProps): React.ReactElement {
+}: DeepResearchSuggestionCardProps): React.ReactElement | null {
   const { t, locale } = useTranslation();
   const view = useDeepResearchSuggestion(
     message.threadId,
@@ -24,6 +24,9 @@ export function DeepResearchSuggestionCard({
     suggestion.preflight ?? null,
   );
   const caption = view.caption;
+  if (view.isUnavailable) {
+    return null;
+  }
   return (
     <aside
       aria-label={t('deepResearchChat.suggestion.title')}

@@ -1,6 +1,10 @@
 import type { DeepResearchJobSize, FeatureAccessMap, PaygWalletSnapshot } from '@claw/shared-types';
 
-import type { PLAN_FILE_CAP_DEFAULT, PLAN_FILE_CAP_FIELDS } from '@/constants/plan.constants';
+import type {
+  PLAN_CLEARABLE_FIELDS,
+  PLAN_FILE_CAP_DEFAULT,
+  PLAN_FILE_CAP_FIELDS,
+} from '@/constants/plan.constants';
 import type { QuotaWindowKind } from '@/enums/quota-window-kind.enum';
 import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
 import type { PlanFeatureRow } from '@/types/feature-access.types';
@@ -243,7 +247,14 @@ export type CreatePlanRequest = {
   allowPlugins?: boolean;
 };
 
-export type UpdatePlanRequest = Partial<Omit<CreatePlanRequest, PlanFileCapField>> & {
+type PlanClearableField = (typeof PLAN_CLEARABLE_FIELDS)[number];
+
+export type UpdatePlanRequest = Partial<
+  Omit<CreatePlanRequest, PlanFileCapField | PlanClearableField>
+> & {
+  /** null clears the limit (unlimited) or the description; omitted leaves it unchanged. */
+  [Field in PlanClearableField]?: CreatePlanRequest[Field] | null;
+} & {
   /** `DEFAULT` drops the plan's own cap, so the platform default applies again. */
   [Field in PlanFileCapField]?: number | null | typeof PLAN_FILE_CAP_DEFAULT;
 };
@@ -359,6 +370,10 @@ export type UserEntitlements = {
   /** The plan's state per product feature (ADR-242). Absent reads as HIDDEN. */
   featureAccess?: Partial<FeatureAccessMap>;
   modelAccessMode?: PlanModelAccessMode;
+  /** The classes an `ALLOW_COST_CLASSES` plan opens. Absent from an older auth-service. */
+  allowedCostClasses?: string[];
+  /** Models the plan's credit does not cover (ADR-350); `*` means every model. */
+  hiddenModels?: string[];
   allowedModels: PlanModelAccessView[];
   allowedProviders: string[];
   quota: EntitlementQuota;
@@ -682,8 +697,25 @@ export type PlanLimitsProps = {
   locale: string;
 };
 
+export type ModelAccessSummaryInput = {
+  accessMode?: PlanModelAccessMode;
+  costClasses: readonly string[];
+  hiddenModels: readonly string[];
+  hasListedModels: boolean;
+};
+
+export type ModelAccessSummary = {
+  /** Null: the list of models says it all. */
+  messageKey: string | null;
+  costClasses: string[];
+};
+
 export type AllowedModelsListProps = {
   models: PlanModelAccessView[];
+  /** Absent from an older auth-service, and then an empty list still reads as every model. */
+  accessMode?: PlanModelAccessMode;
+  costClasses?: string[];
+  hiddenModels?: string[];
   t: TranslateFunction;
   locale: string;
 };

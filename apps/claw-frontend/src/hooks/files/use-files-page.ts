@@ -21,7 +21,7 @@ export function useFilesPage() {
   // Top-level files only, one page at a time: an archive's extracted files are
   // shown inside its row, so they no longer push everything else off page 1.
   const { page, pageSize, goToPage, setPageSize } = usePagination();
-  const { files, meta, isLoading, isError, error } = useFiles({ page, limit: pageSize });
+  const { files, meta, isLoading, isError, error, refetch } = useFiles({ page, limit: pageSize });
   const {
     uploadFile,
     isPending: isUploadPending,
@@ -74,6 +74,7 @@ export function useFilesPage() {
     isLoading,
     isError,
     error,
+    retry: () => void refetch(),
     handleFileSelected,
     isUploadPending,
     fileValidationError,

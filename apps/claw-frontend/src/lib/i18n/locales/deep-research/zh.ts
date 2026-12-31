@@ -73,6 +73,7 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     who: '搜索服务费用由 ClawAI 支付，不会向你收费。任务中的搜索和网页读取与聊天中的研究一样，计入你套餐的网页搜索和网页读取额度。一次搜索可能计数不止一次。',
     limits: '此任务最多搜索 {queries} 次、打开 {pages} 个网页，最长运行 {minutes} 分钟。',
     spendStop: '达到单个任务的支出上限时，任务也可能在用完所有搜索次数之前提前结束。',
+    searchTexts: '随搜索结果一起返回正文的页面不计入页面上限。',
     usedThisMonth: '本月任务：{used}/{monthly}。',
   },
   jobs: {
@@ -149,6 +150,8 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     load: '无法加载后台研究。',
   },
   admin: {
+    outOfRange: '请输入 {min} 到 {max} 之间的整数。',
+    onlyValue: '请输入 {max}，或将此框留空。',
     title: '后台研究',
     description:
       '深度研究任务的上限：同时运行多少个、每个最大多大，以及每月预算。每月任务数和各套餐价格在“管理”的“套餐”中设置。',

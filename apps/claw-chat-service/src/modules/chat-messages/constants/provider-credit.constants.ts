@@ -87,6 +87,13 @@ export const PROVIDER_REQUEST_FAILED_MESSAGE =
 export const DATABASE_FAILURE_MESSAGE =
   'We could not save this answer. Please try again; if it keeps happening, tell support.';
 
+/** The web's allow-listed key for that sentence. */
+export const PROVIDER_REQUEST_FAILED_MESSAGE_KEY = 'chat.allProvidersFailed';
+
+/** A transport failure's own text names a host or an address: never shown to a user. */
+export const TRANSPORT_FAILURE_PATTERN =
+  /did not resolve to any address|getaddrinfo|\bE(?:NOTFOUND|CONNREFUSED|CONNRESET|TIMEDOUT|AI_AGAIN|HOSTUNREACH|NETUNREACH)\b|refusing (?:the )?(?:internal host|cloud metadata|protocol)|answered with a redirect|^fetch failed$/iu;
+
 // Shapes of Prisma, Postgres and pg driver error text. Matching the text, not the class, covers
 // errors that were re-thrown as plain Error or serialised on the way up. Prisma 8 passes the
 // pg message through unwrapped, so connection, lock and timeout wording is listed too.

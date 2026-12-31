@@ -257,6 +257,7 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     notOpened: '无法打开',
     notOpenedHint: '这些页面已找到，但无法读取其文本，因此报告没有依赖它们。',
     counters: '{searches} 次搜索 · 已读 {read} 页 · 找到 {found} 个 · {duration}',
+    fromSearch: '其中 {count} 页随搜索结果一起返回,不计入 {max} 页的上限。',
     notFoundTitle: '未找到任务',
     notFoundDescription: '它可能已被删除。',
     keptUntil: '报告保留至 {date}，之后删除。',

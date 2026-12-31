@@ -148,6 +148,8 @@ export function buildSharedChatViewModel(
       userRoleLabel: t('chatShare.public.roleUser'),
       assistantRoleLabel: t('chatShare.public.roleAssistant'),
       truncatedLabel: t('chatShare.public.truncated'),
+      stoppedLabel: t('chat.stoppedNotice'),
+      cutOffLabel: t('chat.truncated.title'),
       tableLabels: {
         shortened: t('markdownTable.shortened'),
         hidden: t('markdownTable.hidden'),

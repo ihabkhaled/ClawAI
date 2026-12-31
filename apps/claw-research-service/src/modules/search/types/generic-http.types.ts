@@ -1,5 +1,12 @@
-/** The calls one search makes: how many results to ask each for, and the page or offset to send. */
-export type GenericCallPlan = Array<{ count: number; pageValue: number | null }>;
+/**
+ * The calls one search makes: how many results to ask each for, the page or offset to send, and how many pages the
+ * vendor bills for it (more than one when a single call names several pages).
+ */
+export type GenericCallPlan = Array<{
+  count: number;
+  pageValue: number | null;
+  billedPages: number;
+}>;
 
 /** One request of the GENERIC_HTTP adapter, ready to send. The URL may hold the key: never log it. */
 export type GenericCall = {

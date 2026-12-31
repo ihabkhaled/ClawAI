@@ -15,7 +15,8 @@ allow every host.
 
 1. **Only pictures a cited page names for itself** (`og:image`, then `twitter:image`). research-service keeps that
    address with the cached page (`page_cache.pictureUrl`) and answers from the cache only: no page is opened, no
-   allowance is spent, and the operator's domain list applies to the page and to the picture.
+   allowance is spent, and the operator's domain list applies to the page and to the picture,
+   and to the address a redirect of the picture ends on (asked after the copy, 2026-12-31).
 2. **file-service fetches, never the browser and never chat-service.** Pinned egress with private addresses refused, a
    size and time cap, type taken from the bytes (JPEG, PNG, WebP, GIF; so no SVG and no HTML), then the scan, then the
    size from the header (small ones are icons and tracking pixels, huge ones are bombs), then a re-encode to a JPEG of

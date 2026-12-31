@@ -15,6 +15,7 @@ import {
   type UserUsageView,
 } from '../types/usage-view.types';
 import { buildUsageDateRanges } from '../utilities/usage-date-range.utility';
+import { withPlanGate } from '../utilities/usage-view.utility';
 import { ThreadAllowanceService } from '../../quota/services/thread-allowance.service';
 import { PlanFeatureKey } from '../../../generated/prisma';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
@@ -119,7 +120,7 @@ export class UsageViewService {
       (feature) => deepResearchPublic || feature !== PlanFeatureKey.DEEP_RESEARCH,
     );
     return Promise.all(
-      shown.map((feature) => {
+      shown.map(async (feature) => {
         // Deep research is counted by its own allowance: an administrator reads as exempt, never observed.
         if (feature === PlanFeatureKey.DEEP_RESEARCH) {
           return this.deepResearch.usageRow(userId);
@@ -128,14 +129,16 @@ export class UsageViewService {
           return this.features.evaluateObserved({ userId, feature });
         }
         // Threads are capped by two plan columns, not by a feature rule (ADR-242).
-        return feature === PlanFeatureKey.THREAD_GENERATION && plan !== null
-          ? this.threads.snapshot(userId, plan)
-          : this.features.evaluate({
-              userId,
-              planId: plan?.id ?? null,
-              feature,
-              billingPeriodKey: null,
-            });
+        if (feature === PlanFeatureKey.THREAD_GENERATION && plan !== null) {
+          return this.threads.snapshot(userId, plan);
+        }
+        const row = await this.features.evaluate({
+          userId,
+          planId: plan?.id ?? null,
+          feature,
+          billingPeriodKey: null,
+        });
+        return withPlanGate(row, plan);
       }),
     );
   }

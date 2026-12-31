@@ -37,6 +37,8 @@ export const STORED_ERROR_PREFIX = '⚠️ ';
 const MESSAGE_KEY_ONLY_ERRORS: readonly string[] = [
   'chat.errors.providerRateLimited',
   'chat.errors.providerOutputLimit',
+  // A failure whose own text named a host or an address: chat-service stores this key instead.
+  CHAT_STREAM_FALLBACK_ERROR_KEY,
 ];
 
 export const CHAT_STREAM_ERROR_MESSAGE_KEYS: ReadonlySet<string> = new Set([

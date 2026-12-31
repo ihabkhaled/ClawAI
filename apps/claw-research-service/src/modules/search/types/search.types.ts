@@ -79,8 +79,11 @@ export type SearchAdapterContext = {
   credentials: SearchAdapterCredentials;
   publicConfig: SearchAdapterPublicConfig;
   timeoutMs: number;
-  /** Fail-soft accounting hook invoked once immediately before each search network request. */
-  onNetworkCall?: () => Promise<void>;
+  /**
+   * Accounting hook invoked once immediately before each search network request. `billedPages` is how many calls the
+   * vendor bills for it; an adapter that names it also takes every later request from the vendor's day.
+   */
+  onNetworkCall?: (billedPages?: number) => Promise<void>;
   /**
    * Called once for each announced request that is not to be paid although the page is answered: it failed and the
    * adapter goes on with what it has, or it went to a free engine in place of the vendor.

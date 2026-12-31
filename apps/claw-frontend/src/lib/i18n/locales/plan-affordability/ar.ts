@@ -10,6 +10,9 @@ export const planAffordabilityAr: PlanAffordabilityTranslation = {
   tokensLabel: 'عدد الرموز التي يجب أن يشتريها الرصيد',
   inputShareLabel: 'حصة المدخلات من السعر الممزوج (%)',
   periodLabel: 'المدة (بالأيام)',
+  invalidTokens: 'أدخل عددًا صحيحًا من 1 إلى 1,000,000,000.',
+  invalidInputShare: 'أدخل حصة من 0 إلى 100.',
+  invalidPeriod: 'أدخل عدد أيام صحيحًا من 1 إلى 366.',
   preview: 'معاينة',
   settingsLink: 'فتح الإعدادات',
   pricesUnavailable:

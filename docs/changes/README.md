@@ -8,6 +8,8 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Fixes from the full UI and language test round, and its retest](2026-12-31-ui-round-and-retest-fixes.md)                                                                   |
+| 2026-12-31 | [Test all, then fix all, then one push](2026-12-31-strict-testing-workflow.md)                                                                                              |
 | 2026-12-31 | [Board in every chat, parallel slices and test rounds](2026-12-31-board-hook-and-parallel-rules.md)                                                                         |
 | 2026-12-31 | [Bugs found by testing the newest server changes](2026-12-31-newest-server-test-fixes.md)                                                                                   |
 | 2026-12-31 | [Public maths, the effort tick and a refused Deep research card](2026-12-31-ui-check-maths-effort-research-card.md)                                                         |

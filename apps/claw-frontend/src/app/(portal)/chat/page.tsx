@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SUGGESTED_PROMPTS } from '@/constants';
+import { SUGGESTED_PROMPTS, THREAD_LIST_SEARCH_MAX_LENGTH } from '@/constants';
 import { FLOATING_ACTION_RAIL_SLOT_ONE } from '@/constants/floating-action.constants';
 import { ChatThreadListTab } from '@/enums';
 import { useChatPage } from '@/hooks/chat/use-chat-page';
@@ -67,6 +67,7 @@ export default function ChatPage() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                maxLength={THREAD_LIST_SEARCH_MAX_LENGTH}
                 placeholder={t('chat.searchThreads')}
                 className="ps-9"
               />

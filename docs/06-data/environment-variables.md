@@ -92,6 +92,15 @@ with its own `PG_<SERVICE>_APP_PASSWORD` (dev placeholder `claw_app_secret`), no
 superuser. `infra/postgres/dev/create-app-role.sh` creates the role in each instance. Production compose is unchanged:
 it still uses its own per-database credentials (the findings list the superuser use there as a recommendation).
 
+A dev volume older than this role can hold functions still owned by the bootstrap superuser. A migration that does
+`CREATE OR REPLACE FUNCTION` on one then fails with "must be owner of function" and the service restarts for ever
+(payment, `20261225000000_allow_credit_topup_refunds`). As the bootstrap superuser run
+`ALTER FUNCTION <name>() OWNER TO claw_app;` for each function of that database and
+restart: a failed Prisma 8 migration is rolled back, so the next start runs it again. A volume whose last Prisma 7
+migration is unfinished is refused until the last Prisma 7 release has finished it
+([runbook](../11-runbooks/runbook-prisma-8-migration.md)). A database moved to a non-superuser role later
+needs its functions' ownership moved with its tables.
+
 A `*_PORT` value that the compose files publish on the host (`PG_*_PORT` host ports, `REDIS_PORT`, `FRONTEND_PORT`, …)
 is a bare number. The production compose files add `127.0.0.1:` themselves (rules/68), so a value such as
 `127.0.0.1:5458` becomes `127.0.0.1:127.0.0.1:5458` and `docker compose` refuses the whole file ("invalid IP address").

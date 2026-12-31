@@ -5,7 +5,7 @@ import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type PagePicturesDto, pagePicturesSchema } from '../dto/page-pictures.dto';
 import { FetchService } from '../services/fetch.service';
-import type { PagePicturesResponse } from '../types/page-picture.types';
+import type { AllowedAddressesResponse, PagePicturesResponse } from '../types/page-picture.types';
 
 /**
  * Service-to-service only (chat-service, ADR-359): which cited pages name a picture. Answers from pages this
@@ -23,5 +23,14 @@ export class PagePicturesInternalController {
     @Body(new ZodValidationPipe(pagePicturesSchema)) dto: PagePicturesDto,
   ): Promise<PagePicturesResponse> {
     return { pictures: await this.service.findPagePictures(dto.urls) };
+  }
+
+  /** file-service follows a picture's redirects and knows no domain list, so chat asks here where it may have ended. */
+  @Post('allowed')
+  @HttpCode(HttpStatus.OK)
+  allowed(
+    @Body(new ZodValidationPipe(pagePicturesSchema)) dto: PagePicturesDto,
+  ): AllowedAddressesResponse {
+    return { allowed: this.service.allowedAddresses(dto.urls) };
   }
 }

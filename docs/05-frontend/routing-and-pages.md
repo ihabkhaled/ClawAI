@@ -341,6 +341,9 @@ sentence and the first three results; Templates edits or switches off a template
 `components/billing/free-credit-notice.tsx` is the one notice, used by `/pricing` (read server side by
 `lib/pricing/credit-notice-api.ts`) and by `/billing` for Free users (`hooks/billing/use-free-credit-notice.ts`).
 When auth-service cannot answer `GET /api/v1/credit/notice`, nothing is shown.
+On `/billing`, an account whose trial has ended (`plan.isTrialExpired`) sees only
+`billing.creditNotice.trialEnded`: no free chat or video, choose a paid plan. No free-tier promise, no credit link and
+no reason (rules/43). Access itself is decided by auth-service.
 A refund with no answer from the gateway shows **Record what happened** on its row (`RefundResolutionDialog`): the
 admin records what the gateway dashboard shows. It sends no money.
 

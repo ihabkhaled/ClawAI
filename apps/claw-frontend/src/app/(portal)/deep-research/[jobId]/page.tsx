@@ -42,9 +42,10 @@ export default function DeepResearchJobPage(): React.ReactElement {
           locale={locale}
           job={detail.job}
           isAttaching={detail.isAttaching}
-          isCancelling={detail.isCancelling}
+          isCancelOpen={detail.isCancelOpen}
           onUseInChat={detail.useInChat}
-          onCancel={detail.cancel}
+          onAskCancel={detail.askCancel}
+          onDismissCancel={detail.dismissCancel}
         />
       )}
     </div>

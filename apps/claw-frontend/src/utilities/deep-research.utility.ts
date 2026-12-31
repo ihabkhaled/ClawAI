@@ -5,11 +5,13 @@ import {
   DEEP_RESEARCH_ACTIVE_STATUSES,
   DEEP_RESEARCH_FOCUS_MAX,
   DEEP_RESEARCH_MAX_QUESTIONS,
+  DEEP_RESEARCH_PLAN_BOUNDS,
   DEEP_RESEARCH_QUERIES_MIN,
   DEEP_RESEARCH_QUESTION_MAX,
   DEEP_RESEARCH_QUESTION_MIN,
   DEEP_RESEARCH_REFUSAL_KEYS,
   DEEP_RESEARCH_REFUSAL_PREFIX,
+  DEEP_RESEARCH_SETTING_BOUNDS,
   DEEP_RESEARCH_REPORT_START_WINDOW_MS,
   DEEP_RESEARCH_TOPIC_MIN,
 } from '@/constants/deep-research.constants';
@@ -33,6 +35,7 @@ import type {
   DeepResearchSettingsDraft,
   StartDeepResearchRequest,
 } from '@/types/deep-research.types';
+import { isOutOfRange } from '@/utilities/deep-research-bounds.utility';
 
 const MICRO_USD = 1_000_000;
 
@@ -61,16 +64,19 @@ export function questionsOf(text: string): string[] {
     .slice(0, DEEP_RESEARCH_MAX_QUESTIONS);
 }
 
+/** True for a typed number of searches the server would refuse; an empty field is the default. */
+const isQueriesOutOfRange = (typed: string, maxQueriesAllowed: number): boolean =>
+  isOutOfRange(typed, [DEEP_RESEARCH_QUERIES_MIN, maxQueriesAllowed]);
+
 /** The searches the job about to start may run: the typed number when it is one the server takes, else the default. */
 export function plannedQueriesOf(
   typed: string,
   startMaxQueries: number,
   maxQueriesAllowed: number,
 ): number {
-  const asked = Number(typed.trim());
-  return Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed
-    ? asked
-    : startMaxQueries;
+  return typed.trim() === '' || isQueriesOutOfRange(typed, maxQueriesAllowed)
+    ? startMaxQueries
+    : Number(typed);
 }
 
 /** The language and date part of a start; automatic sends nothing. Null while a choice is incomplete. */
@@ -108,9 +114,7 @@ export function startRequestOf(
 ): StartDeepResearchRequest | null {
   const topic = draft.topic.trim();
   const asked = draft.maxQueries.trim() === '' ? null : Number(draft.maxQueries);
-  const askedValid =
-    asked === null ||
-    (Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed);
+  const askedValid = !isQueriesOutOfRange(draft.maxQueries, maxQueriesAllowed);
   const scope = scopeFieldsOf(draft);
   if (topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid || scope === null) {
     return null;
@@ -200,7 +204,10 @@ export function settingsDraftOf(settings: DeepResearchSettings): DeepResearchSet
 export function settingsRequestOf(draft: DeepResearchSettingsDraft): DeepResearchSettings | null {
   const numbers = numbersOf(Object.values(DeepResearchSettingField), draft);
   const budget = microUsdOf(draft.budgetUsd);
-  return numbers === null || budget === undefined
+  const outside = Object.values(DeepResearchSettingField).some((field) =>
+    isOutOfRange(draft[field], DEEP_RESEARCH_SETTING_BOUNDS[field]),
+  );
+  return outside || numbers === null || budget === undefined
     ? null
     : {
         ...numbers,
@@ -224,5 +231,10 @@ export function planDraftOf(plan: DeepResearchPlanLimit): DeepResearchPlanDraft 
 export function planRequestOf(draft: DeepResearchPlanDraft): DeepResearchPlanLimit | null {
   const numbers = numbersOf(Object.values(DeepResearchPlanField), draft);
   const cost = microUsdOf(draft.maxCostUsd);
-  return numbers === null || cost === undefined ? null : { ...numbers, maxCostMicroUsd: cost };
+  const outside = Object.values(DeepResearchPlanField).some((field) =>
+    isOutOfRange(draft[field], DEEP_RESEARCH_PLAN_BOUNDS[field]),
+  );
+  return outside || numbers === null || cost === undefined
+    ? null
+    : { ...numbers, maxCostMicroUsd: cost };
 }

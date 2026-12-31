@@ -97,6 +97,11 @@ export function MessageComposer(props: MessageComposerProps): React.ReactElement
           </Button>
         </div>
 
+        {composer.replaceNotice !== null ? (
+          <p className="text-muted-foreground px-2 text-xs" role="status">
+            {composer.replaceNotice}
+          </p>
+        ) : null}
         {composer.validationError !== null ? (
           <p className="text-destructive px-2 text-sm">{composer.validationError}</p>
         ) : null}

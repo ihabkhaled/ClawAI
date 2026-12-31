@@ -89,6 +89,8 @@ export type DeepResearchJobFullDetail = DeepResearchJobDetail &
     reportWordCount?: number | null;
     sources?: DeepResearchJobSourceView[];
     consentActive?: boolean;
+    pagesAttempted?: number;
+    pagesBlocked?: number;
   };
 
 /** Sources of one type, then of one language, in the order the server sent them. */
@@ -127,13 +129,14 @@ export type DeepResearchRowExport = {
 
 export type UseDeepResearchRowActionsReturn = {
   errorKey: string | null;
-  cancellingId: string | null;
   deletingId: string | null;
   pendingDelete: DeepResearchListedJob | null;
   askDelete: (job: DeepResearchListedJob) => void;
   dismissDelete: () => void;
   confirmDelete: () => void;
-  cancel: (jobId: string) => void;
+  pendingCancel: DeepResearchListedJob | null;
+  askCancel: (job: DeepResearchListedJob) => void;
+  dismissCancel: () => void;
   export: DeepResearchRowExport;
 };
 
@@ -217,9 +220,17 @@ export type DeepResearchJobDetailProps = {
   locale: string;
   job: DeepResearchJobFullDetail;
   isAttaching: boolean;
-  isCancelling: boolean;
+  isCancelOpen: boolean;
   onUseInChat: (job: DeepResearchJobFullDetail) => void;
-  onCancel: (jobId: string) => void;
+  onAskCancel: () => void;
+  onDismissCancel: () => void;
+};
+
+export type DeepResearchCancelDialogProps = {
+  t: TranslateFunction;
+  jobId: string;
+  money: DeepResearchJob['money'];
+  onClose: () => void;
 };
 
 export type DeepResearchReportExpiryProps = {
@@ -240,10 +251,11 @@ export type UseDeepResearchJobDetailReturn = {
   isNotFound: boolean;
   isError: boolean;
   isAttaching: boolean;
-  isCancelling: boolean;
+  isCancelOpen: boolean;
   actionErrorKey: string | null;
   useInChat: (job: DeepResearchJobFullDetail) => void;
-  cancel: (jobId: string) => void;
+  askCancel: () => void;
+  dismissCancel: () => void;
 };
 
 /** What a person has left this month, as `GET eligibility` sends it (`allowance`). */
@@ -284,6 +296,7 @@ export type DeepResearchAllowanceLineProps = {
 export type DeepResearchStatusBadgeProps = {
   t: TranslateFunction;
   status: DeepResearchJob['status'];
+  cancelRequested: boolean;
   testId?: string;
 };
 

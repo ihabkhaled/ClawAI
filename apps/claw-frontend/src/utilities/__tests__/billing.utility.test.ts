@@ -3,10 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   BillingGateway,
   BillingInterval,
+  PlanFeature,
   SubscriptionStatus,
   UsageTone,
 } from '@/enums/billing.enum';
-import type { BillingPlan, CurrentSubscription, UsageWindow } from '@/types/billing.types';
+import type {
+  BillingPlan,
+  CurrentSubscription,
+  FeatureAllowance,
+  UsageWindow,
+} from '@/types/billing.types';
 import {
   computeUsageRatio,
   computeUsageWindowPercent,
@@ -14,6 +20,7 @@ import {
   computeIntervalDiscountPercent,
   computeYearlySavingMinor,
   findPlanPrice,
+  formatFeatureAllowanceUsage,
   parseDiscountPercentToBps,
   formatMinorAmount,
   parseMajorAmountToMinor,
@@ -426,5 +433,37 @@ describe('discount percent input', () => {
     expect(bpsToPercentInput(2000)).toBe('20');
     expect(bpsToPercentInput(1250)).toBe('12.5');
     expect(parseDiscountPercentToBps(bpsToPercentInput(1250))).toBe(1250);
+  });
+});
+
+describe('formatFeatureAllowanceUsage', () => {
+  const t = (key: string): string => key;
+  const row = (over: Partial<FeatureAllowance>): FeatureAllowance => ({
+    feature: PlanFeature.JUDGE_MODE,
+    allowed: true,
+    limit: null,
+    used: 0,
+    remaining: null,
+    window: null,
+    ...over,
+  });
+
+  it('never says unlimited beside a feature the plan does not have', () => {
+    expect(formatFeatureAllowanceUsage(row({ allowed: false }), t, 'en')).toBe(
+      'billing.quota.disabled',
+    );
+    expect(formatFeatureAllowanceUsage(row({ allowed: false, limit: 0 }), t, 'en')).toBe(
+      'billing.quota.disabled',
+    );
+  });
+
+  it('keeps the counter of a feature that is only used up', () => {
+    expect(formatFeatureAllowanceUsage(row({ allowed: false, limit: 5, used: 5 }), t, 'en')).toBe(
+      'billing.features.usedOfLimit',
+    );
+  });
+
+  it('says unlimited for an included feature without a cap', () => {
+    expect(formatFeatureAllowanceUsage(row({}), t, 'en')).toBe('billing.quota.unlimited');
   });
 });

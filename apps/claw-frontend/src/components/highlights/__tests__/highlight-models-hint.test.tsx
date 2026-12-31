@@ -172,3 +172,11 @@ describe('the model count hint on the AI judges step', () => {
     expect(russian.many).toContain('моделей');
   });
 });
+
+describe('the warning under too few picks', () => {
+  it('is singular when one model is enough', () => {
+    renderHint(1, 3);
+
+    expect(screen.getByText('Pick at least 1 model to continue.')).toBeInTheDocument();
+  });
+});

@@ -4,7 +4,7 @@ import { useTranslation } from '@/lib/i18n';
 import { contextPacksRepository } from '@/repositories/context-packs/context-packs.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { CreateContextPackRequest } from '@/types';
-import { logger, resolveApiErrorMessage, showToast } from '@/utilities';
+import { logger, showToast } from '@/utilities';
 
 export function useCreateContextPack() {
   const queryClient = useQueryClient();
@@ -37,7 +37,7 @@ export function useCreateContextPack() {
         action: 'create-context-pack-error',
         message: error.message,
       });
-      showToast.apiError(error, resolveApiErrorMessage(error, t, t('context.packCreateFailed')));
+      showToast.apiError(error, t('context.packCreateFailed'), { translate: t });
     },
   });
 

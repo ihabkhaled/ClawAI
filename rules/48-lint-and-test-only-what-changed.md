@@ -29,17 +29,31 @@ Procedure: [skills/run-parallel-slices.md](../skills/run-parallel-slices.md).
 
 ## Parallel test rounds (NON-NEGOTIABLE)
 
-Owner order, 2026-12-31. Testing or validating anything bigger than a few checks, every agent and tool, no command.
+**The testing workflow, VERY STRICT** (owner, 2026-12-31). Every agent and tool, no command. This is the one canonical
+text; other files link here.
 
-1. **List the rounds first**, then cut them into slices of about **5 to 10**, one area each. More than about 10 rounds:
-   report the list before running it, so it can be split.
-2. **One sub-agent per slice, launched together**: 20 to 40 when the work is that big. Refill finished slots.
-3. **Each agent collects evidence and reports bugs.** Where it writes code it fixes its own bugs and retests them.
-4. **Model** ([rule 64](64-subagent-model-selection.md) item 7): read-and-compare rounds use the cheapest capable model and
-   run nothing heavy; rounds that run QA or write tests or fixes use a mid or the main model, never the cheapest.
-5. **Protect the machine**: no heavy test run while a commit or push is running; one local stack, shared.
-6. **Mock first.** No paid call unless the proof needs one.
-7. **One report file per agent; one orchestrator merges and commits.**
+1. **Plan every round first, then split.** List all cases and split them across **8 to 10 agents**, at most about 10 cases
+   each (50 cases = 5 agents x 10). **Never one agent with 50.** Launch them together and refill a finished slot.
+2. **Test everything before acting.** Never stop, fix or push at the first bug. A blocked case is set aside with its
+   reason and the agent continues with the rest; blocked cases are rerun once unblocked.
+3. **Collect every bug** (UI, UX, front end, back end) in one list, then **hand them all at once to fixer sub-agents**,
+   one owner per file.
+4. **Before committing, smoke test and recheck the whole feature locally**, not only the fixed bugs.
+5. **One commit and one push, only when satisfied with the whole batch.** During big testing or long work, never commit
+   or push step by step to look like progress: a deploy takes about an hour. Use judgement and keep working. This
+   overrides "finished work is pushed at once" ([rule 77](77-work-lands-in-small-slices.md) item 15) for such work.
+   While the batch deploys, **keep testing locally; never wait**.
+6. **After the deploy, a quick production smoke check only.** No full rounds on production.
+7. **Report live progress** as cases done/total and bugs found, on the [progress board](79-every-progress-answer-shows-the-board.md).
+
+Limits that still apply:
+
+- **Model** ([rule 64](64-subagent-model-selection.md)): **Haiku never runs QA.** It may only compare output already
+  captured. Running QA, writing tests and fixing use a mid or the main model.
+- **No pentest on production** ([rule 69](69-security-pass-on-every-change.md)); live abuse trials target local or dev only.
+- **No paid credit on tests:** mock first, cheapest model, the spend limits of [rule 44](44-live-verification-before-done.md).
+- **Protect the machine:** no heavy test run while a commit or push is running; one local stack, shared.
+- One report file per agent; one orchestrator merges and commits.
 
 It is the testing form of [Parallel slices](#parallel-slices): the same file ownership and no-git limits apply.
 A few checks are not sliced. Procedure: [skills/run-parallel-test-rounds.md](../skills/run-parallel-test-rounds.md).

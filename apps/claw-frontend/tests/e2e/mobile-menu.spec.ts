@@ -81,8 +81,10 @@ test.describe('Mobile menu and version', () => {
     const tabs = await hrefs('nav.surface-glass');
     const side = (await hrefs('[data-mobile-sidebar] nav')).filter((href) => tabs.includes(href));
 
+    // Chat is pinned first; everything after it follows the side navigation.
     expect(tabs.length).toBeGreaterThan(1);
-    expect(tabs).toEqual([...new Set(side)]);
+    expect(tabs[0]).toMatch(/\/chat$/);
+    expect(tabs.slice(1)).toEqual([...new Set(side)].filter((href) => href !== tabs[0]));
     await page.context().close();
   });
 
@@ -146,7 +148,8 @@ test.describe('Mobile menu and version', () => {
       }) => {
         const page = await open(browser, screen, '/files', language);
         const bar = page.getByRole('banner');
-        const label = page.getByTestId('app-version');
+        // The side menu and the print copy carry the notice too.
+        const label = bar.getByTestId('app-version');
 
         await expect(label).toBeVisible();
         await expect(label).toHaveText(`v${version}`);

@@ -54,6 +54,11 @@ export function CompareCriticControls({
             searchPlaceholder={t('common.search')}
             noResultsLabel={t('common.noResults')}
           />
+          {criticModel === null ? (
+            <p role="status" className="text-warning text-xs">
+              {t('compare.critic.modelRequired')}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -13,7 +13,7 @@ import type {
 } from '@/types/deep-research-jobs.types';
 
 /**
- * What a row of the jobs table can do: cancel a working job, delete one (after the person
+ * What a row of the jobs table can do: cancel a working job or delete one (both after the person
  * confirms), and export a finished report as Markdown or PDF. Export reads the report on
  * demand and then goes through the same path as the chat's "Download as" menu.
  */
@@ -21,6 +21,7 @@ export function useDeepResearchRowActions(): UseDeepResearchRowActionsReturn {
   const client = useQueryClient();
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DeepResearchListedJob | null>(null);
+  const [pendingCancel, setPendingCancel] = useState<DeepResearchListedJob | null>(null);
   const [fetchingId, setFetchingId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
@@ -31,11 +32,6 @@ export function useDeepResearchRowActions(): UseDeepResearchRowActionsReturn {
   const refresh = (): Promise<void> =>
     client.invalidateQueries({ queryKey: queryKeys.deepResearch.all });
 
-  const cancel = useMutation({
-    mutationFn: (jobId: string) => deepResearchRepository.cancel(jobId),
-    onSuccess: refresh,
-    onError: () => setErrorKey('deepResearchJobs.errors.cancel'),
-  });
   const remove = useMutation({
     mutationFn: (jobId: string) => deepResearchRepository.remove(jobId),
     onSuccess: async () => {
@@ -89,7 +85,6 @@ export function useDeepResearchRowActions(): UseDeepResearchRowActionsReturn {
 
   return {
     errorKey,
-    cancellingId: cancel.isPending ? (cancel.variables ?? null) : null,
     deletingId: remove.isPending ? (remove.variables ?? null) : null,
     pendingDelete,
     askDelete: (job) => {
@@ -102,10 +97,12 @@ export function useDeepResearchRowActions(): UseDeepResearchRowActionsReturn {
         remove.mutate(pendingDelete.id);
       }
     },
-    cancel: (jobId) => {
+    pendingCancel,
+    askCancel: (job) => {
       setErrorKey(null);
-      cancel.mutate(jobId);
+      setPendingCancel(job);
     },
+    dismissCancel: () => setPendingCancel(null),
     export: {
       exportingId: fetchingId ?? (exporter.pendingFormat === null ? null : activeId),
       failedId: failedId ?? (exporter.failed ? activeId : null),

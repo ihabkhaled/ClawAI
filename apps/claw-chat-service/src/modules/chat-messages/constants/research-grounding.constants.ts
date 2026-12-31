@@ -26,7 +26,9 @@ export const RESEARCH_GROUNDING_REMINDER = [
   'being asked to browse. Answer from that evidence. After each sentence or',
   'bullet taken from it, write the number of its source in square brackets, like',
   '[1] or [2][3], also in a summary of one page. Use only the n numbers of those',
-  'sources and never add a number to anything they do not say. Do not reply that',
+  'sources and never add a number to anything they do not say. If the',
+  'user asks for a link, also write it as [title](url) with the exact url of',
+  'that source, and never make up an address. Do not reply that',
   'you cannot access external websites — the access already happened. If the',
   'evidence does not cover the question, say which part is missing.]',
 ].join('\n');
@@ -48,7 +50,7 @@ export const RESEARCH_GROUNDING_NO_SOURCE_REMINDER = [
  * research evaluation found answers with no [n] at all (a forecast that named its site instead, a one-page summary).
  */
 export const RESEARCH_CITATION_RULE =
-  'Citations are required. End every sentence or bullet that states something from a web source with that source\'s number in square brackets, like [1] or [2][5]. This also applies to a short answer and to a summary, even of a single page. The name of a website or a page title is not a citation. Use only numbers written as n="…" on a web_source block in this prompt: never invent a number, never cite a source for something it does not say, and put no number on your own knowledge. Numbers in earlier answers belong to earlier searches.';
+  'Citations are required. End every sentence or bullet that states something from a web source with that source\'s number in square brackets, like [1] or [2][5]. This also applies to a short answer and to a summary, even of a single page. The name of a website or a page title is not a citation. Use only numbers written as n="…" on a web_source block in this prompt: never invent a number, never cite a source for something it does not say, and put no number on your own knowledge. Numbers in earlier answers belong to earlier searches. When the user asks for a link, a URL or the source page, also write it as a Markdown link [title](url), with the exact url="…" of that web_source block: never invent an address.';
 
 /** A citable source as it appears in a prompt: a fence with a real number (the instruction line writes n="…"). */
 export const CITABLE_SOURCE_PATTERN = /<web_source n="([1-9]\d{0,3})" /gu;

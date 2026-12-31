@@ -835,3 +835,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-newest-server-test-fixes](2026-12-31-newest-server-test-fixes.md)                                                           | PARTIAL |
 | [2026-12-31-outside-pictures-and-default-effort](2026-12-31-outside-pictures-and-default-effort.md)                                     | PARTIAL |
 | [2026-12-31-model-access-half-pick](2026-12-31-model-access-half-pick.md)                                                               | PARTIAL |
+| [2026-12-31-ui-round-and-retest-fixes](2026-12-31-ui-round-and-retest-fixes.md)                                                         | PARTIAL |

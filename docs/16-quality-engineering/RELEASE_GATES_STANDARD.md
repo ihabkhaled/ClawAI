@@ -520,6 +520,9 @@ These are absolute. Not relative to timeline. Not negotiable.
 
 ## Post-Release Validation
 
+Production gets this quick smoke check only; full rounds run locally before the one push, and local testing goes on while
+the deploy runs ([rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+
 ### 5-Minute Smoke Test (Immediately After Deploy)
 
 Run within 5 minutes of deploying:

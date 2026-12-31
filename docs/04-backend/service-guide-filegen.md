@@ -30,7 +30,7 @@ Every document format except TXT and MD is rendered from the same parsed documen
 | CSV    | every Markdown table, stacked (csv-stringify); else pass-through / one column                                                                               |
 | JSON   | valid JSON pretty-printed; else the first table as records; else `{ content }`                                                                              |
 | MD/TXT | written as received                                                                                                                                         |
-| XLSX   | one sheet per table, the other text on a last one; numbers stay numbers; never formulas                                                                     |
+| XLSX   | one sheet per table, the other text on a last one; numbers stay numbers; only plain same-sheet sums are formulas (ADR-108)                                  |
 | PPTX   | one slide per heading                                                                                                                                       |
 | ZIP    | the files of a fenced bundle, with cleaned paths                                                                                                            |
 

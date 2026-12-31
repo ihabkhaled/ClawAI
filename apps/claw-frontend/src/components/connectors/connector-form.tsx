@@ -110,7 +110,7 @@ export function ConnectorForm({
           </SheetHeader>
           <form
             onSubmit={handleSubmit}
-            className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto pr-1"
+            className="-mx-6 mt-4 flex flex-1 flex-col gap-4 overflow-y-auto px-6"
           >
             {fields}
             <SheetFooter className="bg-background sticky bottom-0 -mx-6 mt-auto -mb-6 border-t p-4">

@@ -8,6 +8,7 @@ import { ChatDailyUsageKind, type ChatMessage, type MessageRole } from '../../..
 import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { takeAdvisoryLock } from '../../../common/utilities/advisory-lock.utility';
 import { metadataTextIs } from '../../../common/utilities/json-path-condition.utility';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { toPostgresSafeJson } from '../../../common/utilities/postgres-safe-text.utility';
 import { toPostgresSafeMessage } from '../utilities/postgres-safe-message.utility';
 import { type CreateMessageData } from '../types/chat-messages.types';
@@ -192,7 +193,7 @@ export class ChatMessagesRepository {
     take: number,
   ): Promise<Array<{ id: string; role: MessageRole; content: string; createdAt: Date }>> {
     return this.prisma.orm.public.ChatMessage.where({ threadId })
-      .where((message) => message.content.ilike(`%${term}%`))
+      .where((message) => message.content.ilike(`%${escapeLikePattern(term)}%`))
       .select('id', 'role', 'content', 'createdAt')
       .orderBy((message) => message.createdAt.desc())
       .limit(take)
@@ -224,14 +225,10 @@ export class ChatMessagesRepository {
       .all();
   }
 
-  /** `usedOnly` leaves out the replies the user did not pick, as a share does. */
-  async countByThreadId(threadId: string, usedOnly = false): Promise<number> {
-    const unused = usedOnly
-      ? await findUnusedReplyIds(this.prisma, this.settings, { threadIds: [threadId] })
-      : [];
-    const { total } = await this.prisma.orm.public.ChatMessage.where({ threadId })
-      .with((query) => unused.length > 0 && query.where((message) => message.id.notIn(unused)))
-      .aggregate((agg) => ({ total: agg.count() }));
+  async countByThreadId(threadId: string): Promise<number> {
+    const { total } = await this.prisma.orm.public.ChatMessage.where({ threadId }).aggregate(
+      (agg) => ({ total: agg.count() }),
+    );
     return total;
   }
 

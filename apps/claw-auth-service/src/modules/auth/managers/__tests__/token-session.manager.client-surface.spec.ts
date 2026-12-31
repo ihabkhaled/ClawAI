@@ -66,6 +66,7 @@ describe('TokenSessionManager: client surface and presence', () => {
       findSessionByRefreshTokenHash: vi.fn(),
       findUserById: vi.fn().mockResolvedValue(user),
       rotateSession: vi.fn().mockResolvedValue({ id: 'session-2' }),
+      findSessionById: vi.fn(),
       revokeSessionFamily: vi.fn().mockResolvedValue([]),
     };
     manager = new TokenSessionManager(

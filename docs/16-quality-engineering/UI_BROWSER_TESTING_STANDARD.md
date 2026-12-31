@@ -600,3 +600,8 @@ Notes:
   ________________________________
   ________________________________
 ```
+
+## Order of work
+
+"Fix immediately" in this document means it blocks the release, not that testing stops: finish every case, then fix all
+bugs together ([rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).

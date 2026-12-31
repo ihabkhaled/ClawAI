@@ -14,7 +14,11 @@ import {
 import { DEEP_JOB_SNIPPET_MAX_CHARS } from '../constants/deep-research.constants';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
 import type { FetchResult } from '../../fetch/types/fetch.types';
-import type { DeepJobReadOutcome, DeepJobReadPageResult } from '../types/deep-discovery.types';
+import type {
+  DeepJobReadOutcome,
+  DeepJobReadPageResult,
+  PageTurns,
+} from '../types/deep-discovery.types';
 
 const HTTP_STATUS = /\bHTTP (\d{3})\b/u;
 /** 408 and 429 are 4xx answers that say "try again", unlike 404 or 403. */
@@ -99,25 +103,26 @@ export function readRouteOf(
  * page was not read). The full text is never kept past this call.
  */
 /**
- * Which pages of a wave actually got their turn. No fetch starts after the pages phase ended: a page never started
+ * Which pages of a wave actually got their turn. No fetch starts after the pages phase ended or was stopped (the
+ * owner cancelled or finished the job, or another worker has it): a page never started
  * stays unread however long it waited behind other reads. One already being fetched is left to finish (the batch waits
  * up to `DEEP_PAGES_FINISH_FACTOR` phases), so a page is not cut off for having got its turn late.
  */
-export function pageTurns(phaseMs: number): {
-  started: Set<string>;
-  over: () => boolean;
-  begin: (id: string) => void;
-} {
+export function pageTurns(phaseMs: number): PageTurns {
   const deadlineAt = Date.now() + phaseMs;
   const started = new Set<string>();
-  const over = (): boolean => Date.now() >= deadlineAt;
+  let stopped = false;
+  const over = (): boolean => stopped || Date.now() >= deadlineAt;
+  const stop = (): void => {
+    stopped = true;
+  };
   const begin = (id: string): void => {
     if (over()) {
       throw new Error('pages phase is over: no fetch may start');
     }
     started.add(id);
   };
-  return { started, over, begin };
+  return { started, over, stop, begin };
 }
 
 /**

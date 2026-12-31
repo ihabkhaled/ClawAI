@@ -50,11 +50,13 @@ Where everything else is: [CLAUDE.md](CLAUDE.md) - [rules/README.md](rules/READM
 [skills/00-index.md](skills/00-index.md) - [docs/16-quality-engineering/](docs/16-quality-engineering/) -
 [docs/qa-evidence/README.md](docs/qa-evidence/README.md).
 
-## Many rounds run in parallel
+## The testing workflow (VERY STRICT, owner 2026-12-31)
 
-More than a few checks: list the rounds, cut slices of about 5 to 10 and run them on many sub-agents at once, then one
-orchestrator merges the reports into the evidence record
-([skills/run-parallel-test-rounds.md](skills/run-parallel-test-rounds.md), [rules/48](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+Plan all rounds, split them across 8 to 10 agents, test everything, then fix all bugs at once, recheck locally, push once
+and only smoke check production. The one text to follow:
+[rules/48, Parallel test rounds](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds) (how:
+[skills/run-parallel-test-rounds.md](skills/run-parallel-test-rounds.md)). The orchestrator merges the reports into the
+evidence record.
 
 ## Which model runs QA
 

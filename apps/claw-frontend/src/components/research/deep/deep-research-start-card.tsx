@@ -18,6 +18,7 @@ import {
 } from '@/constants/deep-research.constants';
 import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
 import { jobNeedsPayment } from '@/utilities/deep-research-allowance.utility';
+import { outOfRangeMessage } from '@/utilities/deep-research-bounds.utility';
 import { budgetChoiceOf, budgetFromQuery } from '@/utilities/deep-research-budget.utility';
 import { quoteBudgetOf } from '@/utilities/deep-research-quote.utility';
 import { plannedQueriesOf } from '@/utilities/deep-research.utility';
@@ -33,6 +34,10 @@ export function DeepResearchStartCard({
   form,
 }: DeepResearchStartCardProps): React.ReactElement {
   const caps = eligibility.caps;
+  const queriesError =
+    caps === null
+      ? undefined
+      : outOfRangeMessage(form.draft.maxQueries, [DEEP_RESEARCH_QUERIES_MIN, caps.maxQueries], t);
   // The billing card's pick: a starting value only, clamped to the server's range.
   const searchParams = useSearchParams();
   const startCaps = eligibility.startCaps ?? caps;
@@ -122,8 +127,20 @@ export function DeepResearchStartCard({
                 max={caps.maxQueries}
                 placeholder={String((startCaps ?? caps).maxQueries)}
                 value={form.draft.maxQueries}
+                aria-invalid={queriesError !== undefined}
+                aria-describedby={queriesError === undefined ? undefined : 'deep-max-queries-error'}
                 onChange={(event) => form.change({ maxQueries: event.target.value })}
               />
+              {queriesError === undefined ? null : (
+                <p
+                  id="deep-max-queries-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                  data-testid="deep-queries-error"
+                >
+                  {queriesError}
+                </p>
+              )}
               <p className="text-muted-foreground text-xs">
                 {t('deepResearch.cost.limits', {
                   queries: plannedQueriesOf(
@@ -133,7 +150,8 @@ export function DeepResearchStartCard({
                   ),
                   pages: (startCaps ?? caps).maxPages,
                   minutes: (startCaps ?? caps).maxMinutes,
-                })}
+                })}{' '}
+                {t('deepResearch.cost.searchTexts')}
               </p>
               {/* A bought job is bounded by the budget picked for it. No amount: customers are sent none. */}
               {buying ? null : (

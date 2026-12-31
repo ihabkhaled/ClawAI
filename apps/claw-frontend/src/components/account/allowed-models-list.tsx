@@ -3,10 +3,41 @@
 import type { ReactElement } from 'react';
 
 import type { AllowedModelsListProps } from '@/types';
+import { summarizeModelAccess } from '@/utilities/model-access-summary.utility';
 
-export function AllowedModelsList({ models, t, locale }: AllowedModelsListProps): ReactElement {
-  if (models.length === 0) {
-    return <p className="text-muted-foreground text-sm">{t('userPlan.allModelsAllowed')}</p>;
+export function AllowedModelsList({
+  models,
+  accessMode,
+  costClasses = [],
+  hiddenModels = [],
+  t,
+  locale,
+}: AllowedModelsListProps): ReactElement {
+  const summary = summarizeModelAccess({
+    accessMode,
+    costClasses,
+    hiddenModels,
+    hasListedModels: models.length > 0,
+  });
+
+  if (summary.messageKey !== null) {
+    return (
+      <div className="grid grid-cols-1 gap-2">
+        <p className="text-muted-foreground text-sm">{t(summary.messageKey)}</p>
+        {summary.costClasses.length === 0 ? null : (
+          <ul className="flex flex-wrap gap-2">
+            {summary.costClasses.map((costClass) => (
+              <li
+                key={costClass}
+                className="border-border rounded-full border px-2 py-0.5 text-xs font-medium"
+              >
+                {t(`adminPlans.modelAccess.costClass.${costClass}`)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
   }
 
   return (

@@ -1,3 +1,4 @@
+import { ComposerEffortChip } from '@/components/chat/composer-effort-chip';
 import { ComposerPlusMenu } from '@/components/chat/composer-plus-menu';
 import { ComposerResearchChip } from '@/components/chat/composer-research-chip';
 import { CreditIndicator } from '@/components/chat/credit-indicator';
@@ -33,7 +34,8 @@ import type { ComposerToolbarProps } from '@/types';
  * single vertical pixel — the last few pixels fade, so a clipped control reads
  * as "there is more this way" rather than as a broken control. Without it, the
  * research select cut mid-word against the send button on a 375px screen and
- * looked like a layout bug.
+ * looked like a layout bug. The fade covers the last 1.5rem whether or not anything is
+ * clipped, so on a phone the row ends with that much room (`max-sm:pe-6`).
  */
 export function ComposerToolbar({
   selectedModel,
@@ -60,7 +62,7 @@ export function ComposerToolbar({
 }: ComposerToolbarProps): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-      <div className="scroll-fade-inline-end flex min-w-0 flex-1 scrollbar-none items-center gap-1 overflow-x-auto py-0.5 sm:gap-2">
+      <div className="scroll-fade-inline-end flex min-w-0 flex-1 scrollbar-none items-center gap-1 overflow-x-auto py-0.5 max-sm:pe-6 sm:gap-2">
         <ComposerPlusMenu
           disabled={disabled}
           selectedFileIds={selectedFileIds}
@@ -85,6 +87,7 @@ export function ComposerToolbar({
           variant={controlVariant}
           showLabel={showModelLabel}
         />
+        <ComposerEffortChip effortModel={selectedModel} />
         {/* Only while research is on: a chip naming the mode, opening the same panel as the
             "+" menu. Research off leaves the row without a globe at all. */}
         {canResearch && research.mode !== ResearchMode.NONE ? (

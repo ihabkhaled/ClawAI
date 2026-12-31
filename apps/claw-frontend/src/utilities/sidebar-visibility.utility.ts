@@ -30,27 +30,6 @@ function canAccessItem(
   return true;
 }
 
-// Filters the flat mobile bottom-nav tabs with the SAME route requirements the
-// sidebar uses. The bottom nav used to render its four tabs unconditionally,
-// so a Free user saw "Models" on a phone although the sidebar hid it and the
-// page itself refused them.
-export function filterMobileBottomNavItems<T extends { href: string }>(
-  items: readonly T[],
-  canPermission: (permission: Permission) => boolean,
-  canFeature: (feature: PlanFeature) => boolean,
-): T[] {
-  return items.filter((item) => {
-    const required = requiredRequirementForPath(item.href);
-    if (required === null) {
-      return true;
-    }
-    if (required.permission !== undefined && !canPermission(required.permission)) {
-      return false;
-    }
-    return required.feature === undefined || canFeature(required.feature);
-  });
-}
-
 // Applies the product-feature answer (ADR-242) to the entries that carry one:
 // unlisted ones are dropped (hidden, or still loading), locked ones are marked.
 // Admin entries carry no feature, so an operator can always reach the switch.

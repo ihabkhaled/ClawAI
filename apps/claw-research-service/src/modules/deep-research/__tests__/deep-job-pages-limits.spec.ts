@@ -44,15 +44,18 @@ function build(limits: Partial<DeepWorkerLimits>) {
   }));
   const job = makeJob({ maxPages: 20 });
   const tried = new Set<string>();
+  const heartbeat = vi.fn(async () => ({ cancelRequested: false, finishing: false }));
+  const checkpoint = vi.fn(async (input: { triedSourceIds?: string[] }) => {
+    for (const id of input.triedSourceIds ?? []) {
+      tried.add(id);
+    }
+    return job;
+  });
   const manager = new DeepJobPagesManager(
     { fetchPage } as never,
     {
-      checkpoint: vi.fn(async (input: { triedSourceIds?: string[] }) => {
-        for (const id of input.triedSourceIds ?? []) {
-          tried.add(id);
-        }
-        return job;
-      }),
+      checkpoint,
+      heartbeat,
     } as never,
     {
       briefs: async () =>
@@ -71,7 +74,7 @@ function build(limits: Partial<DeepWorkerLimits>) {
     startedAt: Date.now(),
   };
   const input = { tunables: TUNABLES, bounds: deepJobBoundsOf(job, TUNABLES), draining: false };
-  return { manager, fetchPage, context, input };
+  return { manager, fetchPage, context, input, heartbeat, checkpoint };
 }
 
 const excludedOf = (call: unknown[]): readonly FetchStrategyKind[] =>
@@ -120,6 +123,32 @@ describe('the page phase under the worker limits', () => {
     const allowed = fetchPage.mock.calls.filter((call) => excludedOf(call).length === 0).length;
     expect(allowed).toBe(Math.ceil(asked / 2));
   });
+
+  it.each([
+    ['cancels', { cancelRequested: true, finishing: false }],
+    ['finishes', { cancelRequested: false, finishing: true }],
+  ])(
+    'starts no further page once the owner %s, and gives those places back',
+    async (_how, held) => {
+      const { manager, fetchPage, context, input, heartbeat, checkpoint } = build({
+        fetchesTotal: 1,
+        fetchesPerJob: 6,
+      });
+      heartbeat
+        .mockResolvedValueOnce({ cancelRequested: false, finishing: false })
+        .mockResolvedValue(held);
+
+      await manager.run(context, input);
+
+      expect(fetchPage).toHaveBeenCalledTimes(1);
+      const [charge, record] = checkpoint.mock.calls.map(([call]) => call as DeepJobCheckpoint);
+      const unread = (charge?.add?.pagesUsed ?? 0) - 1;
+      expect(unread).toBeGreaterThan(0);
+      expect(record?.add).toMatchObject({ pagesRead: 1, pagesUsed: -unread });
+      expect(record?.untriedSourceIds).toHaveLength(unread);
+      expect(checkpoint).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it('reads one page at a time when the total says one', async () => {
     const { manager, fetchPage, context, input } = build({ fetchesTotal: 1, fetchesPerJob: 6 });
@@ -293,7 +322,10 @@ describe('the page phase under the worker limits', () => {
     });
     const manager = new DeepJobPagesManager(
       { fetchPage } as never,
-      { checkpoint: vi.fn(async () => job) } as never,
+      {
+        checkpoint: vi.fn(async () => job),
+        heartbeat: async () => ({ cancelRequested: false, finishing: false }),
+      } as never,
       {
         briefs: async () => sources,
         readTotals: async () => ({ hosts: new Map(), types: new Map(), languages: new Map() }),

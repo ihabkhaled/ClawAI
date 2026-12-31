@@ -31,6 +31,8 @@ export function buildSnapshotMessages(messages: ChatMessage[]): SnapshotMessage[
       providerLabel: toDisplayLabel(message.provider),
       modelLabel: toDisplayLabel(message.model),
       originalCreatedAt: message.createdAt,
+      answerStopped: hasFlag(message, 'answerStopped'),
+      answerTruncated: hasFlag(message, 'truncatedAtContextLimit'),
       assetSources: extractAssetSources(message),
     }));
 }
@@ -52,7 +54,7 @@ function isPublishable(message: ChatMessage): boolean {
   return (
     PUBLISHABLE_ROLES.includes(message.role) &&
     message.content.trim().length > 0 &&
-    !isErrorMessage(message)
+    !hasFlag(message, 'error')
   );
 }
 
@@ -87,11 +89,12 @@ function extractAssetSources(message: ChatMessage): SnapshotAssetSource[] {
     }));
 }
 
-function isErrorMessage(message: ChatMessage): boolean {
+/** One yes-or-no fact of a message's metadata. Only the boolean is read, never copied text. */
+function hasFlag(message: ChatMessage, key: string): boolean {
   const metadata = message.metadata;
   return typeof metadata !== 'object' || metadata === null || Array.isArray(metadata)
     ? false
-    : (metadata as Record<string, unknown>)['error'] === true;
+    : Object.entries(metadata).some(([name, value]) => name === key && value === true);
 }
 
 // A single pathological message must not be able to make a public page

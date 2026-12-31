@@ -703,3 +703,22 @@ describe('a provider refusing one of our vendor tools', () => {
     expect(credit).toBeInstanceOf(ProviderCreditExhaustedException);
   });
 });
+
+describe('sanitizeUserFacingErrorMessage: transport errors never name a host', () => {
+  it.each([
+    'lib-invalid.invalid did not resolve to any address',
+    'getaddrinfo ENOTFOUND internal-host',
+    'connect ECONNREFUSED 10.0.0.5:11434',
+    'refusing the internal host name redis',
+    'db.internal answered with a redirect',
+    'fetch failed',
+  ])('replaces %s', (message) => {
+    expect(sanitizeUserFacingErrorMessage(message, 'safe')).toBe('safe');
+  });
+
+  it('keeps a plain sentence', () => {
+    expect(sanitizeUserFacingErrorMessage('The model returned no answer.', 'safe')).toBe(
+      'The model returned no answer.',
+    );
+  });
+});

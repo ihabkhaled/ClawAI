@@ -3,6 +3,7 @@
 import { Brain, Plus } from 'lucide-react';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { AuditList } from '@/components/memory/audit-list';
@@ -41,6 +42,7 @@ export default function MemoryPage(): React.ReactElement {
     isLoading,
     isError,
     error,
+    retry,
     suggestions,
     isSuggestionsLoading,
     auditEntries,
@@ -77,9 +79,7 @@ export default function MemoryPage(): React.ReactElement {
     return (
       <div>
         <PageHeader title={t('memory.title')} description={t('memory.description')} />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-destructive text-sm">{error?.message ?? t('memory.loadFailed')}</p>
-        </div>
+        <ErrorState title={t('memory.loadFailed')} error={error} onRetry={retry} />
       </div>
     );
   }

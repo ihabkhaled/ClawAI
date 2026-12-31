@@ -81,7 +81,7 @@ export function HighlightModelsStep({
       )}
       {models.selected.length < limits.minModels ? (
         <p className="text-muted-foreground text-xs">
-          {t('highlights.wizard.invalidModels', { min: limits.minModels })}
+          {pluralText(t, locale, 'highlights.wizard.invalidModels', limits.minModels)}
         </p>
       ) : null}
       {showsFramesNotice ? (

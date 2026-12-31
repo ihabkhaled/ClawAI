@@ -51,7 +51,7 @@ export function useMemoryPage() {
     return f;
   }, [filterType, filterScope, filterSource, filterSensitivity, search]);
 
-  const { memories, isLoading, isError, error } = useMemories(filters);
+  const { memories, isLoading, isError, error, refetch } = useMemories(filters);
   const { suggestions, isLoading: isSuggestionsLoading } = useMemorySuggestions({
     status: MemorySuggestionStatus.PENDING,
   });
@@ -121,6 +121,7 @@ export function useMemoryPage() {
     isLoading,
     isError,
     error,
+    retry: () => void refetch(),
     suggestions,
     isSuggestionsLoading,
     auditEntries,

@@ -10,6 +10,9 @@ export const planAffordabilityHi: PlanAffordabilityTranslation = {
   tokensLabel: 'क्रेडिट को जितने टोकन खरीदने हैं',
   inputShareLabel: 'मिश्रित कीमत में इनपुट का हिस्सा (%)',
   periodLabel: 'अवधि (दिन)',
+  invalidTokens: '1 से 1,000,000,000 तक की पूर्ण संख्या दर्ज करें।',
+  invalidInputShare: '0 से 100 तक का हिस्सा दर्ज करें।',
+  invalidPeriod: '1 से 366 दिनों की पूर्ण संख्या दर्ज करें।',
   preview: 'पूर्वावलोकन',
   settingsLink: 'सेटिंग्स खोलें',
   pricesUnavailable:

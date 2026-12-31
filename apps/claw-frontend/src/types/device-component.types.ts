@@ -30,6 +30,7 @@ export type PairingEmptyStateProps = {
 
 export type DeviceStatusBadgeProps = {
   status: Device['status'];
+  t: TranslateFunction;
 };
 
 export type DeviceListRowProps = {

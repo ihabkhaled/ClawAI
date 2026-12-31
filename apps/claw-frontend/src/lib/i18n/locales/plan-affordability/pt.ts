@@ -10,6 +10,9 @@ export const planAffordabilityPt: PlanAffordabilityTranslation = {
   tokensLabel: 'Tokens que o crédito tem de comprar',
   inputShareLabel: 'Parte de entrada no preço combinado (%)',
   periodLabel: 'Período (dias)',
+  invalidTokens: 'Insira um número inteiro de 1 a 1.000.000.000.',
+  invalidInputShare: 'Insira uma participação de 0 a 100.',
+  invalidPeriod: 'Insira um número inteiro de dias de 1 a 366.',
   preview: 'Pré-visualizar',
   settingsLink: 'Abrir definições',
   pricesUnavailable:

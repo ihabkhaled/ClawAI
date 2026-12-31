@@ -132,7 +132,7 @@ export type HighlightsLocaleTranslation = {
     invalidClipCount: string;
     invalidClipLength: string;
     invalidCategories: string;
-    invalidModels: string;
+    invalidModels: PluralForms;
     narratedNote: string;
     modelsError: string;
     modelsPartial: string;

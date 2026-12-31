@@ -21,11 +21,22 @@ eligibility answer is not `SWITCHED_OFF`, `NOT_ON_PLAN` or `PLAN_UNREADABLE`.
 - Search is debounced (300 ms, at most 200 characters). With a search and no chosen sort the order is relevance.
 - Filters: status, where it started, billing, language, date range, has a report.
 - Polling only while a listed job is live and younger than 25 hours; a finished page is never asked again.
-- Row actions: open, cancel (working jobs), export Markdown or PDF (finished jobs with a report; the same export path
+- Row actions: open, cancel (working jobs, after the same confirm box as the job page, `DeepResearchCancelDialog`), export Markdown or PDF (finished jobs with a report; the same export path
   as the chat's "Download as" menu: Markdown in the browser, PDF through the file service), delete after a confirm box.
 - Empty, "nothing matches", loading and error states each have their own text.
 
+## The job page (2026-12-31)
+
+- After a cancel is accepted the badge reads "Cancelling" until the job is over, and no second cancel is offered.
+- A job that ended without a written report has a list of its sources instead (`hasReport: false`). It is shown read-only:
+  no edit, versions or translation, and `GET .../report` is not asked (it answers 409).
+- When the text of some sources came with the search results, their number is shown apart, because they do not count
+  towards the page limit.
+
 ## The start form
+
+A start opens the new job's page. When a job is already running, the notice links to it. A number of searches outside
+the allowed range shows the range under the field, so a disabled Start has a reason.
 
 Report model through the shared `ModelPicker` ("my default model" is the picker's auto value, never a typed id), an
 optional focus box (300 characters), and the allowance line (how many jobs are left this month). When the monthly

@@ -30,8 +30,8 @@ export class SearchDailyBudgetService {
     @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
-  /** Takes one call from the vendor's budget for today; false when none is left. A free provider takes nothing. */
-  async tryTake(provider: BilledProviderRow, now: Date = new Date()): Promise<boolean> {
+  /** Takes `calls` billed calls from the vendor's budget for today, all or none. A free provider takes nothing. */
+  async tryTake(provider: BilledProviderRow, now: Date = new Date(), calls = 1): Promise<boolean> {
     if (!isPaidSearchProvider(provider)) {
       return true;
     }
@@ -46,12 +46,12 @@ export class SearchDailyBudgetService {
       : `${SEARCH_DAILY_KEY_PREFIX}${searchVendorOf(provider)}:`;
     const key = `${prefix}${now.toISOString().slice(0, 10)}`;
     try {
-      const used = await this.add(key, 1);
+      const used = await this.add(key, calls);
       if (used <= cap) {
         return true;
       }
       // Given back, so the counter stays the number of calls sent and a raised cap works the same day.
-      await this.add(key, -1);
+      await this.add(key, -calls);
       return false;
     } catch (error) {
       this.logger.warn(`search.daily_budget_unreadable ${describeErrorForLog(error)}`);

@@ -370,6 +370,10 @@ export const en: TranslationDictionary = {
       'We could not complete the sign-in. Please check your connection and try again in a moment.',
     checkEmailTitle: 'Confirm your email address',
     checkEmailSubtitle: 'Your account has been created. We have sent a confirmation link to:',
+    checkEmailSubtitleNotSent:
+      'Your account has been created, but the confirmation email could not be sent yet. Your address:',
+    checkEmailSubtitleNotSentNoAddress:
+      'Your account has been created, but the confirmation email could not be sent yet.',
     checkEmailSubtitleNoAddress:
       'Your account has been created. We have sent a confirmation link to the address you registered with.',
     checkEmailBlockedTitle: 'You cannot sign in yet',
@@ -1305,6 +1309,8 @@ export const en: TranslationDictionary = {
         genericWithCode: 'Something went wrong (code {code}). Please try again.',
       },
     },
+    threadMissingTitle: 'Chat not found',
+    threadMissingDescription: 'It was deleted, or you do not have access to it.',
     threadDeleted: 'Thread deleted',
     threadDeleteFailed: 'Failed to delete thread',
     threadUpdateFailed: 'Failed to update thread',
@@ -1318,6 +1324,8 @@ export const en: TranslationDictionary = {
     allProvidersFailed: 'All providers failed to generate a response',
     errors: {
       planTrialExpired: 'Your free trial has ended. Choose a paid plan to continue using AI.',
+      attachmentNotFound:
+        'An attached file is not available. Remove it, attach it again and resend.',
       messageNotEditable: 'You can only edit your own message.',
       messageEditUnchanged: 'The message is unchanged.',
       dailyTokenLimitExceeded: 'You have exceeded your daily token limit.',
@@ -1459,6 +1467,7 @@ export const en: TranslationDictionary = {
       videoNote: 'Video note',
       video: 'Video',
       stillUploadingRefusal: 'Wait for the attachment to finish uploading before sending.',
+      failedRefusal: 'An attached file failed. Remove it or attach it again before sending.',
       tooMany: 'You can attach up to {max} files per message.',
       remove: 'Remove {name}',
       cancelUpload: 'Cancel uploading {name}',
@@ -1809,6 +1818,8 @@ export const en: TranslationDictionary = {
     redactedPlaceholder: '(redacted — content hidden)',
   },
   connectors: {
+    deleteConfirmTitle: 'Delete connector?',
+    deleteConfirmDesc: '"{name}" and its models will be removed. This cannot be undone.',
     title: 'Connectors',
     description: 'Manage your AI provider connections',
     createConnector: 'Create Connector',
@@ -2002,7 +2013,8 @@ export const en: TranslationDictionary = {
     uploadFailed: 'Failed to upload file',
     loadFailed: 'Failed to load files.',
     loadingFiles: 'Loading files...',
-    allTypesAccepted: 'All file types accepted',
+    acceptedTypes:
+      'Documents, images, audio, video, code and archives. Some file types are not supported.',
     chunkIndex: 'Chunk #{index}',
     chunksTitle: 'File chunks',
     dropFileHere: 'Drop file here',
@@ -2438,6 +2450,8 @@ export const en: TranslationDictionary = {
     ipAddress: 'IP Address',
   },
   admin: {
+    deactivateConfirmTitle: 'Deactivate user?',
+    deactivateConfirmDesc: '{username} will be signed out and cannot sign in until reactivated.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2856,6 +2870,12 @@ export const en: TranslationDictionary = {
       rename: 'Rename',
       scopesHeading: 'Scopes',
       revokedBanner: 'This device has been revoked',
+      lastSeen: 'Last seen: {time}',
+      statusActive: 'Active',
+      statusRevoked: 'Revoked',
+      hostLabel: 'Host',
+      sessionsLabel: 'Sessions',
+      refreshTokensLabel: 'Refresh tokens',
     },
     langEnglish: 'English',
     langArabic: 'Arabic',
@@ -3074,6 +3094,7 @@ export const en: TranslationDictionary = {
         'Add a second-pass Critic LLM that scores the answer and flags issues for the Judge.',
       modelLabel: 'Critic Model',
       modelPlaceholder: 'Select a critic model',
+      modelRequired: 'Pick a critic model, or turn Critic Review off.',
       notRequested: 'Critic was not requested for this review.',
     },
     attachments: {
@@ -3613,6 +3634,7 @@ export const en: TranslationDictionary = {
       active_runs: 'Active runs',
       dlq_backlog: 'DLQ backlog',
       connectors_title: 'Connectors',
+      never: 'Never',
       col: {
         connector: 'Connector',
         freshness: 'Freshness',
@@ -4775,6 +4797,14 @@ export const en: TranslationDictionary = {
       needsAttention: 'Needs attention',
       hasSuggestion: 'Has suggestion',
       reset: 'Reset filters',
+      typeLabels: {
+        EMAIL: 'Email',
+        MESSAGE: 'Message',
+        TICKET: 'Ticket',
+        PULL_REQUEST: 'Pull request',
+        ISSUE: 'Issue',
+        MEETING: 'Meeting',
+      },
     },
     row: {
       needsAttention: 'Needs attention',
@@ -5482,6 +5512,8 @@ export const en: TranslationDictionary = {
     description: 'Manage user accounts, roles, plans, verification, and access',
   },
   adminRoles: {
+    deleteConfirmTitle: 'Delete role?',
+    deleteConfirmDesc: 'The role "{name}" will be removed. This cannot be undone.',
     title: 'Roles',
     description: 'Manage custom roles and the permissions granted to each.',
     addRole: 'New Role',
@@ -5508,7 +5540,7 @@ export const en: TranslationDictionary = {
       name: 'Name',
       namePlaceholder: 'Content Editor',
       slug: 'Slug',
-      slugHelp: 'Lowercase, kebab-case identifier. Cannot be changed later.',
+      slugHelp: 'Uppercase letters, numbers and underscores. Cannot be changed later.',
       description: 'Description',
       isAssignable: 'Assignable to users',
     },
@@ -5546,6 +5578,9 @@ export const en: TranslationDictionary = {
     empty: 'No plan information available.',
     dailyQuota: 'Daily token quota',
     allowedModels: 'Allowed models',
+    modelClassesIncluded: 'Models your plan includes, by cost level:',
+    someModelsNotIncluded:
+      'Some models are not included in your plan. The model list in chat marks them.',
     allModelsAllowed: 'All models are available on your plan.',
     featuresIncluded: 'Included features',
     noPlanTitle: 'No plan assigned',
@@ -5823,6 +5858,8 @@ export const en: TranslationDictionary = {
       buyLater: 'When this starts, you can buy credit on the My plan page.',
       buyNow: 'You can buy credit on the My plan page.',
       buyLink: 'Open My plan',
+      trialEnded:
+        'Your free trial has ended. This account does not include free chat or free video. Choose a paid plan to keep using AI.',
     },
     credit: {
       trialEnded:
@@ -5963,6 +6000,14 @@ export const en: TranslationDictionary = {
       chargedInCurrency:
         'You will be charged in {currency}. The exact amount is confirmed at checkout.',
       startFailed: 'We could not start checkout. Please try again.',
+    },
+    returnPage: {
+      successTitle: 'Payment confirmed',
+      successDescription:
+        'Your payment went through. Open Billing to see your plan and credit. You can also close this page.',
+      unconfirmedTitle: 'We could not confirm this payment here',
+      unconfirmedDescription:
+        'Please do not pay again yet. Open Billing first: if the payment went through, your plan or credit shows there.',
     },
     gatewayDialog: {
       title: 'Secure checkout',

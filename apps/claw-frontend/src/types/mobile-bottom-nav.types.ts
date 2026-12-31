@@ -1,37 +1,24 @@
-import type { LucideIcon } from 'lucide-react';
+import type { FocusEvent, RefObject } from 'react';
 
-/**
- * Primary navigation item that appears in the mobile bottom navigation bar.
- *
- * The mobile nav surfaces a fixed set of high-traffic routes (Chat, Models,
- * Files, Context) plus a synthetic "More" entry that opens the full sidebar
- * for everything else.
- */
-export type MobileBottomNavItem = {
-  /** Stable identifier used as React key. */
-  id: string;
-  /** Translation key for the visible label (e.g. 'nav.chat'). */
-  labelKey: string;
-  /** lucide-react icon component rendered inside the tab. */
-  icon: LucideIcon;
-  /** Concrete route to navigate to when the tab is pressed. */
-  href: string;
-};
+import type { SidebarItem } from '@/constants/sidebar.constants';
 
 /**
  * Return shape for the mobile bottom-nav controller hook.
  */
 export type UseMobileBottomNavReturn = {
-  /** The tabs this user may open — filtered by route permission and plan feature. */
-  items: readonly MobileBottomNavItem[];
-  /** The current route, used by the renderer to compute active state. */
-  pathname: string;
+  revealFocused: (event: FocusEvent<HTMLElement>) => void;
+  /** The Chat entry, fixed first. Absent when the side menu does not list it. */
+  chat: SidebarItem | undefined;
+  /** Every other entry the side menu lists for this user, in its order. */
+  items: readonly SidebarItem[];
+  /** The scrolling list, so the active tab can be brought into view. */
+  scrollRef: RefObject<HTMLUListElement | null>;
   /** Opens the full sidebar, or closes it when it is open (the "More" button). */
   toggleSidebar: () => void;
   /** Whether the full sidebar is open now. */
   isSidebarOpen: boolean;
-  /** Whether a given href should render as the active tab. */
-  isActive: (href: string) => boolean;
+  /** Whether an entry, or one of its pages, is the current route. */
+  isActive: (item: SidebarItem) => boolean;
 };
 
 /**
@@ -40,6 +27,6 @@ export type UseMobileBottomNavReturn = {
  * sidebar open rather than navigating to a route.
  */
 export type MobileBottomNavLinkProps = {
-  item: MobileBottomNavItem;
+  item: SidebarItem;
   isActive: boolean;
 };

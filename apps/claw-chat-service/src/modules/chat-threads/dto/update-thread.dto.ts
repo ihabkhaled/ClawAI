@@ -3,7 +3,12 @@ import { RoutingMode } from '../../../generated/prisma';
 
 export const updateThreadSchema = z
   .object({
-    title: z.string().max(255, 'Title must be at most 255 characters').optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Title must not be blank')
+      .max(255, 'Title must be at most 255 characters')
+      .optional(),
     isPinned: z.boolean().optional(),
     isArchived: z.boolean().optional(),
     routingMode: z.nativeEnum(RoutingMode).optional(),

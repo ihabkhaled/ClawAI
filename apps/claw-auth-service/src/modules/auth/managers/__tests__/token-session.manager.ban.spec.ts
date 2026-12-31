@@ -53,6 +53,7 @@ describe('TokenSessionManager with the ban gate (real AccountBanGateService)', (
     findSessionByRefreshTokenHash: Mock;
     findUserById: Mock;
     rotateSession: Mock;
+    findSessionById: Mock;
     revokeSessionFamily: Mock;
   };
   let clearBan: Mock;
@@ -66,6 +67,7 @@ describe('TokenSessionManager with the ban gate (real AccountBanGateService)', (
       findSessionByRefreshTokenHash: vi.fn().mockResolvedValue(session),
       findUserById: vi.fn().mockResolvedValue(active),
       rotateSession: vi.fn().mockResolvedValue({ id: 'session-2' }),
+      findSessionById: vi.fn(),
       revokeSessionFamily: vi.fn().mockResolvedValue(['session-1']),
     };
     clearBan = vi.fn().mockResolvedValue(undefined);

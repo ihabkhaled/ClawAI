@@ -51,7 +51,6 @@ const mockRepository = (): Record<keyof AuthRepository, Mock> => ({
   findSessionById: vi.fn(),
   rotateSession: vi.fn(),
   revokeSessionFamily: vi.fn(),
-  revokeSessionForUser: vi.fn(),
   deleteSession: vi.fn().mockResolvedValue(void 0),
   deleteExpiredSessions: vi.fn().mockResolvedValue(0),
 });

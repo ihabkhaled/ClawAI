@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { SyncHealthDashboardView } from '@/components/workspace/sync-health-dashboard';
 import { SyncHealthRow } from '@/components/workspace/sync-health-row';
 import { FreshnessBand } from '@/enums/freshness-band.enum';
 import { WorkspaceConnectorStatus } from '@/enums/workspace-connector-status.enum';
@@ -41,5 +42,39 @@ describe('SyncHealthRow mobile layout', () => {
       'data-label',
       'workspaceSync.dashboard.col.connector',
     );
+  });
+});
+
+describe('SyncHealth readable values', () => {
+  it('shows the provider name and a translated status, never the raw enum', () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <SyncHealthRow row={row} t={(key) => key} />
+        </tbody>
+      </table>,
+    );
+
+    expect(container.textContent).toContain('workspaceConnectors.connected');
+    expect(container.textContent).not.toContain('CONNECTED');
+    expect(container.textContent).not.toContain('GITHUB');
+  });
+
+  it('shows the last scheduler tick as an age, not an ISO timestamp', () => {
+    const lastTickAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    const { container } = render(
+      <SyncHealthDashboardView
+        t={(key) => key}
+        dashboard={{
+          generatedAt: lastTickAt,
+          connectors: [],
+          providerSummaries: [],
+          scheduler: { enabled: true, lastTickAt, activeRuns: 0, dlqBacklog: 0 },
+        }}
+      />,
+    );
+
+    expect(container.textContent).not.toContain(lastTickAt);
+    expect(container.textContent).toContain('5 minutes ago');
   });
 });

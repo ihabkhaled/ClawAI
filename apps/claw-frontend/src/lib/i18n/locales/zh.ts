@@ -353,6 +353,8 @@ export const zh: TranslationDictionary = {
     loginUnknownDescription: '登录未能完成。请检查您的网络连接，稍后再试。',
     checkEmailTitle: '验证您的邮箱地址',
     checkEmailSubtitle: '您的账户已创建。我们已将确认链接发送至：',
+    checkEmailSubtitleNotSent: '您的账户已创建，但确认邮件尚未能发出。您的邮箱地址：',
+    checkEmailSubtitleNotSentNoAddress: '您的账户已创建，但确认邮件尚未能发出。',
     checkEmailSubtitleNoAddress: '您的账户已创建。我们已将确认链接发送至您注册时使用的邮箱地址。',
     checkEmailBlockedTitle: '您暂时还无法登录',
     checkEmailBlockedBody:
@@ -1231,6 +1233,8 @@ export const zh: TranslationDictionary = {
         genericWithCode: '出了点问题（代码 {code}），请重试。',
       },
     },
+    threadMissingTitle: '找不到该聊天',
+    threadMissingDescription: '它已被删除，或者您无权访问。',
     threadDeleted: '话题已删除',
     threadDeleteFailed: '删除话题失败',
     threadUpdateFailed: '更新线程失败',
@@ -1244,6 +1248,7 @@ export const zh: TranslationDictionary = {
     allProvidersFailed: '所有提供商均未能生成响应',
     errors: {
       planTrialExpired: '您的免费试用已结束。请选择付费方案以继续使用 AI。',
+      attachmentNotFound: '有一个附件不可用。请移除后重新添加，再发送一次。',
       messageNotEditable: '您只能编辑自己的消息。',
       messageEditUnchanged: '消息没有变化。',
       dailyTokenLimitExceeded: '您已超出每日令牌限制。',
@@ -1374,6 +1379,7 @@ export const zh: TranslationDictionary = {
       videoNote: '视频留言',
       video: '视频',
       stillUploadingRefusal: '请等待附件上传完成后再发送。',
+      failedRefusal: '有附件上传失败。请移除或重新添加后再发送。',
       tooMany: '每条消息最多可附加 {max} 个文件。',
       remove: '移除 {name}',
       cancelUpload: '取消上传 {name}',
@@ -1718,6 +1724,8 @@ export const zh: TranslationDictionary = {
     redactedPlaceholder: '（已编辑 - 内容已隐藏）',
   },
   connectors: {
+    deleteConfirmTitle: '删除连接器？',
+    deleteConfirmDesc: '“{name}”及其模型将被移除。此操作无法撤销。',
     title: '连接器',
     description: '管理您的 AI 提供商连接',
     createConnector: '创建连接器',
@@ -1907,7 +1915,7 @@ export const zh: TranslationDictionary = {
     uploadFailed: '上传文件失败',
     loadFailed: '加载文件失败。',
     loadingFiles: '正在加载文件...',
-    allTypesAccepted: '接受所有文件类型',
+    acceptedTypes: '支持文档、图片、音频、视频、代码和压缩包。部分文件类型不受支持。',
     chunkIndex: '块#{index}',
     chunksTitle: '文件块',
     dropFileHere: '将文件拖放到此处',
@@ -2334,6 +2342,8 @@ export const zh: TranslationDictionary = {
     ipAddress: 'IP地址',
   },
   admin: {
+    deactivateConfirmTitle: '停用用户？',
+    deactivateConfirmDesc: '{username} 将被登出，重新启用前无法登录。',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2733,6 +2743,12 @@ export const zh: TranslationDictionary = {
       rename: '重命名',
       scopesHeading: '范围',
       revokedBanner: '该设备已被撤销',
+      lastSeen: '上次在线：{time}',
+      statusActive: '有效',
+      statusRevoked: '已撤销',
+      hostLabel: '主机',
+      sessionsLabel: '会话',
+      refreshTokensLabel: '刷新令牌',
     },
     langEnglish: '英语',
     langArabic: '阿拉伯',
@@ -2947,6 +2963,7 @@ export const zh: TranslationDictionary = {
       enabledHint: '添加第二轮评论家法学硕士，对答案进行评分并为法官标记问题。',
       modelLabel: '批评家模型',
       modelPlaceholder: '选择评论家模型',
+      modelRequired: '请选择评论家模型，或关闭评论家审核。',
       notRequested: '没有要求评论家进行此评论。',
     },
     attachments: {
@@ -3458,6 +3475,7 @@ export const zh: TranslationDictionary = {
       active_runs: '主动跑步',
       dlq_backlog: 'DLQ积压',
       connectors_title: '连接器',
+      never: '从未',
       col: {
         connector: '连接器',
         freshness: '新鲜',
@@ -4590,6 +4608,14 @@ export const zh: TranslationDictionary = {
       needsAttention: '需要注意',
       hasSuggestion: '有建议',
       reset: '重置过滤器',
+      typeLabels: {
+        EMAIL: '邮件',
+        MESSAGE: '消息',
+        TICKET: '工单',
+        PULL_REQUEST: '拉取请求',
+        ISSUE: '议题',
+        MEETING: '会议',
+      },
     },
     row: {
       needsAttention: '需要注意',
@@ -5278,6 +5304,8 @@ export const zh: TranslationDictionary = {
     description: '管理用户账户、角色、方案、验证和访问权限',
   },
   adminRoles: {
+    deleteConfirmTitle: '删除角色？',
+    deleteConfirmDesc: '角色“{name}”将被移除。此操作无法撤销。',
     title: '角色',
     description: '管理自定义角色以及授予每个角色的权限。',
     addRole: '新角色',
@@ -5304,7 +5332,7 @@ export const zh: TranslationDictionary = {
       name: '姓名',
       namePlaceholder: '内容编辑',
       slug: '蛞蝓',
-      slugHelp: '小写、短横线格式的标识符。以后无法更改。',
+      slugHelp: '大写英文字母、数字和下划线。以后无法更改。',
       description: '描述',
       isAssignable: '可分配给用户',
     },
@@ -5342,6 +5370,8 @@ export const zh: TranslationDictionary = {
     empty: '没有可用的计划信息。',
     dailyQuota: '每日代币额度',
     allowedModels: '允许的型号',
+    modelClassesIncluded: '您的计划包含的模型（按费用级别）：',
+    someModelsNotIncluded: '部分模型不包含在您的计划中，聊天的模型列表会标明。',
     allModelsAllowed: '所有型号均可在您的计划中使用。',
     featuresIncluded: '包含的功能',
     noPlanTitle: '没有分配计划',
@@ -5605,6 +5635,8 @@ export const zh: TranslationDictionary = {
       buyLater: '开始后，您可以在“我的套餐”页面购买额度。',
       buyNow: '您可以在“我的套餐”页面购买额度。',
       buyLink: '打开“我的套餐”',
+      trialEnded:
+        '您的免费试用已结束。此账户不包含免费聊天或免费视频。请选择付费套餐以继续使用 AI。',
     },
     credit: {
       trialEnded:
@@ -5738,6 +5770,14 @@ export const zh: TranslationDictionary = {
       chargedExactly: '将向您收取 {amount}。',
       chargedInCurrency: '将以 {currency} 收款。确切金额将在结账时确认。',
       startFailed: '我们无法开始结帐。请再试一次。',
+    },
+    returnPage: {
+      successTitle: '付款已确认',
+      successDescription:
+        '您的付款已成功。请打开“计费”页面查看您的计划和余额，也可以直接关闭此页面。',
+      unconfirmedTitle: '我们无法在此确认这笔付款',
+      unconfirmedDescription:
+        '请先不要再次付款。请先打开“计费”页面：如果付款已成功，您的计划或余额会显示在那里。',
     },
     gatewayDialog: {
       title: '安全结账',

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import { DEEP_RESEARCH_TOPIC_MIN } from '@/constants/deep-research.constants';
 import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
 import { ResearchMode } from '@/enums/research-mode.enum';
 import { useDeepResearchDisclosure } from '@/hooks/research/use-deep-research-disclosure';
@@ -158,6 +159,14 @@ export function useDeepResearchSendGuard({
         showToast.error({
           title: t('common.error'),
           description: t('deepResearch.scope.incomplete'),
+        });
+        return true;
+      }
+      // The server refuses a shorter question with a validation error nobody can read.
+      if (subject.topic.trim().length < DEEP_RESEARCH_TOPIC_MIN) {
+        showToast.error({
+          title: t('common.error'),
+          description: t('validation.tooShort', { min: DEEP_RESEARCH_TOPIC_MIN }),
         });
         return true;
       }

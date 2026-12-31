@@ -2,6 +2,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  CHECKOUT_COMPLETED_STATUS,
   PAYMOB_COMPLETION_MESSAGE_TYPE,
   PAYPAL_COMPLETION_MESSAGE_TYPE,
   PAYPAL_STATE_PATTERN,
@@ -52,8 +53,12 @@ export function usePaypalReturn(): UsePaypalReturnReturn {
           state: state ?? '',
         });
     completion
-      .then(() => {
-        setPhase(BillingReturnPhase.SUCCESS);
+      .then(({ status }) => {
+        setPhase(
+          status === CHECKOUT_COMPLETED_STATUS
+            ? BillingReturnPhase.SUCCESS
+            : BillingReturnPhase.PENDING,
+        );
         const message = {
           type: isPaymob ? PAYMOB_COMPLETION_MESSAGE_TYPE : PAYPAL_COMPLETION_MESSAGE_TYPE,
           sessionId,

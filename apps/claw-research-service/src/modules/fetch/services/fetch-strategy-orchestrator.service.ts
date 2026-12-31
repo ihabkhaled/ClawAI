@@ -17,6 +17,7 @@ import {
   classifyBlockSignal,
   classifyBlockSignalFromError,
 } from '../utilities/block-signal-classifier.utility';
+import { isDomainBlocked } from '../utilities/assert-domain-allowed.utility';
 import { hasTerminalSignal, isStrategyEligible } from '../utilities/escalation-policy.utility';
 import {
   emptyFetchResult,
@@ -254,6 +255,10 @@ export class FetchStrategyOrchestratorService {
         result,
       };
     } catch (error) {
+      // The page redirects to a site an admin blocked: another tier would only contact it.
+      if (isDomainBlocked(error)) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : 'Unknown error';
       const blockSignal = classifyBlockSignalFromError(error, config.kind);
       this.logger.log(

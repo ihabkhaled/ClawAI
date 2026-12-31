@@ -39,6 +39,16 @@ describe('AttachmentInfoClient', () => {
     );
   });
 
+  it('names the files file-service refuses, and never one it merely could not answer for', async () => {
+    httpRequest
+      .mockResolvedValueOnce({ ok: true, status: 200, data: { mimeType: 'image/png' } })
+      .mockResolvedValueOnce({ ok: false, status: 404, data: {} })
+      .mockResolvedValueOnce({ ok: false, status: 503, data: {} })
+      .mockRejectedValueOnce(new Error('timeout'));
+
+    expect(await new AttachmentInfoClient().refusedIds(['a', 'b', 'c', 'd'], 'u')).toEqual(['b']);
+  });
+
   it('asks for the derived text without the bytes', async () => {
     httpRequest.mockResolvedValueOnce({
       ok: true,

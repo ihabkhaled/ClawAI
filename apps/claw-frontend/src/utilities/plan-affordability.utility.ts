@@ -1,3 +1,7 @@
+import {
+  AFFORDABILITY_PERIOD_DAYS_MAX,
+  AFFORDABILITY_TOKENS_MAX,
+} from '@/constants/plan-affordability.constants';
 import { AffordabilityOverrideMode } from '@/enums';
 import type {
   AffordabilityOverrides,
@@ -41,6 +45,21 @@ export function withOverride(
     show: mode === AffordabilityOverrideMode.SHOW ? [...show, entry] : show,
     hide: mode === AffordabilityOverrideMode.HIDE ? [...hide, entry] : hide,
   };
+}
+
+/** The typed fields the preview cannot use. A blank field is fine: it keeps the saved value. */
+export function invalidDraftFields(
+  draft: AffordabilityRuleDraft,
+): (keyof AffordabilityRuleDraft)[] {
+  const rule = draftToRule(draft);
+  const used = {
+    tokens: rule.tokens !== undefined && rule.tokens <= AFFORDABILITY_TOKENS_MAX,
+    inputShare: rule.inputShareBps !== undefined,
+    periodDays: rule.periodDays !== undefined && rule.periodDays <= AFFORDABILITY_PERIOD_DAYS_MAX,
+  };
+  return (Object.keys(used) as (keyof AffordabilityRuleDraft)[]).filter(
+    (field) => draft[field].trim() !== '' && !used[field],
+  );
 }
 
 /** The numbers typed into the preview form; a blank or wrong field keeps the saved value. */

@@ -264,6 +264,8 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'These pages were found but their text could not be read, so the report does not rely on them.',
     counters: '{searches} searches · {read} pages read · {found} found · {duration}',
+    fromSearch:
+      '{count} of these pages arrived with the search results and do not count toward the page limit of {max}.',
     notFoundTitle: 'Job not found',
     notFoundDescription: 'It may have been deleted.',
     keptUntil: 'The report is kept until {date}, then deleted.',

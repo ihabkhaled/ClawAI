@@ -27,6 +27,8 @@ export function PublicSharedMessage({
   timestampLabel,
   modelLabel,
   truncatedLabel,
+  stoppedLabel,
+  cutOffLabel,
   tableLabels,
 }: PublicSharedMessageProps): React.ReactElement {
   const isUser = message.role === MessageRole.USER;
@@ -63,6 +65,12 @@ export function PublicSharedMessage({
           tableLabels={tableLabels}
         />
       </div>
+      {message.answerStopped === true ? (
+        <p className="text-muted-foreground mt-2 text-xs">{stoppedLabel}</p>
+      ) : null}
+      {message.answerTruncated === true ? (
+        <p className="text-muted-foreground mt-2 text-xs">{cutOffLabel}</p>
+      ) : null}
       <PublicSharedAssets
         publicShareId={publicShareId}
         assets={message.assets}

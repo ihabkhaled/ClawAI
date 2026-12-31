@@ -27,6 +27,16 @@ export type EffortModel = {
 export type EffortOptions = {
   enabled: boolean;
   levels: string[];
+  /** With one model picked: the level each pick really sends to it; null = none is sent. */
+  applied?: Record<string, string | null>;
+  /** With one model picked: the level sent when nothing is picked. */
+  defaultLevel?: string | null;
+};
+
+/** The composer's effort chip: the level's name and its accessible label. */
+export type UseComposerEffortChipReturn = {
+  level: string;
+  label: string;
 };
 
 export type ComposerEffortPanelProps = {

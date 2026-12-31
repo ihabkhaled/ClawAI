@@ -509,6 +509,8 @@ Walk through the feature as a real user would:
 
 ## Phase G: Bug Loop
 
+The loop starts after the whole round has been tested, on the full bug list ([rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+
 **Goal:** Systematically fix every bug found during QA.
 
 ### G1. Collect

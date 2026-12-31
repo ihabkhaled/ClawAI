@@ -285,4 +285,6 @@ export type ResearchNumberFieldProps = {
   step?: string;
   min?: number;
   max?: number;
+  /** Shown under the box, in words, when the typed text cannot be saved. */
+  error?: string;
 };

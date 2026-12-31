@@ -34,6 +34,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'The wallet was updated.',
       adjustFailed: 'Could not update the wallet.',
+      userNotFound: 'No user has this ID. Check it and try again.',
     },
   },
   [Locale.AR]: {
@@ -62,6 +63,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'تم تحديث المحفظة.',
       adjustFailed: 'تعذّر تحديث المحفظة.',
+      userNotFound: 'لا يوجد مستخدم بهذا المعرّف. تحقّق منه وأعد المحاولة.',
     },
   },
   [Locale.FR]: {
@@ -91,6 +93,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'Le portefeuille a été mis à jour.',
       adjustFailed: 'Impossible de mettre à jour le portefeuille.',
+      userNotFound: 'Aucun utilisateur n’a cet identifiant. Vérifiez-le et réessayez.',
     },
   },
   [Locale.IT]: {
@@ -120,6 +123,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'Il portafoglio è stato aggiornato.',
       adjustFailed: 'Impossibile aggiornare il portafoglio.',
+      userNotFound: 'Nessun utente ha questo ID. Controllalo e riprova.',
     },
   },
   [Locale.DE]: {
@@ -149,6 +153,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'Die Wallet wurde aktualisiert.',
       adjustFailed: 'Die Wallet konnte nicht aktualisiert werden.',
+      userNotFound: 'Kein Benutzer hat diese ID. Bitte prüfen und erneut versuchen.',
     },
   },
   [Locale.ES]: {
@@ -178,6 +183,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'La cartera se actualizó.',
       adjustFailed: 'No se pudo actualizar la cartera.',
+      userNotFound: 'Ningún usuario tiene este ID. Revísalo e inténtalo de nuevo.',
     },
   },
   [Locale.RU]: {
@@ -207,6 +213,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'Кошелёк обновлён.',
       adjustFailed: 'Не удалось обновить кошелёк.',
+      userNotFound: 'Пользователя с таким ID нет. Проверьте его и повторите попытку.',
     },
   },
   [Locale.PT]: {
@@ -236,6 +243,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'A carteira foi atualizada.',
       adjustFailed: 'Não foi possível atualizar a carteira.',
+      userNotFound: 'Nenhum usuário tem este ID. Verifique e tente novamente.',
     },
   },
   [Locale.HI]: {
@@ -265,6 +273,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'वॉलेट अपडेट हो गया।',
       adjustFailed: 'वॉलेट अपडेट नहीं हो सका।',
+      userNotFound: 'इस ID वाला कोई उपयोगकर्ता नहीं है। इसे जाँचकर फिर कोशिश करें।',
     },
   },
   [Locale.JA]: {
@@ -294,6 +303,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'ウォレットを更新しました。',
       adjustFailed: 'ウォレットを更新できませんでした。',
+      userNotFound: 'この ID のユーザーは存在しません。確認してもう一度お試しください。',
     },
   },
   [Locale.TH]: {
@@ -322,6 +332,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'อัปเดตกระเป๋าเงินแล้ว',
       adjustFailed: 'อัปเดตกระเป๋าเงินไม่สำเร็จ',
+      userNotFound: 'ไม่มีผู้ใช้ที่มี ID นี้ โปรดตรวจสอบแล้วลองอีกครั้ง',
     },
   },
   [Locale.FA]: {
@@ -351,6 +362,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: 'کیف پول به‌روز شد.',
       adjustFailed: 'کیف پول به‌روز نشد.',
+      userNotFound: 'هیچ کاربری با این شناسه وجود ندارد. آن را بررسی کنید و دوباره امتحان کنید.',
     },
   },
   [Locale.ZH]: {
@@ -379,6 +391,7 @@ export const ADMIN_CREDIT_TRANSLATIONS: Record<Locale, AdminCreditLocaleTranslat
       },
       adjustSucceeded: '钱包已更新。',
       adjustFailed: '无法更新钱包。',
+      userNotFound: '没有使用此 ID 的用户。请核对后重试。',
     },
   },
 };

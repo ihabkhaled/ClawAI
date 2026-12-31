@@ -142,6 +142,9 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
     },
     isLoadingPlaceholder: !threadId,
     loadingLabel: t('chat.loadingThread'),
+    isThreadMissing: data.isThreadMissing,
+    threadMissingTitle: t('chat.threadMissingTitle'),
+    threadMissingDescription: t('chat.threadMissingDescription'),
     title,
     thread: data.thread,
     lineageBarProps,
@@ -330,6 +333,7 @@ export const useThreadDetailPage = (): UseThreadDetailPageReturn => {
     composerProps: {
       onSend: data.handleSend,
       isPending: data.isSending,
+      isAnswering: data.isWaitingForResponse,
       selectedModel: data.threadSettings.selectedModel,
       onModelChange: data.threadSettings.handleModelChange,
       threadId,

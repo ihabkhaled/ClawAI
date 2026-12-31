@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 
 import { DEEP_RESEARCH_NOT_FOUND_STATUS } from '@/constants/deep-research-jobs.constants';
 import { DEEP_RESEARCH_POLL_MS } from '@/constants/deep-research.constants';
@@ -16,6 +17,7 @@ export function useDeepResearchJobDetail(): UseDeepResearchJobDetailReturn {
   const params = useParams<{ jobId: string }>();
   const jobId = typeof params.jobId === 'string' ? params.jobId : '';
   const actions = useDeepResearchActions();
+  const [isCancelOpen, setIsCancelOpen] = useState(false);
   const detail = useQuery({
     queryKey: queryKeys.deepResearch.job(jobId),
     queryFn: () => deepResearchRepository.get(jobId),
@@ -41,9 +43,10 @@ export function useDeepResearchJobDetail(): UseDeepResearchJobDetailReturn {
     isNotFound: notFound,
     isError: detail.isError && !notFound,
     isAttaching: actions.isAttaching,
-    isCancelling: actions.cancellingId === jobId,
+    isCancelOpen,
     actionErrorKey: actions.errorKey,
     useInChat: (job) => actions.useInChat(job),
-    cancel: actions.cancel,
+    askCancel: () => setIsCancelOpen(true),
+    dismissCancel: () => setIsCancelOpen(false),
   };
 }

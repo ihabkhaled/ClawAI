@@ -10,10 +10,24 @@ import type { FreeCreditNoticeProps } from '@/types/credit-notice.types';
 import { formatNoticeDate, resolveCreditNoticeView } from '@/utilities/credit-notice.utility';
 
 /** What the Free plan keeps and what needs bought credit, before and after charging is on. */
-export function FreeCreditNotice({ notice }: FreeCreditNoticeProps): ReactElement | null {
+export function FreeCreditNotice({
+  notice,
+  isTrialEnded,
+}: FreeCreditNoticeProps): ReactElement | null {
   const { t, locale } = useTranslation();
   if (notice === null) {
     return null;
+  }
+  // Says only what the account can do, never why its trial ended (rules/43).
+  if (isTrialEnded === true) {
+    return (
+      <aside
+        data-testid="free-credit-notice"
+        className="border-border bg-card mx-auto w-full max-w-5xl rounded-xl border p-4 text-sm sm:p-6"
+      >
+        <p className="text-foreground">{t('billing.creditNotice.trialEnded')}</p>
+      </aside>
+    );
   }
   const { isCharging, date } = resolveCreditNoticeView(notice, new Date());
 

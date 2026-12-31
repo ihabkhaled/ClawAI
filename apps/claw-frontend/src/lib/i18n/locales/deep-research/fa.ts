@@ -76,6 +76,7 @@ export const deepResearchFa: DeepResearchLocaleTranslation = {
     limits:
       'این کار می‌تواند تا {queries} جست‌وجو انجام دهد، تا {pages} صفحه باز کند و تا {minutes} دقیقه اجرا شود.',
     spendStop: 'ممکن است زودتر هم در سقف هزینه یک کار، پیش از استفاده از همه جست‌وجوها، متوقف شود.',
+    searchTexts: 'صفحه‌هایی که متنشان همراه نتایج جست‌وجو می‌رسد در سقف صفحه‌ها حساب نمی‌شوند.',
     usedThisMonth: 'کارهای این ماه: {used} از {monthly}.',
   },
   jobs: {
@@ -152,6 +153,8 @@ export const deepResearchFa: DeepResearchLocaleTranslation = {
     load: 'پژوهش پس‌زمینه بارگذاری نشد.',
   },
   admin: {
+    outOfRange: 'یک عدد صحیح از {min} تا {max} وارد کنید.',
+    onlyValue: 'عدد {max} را وارد کنید یا کادر را خالی بگذارید.',
     title: 'پژوهش پس‌زمینه',
     description:
       'محدودیت‌های کارهای پژوهش عمیق: چند کار هم‌زمان اجرا شود، هر کار تا چه اندازه بزرگ باشد و بودجهٔ ماهانه. تعداد کار ماهانه و قیمت هر طرح در مدیریت، طرح‌ها تنظیم می‌شود.',

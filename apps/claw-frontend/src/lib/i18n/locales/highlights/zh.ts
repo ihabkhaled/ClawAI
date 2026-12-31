@@ -112,7 +112,9 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     invalidClipCount: '请输入 1 到 {max} 的整数。',
     invalidClipLength: '请输入 {min} 到 {max} 的整数秒，较短的在前。',
     invalidCategories: '请至少选择一种时刻。',
-    invalidModels: '请至少选择 {min} 个模型以继续。',
+    invalidModels: fillPluralForms({
+      other: '请至少选择 {count} 个模型以继续。',
+    }),
     narratedNote:
       '剪辑在解说类视频上效果最好。在访谈、播客或直播这类没有脚本的对话中，片段可能从一句话的中间开始或结束。',
     modelsError: '无法加载您可使用的模型列表。',

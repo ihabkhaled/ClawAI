@@ -5,6 +5,7 @@ import { AllowedModelsList } from '@/components/account/allowed-models-list';
 import { PlanCard } from '@/components/account/plan-card';
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
 import { UsageMeter } from '@/components/account/usage-meter';
+import { PlanModelAccessMode } from '@/enums/plan-model-access-mode.enum';
 import { TrialStatus } from '@/enums/trial-status.enum';
 import type {
   EntitlementFeatureGates,
@@ -182,6 +183,53 @@ describe('AllowedModelsList', () => {
   it('renders the all-allowed fallback when the list is empty', () => {
     render(<AllowedModelsList locale="en" models={[]} t={t} />);
     expect(screen.getByText('userPlan.allModelsAllowed')).toBeInTheDocument();
+  });
+
+  it('names the model classes of a plan limited to some, never "all models"', () => {
+    render(
+      <AllowedModelsList
+        locale="en"
+        models={[]}
+        accessMode={PlanModelAccessMode.ALLOW_COST_CLASSES}
+        costClasses={['FREE', 'CHEAP']}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('userPlan.modelClassesIncluded')).toBeInTheDocument();
+    expect(screen.getByText('adminPlans.modelAccess.costClass.CHEAP')).toBeInTheDocument();
+    expect(screen.queryByText('userPlan.allModelsAllowed')).toBeNull();
+  });
+
+  it.each([
+    [PlanModelAccessMode.DENY_ALL, []],
+    [PlanModelAccessMode.ALLOW_LIST, []],
+    [PlanModelAccessMode.ALLOW_COST_CLASSES, []],
+    [PlanModelAccessMode.ALLOW_ALL, ['*']],
+  ])('says none for %s when nothing is granted', (accessMode, hiddenModels) => {
+    render(
+      <AllowedModelsList
+        locale="en"
+        models={[]}
+        accessMode={accessMode}
+        hiddenModels={hiddenModels}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('marketing.pricing.modelAccessNone')).toBeInTheDocument();
+  });
+
+  it('says some models are left out when the plan hides a few', () => {
+    render(
+      <AllowedModelsList
+        locale="en"
+        models={[]}
+        accessMode={PlanModelAccessMode.ALLOW_ALL}
+        hiddenModels={['OPENAI:big']}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('userPlan.someModelsNotIncluded')).toBeInTheDocument();
+    expect(screen.queryByText('userPlan.allModelsAllowed')).toBeNull();
   });
 
   it('renders badges and override for a model entry', () => {

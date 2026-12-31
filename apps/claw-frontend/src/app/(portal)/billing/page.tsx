@@ -39,10 +39,12 @@ export default function BillingPage(): ReactElement {
     view,
     credit,
     freeCreditNotice,
+    isTrialEnded,
     selectPlan,
     confirmPlanSelection,
     isIntervalSwitchBlocked,
     isCheckoutBlocked,
+    hasSubscription,
     t,
     locale,
   } = useBillingPage();
@@ -54,7 +56,7 @@ export default function BillingPage(): ReactElement {
 
       <BillingStatusBanner subscription={subscription.subscription} t={t} locale={locale} />
 
-      <FreeCreditNotice notice={freeCreditNotice} />
+      <FreeCreditNotice notice={freeCreditNotice} isTrialEnded={isTrialEnded} />
 
       {checkout.error !== null ? (
         <BillingErrorBanner message={checkout.error} onDismiss={checkout.clearError} t={t} />
@@ -203,6 +205,9 @@ export default function BillingPage(): ReactElement {
         open={view.targetPlan !== null}
         onOpenChange={view.closePlanChange}
         targetPlan={view.targetPlan}
+        interval={view.interval}
+        isQuoteRequired={hasSubscription}
+        errorMessage={hasSubscription ? planChange.error : checkout.error}
         quote={planChange.quote}
         gateway={view.gateway}
         gateways={gateways.gateways}

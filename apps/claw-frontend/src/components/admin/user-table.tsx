@@ -202,7 +202,12 @@ export function UserTable({
               }
             }}
           >
-            {customRoleOf(roles, user)?.name ?? user.role}
+            <span
+              className="truncate-fixed block max-w-48"
+              title={customRoleOf(roles, user)?.name ?? user.role}
+            >
+              {customRoleOf(roles, user)?.name ?? user.role}
+            </span>
           </Badge>
         ),
     },

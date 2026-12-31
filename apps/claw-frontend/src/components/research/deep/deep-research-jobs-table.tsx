@@ -6,6 +6,7 @@ import { DataTable, type DataTableColumn } from '@/components/common/data-table'
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
+import { DeepResearchCancelDialog } from '@/components/research/deep/deep-research-cancel-dialog';
 import { DeepResearchJobRowActions } from '@/components/research/deep/deep-research-job-row-actions';
 import { DeepResearchJobsToolbar } from '@/components/research/deep/deep-research-jobs-toolbar';
 import { DeepResearchStatusBadge } from '@/components/research/deep/deep-research-status-badge';
@@ -25,7 +26,7 @@ import { formatDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
- * The user's jobs: search, filters, the table, paging and the delete confirmation. A page that
+ * The user's jobs: search, filters, the table, paging and the cancel and delete confirmations. A page that
  * is loading, empty (no jobs, or no match) or failed says so; the previous page stays while the
  * next one loads.
  */
@@ -57,7 +58,12 @@ export function DeepResearchJobsTable({
       key: 'status',
       header: t('deepResearchJobs.columns.status'),
       render: (job) => (
-        <DeepResearchStatusBadge t={t} status={job.status} testId={`deep-job-${job.id}-status`} />
+        <DeepResearchStatusBadge
+          t={t}
+          status={job.status}
+          cancelRequested={job.cancelRequested}
+          testId={`deep-job-${job.id}-status`}
+        />
       ),
     },
     {
@@ -152,6 +158,14 @@ export function DeepResearchJobsTable({
           t={t}
         />
       ) : null}
+      {actions.pendingCancel === null ? null : (
+        <DeepResearchCancelDialog
+          t={t}
+          jobId={actions.pendingCancel.id}
+          money={actions.pendingCancel.money}
+          onClose={actions.dismissCancel}
+        />
+      )}
       <ConfirmDialog
         open={actions.pendingDelete !== null}
         onOpenChange={(open) => (open ? undefined : actions.dismissDelete())}

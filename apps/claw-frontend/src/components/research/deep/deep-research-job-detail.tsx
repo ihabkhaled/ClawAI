@@ -2,6 +2,7 @@ import { ArrowLeft, MessageSquare, Square } from 'lucide-react';
 import Link from 'next/link';
 
 import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
+import { DeepResearchCancelDialog } from '@/components/research/deep/deep-research-cancel-dialog';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
 import { DeepResearchOwnerPauseControls } from '@/components/research/deep/deep-research-owner-pause-controls';
 import { DeepResearchPauseControls } from '@/components/research/deep/deep-research-pause-controls';
@@ -22,6 +23,7 @@ import {
   deepJobDurationMs,
   deepJobEmptyReportKey,
   isCancellableDeepJob,
+  pagesFromSearchOf,
 } from '@/utilities/deep-research-jobs.utility';
 import { deepPauseReasonKey } from '@/utilities/deep-research-status.utility';
 import { formatDuration } from '@/utilities/format-duration.utility';
@@ -33,12 +35,14 @@ export function DeepResearchJobDetail({
   locale,
   job,
   isAttaching,
-  isCancelling,
+  isCancelOpen,
   onUseInChat,
-  onCancel,
+  onAskCancel,
+  onDismissCancel,
 }: DeepResearchJobDetailProps): React.ReactElement {
   const markdown = job.reportMarkdown ?? '';
   const hasMarkdown = markdown.trim() !== '';
+  const searchTexts = pagesFromSearchOf(job);
   const pauseKey = deepPauseReasonKey(job);
   return (
     <div className="flex max-w-full min-w-0 flex-col gap-4" data-testid="deep-job-detail">
@@ -53,7 +57,12 @@ export function DeepResearchJobDetail({
           {job.title}
         </h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <DeepResearchStatusBadge t={t} status={job.status} testId="deep-detail-status" />
+          <DeepResearchStatusBadge
+            t={t}
+            status={job.status}
+            cancelRequested={job.cancelRequested}
+            testId="deep-detail-status"
+          />
           <span className="text-muted-foreground">
             {t('deepResearchJobs.detail.counters', {
               searches: job.queriesUsed,
@@ -63,6 +72,14 @@ export function DeepResearchJobDetail({
             })}
           </span>
         </div>
+        {searchTexts > 0 ? (
+          <p className="text-muted-foreground text-xs" data-testid="deep-detail-search-texts">
+            {t('deepResearchJobs.detail.fromSearch', {
+              count: searchTexts,
+              max: job.caps.maxPages,
+            })}
+          </p>
+        ) : null}
         {pauseKey === null ? null : (
           <p className="text-sm" data-testid="deep-detail-pause">
             {t(pauseKey)}
@@ -99,9 +116,8 @@ export function DeepResearchJobDetail({
             <Button
               variant="outline"
               size="sm"
-              disabled={isCancelling}
               data-testid="deep-detail-cancel"
-              onClick={() => onCancel(job.id)}
+              onClick={onAskCancel}
             >
               <Square className="me-1 h-4 w-4" aria-hidden="true" />
               {t('deepResearchJobs.actions.cancel')}
@@ -109,12 +125,25 @@ export function DeepResearchJobDetail({
           ) : null}
           <DeepResearchOwnerPauseControls job={job} />
         </div>
+        {isCancelOpen ? (
+          <DeepResearchCancelDialog
+            t={t}
+            jobId={job.id}
+            money={job.money}
+            onClose={onDismissCancel}
+          />
+        ) : null}
         {isCancellableDeepJob(job) && !job.cancelRequested ? (
           <PortalDeepResearchPriceRules />
         ) : null}
       </header>
       {hasMarkdown ? (
-        <DeepResearchReportPanel t={t} jobId={job.id} written={markdown} />
+        <DeepResearchReportPanel
+          t={t}
+          jobId={job.id}
+          written={markdown}
+          isWritten={job.hasReport}
+        />
       ) : (
         <Card data-testid="deep-detail-report">
           <CardHeader>

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { GatewaySelect } from '@/components/billing/gateway-select';
+import { PlanCheckoutPrice } from '@/components/billing/plan-checkout-price';
 import { PortalPricingStageNotice } from '@/components/billing/portal-pricing-stage-notice';
 import { ProrationBreakdown } from '@/components/billing/proration-breakdown';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,9 @@ export function PlanChangeDialog({
   open,
   onOpenChange,
   targetPlan,
+  interval,
+  isQuoteRequired,
+  errorMessage,
   quote,
   gateway,
   gateways,
@@ -35,9 +39,15 @@ export function PlanChangeDialog({
 
   // An existing subscriber must have a quote before confirming: the confirm
   // call is keyed by quote id, and the amount shown here is the amount that
-  // will be charged. Never let the button through on a pending quote.
+  // will be charged. Never let the button through on a pending or failed quote.
   const requiresGateway = quote === null || !quote.isScheduledForPeriodEnd;
-  const isBlocked = isQuoting || isConfirming || (requiresGateway && gateways.length === 0);
+  const isBlocked =
+    isQuoting ||
+    isConfirming ||
+    (isQuoteRequired && quote === null) ||
+    (requiresGateway && gateways.length === 0);
+  const settlementCurrency =
+    gateways.find((item) => item.gateway === gateway)?.settlementCurrency ?? null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -53,6 +63,20 @@ export function PlanChangeDialog({
           {!isQuoting && quote !== null ? (
             <ProrationBreakdown quote={quote} t={t} locale={locale} />
           ) : null}
+          {isQuoteRequired ? null : (
+            <PlanCheckoutPrice
+              plan={targetPlan}
+              interval={interval}
+              settlementCurrency={settlementCurrency}
+              t={t}
+              locale={locale}
+            />
+          )}
+          {errorMessage === null ? null : (
+            <p className="text-destructive text-sm" role="alert">
+              {errorMessage}
+            </p>
+          )}
 
           {/* A scheduled downgrade takes no payment, so it needs no gateway. */}
           {requiresGateway && gateways.length > 0 ? (

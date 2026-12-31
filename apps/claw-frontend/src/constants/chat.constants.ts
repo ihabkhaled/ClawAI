@@ -167,6 +167,12 @@ export const NEW_THREAD_DRAFT_KEY = 'new';
  */
 export const IN_THREAD_SEARCH_MIN_LENGTH = 2;
 
+// invariant(wire): mirrors chat-service's in-thread search DTO, which refuses longer text.
+export const IN_THREAD_SEARCH_MAX_LENGTH = 200;
+
+// invariant(wire): mirrors chat-service's thread list DTO, which refuses longer text.
+export const THREAD_LIST_SEARCH_MAX_LENGTH = 255;
+
 /**
  * Rough per-token cost estimates (USD) for common providers.
  * Used only for display — not billing.

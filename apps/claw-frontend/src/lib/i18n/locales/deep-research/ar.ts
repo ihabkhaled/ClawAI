@@ -74,6 +74,7 @@ export const deepResearchAr: DeepResearchLocaleTranslation = {
     limits:
       'قد تُجري هذه المهمة حتى {queries} عملية بحث، وتفتح حتى {pages} صفحة، وتعمل حتى {minutes} دقيقة.',
     spendStop: 'وقد تتوقف أيضًا قبل ذلك عند حد الإنفاق للمهمة الواحدة، قبل استخدام كل عمليات البحث.',
+    searchTexts: 'الصفحات التي يصل نصها مع نتائج البحث لا تُحتسب من حد الصفحات.',
     usedThisMonth: 'مهام هذا الشهر: {used} من {monthly}.',
   },
   jobs: {
@@ -150,6 +151,8 @@ export const deepResearchAr: DeepResearchLocaleTranslation = {
     load: 'تعذّر تحميل البحث في الخلفية.',
   },
   admin: {
+    outOfRange: 'استخدم عددًا صحيحًا من {min} إلى {max}.',
+    onlyValue: 'استخدم {max}، أو اترك الحقل فارغًا.',
     title: 'البحث في الخلفية',
     description:
       'حدود مهام البحث المعمّق: كم مهمة تعمل معًا، وما حجم كل مهمة، والميزانية الشهرية. عدد المهام الشهرية والسعر لكل خطة يُضبطان من الإدارة ثم الباقات.',

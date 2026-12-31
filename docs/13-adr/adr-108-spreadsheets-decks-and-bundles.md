@@ -33,8 +33,14 @@ in the model-generated file path:
      zero means an id.
    - A right-to-left table becomes a right-to-left sheet.
    - With no tables, the text goes on one sheet.
-   - Every text cell is an inline string. The writer cannot emit a formula, so
-     a model's `=HYPERLINK(...)` is text.
+   - Every text cell is an inline string, so a model's `=HYPERLINK(...)` is text.
+   - Amended 2026-12-31: one formula shape is written as a formula,
+     `=SUM|AVERAGE|MIN|MAX|COUNT(B2:B5)` over a range of the same sheet, with its
+     result beside it (`XLSX_PLAIN_FORMULA`). No other sheet, file, address or
+     second function matches, so nothing can reach outside the cells. A table of
+     such totals with the same columns as the table above it is put under that
+     table, where its ranges count the right cells; before, it became a sheet of
+     its own holding the formula as text.
    - exceljs was rejected: 34 MB of dependencies, several years old, and the
      npm audit service was down that day.
 2. **PPTX via `pptxgenjs`.**

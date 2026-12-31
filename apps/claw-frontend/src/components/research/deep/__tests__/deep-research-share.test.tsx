@@ -198,7 +198,7 @@ describe('saving an edit while a link is live', () => {
     render(
       <LocaleProvider initialLocale={Locale.EN} initialDictionary={en}>
         <QueryClientProvider client={new QueryClient()}>
-          <DeepResearchReportPanel t={(key) => key} jobId="job-1" written="Report" />
+          <DeepResearchReportPanel t={(key) => key} jobId="job-1" written="Report" isWritten />
         </QueryClientProvider>
       </LocaleProvider>,
     );

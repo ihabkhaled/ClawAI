@@ -13,6 +13,7 @@ import type {
 } from '@/enums/deep-research-jobs.enum';
 import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
 import type {
+  DeepResearchJobFullDetail,
   DeepResearchJobSourceView,
   DeepResearchListFilters,
   DeepResearchListQuery,
@@ -56,6 +57,12 @@ export function deepJobsPollDelayMs(jobs: readonly DeepResearchJob[], now: numbe
 /** The time a job worked, in milliseconds. */
 export const deepJobDurationMs = (job: Pick<DeepResearchJob, 'activeSeconds'>): number =>
   job.activeSeconds * 1000;
+
+/** Pages whose text came with the search results: they were read, but never opened against the job's page limit. */
+export const pagesFromSearchOf = (
+  job: Pick<DeepResearchJobFullDetail, 'pagesUsed' | 'pagesAttempted' | 'pagesBlocked'>,
+): number =>
+  Math.max(0, (job.pagesAttempted ?? job.pagesUsed) + (job.pagesBlocked ?? 0) - job.pagesUsed);
 
 /** Search text as the box may send it: trimmed, capped. */
 export const clampDeepSearch = (text: string): string =>

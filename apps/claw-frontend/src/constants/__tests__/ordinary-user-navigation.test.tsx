@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '@/app/manifest';
 import { DASHBOARD_QUICK_ACTIONS } from '@/constants/dashboard.constants';
-import { MOBILE_BOTTOM_NAV_ITEMS } from '@/constants/mobile-bottom-nav.constants';
 import { ROUTES } from '@/constants/routes.constants';
 import { SIDEBAR_NAV_ITEMS, type SidebarItem } from '@/constants/sidebar.constants';
 import { Permission, PlanFeature, UserRole } from '@/enums';
@@ -17,10 +16,7 @@ import { useRoutePermissionGuard } from '@/hooks/auth/use-route-permission-guard
 import { useAuthStore } from '@/stores/auth.store';
 import type { UserProfile } from '@/types';
 import { isRouteOpenTo } from '@/utilities/route-permission.utility';
-import {
-  filterMobileBottomNavItems,
-  filterSidebarItems,
-} from '@/utilities/sidebar-visibility.utility';
+import { filterSidebarItems } from '@/utilities/sidebar-visibility.utility';
 
 /**
  * With the route gate on, an ordinary account must never be offered a page that then refuses it.
@@ -101,6 +97,7 @@ const MEANT_FOR_USERS = [
   '/plugins/installed',
   '/pricing',
   '/coding-agent',
+  '/editor-extension',
 ];
 
 function setAccount(role: UserRole, permissions: Permission[]): void {
@@ -157,21 +154,17 @@ describe('an ordinary account is never offered a page the gate refuses', () => {
 
   describe.each(GRANT_SETS)('with %s', (_grantName, grants) => {
     it.each(PLANS)(
-      'every sidebar and bottom-nav link opens (%s)',
+      'every sidebar link, which the bottom bar repeats, opens (%s)',
       async (_planName, gates) => {
         planGates = gates;
         setAccount(UserRole.USER, grants);
         const can = (permission: Permission): boolean => grants.includes(permission);
         const has = (feature: PlanFeature): boolean => gates[feature] === true;
         const sidebar = flatten(filterSidebarItems(SIDEBAR_NAV_ITEMS, can, has));
-        const bottomNav = filterMobileBottomNavItems(MOBILE_BOTTOM_NAV_ITEMS, can, has).map(
-          (item) => item.href,
-        );
 
         expect(sidebar).toContain(ROUTES.CHAT);
         expect(sidebar).not.toContain(ROUTES.DASHBOARD);
-        expect(bottomNav).toContain(ROUTES.CHAT);
-        await expect(refusedAmong([...new Set([...sidebar, ...bottomNav])])).resolves.toEqual([]);
+        await expect(refusedAmong([...new Set(sidebar)])).resolves.toEqual([]);
       },
       60_000,
     );

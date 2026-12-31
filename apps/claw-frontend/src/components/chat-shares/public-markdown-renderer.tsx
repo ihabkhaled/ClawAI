@@ -47,11 +47,12 @@ export function PublicMarkdownRenderer({
   truncatedLabel,
   tableLabels,
   mathPlugins = null,
+  maxChars = PUBLIC_MESSAGE_MAX_RENDER_CHARS,
 }: PublicMarkdownRendererProps): React.ReactElement {
   const shortened = shortenMarkdownTables(content);
-  const isTruncated = shortened.markdown.length > PUBLIC_MESSAGE_MAX_RENDER_CHARS;
+  const isTruncated = shortened.markdown.length > maxChars;
   const markdown = isTruncated
-    ? capShortenedMarkdown(shortened.markdown, PUBLIC_MESSAGE_MAX_RENDER_CHARS)
+    ? capShortenedMarkdown(shortened.markdown, maxChars)
     : shortened.markdown;
 
   const math = preparePublicMath(markdown);

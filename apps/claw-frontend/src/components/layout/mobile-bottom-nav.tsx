@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 
 export function MobileBottomNav(): React.ReactElement {
   const { t } = useTranslation();
-  const { items, toggleSidebar, isSidebarOpen, isActive } = useMobileBottomNav();
+  const { chat, items, scrollRef, revealFocused, toggleSidebar, isSidebarOpen, isActive } =
+    useMobileBottomNav();
 
   return (
     <nav
@@ -26,13 +27,25 @@ export function MobileBottomNav(): React.ReactElement {
       )}
       style={{ height: 'calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom))' }}
     >
-      <ul className="flex h-[var(--mobile-bottom-nav-height)] items-stretch">
-        {items.map((item) => (
-          <li key={item.id} className="flex min-w-0 flex-1">
-            <MobileBottomNavItem item={item} isActive={isActive(item.href)} />
-          </li>
-        ))}
-        <li className="flex min-w-0 flex-1">
+      <div className="flex h-[var(--mobile-bottom-nav-height)] items-stretch">
+        {chat ? (
+          <div className="flex w-min min-w-16 shrink-0">
+            <MobileBottomNavItem item={chat} isActive={isActive(chat)} />
+          </div>
+        ) : null}
+        {/* The only part that scrolls, so the page itself never moves sideways. */}
+        <ul
+          ref={scrollRef}
+          onFocus={revealFocused}
+          className="flex min-w-0 flex-1 scrollbar-none overflow-x-auto overscroll-x-contain"
+        >
+          {items.map((item) => (
+            <li key={item.href} className="flex w-min min-w-20 shrink-0 grow">
+              <MobileBottomNavItem item={item} isActive={isActive(item)} />
+            </li>
+          ))}
+        </ul>
+        <div className="flex w-min min-w-16 shrink-0">
           <Button
             variant="unstyled"
             size="unstyled"
@@ -43,14 +56,14 @@ export function MobileBottomNav(): React.ReactElement {
             className={cn(
               'touch:text-xs relative flex h-full min-h-11 w-full flex-col items-center justify-center gap-1 px-1 text-center text-[10px] leading-tight font-medium sm:text-xs',
               'text-muted-foreground hover:text-foreground transition-colors',
-              'focus-visible:ring-primary/40 focus-visible:ring-2 focus-visible:outline-none',
+              'focus-visible:ring-primary/40 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
             )}
           >
             <Menu className="h-5 w-5 shrink-0" />
             <span className="max-w-full break-words whitespace-normal">{t('nav.more')}</span>
           </Button>
-        </li>
-      </ul>
+        </div>
+      </div>
     </nav>
   );
 }

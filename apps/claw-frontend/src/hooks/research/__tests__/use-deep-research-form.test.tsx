@@ -8,6 +8,7 @@ import { useDeepResearchForm } from '@/hooks/research/use-deep-research-form';
 import type { DeepResearchJobsAllowance } from '@/types/deep-research-jobs.types';
 
 const startMock = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const quoteMock = vi.hoisted(() => vi.fn());
 vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: { start: startMock, quote: quoteMock },

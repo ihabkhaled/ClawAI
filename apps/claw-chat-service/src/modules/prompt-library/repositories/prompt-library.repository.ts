@@ -9,7 +9,7 @@ import {
   type PromptTemplateRecord,
   type UpdatePromptTemplateInput,
 } from '../types/prompt-library.types';
-import { escapeLikePattern } from '../utilities/prompt-template-view.utility';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 
 /**
  * Every query is scoped by `userId`, so a template owned by someone else is

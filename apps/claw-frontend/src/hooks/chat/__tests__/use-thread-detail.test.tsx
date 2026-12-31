@@ -199,6 +199,34 @@ describe('useThreadDetail', () => {
     await waitFor(() => expect(result.current.isWaitingForResponse).toBe(false));
   });
 
+  // A second send cuts the first answer, which is stored after the new message (browser QA B1, 2026-12-31).
+  it('keeps waiting when the reply that lands answers an earlier message', async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const reply = (id: string, sourceMessageId: string): ChatMessage => ({
+      ...buildMessage(id, MessageRole.ASSISTANT),
+      metadata: { sourceMessageId },
+    });
+    virtualizedState.messages = [buildMessage('u1', MessageRole.USER)];
+    const { result, rerender } = renderHook(() => useThreadDetail('thread-race'), { wrapper });
+    act(() => {
+      result.current.startWaitingForResponse();
+    });
+
+    virtualizedState.messages = [
+      buildMessage('u1', MessageRole.USER),
+      buildMessage('u2', MessageRole.USER),
+      reply('a1', 'u1'),
+    ];
+    rerender();
+    await waitFor(() => expect(result.current.isWaitingForResponse).toBe(true));
+
+    virtualizedState.messages = [...virtualizedState.messages, reply('a2', 'u2')];
+    rerender();
+    await waitFor(() => expect(result.current.isWaitingForResponse).toBe(false));
+  });
+
   it('does NOT ask for replay for a run this page just started', async () => {
     // The race that produced "200 then net::ERR_ABORTED, repeatedly": the
     // stream opens before the POST clears the server's replay buffer, so a

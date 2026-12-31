@@ -26,7 +26,7 @@ describe('useAdminCreditPage', () => {
     vi.clearAllMocks();
   });
 
-  it('looks up and adjusts the same trimmed user, then clears the form', () => {
+  it('looks up and adjusts the same trimmed user, then clears the form once it succeeds', () => {
     const request = { amountMicroUsd: 5_000_000, reason: 'goodwill credit' };
     buildRequest.mockReturnValue(request);
     const { result } = renderHook(() => useAdminCreditPage());
@@ -34,8 +34,16 @@ describe('useAdminCreditPage', () => {
     act(() => result.current.submitAdjustment());
 
     expect(lookup).toHaveBeenCalledWith('user-1');
-    expect(adjust).toHaveBeenCalledWith('user-1', request);
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(adjust).toHaveBeenCalledWith('user-1', request, reset);
+  });
+
+  it('keeps the typed values until the server accepts the adjustment', () => {
+    buildRequest.mockReturnValue({ amountMicroUsd: 1, reason: 'goodwill credit' });
+    const { result } = renderHook(() => useAdminCreditPage());
+
+    act(() => result.current.submitAdjustment());
+
+    expect(reset).not.toHaveBeenCalled();
   });
 
   it('does nothing while the form is invalid', () => {

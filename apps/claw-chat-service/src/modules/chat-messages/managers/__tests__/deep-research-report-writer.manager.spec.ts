@@ -910,9 +910,9 @@ describe('the language, the length and the narration of a report', () => {
   });
 
   it.each([
-    [DeepResearchJobSize.STANDARD, 'about 1500 words'],
-    [DeepResearchJobSize.LARGE, 'about 2250 words'],
-    [undefined, 'about 1500 words'],
+    [DeepResearchJobSize.STANDARD, 'at most 1500 words'],
+    [DeepResearchJobSize.LARGE, 'at most 2250 words'],
+    [undefined, 'at most 1500 words'],
   ])("sizes a %s plan's report by its setting", async (size, expected) => {
     const t = build();
     t.client.readEvidence.mockResolvedValue(evidenceWith({ size }));
@@ -928,7 +928,7 @@ describe('the language, the length and the narration of a report', () => {
 
     await t.writer.handle(payload);
 
-    expect(promptOf(t)).toContain('about 375 words');
+    expect(promptOf(t)).toContain('at most 375 words');
     const final = t.messages.updateAssistantContent.mock.calls.at(-1)?.[1] as {
       metadata: { deepResearch: { reportWords: number } };
     };

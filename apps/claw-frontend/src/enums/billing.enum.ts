@@ -51,6 +51,8 @@ export enum BillingGateway {
 export enum BillingReturnPhase {
   COMPLETING = 'COMPLETING',
   SUCCESS = 'SUCCESS',
+  /** The server answered, but the payment is not completed yet. */
+  PENDING = 'PENDING',
   ERROR = 'ERROR',
 }
 

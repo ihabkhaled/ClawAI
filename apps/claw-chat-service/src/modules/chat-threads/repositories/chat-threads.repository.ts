@@ -9,6 +9,7 @@ import type { JsonValue } from '../../../common/types/database-json.types';
 import { takeAdvisoryLock } from '../../../common/utilities/advisory-lock.utility';
 import { threadOriginCondition } from '../utilities/thread-origin.utility';
 import { SortOrder } from '../../../common/enums';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { withCurrentThreadModels } from '../../../common/utilities/model-retirement.utility';
 import {
   THREAD_LINEAGE_BRANCH_LIMIT,
@@ -242,7 +243,8 @@ export class ChatThreadsRepository {
     // up in the web chat list in the first place.
     // CODING_AGENT admits the CLI's threads too (F094): one shared history.
     const origin = threadOriginCondition(filters.origin);
-    const { search, isPinned, isArchived } = filters;
+    const { isPinned, isArchived } = filters;
+    const search = filters.search ? `%${escapeLikePattern(filters.search)}%` : undefined;
     return this.prisma.orm.public.ChatThread.where({ userId: filters.userId })
       .where((thread) =>
         typeof origin === 'string' ? thread.origin.eq(origin) : thread.origin.in(origin.in),
@@ -251,11 +253,10 @@ export class ChatThreadsRepository {
       .with(
         (query) =>
           search !== undefined &&
-          search !== '' &&
           query.where((thread) =>
             or(
-              thread.title.ilike(`%${search}%`),
-              thread.messages.some((message) => message.content.ilike(`%${search}%`)),
+              thread.title.ilike(search),
+              thread.messages.some((message) => message.content.ilike(search)),
             ),
           ),
       );

@@ -15,6 +15,7 @@ import { useTranslation } from '@/lib/i18n';
 import { authRepository } from '@/repositories/auth/auth.repository';
 import type { UseCheckEmailPageReturn } from '@/types';
 import { logger, showToast } from '@/utilities';
+import { resolveCheckEmailSubtitleKey } from '@/utilities/check-email-subtitle.utility';
 import { translateRateLimitError } from '@/utilities/rate-limit.utility';
 
 /**
@@ -106,12 +107,17 @@ export function useCheckEmailPage(): UseCheckEmailPageReturn {
       ? t('auth.checkEmailResendCooldown', { seconds: cooldownSeconds })
       : t(hasResent ? 'auth.checkEmailResendAgain' : 'auth.checkEmailResend');
 
+  const hasAddress = email !== null && email.length > 0;
+  // A resend the server accepted ends the warning: the first failure is no longer the news.
+  const emailDeliveryFailed =
+    !hasResent && searchParams.get(CHECK_EMAIL_DELIVERY_PARAM) === CHECK_EMAIL_DELIVERY_FAILED;
+
   return {
     email,
     // A single flag rather than repeating the null-and-empty check in the
     // component: an address arriving as an empty query param must behave
     // exactly like no address at all.
-    hasAddress: email !== null && email.length > 0,
+    hasAddress,
     loginHref,
     resend,
     isResending: mutation.isPending,
@@ -121,8 +127,8 @@ export function useCheckEmailPage(): UseCheckEmailPageReturn {
     // Set by registration when the account was created but the confirmation
     // email could not be sent. Display-only, like the address: the remedy is
     // the resend button, which behaves the same either way.
-    emailDeliveryFailed:
-      searchParams.get(CHECK_EMAIL_DELIVERY_PARAM) === CHECK_EMAIL_DELIVERY_FAILED,
+    emailDeliveryFailed,
+    subtitleKey: resolveCheckEmailSubtitleKey(hasAddress, emailDeliveryFailed),
     t,
   };
 }

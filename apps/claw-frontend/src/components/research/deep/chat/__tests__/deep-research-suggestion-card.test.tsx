@@ -117,6 +117,11 @@ describe('the AUTO suggestion card', () => {
     expect(await screen.findByTestId('limit-notice')).toBeTruthy();
   });
 
+  it('offers nothing while Deep research is switched off', () => {
+    show({ ...eligibility({}), available: false, allowance: null });
+    expect(screen.queryByTestId('deep-research-suggestion')).toBeNull();
+  });
+
   it('says how many jobs are left and that it uses one, and starts nothing by itself', async () => {
     show(eligibility({}));
     expect(screen.getByText(/uses one of your monthly Deep research jobs/)).toBeTruthy();

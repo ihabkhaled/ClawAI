@@ -4987,6 +4987,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/research/page-pictures/allowed",
+        "source": "apps/claw-research-service/src/modules/fetch/controllers/page-pictures-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/research/runs",
         "source": "apps/claw-research-service/src/modules/research/controllers/research-internal.controller.ts"
       },
@@ -6763,5 +6768,5 @@
     ]
   },
   "generated": true,
-  "total": 1343
+  "total": 1344
 }

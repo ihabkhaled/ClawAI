@@ -71,6 +71,14 @@ describe('ChatShareMapperService', () => {
     const response = mapper.toPublicResponse({ ...SHARE, messages: [MESSAGE] });
     const serialized = JSON.stringify(response);
 
+    it('says that an answer was stopped or cut', () => {
+      const [first] = mapper.toPublicResponse({
+        ...SHARE,
+        messages: [{ ...MESSAGE, answerStopped: true, answerTruncated: false }],
+      }).messages;
+      expect(first).toMatchObject({ answerStopped: true, answerTruncated: false });
+    });
+
     it('never exposes the owner user id', () => {
       expect(serialized).not.toContain('PRIVATE-OWNER-USER-ID');
       expect(Object.keys(response)).not.toContain('ownerUserId');
@@ -101,8 +109,11 @@ describe('ChatShareMapperService', () => {
     it('exposes exactly the approved message fields', () => {
       // An explicit list, not a subset check: this is the allow-list itself, so
       // a field appearing here without somebody editing this line is exactly
-      // what it exists to catch. `assets` was added deliberately in ADR-075.
+      // what it exists to catch. `assets` was added deliberately in ADR-075,
+      // the two answer flags on 2026-12-31 (an unfinished answer must say so).
       expect(Object.keys(response.messages[0] ?? {}).sort()).toEqual([
+        'answerStopped',
+        'answerTruncated',
         'assets',
         'content',
         'createdAt',

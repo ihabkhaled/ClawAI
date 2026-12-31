@@ -101,8 +101,14 @@ export default function SettingsPage() {
                   id="delete-current-password"
                   autoComplete="current-password"
                   disabled={isDeletePending}
+                  aria-invalid={deleteForm.formState.errors.currentPassword !== undefined}
                   {...deleteForm.register('currentPassword')}
                 />
+                {deleteForm.formState.errors.currentPassword ? (
+                  <p role="alert" className="text-destructive text-sm">
+                    {t('settings.currentPasswordRequired')}
+                  </p>
+                ) : null}
               </div>
               <Button type="submit" variant="destructive" disabled={isDeletePending}>
                 {isDeletePending ? t('common.loading') : t('settings.deleteAccount')}

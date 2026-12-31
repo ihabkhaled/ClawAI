@@ -373,6 +373,10 @@ export const it: TranslationDictionary = {
       "Non è stato possibile completare l'accesso. Verifichi la connessione e riprovi tra poco.",
     checkEmailTitle: 'Confermi il Suo indirizzo email',
     checkEmailSubtitle: 'Il Suo account è stato creato. Abbiamo inviato un link di conferma a:',
+    checkEmailSubtitleNotSent:
+      "Il Suo account è stato creato, ma non è stato ancora possibile inviare l'e-mail di conferma. Il Suo indirizzo:",
+    checkEmailSubtitleNotSentNoAddress:
+      "Il Suo account è stato creato, ma non è stato ancora possibile inviare l'e-mail di conferma.",
     checkEmailSubtitleNoAddress:
       "Il Suo account è stato creato. Abbiamo inviato un link di conferma all'indirizzo utilizzato in fase di registrazione.",
     checkEmailBlockedTitle: 'Non può ancora accedere',
@@ -1354,6 +1358,8 @@ export const it: TranslationDictionary = {
         genericWithCode: 'Qualcosa è andato storto (codice {code}). Riprova.',
       },
     },
+    threadMissingTitle: 'Conversazione non trovata',
+    threadMissingDescription: 'È stata eliminata oppure non hai accesso.',
     threadDeleted: 'Conversazione eliminata',
     threadDeleteFailed: 'Eliminazione conversazione non riuscita',
     threadUpdateFailed: 'Aggiornamento conversazione non riuscito',
@@ -1368,6 +1374,8 @@ export const it: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'La tua prova gratuita è terminata. Scegli un piano a pagamento per continuare a usare l’IA.',
+      attachmentNotFound:
+        'Un file allegato non è disponibile. Rimuovilo, allegalo di nuovo e invia ancora.',
       messageNotEditable: 'Puoi modificare solo il tuo messaggio.',
       messageEditUnchanged: 'Il messaggio non è cambiato.',
       dailyTokenLimitExceeded: 'Hai superato il limite giornaliero di token.',
@@ -1515,6 +1523,7 @@ export const it: TranslationDictionary = {
       video: 'Filmato',
       stillUploadingRefusal:
         "Attendi il completamento del caricamento dell'allegato prima di inviare.",
+      failedRefusal: 'Un allegato non è riuscito. Rimuovilo o allegalo di nuovo prima di inviare.',
       tooMany: 'Puoi allegare fino a {max} file per messaggio.',
       remove: 'Rimuovi {name}',
       cancelUpload: 'Annulla il caricamento di {name}',
@@ -1869,6 +1878,9 @@ export const it: TranslationDictionary = {
     redactedPlaceholder: '(redatto — contenuto nascosto)',
   },
   connectors: {
+    deleteConfirmTitle: 'Eliminare il connettore?',
+    deleteConfirmDesc:
+      '"{name}" e i suoi modelli verranno rimossi. L’operazione non può essere annullata.',
     title: 'Connettori',
     description: 'Gestisci le tue connessioni ai provider IA',
     createConnector: 'Crea connettore',
@@ -2066,7 +2078,8 @@ export const it: TranslationDictionary = {
     uploadFailed: 'Caricamento file non riuscito',
     loadFailed: 'Caricamento file non riuscito.',
     loadingFiles: 'Caricamento file...',
-    allTypesAccepted: 'Tutti i tipi di file accettati',
+    acceptedTypes:
+      'Documenti, immagini, audio, video, codice e archivi. Alcuni tipi di file non sono supportati.',
     chunkIndex: 'Blocco #{index}',
     chunksTitle: 'Blocchi del file',
     dropFileHere: 'Trascina qui il file',
@@ -2509,6 +2522,9 @@ export const it: TranslationDictionary = {
     ipAddress: 'Indirizzo IP',
   },
   admin: {
+    deactivateConfirmTitle: 'Disattivare l’utente?',
+    deactivateConfirmDesc:
+      '{username} verrà disconnesso e non potrà accedere finché non sarà riattivato.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2936,6 +2952,12 @@ export const it: TranslationDictionary = {
       rename: 'Rinomina',
       scopesHeading: 'Ambiti',
       revokedBanner: 'Questo dispositivo è stato revocato',
+      lastSeen: 'Ultimo accesso: {time}',
+      statusActive: 'Attivo',
+      statusRevoked: 'Revocato',
+      hostLabel: 'Host',
+      sessionsLabel: 'Sessioni',
+      refreshTokensLabel: 'Token di aggiornamento',
     },
     langEnglish: 'Inglese',
     langArabic: 'Arabo',
@@ -3155,6 +3177,7 @@ export const it: TranslationDictionary = {
         'Aggiunge un secondo LLM critico che valuta la risposta e segnala i problemi al giudice.',
       modelLabel: 'Modello del critico',
       modelPlaceholder: 'Seleziona modello del critico',
+      modelRequired: 'Scegli un modello del critico o disattiva la revisione del critico.',
       notRequested: 'Per questa revisione non è stato richiesto un critico.',
     },
     attachments: {
@@ -3715,6 +3738,7 @@ export const it: TranslationDictionary = {
       active_runs: 'Esecuzioni attive',
       dlq_backlog: 'Arretrato DLQ',
       connectors_title: 'Connettori',
+      never: 'Mai',
       col: {
         connector: 'Connettore',
         freshness: 'Aggiornamento',
@@ -4889,6 +4913,14 @@ export const it: TranslationDictionary = {
       needsAttention: 'Richiede attenzione',
       hasSuggestion: 'Ha suggerimento',
       reset: 'Reimposta filtri',
+      typeLabels: {
+        EMAIL: 'E-mail',
+        MESSAGE: 'Messaggio',
+        TICKET: 'Ticket',
+        PULL_REQUEST: 'Pull request',
+        ISSUE: 'Issue',
+        MEETING: 'Riunione',
+      },
     },
     row: {
       needsAttention: 'Richiede attenzione',
@@ -5611,6 +5643,8 @@ export const it: TranslationDictionary = {
     description: 'Gestisci account utente, ruoli, piani, verifica e accesso',
   },
   adminRoles: {
+    deleteConfirmTitle: 'Eliminare il ruolo?',
+    deleteConfirmDesc: 'Il ruolo "{name}" verrà rimosso. L’operazione non può essere annullata.',
     title: 'Ruoli',
     description: 'Gestisci i ruoli personalizzati e le autorizzazioni concesse a ciascuno.',
     addRole: 'Nuovo ruolo',
@@ -5637,7 +5671,7 @@ export const it: TranslationDictionary = {
       name: 'Nome',
       namePlaceholder: 'Editor di contenuti',
       slug: 'Identificatore',
-      slugHelp: 'Identificatore in minuscolo, formato kebab-case. Non modificabile in seguito.',
+      slugHelp: 'Lettere maiuscole, numeri e trattini bassi. Non modificabile in seguito.',
       description: 'Descrizione',
       isAssignable: 'Assegnabile agli utenti',
     },
@@ -5675,6 +5709,9 @@ export const it: TranslationDictionary = {
     empty: 'Nessuna informazione sul piano disponibile.',
     dailyQuota: 'Quota giornaliera di token',
     allowedModels: 'Modelli consentiti',
+    modelClassesIncluded: 'Modelli inclusi nel tuo piano, per livello di costo:',
+    someModelsNotIncluded:
+      "Alcuni modelli non sono inclusi nel tuo piano. L'elenco dei modelli nella chat li segnala.",
     allModelsAllowed: 'Tutti i modelli sono disponibili nel tuo piano.',
     featuresIncluded: 'Funzionalità incluse',
     noPlanTitle: 'Nessun piano assegnato',
@@ -5956,6 +5993,8 @@ export const it: TranslationDictionary = {
       buyLater: 'Quando partirà, potrai acquistare credito nella pagina Il mio piano.',
       buyNow: 'Puoi acquistare credito nella pagina Il mio piano.',
       buyLink: 'Apri Il mio piano',
+      trialEnded:
+        'La tua prova gratuita è terminata. Questo account non include né chat né video gratuiti. Scegli un piano a pagamento per continuare a usare l’IA.',
     },
     credit: {
       trialEnded:
@@ -6102,6 +6141,14 @@ export const it: TranslationDictionary = {
       chargedInCurrency:
         "L'addebito avverrà in {currency}. L'importo esatto viene confermato al pagamento.",
       startFailed: 'Non è stato possibile avviare il pagamento. Riprova.',
+    },
+    returnPage: {
+      successTitle: 'Pagamento confermato',
+      successDescription:
+        'Il pagamento è andato a buon fine. Apri Fatturazione per vedere il tuo piano e il tuo credito. Puoi anche chiudere questa pagina.',
+      unconfirmedTitle: 'Non siamo riusciti a confermare qui questo pagamento',
+      unconfirmedDescription:
+        'Non pagare di nuovo per ora. Apri prima Fatturazione: se il pagamento è andato a buon fine, lì vedrai il tuo piano o il tuo credito.',
     },
     gatewayDialog: {
       title: 'Pagamento sicuro',

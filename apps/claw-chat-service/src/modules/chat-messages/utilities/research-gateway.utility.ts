@@ -19,7 +19,7 @@
 
 import { Logger } from '@nestjs/common';
 
-import { pagePicturesReplySchema } from '../dto/answer-pictures.dto';
+import { allowedAddressesReplySchema, pagePicturesReplySchema } from '../dto/answer-pictures.dto';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   RESEARCH_GATEWAY_FETCH_TIMEOUT_MS,
@@ -412,4 +412,37 @@ export async function gatewayPagePictures(
     logger.warn(`pagePictures: failed (${error instanceof Error ? error.name : 'unknown'})`);
   }
   return new Map();
+}
+
+/**
+ * Which of these addresses research-service's domain lists allow (asked after a picture's redirects). Never throws: no
+ * answer allows nothing.
+ */
+export async function gatewayAllowedPictureAddresses(
+  urls: readonly string[],
+  timeoutMs: number,
+  baseUrl: string = AppConfig.get().RESEARCH_SERVICE_URL,
+): Promise<ReadonlySet<string>> {
+  if (urls.length === 0) {
+    return new Set();
+  }
+  try {
+    const response = await httpRequest<unknown>({
+      url: `${baseUrl}/api/v1/internal/research/page-pictures/allowed`,
+      method: 'POST',
+      headers: { Authorization: buildInterServiceAuthHeader() },
+      body: { urls },
+      timeoutMs,
+    });
+    const reply = allowedAddressesReplySchema.safeParse(response.data);
+    if (response.ok && reply.success) {
+      return new Set(reply.data.allowed);
+    }
+    logger.warn(`allowedPictureAddresses: no usable answer, status=${String(response.status)}`);
+  } catch (error: unknown) {
+    logger.warn(
+      `allowedPictureAddresses: failed (${error instanceof Error ? error.name : 'unknown'})`,
+    );
+  }
+  return new Set();
 }

@@ -23,6 +23,7 @@ export type AdminCreditTranslation = {
   };
   adjustSucceeded: string;
   adjustFailed: string;
+  userNotFound: string;
 };
 
 export type AdminCreditLocaleTranslation = {

@@ -112,7 +112,9 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     invalidClipCount: 'ใส่จำนวนเต็มตั้งแต่ 1 ถึง {max}',
     invalidClipLength: 'ใส่วินาทีเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max} โดยค่าสั้นอยู่ก่อน',
     invalidCategories: 'เลือกช่วงเวลาอย่างน้อยหนึ่งแบบ',
-    invalidModels: 'เลือกโมเดลอย่างน้อย {min} ตัวเพื่อไปต่อ',
+    invalidModels: fillPluralForms({
+      other: 'เลือกโมเดลอย่างน้อย {count} ตัวเพื่อไปต่อ',
+    }),
     narratedNote:
       'คลิปได้ผลดีที่สุดกับวิดีโอแบบบรรยาย ส่วนการพูดคุยที่ไม่มีบท เช่น สัมภาษณ์ พอดแคสต์ หรือรายการสด คลิปอาจเริ่มหรือจบกลางประโยค',
     modelsError: 'โหลดรายการโมเดลที่คุณใช้ได้ไม่สำเร็จ',

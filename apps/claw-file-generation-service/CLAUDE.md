@@ -82,7 +82,10 @@ npm run prisma:generate  # Regenerate Prisma client
 - New scripts need a font in the image (`fonts-noto-*` in both Dockerfiles). Emoji come from
   `fonts-noto-color-emoji`; mathematical operators are set in Noto Sans Math, because Noto Sans draws "≠" in two pieces.
 - **CSV cells always pass `csvSafeCell`** of `@claw/shared-types` (formula injection), and XLSX cells are
-  inline strings, never formulas. Zip paths from the model always pass
+  inline strings. The one formula written is `XLSX_PLAIN_FORMULA` (SUM, AVERAGE, MIN, MAX or COUNT over one range of
+  the same sheet); never widen it without a hostile case in `xlsx-formula.spec.ts`. All ranges of one workbook together
+  read at most `XLSX_FORMULA_READ_BUDGET_CELLS` cells (the conversion runs on the request thread); past it a formula
+  stays text. Zip paths from the model always pass
   `safeBundlePath` (zip-slip). ADR-108.
 - `parseMarkdownDocument` first runs `repairPipeTables`: a pipe table a model
   wrote without its `|---|` row gets one, or markdown-it reads it as a

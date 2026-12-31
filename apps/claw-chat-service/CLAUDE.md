@@ -3207,3 +3207,9 @@ request body or `ChatThreadsRepository` must call `currentModelFor`. Runbook:
 - `model.delta` stays the only answer; `model.preview` is display only and never stored or logged.
 - `chat.agentPreviewEnabled` stays off until the security review findings in ADR-337 are closed. A provider joins
   `ANSWER_PREVIEW_PROVIDERS` only after a live check of streamed against buffered usage.
+
+## Refusals every new route keeps (2026-12-31)
+
+- A new POST that takes file ids goes through `AttachmentOwnerGuard`; list its field in `named-file-ids.utility.ts`.
+- User text in a Prisma `contains` goes through `escapeLikePattern`.
+- `ChatThreadsService.deleteThread` closes the public share first. Keep that order.

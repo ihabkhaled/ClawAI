@@ -5,7 +5,8 @@ import type { ImageCancelledStateProps } from '@/types';
 
 /**
  * A chat image card whose generation the owner cancelled. Retry is still
- * offered: image-service answers it with a new successor row.
+ * offered: image-service answers it with a new successor row. Also used for a finished picture
+ * that cannot be loaded, where Retry fetches it again.
  */
 export function ImageCancelledState({
   label,

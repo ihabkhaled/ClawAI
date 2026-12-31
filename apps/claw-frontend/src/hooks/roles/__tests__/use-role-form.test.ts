@@ -19,28 +19,28 @@ describe('useRoleForm', () => {
     });
     expect(result.current.fieldErrors.slug).toBeDefined();
     act(() => {
-      result.current.setField('slug', 'editor');
+      result.current.setField('slug', 'CONTENT_EDITOR');
     });
-    expect(result.current.state.slug).toBe('editor');
+    expect(result.current.state.slug).toBe('CONTENT_EDITOR');
     expect(result.current.fieldErrors.slug).toBeUndefined();
   });
 
   it('buildCreateRequest returns a payload for valid input', () => {
     const { result } = renderHook(() => useRoleForm());
     act(() => {
-      result.current.setField('slug', 'editor');
+      result.current.setField('slug', 'CONTENT_EDITOR');
       result.current.setField('name', 'Editor');
     });
     const payload = result.current.buildCreateRequest();
     expect(payload).not.toBeNull();
-    expect(payload?.slug).toBe('editor');
+    expect(payload?.slug).toBe('CONTENT_EDITOR');
     expect(payload?.name).toBe('Editor');
   });
 
   it('omits the description when blank', () => {
     const { result } = renderHook(() => useRoleForm());
     act(() => {
-      result.current.setField('slug', 'editor');
+      result.current.setField('slug', 'CONTENT_EDITOR');
       result.current.setField('name', 'Editor');
       result.current.setField('description', '');
     });
@@ -51,7 +51,7 @@ describe('useRoleForm', () => {
   it('forwards a non-blank description', () => {
     const { result } = renderHook(() => useRoleForm());
     act(() => {
-      result.current.setField('slug', 'editor');
+      result.current.setField('slug', 'CONTENT_EDITOR');
       result.current.setField('name', 'Editor');
       result.current.setField('description', 'Can edit');
     });
@@ -68,4 +68,19 @@ describe('useRoleForm', () => {
     expect(payload).toBeNull();
     expect(result.current.fieldErrors.slug).toBeDefined();
   });
+
+  it.each(['content-editor', 'lower', 'A'])(
+    'refuses the slug %s the server would refuse',
+    (slug) => {
+      const { result } = renderHook(() => useRoleForm());
+      act(() => {
+        result.current.setField('slug', slug);
+        result.current.setField('name', 'Editor');
+      });
+      act(() => {
+        expect(result.current.buildCreateRequest()).toBeNull();
+      });
+      expect(result.current.fieldErrors.slug).toBeDefined();
+    },
+  );
 });

@@ -8,13 +8,14 @@ import { MarkdownRenderer } from '@/lib/markdown';
 import type { DeepResearchReportPanelProps } from '@/types/deep-research-report.types';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
-/** A written report: read it, pick a version or a language, edit it, download what is on screen. */
+/** A written report: read it, pick a version or a language, edit it, download what is on screen. A source list alone is only read. */
 export function DeepResearchReportPanel({
   t,
   jobId,
   written,
+  isWritten,
 }: DeepResearchReportPanelProps): React.ReactElement {
-  const report = useDeepReport(jobId, written);
+  const report = useDeepReport(jobId, written, isWritten);
   const { isLive } = useDeepResearchShareOffered(jobId);
   return (
     <Card data-testid="deep-detail-report">
@@ -23,7 +24,7 @@ export function DeepResearchReportPanel({
           <CardTitle>{t('deepResearchJobs.detail.report')}</CardTitle>
           <CardDescription>{t('deepResearchJobs.detail.reportNote')}</CardDescription>
         </div>
-        <DeepResearchReportToolbar t={t} report={report} />
+        {isWritten ? <DeepResearchReportToolbar t={t} report={report} /> : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {report.errorKey === null ? null : (

@@ -23,7 +23,7 @@ const verdicts = (...list: string[]) => ({
 });
 
 describe('AnswerPicturesManager with the real check', () => {
-  const web = { findOnPages: vi.fn(), read: vi.fn(), store: vi.fn() };
+  const web = { findOnPages: vi.fn(), read: vi.fn(), store: vi.fn(), allowedAddresses: vi.fn() };
   const repository = { claim: vi.fn(), finish: vi.fn() };
   const execution = { generateOnce: vi.fn() };
   const overrides = new Map<string, unknown>();
@@ -49,6 +49,7 @@ describe('AnswerPicturesManager with the real check', () => {
       width: 640,
       height: 480,
     }));
+    web.allowedAddresses.mockResolvedValue(new Set());
     web.store.mockImplementation(async (_user: string, base64: string) => `file:${base64.at(-5)}`);
     repository.finish.mockResolvedValue(true);
     execution.generateOnce.mockResolvedValue(verdicts('SHOW', 'PROTECTED', 'SHOW'));
@@ -65,6 +66,38 @@ describe('AnswerPicturesManager with the real check', () => {
       ],
     });
     expect(web.store).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a picture whose redirect ended on a site the domain lists refuse', async () => {
+    const landings: Record<string, string> = {
+      'https://cdn.example/1.jpg': 'https://img.blocked.example/1.jpg',
+      'https://cdn.example/2.jpg': 'https://img.fine.example/2.jpg',
+    };
+    web.read.mockImplementation(async (url: string) => ({
+      ok: true,
+      base64: `bytes-of-${url}`,
+      width: 640,
+      height: 480,
+      finalUrl: landings[url] ?? url,
+    }));
+    web.allowedAddresses.mockResolvedValue(new Set(['https://img.fine.example/2.jpg']));
+    execution.generateOnce.mockResolvedValue(verdicts('SHOW', 'SHOW'));
+
+    await manager.build(job, [model]);
+
+    expect(web.allowedAddresses).toHaveBeenCalledExactlyOnceWith(
+      ['https://img.blocked.example/1.jpg', 'https://img.fine.example/2.jpg'],
+      expect.any(Number),
+    );
+    const [, , stored] = repository.finish.mock.calls[0] as [
+      string,
+      string,
+      { items: Array<{ url: string }> },
+    ];
+    expect(stored.items.map(({ url }) => url)).toEqual([
+      'https://site2.example/',
+      'https://site3.example/',
+    ]);
   });
 
   it('asks one model once for all pictures, billed to the user as helper vision', async () => {

@@ -19,10 +19,7 @@ export function DeepResearchJobRowActions({
   job,
   actions,
 }: DeepResearchJobRowActionsProps): React.ReactElement {
-  const busy =
-    actions.cancellingId === job.id ||
-    actions.deletingId === job.id ||
-    actions.export.exportingId === job.id;
+  const busy = actions.deletingId === job.id || actions.export.exportingId === job.id;
   const cancellable = isCancellableDeepJob(job) && !job.cancelRequested;
   return (
     <div className="flex items-center gap-1">
@@ -54,7 +51,7 @@ export function DeepResearchJobRowActions({
             <DropdownMenuItem
               disabled={busy}
               data-testid={`deep-job-${job.id}-cancel`}
-              onSelect={() => actions.cancel(job.id)}
+              onSelect={() => actions.askCancel(job)}
             >
               <Square className="me-2 h-4 w-4" aria-hidden="true" />
               {t('deepResearchJobs.actions.cancel')}

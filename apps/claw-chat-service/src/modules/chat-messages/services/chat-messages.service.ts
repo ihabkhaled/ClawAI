@@ -272,6 +272,8 @@ import {
 } from '../utilities/search-continuation.utility';
 import { stoppedSearchAnswer } from '../utilities/stopped-search-answer.utility';
 import { openStopScope } from '../utilities/stop-scope.utility';
+import { isSupersededRun } from '../utilities/superseded-run.utility';
+import { storedErrorKey } from '../utilities/stored-error-key.utility';
 import { StreamCancellationService } from './stream-cancellation.service';
 import { conversationProvenance } from '../utilities/research-url-provenance.utility';
 import type {
@@ -411,6 +413,7 @@ import {
   sanitizeUserFacingErrorMessage,
 } from '../utilities/provider-http-failure.utility';
 import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
+import { RUN_ORDER_FETCH_LIMIT } from '../constants/run-order.constants';
 import {
   isTrivialUserText,
   resolveRoutingContent,
@@ -945,6 +948,8 @@ export class ChatMessagesService implements OnModuleInit {
     await this.streamCancellation?.forgetCarriedStop(dto.threadId);
 
     const message = await this.storeUserMessage(userId, dto, routingMode, quotes, entitlements);
+    // Only once the send is accepted: the answer still running ends, on whichever replica holds it.
+    await this.streamCancellation?.replaceRun(dto.threadId);
 
     this.logger.log(`createMessage: created message ${message.id} in thread ${dto.threadId}`);
     // Marked before the turn is published, so the consumer that answers it
@@ -1263,10 +1268,15 @@ export class ChatMessagesService implements OnModuleInit {
     // every message, so demanding the paid unlock here rejected every free-plan
     // message with PLAN_FEATURE_DISABLED. AUTO is resolved later, and the plan
     // is consulted there: no unlock simply means it resolves to NONE.
+    // Deep research is not part of that unlock (owner, 2026-12-31): auth-service
+    // decides its monthly count, credit and price when the job is admitted, as it
+    // does for the Deep research page. Only the permission is checked here.
+    const isDeepResearch = dto.researchMode === ResearchMode.DEEP_RESEARCH;
     const requireFeature: PlanFeature | undefined =
       dto.researchMode !== undefined &&
       dto.researchMode !== ResearchMode.NONE &&
-      dto.researchMode !== ResearchMode.AUTO
+      dto.researchMode !== ResearchMode.AUTO &&
+      !isDeepResearch
         ? 'allowResearchMode'
         : undefined;
     // The prompt is charged against the allowance BEFORE the provider is
@@ -1279,6 +1289,7 @@ export class ChatMessagesService implements OnModuleInit {
       model: routing.forcedModel,
       promptTokens: estimateTokensFromText(dto.content),
       ...(requireFeature ? { requireFeature } : {}),
+      ...(isDeepResearch ? { requirePermission: Permission.RESEARCH_USE } : {}),
     });
     // Defense-in-depth — also gate the RESEARCH_USE RBAC permission when the
     // research toggle is set. Matches the compare-path gate in
@@ -1333,8 +1344,22 @@ export class ChatMessagesService implements OnModuleInit {
         ? researchMode
         : ResearchMode.NONE;
     }
-    await this.accessControlService.assertResearchAccess(userId);
+    if (researchMode === ResearchMode.DEEP_RESEARCH) {
+      await this.assertDeepResearchPermission(userId);
+    } else {
+      await this.accessControlService.assertResearchAccess(userId);
+    }
     return researchMode;
+  }
+
+  /**
+   * Deep research is not part of the plan's research unlock: auth-service decides its monthly count, credit and price
+   * when the job is admitted, so chat, Compare and the labs ask only for the permission.
+   */
+  private async assertDeepResearchPermission(userId: string): Promise<void> {
+    await this.accessControlService.assertCanSendMessage(userId, {
+      requirePermission: Permission.RESEARCH_USE,
+    });
   }
 
   /** The lab request with its research mode gated; the same object when nothing changed. */
@@ -1706,7 +1731,7 @@ export class ChatMessagesService implements OnModuleInit {
       );
     }
     // Every step of a chain or pipeline is covered, not only the one the surface gated.
-    await this.accessControlService.assertResearchAccess(userId);
+    await this.assertDeepResearchPermission(userId);
     return this.deepSurfaceRun.start({
       kind,
       userId,
@@ -1855,7 +1880,7 @@ export class ChatMessagesService implements OnModuleInit {
       dto.researchMode !== undefined &&
       dto.researchMode !== ResearchMode.NONE &&
       dto.researchMode !== ResearchMode.AUTO;
-    if (asksForResearch) {
+    if (asksForResearch && dto.researchMode !== ResearchMode.DEEP_RESEARCH) {
       features.push('allowResearchMode');
     }
     const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
@@ -2591,6 +2616,7 @@ export class ChatMessagesService implements OnModuleInit {
     // Stored BEFORE the event goes out: the re-run reads the mode from the row.
     await this.applyContextSaveMode(target, contextSaveMode);
     const rerunFields = await this.rerunEventFields(userId, target);
+    await this.streamCancellation?.replaceRun(message.threadId);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: target.id,
       threadId: target.threadId,
@@ -2954,6 +2980,7 @@ export class ChatMessagesService implements OnModuleInit {
     entitlements: UserEntitlements | null,
   ): Promise<void> {
     const rerunFields = await this.rerunEventFields(userId, message);
+    await this.streamCancellation?.replaceRun(message.threadId);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: message.id,
       threadId: message.threadId,
@@ -3307,8 +3334,41 @@ export class ChatMessagesService implements OnModuleInit {
     };
   }
 
+  /** The run's end frame, unless a newer message is waiting: it would end that message's live view. */
+  private async announceCompletion(
+    payload: MessageRoutedData,
+    llmResponse: LlmResponse,
+  ): Promise<void> {
+    if (!(await this.isOvertaken(payload))) {
+      this.chatStreamService.emitCompletion(
+        payload.threadId,
+        llmResponse.provider,
+        llmResponse.model,
+      );
+    }
+  }
+
+  /** Whether a newer message is waiting for its own answer on this thread. Unknown reads as no. */
+  private async isOvertaken(payload: MessageRoutedData): Promise<boolean> {
+    try {
+      const rows = await this.chatMessagesRepository.findRecentByThreadId(
+        payload.threadId,
+        RUN_ORDER_FETCH_LIMIT,
+      );
+      return isSupersededRun(rows, payload.messageId);
+    } catch (error: unknown) {
+      this.logger.warn(`isOvertaken: ${error instanceof Error ? error.message : 'error'}`);
+      return false;
+    }
+  }
+
   /** "Back to the model": the answering model takes over from the steps before it. */
   private async narrateAnswering(payload: MessageRoutedData): Promise<void> {
+    // Nothing came before it on a plain turn, so there is nothing to go back to.
+    const earlier = await this.narration.read(payload.threadId);
+    if (!earlier?.length) {
+      return;
+    }
     await this.narration.append(payload.threadId, {
       kind: NarrationKind.AI_THINKING,
       params: { model: payload.selectedModel ?? '' },
@@ -3442,7 +3502,7 @@ export class ChatMessagesService implements OnModuleInit {
       payload,
       errorMsg,
       errorCode,
-      errorMessageKey,
+      storedErrorKey(errorMessageKey, rawMsg, errorMsg),
       suggestedModels,
     );
     this.chatStreamService.emitError(payload.threadId, errorMsg, {
@@ -3721,11 +3781,7 @@ export class ChatMessagesService implements OnModuleInit {
       llmResponse,
     );
     await this.updateThreadAfterResponse(originalPayload.threadId, llmResponse);
-    this.chatStreamService.emitCompletion(
-      originalPayload.threadId,
-      llmResponse.provider,
-      llmResponse.model,
-    );
+    await this.announceCompletion(originalPayload, llmResponse);
     this.logAssistantResponse(originalPayload, llmResponse);
     const outsideText = await this.memoryOriginOf(
       originalPayload.threadId,

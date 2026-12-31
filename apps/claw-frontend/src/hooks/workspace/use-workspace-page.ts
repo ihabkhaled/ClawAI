@@ -15,7 +15,7 @@ import { useWorkspaceObjects } from './use-workspace-objects';
 export function useWorkspacePage() {
   const [selectedConnector, setSelectedConnector] = useState<WorkspaceConnector | null>(null);
 
-  const { data, isLoading, isError, error } = useWorkspaceConnectors();
+  const { data, isLoading, isError, error, refetch } = useWorkspaceConnectors();
   const {
     data: objectsData,
     isLoading: isObjectsLoading,
@@ -46,6 +46,7 @@ export function useWorkspacePage() {
     isLoading,
     isError,
     error,
+    retry: () => void refetch(),
     selectedConnector,
     setSelectedConnector,
     handleDelete,

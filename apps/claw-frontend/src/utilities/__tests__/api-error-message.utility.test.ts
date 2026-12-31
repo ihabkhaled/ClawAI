@@ -59,6 +59,18 @@ describe('resolveApiErrorMessage', () => {
     expect(message).toBe('translated:chat.quote.sourceMissing');
   });
 
+  it('maps ATTACHMENT_NOT_FOUND to the translated message', () => {
+    const error = new ApiClientError({
+      message: 'An attached file is not available.',
+      status: 404,
+      code: 'ATTACHMENT_NOT_FOUND',
+    });
+
+    expect(resolveApiErrorMessage(error, (key) => `translated:${key}`, 'fallback')).toBe(
+      'translated:chat.errors.attachmentNotFound',
+    );
+  });
+
   it('maps PROMPT_LIBRARY_FULL to the translated limit message', () => {
     const error = new ApiClientError({
       message: 'You can save at most 200 prompts',

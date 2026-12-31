@@ -187,7 +187,10 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 10. **Store ASSISTANT message** -- with token counts, latency, provider metadata, re-routing metadata if applicable, `metadata.citations` (`[{index,title,url,snippet}]`, ≤200, the prompt's own numbering; none when SEARCH_FIRST applied — ADR-133), and on a save turn `metadata.contextSave` (the saved card — ADR-134; the model's note is in the system prompt and repeated after the final user turn via `saveTurnNote`)
     Compare and the lab surfaces store the same `citations` beside `researchTranscript` through
     `surfaceResearchMetaPart`, and rewrite `【n】` with `linkableAnswer` ([ADR-348](../13-adr/adr-348-every-surface-stores-its-numbered-sources.md)).
-11. **SSE emission** -- `emitCompletion()` pushes to connected clients
+11. **SSE emission** -- `emitCompletion()` pushes to connected clients. No end frame is sent for an answer that a
+    newer, still unanswered message overtook (`isSupersededRun`): it would end that message's live view. The narrated
+    "back to the model" line is written only when the turn has earlier narrated steps. A stored failure whose own text
+    named a host, an address or a URL is replaced by a general sentence with `errorMessageKey: chat.allProvidersFailed`
 12. **Publish `message.completed`** -- memory service extracts facts (unless the chat has memory off, or it was a save turn: no `userContent` then); audit logs usage
 
 ## SSE Streaming
@@ -628,8 +631,12 @@ the token budget and reaches chat modes through the shared gateway.
 checks into a single `requireFeature: PlanFeature[]` call:
 `allowCompareMode` (always), plus `allowJudgeMode` when `judgeEnabled`, plus
 `allowCriticReview` when `criticEnabled`, plus `allowResearchMode` when the
-research enricher is requested. A locked plan flag returns `403
+research enricher is requested (not for `DEEP_RESEARCH`, see below). A locked plan flag returns `403
 MODEL_NOT_ALLOWED_FOR_PLAN` before any LLM tokens are spent.
+
+`PATCH /chat-threads/:id` checks the same flags and `JUDGE_USE` when it turns Judge or Critic on (`PLAN_FEATURE_DISABLED`
+or `INSUFFICIENT_PERMISSIONS`, 2026-12-31); before, it saved them and every later message of the thread was refused.
+Turning them off, or saving other settings of a thread that already has them, is never refused.
 
 ## Compare's Comparative Judge (ADR-116)
 
@@ -781,6 +788,13 @@ separate scope (ADR-095's "Revisit when").
 
 ---
 
+## Deep research needs no research unlock (2026-12-31)
+
+A `DEEP_RESEARCH` send, also from the AUTO suggestion card, needs the `RESEARCH_USE` permission but not the plan's
+`allowResearchMode`, exactly like the Deep research page: auth decides the monthly count, the credit and the price when
+the job is admitted. So Starter and Plus start it from chat, Compare and the labs alike. Every other named mode still
+needs the unlock.
+
 ## Deep research on Compare, Consensus, Escalation and the labs (ADR-307, 2026-12-17)
 
 One research job per send, never one per model. At the send a surface (compare, consensus, escalation, repair, decompose, best of N, verifier, cost ensemble, role pack, pipeline) passes its usual gates, then `DeepResearchSurfaceStartManager` admits ONE job exactly as normal chat does (consent `409 DEEP_RESEARCH_CONSENT_REQUIRED`, the monthly count, the one-dollar charge, idempotent `clientRequestId`) and stores the question and the job's card, which keeps the validated request. Before that, `DeepResearchSurfacePreflightManager` checks EVERY model the surface will run (each weak model named, estimates summed over all runs, every step of a chain or pipeline counted) and refuses with `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL` when the sum exceeds the allowance; `POST deep-research/surfaces/preflight` returns the same check. A local-only conversation or a message with no typed text is refused with `DEEP_RESEARCH_NOT_AVAILABLE_HERE`. When `research.deep_job.sources_ready` arrives, `DeepResearchSurfaceRunManager` (Redis lock, done marker, redelivery-safe) reads the evidence, packs it once for the smallest model window among the picked models, and calls the surface's own entry point again inside an async-local scope; every model is given the same sources and the surface then does its normal work (judge picks, consensus merges, escalation climbs). The card ends WRITTEN (sources list), PARTIAL (a plan or quota gate refused the run) or FAILED (no sources), and the result is written back to research-service. A deleted thread falls through to the normal report writer. Regenerate rewrites from the same sources with no new job; editing the question is refused. Public contract: each of the ten response types carries an optional `deepResearch: true`. See `context/chat-surface-parity-map.md`.
@@ -840,6 +854,7 @@ The `ParallelExecutionManager` handles:
 - Each model must belong to a healthy, active connector (or be a local Ollama model)
 - Thread ownership is validated before execution
 - All models share the same assembled context (system prompt, memories, files, history), budgeted for the smallest lane's real window (`laneTargets`, rule 51 item 4)
+- A file from an earlier turn is still given to the model (ADR-152), marked `carried` in `fileDelivery`, and left out of the stored `metadata.fileDelivery`, so an answer lists only the files of its own turn (2026-12-31).
 - Each lane's attachments are resolved against that lane's own model (ADR-120): a text-only lane gets no image bytes, and its `fileDelivery` says so
 
 ## Coding agent conversations are a separate origin
@@ -1997,6 +2012,9 @@ own timeout; a 429 returns in well under a second, so an outage of refusals adds
 - **Stop.** Research holds the thread's Stop key while it runs; a user Stop ends research (evidence kept) and
   `StreamCancellationService.carryStop` leaves a 20 s Redis marker so the answer that follows, on any replica, starts
   stopped. A run replaced by a newer one (`STREAM_RUN_REPLACED_MESSAGE`) is never carried.
+- **A new turn replaces the running one on every replica.** Send, edit and regenerate call `replaceRun(threadId)`: the
+  local controller is aborted as replaced and `claw:chat:replace` tells the other replicas (each ignores its own
+  message). A refused send replaces nothing.
 
 ## Stopped answers are marked (2026-12-31)
 
@@ -2079,7 +2097,8 @@ transcripts) and earlier answers' sources stay in later prompts; planning prompt
   `get_crawled_page`, but a `web_search` or `web_fetch` a model makes anyway needs the plan, no local-only turn, the
   same vetting, and fits in 4 searches and 8 fetches an answer. A refused call returns an error result to the model.
 - **Citations (ADR-133 amendment, 2026-12-01).** Both evidence blocks carry `RESEARCH_CITATION_RULE`; the last-turn
-  reminder asks for `[n]` only when a numbered source exists. `get_crawled_page` carries the page's evidence number
+  reminder asks for `[n]` only when a numbered source exists. Both also ask for a Markdown link to the source, titled and with its
+  exact address, when the user asks for a link (2026-12-31). `get_crawled_page` carries the page's evidence number
   (`numberCrawlPages`, else `n="0"`). A follow-up search on a lane or lab numbers its sources after the shown ones
   (`ResearchEnrichInput.numberSources`) and appends them to the run's `researchTranscript.sources`.
 - Specs: `chat-execution-tool-loop-research-bounds.spec.ts`, `research-citation-instructions.spec.ts`,
@@ -3189,6 +3208,7 @@ With `chat.replyChoiceEnabled` on (default off), the user can pick one lane of a
 - `AnswerPicturesRepository.claim` is one `UPDATE`: one tab or replica does the work, and a run older than
   `workMaxSeconds` may be taken over. `finish` writes only for the run that holds the token.
 - `AnswerPicturesManager.build` runs after the reply: research-service names the pictures, file-service copies them,
+  research-service says whether an address a redirect led to is allowed (`page-pictures/allowed`, no answer = dropped),
   `PictureCheckManager` has one model look at all of them, file-service keeps the allowed ones. Any failure ends as `NONE`.
 - Money: `generateOnce` on `PaygSurface.VISION_HELPER`, workflow `picture-check`: held, settled on measured use, token
   quota checked and counted. The next model is tried only after a failed call, not after a slow one.
@@ -3235,7 +3255,7 @@ Six levels can be picked: Instant (`MINIMAL`), `LOW`,
 
 | Step    | Where                                                            | What happens                                                                                                    |
 | ------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Offered | `GET /chat-messages/effort-options?provider&model`               | `{ enabled, levels }`: the levels the picked model takes. No model (Auto, Compare, labs): all six.              |
+| Offered | `GET /chat-messages/effort-options?provider&model`               | `{ enabled, levels, applied, defaultLevel }`: what the model takes and what each pick really sends it.          |
 | Carried | `X-Claw-Effort` header, `app/interceptors/effort.interceptor.ts` | The one transport for the web app and the coding agent. An unknown value counts as not sent.                    |
 | Stored  | `ChatMessagesRepository` create paths                            | `metadata.effortProfile` on the USER message; regenerate and edit take the picker's current value.              |
 | Scoped  | routed turns, Deep Research surfaces, Runtime V2 loop entry      | The stored value of the turn applies to every model call made for it.                                           |
@@ -3247,6 +3267,10 @@ Six levels can be picked: Instant (`MINIMAL`), `LOW`,
 thinking; or whose redacted body names the request field (`reasoning_effort`, `output_config`, `thinkingLevel` and the
 like) or the refused word itself (``unknown variant `high` ``), which covers error arrays and `detail` lists. Other 400s
 are not retried. A level below the model's lowest is never made up: with nothing lower, the field is dropped.
+
+`applied` maps each pick to the level sent (`null` = none) and `defaultLevel` is what goes out with no pick, both by
+the same `appliedEffort` rule as the call itself, so the menu ticks what is billed. With no model (Auto, Compare,
+labs) neither is returned and all six levels are offered.
 
 **In the web picker** the chat composer and the nine lab pages grey the levels the picked model lacks. Compare runs
 several models at once, so it offers every level and each answer card says when its model ran another one. The
@@ -3317,6 +3341,10 @@ video planner never gets the line. The server does not parse chart blocks: they 
 The report writer prompt now asks who said what and when, and how sure it is (ADR-356). It has no switch: it applies to
 every new report.
 
+Word numbers in these prompts are a maximum, never a target ("at most N words, and fewer when the answer is short"):
+"about N words" made a one-number question a 2,000-word report. Each fact is said once, a claim has at most three
+citations, and sources that agree get one sentence. This is prompt text: the code does not cut a report that ignores it.
+
 ## Update 2026-12-31 - second review of a Deep research report (dark)
 
 When the job bought it and the report is whole, `DeepResearchSecondReviewManager` asks one model other than the writer
@@ -3338,3 +3366,15 @@ The evidence client accepts up to 200 searched languages and a bad language list
 Every public read of a chat share (page, image, RSS, sitemap) asks auth-service `POST /internal/users/blocked`
 for the owner. A blocked owner's share is a 404 and is left out of the feeds; nothing is revoked, so lifting a
 suspension brings it back. No answer from auth-service is a 503. `sitemap-count` does not filter owners.
+
+## Chats, search and attached files: what is refused (2026-12-31)
+
+- **Attached files must be the caller's.** `AttachmentOwnerGuard` (on `ChatMessagesController` and the runtime v2 run
+  controller) asks file-service about every file id a POST names, the mask included. A missing or foreign file is one
+  answer, 404 `ATTACHMENT_NOT_FOUND`. A file-service that is down does not block the send.
+- **Search text is literal.** `escapeLikePattern` (`common/utilities/like-pattern.utility.ts`) escapes `%`, `_` and a backslash
+  before every Prisma `contains`; Prisma does not. The web inputs stop at the server's limits (255 for the chat list, 200
+  inside a chat).
+- **NUL bytes are dropped** by `ZodValidationPipe` before validation: PostgreSQL refuses them and the request was a 500.
+- **Titles are trimmed.** A blank title is a 400 on update and "no title" on create.
+- **Deleting a chat closes its public link:** see [public chat shares](../03-architecture/public-chat-shares.md).

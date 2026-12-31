@@ -6,7 +6,11 @@ import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-r
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { PICKABLE_EFFORTS } from '../constants/turn-effort.constants';
 import type { EffortOptions } from '../types/effort-options.types';
-import { selectableEfforts } from '../utilities/turn-effort.utility';
+import {
+  defaultSentLevel,
+  selectableEfforts,
+  sentLevelsByPick,
+} from '../utilities/turn-effort.utility';
 
 /** Answers the composer: is the effort choice on, and which levels does the picked model take. */
 @Injectable()
@@ -24,6 +28,15 @@ export class EffortOptionsService {
       return { enabled: true, levels: PICKABLE_EFFORTS };
     }
     const supported = await this.capabilities.resolveEffortValues(provider, model);
-    return { enabled: true, levels: selectableEfforts(supported) };
+    const byDefault = readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.lowestEffortByDefault,
+    );
+    return {
+      enabled: true,
+      levels: selectableEfforts(supported),
+      applied: sentLevelsByPick(provider, supported),
+      defaultLevel: byDefault ? defaultSentLevel(provider, supported) : null,
+    };
   }
 }

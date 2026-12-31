@@ -89,9 +89,11 @@ export type UseBillingCheckoutPageReturn = {
   handleCheckout: () => void;
 };
 
+export type PlanChangeRequest = { targetPlanId: string; billingInterval: string };
+
 export type UsePlanChangeReturn = {
   quote: ProrationQuoteView | null;
-  requestQuote: (input: { targetPlanId: string; billingInterval: string }) => void;
+  requestQuote: (input: PlanChangeRequest) => void;
   confirmChange: (gateway: string) => void;
   isQuoting: boolean;
   isConfirming: boolean;
@@ -167,6 +169,8 @@ export type UseBillingPageReturn = {
   planChange: UsePlanChangeReturn;
   /** The subscription is unread, so no purchase may start. */
   isCheckoutBlocked: boolean;
+  /** Paid time is running: picking a plan is a quoted change, not a new purchase. */
+  hasSubscription: boolean;
   isIntervalSwitchBlocked: boolean;
   plans: UseBillingPlansReturn;
   checkout: UseStartCheckoutReturn;
@@ -177,6 +181,7 @@ export type UseBillingPageReturn = {
   // so the two pages cannot disagree about the balance.
   credit: UseCreditPageReturn;
   freeCreditNotice: CreditNotice | null;
+  isTrialEnded: boolean;
   // Chosen by the page controller: a user with no subscription starts a fresh
   // checkout, an existing subscriber goes through quote -> confirm.
   selectPlan: (plan: BillingPlan) => void;

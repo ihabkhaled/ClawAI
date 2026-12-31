@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { ThreadArticleBody } from '@/components/threads/article/thread-article-body';
@@ -240,5 +240,19 @@ describe('ThreadArticleBody', () => {
   it('shows the reading time', () => {
     const { getByTestId } = render(<ThreadArticleBody {...props} markdown="Text" toc={[]} />);
     expect(getByTestId('thread-reading-time').textContent).toBe('5 min read');
+  });
+});
+
+describe('ThreadArticleMarkdown CJK text and maths', () => {
+  it('draws bold beside CJK punctuation and ends a bare link at the sentence', () => {
+    const container = renderArticle('**注意：**这很重要\n\n见 https://example.com/a。然后继续');
+    expect(container.querySelector('strong')?.textContent).toBe('注意：');
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://example.com/a');
+  });
+
+  it('draws maths instead of showing its source', async () => {
+    const container = renderArticle('Area $\\pi r^2$ and \\(x^2\\), price $5.');
+    await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(2));
+    expect(container.textContent).toContain('price $5.');
   });
 });

@@ -699,6 +699,8 @@ ${citation.snippet ?? ''}`);
     }
     if (parts.researchEvidence.length > 0) {
       tokens += estimateTokensFromText(WEB_SOURCE_UNTRUSTED_INSTRUCTION);
+      // The citation rule in the system prompt and the reminder on the last turn are paid for too.
+      tokens += estimateTokensFromText(`${RESEARCH_CITATION_RULE}\n${RESEARCH_GROUNDING_REMINDER}`);
     }
     tokens += estimateTokensFromText(
       formatResearchValidationBlock(parts.researchValidation, parts.researchEvidence) ?? '',

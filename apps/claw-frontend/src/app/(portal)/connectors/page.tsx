@@ -3,6 +3,7 @@
 import { Plus, Plug } from 'lucide-react';
 import Link from 'next/link';
 
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
@@ -11,6 +12,7 @@ import { ConnectorForm } from '@/components/connectors/connector-form';
 import { SkippedProvidersCard } from '@/components/connectors/skipped-providers-card';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
+import { useConfirmAction } from '@/hooks/common/use-confirm-action';
 import { useConnectorsPage } from '@/hooks/connectors/use-connectors-page';
 import { useSkippedProviders } from '@/hooks/connectors/use-skipped-providers';
 import { useTranslation } from '@/lib/i18n';
@@ -103,6 +105,14 @@ export default function ConnectorsPage() {
 
   const { t } = useTranslation();
   const skipped = useSkippedProviders(connectors);
+  const removal = useConfirmAction(deleteConnector, (id) => ({
+    title: t('connectors.deleteConfirmTitle'),
+    description: t('connectors.deleteConfirmDesc', {
+      name: connectors.find((connector) => connector.id === id)?.name ?? '',
+    }),
+    confirmLabel: t('common.delete'),
+    cancelLabel: t('common.cancel'),
+  }));
 
   if (isError) {
     return (
@@ -152,7 +162,7 @@ export default function ConnectorsPage() {
         testConnector={testConnector}
         syncModels={syncModels}
         handleOpenEdit={handleOpenEdit}
-        deleteConnector={deleteConnector}
+        deleteConnector={removal.request}
         isTestPending={isTestPending}
         isSyncPending={isSyncPending}
         t={t}
@@ -165,6 +175,7 @@ export default function ConnectorsPage() {
         isPending={isFormPending}
         connector={editingConnector}
       />
+      <ConfirmDialog {...removal.confirmDialogProps} />
     </div>
   );
 }

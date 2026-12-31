@@ -23,6 +23,7 @@ vi.mock('@/lib/i18n/use-translation', () => ({
 const dataControllerMock = {
   thread: { id: 'thread-123', title: 'Test Thread', routingMode: 'AUTO', lastModel: 'gpt-4o' },
   messages: [],
+  isThreadMissing: false,
   isLoadingThread: false,
   isLoadingMessages: false,
   isWaitingForResponse: false,
@@ -233,6 +234,14 @@ describe('useThreadDetailPage — composes every page-level hook', () => {
     expect(result.current.shellProps.threadQualityPanelProps.judgeEnabled).toBe(false);
     expect(result.current.shellProps.inThreadComparePanelProps.allowJudgeMode).toBe(true);
     expect(result.current.shellProps.backToThreadsHref).toBe('/chat');
+  });
+
+  it('tells the shell when the chat is gone', () => {
+    dataControllerMock.isThreadMissing = true;
+    const { result } = renderHook(() => useThreadDetailPage());
+    dataControllerMock.isThreadMissing = false;
+    expect(result.current.shellProps.isThreadMissing).toBe(true);
+    expect(result.current.shellProps.threadMissingTitle).toBe('chat.threadMissingTitle');
   });
 
   it('wires the side rail with the same actions the header row used to carry', () => {

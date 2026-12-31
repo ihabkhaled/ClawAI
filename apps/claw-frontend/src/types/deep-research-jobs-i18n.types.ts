@@ -258,6 +258,7 @@ export type DeepResearchJobsLocaleTranslation = {
     notOpened: string;
     notOpenedHint: string;
     counters: string;
+    fromSearch: string;
     notFoundTitle: string;
     notFoundDescription: string;
     keptUntil: string;

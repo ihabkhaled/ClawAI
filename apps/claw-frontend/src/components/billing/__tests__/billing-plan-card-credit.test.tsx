@@ -65,6 +65,27 @@ const renderGrid = (planTerms: PlanTerms | null, ownPlanSlug: string | null = 'p
   );
 };
 
+describe('the Free plan card', () => {
+  it('shows its zero price for a billing period it has no row for', () => {
+    render(
+      <PlanComparisonGrid
+        plans={[plan('free', 0)]}
+        subscription={null}
+        assignedPlanSlug={null}
+        ownPlanSlug={null}
+        planTerms={null}
+        interval={BillingInterval.YEARLY}
+        onSelect={vi.fn()}
+        pendingPlanId={null}
+        t={t}
+      />,
+    );
+
+    expect(screen.getByText('$0.00')).toBeInTheDocument();
+    expect(screen.queryByText('billing.plans.unavailableForInterval')).not.toBeInTheDocument();
+  });
+});
+
 describe('the credit on the plan cards', () => {
   it('shows the credit in force on the plan the customer is on, and the active price elsewhere', () => {
     renderGrid({ priceVersion: 1, monthlyCreditMicroUsd: '10000000' });

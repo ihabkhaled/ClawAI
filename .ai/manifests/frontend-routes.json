@@ -752,6 +752,11 @@
       "route": "/deep-research"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/editor-extension/page.tsx",
+      "kind": "page",
+      "route": "/editor-extension"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/files/page.tsx",
       "kind": "page",
       "route": "/files"

@@ -37,7 +37,9 @@ run** — never assumed, never fabricated.
 ## 0a. Every language, split across agents (owner, 2026-12-30)
 
 A test of the site covers **every site language**, with 5 to 6 cases in each, and **one subagent per language**. A large
-test set of any other kind is split across 5 to 10 subagents. One agent never runs a large set alone.
+test set of any other kind is split across 8 to 10 subagents. One agent never runs a large set alone. The order of work
+(test all, fix all at once, one push, production smoke only) is
+[rule 48, Parallel test rounds](48-lint-and-test-only-what-changed.md#parallel-test-rounds).
 
 ## 1. Unit tests are the floor, not the ceiling
 

@@ -4,6 +4,7 @@ import { KeyRound, Package, Plug } from 'lucide-react';
 import Link from 'next/link';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ export default function WorkspacePage(): React.ReactElement {
     isLoading,
     isError,
     error,
+    retry,
     handleDelete,
     handleHealthCheck,
     handleSync,
@@ -44,11 +46,7 @@ export default function WorkspacePage(): React.ReactElement {
           title={t('workspaceConnectors.title')}
           description={t('workspaceConnectors.description')}
         />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-destructive text-sm">
-            {error instanceof Error ? error.message : t('workspaceConnectors.loadFailed')}
-          </p>
-        </div>
+        <ErrorState title={t('workspaceConnectors.loadFailed')} error={error} onRetry={retry} />
       </div>
     );
   }

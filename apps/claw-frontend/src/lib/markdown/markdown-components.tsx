@@ -105,11 +105,13 @@ function Anchor({ children, ...props }: React.JSX.IntrinsicElements['a']): React
   if (citation !== undefined) {
     return <CitationLink citation={citation}>{children}</CitationLink>;
   }
+  // A `#` link is a jump inside this answer (a footnote), never a new tab.
+  const inPage = props.href?.startsWith('#') === true;
   return (
     <a
       className="text-primary focus-visible:ring-ring break-words underline underline-offset-2 hover:no-underline focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
-      target="_blank"
-      rel="noopener noreferrer"
+      target={inPage ? undefined : '_blank'}
+      rel={inPage ? undefined : 'noopener noreferrer'}
       {...props}
     >
       {children}

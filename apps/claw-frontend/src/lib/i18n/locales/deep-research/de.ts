@@ -79,6 +79,7 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
       'Dieser Auftrag darf bis zu {queries} Suchen ausführen, bis zu {pages} Seiten öffnen und bis zu {minutes} Minuten laufen.',
     spendStop:
       'Er kann auch früher am Ausgabenlimit eines Auftrags enden, bevor alle Suchen genutzt sind.',
+    searchTexts: 'Seiten, deren Text mit den Suchergebnissen kommt, zählen nicht zum Seitenlimit.',
     usedThisMonth: 'Aufträge diesen Monat: {used} von {monthly}.',
   },
   jobs: {
@@ -156,6 +157,8 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     load: 'Die Hintergrundrecherche konnte nicht geladen werden.',
   },
   admin: {
+    outOfRange: 'Verwenden Sie eine ganze Zahl von {min} bis {max}.',
+    onlyValue: 'Geben Sie {max} ein oder lassen Sie das Feld leer.',
     title: 'Hintergrundrecherche',
     description:
       'Grenzen für Tiefenrecherche-Aufträge: wie viele gleichzeitig laufen, wie groß jeder sein darf und das Monatsbudget. Die monatliche Auftragszahl und der Preis je Tarif stehen unter Admin, Tarife.',

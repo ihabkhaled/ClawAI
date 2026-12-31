@@ -47,7 +47,7 @@ export function DetailCharts({ detail, t }: DetailSectionProps): ReactElement {
             input: t('usageAnalytics.seriesInput'),
             output: t('usageAnalytics.seriesOutput'),
           })}
-          ariaLabel={t('usageAnalytics.seriesAria')}
+          ariaLabel={t('observabilityExplorer.chartTokens')}
           emptyLabel={empty}
           formatValue={formatCount}
         />

@@ -6,7 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { CreateThreadRequest } from '@/types';
-import { logger, resolveApiErrorMessage, showToast } from '@/utilities';
+import { logger, showToast } from '@/utilities';
 
 export function useCreateThread() {
   const queryClient = useQueryClient();
@@ -30,7 +30,7 @@ export function useCreateThread() {
     },
     onError: (error: Error) => {
       logger.error({ component: 'chat', action: 'create-thread-error', message: error.message });
-      showToast.apiError(error, resolveApiErrorMessage(error, t, t('chat.threadCreateFailed')));
+      showToast.apiError(error, t('chat.threadCreateFailed'), { translate: t });
     },
   });
 

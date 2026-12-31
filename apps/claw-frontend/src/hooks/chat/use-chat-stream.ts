@@ -24,6 +24,7 @@ import { connectSse, isSimpleProgressStreamEvent, logger } from '@/utilities';
 import { applyAnswerSegment } from '@/utilities/answer-segments.utility';
 import { resolveChatStreamError } from '@/utilities/chat-stream-error.utility';
 import { appendLaneDelta } from '@/utilities/lane-live-text.utility';
+import { completePreamble } from '@/utilities/preamble-stage.utility';
 import { createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
 /**
@@ -225,6 +226,17 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     setProgressStages(next);
   }, []);
 
+  // "Request accepted" and "Model selected" get no closing frame: the first words close them.
+  const settlePreambleStages = useCallback((): void => {
+    const next = completePreamble(progressStagesRef.current);
+    if (next === progressStagesRef.current) {
+      return;
+    }
+    progressStagesRef.current = next;
+    setProgressStages(next);
+    setCurrentStageLabel(null);
+  }, []);
+
   // Records a newly seen SSE frame eventId, evicting the oldest tracked id
   // once the bounded cache is full.
   const rememberProcessedEventId = useCallback((eventId: string): void => {
@@ -260,7 +272,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
       const existingIndex = prev.findIndex((stage) => stage.id === stageId);
 
       if (existingIndex === -1) {
-        const next = [...prev, nextStage];
+        const next = [...completePreamble(prev), nextStage];
         progressStagesRef.current = next;
         setProgressStages(next);
         setCurrentStageLabel(nextStage.label);
@@ -380,6 +392,13 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             flushLive(null, true);
             setAnswerSegments((prev) => applyAnswerSegment(prev, parsed.segment));
             return;
+          }
+
+          if (
+            parsed.type === StreamEventType.CONTENT_DELTA ||
+            parsed.type === StreamEventType.REASONING_DELTA
+          ) {
+            settlePreambleStages();
           }
 
           if (parsed.type === StreamEventType.CONTENT_DELTA && !hasReplayGapRef.current) {
@@ -551,6 +570,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     cancelScheduledFlush,
     dropIncompleteText,
     settleActiveStages,
+    settlePreambleStages,
     rememberProcessedEventId,
   ]);
 

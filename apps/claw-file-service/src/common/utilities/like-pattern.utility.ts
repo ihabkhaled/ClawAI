@@ -1,4 +1,12 @@
-/** An `ilike` pattern that finds `value` as plain text: `%`, `_` and `\` in it match themselves. */
+/**
+ * Escapes LIKE metacharacters (backslash first) so user text matches literally: `ilike` takes a
+ * pattern, not plain text.
+ */
+export function escapeLikePattern(text: string): string {
+  return text.replaceAll(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/** An `ilike` pattern that finds `value` anywhere, as plain text. */
 export function containsPattern(value: string): string {
-  return `%${value.replaceAll(/[\\%_]/g, '\\$&')}%`;
+  return `%${escapeLikePattern(value)}%`;
 }

@@ -274,6 +274,8 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'Diese Seiten wurden gefunden, ihr Text konnte aber nicht gelesen werden. Der Bericht stützt sich nicht auf sie.',
     counters: '{searches} Suchen · {read} Seiten gelesen · {found} gefunden · {duration}',
+    fromSearch:
+      '{count} dieser Seiten kamen mit den Suchergebnissen und zählen nicht zum Seitenlimit von {max}.',
     notFoundTitle: 'Auftrag nicht gefunden',
     notFoundDescription: 'Er wurde möglicherweise gelöscht.',
     keptUntil: 'Der Bericht wird bis {date} aufbewahrt und dann gelöscht.',

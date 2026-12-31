@@ -557,6 +557,7 @@ export type {
   ParallelResultsGridProps,
   UpgradeCtaBannerProps,
   ParallelSummaryBarProps,
+  ChatThreadNotFoundProps,
   ChatThreadShellProps,
   InThreadComparePanelProps,
   JudgeRefereeDetailsProps,
@@ -706,6 +707,7 @@ export type {
   UseInThreadSearchReturn,
   UseThreadListDrawerReturn,
   ToastTitleFields,
+  UseRailClearanceReturn,
   UseToasterViewportReturn,
   UsePasswordRotationGuardReturn,
   UseVerifyEmailPageReturn,
@@ -1176,11 +1178,7 @@ export type {
   ResearchTranscriptSource,
   UseResearchTranscriptPanelReturn,
 } from './research-transcript.types';
-export type {
-  MobileBottomNavItem,
-  MobileBottomNavLinkProps,
-  UseMobileBottomNavReturn,
-} from './mobile-bottom-nav.types';
+export type { MobileBottomNavLinkProps, UseMobileBottomNavReturn } from './mobile-bottom-nav.types';
 export type {
   OrchestrationStage,
   OrchestrationStageTimelineProps,
