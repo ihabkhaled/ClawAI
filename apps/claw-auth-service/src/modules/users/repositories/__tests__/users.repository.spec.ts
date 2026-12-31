@@ -119,6 +119,14 @@ describe('UsersRepository', () => {
       expect(findManyArgs.where.OR[0].email).toEqual({ contains: 'admin', mode: 'insensitive' });
     });
 
+    it('reads % and _ in a search as the characters typed', async () => {
+      await repository.findAll({ skip: 0, take: 10, filters: { search: '50%_a' } });
+      expect(prismaMock.user.findMany.mock.calls[0]?.[0].where.OR[1].username).toEqual({
+        contains: String.raw`50\%\_a`,
+        mode: 'insensitive',
+      });
+    });
+
     it('builds empty where clause when no filters provided', async () => {
       await repository.findAll({ skip: 0, take: 10 });
       const findManyArgsCall = prismaMock.user.findMany.mock.calls[0];

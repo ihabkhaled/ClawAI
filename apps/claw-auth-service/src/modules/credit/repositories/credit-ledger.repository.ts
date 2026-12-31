@@ -8,7 +8,7 @@ import { FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED } from '../constants/credit
 import { type CreditLedgerPageQuery, type CreditMonthConsumptionRow } from '../types/credit.types';
 import { type CreditHoldRow, type CreditSpendRow } from '../types/credit-debit-lookup.types';
 import { type CreditRefundableRow } from '../types/credit-job-refund.types';
-import { escapeLikePattern } from '../utilities/like-pattern.utility';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 
 /**
  * Read access to the append-only ledger.

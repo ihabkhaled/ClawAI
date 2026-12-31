@@ -105,13 +105,13 @@ policy), see [Anti-abuse screening](#anti-abuse-screening-incident-2026-11-27).
 
 ### Users (`/api/v1/users`)
 
-| Method | Path | Auth  | Description                |
-| ------ | ---- | ----- | -------------------------- |
-| GET    | /    | ADMIN | List users (paginated)     |
-| GET    | /:id | ADMIN | Get user by ID             |
-| POST   | /    | ADMIN | Create new user            |
-| PATCH  | /:id | ADMIN | Update user (role, status) |
-| DELETE | /:id | ADMIN | Deactivate user            |
+| Method | Path | Auth  | Description                                                   |
+| ------ | ---- | ----- | ------------------------------------------------------------- |
+| GET    | /    | ADMIN | List users (paginated). `search` matches `%` and `_` as typed |
+| GET    | /:id | ADMIN | Get user by ID                                                |
+| POST   | /    | ADMIN | Create new user                                               |
+| PATCH  | /:id | ADMIN | Update user (role, status)                                    |
+| DELETE | /:id | ADMIN | Deactivate user                                               |
 
 ### Trial length and admin trial actions
 

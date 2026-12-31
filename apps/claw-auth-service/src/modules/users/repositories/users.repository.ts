@@ -16,6 +16,7 @@ import { type ClientSurface } from '@claw/shared-types';
 import { PresenceFilter, SortOrder } from '../../../common/enums';
 import { SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
 import { buildTerminationData } from '../../sessions/utilities/termination-data.utility';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { sqlTimestamp } from '../../../common/utilities/sql-param.utility';
 import { presenceCutoff } from '../service.utilities/presence.utility';
 import {
@@ -71,7 +72,7 @@ export class UsersRepository {
   async findActiveProfileByUsername(username: string): Promise<PublicProfileSource | null> {
     const matches = await this.prisma.orm.public.User.where({ status: UserStatus.ACTIVE })
       // Escaped: `_` and `%` in a name are text here, never wildcards.
-      .where((user) => user.username.ilike(username.replaceAll(/[\\%_]/g, '\\$&')))
+      .where((user) => user.username.ilike(escapeLikePattern(username)))
       .select('id', 'username', 'firstName', 'lastName')
       .limit(2)
       .all();
@@ -337,7 +338,7 @@ export class UsersRepository {
     }
 
     if (filters?.search) {
-      const pattern = `%${filters.search}%`;
+      const pattern = `%${escapeLikePattern(filters.search)}%`;
       query = query.where((user) => or(user.email.ilike(pattern), user.username.ilike(pattern)));
     }
 

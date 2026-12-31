@@ -148,6 +148,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "@vercel/nft": {
+      "glob": "^15.0.20"
+    },
     "jsdom": {
       "@napi-rs/canvas": ">=0.1.80 <2"
     },

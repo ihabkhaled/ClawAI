@@ -17,7 +17,8 @@
 | Tests    | **vitest** (every workspace, backend via `unplugin-swc`), **playwright** (E2E) — ADR-099                                                                                                        |
 | Packages | npm workspaces (`packages/*`, `apps/*`)                                                                                                                                                         |
 
-Root `overrides` pins audited transitive dependencies across the workspace.
+Root `overrides` pins audited transitive dependencies across the workspace. `@vercel/nft` (inside the `prisma`
+development package) gets `glob` 15.0.20 or later, because 9.2.0 to 15.0.13 has two open advisories.
 `@xmldom/xmldom` is on `^0.9` (2026-12-25). It reports problems through `onError` by level, and each reader
 says which level refuses the file; DOM types are imported from the package, never from the `dom` lib.
 

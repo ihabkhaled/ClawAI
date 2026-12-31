@@ -89,8 +89,9 @@ The container stops at once with `[migrate] FAILED: ...` and changes nothing.
 
 Put the previous images back. Proven for every service with the real Prisma 7
 command line on an upgraded database: the old ledger is untouched and complete, so
-Prisma 7 finds nothing to do, and the only schema change (lists `NOT NULL`, with their old default) accepts what
-Prisma 7 writes. Two limits:
+Prisma 7 finds nothing to do. The Prisma 7 client then reads every table of all 19 databases, and adding copies of
+existing rows failed only where a copy has to (a repeated unique value, a missing id, a guard trigger): the only
+schema change is lists `NOT NULL`, with their old default. Two limits:
 
 - Rows created meanwhile have `cuid2` ids. Where the older code validated an id with `cuid()`, it can refuse one
   that does not start with `c`. Prefer fixing forward once users have written data.
@@ -113,7 +114,8 @@ production, it must be part of the baseline and of `adoption.json` instead.
 - A query waits at most 20 s for a pool connection (file-service 30 s). There is no separate wait for a
   transaction to start. A transaction may run 5 s unless the caller says otherwise.
 - `updatedAt` is not touched by an upsert that changes nothing.
-- User, plugin, marketplace and highlight-job search treat `%` and `_` as ordinary characters.
+- User, chat, file, memory, marketplace, recipe and highlight-job search treat `%` and `_` as ordinary characters.
+  Model, connector and catalog searches still read them as wildcards, as before.
 - Pages sorted by time break ties by id, so no row is skipped or shown twice.
 
 ## What was proven
