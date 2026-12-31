@@ -7,7 +7,8 @@ import { DeepJobPlannerManager } from '../managers/deep-job-planner.manager';
 import { DeepModelCallService } from '../services/deep-model-call.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { DEFAULT_DEEP_PLANNER_LIMITS as LIMITS } from '../utilities/deep-planner-limits.utility';
-import { emptyPlanState } from '../utilities/deep-job-plan-state.utility';
+import { emptyPlanState, redirectedPlanState } from '../utilities/deep-job-plan-state.utility';
+import { documentFromDraft } from '../utilities/deep-plan-document.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { makeJob } from './deep-research-harness';
 import type { DeepJobSliceContext } from '../types/deep-research.types';
@@ -200,6 +201,50 @@ describe('stage PLANNING', () => {
     expect(await planner(models).ensure(context(searched))).toBe(searched);
     expect(models.service.open).not.toHaveBeenCalled();
     expect(evidence['savePlan']).not.toHaveBeenCalled();
+  });
+
+  describe('a job its owner redirected', () => {
+    const redirected = makeJob({
+      ...job,
+      focus: 'costs in Egypt',
+      queriesUsed: 5,
+      researchPlan: null,
+      planState: redirectedPlanState({
+        planState: { ...initialPlanState({ topic: job.topic, questions: [] }), dryQueries: 4 },
+        researchPlan: documentFromDraft(
+          {
+            version: 1,
+            source: 'MODEL',
+            language: 'en',
+            subQuestions: [],
+            queries: [],
+            languages: ['en'],
+            countries: [],
+          },
+          { catalogSites: [], scheduled: 0, queries: [], reserve: [] },
+        ) as never,
+      }) as never,
+    });
+
+    it('plans again with the new focus and keeps the follow-up rounds it used', async () => {
+      const state = { ...(redirected.planState as object), replan: { gapRounds: 2 } };
+      const models = fakeModels([
+        reply(JSON.stringify({ queries: [{ q: 'solar recycling cost Egypt' }] })),
+      ]);
+      await planner(models).ensure(context({ ...redirected, planState: state as never }));
+      expect(models.calls[0]?.user).toContain('Focus: costs in Egypt');
+      expect((saved[0] as { document: DeepResearchPlanDocument }).document).toMatchObject({
+        gapRounds: 2,
+        queries: [{ query: 'solar recycling cost Egypt' }],
+      });
+    });
+
+    it('still searches for the new focus when no model answers', async () => {
+      await planner(fakeModels([null])).ensure(context(redirected));
+      expect((saved[0] as { document: DeepResearchPlanDocument }).document.queries).toMatchObject([
+        { query: 'solar panel recycling in Europe costs in Egypt', origin: 'CODE' },
+      ]);
+    });
   });
 
   it('makes no lookup and no call when its switch is off, and plans with the code queries', async () => {
@@ -462,6 +507,37 @@ describe('stage GAPS', () => {
     expect(planState.dryQueries).toBe(0);
     // The planner model saw only the sub-question.
     expect(models.calls[0]?.user).toContain('Sub-question 1: Who pays for recycling solar panels');
+  });
+
+  const socialAfter = async (
+    gapSocialRounds: number,
+    over: Partial<DeepResearchPlanDocument> = {},
+  ): Promise<unknown> => {
+    await gaps(fakeModels([], null)).round(
+      job,
+      'lease-1',
+      doc(over),
+      { ...LIMITS, gapMaxRounds: 3, gapSocialRounds },
+      keepLease,
+    );
+    const [{ planState }] = evidence['savePlan']!.mock.calls[0] as [
+      { planState: { socialFollowUp?: unknown } },
+    ];
+    return planState.socialFollowUp;
+  };
+
+  it('asks social nothing more by default', async () => {
+    expect(LIMITS.gapSocialRounds).toBe(0);
+    await expect(socialAfter(LIMITS.gapSocialRounds)).resolves.toBeUndefined();
+  });
+
+  it('leaves the weak sub-question for the social rows, only in the rounds the setting allows', async () => {
+    await expect(socialAfter(1)).resolves.toEqual({
+      query: 'Who pays for recycling solar panels',
+      round: 1,
+    });
+    evidence['savePlan']!.mockClear();
+    await expect(socialAfter(1, { gapRounds: 1 })).resolves.toBeUndefined();
   });
 
   it('still adds the code queries when the planner role is empty', async () => {

@@ -403,7 +403,13 @@ describe('background research routes', () => {
     const off = await call('POST', '/research/deep/jobs/job-1/pause');
     expect(off.status).toBe(409);
     expect(off.body).toMatchObject({ code: 'DEEP_RESEARCH_PAUSE_UNAVAILABLE' });
-    for (const wrong of [{}, { ...PAUSE, addMicroUsd: 1 }, { ...PAUSE, revision: -1 }]) {
+    for (const wrong of [
+      {},
+      { ...PAUSE, addMicroUsd: 1 },
+      { ...PAUSE, revision: -1 },
+      { ...PAUSE, focus: '  ' },
+      { ...PAUSE, disclosureConsent: { revision: 'a'.repeat(64), locale: 'en' } },
+    ]) {
       const result = await call('POST', '/research/deep/jobs/job-1/resume', wrong);
       expect(result.status).toBe(400);
     }

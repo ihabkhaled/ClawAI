@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 
+import { QuestionVoiceButton } from '@/components/chat/questions/question-voice-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,14 +55,23 @@ export function QuestionPanelItem(props: QuestionPanelItemProps): React.ReactEle
         );
       })}
       {item.allowOther ? (
-        <Input
-          value={draft.otherText}
-          dir="auto"
-          maxLength={props.otherMaxChars}
-          placeholder={props.otherPlaceholder}
-          aria-label={`${props.otherLabel}: ${item.question}`}
-          onChange={(event) => props.onOtherChange(item, event.target.value)}
-        />
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <Input
+            value={draft.otherText}
+            dir="auto"
+            className="min-w-0 flex-1"
+            maxLength={props.otherMaxChars}
+            placeholder={props.otherPlaceholder}
+            aria-label={`${props.otherLabel}: ${item.question}`}
+            onChange={(event) => props.onOtherChange(item, event.target.value)}
+          />
+          <QuestionVoiceButton
+            label={`${props.voiceLabel}: ${item.question}`}
+            disabled={props.disabled}
+            onTranscript={(words) => props.onVoice(item, words)}
+            onPending={props.onVoicePending}
+          />
+        </div>
       ) : null}
     </fieldset>
   );

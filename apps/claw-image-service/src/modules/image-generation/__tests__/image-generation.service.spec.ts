@@ -6,6 +6,7 @@ import { type ImageGenerationRepository } from '../repositories/image-generation
 import { type ImageExecutionManager } from '../managers/image-execution.manager';
 import { type ImageGenerationEventsService } from '../services/image-generation-events.service';
 import { type RabbitMQService } from '@claw/shared-rabbitmq';
+import { openPlanGateStub } from './fixtures/plan-gate.fixture';
 
 vi.mock('../managers/image-execution.manager');
 
@@ -90,7 +91,7 @@ describe('ImageGenerationService', () => {
       execManager as unknown as ImageExecutionManager,
       eventsService as unknown as ImageGenerationEventsService,
       rabbitMQ as unknown as RabbitMQService,
-      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      openPlanGateStub() as never,
       mediaSettingsStub(),
       contentSafetyStub(),
     );

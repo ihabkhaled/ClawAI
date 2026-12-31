@@ -45,6 +45,7 @@ export const NOTIFICATION_EMAIL_KIND: Readonly<Record<UserNotificationKind, Auth
   [UserNotificationKind.HIGHLIGHTS_FAILED]: AuthEmailKind.HIGHLIGHTS_FAILED,
   [UserNotificationKind.YOUTUBE_REAUTH_REQUIRED]: AuthEmailKind.YOUTUBE_REAUTH_REQUIRED,
   [UserNotificationKind.DEEP_RESEARCH_NEEDS_ANSWER]: AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER,
+  [UserNotificationKind.DEEP_RESEARCH_EXPIRING]: AuthEmailKind.DEEP_RESEARCH_EXPIRING,
   [UserNotificationKind.DEEP_RESEARCH_READY]: AuthEmailKind.DEEP_RESEARCH_READY,
   [UserNotificationKind.DEEP_RESEARCH_FAILED]: AuthEmailKind.DEEP_RESEARCH_FAILED,
   [UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT,

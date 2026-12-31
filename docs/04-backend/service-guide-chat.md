@@ -467,7 +467,14 @@ Behind `chat.questionsEnabled` (seeded off; `chat.questionsMaxQuestions`, `chat.
   `applyQuestionAnswers` accepts it only for an assistant set in the same (owned) thread
   (`QUESTION_SET_NOT_FOUND`, `QUESTION_ANSWER_INVALID`), writes the message text from the stored labels and keeps the
   structured answers on the user message. Answering keeps working when the switch is off.
-- Not built: voice answers inside the panel, the coding agent's multi-question form.
+- Voice answers (web): a microphone beside each typed-answer field and one under the note, for all
+  questions at once. Consent, `useMediaRecorder`, then `POST /files/transcribe-text` (scanned, billed,
+  nothing stored). The words only fill the field; the user checks them and presses Send, which waits
+  while a note is being read. A browser that cannot record shows no microphone.
+- Limit notices for daily, weekly and monthly windows show the reset moment in the reader's time zone.
+  The frontend works it out from the UTC window (`limit-reset-time.utility.ts`); the server sends no
+  time, so a changed window on the server must change that file too.
+- Not built: the coding agent's multi-question form.
 
 ## Research on a voice-note-only turn (2026-12-16)
 
@@ -3321,6 +3328,17 @@ Send, compare, judge, Deep research and the agent start accept them through the 
 so it does not swap the picked model for a cheaper one.
 
 A platform-paid Highlight pick never uses a model only bought credit opens (ADR-350).
+
+**Models chat-service picks itself are checked too (2026-12-31).** Routing's plan gate cannot see them, so
+`AccessControlService.allowedAutomaticModels` drops those the plan hides, that are outside its classes or that only
+bought credit opens. An unreadable plan refuses.
+
+- **Who writes a file.** `FILE_GENERATION/auto` names no model. The admin's `FILE_WRITER` list and the local writers are
+  filtered per user, for the file, the steps of a file turn and the reader of a long file. The user's own pick stays:
+  the send gate checked it. When no writer is on the plan the turn ends with `MODEL_NOT_ALLOWED_FOR_PLAN`, no model is
+  called and the file place is given back. Keep at least one writer in a class every plan has.
+- **A follow-up moved to a picture model** ("another one", an edit of an attached picture). When the plan does not have
+  that model, the turn keeps what routing decided.
 
 ## Thinking time on the stored answer (2026-12-30)
 

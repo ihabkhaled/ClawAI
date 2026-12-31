@@ -727,13 +727,12 @@ export const zh: TranslationDictionary = {
       paygFreeAllowanceExhaustedBodyWithLimit:
         '本月您对信用额度模型的 {limit} 次免费请求已全部用完。请升级到付费套餐或充值额度以继续使用。或选择不消耗额度的模型。 套餐内包含的模型仍可正常使用。',
       dailyTokensTitle: '今天的额度已用完',
-      dailyTokensBody: '你今天的 token 额度已用完，将在 UTC 零点重置，也可以现在升级到更大的套餐。',
+      dailyTokensBody: '你今天的 token 额度已用完，将于 {date} 重置，也可以现在升级到更大的套餐。',
       weeklyTokensTitle: '本周的额度已用完',
-      weeklyTokensBody:
-        '你本周的 token 额度已用完，将在下周开始时重置，也可以现在升级到更大的套餐。',
+      weeklyTokensBody: '你本周的 token 额度已用完，将于 {date} 重置，也可以现在升级到更大的套餐。',
       monthlyTokensTitle: '本月的额度已用完',
       monthlyTokensBody:
-        '你本月的 token 额度已用完，将在下月开始时重置，也可以现在升级到更大的套餐。',
+        '你本月的 token 额度已用完，将于 {date} 重置，也可以现在升级到更大的套餐。',
       planUsageTitle: '本月用量已达上限',
       planUsageBody:
         '你已达到套餐的本月用量上限，将在你的下一个套餐月开始时重置，也可以现在升级到更大的套餐。',
@@ -745,10 +744,10 @@ export const zh: TranslationDictionary = {
         '你已达到套餐的本月用量上限。充值额度即可立即继续使用，也可以升级到更大的套餐，或等到 {date} 重置。',
       dailyChatsTitle: '今天开启的对话已达上限',
       dailyChatsBody:
-        '你的套餐每天可开启的新对话数量有限。可以在已有对话中继续，或升级到更大的套餐。',
+        '你的套餐每天可开启的新对话数量有限，将于 {date} 重置。可以在已有对话中继续，或升级到更大的套餐。',
       dailyMessagesTitle: '今天发送的消息已达上限',
       dailyMessagesBody:
-        '你的套餐每天可发送的消息数量有限，将在 UTC 零点重置，也可以现在升级到更大的套餐。',
+        '你的套餐每天可发送的消息数量有限，将于 {date} 重置，也可以现在升级到更大的套餐。',
       trialExpiredTitle: '免费试用已结束',
       trialExpiredBody: '免费套餐是限时试用。请选择一个套餐，从上次停下的地方继续。',
       featureDisabledTitle: '你的套餐不包含此功能',

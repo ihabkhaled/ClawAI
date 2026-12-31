@@ -214,6 +214,28 @@ export function codePlanOf(
   };
 }
 
+/** The search a redirected job makes without a planner model: the topic with its new focus, or the focus alone. */
+export function focusQueriesOf(
+  job: Pick<ResearchJob, 'topic' | 'focus'>,
+  limits: DeepPlannerLimits,
+): DeepPlanQuery[] {
+  const query =
+    vetQuery(`${job.topic} ${job.focus ?? ''}`, limits.maxQueryChars) ??
+    vetQuery(job.focus, limits.maxQueryChars);
+  return query === null
+    ? []
+    : [
+        {
+          query,
+          language: null,
+          country: null,
+          sourceType: null,
+          subQuestion: null,
+          origin: 'CODE',
+        },
+      ];
+}
+
 /** Gap queries from the model's answer, vetted like the planner's; sub-question numbers are the weak ones sent. */
 export function gapQueriesFromReply(
   reply: string,

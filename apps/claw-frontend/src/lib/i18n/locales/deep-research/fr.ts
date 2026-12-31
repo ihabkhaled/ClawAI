@@ -23,6 +23,8 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     languageSingle: 'Langue du rapport uniquement',
     languageChosen: 'Langues de mon choix',
     languageAll: 'Toutes les langues prises en charge ({count})',
+    languagesShortfall:
+      '{languages} langues sont choisies, mais cette tâche fait au plus {searches} recherches : au moins {missing} ne seront pas explorées. Choisissez moins de langues ou autorisez plus de recherches.',
     languagesHint:
       'Même limite de dépense, sans supplément. Le rapport nomme les langues qui n’ont rien donné.',
     dates: 'Dates des sources',

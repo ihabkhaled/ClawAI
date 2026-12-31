@@ -5,6 +5,7 @@ import { AreaLineChart } from '@/components/charts/area-line-chart';
 import { DonutChart } from '@/components/charts/donut-chart';
 import { HorizontalBarChart } from '@/components/charts/horizontal-bar-chart';
 import { StackedBarChart } from '@/components/charts/stacked-bar-chart';
+import { placeAxisTicks } from '@/utilities/chart.utility';
 
 const format = (value: number): string => `${value} units`;
 
@@ -63,6 +64,56 @@ describe('AreaLineChart', () => {
     );
     expect(container.innerHTML).toContain('hsl(var(--primary))');
     expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,6}/iu);
+  });
+});
+
+describe('readable chart text', () => {
+  it('keeps axis text out of the scaled drawing, at a real text size', () => {
+    const { container } = render(
+      <>
+        <AreaLineChart
+          points={[
+            { label: 'Q1', value: 3 },
+            { label: 'Q2', value: 9 },
+          ]}
+          ariaLabel="r"
+          emptyLabel="e"
+          formatValue={format}
+        />
+        <StackedBarChart
+          labels={['Cairo']}
+          series={[{ key: 'a', label: 'orders', colorIndex: 0, values: [40] }]}
+          ariaLabel="s"
+          emptyLabel="e"
+          formatValue={format}
+        />
+      </>,
+    );
+    expect(container.querySelector('svg text')).toBeNull();
+    expect(screen.getByText('9 units').closest('p')).toHaveClass('text-xs');
+    for (const label of ['Q1', 'Q2', 'Cairo']) {
+      expect(screen.getByText(label)).toHaveAttribute('title', label);
+      expect(screen.getByText(label).parentElement).toHaveClass('text-xs');
+    }
+  });
+
+  it('never lets two axis labels overlap or leave the picture', () => {
+    const placed = placeAxisTicks(
+      [0, 1, 3, 4, 6, 7].map((i) => ({
+        key: String(i),
+        label: String(i),
+        percent: 4.375 + (i / 7) * 91.25,
+      })),
+    );
+    for (const [index, tick] of placed.entries()) {
+      expect(tick.left).toBeGreaterThanOrEqual(0);
+      expect(tick.left + tick.width).toBeLessThanOrEqual(100 + 1e-9);
+      const next = placed[index + 1];
+      if (next !== undefined) {
+        expect(tick.left + tick.width).toBeLessThanOrEqual(next.left + 1e-9);
+      }
+    }
+    expect(placeAxisTicks([{ key: 'a', label: 'a', percent: 50 }])[0]?.align).toBe('center');
   });
 });
 
@@ -128,6 +179,18 @@ describe('StackedBarChart', () => {
 });
 
 describe('DonutChart', () => {
+  it('lets the legend drop under the ring rather than squeeze words apart', () => {
+    render(
+      <DonutChart
+        slices={[{ key: 'a', label: 'Cash on delivery', value: 1 }]}
+        ariaLabel="b"
+        emptyLabel="none"
+        formatValue={format}
+      />,
+    );
+    expect(screen.getByRole('list')).toHaveClass('flex-[1_1_14rem]');
+  });
+
   it('prints value and percent for every positive slice in a text legend', () => {
     render(
       <DonutChart

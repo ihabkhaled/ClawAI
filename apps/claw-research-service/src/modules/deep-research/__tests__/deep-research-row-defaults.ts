@@ -58,6 +58,7 @@ export const JOB_COLUMN_DEFAULTS = {
   ownerPauseRequested: false,
   ownerPauses: 0,
   reportRetentionDays: null,
+  expiryNoticeAt: null,
   reportExpiresAt: null,
   reportRevision: 0,
 } satisfies Partial<ResearchJob>;

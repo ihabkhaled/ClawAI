@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ResearchJobStatus } from '../../../generated/prisma';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { coverageOf, pageSuccessOf, searchSuccessOf } from '../utilities/deep-job-coverage.utility';
+import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { type DeepHarness, makeHarness, makeJob } from './deep-research-harness';
 import { SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 
@@ -253,6 +254,58 @@ describe('the social round', () => {
       .get('job-1')
       ?.find((entry) => entry.host.includes('social.example'));
     expect(row?.sourceType).toBe('SOCIAL');
+  });
+
+  it("asks a gap round's question once, and keeps the topic round as it was", async () => {
+    const harness = makeHarness();
+    harness.gapRound.mockImplementationOnce(async (job) => {
+      const state = planStateOf(job.planState);
+      const next = {
+        ...job,
+        // As the real step does: the round is counted, which frees the searches held back for it.
+        researchPlan: { ...(job.researchPlan as object), gapRounds: 2 },
+        planState: {
+          ...state,
+          pending: ['who pays for it'],
+          dryQueries: 0,
+          drySiteQueries: 0,
+          socialFollowUp: { query: 'who pays for it', round: 1 },
+        },
+      };
+      harness.store.jobs.set(job.id, next as never);
+      return next as never;
+    });
+    harness.store.add(
+      makeJob({
+        maxQueries: 60,
+        maxPages: 200,
+        researchPlan: {
+          version: 1,
+          source: 'MODEL',
+          language: 'en',
+          subQuestions: ['who pays'],
+          queries: [],
+          reserve: [],
+          languages: ['en'],
+          countries: [],
+          catalogSites: [],
+          scheduled: 0,
+          gapRounds: 0,
+          handover: null,
+        } as never,
+      }),
+    );
+
+    for (let turn = 0; turn < 60 && harness.store.job().finishedAt === null; turn += 1) {
+      harness.store.jobs.set('job-1', { ...harness.store.job(), nextRunAt: new Date(0) });
+      await harness.worker.processNext();
+    }
+
+    expect(harness.gapRound).toHaveBeenCalled();
+    expect(
+      harness.social.search.mock.calls.map(([asked]) => (asked as { query: string }).query),
+    ).toEqual([harness.store.job().topic, 'who pays for it']);
+    expect(planStateOf(harness.store.job().planState).socialFollowUp).toBeUndefined();
   });
 
   it('carries on when the social port fails', async () => {

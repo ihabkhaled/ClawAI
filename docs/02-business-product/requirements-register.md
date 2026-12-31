@@ -915,6 +915,56 @@ Spend and price figures are left out of this register on purpose.
   The orders also named Haiku for test runs; [rule 64](../../rules/64-subagent-model-selection.md) keeps QA off Haiku.
 - **History:** 2026-12-30 and 2026-12-31 recorded.
 
+## Orders of 31 December 2026 (added 2026-12-31)
+
+### REQ-PRICE-004
+
+- **Statement:** Hidden thinking tokens are paid by the user, on every provider.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-31.
+- **Current state:** built ([ADR-357](../13-adr/adr-357-the-user-pays-for-thinking-once-on-every-provider.md)).
+- **History:** 2026-12-31 recorded.
+
+### REQ-PRICE-005
+
+- **Statement:** Bought credit opens a model outside the plan's classes only when it covers, by itself, about 1M tokens of that model (the same admin threshold as plans). A tiny top-up does not.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-31.
+- **Current state:** built, the rule is off by default ([change record](../changes/2026-12-31-ui-round-and-retest-fixes.md)).
+- **History:** 2026-12-31 recorded.
+
+### REQ-CHAT-008
+
+- **Statement:** An answer may show small pictures from the web pages it used, enlarged in place with download allowed. Pictures that look copyrighted or watermarked are skipped, and every byte is scanned first.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-31.
+- **Current state:** built, switched off ([ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)).
+- **History:** 2026-12-31 recorded.
+
+### REQ-UI-001
+
+- **Statement:** The phone and tablet bottom bar follows the side menu's order for each user type. Chat is first and fixed, More is last and fixed, only the items between them swipe, and the bar opens at its start.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-31.
+- **Current state:** order and fixed ends built ([chat surface layout](../05-frontend/chat-surface-layout.md)); opening at its start is not confirmed as released.
+- **History:** 2026-12-31 recorded.
+
+### REQ-ABUSE-001
+
+- **Statement:** Accounts that reuse a device or address stay blocked from free use, with no free basic chat; the Billing page words it correctly.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-31.
+- **Current state:** built ([sign-up abuse defences](../05-frontend/sign-up-abuse-defences.md)).
+- **History:** 2026-12-31 recorded.
+
+### REQ-AGENT-013
+
+- **Statement:** In Bypass mode the coding agent asks only before critical actions (destructive or administrator ones, and paid media), with no extra prompts for ordinary commands.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-31.
+- **Current state:** shipped from the coding agent repository.
+- **History:** 2026-12-31 recorded.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

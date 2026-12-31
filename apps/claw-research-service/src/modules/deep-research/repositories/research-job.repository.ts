@@ -519,6 +519,29 @@ export class ResearchJobRepository {
       WHERE job."id" = due."id"`);
   }
 
+  /** Reports whose delete date falls in the window and whose owner was not told yet, the nearest date first. */
+  async listExpiring(now: Date, until: Date, take: number): Promise<ResearchJob[]> {
+    return this.prisma.researchJob.findMany({
+      where: {
+        reportExpiresAt: { gt: now, lte: until },
+        expiryNoticeAt: null,
+        reportMarkdown: { not: null },
+        deletedAt: null,
+        removal: null,
+        AND: [knownPricePolicy()],
+      },
+      orderBy: { reportExpiresAt: 'asc' },
+      take,
+    });
+  }
+
+  async markExpiryNotice(id: string, at: Date): Promise<void> {
+    await this.prisma.researchJob.updateMany({
+      where: { id, expiryNoticeAt: null },
+      data: { expiryNoticeAt: at },
+    });
+  }
+
   /**
    * One bounded step of retention: settled jobs past their expiry date (one not dated yet and carrying no days of its
    * own: ended before the cutoff) lose their texts and sources and are hidden, oldest first. The row and its charges STAY: the money record outlives the report. A job still owed a

@@ -27,13 +27,13 @@ export class FileHelperModelManager {
   constructor(private readonly execution: ChatExecutionManager) {}
 
   /** The model that would write a file now, for a service that makes the calls itself. */
-  async firstWriter(): Promise<FileContentCandidate | undefined> {
-    return (await this.execution.fileWriters())[0];
+  async firstWriter(userId: string): Promise<FileContentCandidate | undefined> {
+    return (await this.execution.fileWriters(userId))[0];
   }
 
   /** Null when no model gave a usable answer. A refusal for lack of credit is thrown. */
   async ask<T>(turn: FileTurn, question: FileHelperQuestion<T>): Promise<T | null> {
-    const writers = await this.execution.fileWriters();
+    const writers = await this.execution.fileWriters(turn.userId);
     for (const [index, writer] of writers.entries()) {
       // An answer cut off by the usual room is asked for once more with all of it.
       for (const room of [question.maxOutputTokens, HARD_MAX_OUTPUT_TOKENS]) {

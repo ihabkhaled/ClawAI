@@ -15,7 +15,7 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 
 /**
- * Tells the owner that their job ended or waits for an answer (in-app, email and push
+ * Tells the owner that their job ended, waits for an answer or is about to be deleted (in-app, email and push
  * are auth-service's job). The notice is fixed copy: no topic and no web text travels. A person who
  * cancelled their own job is not told.
  */
@@ -58,14 +58,27 @@ export class DeepJobNoticeService {
     });
   }
 
+  /** The report is close to its delete date. True only when the notice was handed over, so a lost one is tried again. */
+  async notifyExpiring(job: ResearchJob): Promise<boolean> {
+    return this.publish(job.id, {
+      dedupeKey: `${DEEP_JOB_NOTICE_KEY_PREFIX}${job.id}:expiring`,
+      userId: job.userId,
+      kind: UserNotificationKind.DEEP_RESEARCH_EXPIRING,
+      link: `${DEEP_JOB_NOTICE_LINK}/${job.id}`,
+      params: { jobId: job.id },
+    });
+  }
+
   private async publish(
     jobId: string,
     notification: UserNotificationRequestedPayload,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.rabbit.publishConfirmed(EventPattern.USER_NOTIFICATION_REQUESTED, notification);
+      return true;
     } catch (error) {
       this.logger.warn(`research.deep notice not sent job=${jobId}: ${describeErrorForLog(error)}`);
+      return false;
     }
   }
 }

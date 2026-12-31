@@ -61,6 +61,9 @@ export type DeepResearchProgressState = {
   expiresAt?: string;
 };
 
+/** What a paused job may still do inside its accepted limits; sent while its owner may give it a new focus. */
+export type DeepResearchRemaining = { searches: number; pages: number; minutes: number };
+
 export type DeepResearchJob = {
   id: string;
   status: DeepResearchJobStatus;
@@ -71,6 +74,7 @@ export type DeepResearchJob = {
   /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
   canPause?: boolean;
   pauseRequested?: boolean;
+  redirect?: DeepResearchRemaining;
   /** When the job ends at the latest; sent only after a pause moved it. */
   expiresAt?: string;
   stopReason: DeepResearchStopReason | null;
@@ -243,6 +247,8 @@ export type DeepResearchScopeFieldsProps = {
   locale: string;
   draft: DeepResearchScopeDraft;
   onChange: (patch: Partial<DeepResearchScopeDraft>) => void;
+  /** The most searches this start makes, where the screen knows it: too few for the languages is told before it. */
+  searches?: number;
 };
 
 export type DeepResearchSettingsDraft = Record<DeepResearchSettingField, string> & {

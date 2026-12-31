@@ -198,6 +198,9 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
       ...(await plansOf('sweep.unsettled', () => jobs.unsettled(50))),
       ...(await plansOf('sweep.oldestUnsettled', () => jobs.oldestUnsettledSince())),
       ...(await plansOf('sweep.retention', () => jobs.emptyExpired(daysAgo(89), NOW, 25))),
+      ...(await plansOf('sweep.expiring', () =>
+        jobs.listExpiring(NOW, new Date(NOW.getTime() + 3 * 24 * 60 * 60 * 1000), 25),
+      )),
       ...(await plansOf('sweep.goneAccounts', () => jobs.deleteSettledOfGoneAccounts(25))),
       ...(await plansOf('sweep.writing', () => writing.listWriting(20))),
       ...(await plansOf('sweep.pausesOver', () => pauses.listToEnd(20))),

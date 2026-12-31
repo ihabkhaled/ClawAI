@@ -375,6 +375,21 @@ export const FR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Vous recevez ce message parce que vous avez lancé une recherche approfondie sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: 'Votre rapport de recherche approfondie sera bientôt supprimé',
+      preheader: 'Ouvrez-le pour en garder une copie avant sa date de suppression.',
+      heading: 'Votre rapport de recherche approfondie sera bientôt supprimé',
+      intro: 'Un de vos rapports de recherche approfondie approche de sa date de suppression.',
+      bodyLines: [
+        'Ouvrez-le pour voir la date et télécharger une copie. Après cette date, le rapport et ses sources sont supprimés définitivement.',
+      ],
+      actionLabel: 'Ouvrir ma recherche',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ce message parce que vous avez lancé une recherche approfondie sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'Votre recherche approfondie est prête',
       preheader: 'Ouvrez Recherche approfondie pour voir les résultats.',

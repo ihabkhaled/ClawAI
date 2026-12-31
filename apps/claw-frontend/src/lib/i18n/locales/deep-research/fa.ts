@@ -21,6 +21,8 @@ export const deepResearchFa: DeepResearchLocaleTranslation = {
     languageSingle: 'فقط زبان گزارش',
     languageChosen: 'زبان‌های انتخابی من',
     languageAll: 'همه زبان‌های پشتیبانی‌شده ({count})',
+    languagesShortfall:
+      '{languages} زبان انتخاب شده، اما این کار حداکثر {searches} جست‌وجو انجام می‌دهد؛ پس دست‌کم {missing} زبان جست‌وجو نمی‌شود. زبان‌های کمتری انتخاب کنید یا جست‌وجوی بیشتری مجاز کنید.',
     languagesHint:
       'همان سقف هزینه، بدون هزینه اضافی. گزارش هر زبانی را که نتیجه‌ای نداشت نام می‌برد.',
     dates: 'تاریخ منابع',

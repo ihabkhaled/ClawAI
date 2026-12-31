@@ -34,6 +34,7 @@ import {
 } from '../constants/bing-rss.constants';
 import { duckDuckGoResults } from '../utilities/duckduckgo-html.utility';
 import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
+import { healthOfReply } from '../utilities/provider-reply-error.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -106,9 +107,8 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
         signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS),
         redirect: 'error',
       });
-      const latencyMs = Date.now() - start;
       if (response.ok) {
-        return { healthy: true, latencyMs };
+        return await healthOfReply('Ollama web search', response, start);
       }
       if (response.status === 401 || response.status === 403) {
         const fallback = await this.healthCheckBingRss();
@@ -118,7 +118,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       }
       return {
         healthy: false,
-        latencyMs,
+        latencyMs: Date.now() - start,
         errorMessage: `HTTP ${response.status}`,
       };
     } catch (error) {

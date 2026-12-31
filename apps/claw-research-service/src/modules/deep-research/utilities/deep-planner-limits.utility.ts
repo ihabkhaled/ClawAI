@@ -33,6 +33,7 @@ export function readDeepPlannerLimits(reader?: CachedSettingsReader): DeepPlanne
     modelCallCapMicroUsd: readResearchSetting(reader, s.modelCallCapMicroUsd),
     gapMaxRounds: readResearchSetting(reader, s.gapMaxRounds),
     gapQueriesPerRound: readResearchSetting(reader, s.gapQueriesPerRound),
+    gapSocialRounds: readResearchSetting(reader, s.gapSocialRounds),
     gapMinNotes: readResearchSetting(reader, s.gapMinNotes),
     minNewSitesPerRound: readResearchSetting(
       reader,

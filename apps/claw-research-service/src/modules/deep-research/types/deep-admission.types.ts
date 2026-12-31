@@ -27,6 +27,8 @@ export type DeepAdmissionLimits = {
   startsPerUserPerDay: number;
   maxQueuedFreeJobs: number;
   retentionDays: number;
+  /** Days before its delete date a report's owner is told; 0 = never. */
+  expiryNoticeDays: number;
   allowanceTimeoutMs: number;
   settlementRetrySeconds: number;
   settlementBatch: number;

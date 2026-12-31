@@ -34,6 +34,45 @@ What is searchable by keyword without a sign-in, as measured on 2026-12-17 (a ro
 Each row has the admin `enabled` switch and its own `maxResults` / `timeoutMs`. The catalogue gains the seventh protocol reader, oEmbed
 (title, author and text of a page's own endpoint). The rows are job-only (chat research never reads them): a job asks at most 4 of the API rows in its academic round and counts Lemmy as FORUM, Bluesky and Mastodon as SOCIAL.
 
+## How each shipped route reaches a source (2026-12-31)
+
+Every ready-made route, checked against the seeds by `search/seeds/__tests__/source-access-matrix.spec.ts`: a new template without a row here, or a row
+that says "search words" for a route that only takes a handle, fails the test. All of them ship switched off with no key. A public page is read by our own reader; a site that refuses
+the bot in robots.txt is not read, so all that is left of it is a search snippet, and it is reported as such.
+
+| Route                        | Access           | Takes        | Gives                                                   | Used by a job                 |
+| ---------------------------- | ---------------- | ------------ | ------------------------------------------------------- | ----------------------------- |
+| `serpent-web`                | web search API   | search words | links and snippets                                      | yes, when the row is on       |
+| `serpent-news`               | web search API   | search words | news links and snippets                                 | yes, when the row is on       |
+| `serpent-video`              | web search API   | search words | video links and snippets                                | yes, when the row is on       |
+| `serpapi`                    | web search API   | search words | links and snippets, one engine per row                  | yes, when the row is on       |
+| `brave-search-api`           | web search API   | search words | links and page passages (an excerpt, never a page read) | yes, when the row is on       |
+| `serper`                     | web search API   | search words | links and snippets                                      | yes, when the row is on       |
+| `mojeek`                     | web search API   | search words | links and snippets                                      | yes, when the row is on       |
+| `dataforseo`                 | web search API   | search words | links and snippets                                      | yes, when the row is on       |
+| `custom-blank`               | web search API   | search words | what its mapping names                                  | yes, when the row is on       |
+| `serpent-youtube-transcript` | paid vendor read | a link       | the transcript                                          | yes, for a link the job found |
+| `serpent-youtube-comments`   | paid vendor read | a link       | comments                                                | yes, for a link the job found |
+| `serpent-youtube-search`     | paid vendor read | search words | video links and descriptions                            | yes, in a social round        |
+| `serpent-reddit-search`      | paid vendor read | search words | post links and titles                                   | yes, in a social round        |
+| `serpent-reddit-post`        | paid vendor read | a link       | comments of the post                                    | yes, for a link the job found |
+| `serpent-tiktok-search`      | paid vendor read | search words | clip links and descriptions                             | yes, in a social round        |
+| `serpent-telegram-channel`   | paid vendor read | a handle     | public channel posts                                    | no: admin Try only            |
+| `serpent-threads-profile`    | paid vendor read | a handle     | public posts of one profile                             | no: admin Try only            |
+| `serpent-instagram-profile`  | paid vendor read | a handle     | public posts of one profile                             | no: admin Try only            |
+| `serpent-x-profile`          | paid vendor read | a handle     | public posts of one profile                             | no: admin Try only            |
+| `serpent-substack-posts`     | paid vendor read | a handle     | posts of one publication                                | no: admin Try only            |
+| `apify-x-search`             | paid vendor read | search words | public posts                                            | yes, in a social round        |
+| `apify-facebook-search`      | paid vendor read | search words | public page posts                                       | yes, in a social round        |
+| `apify-instagram-hashtag`    | paid vendor read | a hashtag    | public posts with the tag                               | yes, in a social round        |
+| `apify-linkedin-search`      | paid vendor read | search words | public posts                                            | yes, in a social round        |
+| `apify-page-reader`          | paid vendor read | a link       | the page text                                           | yes, for a link the job found |
+
+- **A profile lookup is not a search.** A route that takes a handle reads one named account. It cannot find who wrote about a topic, so a job never sends its topic to one.
+- The platform registry adds 17 official public APIs (keyless) and 28 site searches (`site:<domain>` on the web engines: links and snippets only).
+- **Not available without a sign-in:** search inside Telegram, Threads and Instagram captions, private groups and profiles. No route claims it.
+- **An answer of HTTP 200 that carries an error is a failure, never "nothing found"** (`provider-ok-status-errors.spec.ts`, every route above). The row's health check says so too.
+
 ## Source catalogue coverage (counted 2026-12-18)
 
 Counted from the seed files (`modules/catalog/constants/catalog-seed-*.ts`), unique domains, one country code per row (a site of several countries counts once per country). Plan target: PLAN.md section 7.3.

@@ -64,7 +64,11 @@ function lane(
   );
   const manager = new FileGenerationDispatchManager(
     { log: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never,
-    { reserveFeature, settleFeature } as never,
+    {
+      reserveFeature,
+      settleFeature,
+      allowedAutomaticModels: async (_userId: string, models: unknown[]) => models,
+    } as never,
     { resolve: vi.fn().mockResolvedValue([{ provider: 'OLLAMA', model: 'm' }]) } as never,
     undefined,
     callProvider as never,

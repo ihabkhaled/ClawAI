@@ -132,6 +132,8 @@ export function createFakePaygAccessControl(
       settle: vi.fn(),
     })),
     assertCanUseLabModel: vi.fn(async () => {}),
+    // Every model the platform picks is on the plan; a plan test overrides this.
+    allowedAutomaticModels: vi.fn(async (_userId: string, models: unknown[]) => models),
     // Every plan feature on unless the test locks one, so suites that predate
     // the media gates keep exercising the paid path they were written for.
     hasPlanFeatureFor: vi.fn(

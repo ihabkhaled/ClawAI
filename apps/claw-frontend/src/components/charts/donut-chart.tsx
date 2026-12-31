@@ -40,7 +40,8 @@ export function DonutChart({
           </path>
         ))}
       </svg>
-      <ul className="min-w-0 flex-1 space-y-1 text-sm">
+      {/* The basis makes the legend drop under the ring instead of being squeezed beside it. */}
+      <ul className="min-w-0 flex-[1_1_14rem] space-y-1 text-sm">
         {arcs.map((arc) => (
           <li key={arc.key} className="flex items-center gap-2">
             <span

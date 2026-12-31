@@ -217,6 +217,7 @@ describe('a Stop while a file is written', () => {
       {
         reserveFeature: async () => ({ allowed: true, reservationId: 'slot-1', existing: null }),
         settleFeature,
+        allowedAutomaticModels: async (_userId: string, models: unknown[]) => models,
       } as never,
       { resolve: async () => [{ provider: 'OLLAMA', model: 'm' }] } as never,
       undefined,

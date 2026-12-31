@@ -1,12 +1,13 @@
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
-import { EventPattern, LogLevel } from '@claw/shared-types';
+import { EventPattern, LogLevel, ModelCostClass } from '@claw/shared-types';
+import { mediaPriceConnector } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
 import {
   type Prisma,
   type ComplexityClass as PrismaComplexityClass,
   RouterProvider,
-  type RoutingMode,
+  RoutingMode,
 } from '../../../generated/prisma';
 import { EntityNotFoundException } from '../../../common/errors';
 import { type PaginatedResult } from '../../../common/types';
@@ -34,7 +35,9 @@ import {
 import {
   applyPlanModelGate,
   isCapabilityRoute,
+  isPictureRoute,
   isUnrestrictedPlanMode,
+  isUserPick,
   mustHonourPlan,
   planContextOf,
 } from '../utilities/plan-model-gate.utility';
@@ -55,6 +58,7 @@ import { LiveWorkflowSelectorManager } from '../../workflows/managers/live-workf
 import { LLAMACPP_RUNTIME } from '../constants/llamacpp.constants';
 import {
   CONNECTOR_HEALTH_REHYDRATE_INTERVAL_MS,
+  IMAGE_PROVIDER_LOCAL,
   LOCAL_PROVIDER,
 } from '../constants/routing.constants';
 import { type CreatePolicyDto } from '../dto/create-policy.dto';
@@ -608,6 +612,25 @@ export class RoutingService implements OnModuleInit {
   private async applyPlanAccessGate(
     decision: RoutingDecisionResult,
     context: RoutingContext,
+    plan: PlanGateFields,
+  ): Promise<RoutingDecisionResult> {
+    // Neither route names a model: image-service gates a video, chat-service gates who writes a file.
+    if (isCapabilityRoute(decision.selectedProvider)) return decision;
+    if (!isPictureRoute(decision.selectedProvider) || isUserPick(decision, context)) {
+      return this.gateByPlan(decision, context, plan);
+    }
+    // Routing chose the picture model, whatever the mode of the turn says: nobody checked it at send.
+    const gated = await this.gateByPlan(
+      { ...decision, routingMode: RoutingMode.AUTO },
+      context,
+      plan,
+    );
+    return { ...gated, routingMode: decision.routingMode };
+  }
+
+  private async gateByPlan(
+    decision: RoutingDecisionResult,
+    context: RoutingContext,
     {
       modelAccessMode,
       allowedCostClasses,
@@ -616,8 +639,6 @@ export class RoutingService implements OnModuleInit {
       creditUnlockedModels,
     }: PlanGateFields,
   ): Promise<RoutingDecisionResult> {
-    // An image or file route is gated by plan feature where the work is done.
-    if (isCapabilityRoute(decision.selectedProvider)) return decision;
     const costClasses =
       modelAccessMode === 'ALLOW_COST_CLASSES'
         ? await this.loadKnownCostClasses(
@@ -660,9 +681,11 @@ export class RoutingService implements OnModuleInit {
     decision: RoutingDecisionResult,
     context: RoutingContext,
   ): Promise<RoutingDecisionResult> {
-    const replaced =
-      (await this.planUnsatisfied?.resolve(decision, context)) ??
-      buildPlanRefusalDecision(decision);
+    // A chat model cannot stand in for a picture model.
+    const substitute = isPictureRoute(decision.selectedProvider)
+      ? undefined
+      : await this.planUnsatisfied?.resolve(decision, context);
+    const replaced = substitute ?? buildPlanRefusalDecision(decision);
     this.logger.warn(
       `planModelGate: off-plan ${decision.selectedProvider}/${decision.selectedModel} replaced by ` +
         `${replaced.selectedProvider}/${replaced.selectedModel} refusal=${replaced.routingRefusalCode ?? 'none'}`,
@@ -756,11 +779,16 @@ export class RoutingService implements OnModuleInit {
     if (!this.modelCosts) return result;
     await Promise.all(
       candidates.map(async ({ provider, model }) => {
-        // A local pick is priced under its catalog provider, as the candidate path does.
-        const costClass = await this.modelCosts?.getKnownCostClass(
-          provider === LOCAL_PROVIDER ? RouterProvider.OLLAMA : provider,
-          model,
-        );
+        // Pictures drawn on the operator's own hardware have no price row and are never metered.
+        // A local pick is priced under its catalog provider, as the candidate path does, and a picture
+        // model under its connector.
+        const costClass =
+          provider === IMAGE_PROVIDER_LOCAL
+            ? ModelCostClass.FREE
+            : await this.modelCosts?.getKnownCostClass(
+                provider === LOCAL_PROVIDER ? RouterProvider.OLLAMA : mediaPriceConnector(provider),
+                model,
+              );
         if (costClass !== undefined) result.set(`${provider}/${model}`, costClass);
       }),
     );

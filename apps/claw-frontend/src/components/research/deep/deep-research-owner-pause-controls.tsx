@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { DeepResearchRedirect } from '@/components/research/deep/deep-research-redirect';
 import { Button } from '@/components/ui/button';
 import { useDeepResearchOwnerPause } from '@/hooks/research/use-deep-research-owner-pause';
 import { useTranslation } from '@/lib/i18n';
@@ -52,6 +53,9 @@ function DeepResearchOwnerPauseActions({ job }: DeepResearchOwnerPauseControlsPr
           <Button size="sm" onClick={owner.resume} isLoading={owner.isResuming}>
             {t('deepResearchJobs.ownerPause.resume')}
           </Button>
+          {job.redirect === undefined || job.topic === undefined ? null : (
+            <DeepResearchRedirect job={job} remaining={job.redirect} pauseRef={owner.ref} />
+          )}
           {job.queriesUsed > 0 ? (
             <Button variant="outline" size="sm" onClick={() => owner.setFinishOpen(true)}>
               {t('deepResearchJobs.ownerPause.finish')}

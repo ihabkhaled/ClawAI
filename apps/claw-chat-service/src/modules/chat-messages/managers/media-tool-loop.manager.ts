@@ -791,8 +791,9 @@ export class MediaToolLoopManager {
    * The targets one call may try. A model the user named is honored alone and ONLY if their plan
    * allows it (a refused model returns `denied` and never falls back to another model); an unlisted
    * name falls back to the shared classifiers, which are access-checked the same way. Otherwise the
-   * user's catalog gives the best plan-allowed model per provider, cheapest first; only a catalog
-   * outage falls back to the constants. Audio skips the catalog (see below).
+   * user's catalog gives the best plan-allowed model per provider, cheapest first; when the
+   * catalog or plan lookup fails, only the constants the plan allows are tried, and none when that
+   * cannot be read either. Audio skips the catalog (see below).
    */
   private async targetsFor(
     userId: string,
@@ -808,7 +809,28 @@ export class MediaToolLoopManager {
     // old Lyria clips. image-service owns the voice list and the music models, in order.
     if (toolArgs.kind === MediaKind.AUDIO) return { targets: fallback, denied: false };
     const candidates = await this.catalog?.candidates(userId, toolArgs.kind, toolArgs.audioKind);
-    return { targets: candidates ?? fallback, denied: false };
+    return { targets: candidates ?? (await this.allowedOf(userId, fallback)), denied: false };
+  }
+
+  /** The targets the user's plan allows, asked under their connector. Without an answer: none. */
+  private async allowedOf(
+    userId: string,
+    targets: readonly MediaTarget[],
+    unnamedModel = '',
+  ): Promise<MediaTarget[]> {
+    const { catalog } = this;
+    // Only a hand-built spec has no catalog: the module always provides it.
+    if (catalog === undefined) return [...targets];
+    const allowed = await Promise.all(
+      targets.map(({ provider, model }) =>
+        catalog.isAllowed(
+          userId,
+          provider.replace(/^(?:IMAGE|VIDEO|AUDIO)_/u, ''),
+          model ?? unnamedModel,
+        ),
+      ),
+    );
+    return targets.filter((_, index) => allowed.at(index) === true);
   }
 
   private async namedTargets(
@@ -823,21 +845,8 @@ export class MediaToolLoopManager {
     if (lookup.status === 'denied') return { targets: [], denied: true };
     // Not in the catalog: every fallback target still has to pass the plan check, so an unknown
     // name can never reach a model the plan does not allow.
-    const catalog = this.catalog;
-    const checked = await Promise.all(
-      fallback.map(async (target) => ({
-        target,
-        allowed: await catalog.isAllowed(
-          userId,
-          target.provider.replace(/^(?:IMAGE|VIDEO|AUDIO)_/u, ''),
-          target.model ?? named,
-        ),
-      })),
-    );
-    const allowedTargets = checked.filter((entry) => entry.allowed).map((entry) => entry.target);
-    return allowedTargets.length > 0
-      ? { targets: allowedTargets, denied: false }
-      : { targets: [], denied: true };
+    const targets = await this.allowedOf(userId, fallback, named);
+    return { targets, denied: targets.length === 0 };
   }
 
   private async attempt(input: {

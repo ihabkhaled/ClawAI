@@ -87,6 +87,17 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     confirm: 'Escrever o relatório',
     keep: 'Manter pausado',
     failed: 'Não deu certo. Recarregue para ver como está o trabalho.',
+    redirect: {
+      open: 'Mudar o foco',
+      title: 'Mudar o que o restante pesquisa?',
+      body: 'Mantemos tudo o que foi encontrado e replanejamos as buscas restantes conforme o novo foco. Seu limite de gasto não muda.',
+      label: 'Novo foco',
+      remaining:
+        'Ainda disponível no máximo: {searches} buscas, {pages} páginas, {minutes} minutos.',
+      money: 'Restante do seu limite: {left}.',
+      confirm: 'Continuar com este foco',
+      keep: 'Manter pausado',
+    },
   },
   origin: {
     page: 'Esta página',

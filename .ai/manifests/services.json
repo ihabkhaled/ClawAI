@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 810,
+      "testFiles": 812,
       "testRunner": "vitest"
     },
     {
@@ -347,7 +347,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 135,
+      "testFiles": 137,
       "testRunner": "vitest"
     },
     {
@@ -704,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 417,
+      "testFiles": 420,
       "testRunner": "vitest"
     },
     {

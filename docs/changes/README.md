@@ -8,6 +8,9 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Picture and file models follow the plan, also when ClawAI picks them](2026-12-31-automatic-model-picks-follow-the-plan.md)                                                 |
+| 2026-12-31 | [Voice answers to questions, and the limit reset in local time](2026-12-31-voice-answers-and-local-reset-time.md)                                                           |
+| 2026-12-31 | [Deep research: hidden vendor errors, a new focus on resume, and a notice before a report goes](2026-12-31-deep-research-sources-focus-and-notice.md)                       |
 | 2026-12-31 | [Fixes from the full UI and language test round, and its retest](2026-12-31-ui-round-and-retest-fixes.md)                                                                   |
 | 2026-12-31 | [Test all, then fix all, then one push](2026-12-31-strict-testing-workflow.md)                                                                                              |
 | 2026-12-31 | [Board in every chat, parallel slices and test rounds](2026-12-31-board-hook-and-parallel-rules.md)                                                                         |

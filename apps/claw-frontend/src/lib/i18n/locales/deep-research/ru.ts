@@ -22,6 +22,8 @@ export const deepResearchRu: DeepResearchLocaleTranslation = {
     languageSingle: 'Только язык отчёта',
     languageChosen: 'Выбранные мной языки',
     languageAll: 'Все поддерживаемые языки ({count})',
+    languagesShortfall:
+      'Выбрано языков: {languages}, но эта задача делает не более {searches} поисков, поэтому без поиска останется языков: не менее {missing}. Выберите меньше языков или разрешите больше поисков.',
     languagesHint:
       'Тот же лимит расходов, без доплаты. Отчёт называет языки, по которым ничего не нашлось.',
     dates: 'Даты источников',

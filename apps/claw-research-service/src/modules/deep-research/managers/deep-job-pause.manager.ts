@@ -33,6 +33,7 @@ import {
   pauseRefOf,
   secondLimitAddOf,
 } from '../utilities/deep-job-pause.utility';
+import { redirectedPlanState } from '../utilities/deep-job-plan-state.utility';
 import { readDeepOwnerPauseRules } from '../utilities/deep-owner-pause.utility';
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { stopReasonOf } from '../utilities/deep-stop-reason.utility';
@@ -141,12 +142,16 @@ export class DeepJobPauseManager {
     return true;
   }
 
-  /** The owner goes on. False when the pause was already decided another way. */
-  async resumeOwner(job: ResearchJob): Promise<boolean> {
+  /** The owner goes on, with a new focus or as planned. False when the pause was already decided another way. */
+  async resumeOwner(job: ResearchJob, focus: string | null = null): Promise<boolean> {
     const ref = pauseRefOf(job);
-    const resumed = ref !== null && (await this.pauses.resumeOwner(ref));
+    const redirect = focus === null ? null : { focus, planState: redirectedPlanState(job) };
+    const resumed = ref !== null && (await this.pauses.resumeOwner(ref, redirect));
     if (resumed) {
-      this.events.audit(job, DeepJobAuditEvent.RESUME);
+      this.events.audit(
+        job,
+        redirect === null ? DeepJobAuditEvent.RESUME : DeepJobAuditEvent.REDIRECT,
+      );
     }
     return resumed;
   }

@@ -802,7 +802,12 @@ the plan answers (`plan_substitute`), else the turn is refused (`plan_no_allowed
 chat-service reads `routingRefusalCode`: a web turn is stored as a failed reply with `MODEL_NOT_ALLOWED_FOR_PLAN` (403)
 and calls no model. An agent run is refused with the same code by chat's own check of the routed pick.
 
-Image, video and file routes stay as they were (the plan gates them by feature where the work runs).
+A picture route is gated too since 2026-12-31. Before, `IMAGE_*` picks skipped the gate, so a hidden or off-class picture
+model could be chosen automatically. Now a picture model routing chose is checked as an automatic pick in every mode;
+the first allowed model of its chain takes over, else the turn is refused as above, never answered by a chat model.
+A picture model is known to a plan by its own name or its connector's (`IMAGE_GEMINI` or `GEMINI`), its class comes from the
+connector's price row, and `IMAGE_LOCAL` counts as FREE. Video and file routes name no model here: image-service gates
+video by plan, chat-service checks who writes the file.
 `LEGACY_UNRESTRICTED` is now unrestricted for routing too; before, its cloud-router candidate list was empty.
 
 Not covered: the event carries only allowed rows, so a per-model deny or a primary-use flag on a cost-class plan is

@@ -91,6 +91,17 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     confirm: 'Rédiger le rapport',
     keep: 'Laisser en pause',
     failed: 'Cela n’a pas fonctionné. Rechargez pour voir où en est la tâche.',
+    redirect: {
+      open: 'Changer l’angle',
+      title: 'Réorienter la suite ?',
+      body: 'Nous gardons tout ce qui a été trouvé et replanifions les recherches restantes selon votre nouvel angle. Votre limite de dépense ne change pas.',
+      label: 'Nouvel angle',
+      remaining:
+        'Encore disponible au maximum : {searches} recherches, {pages} pages, {minutes} minutes.',
+      money: 'Reste de votre limite : {left}.',
+      confirm: 'Continuer avec cet angle',
+      keep: 'Laisser en pause',
+    },
   },
   origin: {
     page: 'Cette page',

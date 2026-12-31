@@ -143,6 +143,11 @@ paused, on both surfaces. A job that was paused is polled until `expiresAt`. Cal
 `deepResearchOwnerPauseRepository`. Texts: `deepResearchJobs.ownerPause` in 13 locales. The browser computes no money and
 applies no rule.
 
+**Change focus** (`DeepResearchRedirect`, job page only) opens when the job detail carries `redirect`: it shows the searches,
+pages and minutes left, takes a new focus, and resumes. When the server asks for privacy consent the box asks for it and
+sends again; a password or key in the text is refused. The chat card has no such button: it does not hold the topic and
+questions the privacy check needs.
+
 ## Public launch (2026-12-18)
 
 The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED` is true, so the page is in the sitemap, `llms.txt`, the feed, the footer and hreflang, and in `lighthouserc.json`. It still answers 404 when the plan catalogue carries no Deep research fields (live key `deep_research.public`). Plan numbers (Free is 2 a month) come from the catalogue, never from copy. The browser-lane build script no longer needs to flip the key.
@@ -273,7 +278,9 @@ page offers sign-in instead and sends no translation request.
 
 `DeepResearchScopeFields` (collapsed): research languages and source dates, independent of the interface and report
 language. Automatic sends nothing; "chosen" needs at least one language and custom dates need a start or an end, else
-Start stays disabled (`startRequestOf`). The same fields are on every chat send; see below.
+Start stays disabled (`startRequestOf`). When the chosen languages outnumber the searches of the job, a line says that some
+languages will get none (`languageShortfallOf`); it does not block Start, compares searches and not money, and is on this
+page only. The same fields are on every chat send; see below.
 
 ## Advanced choices on a chat send (2026-12-31)
 

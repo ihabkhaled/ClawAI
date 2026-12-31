@@ -84,6 +84,16 @@ export type DeepResearchJobsLocaleTranslation = {
     confirm: string;
     keep: string;
     failed: string;
+    redirect: {
+      open: string;
+      title: string;
+      body: string;
+      label: string;
+      remaining: string;
+      money: string;
+      confirm: string;
+      keep: string;
+    };
   };
   origin: {
     page: string;

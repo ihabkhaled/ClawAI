@@ -25,5 +25,6 @@ One additive migration. See the
 
 ## Left open
 
-No notification before the deadline. No audit event for pause or resume. A resume does not re-check the plan or a
+No notification before the deadline. A resume can now carry a new focus
+([later change](2026-12-31-deep-research-sources-focus-and-notice.md)). A resume does not re-check the plan or a
 suspension. No end-to-end or browser proof.

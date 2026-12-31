@@ -130,6 +130,20 @@ describe('the social round of a ledger job', () => {
     expect(result.found.vendorCostMicroUsd).toBe(500);
   });
 
+  it("pays each gap round's question under its own id, so a restart never pays one twice", async () => {
+    const search = vi.fn(async () => ({ results: [], costMicroUsd: 70 }) as never);
+    const held = ledger();
+    const manager = new DeepJobSocialManager({ search } as never, undefined, held.service);
+
+    await manager.run(job, 4_000, { query: 'who pays', round: 2 });
+
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ query: 'who pays' }));
+    expect(held.rows.hold).toHaveBeenCalledWith(
+      expect.objectContaining({ operationId: 'social:gap:2' }),
+    );
+    expect(held.rows.settle).toHaveBeenCalledWith('job-1', 'social:gap:2', 70);
+  });
+
   it('stays unknown when only an estimate exists', async () => {
     const result = await run({ results: [], costMicroUsd: 0, estimatedMicroUsd: 900 });
 

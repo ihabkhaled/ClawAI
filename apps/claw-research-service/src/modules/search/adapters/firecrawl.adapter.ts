@@ -12,8 +12,15 @@ import { sha1Short } from '../../../common/utilities/hash.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import { firecrawlRowSchema } from '../schemas/provider-reply.schema';
 import { firecrawlRows } from '../utilities/firecrawl-rows.utility';
-import { readReplyBody, unreadableReply, usableRows } from '../utilities/provider-reply.utility';
+import {
+  readReplyBody,
+  refusedReply,
+  replyCarriesError,
+  unreadableReply,
+  usableRows,
+} from '../utilities/provider-reply.utility';
 import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
+import { healthOfReply } from '../utilities/provider-reply-error.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -43,10 +50,7 @@ export class FirecrawlAdapter implements SearchAdapter {
         signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS),
         redirect: 'error',
       });
-      const latencyMs = Date.now() - start;
-      return response.ok
-        ? { healthy: true, latencyMs }
-        : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
+      return await healthOfReply('Firecrawl', response, start);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(
@@ -78,9 +82,13 @@ export class FirecrawlAdapter implements SearchAdapter {
       throw await failedSearchError(SearchProviderKind.FIRECRAWL, 'Firecrawl', response);
     }
 
-    const rows = firecrawlRows(await readReplyBody(response));
+    const body = await readReplyBody(response);
+    const rows = firecrawlRows(body);
     if (rows === null) {
       throw unreadableReply('Firecrawl');
+    }
+    if (rows.length === 0 && replyCarriesError(body)) {
+      throw refusedReply('Firecrawl');
     }
     const results: SearchResult[] = usableRows(rows, firecrawlRowSchema).map((item, index) => ({
       id: sha1Short(item.url),

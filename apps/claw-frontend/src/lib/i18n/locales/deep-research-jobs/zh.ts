@@ -84,6 +84,16 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     confirm: '撰写报告',
     keep: '保持暂停',
     failed: '操作未成功。请刷新页面查看任务状态。',
+    redirect: {
+      open: '更改重点',
+      title: '更改剩余研究的方向？',
+      body: '目前找到的内容全部保留，剩余搜索会按您的新重点重新规划。您的消费上限不变。',
+      label: '新的重点',
+      remaining: '最多还可使用：{searches} 次搜索、{pages} 个页面、{minutes} 分钟。',
+      money: '您的上限剩余：{left}。',
+      confirm: '按此重点继续',
+      keep: '保持暂停',
+    },
   },
   origin: {
     page: '本页面',

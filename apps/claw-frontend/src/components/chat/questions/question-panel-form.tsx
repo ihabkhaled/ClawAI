@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronUp, Send } from 'lucide-react';
 
 import { QuestionPanelItem } from '@/components/chat/questions/question-panel-item';
+import { QuestionVoiceButton } from '@/components/chat/questions/question-voice-button';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useQuestionPanel } from '@/hooks/chat/use-question-panel';
@@ -61,6 +62,9 @@ export function QuestionPanelForm({
                 otherPlaceholder={t('chatQuestions.otherPlaceholder')}
                 onToggle={panel.toggle}
                 onOtherChange={panel.setOther}
+                voiceLabel={t('chatQuestions.voiceAnswer')}
+                onVoice={panel.appendOther}
+                onVoicePending={panel.holdSend}
               />
             ))}
             <Textarea
@@ -72,6 +76,12 @@ export function QuestionPanelForm({
               placeholder={t('chatQuestions.noteLabel')}
               aria-label={t('chatQuestions.noteLabel')}
               onChange={(event) => panel.setNote(event.target.value)}
+            />
+            <QuestionVoiceButton
+              label={t('chatQuestions.voiceAll')}
+              disabled={isBusy}
+              onTranscript={panel.appendNote}
+              onPending={panel.holdSend}
             />
           </div>
           <Button type="submit" size="sm" className="self-end" disabled={!panel.canSend}>

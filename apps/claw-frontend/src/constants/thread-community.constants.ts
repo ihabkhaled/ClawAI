@@ -48,6 +48,7 @@ export const NOTIFICATION_KIND_ICONS: Readonly<Record<UserNotificationKind, Luci
   [UserNotificationKind.HIGHLIGHTS_FAILED]: CircleX,
   [UserNotificationKind.YOUTUBE_REAUTH_REQUIRED]: Bell,
   [UserNotificationKind.DEEP_RESEARCH_NEEDS_ANSWER]: Bell,
+  [UserNotificationKind.DEEP_RESEARCH_EXPIRING]: Bell,
   [UserNotificationKind.DEEP_RESEARCH_READY]: FileSearch,
   [UserNotificationKind.DEEP_RESEARCH_FAILED]: CircleX,
   [UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: CircleX,

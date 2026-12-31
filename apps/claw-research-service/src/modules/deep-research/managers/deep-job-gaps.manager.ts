@@ -111,6 +111,8 @@ export class DeepJobGapsManager {
       reserve: plan.reserve.filter((entry) => !askedKeys.has(queryKeyOf(entry.query))),
       scheduled: plan.queries.length + added.length,
     };
+    const socialQuery =
+      document.gapRounds <= limits.gapSocialRounds ? added.at(0)?.query : undefined;
     const saved = await this.evidence.savePlan({
       jobId: job.id,
       leaseToken,
@@ -120,6 +122,9 @@ export class DeepJobGapsManager {
       planState: {
         ...state,
         ...(added.length === 0 ? {} : { dryQueries: 0, drySiteQueries: 0 }),
+        ...(socialQuery === undefined
+          ? {}
+          : { socialFollowUp: { query: socialQuery, round: document.gapRounds } }),
       },
     });
     this.logger.log(

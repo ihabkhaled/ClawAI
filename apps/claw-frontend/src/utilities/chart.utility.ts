@@ -6,7 +6,14 @@ import {
   DONUT_SIZE,
   MAX_X_LABELS,
 } from '@/constants/chart.constants';
-import type { ChartPoint, DonutArc, DonutSlice } from '@/types/observability-explorer.types';
+import { ChartTickAlign } from '@/enums/chart-tick-align.enum';
+import type {
+  ChartAxisTick,
+  ChartPoint,
+  ChartTickPlacement,
+  DonutArc,
+  DonutSlice,
+} from '@/types/observability-explorer.types';
 
 export type LineGeometry = {
   line: string;
@@ -103,4 +110,38 @@ export function barPercent(value: number, max: number): number {
     return 0;
   }
   return Math.max(2, Math.round((value / max) * 100));
+}
+
+/** A distance in the chart's coordinate space as a percent of the drawn width. */
+export function chartPercent(x: number): number {
+  return (x / CHART_WIDTH) * 100;
+}
+
+/**
+ * Places HTML x-axis labels under their points. Each gets an equal box no wider
+ * than the closest pair of points, so neighbours never overlap; a box that would
+ * leave the picture is pinned to that edge.
+ */
+export function placeAxisTicks(ticks: ChartAxisTick[]): ChartTickPlacement[] {
+  const inner = 100 - chartPercent(CHART_PADDING) * 2;
+  const gaps = ticks.slice(1).map((tick, index) => tick.percent - (ticks[index]?.percent ?? 0));
+  // An edge box is pinned inside the picture, so its neighbour needs one and a half boxes of room.
+  const second = ticks[1]?.percent;
+  const secondLast = ticks[ticks.length - 2]?.percent;
+  const width = Math.min(
+    inner / Math.max(1, ticks.length),
+    ...gaps,
+    second === undefined ? 100 : second / 1.5,
+    secondLast === undefined ? 100 : (100 - secondLast) / 1.5,
+  );
+  return ticks.map((tick) => {
+    const left = tick.percent - width / 2;
+    if (left < 0) {
+      return { ...tick, left: 0, width, align: ChartTickAlign.Left };
+    }
+    if (left + width > 100) {
+      return { ...tick, left: 100 - width, width, align: ChartTickAlign.Right };
+    }
+    return { ...tick, left, width, align: ChartTickAlign.Center };
+  });
 }

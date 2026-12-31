@@ -49,6 +49,49 @@ function buildBmp(width: number, height: number, bgr: [number, number, number]):
   return Buffer.concat([header, pixels]);
 }
 
+/** An ISO box: its length, its four-letter name, its body. */
+function box(name: string, ...body: Buffer[]): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(8 + Buffer.concat(body).length, 0);
+  head.write(name, 4, 'latin1');
+  return Buffer.concat([head, ...body]);
+}
+
+/** The one-picture fixture with a second item of type `Exif` that describes the picture, as a phone writes it. */
+function withHeicExif(heic: Buffer, exif: string): Buffer {
+  const cut = (name: string): Buffer => {
+    const at = heic.indexOf(name, 0, 'latin1') - 4;
+    return heic.subarray(at, at + heic.readUInt32BE(at));
+  };
+  const payload = Buffer.concat([Buffer.alloc(4), Buffer.from(exif, 'latin1')]);
+  const infe = box('infe', Buffer.from('0200000000020000', 'hex'), Buffer.from('Exif\0', 'latin1'));
+  const iref = box('iref', Buffer.alloc(4), box('cdsc', Buffer.from('000200010001', 'hex')));
+  const item = Buffer.alloc(18);
+  const grown = infe.length + iref.length + item.length;
+  item.writeUInt16BE(2, 0);
+  item.writeUInt32BE(heic.length + grown + 8, 4);
+  item.writeUInt16BE(1, 8);
+  item.writeUInt32BE(payload.length, 14);
+
+  // Item count, then the picture's own place, which moves by what is added before it.
+  const places = Buffer.from(cut('iloc').subarray(8));
+  places.writeUInt16BE(2, 6);
+  places.writeUInt32BE(places.readUInt32BE(12) + grown, 12);
+  const names = Buffer.from(cut('iinf').subarray(8));
+  names.writeUInt16BE(2, 4);
+  const meta = box(
+    'meta',
+    Buffer.alloc(4),
+    cut('hdlr'),
+    box('iloc', places, item),
+    box('iinf', names, infe),
+    cut('pitm'),
+    cut('iprp'),
+    iref,
+  );
+  return Buffer.concat([cut('ftyp'), meta, cut('mdat'), box('mdat', payload)]);
+}
+
 async function centerPixel(jpeg: Buffer): Promise<[number, number, number]> {
   const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
   const at =
@@ -172,6 +215,67 @@ describe('normalizeImageUpload', () => {
       buffer: transparent,
     });
     expectNear(await centerPixel(result.buffer), [255, 255, 255]);
+  });
+
+  describe('the camera data of the source, where the picture was taken included, is dropped', () => {
+    const GPS = {
+      IFD0: { Make: 'ClawCam' },
+      IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '30/1 2/1 39/1', GPSLongitudeRef: 'E' },
+    };
+    const XMP = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf>GPSLatitude</rdf></x:xmpmeta>';
+
+    /** No EXIF, XMP or IPTC block, and none of their words anywhere in the bytes. */
+    const expectClean = async (jpeg: Buffer): Promise<void> => {
+      const meta = await sharp(jpeg).metadata();
+      expect(meta.exif).toBeUndefined();
+      expect(meta.xmp).toBeUndefined();
+      expect(meta.iptc).toBeUndefined();
+      const bytes = jpeg.toString('latin1');
+      for (const word of ['Exif\0', 'ClawCam', 'GPSLatitude', 'xmpmeta']) {
+        expect(bytes).not.toContain(word);
+      }
+    };
+
+    it.each(['tiff', 'avif'] as const)('%s', async (format) => {
+      const source = await (await redPng()).withExif(GPS).withXmp(XMP)[format]().toBuffer();
+      // The source really carries it, or this test proves nothing.
+      const before = await sharp(source).metadata();
+      expect(before.xmp).toBeDefined();
+      expect(source.toString('latin1')).toContain('GPSLatitude');
+
+      const result = await normalizeImageUpload({
+        filename: `a.${format}`,
+        mimeType: `image/${format}`,
+        buffer: source,
+      });
+      await expectClean(result.buffer);
+    });
+
+    it('heic', async () => {
+      const source = withHeicExif(HEIC, 'Exif\0\0 ClawCam GPSLatitude 30.0444');
+      expect(source.toString('latin1')).toContain('GPSLatitude');
+
+      const result = await normalizeImageUpload({
+        filename: 'a.heic',
+        mimeType: 'image/heic',
+        buffer: source,
+      });
+      expect(result.converted).toBe(true);
+      await expectClean(result.buffer);
+    });
+
+    it('bmp, whose only place for it is after the pixels', async () => {
+      const source = Buffer.concat([
+        buildBmp(10, 6, [200, 30, 30]),
+        Buffer.from('Exif\0\0 ClawCam GPSLatitude 30.0444', 'latin1'),
+      ]);
+      const result = await normalizeImageUpload({
+        filename: 'a.bmp',
+        mimeType: 'image/bmp',
+        buffer: source,
+      });
+      await expectClean(result.buffer);
+    });
   });
 
   it.each([

@@ -285,10 +285,16 @@ export const finishDeepJobSchema = z
 export type FinishDeepJobDto = z.infer<typeof finishDeepJobSchema>;
 
 /** `POST /research/deep/jobs/:id/resume`: the owner's own pause, as the job view showed it. */
-export const resumeDeepJobSchema = z.strictObject({
-  pauseId: pauseIdSchema,
-  revision: pauseRevisionSchema,
-});
+export const resumeDeepJobSchema = z
+  .strictObject({
+    pauseId: pauseIdSchema,
+    revision: pauseRevisionSchema,
+    /** What the rest of the job should look at instead. Absent = goes on as planned. */
+    focus: focusSchema.optional(),
+    /** The answer to the privacy warning about the new focus. */
+    disclosureConsent: disclosureConsentSchema.optional(),
+  })
+  .refine((dto) => dto.disclosureConsent === undefined || dto.focus !== undefined);
 
 export type ResumeDeepJobDto = z.infer<typeof resumeDeepJobSchema>;
 

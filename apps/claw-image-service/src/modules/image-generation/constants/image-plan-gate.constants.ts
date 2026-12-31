@@ -17,6 +17,10 @@ export const IMAGE_GENERATION_PLAN_FEATURE: PlanFeature = 'allowImageGeneration'
 export const IMAGE_PLAN_FEATURE_DISABLED_CODE = 'PLAN_FEATURE_DISABLED';
 export const IMAGE_PLAN_FEATURE_DISABLED_MESSAGE = 'Feature not available on your plan';
 
+/** The plan does not allow this model. Same code, status and wording as chat-service's send gate. */
+export const IMAGE_MODEL_NOT_ALLOWED_CODE = 'MODEL_NOT_ALLOWED_FOR_PLAN';
+export const IMAGE_MODEL_NOT_ALLOWED_MESSAGE = 'The selected model is not available on your plan';
+
 /**
  * auth-service could not answer. The gate fails CLOSED — an unresolvable
  * entitlement must not unlock a paid feature — with chat-service's code for

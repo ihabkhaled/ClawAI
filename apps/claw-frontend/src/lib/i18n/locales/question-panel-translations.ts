@@ -15,6 +15,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Hide',
     show: 'Show',
     preparing: 'Preparing questions…',
+    voiceAnswer: 'Answer by voice',
+    voiceAll: 'Answer all by voice',
+    voiceHint:
+      'A voice note is turned into text you can check before sending. It uses your allowance.',
+    transcribing: 'Turning your voice into text…',
+    voiceFailed: 'The voice note could not be read. Try again or type your answer.',
   },
   [Locale.AR]: {
     title: 'أسئلة لك',
@@ -28,6 +34,11 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'إخفاء',
     show: 'إظهار',
     preparing: 'جارٍ تحضير الأسئلة…',
+    voiceAnswer: 'أجب بصوتك',
+    voiceAll: 'أجب عن الكل بصوتك',
+    voiceHint: 'تُحوَّل الملاحظة الصوتية إلى نص تراجعه قبل الإرسال. وهي تُحتسب من رصيدك.',
+    transcribing: 'جارٍ تحويل صوتك إلى نص…',
+    voiceFailed: 'تعذّرت قراءة الملاحظة الصوتية. حاول مرة أخرى أو اكتب إجابتك.',
   },
   [Locale.DE]: {
     title: 'Fragen an dich',
@@ -41,6 +52,13 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Ausblenden',
     show: 'Anzeigen',
     preparing: 'Fragen werden vorbereitet…',
+    voiceAnswer: 'Per Sprache antworten',
+    voiceAll: 'Alle per Sprache beantworten',
+    voiceHint:
+      'Eine Sprachnotiz wird in Text umgewandelt, den du vor dem Senden prüfen kannst. Sie verbraucht dein Kontingent.',
+    transcribing: 'Sprache wird in Text umgewandelt…',
+    voiceFailed:
+      'Die Sprachnotiz konnte nicht gelesen werden. Versuche es erneut oder tippe deine Antwort.',
   },
   [Locale.ES]: {
     title: 'Preguntas para ti',
@@ -54,6 +72,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Ocultar',
     show: 'Mostrar',
     preparing: 'Preparando preguntas…',
+    voiceAnswer: 'Responder con voz',
+    voiceAll: 'Responder todo con voz',
+    voiceHint:
+      'La nota de voz se convierte en texto que puedes revisar antes de enviar. Consume tu asignación.',
+    transcribing: 'Convirtiendo tu voz en texto…',
+    voiceFailed: 'No se pudo leer la nota de voz. Inténtalo de nuevo o escribe tu respuesta.',
   },
   [Locale.FA]: {
     title: 'پرسش‌هایی برای شما',
@@ -67,6 +91,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'پنهان کردن',
     show: 'نمایش',
     preparing: 'در حال آماده‌سازی پرسش‌ها…',
+    voiceAnswer: 'پاسخ با صدا',
+    voiceAll: 'پاسخ به همه با صدا',
+    voiceHint:
+      'یادداشت صوتی به متنی تبدیل می‌شود که پیش از ارسال می‌توانید بررسی کنید. از سهمیه شما کم می‌شود.',
+    transcribing: 'در حال تبدیل صدای شما به متن…',
+    voiceFailed: 'یادداشت صوتی خوانده نشد. دوباره تلاش کنید یا پاسخ را تایپ کنید.',
   },
   [Locale.FR]: {
     title: 'Questions pour vous',
@@ -80,6 +110,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Masquer',
     show: 'Afficher',
     preparing: 'Préparation des questions…',
+    voiceAnswer: 'Répondre à la voix',
+    voiceAll: 'Répondre à tout à la voix',
+    voiceHint:
+      "La note vocale est transformée en texte que vous pouvez vérifier avant l'envoi. Elle consomme votre quota.",
+    transcribing: 'Transcription de votre voix…',
+    voiceFailed: "La note vocale n'a pas pu être lue. Réessayez ou saisissez votre réponse.",
   },
   [Locale.HI]: {
     title: 'आपके लिए प्रश्न',
@@ -93,6 +129,11 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'छिपाएँ',
     show: 'दिखाएँ',
     preparing: 'प्रश्न तैयार हो रहे हैं…',
+    voiceAnswer: 'आवाज़ से उत्तर दें',
+    voiceAll: 'सभी का उत्तर आवाज़ से दें',
+    voiceHint: 'वॉइस नोट टेक्स्ट में बदलता है, जिसे आप भेजने से पहले जाँच सकते हैं। यह आपके कोटे से गिना जाता है।',
+    transcribing: 'आपकी आवाज़ को टेक्स्ट में बदला जा रहा है…',
+    voiceFailed: 'वॉइस नोट पढ़ा नहीं जा सका। फिर कोशिश करें या उत्तर लिखें।',
   },
   [Locale.IT]: {
     title: 'Domande per te',
@@ -106,6 +147,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Nascondi',
     show: 'Mostra',
     preparing: 'Preparazione delle domande…',
+    voiceAnswer: 'Rispondi a voce',
+    voiceAll: 'Rispondi a tutto a voce',
+    voiceHint:
+      'La nota vocale diventa testo che puoi controllare prima di inviare. Consuma il tuo budget.',
+    transcribing: 'Sto trascrivendo la tua voce…',
+    voiceFailed: 'Impossibile leggere la nota vocale. Riprova o scrivi la risposta.',
   },
   [Locale.JA]: {
     title: 'あなたへの質問',
@@ -119,6 +166,11 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: '隠す',
     show: '表示',
     preparing: '質問を準備しています…',
+    voiceAnswer: '音声で回答',
+    voiceAll: 'すべてに音声で回答',
+    voiceHint: '音声メモは文字に変換され、送信前に確認できます。ご利用枠を消費します。',
+    transcribing: '音声を文字に変換しています…',
+    voiceFailed: '音声メモを読み取れませんでした。もう一度試すか、回答を入力してください。',
   },
   [Locale.PT]: {
     title: 'Perguntas para você',
@@ -132,6 +184,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Ocultar',
     show: 'Mostrar',
     preparing: 'Preparando perguntas…',
+    voiceAnswer: 'Responder por voz',
+    voiceAll: 'Responder tudo por voz',
+    voiceHint:
+      'A nota de voz é transformada em texto que você pode conferir antes de enviar. Ela usa sua cota.',
+    transcribing: 'Transformando sua voz em texto…',
+    voiceFailed: 'Não foi possível ler a nota de voz. Tente novamente ou digite sua resposta.',
   },
   [Locale.RU]: {
     title: 'Вопросы к вам',
@@ -145,6 +203,12 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'Скрыть',
     show: 'Показать',
     preparing: 'Готовлю вопросы…',
+    voiceAnswer: 'Ответить голосом',
+    voiceAll: 'Ответить на всё голосом',
+    voiceHint:
+      'Голосовая заметка превращается в текст, который можно проверить перед отправкой. Она расходует вашу норму.',
+    transcribing: 'Переводим голос в текст…',
+    voiceFailed: 'Не удалось прочитать голосовую заметку. Повторите или введите ответ.',
   },
   [Locale.TH]: {
     title: 'คำถามสำหรับคุณ',
@@ -158,6 +222,11 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: 'ซ่อน',
     show: 'แสดง',
     preparing: 'กำลังเตรียมคำถาม…',
+    voiceAnswer: 'ตอบด้วยเสียง',
+    voiceAll: 'ตอบทุกข้อด้วยเสียง',
+    voiceHint: 'บันทึกเสียงจะถูกแปลงเป็นข้อความให้คุณตรวจก่อนส่ง และนับรวมในโควตาของคุณ',
+    transcribing: 'กำลังแปลงเสียงเป็นข้อความ…',
+    voiceFailed: 'อ่านบันทึกเสียงไม่ได้ ลองอีกครั้งหรือพิมพ์คำตอบ',
   },
   [Locale.ZH]: {
     title: '向你提问',
@@ -171,5 +240,10 @@ export const QUESTION_PANEL_TRANSLATIONS: Record<Locale, QuestionPanelTranslatio
     hide: '收起',
     show: '展开',
     preparing: '正在准备问题…',
+    voiceAnswer: '语音回答',
+    voiceAll: '语音回答全部问题',
+    voiceHint: '语音会转成文字，发送前可以检查。会消耗你的额度。',
+    transcribing: '正在将语音转成文字…',
+    voiceFailed: '无法读取这段语音。请重试或直接输入回答。',
   },
 };

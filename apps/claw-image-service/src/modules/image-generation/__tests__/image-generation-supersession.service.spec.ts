@@ -30,6 +30,7 @@ import {
   flushImageJobs as flush,
   type InMemoryImageRepo,
 } from './fixtures/in-memory-image-repo.fixture';
+import { openPlanGateStub } from './fixtures/plan-gate.fixture';
 
 const OWNER = 'user-1';
 const STRANGER = 'user-2';
@@ -76,7 +77,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       } as unknown as ImageExecutionManager,
       { publish } as unknown as ImageGenerationEventsService,
       { publish: busPublish } as unknown as RabbitMQService,
-      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      openPlanGateStub() as never,
       mediaSettingsStub(),
       contentSafetyStub(),
       metrics,

@@ -5,6 +5,7 @@ import { BusinessException } from '../../../common/errors';
 import { contentSafetyStub } from '../../content-safety/__tests__/fixtures/content-safety.fixture';
 import { mediaSettingsStub } from './fixtures/media-settings.fixture';
 import { ImageGenerationService } from '../services/image-generation.service';
+import { openPlanGateStub } from './fixtures/plan-gate.fixture';
 
 vi.mock('../managers/image-execution.manager');
 
@@ -72,7 +73,7 @@ const build = (found: typeof failedRecord | null): { service: ImageGenerationSer
     { execute } as never,
     { publish } as never,
     { publish: rabbitPublish } as never,
-    { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+    openPlanGateStub() as never,
     mediaSettingsStub(),
     contentSafetyStub(),
   );

@@ -2125,6 +2125,12 @@ Code: `DeepJobDecisionsService.pause/resume`, `DeepJobPauseManager`, `ResearchJo
   A cancel or a finish that arrives first wins. A money pause drops the wish.
 - **While paused** (`PAUSED_OWNER`, reason `OWNER`): no worker, no call, no top-up (409), still one of the owner's active
   jobs and part of the platform's committed money. The time does not count against the lifetime.
+- **Change focus while resuming.** `.../resume` also takes `focus` (and `disclosureConsent`, only with a focus). The new
+  focus passes the same checks as at the start, the privacy question included. The one resume update stores it, empties
+  `researchPlan` and marks `planState.replan`; the planner then writes a new plan and keeps the gap rounds already done.
+  Sources, spend and limits stay: the job goes on with the searches, pages and minutes it has left, sent as
+  `redirect { searches, pages, minutes }` on the job detail (absent when a redirect is not possible). Audit event
+  `redirect`, with no text.
 - **Ways out.** Resume (`-> QUEUED`, same `createdAt`, no money moves; allowed with the switch off). Finish now, with the
   pause id and revision (409 `DEEP_RESEARCH_NOTHING_TO_FINISH` before the first search). Cancel, charged as any cancel.
   The deadline, which ends it exactly as Finish now does (`FINISHED_BY_USER`); with nothing searched it fails and the
@@ -2450,3 +2456,37 @@ The cap above covered SerpAPI only, and a search built without the counter asked
 The cap is per vendor, not one total. 0 asks no such vendor. An unreadable counter leaves every paid vendor out, so a Redis outage leaves only the free providers. Connection tests, the admin "try this provider" search, the out-of-credit recheck and the paid platform reads of a Deep research job (`vendor-read`) are not counted here.
 
 Logs: a failed adapter health check and `search.provider_error` log the error's name and a fixed sentence, never its own text, which can quote a key (an invalid header value names it).
+
+## Update 2026-12-31 - an error inside an HTTP 200, and which route reads which source
+
+- **An empty answer that carries an error is a failure.** Many vendors answer HTTP 200 with `success: false` or an `error`
+  and no rows; that used to read as "nothing found". `replyCarriesError` (`provider-reply.utility.ts`) is asked only when
+  the answer gave no rows, so an error beside a list never throws results away. The warning is fixed text.
+- **SerpAPI** writes "no results" and real failures in the same field: `serpApiReplyFailure` tells them apart, and its
+  used-up text becomes the out-of-credit signal.
+- **Health checks** use `healthOfReply`, so such a provider is not shown as healthy. Platform reads
+  (`extractVendorItems`) follow the same rule.
+- **Known limits:** SearXNG with every engine unresponsive still reads as empty. DataForSEO's "no results" task code is
+  shown as a failure; the code is not verified against a live answer.
+- Which shipped route reaches which kind of source, and which are off:
+  [coverage](../../context/deep-research-coverage.md), pinned by `source-access-matrix.spec.ts`.
+
+## Update 2026-12-31 - more social rounds (off)
+
+`research.deepGaps.socialRounds` (0 to 5, default 0) lets that many gap rounds also ask the paid social rows, with the first
+new query about a weak sub-question, inside the job's money limit. 0 keeps the one social round on the topic.
+
+## Update 2026-12-31 - a notice before a report is deleted (off)
+
+- `research.deepAdmission.expiryNoticeDays` (0 to 30, default 0 = nobody is told). The retention sweep reads
+  `listExpiring`: reports whose `reportExpiresAt` falls in that window, not removed, not told yet.
+- `DeepJobNoticeService.notifyExpiring` sends `DEEP_RESEARCH_EXPIRING`, once per job, with no topic in it.
+  `expiryNoticeAt` (migration `20261231210000_deep_job_expiry_notice`, additive) is written only after the broker took it,
+  so a lost notice is tried at the next sweep and a repeat is dropped by the dedupe key.
+- Turning it on also tells the owners of reports already inside the window. Deploy auth-service first.
+- Nothing here moves a delete date.
+
+## Update 2026-12-31 - the largest job, on mocks
+
+`deep-extreme-profile.spec.ts` runs one job through 1,000 searches, 6,000 provider calls and 60,000 results: 19,986 links
+kept, 700 pages tried, 595 read, inside every cap. It proves the logic, not memory or speed on a real server.

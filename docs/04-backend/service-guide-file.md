@@ -1410,6 +1410,8 @@ glibc images only). mkv, 3gp/3g2, m4v and raw `.hevc`/`.h265` are accepted; raw 
 duration, so it is derived from packet count and frame rate with ffprobe. The frontend labels
 extension-only files via `resolveUploadMimeType`. nginx `client_max_body_size 75m` and the 50 MB
 cap are unchanged. New dependencies mean the image needs a rebuild (`service:rebuild file-service`).
+The JPEG is made from the pixels alone, so EXIF, XMP and the place the picture was taken are dropped and the original is not
+kept (`image-normalization.utility.spec.ts` proves it per format). JPEG, PNG, WebP and GIF are stored as sent, metadata included.
 
 ## Billed media read: `POST /files/transcribe-text` (ADR-216, 2026-11-02)
 

@@ -1175,6 +1175,10 @@ text>)` again. Credit refusals → `ProviderCreditExhaustedException`
 - Writer order (`toFileContentCandidates`): the user's pick, then the admin
   `FILE_WRITER` list, then local file models. LOCAL_ONLY / PRIVACY_FIRST keep
   local models only; the `FILE_WRITER` list is hosted.
+- **Every writer but the user's pick is checked against the plan (2026-12-31)** in `fileWriters(userId, …)`
+  (`AccessControlService.allowedAutomaticModels`); none left = `MODEL_NOT_ALLOWED_FOR_PLAN`. A new place where this service
+  picks a model for the user filters its list the same way. `mayMoveToPicture` does it for picture follow-ups.
+  Specs: `file-writer-plan-access.spec.ts`, `image-reroute-plan-access.spec.ts`.
 - "another" / "one more" after a file re-routes in MANUAL_MODEL too and keeps
   the pick as writer (`rerouteFileFollowUp`).
 
@@ -2525,8 +2529,9 @@ kind, one per provider in the order IMAGE gemini, openai, grok / VIDEO gemini, g
 gemini, cheapest cost class first, filtered through the same `listModelAccess` plan check the picker
 uses, cached 60 s per user and kind, never local providers. A model the user names is looked up with
 `findNamed(userId, kind, name)` and plan-checked: a denied model returns a "not in your plan" tool
-error and never falls back. The constants in `media-catalog.constants.ts` are used only when the
-catalog call itself fails.
+error and never falls back. When the catalog or the plan lookup fails, the default targets in
+`media-tools.constants.ts` are tried only after `isAllowed` passes each one; it refuses when the plan cannot be
+read, so the call ends with `NO_MODEL` and nothing starts (2026-12-31). Audio is the exception: image-service picks its model.
 
 ## Gemini video model (2026-11-01)
 

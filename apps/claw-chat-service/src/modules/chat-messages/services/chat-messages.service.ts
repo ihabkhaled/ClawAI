@@ -181,6 +181,7 @@ import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 import { ZeroRetentionService } from './zero-retention.service';
 import {
   FILE_GENERATION_PROVIDER,
+  IMAGE_PROVIDER_PREFIX,
   THREAD_HISTORY_FETCH_LIMIT,
   VIDEO_PROVIDER_PREFIX,
 } from '../../../common/constants';
@@ -352,7 +353,11 @@ import {
 import { THREAD_TITLE_SCAN_LIMIT } from '../../chat-threads/constants/thread-title.constants';
 import { deriveThreadTitle } from '../../chat-threads/utilities/derive-thread-title.utility';
 import type { AssembledContext } from '../types/context.types';
-import { HELPER_VISION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
+import {
+  HELPER_VISION_PLAN_FEATURE,
+  IMAGE_GENERATION_PLAN_FEATURE,
+} from '../constants/plan-feature-refusal.constants';
+import type { FileContentCandidate } from '../types/file-writer.types';
 import {
   MESSAGE_EDIT_UNCHANGED_CODE,
   MESSAGE_EDIT_UNCHANGED_MESSAGE_KEY,
@@ -3097,7 +3102,8 @@ export class ChatMessagesService implements OnModuleInit {
       return;
     }
     // File work stepped aside for a connected platform: a text turn, so the platform tools can answer it.
-    const payload = step.platformFirst === true ? await this.withoutFileRouting(sent) : sent;
+    const payload =
+      step.platformFirst === true ? await this.withoutFileRouting(sent, thread) : sent;
     const { contextSave, turns, fileIds, fileWork } = step;
     const threadSettings = await this.withModelContextWindow(
       this.extractThreadSettings(thread),
@@ -3166,16 +3172,21 @@ export class ChatMessagesService implements OnModuleInit {
    * maker routing picked for the words is replaced by the user's own pick, else the first of the admin's chat
    * writers, so the answering model (with the platform's tools) takes it. With neither the routed provider stays.
    */
-  private async withoutFileRouting(payload: MessageRoutedData): Promise<MessageRoutedData> {
+  private async withoutFileRouting(
+    payload: MessageRoutedData,
+    thread: ChatThread | null,
+  ): Promise<MessageRoutedData> {
     const turnIntent =
       payload.turnIntent === undefined ? {} : { turnIntent: textTurnIntent(payload.turnIntent) };
     if (payload.selectedProvider !== FILE_GENERATION_PROVIDER) return { ...payload, ...turnIntent };
-    const [chat] = payload.fileWriter
-      ? [payload.fileWriter]
-      : await this.chatExecutionManager.fileWriters();
+    const [chat] = payload.fileWriter ? [payload.fileWriter] : await this.writersOnPlan(thread);
     return chat === undefined
       ? { ...payload, ...turnIntent }
       : { ...payload, ...turnIntent, selectedProvider: chat.provider, selectedModel: chat.model };
+  }
+
+  private async writersOnPlan(thread: ChatThread | null): Promise<FileContentCandidate[]> {
+    return thread === null ? [] : this.chatExecutionManager.fileWriters(thread.userId);
   }
 
   /** A reply the platform wrote itself from another service's result: no model, no tokens. */
@@ -3578,7 +3589,36 @@ export class ChatMessagesService implements OnModuleInit {
       thread,
       chronologicalMessages,
     );
-    return this.detectImageFromAttachment(effectivePayload, chronologicalMessages, thread?.userId);
+    effectivePayload = await this.detectImageFromAttachment(
+      effectivePayload,
+      chronologicalMessages,
+      thread?.userId,
+    );
+    const isOnPlan = await this.mayMoveToPicture(payload, effectivePayload, thread?.userId);
+    return isOnPlan ? effectivePayload : payload;
+  }
+
+  /** Routing checked the picture model it chose. One a follow-up moves the turn to is checked here, the same way. */
+  private async mayMoveToPicture(
+    routed: MessageRoutedData,
+    moved: MessageRoutedData,
+    userId: string | undefined,
+  ): Promise<boolean> {
+    const { selectedProvider: provider, selectedModel: model } = moved;
+    const isRouted = provider === routed.selectedProvider && model === routed.selectedModel;
+    if (isRouted || !provider.startsWith(IMAGE_PROVIDER_PREFIX) || userId === undefined) {
+      return true;
+    }
+    // A plan without pictures keeps the move: the picture lane answers with the notice that names the plan.
+    if (
+      !(await this.accessControlService.hasPlanFeatureFor(userId, IMAGE_GENERATION_PLAN_FEATURE))
+    ) {
+      return true;
+    }
+    const allowed = await this.accessControlService.allowedAutomaticModels(userId, [
+      { provider, model },
+    ]);
+    return allowed.length > 0;
   }
 
   private async runLlmAndStore(

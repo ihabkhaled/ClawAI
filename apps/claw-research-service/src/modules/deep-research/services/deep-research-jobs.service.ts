@@ -28,6 +28,7 @@ import { ResearchJobEvidenceRepository } from '../repositories/research-job-evid
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { deepJobBoundsOf } from '../utilities/deep-job-bounds.utility';
 import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
@@ -144,7 +145,8 @@ export class DeepResearchJobsService {
         ? queuePositionOf(await this.jobs.queuedOrder(), id)
         : null;
     const money = await this.money?.viewOf(job);
-    const view = toJobView(job, now, position, readDeepDiscoveryTunables(this.reader));
+    const tunables = readDeepDiscoveryTunables(this.reader);
+    const view = toJobView(job, now, position, tunables);
     return {
       ...view,
       // The pause asks for money, so it says how much can be added now.
@@ -153,7 +155,12 @@ export class DeepResearchJobsService {
         : { pause: { ...view.pause, topUp: money?.topUp ?? null } }),
       ...(money === undefined ? {} : { money }),
       consentActive: await this.consentActiveOf(job),
-      ...ownerPauseViewOf(job, readDeepOwnerPauseRules(this.reader), now.getTime()),
+      ...ownerPauseViewOf(
+        job,
+        readDeepOwnerPauseRules(this.reader),
+        now.getTime(),
+        deepJobBoundsOf(job, tunables),
+      ),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
       ...(await this.reportOf(job)),

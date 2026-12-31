@@ -134,3 +134,15 @@ Tests for every user type found two gaps.
    everyone but an administrator.
 2. The pickers showed a hidden model locked. `model-access` now answers `hidden: true` for it and the chat and judge
    pickers leave it out. A model shut only by cost class stays listed and locked.
+
+## Amendment, 2026-12-31: every automatic pick is checked, pictures and files included
+
+Three places chose or accepted a model without the shared check: `retry-alternate` in image-service took any model in its
+body, routing let picture routes pass its plan gate, and chat-service took file writers from the admin's list as they came.
+
+1. A model the user names is checked where it is used, with bought credit honoured. A model the platform picks (routing,
+   an image fallback, a file writer, a follow-up moved to a picture model) is checked without it.
+2. A picture is never replaced by a chat answer: with no allowed picture model the turn is refused.
+3. The switch, the threshold and how credit is counted are unchanged.
+4. A lookup that fails never opens a default: the picture tool a chat model calls tries its default models only when the
+   plan check passes each one, and a plain picture retry checks the job's model again.

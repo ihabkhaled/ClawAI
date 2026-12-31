@@ -35,7 +35,7 @@ import { kindEntry } from '../utilities/media-tool-definition.utility';
  * a given OpenAI account, and the catalog says what does (`chatgpt-image-latest`,
  * `gpt-4o-mini-tts`). One model per provider is offered, so a failure moves to the NEXT provider
  * rather than hammering one provider's other ids. Never throws: a catalog outage returns `null` and
- * the caller falls back to the constants.
+ * the caller tries only the constants `isAllowed` lets through.
  */
 @Injectable()
 export class MediaCatalogManager {

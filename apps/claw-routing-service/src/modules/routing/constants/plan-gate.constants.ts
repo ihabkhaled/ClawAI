@@ -18,9 +18,13 @@ export const PLAN_SUBSTITUTE_REASON_TAG = 'plan_substitute';
 export const PLAN_SUBSTITUTE_FALLBACK_LIMIT = 3;
 
 /**
- * Image and video routes are capabilities, not models on a plan list: no price
- * row exists under these provider names. The plan gates them by feature in the
- * service that does the work (image-service `allowImageGeneration`). File
- * generation is the same, under `FILE_GENERATION_PROVIDER`.
+ * A picture route names a real model, so the plan's model rules apply to it (`IMAGE_GEMINI` is priced as
+ * `GEMINI`). The plan feature is still checked in image-service (`allowImageGeneration`).
  */
-export const CAPABILITY_ROUTE_PROVIDER_PREFIXES: readonly string[] = ['IMAGE_', 'VIDEO_'];
+export const PICTURE_ROUTE_PROVIDER_PREFIX = 'IMAGE_';
+
+/**
+ * A video route is a capability, gated by plan feature in image-service: routing never picks its model.
+ * A file route is the same: chat-service picks who writes the file and checks that model against the plan.
+ */
+export const VIDEO_ROUTE_PROVIDER_PREFIX = 'VIDEO_';

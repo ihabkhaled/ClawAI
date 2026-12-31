@@ -7,7 +7,10 @@ import { ImagePlanGateManager } from '../image-plan-gate.manager';
 describe('ImagePlanGateManager and bought credit', () => {
   const build = () => {
     const getEntitlements = vi.fn().mockRejectedValue(new Error('down'));
-    const gate = new ImagePlanGateManager({ getEntitlements } as unknown as EntitlementsAdapter);
+    const gate = new ImagePlanGateManager(
+      { getEntitlements } as unknown as EntitlementsAdapter,
+      { getCostClass: vi.fn() } as never,
+    );
     return { gate, getEntitlements };
   };
 

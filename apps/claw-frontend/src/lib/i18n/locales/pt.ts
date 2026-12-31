@@ -764,13 +764,13 @@ export const pt: TranslationDictionary = {
         'Você usou todos os {limit} pedidos gratuitos a modelos de crédito deste mês. Faça upgrade para um plano pago ou adicione crédito para continuar a usá-los. Ou escolha um modelo que não use crédito. Os modelos incluídos continuam funcionando.',
       dailyTokensTitle: 'Já usou os tokens de hoje',
       dailyTokensBody:
-        'A sua quota diária de tokens esgotou. É reposta à meia-noite UTC, ou pode mudar já para um plano maior.',
+        'A sua quota diária de tokens esgotou. É reposta em {date}, ou pode mudar já para um plano maior.',
       weeklyTokensTitle: 'Já usou os tokens desta semana',
       weeklyTokensBody:
-        'A sua quota semanal de tokens esgotou. É reposta no início da próxima semana, ou pode mudar já para um plano maior.',
+        'A sua quota semanal de tokens esgotou. É reposta em {date}, ou pode mudar já para um plano maior.',
       monthlyTokensTitle: 'Já usou os tokens deste mês',
       monthlyTokensBody:
-        'A sua quota mensal de tokens esgotou. É reposta no início do próximo mês, ou pode mudar já para um plano maior.',
+        'A sua quota mensal de tokens esgotou. É reposta em {date}, ou pode mudar já para um plano maior.',
       planUsageTitle: 'Atingiu o limite de utilização deste mês',
       planUsageBody:
         'Atingiu o limite de utilização mensal do seu plano. É reposto quando começar o seu próximo mês de plano, ou pode mudar já para um plano maior.',
@@ -782,10 +782,10 @@ export const pt: TranslationDictionary = {
         'Atingiu o limite de utilização mensal do seu plano. Adicione crédito para continuar já, mude para um plano maior ou aguarde: é reposto em {date}.',
       dailyChatsTitle: 'Já iniciou conversas suficientes hoje',
       dailyChatsBody:
-        'O seu plano permite um número definido de novas conversas por dia. Continue numa conversa existente, ou mude para um plano maior.',
+        'O seu plano permite um número definido de novas conversas por dia. É reposto em {date}. Continue numa conversa existente, ou mude para um plano maior.',
       dailyMessagesTitle: 'Já enviou mensagens suficientes hoje',
       dailyMessagesBody:
-        'O seu plano permite um número definido de mensagens por dia. É reposto à meia-noite UTC, ou pode mudar já para um plano maior.',
+        'O seu plano permite um número definido de mensagens por dia. É reposto em {date}, ou pode mudar já para um plano maior.',
       trialExpiredTitle: 'O seu período gratuito terminou',
       trialExpiredBody:
         'O plano gratuito é um teste de duração limitada. Escolha um plano para continuar de onde parou.',

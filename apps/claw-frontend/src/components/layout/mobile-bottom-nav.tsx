@@ -37,7 +37,7 @@ export function MobileBottomNav(): React.ReactElement {
         <ul
           ref={scrollRef}
           onFocus={revealFocused}
-          className="flex min-w-0 flex-1 scrollbar-none overflow-x-auto overscroll-x-contain"
+          className="flex min-w-0 flex-1 scrollbar-none overflow-x-auto overscroll-x-contain [overflow-anchor:none]"
         >
           {items.map((item) => (
             <li key={item.href} className="flex w-min min-w-20 shrink-0 grow">
@@ -60,7 +60,9 @@ export function MobileBottomNav(): React.ReactElement {
             )}
           >
             <Menu className="h-5 w-5 shrink-0" />
-            <span className="max-w-full break-words whitespace-normal">{t('nav.more')}</span>
+            <span className="max-w-full break-words break-keep whitespace-normal">
+              {t('nav.more')}
+            </span>
           </Button>
         </div>
       </div>

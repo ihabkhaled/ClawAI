@@ -87,6 +87,16 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     confirm: 'اكتب التقرير',
     keep: 'أبقِها متوقفة',
     failed: 'لم ينجح ذلك. أعد تحميل الصفحة لترى حالة المهمة.',
+    redirect: {
+      open: 'تغيير التركيز',
+      title: 'هل تغيّر ما يبحث عنه الباقي؟',
+      body: 'نحتفظ بكل ما عُثر عليه حتى الآن ونخطط عمليات البحث المتبقية من جديد حول تركيزك الجديد. لا يتغير حد الإنفاق.',
+      label: 'التركيز الجديد',
+      remaining: 'المتبقي على الأكثر: عمليات بحث {searches}، صفحات {pages}، دقائق {minutes}.',
+      money: 'المتبقي من حدك: {left}.',
+      confirm: 'تابع بهذا التركيز',
+      keep: 'أبقِها متوقفة',
+    },
   },
   origin: {
     page: 'هذه الصفحة',

@@ -98,7 +98,8 @@ refuses unknown keys and the names that reach the prototype chain.
 ## Before you call a paid row done
 
 1. One small live call with the vendor key. A success status with no rows or no text is a failure; so is a
-   success status whose body holds an error.
+   success status whose body holds an error: read rows with `readProviderRows` and health with `healthOfReply`, and add
+   the vendor to `provider-ok-status-errors.spec.ts`.
 2. Store a price: `costMicroUsdPerCall` on the row, or the kind in the governance `unitCosts.search`. With
    neither, the job and plan money caps count the call as nothing.
 3. Say whether its hits carry page text (`pageText`): Deep research counts that as a read

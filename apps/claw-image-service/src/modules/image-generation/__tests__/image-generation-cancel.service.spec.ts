@@ -22,6 +22,7 @@ import {
   flushImageJobs as flush,
   type InMemoryImageRepo,
 } from './fixtures/in-memory-image-repo.fixture';
+import { openPlanGateStub } from './fixtures/plan-gate.fixture';
 
 const OWNER = 'user-1';
 const STRANGER = 'user-2';
@@ -105,7 +106,7 @@ const replica = (repo: InMemoryImageRepo): Replica => {
     exec as never,
     { publish } as never,
     { publish: busPublish } as never,
-    { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+    openPlanGateStub() as never,
     mediaSettingsStub(),
     contentSafetyStub(),
   );

@@ -14,6 +14,8 @@ const appConfigSchema = z.object({
   // Already present in .env / .env.example, and both compose files mount the
   // same `env_file: ../.env`, so no infra change accompanies this key.
   AUTH_SERVICE_URL: z.string().min(1).default('http://auth-service:4001'),
+  // The cost class of a picture model, for plans that allow models by class. The shared `.env` value.
+  ROUTING_SERVICE_URL: z.string().min(1).default('http://routing-service:4004'),
   STABLE_DIFFUSION_URL: z.string().default('http://stable-diffusion:7860'),
   // Stream 22 — shared secret for `Authorization: Service <token>` calls into
   // file-service guarded `/api/v1/internal/files/*` endpoints. Matches the
@@ -52,6 +54,6 @@ export class AppConfig {
   }
 
   static get(): AppConfigType {
-    return !cachedConfig ? AppConfig.validate() : cachedConfig;
+    return cachedConfig ?? AppConfig.validate();
   }
 }

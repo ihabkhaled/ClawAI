@@ -57,6 +57,22 @@ describe.skipIf(URL === undefined)('how long a Deep research report is kept', ()
     expect((await read(running.id)).reportExpiresAt).toBeNull();
   });
 
+  it('lists a report close to its date once, and none that is far, expired, gone or of an unknown price rule', async () => {
+    const near = await finished({ reportExpiresAt: daysFromNow(2) });
+    await finished({ reportExpiresAt: daysFromNow(9) });
+    await finished({ reportExpiresAt: daysFromNow(-1) });
+    await finished({ reportExpiresAt: daysFromNow(2), reportMarkdown: null });
+    await finished({ reportExpiresAt: daysFromNow(2), deletedAt: now });
+    await finished({ reportExpiresAt: daysFromNow(2), pricePolicyVersion: 99 });
+    const ids = async (): Promise<string[]> =>
+      (await repo.listExpiring(now, daysFromNow(3), 50)).map((job) => job.id);
+
+    await expect(ids()).resolves.toEqual([near.id]);
+    await repo.markExpiryNotice(near.id, now);
+    await expect(ids()).resolves.toEqual([]);
+    expect((await read(near.id)).reportExpiresAt).toEqual(near.reportExpiresAt);
+  });
+
   it('never moves a date once given, whatever the platform number becomes', async () => {
     const job = await finished();
     await repo.stampReportExpiry(90, 50);

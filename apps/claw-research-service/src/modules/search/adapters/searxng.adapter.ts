@@ -10,6 +10,7 @@ import { sha1Short } from '../../../common/utilities/hash.utility';
 import { searxngReplySchema, searxngRowSchema } from '../schemas/provider-reply.schema';
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { healthOfReply } from '../utilities/provider-reply-error.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -35,10 +36,7 @@ export class SearxngAdapter implements SearchAdapter {
         signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS),
         redirect: 'error',
       });
-      const latencyMs = Date.now() - start;
-      return response.ok
-        ? { healthy: true, latencyMs }
-        : { healthy: false, latencyMs, errorMessage: `HTTP ${response.status}` };
+      return await healthOfReply('SearXNG', response, start);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`SearXNG health check failed: ${describeSecretBearingFailureForLog(error)}`);

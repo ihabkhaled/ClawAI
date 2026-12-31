@@ -96,6 +96,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Your deep research is waiting for you',
         body: 'It reached your spending limit. Add money or finish now before the deadline.',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'Your deep research report will be deleted soon',
+        body: 'Open it to save a copy before its delete date.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'Your deep research is ready',
         body: 'Open Deep research to see the results.',
@@ -214,6 +218,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'بحثك المعمّق ينتظرك',
         body: 'وصل إلى حد الإنفاق الذي حددته. أضف رصيدًا أو أنهِه الآن قبل الموعد النهائي.',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'سيُحذف تقرير بحثك المتعمق قريبًا',
+        body: 'افتحه واحفظ نسخة قبل تاريخ الحذف.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'بحثك المتعمق جاهز',
         body: 'افتح البحث المتعمق لرؤية النتائج.',
@@ -331,6 +339,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_NEEDS_ANSWER: {
         title: 'Votre recherche approfondie vous attend',
         body: 'Votre plafond de dépense est atteint. Ajoutez de l’argent ou terminez maintenant avant l’échéance.',
+      },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'Votre rapport de recherche approfondie sera bientôt supprimé',
+        body: 'Ouvrez-le pour en garder une copie avant sa date de suppression.',
       },
       DEEP_RESEARCH_READY: {
         title: 'Votre recherche approfondie est prête',
@@ -452,6 +464,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'La tua ricerca approfondita ti aspetta',
         body: 'Ha raggiunto il tuo limite di spesa. Aggiungi denaro o termina ora prima della scadenza.',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'Il tuo rapporto di ricerca approfondita sarà eliminato a breve',
+        body: 'Aprilo per salvarne una copia prima della data di eliminazione.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'La tua ricerca approfondita è pronta',
         body: 'Apri Ricerca approfondita per vedere i risultati.',
@@ -571,6 +587,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_NEEDS_ANSWER: {
         title: 'Deine Tiefenrecherche wartet auf dich',
         body: 'Dein Ausgabenlimit ist erreicht. Stocke auf oder beende sie jetzt vor Ablauf der Frist.',
+      },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'Ihr Bericht der Tiefenrecherche wird bald gelöscht',
+        body: 'Öffnen Sie ihn und sichern Sie eine Kopie vor dem Löschdatum.',
       },
       DEEP_RESEARCH_READY: {
         title: 'Ihre Tiefenrecherche ist fertig',
@@ -693,6 +713,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Tu investigación a fondo te espera',
         body: 'Alcanzó tu límite de gasto. Añade dinero o termina ahora antes del plazo.',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'Tu informe de investigación profunda se borrará pronto',
+        body: 'Ábrelo y guarda una copia antes de su fecha de borrado.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'Tu investigación profunda está lista',
         body: 'Abre Investigación profunda para ver los resultados.',
@@ -811,6 +835,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_NEEDS_ANSWER: {
         title: 'Sua pesquisa aprofundada está esperando você',
         body: 'Ela atingiu seu limite de gasto. Adicione dinheiro ou finalize agora antes do prazo.',
+      },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'O seu relatório de pesquisa aprofundada será apagado em breve',
+        body: 'Abra-o e guarde uma cópia antes da data de eliminação.',
       },
       DEEP_RESEARCH_READY: {
         title: 'A sua pesquisa aprofundada está pronta',
@@ -932,6 +960,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Ваше глубокое исследование ждёт ответа',
         body: 'Достигнут ваш лимит расходов. Добавьте деньги или завершите сейчас до крайнего срока.',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'Отчёт глубокого исследования скоро будет удалён',
+        body: 'Откройте его и сохраните копию до даты удаления.',
+      },
       DEEP_RESEARCH_READY: {
         title: 'Глубокое исследование готово',
         body: 'Откройте «Глубокое исследование», чтобы увидеть результаты.',
@@ -1049,6 +1081,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_NEEDS_ANSWER: {
         title: '您的深度研究正在等您答复',
         body: '已达到您设定的消费上限。请在截止时间前追加金额或立即结束。',
+      },
+      DEEP_RESEARCH_EXPIRING: {
+        title: '你的深度研究报告即将被删除',
+        body: '请在删除日期前打开并保存一份副本。',
       },
       DEEP_RESEARCH_READY: {
         title: '你的深度研究已完成',
@@ -1168,6 +1204,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'ディープリサーチが回答を待っています',
         body: '利用上限に達しました。期限までに追加入金するか、今すぐ終了してください。',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: '詳細リサーチのレポートがまもなく削除されます',
+        body: '削除日までに開いてコピーを保存してください。',
+      },
       DEEP_RESEARCH_READY: {
         title: '詳細リサーチが完了しました',
         body: '詳細リサーチを開いて結果を確認してください。',
@@ -1286,6 +1326,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'आपकी गहन रिसर्च आपका इंतज़ार कर रही है',
         body: 'यह आपकी खर्च सीमा तक पहुँच गई है। समय सीमा से पहले पैसे जोड़ें या अभी समाप्त करें।',
       },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'आपकी गहन शोध रिपोर्ट जल्द हटा दी जाएगी',
+        body: 'हटाने की तारीख से पहले इसे खोलें और एक प्रति सहेजें।',
+      },
       DEEP_RESEARCH_READY: {
         title: 'आपका गहन शोध तैयार है',
         body: 'नतीजे देखने के लिए गहन शोध खोलें।',
@@ -1402,6 +1446,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_NEEDS_ANSWER: {
         title: 'การค้นคว้าเชิงลึกของคุณรอคำตอบอยู่',
         body: 'ใช้ถึงวงเงินที่คุณตั้งไว้แล้ว เติมเงินหรือสรุปผลตอนนี้ก่อนถึงกำหนด',
+      },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'รายงานการค้นคว้าเชิงลึกของคุณจะถูกลบเร็ว ๆ นี้',
+        body: 'เปิดและบันทึกสำเนาก่อนวันที่ลบ',
       },
       DEEP_RESEARCH_READY: {
         title: 'การค้นคว้าเชิงลึกของคุณพร้อมแล้ว',
@@ -1520,6 +1568,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_NEEDS_ANSWER: {
         title: 'پژوهش عمیق شما منتظر شماست',
         body: 'به سقف هزینهٔ شما رسیده است. پیش از مهلت پول اضافه کنید یا همین حالا تمامش کنید.',
+      },
+      DEEP_RESEARCH_EXPIRING: {
+        title: 'گزارش پژوهش عمیق شما به‌زودی حذف می‌شود',
+        body: 'پیش از تاریخ حذف آن را باز کنید و نسخه‌ای ذخیره کنید.',
       },
       DEEP_RESEARCH_READY: {
         title: 'پژوهش عمیق شما آماده است',

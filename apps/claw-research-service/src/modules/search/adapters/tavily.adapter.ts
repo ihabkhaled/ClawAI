@@ -12,6 +12,7 @@ import { tavilyReplySchema, tavilyRowSchema } from '../schemas/provider-reply.sc
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
+import { healthOfReply } from '../utilities/provider-reply-error.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -48,14 +49,7 @@ export class TavilyAdapter implements SearchAdapter {
         signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS),
         redirect: 'error',
       });
-      const latencyMs = Date.now() - start;
-      return response.ok
-        ? { healthy: true, latencyMs }
-        : {
-            healthy: false,
-            latencyMs,
-            errorMessage: `HTTP ${response.status}`,
-          };
+      return await healthOfReply('Tavily', response, start);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn(`Tavily health check failed: ${describeSecretBearingFailureForLog(error)}`);

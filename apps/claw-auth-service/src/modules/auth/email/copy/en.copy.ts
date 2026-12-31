@@ -344,6 +344,20 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'You are getting this because you started a deep research job on ClawAI. You can turn these emails off in your notification settings.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: 'Your deep research report will be deleted soon',
+      preheader: 'Open it to save a copy before its delete date.',
+      heading: 'Your deep research report will be deleted soon',
+      intro: 'A deep research report you made is close to its delete date.',
+      bodyLines: [
+        'Open it to see the date and download a copy. After that date the report and its sources are deleted for good.',
+      ],
+      actionLabel: 'Open my research',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you started a deep research job on ClawAI. You can turn these emails off in your notification settings.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'Your deep research is ready',
       preheader: 'Open Deep research to see the results.',

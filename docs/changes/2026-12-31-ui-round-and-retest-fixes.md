@@ -31,6 +31,9 @@ One batch from a test-all-first round (local stack, mocked AI and search), its r
 ## Screens and languages
 
 - The phone and tablet bottom bar follows the side menu: Chat first, More last, the rest swipes.
+- The swiping strip opens at its start. On a page further along it rests on a tab's leading edge with the
+  current tab whole, in left-to-right and right-to-left (`utilities/nav-strip-scroll.utility.ts`).
+- Bottom bar labels do not break inside a Japanese or Chinese phrase (the "More" label).
 - The install card and the tour offer sit above the message box.
 - Confirm boxes for destructive actions, field errors and Retry buttons where they were missing.
 - Untranslated and clipped texts fixed in the 13 locales.
@@ -46,3 +49,8 @@ New migration: chat-service `20261231230000_share_unfinished_answers_and_orphans
 - A blocked site can still be contacted while a picture is fetched; the picture is then dropped.
 - The new full-price and refund rules for Deep research are still not released.
 - The coding agent's fixes ship from its own repository, not with this change.
+
+## Charts on a phone
+
+- The donut legend broke words apart beside the ring; it now drops under the ring.
+- Bar and line chart text was about 5px on a phone; it is now HTML at 12px (`ChartAxisLabels`), in both directions.

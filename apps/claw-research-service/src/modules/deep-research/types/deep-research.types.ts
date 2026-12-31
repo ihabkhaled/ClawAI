@@ -143,6 +143,8 @@ export type DeepJobPlanState = {
   academicAsked: boolean;
   /** The one social round was started. */
   socialAsked: boolean;
+  /** A gap round's question for the social rows, waiting for the next search. Cleared when it is charged. */
+  socialFollowUp?: DeepSocialFollowUp;
   /** What the planner said about a queued query, by `queryKeyOf(query)`. Absent on a job started before planning. */
   meta?: Record<string, DeepJobQueryMeta>;
   /** Searches per planned language (plan 6.4). Absent on a job started before it was recorded. */
@@ -157,7 +159,12 @@ export type DeepJobPlanState = {
   engines?: Record<string, DeepEngineStats>;
   /** The language and date choices of the person; absent = automatic. */
   scope?: DeepResearchScope;
+  /** Set when the owner redirected the job: it plans once more, keeping the gap rounds it already used. */
+  replan?: { gapRounds: number };
 };
+
+/** `round` is the gap round (from 1); it names the paid operation, so a restarted worker never pays one twice. */
+export type DeepSocialFollowUp = { query: string; round: number };
 
 /** One unit = one search, however many engines and result pages it was sent to. */
 export type DeepJobSearchUnits = {
@@ -471,6 +478,8 @@ export type DeepJobSearchStage =
       academic: ResearchPlatform[];
       /** True once per job: the topic also goes to the social vendor rows. */
       social: boolean;
+      /** The social question of the last gap round, when it asked for one. */
+      socialFollowUp: DeepSocialFollowUp | null;
       /** Sites ranked best so far (best first), for the free address-index sources; empty on a job's first slice. */
       seedHosts: string[];
     };

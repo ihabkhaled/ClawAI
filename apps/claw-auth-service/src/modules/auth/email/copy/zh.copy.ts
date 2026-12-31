@@ -325,6 +325,18 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         '你收到这封邮件是因为你在 ClawAI 上发起了深度研究。可以在通知设置中关闭此类邮件。',
     },
+    [AuthEmailKind.DEEP_RESEARCH_EXPIRING]: {
+      subject: '你的深度研究报告即将被删除',
+      preheader: '请在删除日期前打开并保存一份副本。',
+      heading: '你的深度研究报告即将被删除',
+      intro: '你的一份深度研究报告即将到达删除日期。',
+      bodyLines: ['打开即可查看日期并下载副本。过了该日期，报告及其来源将被永久删除。'],
+      actionLabel: '打开我的研究',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至您的浏览器中打开。',
+      expiryNote: null,
+      securityNote:
+        '你收到这封邮件是因为你在 ClawAI 上发起了深度研究。可以在通知设置中关闭此类邮件。',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: '你的深度研究已完成',
       preheader: '打开“深度研究”查看结果。',

@@ -38,6 +38,8 @@ export type DeepPlannerLimits = {
   modelCallCapMicroUsd: number;
   gapMaxRounds: number;
   gapQueriesPerRound: number;
+  /** How many of the gap rounds also ask the social vendor rows. */
+  gapSocialRounds: number;
   gapMinNotes: number;
   minNewSitesPerRound: number;
   followUpSharePercent: number;

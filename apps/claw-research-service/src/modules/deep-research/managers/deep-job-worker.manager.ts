@@ -22,6 +22,7 @@ import { ResearchGovernanceSettingsService } from '../../governance/services/res
 import { runOnJobBudget } from '../../../common/utilities/deep-job-budget-scope.utility';
 import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.service';
 import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
+import { DeepJobNoticeService } from '../services/deep-job-notice.service';
 import { DeepJobStep } from '../enums/deep-job-step.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -65,6 +66,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly catalogProbeRuns?: CatalogProbeRunService,
     @Optional() private readonly pauses?: DeepJobPauseManager,
+    @Optional() private readonly notices?: DeepJobNoticeService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -222,7 +224,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
 
   async sweep(): Promise<void> {
     try {
-      const { retentionDays, settlementBatch } =
+      const { retentionDays, expiryNoticeDays, settlementBatch } =
         this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS;
       const now = new Date();
       const before = new Date(now.getTime() - retentionDays * MS_PER_DAY);
@@ -237,6 +239,9 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       const emptied = await this.inBatches(settlementBatch, () =>
         this.jobs.emptyExpired(before, now, settlementBatch),
       );
+      await this.inBatches(settlementBatch, () =>
+        this.tellExpiring(expiryNoticeDays, settlementBatch, now),
+      );
       if (emptied + deleted > 0) {
         this.logger.log(
           `research.deep swept emptied=${String(emptied)} deleted=${String(deleted)}`,
@@ -245,6 +250,23 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     } catch (error) {
       this.logger.warn(`research.deep sweep failed: ${describeErrorForLog(error)}`);
     }
+  }
+
+  /** Tells owners once that a report is close to its delete date. Returns how many were told; a failed one waits for the next sweep. */
+  private async tellExpiring(days: number, take: number, now: Date): Promise<number> {
+    if (days === 0 || this.notices === undefined) {
+      return 0;
+    }
+    const until = new Date(now.getTime() + days * MS_PER_DAY);
+    let told = 0;
+    for (const job of await this.jobs.listExpiring(now, until, take)) {
+      // Marked only after the hand-over: a crash in between sends it again and auth-service drops the repeat.
+      if (await this.notices.notifyExpiring(job)) {
+        await this.jobs.markExpiryNotice(job.id, now);
+        told += 1;
+      }
+    }
+    return told;
   }
 
   /** Repeats a step until it handles less than a full batch. Every handled row stops matching, so it always ends. */

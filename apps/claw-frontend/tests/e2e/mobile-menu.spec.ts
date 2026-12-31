@@ -141,6 +141,39 @@ test.describe('Mobile menu and version', () => {
     await page.context().close();
   });
 
+  for (const path of ['/chat', '/files', '/settings']) {
+    for (const language of ['en', 'ar']) {
+      test(`no tab is half cut where the strip starts: ${path} ${language}`, async ({
+        browser,
+      }) => {
+        const page = await open(browser, PHONE, `/${language}${path}`, language.toUpperCase());
+        const strip = bottomBar(page).getByRole('list');
+
+        // Each tab's distance from the strip's reading-order start.
+        await expect
+          .poll(() =>
+            strip.evaluate((list) => {
+              const box = list.getBoundingClientRect();
+              const rtl = getComputedStyle(list).direction === 'rtl';
+              const spans = [...list.children].map((tab) => {
+                const rect = tab.getBoundingClientRect();
+                const start = rtl ? box.right - rect.right : rect.left - box.left;
+                const current = tab.querySelector('[aria-current="page"]') !== null;
+                return { start, end: start + rect.width, current };
+              });
+              const current = spans.find((span) => span.current);
+              return {
+                halfCut: spans.filter((span) => span.start < -1 && span.end > 1).length,
+                currentCut: current ? current.start < -1 || current.end > box.width + 1 : false,
+              };
+            }),
+          )
+          .toEqual({ halfCut: 0, currentCut: false });
+        await page.context().close();
+      });
+    }
+  }
+
   for (const language of ['EN', 'AR']) {
     for (const screen of SCREENS) {
       test(`shows the version, uncut, in the top bar: ${screen.name} ${language}`, async ({

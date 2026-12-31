@@ -28,10 +28,15 @@ import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import type { DeepJobDetail } from '../types/deep-research.types';
 import { hasAcceptedLimit, pauseRefOf } from '../utilities/deep-job-pause.utility';
-import { mayOwnerPause, readDeepOwnerPauseRules } from '../utilities/deep-owner-pause.utility';
+import {
+  mayOwnerPause,
+  mayRedirect,
+  readDeepOwnerPauseRules,
+} from '../utilities/deep-owner-pause.utility';
 import { RUNNABLE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
 import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
+import { DeepDisclosureService } from './deep-disclosure.service';
 import { DeepResearchJobsService } from './deep-research-jobs.service';
 import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 
@@ -48,6 +53,7 @@ export class DeepJobDecisionsService {
     private readonly finalizer: DeepJobFinalizeManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
     @Optional() private readonly reader?: CachedSettingsReader,
+    @Optional() private readonly disclosure?: DeepDisclosureService,
   ) {}
 
   /** Stops the searching until the owner resumes. No money moves, and the pause has its own deadline. */
@@ -73,11 +79,32 @@ export class DeepJobDecisionsService {
     if (this.isResumeRepeat(job, dto)) {
       return this.views.get(userId, id);
     }
-    const waits = job.status === ResearchJobStatus.PAUSED_OWNER && this.answersThisPause(job, dto);
-    if (!waits || !(await this.pauses.resumeOwner(job))) {
+    if (job.status !== ResearchJobStatus.PAUSED_OWNER || !this.answersThisPause(job, dto)) {
+      throw this.alreadyDecided();
+    }
+    if (!(await this.pauses.resumeOwner(job, await this.newFocusOf(job, dto)))) {
       throw this.alreadyDecided();
     }
     return this.views.get(userId, id);
+  }
+
+  /** The new focus, once it may leave for the search services; null = the job goes on as planned. */
+  private async newFocusOf(job: ResearchJob, dto: ResumeDeepJobDto): Promise<string | null> {
+    if (dto.focus === undefined || dto.focus === job.focus) {
+      return null;
+    }
+    if (!mayRedirect(job, readDeepOwnerPauseRules(this.reader))) {
+      throw new BusinessException(
+        DEEP_PAUSE_UNAVAILABLE_MESSAGE_KEY,
+        DEEP_PAUSE_UNAVAILABLE_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    const input = { topic: job.topic, questions: job.questions, focus: dto.focus };
+    this.disclosure?.assertStartAllowed(input, dto.disclosureConsent);
+    // Written before the job moves: a worker may take it at once, and sends nothing without the record.
+    await this.disclosure?.record(job, input, dto.disclosureConsent);
+    return dto.focus;
   }
 
   /** The same resume once more: the job went on from exactly that pause and nothing has ended it since. */
@@ -87,7 +114,8 @@ export class DeepJobDecisionsService {
       job.finishReason === null &&
       !job.cancelRequested &&
       job.pauseId === dto.pauseId &&
-      job.pauseRevision === dto.revision + 1
+      job.pauseRevision === dto.revision + 1 &&
+      (dto.focus === undefined || dto.focus === job.focus)
     );
   }
 

@@ -134,6 +134,16 @@ export const deepAdmissionSettings = {
     description:
       'How long the text, sources and report of a finished Deep research job are kept before they are deleted for good. The cost record stays, without text. A job still owed a billing settlement is not touched. A job with its own days (set by its plan under the newer price rule) uses those. The delete date is set once after the job finishes, so a change moves no date already given. Job text is personal data: raise this only with a privacy reason.',
   }),
+  expiryNoticeDays: admissionSetting({
+    key: 'research.deepAdmission.expiryNoticeDays',
+    default: 0,
+    min: 0,
+    max: 30,
+    unit: 'days',
+    danger: SettingDanger.Caution,
+    description:
+      'How many days before the delete date of a finished Deep research report its owner is told once, in the app, by email and by push as they chose. 0 means nobody is told. Turning it on also tells the owners of reports that are already this close to their date.',
+  }),
   allowanceTimeoutMs: admissionSetting({
     key: 'research.deepAdmission.allowanceTimeoutMs',
     default: 5000,

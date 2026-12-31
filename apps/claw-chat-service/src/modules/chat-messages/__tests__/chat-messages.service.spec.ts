@@ -189,6 +189,8 @@ describe('ChatMessagesService', () => {
         }),
         assertResearchAccess: vi.fn(),
         hasResearchAccess: vi.fn().mockResolvedValue(true),
+        hasPlanFeatureFor: vi.fn().mockResolvedValue(true),
+        allowedAutomaticModels: vi.fn(async (_userId: string, models: unknown[]) => models),
         recordUsage: vi.fn(),
       } as unknown as ConstructorParameters<typeof ChatMessagesService>[18],
       // ResearchEnricherManager was removed from this service on 2026-09-10:
@@ -911,6 +913,8 @@ describe('ChatMessagesService', () => {
           assertCanSendMessage: vi.fn(),
           assertResearchAccess: vi.fn(),
           hasResearchAccess: vi.fn().mockResolvedValue(true),
+          hasPlanFeatureFor: vi.fn().mockResolvedValue(true),
+          allowedAutomaticModels: vi.fn(async (_userId: string, models: unknown[]) => models),
           recordUsage: vi.fn(),
         } as unknown as ConstructorParameters<typeof ChatMessagesService>[18],
         { tryHandleRouted: vi.fn().mockResolvedValue(false) } as unknown as ConstructorParameters<

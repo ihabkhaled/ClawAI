@@ -13,6 +13,7 @@ import {
   type InMemoryImageRepo,
 } from './fixtures/in-memory-image-repo.fixture';
 import { rgbaPng, rotatedPhoto } from '../utilities/__tests__/fixtures/rotated-photo.fixture';
+import { openPlanGateStub } from './fixtures/plan-gate.fixture';
 
 const OWNER = 'user-1';
 const OK = { fileId: 'file-out', revisedPrompt: null, latencyMs: 5 };
@@ -82,7 +83,7 @@ describe('ImageGenerationService — edits, masks and the original prompt', () =
       } as never,
       { publish: vi.fn() } as never,
       { publish: vi.fn().mockResolvedValue(undefined) } as never,
-      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      openPlanGateStub() as never,
       mediaSettingsStub(),
       contentSafetyStub(),
     );

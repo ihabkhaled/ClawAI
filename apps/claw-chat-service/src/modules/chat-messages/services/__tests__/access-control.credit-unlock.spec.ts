@@ -130,6 +130,49 @@ describe('AccessControlService and a model bought credit opens', () => {
     await expect(service.assertRoutedAgentModel('u1', 'OPENAI', 'astra')).resolves.toBeUndefined();
   });
 
+  describe('a list the platform made for the user', () => {
+    const DEAR = { provider: 'OPENAI', model: 'astra' };
+    const CHEAP = { provider: 'GEMINI', model: 'lite' };
+    const filter = (): Promise<unknown> => service.allowedAutomaticModels('u1', [DEAR, CHEAP]);
+
+    beforeEach(() => {
+      getCostClass.mockImplementation(async (_provider: string, model: string) =>
+        model === 'astra' ? ModelCostClass.ULTRA : ModelCostClass.CHEAP,
+      );
+    });
+
+    it.each(PLANS)('%s: leaves out a hidden or credit-opened model', async (_slug, classes) => {
+      getEntitlements.mockResolvedValue(user(classes, { hiddenModels: KEYS }));
+      await expect(filter()).resolves.toEqual([CHEAP]);
+
+      service = new AccessControlService({} as unknown as PaygMeter);
+      getEntitlements.mockResolvedValue(user(classes, { creditUnlockedModels: KEYS }));
+      await expect(filter()).resolves.toEqual([CHEAP]);
+    });
+
+    it('leaves out a model outside the cost classes, or with no known class', async () => {
+      getEntitlements.mockResolvedValue(user(STANDARD_UP));
+      await expect(filter()).resolves.toEqual([CHEAP]);
+      getCostClass.mockResolvedValue(null);
+      await expect(filter()).resolves.toEqual([]);
+    });
+
+    it('keeps everything for an administrator', async () => {
+      getEntitlements.mockResolvedValue({
+        ...user([]),
+        isAdmin: true,
+        plan: null,
+        modelAccessMode: PlanModelAccessMode.ALLOW_ALL,
+      });
+      await expect(filter()).resolves.toEqual([DEAR, CHEAP]);
+    });
+
+    it('fails closed when the plan cannot be read', async () => {
+      getEntitlements.mockRejectedValue(new Error('down'));
+      await expect(filter()).rejects.toThrow();
+    });
+  });
+
   it('admits an administrator with no plan and no credit', async () => {
     getEntitlements.mockResolvedValue({
       ...user([]),

@@ -63,6 +63,27 @@ describe('the vendor read templates', () => {
     },
   );
 
+  it.each(PLATFORM_READ_TEMPLATE_SEEDS.map((t) => [t.slug, t] as const))(
+    '%s reads a 200 that carries an error as a failure, and an empty list as nothing found',
+    (slug, template) => {
+      const spec = toVendorRow({
+        id: slug,
+        name: slug,
+        kind: template.kind,
+        publicConfig: template.config.publicConfig,
+        costMicroUsdPerCall: template.costMicroUsdPerCall,
+      })?.spec ?? { itemsPath: '', fields: {}, maxItems: 1 };
+
+      expect(extractVendorItems({ success: false, error: 'blocked' }, spec, LIMITS)).toBeNull();
+      expect(extractVendorItems({ error: { type: 'forbidden' } }, spec, LIMITS)).toBeNull();
+      const empty = spec.itemsPath
+        .split('.')
+        .filter((part) => part !== '')
+        .reduceRight<unknown>((inner, part) => ({ [part]: inner }), []);
+      expect(extractVendorItems(empty, spec, LIMITS)).toEqual([]);
+    },
+  );
+
   it('carry no secret-shaped fake and no real key shape', () => {
     const text =
       JSON.stringify(PLATFORM_READ_TEMPLATE_SEEDS) +

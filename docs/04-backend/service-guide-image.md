@@ -410,7 +410,23 @@ A plan without `allowImageGeneration` → `403 PLAN_FEATURE_DISABLED` with no
 row, no event, no PAYG hold and no provider call. auth-service unreachable →
 `503 ENTITLEMENTS_UNAVAILABLE` (fails closed); `PLAN_TRIAL_EXPIRED` passes
 through with its own status. ADMIN bypasses via `hasPlanFeature`. The
-auto-fallback chain is a continuation of an entry that already passed.
+auto-fallback chain is a continuation of an entry that already passed the feature check; each model in it is checked.
+
+**The model is checked too (2026-12-31).** Before, `retry-alternate` ran any `provider`/`model` in its body and `retry`
+checked the feature only.
+`ImagePlanGateManager` applies the check chat uses (`@claw/shared-entitlements`): hidden models, allow-lists and cost
+classes, with the class read from routing-service (`ModelCostClassClient`, `ROUTING_SERVICE_URL`).
+
+| Choice                                | Method              | Bought credit | Not allowed                                            |
+| ------------------------------------- | ------------------- | ------------- | ------------------------------------------------------ |
+| A model named in `retry-alternate`    | `assertCanUseModel` | honoured      | `403 MODEL_NOT_ALLOWED_FOR_PLAN`, no row, no hold      |
+| `retry-alternate` with no model named | `firstAllowedModel` | not honoured  | the next allowed model of the chain, else the same 403 |
+| An AUTO fallback                      | `firstAllowedModel` | not honoured  | the next allowed model, else the chain ends            |
+
+An unknown class is refused on a cost-class plan, and an unreadable plan refuses. Administrators pass. A picture made on
+the operator's own hardware (`IMAGE_LOCAL*`) has no price row and counts as FREE.
+`POST /images/:id/retry` runs the job's own model again, checked with `assertCanUseModel`: a model the plan lost since is
+refused with the same 403 and nothing is queued.
 chat-service checks the same gate first and turns a refusal into a translated
 in-chat notice; this check is the authority.
 

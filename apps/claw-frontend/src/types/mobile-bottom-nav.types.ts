@@ -30,3 +30,15 @@ export type MobileBottomNavLinkProps = {
   item: SidebarItem;
   isActive: boolean;
 };
+
+/** One tab of the scrolling strip, measured from the strip's reading-order start. */
+export type NavStripTab = {
+  start: number;
+  width: number;
+};
+
+/** Where the strip should rest, and the room it needs after its last tab to get there. */
+export type NavStripPosition = {
+  offset: number;
+  padEnd: number;
+};

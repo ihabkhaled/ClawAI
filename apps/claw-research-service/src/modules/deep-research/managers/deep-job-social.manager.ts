@@ -5,18 +5,21 @@ import { type ResearchJob, ResearchSourceType } from '../../../generated/prisma'
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { DEEP_JOB_ACADEMIC_WEIGHT } from '../constants/deep-research.constants';
-import { DEEP_SOCIAL_OPERATION_ID } from '../constants/deep-ledger.constants';
+import {
+  DEEP_SOCIAL_OPERATION_ID,
+  deepSocialFollowUpOperationId,
+} from '../constants/deep-ledger.constants';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { DeepJobLedgerService } from '../services/deep-job-ledger.service';
 import { DeepJobSocialSearchPort } from '../ports/deep-job-social-search.port';
 import { hitsOfQuery } from '../utilities/deep-job-sources.utility';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
 import type { DeepJobSocialOutcome } from '../types/deep-discovery.types';
-import type { DeepJobAcademicFound } from '../types/deep-research.types';
+import type { DeepJobAcademicFound, DeepSocialFollowUp } from '../types/deep-research.types';
 
 /**
- * A job's one social round: the topic to the enabled social vendor rows through the port, whose results join the
- * job's links like any other. Always passes the job id and the money left under the job's cap, so vendor spend counts
+ * One social round: the topic (once per job), or a gap round's question (`research.deepGaps.socialRounds`), to the
+ * enabled social vendor rows through the port, whose results join the job's links like any other. Always passes the job id and the money left under the job's cap, so vendor spend counts
  * INSIDE that cap. What the vendors charged, measured or (for a call that failed but may still be billed) estimated,
  * is booked once on the job through the run's spend scope, so it reaches the job's cost, the run ledger and the
  * platform monthly budget. A port that is not bound, or fails, gives nothing and never stops the job.
@@ -32,31 +35,37 @@ export class DeepJobSocialManager {
   ) {}
 
   /** `budgetMicroUsd`: money left under the cap now; zero or less skips the round, null means no cap. */
-  async run(job: ResearchJob, budgetMicroUsd: number | null): Promise<DeepJobAcademicFound> {
+  async run(
+    job: ResearchJob,
+    budgetMicroUsd: number | null,
+    followUp: DeepSocialFollowUp | null = null,
+  ): Promise<DeepJobAcademicFound> {
     const none: DeepJobAcademicFound = { hits: [], providersUsed: [] };
     if (this.social === undefined || (budgetMicroUsd !== null && budgetMicroUsd <= 0)) {
       return none;
     }
+    const operationId =
+      followUp === null ? DEEP_SOCIAL_OPERATION_ID : deepSocialFollowUpOperationId(followUp.round);
+    const query = followUp?.query ?? job.topic;
     const ledger = this.ledger?.appliesTo(job) === true ? this.ledger : undefined;
     // The money left is the most the round may pay, so all of it is held while it runs.
     if (
       ledger !== undefined &&
-      (await ledger.open(job, DEEP_SOCIAL_OPERATION_ID, budgetMicroUsd ?? 0)) !==
-        DeepJobHoldResult.HELD
+      (await ledger.open(job, operationId, budgetMicroUsd ?? 0)) !== DeepJobHoldResult.HELD
     ) {
       return none;
     }
     try {
       const outcome = await this.social.search({
         jobId: job.id,
-        query: job.topic,
+        query,
         languages: job.languages,
         budgetMicroUsd,
       });
-      const vendorCostMicroUsd = await this.book(job, ledger, outcome);
-      return { ...this.found(job, outcome.results), vendorCostMicroUsd };
+      const vendorCostMicroUsd = await this.book(job, ledger, operationId, outcome);
+      return { ...this.found(query, outcome.results), vendorCostMicroUsd };
     } catch (error) {
-      await ledger?.unknown(job, DEEP_SOCIAL_OPERATION_ID, null);
+      await ledger?.unknown(job, operationId, null);
       this.logger.warn(`research.deep social search failed: ${describeErrorForLog(error)}`);
       return none;
     }
@@ -69,6 +78,7 @@ export class DeepJobSocialManager {
   private async book(
     job: ResearchJob,
     ledger: DeepJobLedgerService | undefined,
+    operationId: string,
     outcome: DeepJobSocialOutcome,
   ): Promise<number> {
     const estimated = outcome.estimatedMicroUsd ?? 0;
@@ -92,13 +102,13 @@ export class DeepJobSocialManager {
       return spent;
     }
     await (estimated > 0 && measured === 0
-      ? ledger.unknown(job, DEEP_SOCIAL_OPERATION_ID, estimated)
-      : ledger.settle(job, DEEP_SOCIAL_OPERATION_ID, measured));
+      ? ledger.unknown(job, operationId, estimated)
+      : ledger.settle(job, operationId, measured));
     return measured;
   }
 
   private found(
-    job: ResearchJob,
+    query: string,
     results: ReadonlyArray<{
       url: string;
       title: string;
@@ -119,7 +129,7 @@ export class DeepJobSocialManager {
       platform: result.platform,
     }));
     return {
-      hits: hitsOfQuery(job.topic, tagged, DEEP_JOB_ACADEMIC_WEIGHT).map((hit, position) => ({
+      hits: hitsOfQuery(query, tagged, DEEP_JOB_ACADEMIC_WEIGHT).map((hit, position) => ({
         ...hit,
         rankPage: 1,
         rankPosition: position + 1,

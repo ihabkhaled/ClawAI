@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import { ChartAxisLabels } from '@/components/charts/chart-axis-labels';
 import {
   CHART_COLORS,
   CHART_HEIGHT,
@@ -7,7 +8,7 @@ import {
   CHART_WIDTH,
 } from '@/constants/chart.constants';
 import type { StackedBarChartProps } from '@/types/observability-explorer.types';
-import { axisMax, chartColor, pickLabelIndexes } from '@/utilities/chart.utility';
+import { axisMax, chartColor, chartPercent, pickLabelIndexes } from '@/utilities/chart.utility';
 
 /**
  * Stacked columns, one per bucket, in plain SVG. Every column is focusable and
@@ -36,6 +37,9 @@ export function StackedBarChart({
 
   return (
     <div dir="ltr" className="w-full space-y-2">
+      <p className="text-xs" style={{ paddingLeft: `${chartPercent(CHART_PADDING)}%` }}>
+        <bdi>{formatValue(max)}</bdi>
+      </p>
       <svg
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         role="img"
@@ -50,9 +54,6 @@ export function StackedBarChart({
           y2={baseline}
           stroke="hsl(var(--border))"
         />
-        <text x={CHART_PADDING} y={CHART_PADDING - 8} fontSize="11" fill="currentColor">
-          {formatValue(max)}
-        </text>
         {labels.map((label, index) => {
           let top = baseline;
           const x = CHART_PADDING + slot * index + (slot - barWidth) / 2;
@@ -79,20 +80,14 @@ export function StackedBarChart({
             </g>
           );
         })}
-        {pickLabelIndexes(labels.length).map((index) => (
-          <text
-            key={`x-${labels[index] ?? index}`}
-            x={CHART_PADDING + slot * index + slot / 2}
-            y={CHART_HEIGHT - 8}
-            fontSize="11"
-            textAnchor="middle"
-            unicodeBidi="plaintext"
-            fill="currentColor"
-          >
-            {labels[index]}
-          </text>
-        ))}
       </svg>
+      <ChartAxisLabels
+        ticks={pickLabelIndexes(labels.length).map((index) => ({
+          key: `x-${labels[index] ?? index}`,
+          label: labels[index] ?? '',
+          percent: chartPercent(CHART_PADDING + slot * index + slot / 2),
+        }))}
+      />
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {series.map((item) => (
           <li key={item.key} className="flex items-center gap-1.5">

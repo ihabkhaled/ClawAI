@@ -813,6 +813,8 @@ model ResearchJob {
   /// NULL = the platform-wide retention, 0 = never expires, else whole days.
   reportRetentionDays         Int?
   reportExpiresAt             DateTime?
+  /// When the owner was told the report is close to its delete date. NULL = not told.
+  expiryNoticeAt              DateTime?
   reportRevision              Int       @default(0)
 
   sources ResearchJobSource[]

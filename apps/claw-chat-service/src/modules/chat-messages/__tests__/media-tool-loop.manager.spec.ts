@@ -1118,7 +1118,40 @@ describe('MediaToolLoopManager', () => {
       expect(gateway.startMedia).not.toHaveBeenCalled();
     });
 
-    it('falls back to the constants only when the catalog call failed (null)', async () => {
+    it('starts nothing when the catalog or plan lookup failed and no default passes the plan check', async () => {
+      const loop = manager(catalogOf(null, { status: 'unknown' }, false));
+      const { callModel, rounds } = modelReplying(
+        response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'a cat' })]),
+        response('Not available.'),
+      );
+      await loop.run({
+        context: contextSaying('draw a cat'),
+        executionOptions: undefined,
+        callModel,
+        planRefusal: vi.fn(),
+      });
+      expect(gateway.startMedia).not.toHaveBeenCalled();
+      expect(rounds[1]?.context.toolTurns?.[0]?.results[0]?.content).toContain('NO_MODEL');
+    });
+
+    it('a failed lookup leaves only the defaults the plan allows, asked under their connector', async () => {
+      const isAllowed = vi.fn(async (_user: string, connector: string) => connector === 'OPENAI');
+      const loop = manager({ candidates: vi.fn().mockResolvedValue(null), isAllowed });
+      const { callModel } = modelReplying(
+        response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'a cat' })]),
+        response('ok'),
+      );
+      await loop.run({
+        context: contextSaying('draw a cat'),
+        executionOptions: undefined,
+        callModel,
+        planRefusal: vi.fn(),
+      });
+      expect(providers()).toEqual(['IMAGE_OPENAI']);
+      expect(isAllowed.mock.calls.map(([, connector]) => connector)).toContain('GEMINI');
+    });
+
+    it('falls back to the constants the plan allows when the catalog call failed (null)', async () => {
       const loop = manager(catalogOf(null));
       const { callModel } = modelReplying(
         response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'a cat' })]),
