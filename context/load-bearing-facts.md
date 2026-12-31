@@ -147,7 +147,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
   [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).
 - **Every new chat opens with the progress board, and a new one follows every 2 minutes while work runs** (owner,
-  2026-12-30). Nothing checks this automatically: no hook draws it ([rules/79](../rules/79-every-progress-answer-shows-the-board.md) items 9 and 10).
+  2026-12-30). The `SessionStart` hook
+  `.claude/hooks/progress-board.mjs` draws it once when a session opens; nothing checks the 2-minute resend ([rules/79](../rules/79-every-progress-answer-shows-the-board.md) items 9 and 10).
+- **"Is it documented?" has one answer:** [the shipped record](../docs/changes/shipped-record.md), generated from git by the release,
+  or `npm run record -- --find=<words>` for what is not released yet ([rules/63](../rules/63-docs-move-with-code.md#the-shipped-record)).
 - **A progress bar is a step reached, not time left.** `npm run progress:board` reads it from an agent's report or activity log; a report older than
   the board's `since` does not count, and an open part keeps its parent below 100% ([rules/79](../rules/79-every-progress-answer-shows-the-board.md)).
 - **In Deep research, "could not be opened" is `pagesAttempted - pagesRead`, never `sourcesFound - pagesRead`** (on 2026-12-30 one job

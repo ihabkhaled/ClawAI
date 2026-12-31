@@ -903,6 +903,18 @@ Spend and price figures are left out of this register on purpose.
   the paid start boxes and the in-app Deep research screens. 2026-12-31: owner extended the full price to the job itself
   and to a cancel, options included; a failure of ours never decides it.
 
+### REQ-OPS-007
+
+- **Statement:** Every big task is cut into slices run by many sub-agents in parallel, without the owner asking again: one
+  orchestrator model splits, reviews, merges and commits; at least 3 to 4 agents per big feature; Haiku reads, Sonnet
+  normal, Opus hard; medium effort unless the owner says otherwise; a finished agent is replaced by the next slice. Test
+  and validation rounds beyond a few checks are split the same way, mock first.
+- **Status:** current · **Priority:** high
+- **Source:** owner orders, 2026-12-30 and 2026-12-31.
+- **Current state:** written in [rule 48](../../rules/48-lint-and-test-only-what-changed.md#parallel-slices); no automated check.
+  The orders also named Haiku for test runs; [rule 64](../../rules/64-subagent-model-selection.md) keeps QA off Haiku.
+- **History:** 2026-12-30 and 2026-12-31 recorded.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

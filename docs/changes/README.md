@@ -8,6 +8,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Date       | Change                                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------                               |
+| 2026-12-31 | [Board in every chat, parallel slices and test rounds](2026-12-31-board-hook-and-parallel-rules.md)                                                                         |
 | 2026-12-31 | [Bugs found by testing the newest server changes](2026-12-31-newest-server-test-fixes.md)                                                                                   |
 | 2026-12-31 | [Public maths, the effort tick and a refused Deep research card](2026-12-31-ui-check-maths-effort-research-card.md)                                                         |
 | 2026-12-31 | [Outside pictures are not loaded, and the effort menu ticks a level the model has](2026-12-31-outside-pictures-and-default-effort.md)                                       |

@@ -137,6 +137,18 @@ jobs:
               --repository "$REPOSITORY" \
               --output "$RUNNER_TEMP/RELEASE_NOTES.md"
 
+            # The record of what shipped and whether it is documented (rules/63). It never blocks a release.
+            {
+              rm -rf "$RUNNER_TEMP/coding-agent" &&
+                git clone --quiet https://github.com/ihabkhaled/ClawAI-Coding-Agent.git "$RUNNER_TEMP/coding-agent"
+            } || echo "::warning title=shipped record::coding agent not cloned; its earlier rows are kept"
+            if node tools/knowledge/shipped-record.mjs --write --agent-repo="$RUNNER_TEMP/coding-agent"; then
+              git add docs/changes/shipped-record.md
+            else
+              echo "::warning title=shipped record::not regenerated for v$NEXT"
+              git checkout --quiet -- docs/changes/shipped-record.md || true
+            fi
+
             # shellcheck disable=SC2086
             git add $CHANGED
             git commit --quiet -m "chore(release): Deployment Release v$NEXT" \

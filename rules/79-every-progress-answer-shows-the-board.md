@@ -45,7 +45,8 @@ line. A sub-agent reports to its lead; the window that talks to the owner sends 
 
 - `tools/__tests__/progress-board.test.mjs` proves the drawing: the steps, the averages, that an open part never shows
   100%, and that an old report does not count.
-- Whether a reply contains the board, and how often, is behaviour: review checklist, no automatic check and no session hook.
+- Whether a reply contains the board, and how often, is behaviour: review checklist. The `SessionStart` hook
+  `.claude/hooks/progress-board.mjs` draws the first board (`tools/__tests__/progress-board-hook.test.mjs`); nothing checks the resend.
 
 ## Definition of done
 

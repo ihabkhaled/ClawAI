@@ -13,6 +13,15 @@ A newer order wins over an older one; do not delete the older one, mark it.
 **How to apply.** After a review or plan the owner asked for, start in the same turn unless told to wait. Ask only
 about money, data loss or a real decision, and keep other work moving meanwhile.
 
+### Every big task runs as parallel slices, never asked twice (2026-12-30)
+
+**What happened.** The owner had to repeat the order many times.
+
+**The durable lesson.** It is a standing rule, not a per-task request.
+
+**How to apply.** [Rule 48, Parallel slices](../rules/48-lint-and-test-only-what-changed.md#parallel-slices). Replaces the
+older "high effort" line. Haiku never runs QA still holds ([rule 64](../rules/64-subagent-model-selection.md)).
+
 ### Akinator runs on every change, and every sub-agent brief says so (2026-12-30)
 
 **What happened.** Days of commits had no documentation; the rules existed but sub-agent briefs did not require them.
@@ -51,7 +60,7 @@ Never on work it did not do. History is not rewritten.
 
 **How to apply.** At least 4 to 5 sub-agents, each with its own files and no git; refill a slot when one ends. Never
 two on the same tree while a ship gate runs.
-[Rule 48](../rules/48-lint-and-test-only-what-changed.md) item 10.
+Widened 2026-12-30: [Parallel slices](../rules/48-lint-and-test-only-what-changed.md#parallel-slices).
 
 ### Ship each coding agent fix at once (2026-12-28)
 
@@ -62,6 +71,15 @@ two on the same tree while a ship gate runs.
 **How to apply.** That day only the security watchdog was active: prove whether each high or critical incident
 succeeded, and block automatically with reasons. Orders of 29 and 30 December opened other work. Whether the items
 parked on the 28th are still parked is _Unknown - ask the owner and record the answer._
+
+### Test rounds run in parallel slices (2026-12-31)
+
+**What happened.** The owner ordered testing and validation to be split across many sub-agents instead of run in one.
+
+**The durable lesson.** A long list of rounds is listed first, cut up and run at once; the writer of code fixes its own bugs.
+
+**How to apply.** [Rule 48, Parallel test rounds](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds) and
+[the runbook](../skills/run-parallel-test-rounds.md).
 
 ### Say prices and limits are still being tuned (2026-12-30)
 

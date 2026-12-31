@@ -50,6 +50,12 @@ Where everything else is: [CLAUDE.md](CLAUDE.md) - [rules/README.md](rules/READM
 [skills/00-index.md](skills/00-index.md) - [docs/16-quality-engineering/](docs/16-quality-engineering/) -
 [docs/qa-evidence/README.md](docs/qa-evidence/README.md).
 
+## Many rounds run in parallel
+
+More than a few checks: list the rounds, cut slices of about 5 to 10 and run them on many sub-agents at once, then one
+orchestrator merges the reports into the evidence record
+([skills/run-parallel-test-rounds.md](skills/run-parallel-test-rounds.md), [rules/48](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+
 ## Which model runs QA
 
 QA agents (Playwright, manual, API, automation) use the main model or Sonnet/Opus, never Haiku ([rules/64](rules/64-subagent-model-selection.md)). Haiku 5.5 may read CI runs and logs to feed them.

@@ -14,6 +14,8 @@ where everything lives). This file adds only what is specific to Cursor
 > **A model is picked from the chat dropdown, never typed ([rule 71](rules/71-admins-choose-models-from-the-shared-picker.md));
 > use [`skills/pick-a-model-with-the-chat-dropdown.md`](skills/pick-a-model-with-the-chat-dropdown.md).**
 
+> **Every big task runs as parallel slices, with no reminder ([rule 48](rules/48-lint-and-test-only-what-changed.md#parallel-slices)).** One orchestrator splits, reviews, merges and commits; at least 3 to 4 sub-agents per big feature, refilled as they finish. Haiku reads (never QA), Sonnet normal, Opus hard; medium effort.
+
 Every chat opens with the progress board, re-sent every 2 minutes while work runs ([rules/79](rules/79-every-progress-answer-shows-the-board.md)).
 
 ## Cursor workflow
@@ -44,4 +46,4 @@ which rule it breaks.
 
 ## Delegated agents and models
 
-Rule 64 applies in Cursor too: the smallest fast model for read-only audit and context agents, the strong model for code and QA, never a flagship or max effort, and ask the owner when unsure ([rules/64](rules/64-subagent-model-selection.md)).
+Rule 64 applies in Cursor too: the smallest fast model for read-only (never QA) agents, the strong model for code and QA, medium effort, never a flagship or max effort, and ask the owner when unsure ([rules/64](rules/64-subagent-model-selection.md)).

@@ -11735,23 +11735,23 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 15235,
+          "bytes": 15260,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7054,
+          "bytes": 7047,
           "file": "CODEX.md"
         },
         {
-          "bytes": 2733,
+          "bytes": 3067,
           "file": "cursor.md"
         },
         {
-          "bytes": 6102,
+          "bytes": 6087,
           "file": "AGENTS.md"
         },
         {
-          "bytes": 1882,
+          "bytes": 1975,
           "file": ".cursorrules"
         }
       ],
@@ -11795,7 +11795,7 @@
           "file": "rules/00-master-rules.md"
         },
         {
-          "bytes": 12150,
+          "bytes": 12471,
           "file": "rules/00-non-negotiable-rules.md"
         },
         {
@@ -12023,7 +12023,7 @@
           "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
         },
         {
-          "bytes": 9483,
+          "bytes": 10346,
           "file": "rules/48-lint-and-test-only-what-changed.md"
         },
         {
@@ -12083,11 +12083,11 @@
           "file": "rules/62-portal-shell-must-never-scroll-as-a-document.md"
         },
         {
-          "bytes": 7784,
+          "bytes": 8695,
           "file": "rules/63-docs-move-with-code.md"
         },
         {
-          "bytes": 5812,
+          "bytes": 6433,
           "file": "rules/64-subagent-model-selection.md"
         },
         {
@@ -12147,7 +12147,7 @@
           "file": "rules/78-a-generated-video-is-a-checked-storyboard.md"
         },
         {
-          "bytes": 3757,
+          "bytes": 3877,
           "file": "rules/79-every-progress-answer-shows-the-board.md"
         },
         {
@@ -12159,13 +12159,13 @@
           "file": "rules/81-the-developer-disk-is-kept-clean.md"
         },
         {
-          "bytes": 28153,
+          "bytes": 28154,
           "file": "rules/README.md"
         }
       ],
       "skills": [
         {
-          "bytes": 61252,
+          "bytes": 62088,
           "file": "skills/00-index.md"
         },
         {
@@ -12393,7 +12393,7 @@
           "file": "skills/change-the-product-positioning.md"
         },
         {
-          "bytes": 3202,
+          "bytes": 2340,
           "file": "skills/choose-the-subagent-model.md"
         },
         {
@@ -12521,7 +12521,7 @@
           "file": "skills/give-a-surface-the-same-context-as-chat.md"
         },
         {
-          "bytes": 4524,
+          "bytes": 4860,
           "file": "skills/grow-the-knowledge-layer.md"
         },
         {
@@ -12623,6 +12623,14 @@
         {
           "bytes": 7300,
           "file": "skills/run-live-intelligence-qa.md"
+        },
+        {
+          "bytes": 1387,
+          "file": "skills/run-parallel-slices.md"
+        },
+        {
+          "bytes": 1828,
+          "file": "skills/run-parallel-test-rounds.md"
         },
         {
           "bytes": 17660,

@@ -46,6 +46,19 @@ never silently ignored.
 "I'll update the docs in a follow-up" is prohibited, except through a
 [rules/25](25-exceptions-and-waivers.md) waiver with an owner and a date.
 
+## The shipped record
+
+One standing answer to "was it built, and is it documented?" for both repositories, since 2026-12-20:
+[`docs/changes/shipped-record.md`](../docs/changes/shipped-record.md), one row per commit (date, what, document paths,
+yes or no). Nobody writes it: `release.yml` regenerates it from git with every release commit, and it never blocks one.
+
+- Asked whether something is documented: `npm run record -- --find=<words>` (live, so it includes unreleased commits).
+  Read the record; do not re-read commits.
+- A row is "yes" only when the commit itself changed a written document. QA evidence and generated files do not count.
+- A "NO" row for behaviour a reader needs is stale-docs work: document it in the change you are making.
+- Procedure: [`skills/grow-the-knowledge-layer.md`](../skills/grow-the-knowledge-layer.md#is-it-documented). Test:
+  `tools/__tests__/shipped-record.test.mjs`.
+
 ## Living, historical and generated docs
 
 - **Living** docs describe the repository as it is now. Every check below applies.

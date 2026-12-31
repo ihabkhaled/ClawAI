@@ -105,3 +105,12 @@ softening it into the copy.
 [flagship catalog](../docs/02-business-product/flagship-features.md) ·
 [requirements register](../docs/02-business-product/requirements-register.md) ·
 [drift log](../docs/02-business-product/drift-log.md).
+
+## 2026-12-30: "is it documented?" needs a standing answer
+
+**What happened.** The owner asked whether shipped work was documented, and each time it meant re-reading commits.
+
+**The durable lesson.** A record kept by hand goes stale. This one is generated from git by the release, so it needs
+nobody to remember it, and `npm run record` answers live for what is not released yet.
+
+**Related.** [rules/63](../rules/63-docs-move-with-code.md#the-shipped-record).

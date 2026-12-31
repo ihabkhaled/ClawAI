@@ -46,6 +46,12 @@ Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5934<!-- /co
 | @claw/shared-types                  | vitest | 1     |
 | @claw/shared-auth / shared-rabbitmq | vitest | 0     |
 
+## Running many test rounds
+
+More than a few checks: cut into slices of about 5 to 10 rounds and run many sub-agents at once
+([rules/48](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds),
+[skill](../skills/run-parallel-test-rounds.md)).
+
 ## Coverage bar
 
 **≥92%** on all four metrics (statements, branches, functions, lines), enforced

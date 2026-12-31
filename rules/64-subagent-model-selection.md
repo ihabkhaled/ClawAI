@@ -21,14 +21,15 @@ Money and quality both matter. Reading is cheap work; writing code and proving i
 If you cannot tell which model is R, S or O in your tool, ask the owner once (section 5) and record the answer in memory.
 If your tool cannot choose a model for a delegated run at all, say so and work on the selected model; never pretend.
 
-**Current choice for Claude Code (owner, 2026-12-23):** code and QA workers run on Sonnet 5.6 at medium or high effort. Reviewers run on
-Opus 5.6 at high effort and stay few: 1 or 2 for code, 1 product, 1 business, 1 technical. Read-only work stays on Haiku. Never `xhigh` or
-`max`. A run started on Opus stays on Opus when resumed, so hand its work to a new run.
-Why: a wave of many Opus runs used up the usage limit.
+**Current choice for Claude Code:** code and QA workers run on Sonnet 5.6, read-only work on Haiku 5.5, reviewers on Opus 5.6 and stay
+few: 1 or 2 for code, 1 product, 1 business, 1 technical. Never `xhigh` or `max`. A run started on Opus stays on Opus when resumed,
+so hand its work to a new run. Why: a wave of many Opus runs used up the usage limit (2026-12-23).
 
-**Owner order, 2026-12-30 (newer than the line above where they differ):** delegated runs work at high effort. Opus for
-hard tasks, Sonnet for normal ones, Haiku for very easy ones. A Fable-class model is used only when the owner orders it;
-the standing order is planning. `max` and `xhigh` stay forbidden.
+**Owner order, 2026-12-30, latest (it wins over every effort line above or in older records):** Haiku for reading and very easy
+work, Sonnet for normal work, Opus for hard work. **Medium effort unless the owner says otherwise.** This replaces the high-effort
+order given earlier the same day. It does not move QA: section 2 still applies. A Fable-class model is used only when the owner
+orders it; the standing order is planning. `max` and `xhigh` stay forbidden. How many agents:
+[rule 48](48-lint-and-test-only-what-changed.md#parallel-slices).
 
 ## 1. Tier R for read-only work
 
@@ -49,7 +50,7 @@ on a different gate, not on a guess):
 | Step | Tier and effort                                              |
 | ---- | ------------------------------------------------------------ |
 | 1    | R (Claude: Haiku 5.5)                                        |
-| 2    | S, default effort (Claude: Sonnet 5.6)                       |
+| 2    | S, medium effort (Claude: Sonnet 5.6)                        |
 | 3    | S with higher effort (Claude: Sonnet 5.6, `high`)            |
 | 4    | O at low or medium effort (Claude: Opus 5.6)                 |
 | stop | Ask the owner (section 5). Never go past step 4 on your own. |
@@ -75,8 +76,16 @@ when a gate keeps failing for a reason no model change will fix.
 
 ## 6. Every delegated run states its model
 
-The brief names the model and why; the report back names the model that ran. One small or serial change: at most two runs at once; otherwise at least 4 to 5 runs stay busy, each owning separate files
-(owner, 2026-12-29, [rule 48 item 10](48-lint-and-test-only-what-changed.md)).
+The brief names the model and why; the report back names the model that ran. How many runs at once: [rule 48, Parallel slices](48-lint-and-test-only-what-changed.md#parallel-slices).
+
+## 7. Test and validation rounds
+
+Rounds run in parallel slices ([rule 48, Parallel test rounds](48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+The model follows the round:
+
+- **Read-and-compare** (read output, logs, docs or screens already captured and compare them with the expected result;
+  run nothing heavy, edit nothing): the cheapest capable model, tier R. This is section 1 work.
+- **Running QA** (Playwright, manual, API, automation) and **writing tests or fixes**: tier S or the main model (section 2).
 
 ## Enforcement
 

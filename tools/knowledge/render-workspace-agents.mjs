@@ -21,6 +21,8 @@ function render(ws, svc, manifests) {
     `# ${ws.name} — agent guide`,
     '',
     '> **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**',
+    '>',
+    '> **Every big task runs as parallel slices, with no reminder ([rule 48](../../rules/48-lint-and-test-only-what-changed.md#parallel-slices)).**',
     '',
     `**Type:** ${ws.type} · **Path:** \`${ws.dir}\``,
     '',
