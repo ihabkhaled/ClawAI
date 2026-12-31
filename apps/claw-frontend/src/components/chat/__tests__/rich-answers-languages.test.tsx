@@ -1,5 +1,5 @@
 /**
- * Rich answers in every language: six cases (L1 to L6) for every
+ * Rich answers in every language: seven cases (L1 to L7) for every
  * `fixtures/rich-answers/<locale>.json`, drawn by the real components with that locale's real
  * dictionary. Run all: `npx vitest run rich-answers-languages`. One locale:
  * `npx vitest run rich-answers-languages -t "\[de\]"`.
@@ -142,6 +142,7 @@ const FIXTURES = Object.entries(
 
 const RTL_LOCALES: readonly Locale[] = [Locale.AR, Locale.FA];
 const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+const RTL_STOP: Partial<Record<Locale, string>> = { [Locale.AR]: '\u060C', [Locale.FA]: '\u061F' };
 const NATIVE_DIGIT = /[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F\u0E50-\u0E59\uFF10-\uFF19]/u;
 const VALUES = [40, 25.5, 9];
 /** Latin words no translation changes: units, model and provider ids, extensions. */
@@ -530,7 +531,7 @@ describe.each(FIXTURES)('rich answers [$locale]', ({ locale, fixture }) => {
     expect(block, where).toHaveTextContent(t('chatQuestions.recommended'));
     expect(panel.getByText(t('chatQuestions.recommended')), where).toBeInTheDocument();
     for (const item of questions.items) {
-      expect(panel.getByText(item.question), where).toHaveAttribute('dir', 'auto');
+      expect(panel.getByText(item.question), where).toHaveAttribute('dir', direction);
     }
     const option = (q: number, o: number): HTMLElement =>
       panel.getByText(questions.items[q]?.options[o] ?? '').closest('button') as HTMLElement;
@@ -560,6 +561,45 @@ describe.each(FIXTURES)('rich answers [$locale]', ({ locale, fixture }) => {
       ],
       note: questions.note,
     });
+  });
+
+  it(`[${locale}] L7 citations, maths, nested list and a link inside the sentence`, () => {
+    const where = `[${locale}] L7`;
+    const { heading, bullets, table } = fixture.long;
+    const [first = '', second = '', third = ''] = bullets;
+    // A full-width stop for the scripts written without spaces: the address must end before it.
+    const stop = [Locale.ZH, Locale.JA].includes(locale) ? '\u3002' : (RTL_STOP[locale] ?? '');
+    const { container } = draw(
+      <AnswerBody
+        content={[
+          `1. ${first} [1]\n   - ${second} \`npm run x\`\n2. ${third} [2]`,
+          `${heading} $x^2 + 1 = 0$`,
+          `${heading} https://example.com/a${stop}`,
+          `| ${table.header.join(' | ')} |\n|:--|:-:|--:|\n| ${first} [2] | 25.5 | \`a|b\` |`,
+        ].join('\n\n')}
+        metadata={{
+          citations: [
+            { index: 1, url: 'https://one.example/x', title: heading },
+            { index: 2, url: 'https://two.example/y', title: first },
+          ],
+        }}
+      />,
+    );
+    const chips = screen.getAllByRole('link', { name: / \u2014 (one|two)\.example$/u });
+    expect(chips, where).toHaveLength(3);
+    for (const chip of chips) {
+      expect(chip, where).toHaveAttribute('dir', 'ltr');
+    }
+    expect(container.querySelector('ol'), where).toHaveAttribute('dir', direction);
+    expect(container.querySelector('ol ul li'), where).toHaveAttribute('dir', direction);
+    expect(container.querySelector('li code'), where).toHaveAttribute('dir', 'ltr');
+    expect(container.querySelector('table'), where).toHaveAttribute('dir', direction);
+    // The web draws no maths: the formula stays exactly as written.
+    expect(container, where).toHaveTextContent('$x^2 + 1 = 0$');
+    expect(screen.getByRole('link', { name: 'https://example.com/a' }), where).toHaveAttribute(
+      'href',
+      'https://example.com/a',
+    );
   });
 
   it(`[${locale}] L5 delivered files and generated media: open and download`, async () => {

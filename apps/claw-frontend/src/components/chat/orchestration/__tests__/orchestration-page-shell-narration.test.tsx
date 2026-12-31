@@ -152,3 +152,43 @@ describe('OrchestrationPageShell limit card is brought into view', () => {
     expect(region).toHaveFocus();
   });
 });
+
+// Live check 1.365.0: on labs with a tall input column the page was scrolled to the card while the
+// run's skeleton still sat above it; the skeleton then left and the card moved above the screen.
+describe('OrchestrationPageShell limit card after the run ends', () => {
+  it('scrolls only once nothing above the card is still going to leave', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    useSurfaceLimitNoticeStore.getState().setNotice(null);
+    const props: OrchestrationPageShellProps = {
+      conversationId: null,
+      headerIcon: Sparkles,
+      headerTitle: 'Lab',
+      headerDescription: 'Lab description',
+      selectedModel: null,
+      onModelChange: vi.fn(),
+      prompt: '',
+      onPromptChange: vi.fn(),
+      onSubmit: vi.fn(),
+      submitLabel: 'Run',
+      isPending: true,
+      hasProgress: false,
+      stages: [],
+      t,
+    };
+    const { rerender } = render(<OrchestrationPageShell {...props} />);
+
+    // The send's onError raises the notice while the mutation still reads as pending.
+    act(() =>
+      useSurfaceLimitNoticeStore
+        .getState()
+        .setNotice(resolveChatLimitNoticeFromCode('QUOTA_DAILY_EXCEEDED')),
+    );
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(<OrchestrationPageShell {...props} isPending={false} />);
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('group', { name: 'chat.limits.dailyTokensTitle' })).toHaveFocus();
+  });
+});

@@ -2,9 +2,9 @@
 
 import { Link2Off } from 'lucide-react';
 
-import { PublicMarkdownRenderer } from '@/components/chat-shares/public-markdown-renderer';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
+import { DeepResearchSharedReportBody } from '@/components/research/deep/deep-research-shared-report-body';
 import { DEEP_SHARE_STATE_KEYS } from '@/constants/deep-research-share.constants';
 import { useDeepResearchSharedReport } from '@/hooks/research/use-deep-research-shared-report';
 import { useTranslation } from '@/lib/i18n';
@@ -13,7 +13,7 @@ import { resolveTextDirection } from '@/utilities/text-direction.utility';
 /** The read-only page behind a private link: the report, how far the research is, and its sources. */
 export function DeepResearchSharedView(): React.ReactElement {
   const { t, locale } = useTranslation();
-  const { view, isLoading, isNotFound, isError } = useDeepResearchSharedReport();
+  const { token, view, isLoading, isNotFound, isError } = useDeepResearchSharedReport();
   if (isNotFound) {
     return (
       <EmptyState
@@ -61,17 +61,7 @@ export function DeepResearchSharedView(): React.ReactElement {
           {view.reportMarkdown === null ? (
             <p className="text-sm">{t('deepResearchShare.noReport')}</p>
           ) : (
-            <div className="min-w-0 break-words" data-testid="deep-shared-report">
-              <PublicMarkdownRenderer
-                content={view.reportMarkdown}
-                truncatedLabel={t('deepResearchShare.truncated')}
-                tableLabels={{
-                  shortened: t('markdownTable.shortened'),
-                  hidden: t('markdownTable.hidden'),
-                  download: t('markdownTable.download'),
-                }}
-              />
-            </div>
+            <DeepResearchSharedReportBody t={t} token={token} view={view} />
           )}
           {view.sources.length === 0 ? null : (
             <section className="flex min-w-0 flex-col gap-2">

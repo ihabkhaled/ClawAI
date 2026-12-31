@@ -10,6 +10,27 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 
 | Record                                                                                                                                  | Verdict |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| [2026-12-30-agent-answer-preview](2026-12-30-agent-answer-preview.md)                                                                   | PARTIAL |
+| [2026-12-30-agent-go-on-fails-closed](2026-12-30-agent-go-on-fails-closed.md)                                                           | PARTIAL |
+| [2026-12-30-apify-run-cost](2026-12-30-apify-run-cost.md)                                                                               | PARTIAL |
+| [2026-12-30-ask-the-user-before-pressing-a-send-butt](2026-12-30-ask-the-user-before-pressing-a-send-butt.md)                           | PARTIAL |
+| [2026-12-30-broken-tool-call-repaired](2026-12-30-broken-tool-call-repaired.md)                                                         | PARTIAL |
+| [2026-12-30-compare-film-observations](2026-12-30-compare-film-observations.md)                                                         | PARTIAL |
+| [2026-12-30-compare-lane-cards](2026-12-30-compare-lane-cards.md)                                                                       | PARTIAL |
+| [2026-12-30-deep-research-consent-voice](2026-12-30-deep-research-consent-voice.md)                                                     | PARTIAL |
+| [2026-12-30-deep-research-fee-readers](2026-12-30-deep-research-fee-readers.md)                                                         | PARTIAL |
+| [2026-12-30-deep-research-money-view](2026-12-30-deep-research-money-view.md)                                                           | PARTIAL |
+| [2026-12-30-deep-research-report-retention](2026-12-30-deep-research-report-retention.md)                                               | PARTIAL |
+| [2026-12-30-developer-disk-cleanup](2026-12-30-developer-disk-cleanup.md)                                                               | PARTIAL |
+| [2026-12-30-effort-reaches-model](2026-12-30-effort-reaches-model.md)                                                                   | PARTIAL |
+| [2026-12-30-research-injection-and-read-counts](2026-12-30-research-injection-and-read-counts.md)                                       | PARTIAL |
+| [2026-12-30-rich-answers-stages](2026-12-30-rich-answers-stages.md)                                                                     | PARTIAL |
+| [2026-12-31-deep-report-edit-translate](2026-12-31-deep-report-edit-translate.md)                                                       | PARTIAL |
+| [2026-12-31-deep-research-alerts-security-restore](2026-12-31-deep-research-alerts-security-restore.md)                                 | PARTIAL |
+| [2026-12-31-deep-research-consent-surfaces](2026-12-31-deep-research-consent-surfaces.md)                                               | PARTIAL |
+| [2026-12-31-deep-research-public-reuse](2026-12-31-deep-research-public-reuse.md)                                                       | PARTIAL |
+| [2026-12-31-deep-research-start-card-and-plan-pages](2026-12-31-deep-research-start-card-and-plan-pages.md)                             | PARTIAL |
+| [2026-12-31-limit-card-in-view](2026-12-31-limit-card-in-view.md)                                                                       | PARTIAL |
 | [2026-12-30-watchdog-admin-never-blocked](2026-12-30-watchdog-admin-never-blocked.md)                                                   | PARTIAL |
 | [2026-12-30-deep-research-job-charge-ledger](2026-12-30-deep-research-job-charge-ledger.md)                                             | PARTIAL |
 | [2026-12-31-deep-research-cancel-wording](2026-12-31-deep-research-cancel-wording.md)                                                   | PARTIAL |
@@ -792,8 +813,8 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-deep-research-prices-after-the-switch](2026-12-31-deep-research-prices-after-the-switch.md)                                 | PARTIAL |
 | [2026-12-31-deep-research-share-ban-cutoff](2026-12-31-deep-research-share-ban-cutoff.md)                                               | PARTIAL |
 | [2026-12-31-deep-research-pause-notice](2026-12-31-deep-research-pause-notice.md)                                                       | PARTIAL |
-
-| [2026-12-31-deep-research-routing-scope-evidence](2026-12-31-deep-research-routing-scope-evidence.md) | PARTIAL |
-| [2026-12-31-know-the-nginx-zone-of-the-public-resear](2026-12-31-know-the-nginx-zone-of-the-public-resear.md) | PARTIAL |
-| [2026-12-31-deep-research-review-wave3](2026-12-31-deep-research-review-wave3.md) | PARTIAL |
-| [2026-12-31-deep-research-choices-on-every-send](2026-12-31-deep-research-choices-on-every-send.md) | PARTIAL |
+| [2026-12-31-deep-research-routing-scope-evidence](2026-12-31-deep-research-routing-scope-evidence.md)                                   | PARTIAL |
+| [2026-12-31-know-the-nginx-zone-of-the-public-resear](2026-12-31-know-the-nginx-zone-of-the-public-resear.md)                           | PARTIAL |
+| [2026-12-31-deep-research-review-wave3](2026-12-31-deep-research-review-wave3.md)                                                       | PARTIAL |
+| [2026-12-31-deep-research-choices-on-every-send](2026-12-31-deep-research-choices-on-every-send.md)                                     | PARTIAL |
+| [2026-12-31-bought-credit-never-automatic](2026-12-31-bought-credit-never-automatic.md)                                                 | PARTIAL |

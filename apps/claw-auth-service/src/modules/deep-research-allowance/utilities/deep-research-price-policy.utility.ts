@@ -98,7 +98,8 @@ function outcomeOf(
 ): DeepResearchLineOutcome {
   if (end === DeepResearchJobEnd.OUR_FAULT) return DeepResearchLineOutcome.RETURNED;
   if (!line.ran) return DeepResearchLineOutcome.NOT_RUN;
-  // A line that passed its own cap used all of its price, whoever ended the job.
+  // A line that passed its own cap used work worth more than its price: the price is the limit here, also when its
+  // answers failed on us. Pricing its use instead would charge more, not less.
   return isPastFullPriceLine(line, terms) || overrunOf(line, terms) > 0n
     ? DeepResearchLineOutcome.FULL_PRICE
     : DeepResearchLineOutcome.PART_USED;

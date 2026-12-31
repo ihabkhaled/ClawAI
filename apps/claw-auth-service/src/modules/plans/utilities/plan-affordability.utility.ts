@@ -148,6 +148,28 @@ export function creditUnlockedModels(
 }
 
 /**
+ * The priced models the plan's own credit hides and the bought credit shows again (ADR-350). They are open only
+ * because of bought credit, exactly like a model opened outside the classes, so no automatic pick may use one.
+ */
+export function modelsShownByBoughtCredit(
+  facts: AffordabilityPlanFacts,
+  prices: readonly ModelTokenPrice[],
+  rule: AffordabilityRule,
+): ModelTokenPrice[] {
+  if (facts.boughtCreditMicroUsd <= 0) {
+    return [];
+  }
+  const keysOf = (models: readonly HiddenPlanModel[]): Set<string> =>
+    new Set(models.map(({ provider, model }) => normaliseOverride(`${provider}/${model}`)));
+  const without = keysOf(hiddenModelsForPlan({ ...facts, boughtCreditMicroUsd: 0 }, prices, rule));
+  const stillHidden = keysOf(hiddenModelsForPlan(facts, prices, rule));
+  return prices.filter((price) => {
+    const key = normaliseOverride(`${price.provider}/${price.model}`);
+    return without.has(key) && !stillHidden.has(key);
+  });
+}
+
+/**
  * The models a plan does not show (ADR-350). Order: hidden by model, shown by model, hidden by class, shown by
  * class, the top plan, then the budget rule: the plan's credit for the period plus the credit the user bought. Bought
  * credit is a balance, not a monthly amount, so the period does not scale it, and it never undoes an admin's hide.

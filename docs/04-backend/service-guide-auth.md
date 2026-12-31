@@ -1867,6 +1867,7 @@ ADR-311 above still decides, charges and settles every job. All money is BigInt 
   is compared with its own price only, so a dear option cannot push the job over the line, nor the other way round.
 - `failedOnUs` keeps a line at its used work even above the full-price line. The wallet sets it when the whole job is at or under the
   success line, or when none of that line's own units was answered.
+  It never lifts the limit of the line: work worth more than the price still pays the price, and the platform carries the rest.
 
 - The line is compared in whole numbers before rounding: `cost * 10000 * 10000 > price * line * (10000 - m)`. Exactly on the line
   still pays only the used work. The good-result line changes a word on the screen, never an amount.
@@ -2145,8 +2146,8 @@ only for a job of a price rule above 1, and no image runs such a rule yet.
 [ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), off by default. `GET /api/v1/admin/plan-model-affordability?tokens&inputShareBps&periodDays` previews every live
 plan; `PUT /api/v1/admin/plan-model-affordability/:planId/overrides` `{show, hide}` saves the overrides. Both need
 `ADMIN_PLANS_MANAGE`. The entitlements answer carries `hiddenModels` (`PROVIDER/bare-model`, or `*` for every model
-when no price list was ever read) and `creditUnlockedModels`: models outside the plan's cost classes that unspent
-bought credit pays for. `PlanAffordabilityService.accessFor` computes both on every read from the plan's monthly
+when no price list was ever read) and `creditUnlockedModels`: every model open only because of unspent bought
+credit, inside the plan's cost classes or outside them. `PlanAffordabilityService.accessFor` computes both on every read from the plan's monthly
 credit plus `readBoughtCredit`, which answers 0 when the wallet is unreadable or credit charging is off. The admin
 preview shows plans, so it counts no bought credit. Prices come from
 routing's `internal/router-models/costs/token-prices`, reused for 60 seconds; a failed refresh keeps the last list.

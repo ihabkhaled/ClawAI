@@ -27,7 +27,11 @@ export class PlanRoutingAccessManager {
     candidates: ReadonlyArray<{ provider: string; model: string }>,
   ): Promise<ReadonlySet<string> | null> {
     const granted = await this.grantedByPlan(context, candidates);
-    const denied = new Set(context.deniedModels ?? []);
+    // Offered keys only feed choices routing makes, so a model only bought credit opens is never among them.
+    const denied = new Set([
+      ...(context.deniedModels ?? []),
+      ...(context.creditUnlockedModels ?? []),
+    ]);
     if (denied.size === 0) {
       return granted;
     }

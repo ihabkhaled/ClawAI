@@ -45,7 +45,7 @@ export const deepReportSettings = {
     default: false,
     unit: '',
     description:
-      'Lets the owner of a finished Deep research report ask for it in another language. The platform pays the model call, not the user. Off by default: no new translation is made while off, saved ones stay readable.',
+      'Lets the owner of a finished Deep research report, and signed-in readers of its shared link, ask for it in another language. The platform pays the model call, not the user. Off by default: no new translation is made while off, saved ones stay readable.',
     group: GROUP,
     appliesAt: SettingAppliesAt.Live,
     danger: SettingDanger.Dangerous,
@@ -67,7 +67,17 @@ export const deepReportSettings = {
     min: 0,
     max: 500,
     unit: 'translations',
-    description: 'How many new report translations one user may start in one UTC day.',
+    description:
+      'How many new report translations one signed-in user may start in one UTC day, of their own reports and of shared ones together. Reading a saved translation is not counted.',
+  }),
+  translationCacheSeconds: reportSetting({
+    key: 'research.deepReport.translationCacheSeconds',
+    default: 3_600,
+    min: 60,
+    max: 86_400,
+    unit: 'seconds',
+    description:
+      'How long a finished report translation stays in Redis in front of the database, where it is kept for as long as the report.',
   }),
   translationChunkChars: reportSetting({
     key: 'research.deepReport.translationChunkChars',

@@ -92,7 +92,7 @@ describe('a ```chart block in answer text', () => {
     );
     const figure = await screen.findByTestId('answer-chart');
     expect(figure).toHaveAttribute('dir', 'rtl');
-    expect(screen.getByText('القاهرة')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText('القاهرة')).toHaveAttribute('dir', 'rtl');
     expect(figure).toHaveTextContent('1234');
   });
 

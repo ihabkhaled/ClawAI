@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { type BoughtCreditOptions } from '@claw/shared-entitlements';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -36,7 +37,8 @@ export class DeepResearchFallbackModelClient {
     failed: DeepResearchWriterModel | null,
   ): Promise<DeepResearchWriterModel | null> {
     for (const pick of await this.picks(failed)) {
-      if (await this.isUsable(userId, pick)) {
+      // The platform chooses here, so a model only bought credit opens is skipped (ADR-350).
+      if (await this.isUsable(userId, pick, {})) {
         return pick;
       }
     }
@@ -71,12 +73,16 @@ export class DeepResearchFallbackModelClient {
   }
 
   /** True when the model is still offered and the user's plan may use it. Never throws. */
-  async isUsable(userId: string, pick: DeepResearchWriterModel): Promise<boolean> {
+  async isUsable(
+    userId: string,
+    pick: DeepResearchWriterModel,
+    credit?: BoughtCreditOptions,
+  ): Promise<boolean> {
     try {
       if (!(await this.exposure.isExposed(pick.provider, pick.model))) {
         return false;
       }
-      await this.access.assertRoutedAgentModel(userId, pick.provider, pick.model);
+      await this.access.assertRoutedAgentModel(userId, pick.provider, pick.model, credit);
       return true;
     } catch {
       // The plan refuses this model for this user: the next candidate is tried.

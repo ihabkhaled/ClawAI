@@ -12,9 +12,11 @@ import {
 } from '../constants/deep-share.constants';
 import { ResearchJobShareRepository } from '../repositories/research-job-share.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { deepReportSettings } from '../../tunable-settings/settings/deep-report.settings';
 import { deepShareSettings } from '../../tunable-settings/settings/deep-share.settings';
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
+import { findLiveShare } from '../utilities/deep-share-link.utility';
 import { DeepJobEventsService } from './deep-job-events.service';
 import {
   hashShareToken,
@@ -108,25 +110,22 @@ export class DeepShareService {
 
   /** Read from the database every time, so a stop holds on every replica at once. */
   async read(token: string): Promise<DeepSharePublicView> {
-    if (!this.isOn() || !DEEP_SHARE_TOKEN_PATTERN.test(token)) {
+    const live = await findLiveShare(this.shares, token, this.isOn());
+    if (live === null) {
       throw this.notFound();
     }
-    const found = await this.shares.findReadable(
-      hashShareToken(token, AppConfig.get().ENCRYPTION_KEY),
-    );
-    if (found === null) {
-      throw this.notFound();
-    }
-    const end = shareEndsAt(found.expiresAt, found.job.reportExpiresAt);
-    if (end !== null && end <= new Date()) {
-      throw this.notFound();
-    }
+    const { found, end } = live;
     const rows = await this.shares.readSources(
       found.jobId,
       readDeepJobRunLimits(this.reader).sourcesShownLimit,
     );
     const reportMarkdown = await this.currentReport(found.jobId, found.job);
-    return publicShareViewOf({ ...found.job, reportMarkdown }, rows, end);
+    return publicShareViewOf(
+      { ...found.job, reportMarkdown },
+      rows,
+      end,
+      this.reader?.get(deepReportSettings.translationEnabled) === true,
+    );
   }
 
   /** The version the owner last saved. A missing version shows nothing, never the text it replaced. */

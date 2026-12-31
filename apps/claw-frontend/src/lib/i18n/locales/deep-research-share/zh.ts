@@ -43,4 +43,7 @@ export const deepResearchShareZh: DeepResearchShareLocaleTranslation = {
   notFoundDescription: '它可能已过期或已停止分享。请向发送者索取新链接。',
   truncated: '报告过长，无法完整显示。',
   loadError: '无法加载报告，将会重试。',
+  translatedNotice: '自动翻译。请以原文为准。',
+  signInToTranslate: '登录后再次打开此链接，即可用其他语言阅读。',
+  translateLimit: '今天无法再翻译，请明天再试。',
 };

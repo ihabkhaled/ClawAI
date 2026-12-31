@@ -49,8 +49,13 @@ export function AnswerChartBlock({ source, fallback }: AnswerChartBlockProps): R
           <ul className="mt-1 space-y-0.5">
             {uniqueLabels(chart.series.map((point) => point.label)).map((key, index) => (
               <li key={key} className="flex justify-between gap-3">
-                <bdi className="min-w-0 break-words">{chart.series[index]?.label}</bdi>
-                <bdi dir="ltr" className="shrink-0 tabular-nums">
+                <bdi
+                  dir={resolveTextDirection(chart.series[index]?.label ?? '')}
+                  className="min-w-0 break-words"
+                >
+                  {chart.series[index]?.label}
+                </bdi>
+                <bdi className="shrink-0 tabular-nums">
                   {formatChartValue(chart.series[index]?.value ?? 0, chart.unit)}
                 </bdi>
               </li>
@@ -59,7 +64,10 @@ export function AnswerChartBlock({ source, fallback }: AnswerChartBlockProps): R
         </details>
       )}
       {chart.note ? (
-        <p dir="auto" className="text-muted-foreground text-xs break-words">
+        <p
+          dir={resolveTextDirection(chart.note)}
+          className="text-muted-foreground text-xs break-words"
+        >
           {chart.note}
         </p>
       ) : null}

@@ -1,6 +1,11 @@
 import { API_BASE_URL } from '@/constants';
-import { DEEP_SHARE_PUBLIC_API_PATH } from '@/constants/deep-research-share.constants';
+import {
+  DEEP_SHARE_PUBLIC_API_PATH,
+  DEEP_SHARE_TRANSLATION_API_PATH,
+} from '@/constants/deep-research-share.constants';
+import type { Locale } from '@/enums/locale.enum';
 import { ApiClientError, apiClient } from '@/services/shared/api-client';
+import type { DeepReportTranslation } from '@/types/deep-research-report.types';
 import type {
   DeepShareCreated,
   DeepSharePublicView,
@@ -23,6 +28,23 @@ export const deepResearchShareRepository = {
 
   async stop(jobId: string): Promise<void> {
     await apiClient.delete(sharePath(jobId));
+  },
+
+  // Signed-in only, so through the client that sends the session. The token stays in the body.
+  async translate(token: string, locale: Locale): Promise<DeepReportTranslation> {
+    const response = await apiClient.post<DeepReportTranslation>(DEEP_SHARE_TRANSLATION_API_PATH, {
+      token,
+      locale,
+    });
+    return response.data;
+  },
+
+  async translation(token: string, locale: Locale): Promise<DeepReportTranslation> {
+    const response = await apiClient.post<DeepReportTranslation>(
+      `${DEEP_SHARE_TRANSLATION_API_PATH}/status`,
+      { token, locale },
+    );
+    return response.data;
   },
 
   // The anonymous read. Not through the axios client: that one sends the stored bearer token and, on a 401,

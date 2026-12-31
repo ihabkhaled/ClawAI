@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { CHART_COLORS, DONUT_SIZE, DONUT_STROKE } from '@/constants/chart.constants';
 import type { DonutChartProps } from '@/types/observability-explorer.types';
 import { buildDonutArcs, chartColor } from '@/utilities/chart.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
  * Share-of-total donut with a text legend carrying the value and percent of
@@ -47,11 +48,11 @@ export function DonutChart({
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
               style={{ backgroundColor: chartColor(CHART_COLORS, arc.colorIndex) }}
             />
-            <span dir="auto" className="min-w-0 truncate">
+            <span dir={resolveTextDirection(arc.label)} className="min-w-0 truncate">
               {arc.label}
             </span>
             <span className="ms-auto font-medium tabular-nums">
-              {formatValue(arc.value)} ({arc.percent}%)
+              <bdi>{formatValue(arc.value)}</bdi> <bdi dir="ltr">({arc.percent}%)</bdi>
             </span>
           </li>
         ))}

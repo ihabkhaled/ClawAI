@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobMoneyService } from '../services/deep-job-money.service';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
@@ -227,9 +228,8 @@ describe('settling and showing', () => {
     ask.mockReset().mockResolvedValue(MONEY);
   });
 
-  const settle = async (over: Parameters<typeof makeJob>[0]) => {
-    const job = t.store.addFinished(limitJob(over));
-    const service = new DeepJobSettlementService(
+  const settlementService = () =>
+    new DeepJobSettlementService(
       t.store as never,
       t.allowance as never,
       undefined,
@@ -237,7 +237,9 @@ describe('settling and showing', () => {
       undefined,
       moneyService(),
     );
-    await service.settle(job.id);
+  const settle = async (over: Parameters<typeof makeJob>[0]) => {
+    const job = t.store.addFinished(limitJob(over));
+    await settlementService().settle(job.id);
     return t.allowance.settleCalls;
   };
 
@@ -261,6 +263,61 @@ describe('settling and showing', () => {
         ],
         cancelledAt: DONE.toISOString(),
       },
+    ]);
+  });
+
+  it.each([
+    [
+      'the searches and the part of the report already paid for',
+      {},
+      { usedCostMicroUsd: 750_000, ran: true, countedUnits: 4, doneUnits: 3 },
+    ],
+    [
+      'nothing, when nothing was used',
+      { costMicroUsd: 0n, queriesUsed: 0, searchesAnswered: 0, planState: {} as never },
+      { usedCostMicroUsd: 0, ran: false, countedUnits: 0, doneUnits: 0 },
+    ],
+  ])('a cancel while the report is written tells %s, once', async (_name, over, base) => {
+    const job = t.store.addFinished(
+      limitJob({
+        status: ResearchJobStatus.WRITING,
+        stopReason: null,
+        reportMarkdown: null,
+        finishedAt: null,
+        ...over,
+      }),
+    );
+    const jobs = Object.assign(t.store, {
+      findOwned: t.store.findById,
+      requestCancel: vi.fn(),
+      claimById: async () => null,
+      cancelWriting: async (id: string, _userId: string, stopReason: string, now: Date) => {
+        if (t.store.rows.get(id)?.status !== ResearchJobStatus.WRITING) return false;
+        t.store.end(id, { status: CANCELLED, stopReason, finishedAt: now });
+        return true;
+      },
+    });
+    const views = new DeepResearchJobsService(
+      jobs as never,
+      {} as never,
+      { forDetail: async () => [] } as never,
+      { findById: async () => null } as never,
+      {} as never,
+      {} as never,
+      new DeepJobEndManager(jobs as never, settlementService(), t.events as never),
+    );
+
+    await views.cancel('user-1', job.id);
+    await views.cancel('user-1', job.id);
+
+    expect(t.allowance.settleCalls).toEqual([
+      expect.objectContaining({
+        settlement: 'CONSUME',
+        cause: 'CANCELLED_BY_OWNER',
+        spentMicroUsd: base.usedCostMicroUsd,
+        lines: [{ key: 'BASE', ...base }],
+        cancelledAt: t.store.rows.get(job.id)?.finishedAt?.toISOString(),
+      }),
     ]);
   });
 

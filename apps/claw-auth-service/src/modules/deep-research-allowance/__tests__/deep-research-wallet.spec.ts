@@ -361,6 +361,8 @@ describe('what the end of a job costs', () => {
     ['used just above 50%', { ...used(VIDEO.key, 1), usedCostMicroUsd: 375_001 }, DOLLAR],
     ['used to 80%, 1 of its 10 units answered', used(VIDEO.key, 0.8, 10, 1), DOLLAR],
     ['used to 80%, none of its units answered', used(VIDEO.key, 0.8, 10, 0), 800_000n],
+    // Worth more than its price: the price is the most it can pay, the platform carries the rest.
+    ['used to 120%, none of its units answered', used(VIDEO.key, 1.2, 10, 0), DOLLAR],
   ])('a cancelled option %s', async (_name, facts, expected) => {
     const h = await running();
     const lines = [used(Key.BASE, 1), ...(facts === undefined ? [] : [facts])];
@@ -378,6 +380,11 @@ describe('what the end of a job costs', () => {
   it.each([
     ['1% of the limit', [used(Key.BASE, 0.05)], 50_000n],
     ['nothing at all', [used(Key.BASE, 0, 0)], 0n],
+    [
+      'nothing at all, options named',
+      [used(Key.BASE, 0, 0), used(VIDEO.key, 0, 0), used(LANGUAGES.key, 0, 0)],
+      0n,
+    ],
     ['work whose every search failed', [used(Key.BASE, 1, 10, 0)], DOLLAR],
   ])('a cancel after %s keeps that and no more', async (_name, lines, expected) => {
     const h = await running();
@@ -389,6 +396,7 @@ describe('what the end of a job costs', () => {
     ['never reported', undefined, 0n],
     ['that never ran', used(Key.AUDIOVISUAL_VIDEO, 0, 0), 0n],
     ['whose every unit failed', used(Key.AUDIOVISUAL_VIDEO, 0.8, 10, 0), 0n],
+    ['whose every unit failed past its own cap', used(Key.AUDIOVISUAL_VIDEO, 1.2, 10, 0), 0n],
     ['used to 31%', used(Key.AUDIOVISUAL_VIDEO, 0.31), 310_000n],
     ['used to exactly 50%', used(Key.AUDIOVISUAL_VIDEO, 0.5), 500_000n],
     ['used to 51%', used(Key.AUDIOVISUAL_VIDEO, 0.51), DOLLAR],

@@ -25,6 +25,7 @@ import {
   hiddenModelsForPlan,
   isUndecidedWithoutPrices,
   modelKeysOf,
+  modelsShownByBoughtCredit,
   monthlyBudgetMicroUsd,
 } from '../utilities/plan-affordability.utility';
 import { planCreditTerms } from '../utilities/plan-credit-terms.utility';
@@ -66,12 +67,23 @@ export class PlanAffordabilityService {
       this.logger.error(`accessFor: no price list, every model hidden for plan ${plan.id}`);
       return { hiddenModels: [ALL_MODELS_HIDDEN_KEY], creditUnlockedModels: [] };
     }
-    const rule = this.savedRule();
+    return this.decide(facts, prices ?? [], this.savedRule());
+  }
+
+  private async decide(
+    facts: AffordabilityPlanFacts,
+    prices: readonly ModelTokenPrice[],
+    rule: AffordabilityRule,
+  ): Promise<CreditModelAccess> {
+    const shownAgain = await this.chargedOnly(modelsShownByBoughtCredit(facts, prices, rule));
+    const shown = new Set(modelKeysOf(shownAgain));
+    const outsideClasses = await this.chargedOnly(creditUnlockedModels(facts, prices, rule));
+    const withoutCredit = modelKeysOf(
+      hiddenModelsForPlan({ ...facts, boughtCreditMicroUsd: 0 }, prices, rule),
+    );
     return {
-      hiddenModels: modelKeysOf(hiddenModelsForPlan(facts, prices ?? [], rule)),
-      creditUnlockedModels: modelKeysOf(
-        await this.chargedOnly(creditUnlockedModels(facts, prices ?? [], rule)),
-      ),
+      hiddenModels: withoutCredit.filter((key) => !shown.has(key)),
+      creditUnlockedModels: [...new Set([...shown, ...modelKeysOf(outsideClasses)])],
     };
   }
 

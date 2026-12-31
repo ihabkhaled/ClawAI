@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { CHART_PRIMARY_COLOR } from '@/constants/chart.constants';
 import type { HorizontalBarChartProps } from '@/types/observability-explorer.types';
 import { axisMax, barPercent } from '@/utilities/chart.utility';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
  * Ranked horizontal bars as a list: label and value are real text (so they are
@@ -25,10 +26,10 @@ export function HorizontalBarChart({
       {data.map((datum) => (
         <li key={datum.key} className="space-y-1" title={datum.hint}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span dir="auto" className="min-w-0 truncate">
+            <span dir={resolveTextDirection(datum.label)} className="min-w-0 truncate">
               {datum.label}
             </span>
-            <span className="font-medium tabular-nums">{formatValue(datum.value)}</span>
+            <bdi className="font-medium tabular-nums">{formatValue(datum.value)}</bdi>
           </div>
           <div className="bg-muted h-2 w-full overflow-hidden rounded-full" aria-hidden="true">
             <div

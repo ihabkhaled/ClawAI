@@ -1689,7 +1689,13 @@ export class RuntimeV2LoopManager {
       // A model ROUTING chose is checked against the plan before it is called;
       // a model the user named was checked when the run was admitted.
       if (payload.routingMode !== RoutingMode.MANUAL_MODEL) {
-        await this.access.assertRoutedAgentModel(binding.ownerId, binding.provider, binding.model);
+        // Never a model only bought credit opens: that one is the user's own pick (ADR-350).
+        await this.access.assertRoutedAgentModel(
+          binding.ownerId,
+          binding.provider,
+          binding.model,
+          {},
+        );
       }
       const prepared = await this.prepareFirstTurn(binding, payload, thread, claim.claimId);
       if (prepared === null) return;

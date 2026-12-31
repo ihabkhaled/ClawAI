@@ -5147,6 +5147,16 @@
       },
       {
         "method": "POST",
+        "route": "/research/deep/shared/translations",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/shared-report-translation.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/deep/shared/translations/status",
+        "source": "apps/claw-research-service/src/modules/deep-report/controllers/shared-report-translation.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/research/fetch",
         "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch.controller.ts"
       },
@@ -6728,5 +6738,5 @@
     ]
   },
   "generated": true,
-  "total": 1336
+  "total": 1338
 }

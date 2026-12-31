@@ -40,4 +40,7 @@ export type DeepResearchShareLocaleTranslation = {
   notFoundDescription: string;
   truncated: string;
   loadError: string;
+  translatedNotice: string;
+  signInToTranslate: string;
+  translateLimit: string;
 };

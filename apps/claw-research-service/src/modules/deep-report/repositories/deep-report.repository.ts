@@ -106,7 +106,7 @@ export class DeepReportRepository {
       }
       const spend = await tx.researchTranslationSpend.create({
         data: {
-          userId: input.userId,
+          userId: input.requesterId,
           jobId: input.jobId,
           locale: input.locale,
           heldMicroUsd: BigInt(input.heldMicroUsd),
@@ -123,12 +123,16 @@ export class DeepReportRepository {
     });
   }
 
-  /** False once the report was removed or a newer attempt took over: the old one then sends nothing more. */
+  /**
+   * False once the report was removed or a newer attempt took over: the old one then sends nothing more. It also
+   * marks the attempt alive, so a long report is never taken for abandoned and paid for a second time.
+   */
   async stillClaimed(translationId: string, spendId: string): Promise<boolean> {
-    const rows = await this.prisma.researchReportTranslation.count({
+    const rows = await this.prisma.researchReportTranslation.updateMany({
       where: { id: translationId, spendId, status: ResearchTranslationStatus.PENDING },
+      data: { updatedAt: new Date() },
     });
-    return rows === 1;
+    return rows.count === 1;
   }
 
   async finishTranslation(input: ReportTranslationFinish): Promise<void> {
@@ -153,7 +157,7 @@ export class DeepReportRepository {
   ): Promise<ReportTranslationClaim | null> {
     const today = { createdAt: { gte: utcDayStart(input.now) } };
     const mine = await tx.researchTranslationSpend.count({
-      where: { ...today, userId: input.userId },
+      where: { ...today, userId: input.requesterId },
     });
     if (mine >= input.perUserPerDay) {
       return ReportTranslationClaim.USER_LIMIT;

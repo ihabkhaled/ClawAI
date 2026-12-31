@@ -233,17 +233,38 @@ describe('an owner pausing their own job', () => {
     switchOn(harness);
     add();
     const { views } = await pauseDuringFirstSearch();
+    const spent = Number(harness.store.job().costMicroUsd);
+    expect(spent).toBeGreaterThan(0);
     await views.cancel('user-1', 'job-1');
     expect(harness.store.job()).toMatchObject({
       status: CANCELLED,
       stopReason: DeepJobStopReason.CANCELLED_BY_USER,
     });
     expect(settle).toHaveBeenCalledTimes(1);
+    // Exactly the work done before the pause: waiting costs nothing.
+    expect(settle).toHaveBeenCalledWith(
+      expect.objectContaining({ settlement: 'CONSUME', spentMicroUsd: spent }),
+    );
     // Consumed, as any cancel after a search: a pause changes nothing about what a cancel costs.
     expect(settleDecisionOf(harness.store.job())).toEqual({
       settlement: 'CONSUME',
       cause: 'CANCELLED_BY_OWNER',
     });
+  });
+
+  it('cancelled while paused before any search, is charged nothing', async () => {
+    switchOn(harness);
+    add();
+    const { decisions, views } = ownerOf(harness);
+    await decisions.pause('user-1', 'job-1');
+    await views.cancel('user-1', 'job-1');
+    await views.cancel('user-1', 'job-1');
+    expect(harness.store.job()).toMatchObject({ status: CANCELLED, costMicroUsd: 0n });
+    expect(harness.executeExpansion).not.toHaveBeenCalled();
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(settle).toHaveBeenCalledWith(
+      expect.objectContaining({ settlement: 'CONSUME', spentMicroUsd: 0 }),
+    );
   });
 
   it('a cancel that arrives while the pause is waiting for the slice wins', async () => {

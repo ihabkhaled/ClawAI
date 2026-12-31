@@ -15,4 +15,10 @@ export const reportLocaleSchema = z.nativeEnum(Locale);
 export const translateReportSchema = z.object({ locale: reportLocaleSchema }).strict();
 export type TranslateReportDto = z.infer<typeof translateReportSchema>;
 
+/** The token travels in the body, never in a URL. */
+export const sharedTranslationSchema = z
+  .object({ token: z.string().max(200), locale: reportLocaleSchema })
+  .strict();
+export type SharedTranslationDto = z.infer<typeof sharedTranslationSchema>;
+
 export const reportRevisionSchema = z.coerce.number().int().min(0).max(100_000);

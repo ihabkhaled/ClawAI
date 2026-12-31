@@ -1,3 +1,5 @@
+import { SEARCH_REDIS_TIMEOUT_MS } from '../../../common/constants/search.constants';
+
 export const DEEP_REPORT_EDIT_CONFLICT_CODE = 'DEEP_REPORT_EDIT_CONFLICT';
 export const DEEP_REPORT_EDIT_CONFLICT_KEY = 'research.deep.report_edit_conflict';
 export const DEEP_REPORT_TOO_MANY_VERSIONS_CODE = 'DEEP_REPORT_TOO_MANY_VERSIONS';
@@ -13,6 +15,10 @@ export const DEEP_TRANSLATION_UNAVAILABLE_KEY = 'research.deep.translation_unava
 
 /** One advisory lock for every translation claim, so the platform's day limit cannot be raced. */
 export const DEEP_TRANSLATION_LOCK_KEY = 'claw:research:deep-translation';
+
+export const DEEP_TRANSLATION_CACHE_PREFIX = 'research:deep-translation';
+// A cache that answers slower than the other Redis reads is skipped for the database.
+export const DEEP_TRANSLATION_CACHE_TIMEOUT_MS = SEARCH_REDIS_TIMEOUT_MS;
 
 // invariant(estimate): a translated part can need more tokens than the source has characters (non-Latin scripts).
 export const DEEP_TRANSLATION_OUTPUT_TOKENS_PER_CHAR = 2;

@@ -121,3 +121,11 @@ Lists inside a sentence use the language's own separators (`formatLocalList`, `I
   dashboard formatter go through it. A new money formatter must too. The display-currency formatter
   (`useMoneyFormatter`, unsigned prices) is not covered.
 - `components/ui/progress.tsx` mirrors itself in RTL (`rtl:-scale-x-100`). A caller must not add its own flip.
+
+## Rich answers (2026-12-31)
+
+- Question, option, chart label and note text use `resolveTextDirection`, not `dir="auto"`: an Arabic line that opens
+  with "Python" must still read right to left. Text fields people type in keep `dir="auto"`.
+- A chart value is a `<bdi>` with no forced side, so a Latin unit stays after its number and an Arabic one too.
+- `lib/markdown/remark-cjk.ts` draws bold beside Chinese and Japanese punctuation and ends a bare address at
+  `。、，،؟` and the like. Tests: `markdown-renderer-cjk`, `rich-answers-mixed-direction`, `rich-answers-languages`.

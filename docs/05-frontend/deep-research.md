@@ -248,6 +248,10 @@ On `/deep-research/[jobId]` a written report is drawn by `DeepResearchReportPane
 The settings screen names the four `research.deepAlerts.*` thresholds, and the watchdog operations screen lists the
 `metric-alerts` job (ADR-353).
 
+A signed-in reader of a shared link gets the same language choice (`use-shared-report-translation.ts`,
+`deep-research-shared-report-body.tsx`): original by default, "show the original" as on a public Thread. Signed out, the
+page offers sign-in instead and sends no translation request.
+
 ## Private share link (2026-12-31, ADR-355)
 
 - Job page: `DeepResearchShareDialog` and `DeepResearchSharePanel` (`useDeepResearchShare`). The full address shows only

@@ -259,6 +259,8 @@ describe('deep research private links over HTTP', () => {
       ],
       expiresAt: null,
       edited: false,
+      revision: 0,
+      translationEnabled: false,
     });
     expect(answer.text).not.toMatch(/PRIVATE|987654|1234567|MicroUsd/u);
     expect(answer.text).not.toContain(job.userId);

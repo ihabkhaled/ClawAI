@@ -16,6 +16,12 @@ export type MarkdownAstNode = {
   value?: string;
   url?: string;
   children?: MarkdownAstNode[];
+  position?: { start: { offset?: number } };
+};
+
+/** The source text a remark plugin was given. */
+export type MarkdownSourceFile = {
+  value: unknown;
 };
 
 export type RemarkCitationsOptions = {

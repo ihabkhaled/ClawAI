@@ -51,6 +51,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 
 2026-12-31: deep research types gained the start card options (language and date scope), source marks and the matching enums.
 
+2026-12-31: `shared-entitlements` helpers tell a model the plan covers from one only bought credit opens; automatic picks use only the first.
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

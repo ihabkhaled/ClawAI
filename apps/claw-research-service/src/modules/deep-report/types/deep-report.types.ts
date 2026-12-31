@@ -5,6 +5,14 @@ import type {
 import type { ReportTranslationClaim } from '../enums/report-translation-claim.enum';
 import type { ReportTranslationStatus } from '../enums/report-translation-status.enum';
 
+/** The finished job a translation is made from. */
+export type ReportTranslationJob = {
+  id: string;
+  userId: string;
+  reportRevision: number;
+  reportMarkdown: string;
+};
+
 export type ReportRevisionSummary = { revision: number; createdAt: Date };
 
 export type ReportView = {
@@ -35,7 +43,10 @@ export type ReportSaveInput = {
 
 export type ReportTranslationClaimInput = {
   jobId: string;
+  /** The owner of the job. */
   userId: string;
+  /** Who asks: the owner, or a signed-in reader of a shared link. Their day's limit is the one counted. */
+  requesterId: string;
   revision: number;
   locale: string;
   heldMicroUsd: number;

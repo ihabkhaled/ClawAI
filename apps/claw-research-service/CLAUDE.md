@@ -1093,6 +1093,8 @@ share (`ownWorkBounds`), never the whole maximum: a new paid step of the job mus
 - A new path that removes a report must also delete `researchReportRevision` and `researchReportTranslation`.
 - A translation call only after `DeepReportRepository.claimTranslation` held the whole worst case; keep
   `translationEnabled` default false.
+- A shared reader's translation is signed-in only and reuses the owner's row. Never make `shared/translations` public,
+  check the link before reading the cache, and translate `publicReportTextOf(...)`, never the raw text.
 
 ## Report body limits are bytes (2026-12-31)
 

@@ -48,4 +48,7 @@ export const deepResearchShareJa: DeepResearchShareLocaleTranslation = {
     '期限切れか停止された可能性があります。送信者に新しいリンクを依頼してください。',
   truncated: 'レポートが長すぎるため全文を表示できません。',
   loadError: 'レポートを読み込めませんでした。再試行します。',
+  translatedNotice: '自動翻訳です。正式な内容は原文です。',
+  signInToTranslate: 'サインインしてからこのリンクをもう一度開くと、別の言語で読めます。',
+  translateLimit: '本日はこれ以上翻訳できません。明日もう一度お試しください。',
 };

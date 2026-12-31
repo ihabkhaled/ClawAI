@@ -84,3 +84,40 @@ describe('models a plan cannot afford', () => {
     expect(isModelHiddenByPlan(ent({ hiddenModels: undefined }), 'gemini', 'big')).toBe(false);
   });
 });
+
+describe('a model open only because of bought credit', () => {
+  it.each(Object.values(PlanModelAccessMode).filter((mode) => mode !== 'DENY_ALL'))(
+    '%s: allowed only where the wallet hold pays',
+    (modelAccessMode) => {
+      const opened = ent({
+        modelAccessMode,
+        hiddenModels: [],
+        allowedCostClasses: [ModelCostClass.ULTRA],
+        allowedModels: [
+          {
+            provider: 'openai',
+            model: 'astra',
+            isAllowed: true,
+            allowAsPrimary: true,
+            allowAsFallback: true,
+            allowAsJudge: true,
+            allowInCompare: true,
+            dailyTokenLimitOverride: null,
+          },
+        ],
+        creditUnlockedModels: ['OPENAI/astra'],
+      });
+      const allowed = (honourBoughtCredit: boolean): boolean =>
+        isModelAllowedForUsage(
+          opened,
+          'openai',
+          'astra',
+          ModelUsageType.PRIMARY,
+          ModelCostClass.ULTRA,
+          { honourBoughtCredit },
+        );
+      expect(allowed(true)).toBe(true);
+      expect(allowed(false)).toBe(false);
+    },
+  );
+});

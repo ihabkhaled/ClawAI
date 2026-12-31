@@ -1055,6 +1055,7 @@ migration moves admin role lists and the published router chain
 `GET /api/v1/internal/router-models/costs/token-prices` (service token) lists every active token-priced model for
 auth ([ADR-350](../13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md)). A `message.created` may carry `deniedModels`: the plan gate and the candidate filter drop them in every
 access mode, the unrestricted ones included. `*` in the list denies every model. `creditUnlockedModels` lets the plan
-gate accept a model the user picked by name although its class is off the plan; AUTO candidates never include one.
+gate accept a model the user picked by name although its class is off the plan. A listed model is refused for every
+fallback and every non-manual decision, unrestricted plans included, and router candidates never include one.
 
 The plan gate honours a bought-credit model only for the hand-picked model of a `MANUAL_MODEL` message (ADR-350).

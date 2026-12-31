@@ -678,6 +678,8 @@ export const queryKeys = {
     job: (id: string) => ['deepResearch', 'job', id] as const,
     share: (id: string) => ['deepResearch', 'share', id] as const,
     shared: (token: string) => ['deepResearch', 'shared', token] as const,
+    sharedTranslation: (token: string, revision: number, locale: string) =>
+      ['deepResearch', 'shared', token, 'translation', revision, locale] as const,
     admin: () => ['deepResearch', 'admin'] as const,
     quote: () => ['deepResearch', 'quote'] as const,
     report: (id: string) => ['deepResearch', 'report', id] as const,

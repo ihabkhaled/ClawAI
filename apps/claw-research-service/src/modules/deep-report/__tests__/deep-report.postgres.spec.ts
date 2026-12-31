@@ -35,6 +35,7 @@ describe.skipIf(URL === undefined)('report versions and translations on PostgreS
     reports.claimTranslation({
       jobId: job.id,
       userId: job.userId,
+      requesterId: job.userId,
       revision: 0,
       locale: 'de',
       heldMicroUsd: 600,
@@ -100,6 +101,31 @@ describe.skipIf(URL === undefined)('report versions and translations on PostgreS
     expect((await claim(job, { locale: 'fr', perUserPerDay: 1 })).claim).toBe(
       ReportTranslationClaim.USER_LIMIT,
     );
+  });
+
+  it('counts a shared reader against their own day, and pays one translation once for all readers', async () => {
+    const job = await finished();
+    const readers = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const answers = await Promise.all(readers.map((requesterId) => claim(job, { requesterId })));
+    expect(answers.filter((a) => a.claim === ReportTranslationClaim.CLAIMED)).toHaveLength(1);
+    expect(answers.filter((a) => a.claim === ReportTranslationClaim.PENDING)).toHaveLength(3);
+    expect(await prisma.researchTranslationSpend.count()).toBe(1);
+    const [reader = ''] = readers;
+    const second = await finished();
+    const over = { requesterId: reader, perUserPerDay: 1, dailyCapMicroUsd: 1_000_000 };
+    await claim(second, { ...over, locale: 'fr' });
+    const third = await claim(second, { ...over, locale: 'it' });
+    expect(third.claim).toBe(ReportTranslationClaim.USER_LIMIT);
+  });
+
+  it('keeps a running translation alive, so it is not taken over and paid twice', async () => {
+    const job = await finished();
+    const won = await claim(job);
+    await prisma.$executeRaw`UPDATE "research_report_translations" SET "updatedAt" = ${minutes(-60)}`;
+    await expect(
+      reports.stillClaimed(won.translationId as string, won.spendId as string),
+    ).resolves.toBe(true);
+    expect((await claim(job)).claim).toBe(ReportTranslationClaim.PENDING);
   });
 
   it('wipes versions and translations with the report and keeps the money', async () => {

@@ -5,6 +5,7 @@ import { DeepShareState } from '@/enums/deep-share-state.enum';
 export const DEEP_SHARE_PATH = '/shares/deep-research';
 export const DEEP_SHARE_PATH_PREFIX = '/shares/';
 export const DEEP_SHARE_PUBLIC_API_PATH = '/research/deep/shared';
+export const DEEP_SHARE_TRANSLATION_API_PATH = '/research/deep/shared/translations';
 
 export const DEEP_SHARE_ROBOTS = 'noindex, nofollow, noarchive, nosnippet';
 export const DEEP_SHARE_CACHE_CONTROL = 'private, no-store';
@@ -14,6 +15,8 @@ export const DEEP_SHARE_LIVE_POLL_MS = DEEP_RESEARCH_POLL_MS * 3;
 export const DEEP_SHARE_SETTLED_POLL_MS = DEEP_RESEARCH_POLL_MS * 15;
 
 export const DEEP_SHARE_NOT_FOUND_STATUS = 404;
+// invariant(wire): the HTTP status of a refused limit.
+export const DEEP_SHARE_TRANSLATION_LIMIT_STATUS = 429;
 
 export const DEEP_SHARE_NO_END = 'none';
 export const DEEP_SHARE_DEFAULT_LIFETIME = '168';

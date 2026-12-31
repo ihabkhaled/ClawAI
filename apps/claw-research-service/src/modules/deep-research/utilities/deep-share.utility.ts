@@ -75,22 +75,29 @@ function shareSourcesOf(rows: readonly DeepShareSourceRow[]): DeepShareSource[] 
   });
 }
 
+/** A report as anyone but its owner may see it: no credential in a link, no secret in the text. */
+export const publicReportTextOf = (markdown: string): string =>
+  redactSecrets(cleanReportAddresses(markdown)).text;
+
 /** An explicit field list: a new column of a job is private until it is added here. */
 export function publicShareViewOf(
   job: DeepShareJob,
   sources: readonly DeepShareSourceRow[],
   expiresAt: Date | null,
+  translationEnabled = false,
 ): DeepSharePublicView {
   const edited = job.reportRevision > 0;
   const written = job.reportMarkdown;
   return {
     state: shareStateOf(job.status),
-    reportMarkdown: written === null ? null : redactSecrets(cleanReportAddresses(written)).text,
+    reportMarkdown: written === null ? null : publicReportTextOf(written),
     pagesRead: job.pagesRead,
     sourcesFound: job.sourcesFound,
     // An edited report lists what its text still cites, so a removed source does not stay on show.
     sources: shareSourcesOf(edited ? citedSources(sources, written ?? '') : sources),
     expiresAt: expiresAt?.toISOString() ?? null,
     edited,
+    revision: job.reportRevision,
+    translationEnabled,
   };
 }

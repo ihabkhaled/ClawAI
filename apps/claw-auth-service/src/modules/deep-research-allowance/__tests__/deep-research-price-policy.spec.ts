@@ -313,6 +313,59 @@ describe('a whole job', () => {
     expect(priceOf(failed, termsOf(), End.CANCELLED_BY_OWNER).chargedMicroUsd).toBe(600_000n);
   });
 
+  it.each([End.DELIVERED, End.CANCELLED_BY_OWNER])(
+    'a line past its own cap whose answers failed on our side pays its price, never its larger use (%s)',
+    (end) => {
+      // The work of the video is worth $1.20 of a $1.00 price; the base used a tenth of its own.
+      const price = priceOf(
+        [line('BASE', DOLLAR, 75_000n), line('VIDEO', DOLLAR, 900_000n, true, true)],
+        termsOf(),
+        end,
+      );
+
+      expect(price).toMatchObject({
+        chargedMicroUsd: 1_100_000n,
+        refundMicroUsd: 900_000n,
+        overrunCostMicroUsd: 150_000n,
+      });
+      expect(price.lines.map((item) => item.chargedMicroUsd)).toEqual([100_000n, DOLLAR]);
+    },
+  );
+
+  it.each(MARGINS)(
+    'a line that failed on our side never pays more than its use nor its price, margin %s',
+    (margin) => {
+      const terms = termsOf(margin);
+      const price = 20_000n;
+      const cap = maxCostForPrice(price, terms);
+      // Around the cap, where the use turns into the whole price, with no money left over for a mistake.
+      for (const cost of [cap - 1n, cap, cap + 1n, cap * 2n + 1n]) {
+        const failed = priceOf(
+          [line('BASE', price, cost, true, true)],
+          terms,
+          End.CANCELLED_BY_OWNER,
+        );
+        expect(failed.chargedMicroUsd).toBe(chargeForCost(cost, price, terms));
+        expect(failed.refundMicroUsd).toBe(price - failed.chargedMicroUsd);
+      }
+    },
+  );
+
+  it.each([0, 5000, 10_000])(
+    'cancelled before any work, line at %s: nothing is charged and the whole limit returns',
+    (full) => {
+      const idle = ['BASE', 'VIDEO', 'LANGUAGES'].map((key) => line(key, DOLLAR, 0n, false));
+      const price = priceOf(idle, termsOf(2500, full), End.CANCELLED_BY_OWNER, 4n * DOLLAR);
+
+      expect(price).toMatchObject({
+        chargedMicroUsd: 0n,
+        refundMicroUsd: 4n * DOLLAR,
+        overrunCostMicroUsd: 0n,
+      });
+      expect(price.lines.every((item) => item.outcome === Outcome.NOT_RUN)).toBe(true);
+    },
+  );
+
   it('our fault: everything returns', () => {
     const price = priceOf(lines, termsOf(), End.OUR_FAULT);
 

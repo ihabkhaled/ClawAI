@@ -310,7 +310,9 @@ paid model, rule 1 applies to it like anything else.
 30. **Bought credit counts in what a user may pick, and only through one answer.** auth adds unspent bought credit to
     the plan's monthly credit and sends the result as `hiddenModels` and `creditUnlockedModels`; no service reads a
     balance to decide access. An unreadable wallet counts as $0, unknown prices hide every model a plan's credit would
-    decide, an administrator's force-off always wins, and administrators are never limited
+    decide, an administrator's force-off always wins, and administrators are never limited. `creditUnlockedModels` is
+    every model open only because of bought credit: nothing the platform chooses (AUTO, a fallback, a reviewer, an agent
+    route, a platform-paid pick) may use one
     ([ADR-350](../docs/13-adr/adr-350-a-plan-shows-the-models-its-credit-can-afford.md), amendment).
 
 ## Prohibited patterns

@@ -115,7 +115,28 @@ describe('PlanAffordabilityService.accessFor', () => {
         .creditUnlockedModels;
     expect(await opened(classes, 13_199_999n)).toEqual([]);
     expect(await opened(classes, 40_000_000n)).toContain('OPENAI/astra');
-    expect(await opened({ ...classes, modelAccessMode: 'ALLOW_LIST' }, 40_000_000n)).toEqual([]);
+    // An allow-list is never widened: the key only says the listed model is open because of bought credit.
+    const listed = { ...classes, modelAccessMode: 'ALLOW_LIST' };
+    expect(await opened(listed, 13_199_999n)).toEqual([]);
+    expect(await opened(listed, 40_000_000n)).toContain('OPENAI/astra');
+  });
+
+  it('marks a model the classes include but only bought credit affords, so AUTO skips it', async () => {
+    const plan = planOf('pro', {
+      modelAccessMode: 'ALLOW_COST_CLASSES',
+      allowedCostClasses: ['STANDARD', 'ULTRA'],
+    });
+    const access = await build([astra]).accessFor(plan, () => Promise.resolve(4_000_000n));
+    expect(access.hiddenModels).toEqual([]);
+    expect(access.creditUnlockedModels).toContain('OPENAI/astra');
+    expect(access.creditUnlockedModels).toContain('IMAGE_OPENAI/astra');
+  });
+
+  it('never shows a model again through credit its provider would not charge', async () => {
+    const free = [{ ...astra, provider: 'XAI' }];
+    const access = await build(free).accessFor(planOf('pro'), () => Promise.resolve(10n ** 12n));
+    expect(access.hiddenModels).toContain('XAI/astra');
+    expect(access.creditUnlockedModels).toEqual([]);
   });
 
   it('reads no wallet and hides nothing while the rule is off', async () => {

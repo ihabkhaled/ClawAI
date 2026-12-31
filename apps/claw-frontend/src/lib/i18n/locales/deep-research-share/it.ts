@@ -47,4 +47,7 @@ export const deepResearchShareIt: DeepResearchShareLocaleTranslation = {
     'Potrebbe essere scaduto o interrotto. Chiedine uno nuovo a chi te l’ha inviato.',
   truncated: 'Il rapporto è troppo lungo per essere mostrato per intero.',
   loadError: 'Impossibile caricare il rapporto. Si riproverà.',
+  translatedNotice: 'Tradotto automaticamente. Fa fede l’originale.',
+  signInToTranslate: 'Accedi e riapri questo link per leggerlo in un’altra lingua.',
+  translateLimit: 'Per oggi non sono disponibili altre traduzioni. Riprova domani.',
 };

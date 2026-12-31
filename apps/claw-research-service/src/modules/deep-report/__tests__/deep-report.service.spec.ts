@@ -66,6 +66,7 @@ function build(job: Record<string, unknown> | null = JOB, settings: Record<strin
     reports as never,
     models as never,
     reader as never,
+    { read: vi.fn(async () => null), write: vi.fn(async () => undefined) } as never,
   );
   return { service, translations, jobs, reports, models, order };
 }

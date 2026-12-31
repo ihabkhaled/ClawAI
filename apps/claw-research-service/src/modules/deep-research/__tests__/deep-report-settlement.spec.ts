@@ -2,6 +2,7 @@ import { DeepResearchSettlement } from '@claw/shared-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobLedgerService } from '../services/deep-job-ledger.service';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
@@ -70,6 +71,28 @@ describe('the final price waits for the cost of the report', () => {
     await expect(settlement.settle('job-1')).resolves.toBe(true);
     expect(allowance.settle).toHaveBeenCalledWith(
       expect.objectContaining({ settlement: DeepResearchSettlement.CONSUME }),
+    );
+  });
+
+  it('waits the same way when the owner cancelled while the report was written', async () => {
+    const cancelled = {
+      status: ResearchJobStatus.CANCELLED,
+      stopReason: DeepJobStopReason.CANCELLED_BY_USER,
+      reportMarkdown: null,
+    };
+    ended(1, { ...cancelled, costMicroUsd: 500n });
+    await expect(settlement.settle('job-1')).resolves.toBe(false);
+    expect(allowance.settle).not.toHaveBeenCalled();
+
+    // The report call was booked: its cost is part of what the cancel is charged for.
+    reportCharges.countHeld.mockResolvedValue(0);
+    ended(1, { ...cancelled, costMicroUsd: 700n });
+    await expect(settlement.settle('job-1')).resolves.toBe(true);
+    expect(allowance.settle).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        settlement: DeepResearchSettlement.CONSUME,
+        spentMicroUsd: 700,
+      }),
     );
   });
 

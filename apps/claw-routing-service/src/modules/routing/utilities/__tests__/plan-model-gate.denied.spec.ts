@@ -2,7 +2,7 @@ import { RoutingMode } from '../../../../generated/prisma';
 import { describe, expect, it } from 'vitest';
 import { PlanRoutingAccessManager } from '../../managers/plan-routing-access.manager';
 import { type RoutingContext, type RoutingDecisionResult } from '../../types/routing.types';
-import { applyPlanModelGate } from '../plan-model-gate.utility';
+import { applyPlanModelGate, mustHonourPlan } from '../plan-model-gate.utility';
 
 const decision = {
   selectedProvider: 'OPENAI',
@@ -94,5 +94,48 @@ describe('plan gate with models the plan cannot afford', () => {
         .outcome,
     ).toBe('unsatisfiable');
     expect(applyPlanModelGate(decision, [], true).outcome).toBe('unrestricted');
+  });
+});
+
+describe('AUTO never spends bought credit, in any access mode', () => {
+  const cheap = { provider: 'GEMINI', model: 'models/cheap' };
+  const modes: Array<[string, string[], boolean, string[] | undefined]> = [
+    ['unrestricted', [], true, undefined],
+    ['allow-list', ['OPENAI/dear', 'GEMINI/cheap'], false, undefined],
+    ['cost-class including the class', [], false, ['ULTRA']],
+  ];
+
+  it.each(modes)('%s: AUTO moves off the opened model, a hand pick keeps it', (...row) => {
+    const [, allowed, unrestricted, classes] = row;
+    const gate = (routingMode: RoutingMode) =>
+      applyPlanModelGate(
+        { ...decision, routingMode, fallbackChain: [cheap] },
+        allowed,
+        unrestricted,
+        classes,
+        () => 'ULTRA',
+        [],
+        ['OPENAI/dear'],
+      );
+    expect(gate(RoutingMode.AUTO).decision.selectedModel).toBe('models/cheap');
+    expect(gate(RoutingMode.MANUAL_MODEL).decision.selectedModel).toBe('dear');
+  });
+
+  it('honours the plan when the only restriction is an opened model', () => {
+    const auto = { ...decision, routingMode: RoutingMode.AUTO };
+    expect(mustHonourPlan(auto, 'ALLOW_ALL', [], [], ['OPENAI/dear'])).toBe(true);
+    expect(mustHonourPlan(auto, 'ALLOW_ALL', [], [], [])).toBe(false);
+  });
+
+  it('never offers an opened model as a candidate, on any plan', async () => {
+    const access = new PlanRoutingAccessManager();
+    const candidates = [{ provider: 'OPENAI', model: 'dear' }, cheap];
+    const context = {
+      modelAccessAllowAll: true,
+      creditUnlockedModels: ['OPENAI/dear'],
+    } as unknown as RoutingContext;
+    await expect(access.allowedKeys(context, candidates)).resolves.toEqual(
+      new Set(['GEMINI/cheap']),
+    );
   });
 });

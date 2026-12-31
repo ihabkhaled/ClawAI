@@ -47,4 +47,7 @@ export const deepResearchShareFr: DeepResearchShareLocaleTranslation = {
     'Il a peut-être expiré ou été arrêté. Demandez-en un nouveau à l’expéditeur.',
   truncated: 'Le rapport est trop long pour être affiché en entier.',
   loadError: 'Impossible de charger le rapport. Nouvelle tentative à venir.',
+  translatedNotice: 'Traduit automatiquement. L’original fait foi.',
+  signInToTranslate: 'Connectez-vous, puis rouvrez ce lien pour le lire dans une autre langue.',
+  translateLimit: 'Plus de traductions aujourd’hui. Réessayez demain.',
 };

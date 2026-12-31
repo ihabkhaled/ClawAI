@@ -44,4 +44,7 @@ export const deepResearchShareTh: DeepResearchShareLocaleTranslation = {
   notFoundDescription: 'อาจหมดอายุหรือถูกหยุดแชร์ ขอลิงก์ใหม่จากผู้ส่ง',
   truncated: 'รายงานยาวเกินกว่าจะแสดงทั้งหมด',
   loadError: 'โหลดรายงานไม่สำเร็จ จะลองอีกครั้ง',
+  translatedNotice: 'แปลโดยอัตโนมัติ ให้ยึดต้นฉบับเป็นหลัก',
+  signInToTranslate: 'ลงชื่อเข้าใช้ แล้วเปิดลิงก์นี้อีกครั้งเพื่ออ่านในภาษาอื่น',
+  translateLimit: 'วันนี้แปลเพิ่มไม่ได้แล้ว ลองอีกครั้งพรุ่งนี้',
 };

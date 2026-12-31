@@ -651,3 +651,8 @@ fence as code.
 These pages scroll as a whole, so a new card can be outside the visible screen. `useScrollIntoViewWhen(shown, 'nearest')`
 scrolls just far enough to show it and focuses its named group; the jump is never animated. A thread needs none of this:
 its list follows the bottom edge.
+
+A lab scrolls to the card only after the send has ended (`!isPending`). The refusal arrives while the run still reads as
+pending, with the skeleton above the card; scrolling then and losing the skeleton afterwards left the card's title above
+the visible area (Consensus, Repair and Escalation at 1366x900, whose tall input column had scrolled the page). Anything
+new drawn above the card only while a run is pending relies on this order.

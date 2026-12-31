@@ -100,6 +100,10 @@ export function isModelAllowedForUsage(
   if (isModelHiddenByPlan(ent, provider, model)) {
     return false;
   }
+  // Open only because of bought credit, so only a call the user's wallet hold pays may use it, in every access mode.
+  if (options.honourBoughtCredit !== true && isModelUnlockedByCredit(ent, provider, model)) {
+    return false;
+  }
   if (
     ent.modelAccessMode === PlanModelAccessMode.ALLOW_ALL ||
     ent.modelAccessMode === PlanModelAccessMode.LEGACY_UNRESTRICTED

@@ -92,3 +92,22 @@ Before this shipped, a review found that an opened model could be reached where 
 2. Nothing is opened on a provider that is exempt from credit holds or not metered by connector policy.
 3. routing honours it only for the model the user picked by hand (`MANUAL_MODEL`): never for a fallback or a
    choice routing made.
+
+## Amendment, 2026-12-31: "opened by bought credit" covers every model it opens
+
+Tests for every plan found that bought credit opens a model in two ways, and only one was marked. A model **outside**
+the plan's classes was on `creditUnlockedModels`. A model the classes (or an allow-all or allow-list plan) already
+include, hidden only because the plan's own credit could not afford it, simply left `hiddenModels`. So AUTO, the
+runtime agent, the automatic critic, the Deep research fallback writer and a platform-paid Highlight pick could use it.
+
+1. `creditUnlockedModels` now lists every model that is open only because of bought credit, in every access mode.
+2. Such a model is refused wherever the platform chooses: the shared access check without `honourBoughtCredit`, the
+   routing plan gate (fallbacks and every non-manual decision), router candidates, `mayPlatformReviewWith`, a routed
+   agent run and the fallback writer. A model the user names keeps working.
+3. A provider whose calls never charge the wallet shows no model again through bought credit (point 2 of the security
+   review now holds for both ways).
+4. The picker marks such a model as not covered by the plan allowance.
+
+Still as decided on 30 December: outside the classes, any bought credit above 0 opens a model the plan credit plus
+that credit can buy N tokens of. So on a class plan, a model outside the classes that the plan credit alone would
+afford opens with a very small top-up.

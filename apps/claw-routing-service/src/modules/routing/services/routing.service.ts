@@ -36,6 +36,7 @@ import {
   isCapabilityRoute,
   isUnrestrictedPlanMode,
   mustHonourPlan,
+  planContextOf,
 } from '../utilities/plan-model-gate.utility';
 import { buildPlanRefusalDecision } from '../utilities/plan-unsatisfied-decision.utility';
 import { PlanUnsatisfiedDecisionManager } from '../managers/plan-unsatisfied-decision.manager';
@@ -547,12 +548,9 @@ export class RoutingService implements OnModuleInit {
       forcedProvider,
       forcedModel,
       userId,
-      allowedModels,
-      modelAccessMode,
       freeModelPriceCap,
       runtimeV2,
     } = parsed;
-    // Multimodal attachments contribute model-fit signals when present.
     const attachments = parseAttachmentModality(payload);
     const context: RoutingContext = {
       ...this.buildRoutingContext(
@@ -563,11 +561,7 @@ export class RoutingService implements OnModuleInit {
         forcedModel,
         userId,
       ),
-      allowedModels,
-      allowedCostClasses:
-        modelAccessMode === 'ALLOW_COST_CLASSES' ? parsed.allowedCostClasses : undefined,
-      modelAccessAllowAll: isUnrestrictedPlanMode(modelAccessMode),
-      deniedModels: parsed.deniedModels,
+      ...planContextOf(parsed),
       freeModelPriceCap,
       runtimeV2,
       // ADR-218: what the previous assistant turn produced, so "regenerate"
@@ -657,7 +651,7 @@ export class RoutingService implements OnModuleInit {
 
     const offPlan =
       gate.outcome === 'unsatisfiable' &&
-      mustHonourPlan(decision, modelAccessMode, allowedModels, deniedModels);
+      mustHonourPlan(decision, modelAccessMode, allowedModels, deniedModels, creditUnlockedModels);
     return offPlan ? this.replaceOffPlanDecision(gate.decision, context) : gate.decision;
   }
 

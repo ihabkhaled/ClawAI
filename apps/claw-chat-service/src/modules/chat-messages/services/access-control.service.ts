@@ -541,6 +541,10 @@ export class AccessControlService {
         return true;
       }
       await this.assertCanUsePickedReviewModel(userId, picked);
+      // A model only bought credit opens is the user's own pick, never the platform's (ADR-350).
+      if (isModelUnlockedByCredit(await this.resolve(userId), provider, model)) {
+        return false;
+      }
       if (isPaygExemptProvider(provider)) {
         return true;
       }
@@ -651,10 +655,15 @@ export class AccessControlService {
    * priced it by: a `local-ollama` pick is the catalog's `OLLAMA` row, and
    * routing has no price under `local-ollama`.
    */
-  async assertRoutedAgentModel(userId: string, provider: string, model: string): Promise<void> {
+  async assertRoutedAgentModel(
+    userId: string,
+    provider: string,
+    model: string,
+    credit: BoughtCreditOptions = { honourBoughtCredit: true },
+  ): Promise<void> {
     const ent = await this.resolve(userId);
     const costProvider = provider === OLLAMA_PROVIDER ? OLLAMA_CONNECTOR_PROVIDER : provider;
-    await this.assertModelAllowed(ent, provider, model, userId, costProvider);
+    await this.assertModelAllowed(ent, provider, model, userId, costProvider, credit);
   }
 
   /** The user's live entitlements. Throws what every plan gate throws, an expired trial included. */

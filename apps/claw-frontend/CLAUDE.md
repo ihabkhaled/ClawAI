@@ -1719,6 +1719,9 @@ locale.
   `components/chat/bidi-plain-text.tsx` (one direction per line), never a bare
   `whitespace-pre-wrap` element.
 - Layout uses logical classes only (`ps-*`, `border-s-*`, `text-start`).
+- A value with its unit ("25.5 ms") is wrapped in `<bdi>` with no `dir`, or a right-to-left line paints the unit first.
+- Chat markdown passes `remarkCjk` (`lib/markdown/remark-cjk.ts`) after `remarkGfm`: bold beside Chinese or Japanese
+  punctuation, and a bare address ending at the sentence's own punctuation. A new chat markdown renderer adds it too.
 
 Details: `docs/05-frontend/mixed-direction-text.md`.
 

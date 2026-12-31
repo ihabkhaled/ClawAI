@@ -142,8 +142,8 @@ describe('DonutChart', () => {
       />,
     );
     expect(screen.getByRole('img', { name: 'Billing' })).toBeInTheDocument();
-    expect(screen.getByText('3 units (75%)')).toBeInTheDocument();
-    expect(screen.getByText('1 units (25%)')).toBeInTheDocument();
+    expect(screen.getByText('3 units').closest('li')).toHaveTextContent('3 units (75%)');
+    expect(screen.getByText('1 units').closest('li')).toHaveTextContent('1 units (25%)');
     expect(screen.queryByText('Zero')).not.toBeInTheDocument();
   });
 

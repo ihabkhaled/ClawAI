@@ -141,7 +141,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 422,
+      "testFiles": 423,
       "testRunner": "vitest"
     },
     {
@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 792,
+      "testFiles": 793,
       "testRunner": "vitest"
     },
     {
@@ -650,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 110,
+      "endpointCount": 112,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -704,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 407,
+      "testFiles": 408,
       "testRunner": "vitest"
     },
     {

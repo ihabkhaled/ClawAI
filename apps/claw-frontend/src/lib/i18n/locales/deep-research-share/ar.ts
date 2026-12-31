@@ -45,4 +45,7 @@ export const deepResearchShareAr: DeepResearchShareLocaleTranslation = {
   notFoundDescription: 'ربما انتهت صلاحيته أو أُوقف. اطلب رابطًا جديدًا ممن أرسله إليك.',
   truncated: 'التقرير أطول من أن يُعرض كاملًا.',
   loadError: 'تعذّر تحميل التقرير. ستُعاد المحاولة.',
+  translatedNotice: 'تُرجم تلقائيًا. النص الأصلي هو المرجع.',
+  signInToTranslate: 'سجّل الدخول ثم افتح هذا الرابط مرة أخرى لقراءته بلغة أخرى.',
+  translateLimit: 'لا توجد ترجمات أخرى اليوم. حاول مرة أخرى غدًا.',
 };

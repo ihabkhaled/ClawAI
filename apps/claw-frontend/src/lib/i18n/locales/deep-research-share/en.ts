@@ -47,4 +47,7 @@ export const deepResearchShareEn: DeepResearchShareLocaleTranslation = {
     'It may have expired or been stopped. Ask the person who sent it for a new one.',
   truncated: 'The report is too long to show in full.',
   loadError: 'The report could not be loaded. It will be tried again.',
+  translatedNotice: 'Translated automatically. The original is the reference.',
+  signInToTranslate: 'Sign in, then open this link again to read it in another language.',
+  translateLimit: 'No more translations today. Try again tomorrow.',
 };

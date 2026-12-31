@@ -2280,7 +2280,7 @@ Module `modules/deep-report` (owner only, `RESEARCH_USE`; another user's job is 
 | `GET .../report/translations/:locale`                           | `NONE`, `PENDING`, `READY` or `FAILED`                                                    |
 
 Settings `research.deepReport.*` (group "Deep research report"): `translationEnabled` (off),
-`translationDailyCapMicroUsd`, `translationsPerUserPerDay`, `translationChunkChars`, `translationCallSeconds`,
+`translationDailyCapMicroUsd`, `translationsPerUserPerDay`, `translationCacheSeconds`, `translationChunkChars`, `translationCallSeconds`,
 `translationStaleMinutes`, `maxRevisions`. Tables: `research_report_revisions`, `research_report_translations`,
 `research_translation_spend` (platform money, no text). The `PUT` alone may carry 1 MB.
 
@@ -2307,6 +2307,16 @@ Raising the setting above its default does not raise the edit limit.
 - `deep-report-funding` accepts `lineKey: SECOND_REVIEW`: the call is held on that line within its cap, never from the
   report's reserve. The evidence says `secondReview: true` when the job bought it.
 - Tests: `deep-job-video.spec.ts`, `deep-report-funding*.spec.ts`.
+
+Readers of a shared link (signed in only; an anonymous call is 401):
+
+| Route                                                              | Answer                                                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `POST /research/deep/shared/translations` `{token, locale}`        | 202; starts or answers the saved one; 404 link, 409 off or unfinished, 429 |
+| `POST /research/deep/shared/translations/status` `{token, locale}` | reads only, never starts one                                               |
+
+The stored translation is the owner's too, so one version is paid once per language. Finished ones are cached in Redis
+under `research:deep-translation:<job>:<revision>:<locale>`.
 
 ## Update 2026-12-31 - private share link of a deep job (ADR-355)
 
@@ -2338,7 +2348,7 @@ Threats and their tests (`deep-research/__tests__/deep-share.spec.ts`):
 false` means nothing was found, for example because the owner had already replaced that link.
 9. Addresses in the report text are cleaned like the source list: user names, passwords and token-like values go.
 
-The public page shows the version of the report the owner last saved (ADR-356), never a translation. The report shows
+The public page shows the version of the report the owner last saved (ADR-356). A signed-in reader can have it translated (below). The report shows
 the owner's question in its headings, and the dialog says so. Redaction is a best effort.
 
 Once the owner has saved a version, the public view says `edited: true` (the page then reads "Edited by the person who

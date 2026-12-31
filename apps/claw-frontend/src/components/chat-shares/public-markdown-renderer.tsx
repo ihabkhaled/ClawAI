@@ -5,6 +5,7 @@ import { publicMarkdownComponents } from '@/components/chat-shares/public-markdo
 import { PUBLIC_MESSAGE_MAX_RENDER_CHARS } from '@/constants/public-share-render.constants';
 import { rehypeShortenedTables } from '@/lib/markdown/rehype-shortened-tables';
 import { rehypeTextDirection } from '@/lib/markdown/rehype-text-direction';
+import { remarkCjk } from '@/lib/markdown/remark-cjk';
 import type { PublicMarkdownRendererProps } from '@/types';
 import {
   capShortenedMarkdown,
@@ -54,7 +55,7 @@ export function PublicMarkdownRenderer({
   return (
     <>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkCjk]}
         rehypePlugins={[
           [rehypeShortenedTables, { tables: shortened.tables, labels: tableLabels }],
           rehypeTextDirection,

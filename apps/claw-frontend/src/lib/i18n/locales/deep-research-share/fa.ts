@@ -46,4 +46,7 @@ export const deepResearchShareFa: DeepResearchShareLocaleTranslation = {
   notFoundDescription: 'شاید منقضی یا متوقف شده باشد. از فرستنده پیوند تازه بخواهید.',
   truncated: 'گزارش برای نمایش کامل بیش از حد طولانی است.',
   loadError: 'گزارش بارگیری نشد. دوباره تلاش می‌شود.',
+  translatedNotice: 'خودکار ترجمه شده است. متن اصلی مرجع است.',
+  signInToTranslate: 'وارد شوید و سپس این پیوند را دوباره باز کنید تا آن را به زبان دیگری بخوانید.',
+  translateLimit: 'امروز ترجمهٔ دیگری ممکن نیست. فردا دوباره تلاش کنید.',
 };

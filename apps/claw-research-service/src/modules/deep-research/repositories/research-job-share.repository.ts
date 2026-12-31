@@ -41,6 +41,7 @@ export class ResearchJobShareRepository {
       include: {
         job: {
           select: {
+            userId: true,
             status: true,
             reportMarkdown: true,
             reportRevision: true,

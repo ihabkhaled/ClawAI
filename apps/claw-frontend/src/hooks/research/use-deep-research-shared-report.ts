@@ -45,6 +45,7 @@ export function useDeepResearchSharedReport(): UseDeepResearchSharedReportReturn
   // A link stopped while the page is open: what was shown before is dropped.
   const isNotFound = token === '' || isGone(report.error);
   return {
+    token: token ?? '',
     view: isNotFound ? null : (report.data ?? null),
     isLoading: token === null || report.isLoading,
     isNotFound,

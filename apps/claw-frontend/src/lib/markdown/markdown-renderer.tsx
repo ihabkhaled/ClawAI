@@ -18,6 +18,7 @@ import { markdownComponents } from './markdown-components';
 import { rehypeShortenedTables } from './rehype-shortened-tables';
 import { rehypeTextDirection } from './rehype-text-direction';
 import { remarkCitations } from './remark-citations';
+import { remarkCjk } from './remark-cjk';
 
 // Memoized: every MessageBubble in a long thread re-renders on parent state
 // changes (typing in the composer, feedback toggle, etc.). Re-parsing markdown
@@ -49,8 +50,12 @@ function MarkdownRendererBase({
   const remarkPlugins = useMemo(
     () =>
       citations.length === 0
-        ? [remarkGfm]
-        : [remarkGfm, [remarkCitations, { count: Math.max(...citations.map((c) => c.index)) }]],
+        ? [remarkGfm, remarkCjk]
+        : [
+            remarkGfm,
+            remarkCjk,
+            [remarkCitations, { count: Math.max(...citations.map((c) => c.index)) }],
+          ],
     [citations],
   );
   return (

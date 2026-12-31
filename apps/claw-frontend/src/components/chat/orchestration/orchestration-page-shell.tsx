@@ -106,7 +106,9 @@ export function OrchestrationPageShell({
 
   // A plan limit explains the refused run, so it replaces the generic error line.
   const limitNotice = useSurfaceLimitNotice(isPending);
-  const limitNoticeRef = useScrollIntoViewWhen(limitNotice !== null, 'nearest');
+  // Only after the send ends: what is drawn above the card while it runs leaves then, and would
+  // carry an already scrolled card up out of view.
+  const limitNoticeRef = useScrollIntoViewWhen(limitNotice !== null && !isPending, 'nearest');
   const hasError = errorMessage !== undefined && errorMessage !== null && errorMessage !== '';
   const hasResult = resultSlot !== undefined && resultSlot !== null && !isPending && !hasError;
   const showEmpty = !isPending && !hasError && !hasResult;

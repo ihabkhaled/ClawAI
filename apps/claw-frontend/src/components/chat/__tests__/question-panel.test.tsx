@@ -75,7 +75,7 @@ describe('QuestionPanel', () => {
     const send = screen.getByRole('button', { name: 'chatQuestions.send' });
     expect(send).toBeDisabled();
     expect(screen.getByText('chatQuestions.recommended')).toBeInTheDocument();
-    expect(screen.getByText('بايثون')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText('بايثون')).toHaveAttribute('dir', 'rtl');
 
     const typescript = screen.getByRole('button', { name: /TypeScript/ });
     await user.click(typescript);
