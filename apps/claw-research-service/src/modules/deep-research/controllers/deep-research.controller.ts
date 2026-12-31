@@ -23,6 +23,8 @@ import {
   disclosureCheckSchema,
   type FinishDeepJobDto,
   finishDeepJobSchema,
+  type ResumeDeepJobDto,
+  resumeDeepJobSchema,
   type StartDeepJobDto,
   startDeepJobSchema,
   type TopUpDeepJobDto,
@@ -159,6 +161,26 @@ export class DeepResearchController {
     @Body(new ZodValidationPipe(finishDeepJobSchema)) dto: FinishDeepJobDto,
   ): Promise<DeepJobDetail> {
     return this.decisions.finish(user.id, id, dto);
+  }
+
+  /** Stops the searching until the owner resumes. Refused while the registry switch is off. */
+  @Post('jobs/:id/pause')
+  @HttpCode(HttpStatus.OK)
+  pause(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+  ): Promise<DeepJobDetail> {
+    return this.decisions.pause(user.id, id);
+  }
+
+  @Post('jobs/:id/resume')
+  @HttpCode(HttpStatus.OK)
+  resume(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+    @Body(new ZodValidationPipe(resumeDeepJobSchema)) dto: ResumeDeepJobDto,
+  ): Promise<DeepJobDetail> {
+    return this.decisions.resume(user.id, id, dto);
   }
 
   @Delete('jobs/:id')

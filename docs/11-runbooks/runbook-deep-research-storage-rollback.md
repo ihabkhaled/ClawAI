@@ -40,6 +40,16 @@ change them. Each is one transaction, is safe to run twice and needs no restart.
   stays cancelled.
 - The real state and lease wait in `rolled_back_research_jobs`.
 
+## Jobs their owner paused (from 2026-12-31)
+
+The release before the owner pause knows the state `PAUSED_OWNER` but never ends such a job. Only if the switch
+`research.deepJob.ownerPauseEnabled` was ever on and you roll back to that release, turn each into a money pause: it then
+ends at its own deadline, and its owner can still cancel it.
+
+```sql
+UPDATE "research_jobs" SET "status" = 'PAUSED_BUDGET' WHERE "status"::text = 'PAUSED_OWNER';
+```
+
 ## Going forward again
 
 Deploy the newer release as usual. Each file removed its migration's row from `_prisma_migrations`, so the release runs

@@ -42,6 +42,7 @@ export const DEEP_RESEARCH_EMPTY_FILTERS: DeepResearchListFilters = {
 export const DEEP_RESEARCH_CANCELLABLE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
   DeepResearchJobStatus.QUEUED,
   DeepResearchJobStatus.RUNNING,
+  DeepResearchJobStatus.PAUSED_OWNER,
 ]);
 
 export const DEEP_RESEARCH_SORTS: ReadonlySet<string> = new Set(

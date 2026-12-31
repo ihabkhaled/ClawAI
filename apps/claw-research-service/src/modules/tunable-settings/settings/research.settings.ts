@@ -14,7 +14,7 @@ import { deepAlertSettings } from './deep-alerts.settings';
 import { deepDiscoverySettings } from './deep-discovery.settings';
 import { deepFreeSettings } from './deep-free.settings';
 import { deepDisclosureSettings } from './deep-disclosure.settings';
-import { deepJobSettings } from './deep-job.settings';
+import { deepJobSettings, deepOwnerPauseSettings } from './deep-job.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
 import { deepReuseSettings } from './deep-reuse.settings';
 import { deepReportSettings } from './deep-report.settings';
@@ -617,6 +617,7 @@ export const researchSettingsRegistry = defineRegistry(
     ...deepWorkerSettings,
     // How a job paces, retries and builds follow-up searches (rule 76).
     ...deepJobSettings,
+    ...deepOwnerPauseSettings,
     ...deepDisclosureSettings,
     ...deepShareSettings,
 

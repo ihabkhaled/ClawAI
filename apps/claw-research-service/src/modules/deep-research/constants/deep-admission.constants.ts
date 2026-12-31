@@ -33,6 +33,8 @@ export const DEEP_NOT_DELETABLE_MESSAGE_KEY = 'research.deep.still_active';
 /** An answer to a pause that was decided another way, or is not the pause the person saw. */
 export const DEEP_PAUSE_DECIDED_CODE = 'DEEP_RESEARCH_PAUSE_DECIDED';
 export const DEEP_PAUSE_DECIDED_MESSAGE_KEY = 'research.deep.pause_decided';
+export const DEEP_PAUSE_UNAVAILABLE_CODE = 'DEEP_RESEARCH_PAUSE_UNAVAILABLE';
+export const DEEP_PAUSE_UNAVAILABLE_MESSAGE_KEY = 'research.deep.pause_unavailable';
 export const DEEP_NOTHING_TO_FINISH_CODE = 'DEEP_RESEARCH_NOTHING_TO_FINISH';
 export const DEEP_NOTHING_TO_FINISH_MESSAGE_KEY = 'research.deep.nothing_to_finish';
 /** The approval key of the second limit accepted at the start: one per job, so it is charged once. */

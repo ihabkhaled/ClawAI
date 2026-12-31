@@ -70,6 +70,19 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'يُخصم السعر الكامل لهذه الإضافة، حتى إذا ألغيت.',
     jobChargedInFull: 'يُخصم السعر الكامل للمهمة نفسها، حتى إذا ألغيت.',
   },
+  ownerPause: {
+    pause: 'إيقاف مؤقت',
+    resume: 'استئناف',
+    pausing: 'سيتوقف مؤقتًا بعد الخطوة الحالية. يُحتفظ بالعمل الذي أُنجز.',
+    until: 'إن لم تستأنف قبل {deadline} نكتب التقرير مما عُثر عليه.',
+    finish: 'أنهِ الآن',
+    finishTitle: 'هل تنهيها الآن؟',
+    finishBody:
+      'نوقف البحث ونكتب التقرير مما عُثر عليه حتى الآن. تنطبق على الرسوم القواعد المعتادة للإنهاء المبكر.',
+    confirm: 'اكتب التقرير',
+    keep: 'أبقِها متوقفة',
+    failed: 'لم ينجح ذلك. أعد تحميل الصفحة لترى حالة المهمة.',
+  },
   origin: {
     page: 'هذه الصفحة',
     chat: 'محادثة',
@@ -159,6 +172,7 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     noReport: 'لا يوجد تقرير لتصديره في هذه المهمة.',
     pauseDecided: 'تم الرد على هذا السؤال من قبل. أعد التحميل لمعرفة حالة التقرير.',
     nothingToFinish: 'لا يوجد بعد ما يمكن كتابة تقرير منه.',
+    pauseUnavailable: 'لا يمكن إيقاف هذه المهمة مؤقتًا الآن.',
     reportFundsSpent: 'نفد المبلغ المخصص لهذا التقرير أثناء كتابته.',
   },
   form: {

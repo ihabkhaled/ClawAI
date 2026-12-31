@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { PortalDeepResearchPriceRules } from '@/components/billing/portal-deep-research-price-rules';
 import { DeepResearchMoneyBlock } from '@/components/research/deep/deep-research-money-block';
+import { DeepResearchOwnerPauseControls } from '@/components/research/deep/deep-research-owner-pause-controls';
 import { DeepResearchPauseControls } from '@/components/research/deep/deep-research-pause-controls';
 import { DeepResearchReportExpiry } from '@/components/research/deep/deep-research-report-expiry';
 import { DeepResearchReportPanel } from '@/components/research/deep/deep-research-report-panel';
@@ -106,6 +107,7 @@ export function DeepResearchJobDetail({
               {t('deepResearchJobs.actions.cancel')}
             </Button>
           ) : null}
+          <DeepResearchOwnerPauseControls job={job} />
         </div>
         {isCancellableDeepJob(job) && !job.cancelRequested ? (
           <PortalDeepResearchPriceRules />

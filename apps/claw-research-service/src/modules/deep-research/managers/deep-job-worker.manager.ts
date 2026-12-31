@@ -343,6 +343,10 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
           : this.pauses.atLimit(result.job, leaseToken));
         return;
       }
+      if (result.step === DeepJobStep.PAUSE_FOR_OWNER) {
+        await this.pauses?.stopForOwner(result.job, leaseToken);
+        return;
+      }
       if (result.step === DeepJobStep.BACKOFF) {
         await this.giveBack(job.id, leaseToken, result.delayMs, false);
         return;

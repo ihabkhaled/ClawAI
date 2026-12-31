@@ -229,4 +229,12 @@ export const finishDeepJobSchema = z
 
 export type FinishDeepJobDto = z.infer<typeof finishDeepJobSchema>;
 
+/** `POST /research/deep/jobs/:id/resume`: the owner's own pause, as the job view showed it. */
+export const resumeDeepJobSchema = z.strictObject({
+  pauseId: pauseIdSchema,
+  revision: pauseRevisionSchema,
+});
+
+export type ResumeDeepJobDto = z.infer<typeof resumeDeepJobSchema>;
+
 export const deepJobIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u);

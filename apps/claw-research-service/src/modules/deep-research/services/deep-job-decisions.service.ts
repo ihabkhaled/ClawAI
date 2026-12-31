@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { DeepResearchExtendRefusal } from '@claw/shared-types';
 
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -12,12 +13,14 @@ import {
   DEEP_NOTHING_TO_FINISH_MESSAGE_KEY,
   DEEP_PAUSE_DECIDED_CODE,
   DEEP_PAUSE_DECIDED_MESSAGE_KEY,
+  DEEP_PAUSE_UNAVAILABLE_CODE,
+  DEEP_PAUSE_UNAVAILABLE_MESSAGE_KEY,
 } from '../constants/deep-admission.constants';
 import {
   DEEP_JOB_REFUSAL_CODE_PREFIX,
   DEEP_JOB_REFUSAL_MESSAGE_KEY,
 } from '../constants/deep-research.constants';
-import type { FinishDeepJobDto, TopUpDeepJobDto } from '../dto/deep-job.dto';
+import type { FinishDeepJobDto, ResumeDeepJobDto, TopUpDeepJobDto } from '../dto/deep-job.dto';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
@@ -25,6 +28,7 @@ import { DeepJobPauseManager } from '../managers/deep-job-pause.manager';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import type { DeepJobDetail } from '../types/deep-research.types';
 import { hasAcceptedLimit, pauseRefOf } from '../utilities/deep-job-pause.utility';
+import { mayOwnerPause, readDeepOwnerPauseRules } from '../utilities/deep-owner-pause.utility';
 import { RUNNABLE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
 import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
@@ -32,7 +36,7 @@ import { DeepResearchJobsService } from './deep-research-jobs.service';
 import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 
 /**
- * The owner's answers to a job with an accepted limit: add money, or finish now. Another user's job is a 404, and an
+ * The owner's answers to a job with an accepted limit: add money, finish now, pause or resume. Another user's job is a 404, and an
  * answer that comes too late, or to an older pause, is a 409 that changes nothing. A repeat of the same answer is safe.
  */
 @Injectable()
@@ -43,7 +47,49 @@ export class DeepJobDecisionsService {
     private readonly pauses: DeepJobPauseManager,
     private readonly finalizer: DeepJobFinalizeManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
+    @Optional() private readonly reader?: CachedSettingsReader,
   ) {}
+
+  /** Stops the searching until the owner resumes. No money moves, and the pause has its own deadline. */
+  async pause(userId: string, id: string): Promise<DeepJobDetail> {
+    const job = await this.owned(userId, id);
+    if (job.status === ResearchJobStatus.PAUSED_OWNER || job.ownerPauseRequested) {
+      return this.views.get(userId, id);
+    }
+    const rules = readDeepOwnerPauseRules(this.reader);
+    if (!mayOwnerPause(job, rules, Date.now()) || !(await this.pauses.requestOwnerPause(job))) {
+      throw new BusinessException(
+        DEEP_PAUSE_UNAVAILABLE_MESSAGE_KEY,
+        DEEP_PAUSE_UNAVAILABLE_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    return this.views.get(userId, id);
+  }
+
+  /** Goes on where the job stopped. Allowed while the switch is off, so a paused job is never stuck. */
+  async resume(userId: string, id: string, dto: ResumeDeepJobDto): Promise<DeepJobDetail> {
+    const job = await this.owned(userId, id);
+    if (this.isResumeRepeat(job, dto)) {
+      return this.views.get(userId, id);
+    }
+    const waits = job.status === ResearchJobStatus.PAUSED_OWNER && this.answersThisPause(job, dto);
+    if (!waits || !(await this.pauses.resumeOwner(job))) {
+      throw this.alreadyDecided();
+    }
+    return this.views.get(userId, id);
+  }
+
+  /** The same resume once more: the job went on from exactly that pause and nothing has ended it since. */
+  private isResumeRepeat(job: ResearchJob, dto: ResumeDeepJobDto): boolean {
+    return (
+      RUNNABLE_JOB_STATUSES.includes(job.status) &&
+      job.finishReason === null &&
+      !job.cancelRequested &&
+      job.pauseId === dto.pauseId &&
+      job.pauseRevision === dto.revision + 1
+    );
+  }
 
   async topUp(userId: string, id: string, dto: TopUpDeepJobDto): Promise<DeepJobDetail> {
     const job = await this.owned(userId, id);
@@ -89,6 +135,9 @@ export class DeepJobDecisionsService {
   async finish(userId: string, id: string, dto: FinishDeepJobDto): Promise<DeepJobDetail> {
     const job = await this.owned(userId, id);
     if (pauseRefOf(job) !== null) {
+      if (job.status === ResearchJobStatus.PAUSED_OWNER && job.queriesUsed === 0) {
+        throw this.nothingToFinish();
+      }
       if (
         !this.answersThisPause(job, dto) ||
         !(await this.pauses.finish(job, DeepJobStopReason.FINISHED_BY_USER))
@@ -110,11 +159,7 @@ export class DeepJobDecisionsService {
       throw this.alreadyDecided();
     }
     if (job.queriesUsed === 0) {
-      throw new BusinessException(
-        DEEP_NOTHING_TO_FINISH_MESSAGE_KEY,
-        DEEP_NOTHING_TO_FINISH_CODE,
-        HttpStatus.CONFLICT,
-      );
+      throw this.nothingToFinish();
     }
     const reason = DeepJobStopReason.FINISHED_BY_USER;
     if (!(await this.jobs.requestFinish(job.id, job.userId, reason))) {
@@ -159,6 +204,14 @@ export class DeepJobDecisionsService {
       throw new EntityNotFoundException('ResearchJob', id);
     }
     return job;
+  }
+
+  private nothingToFinish(): BusinessException {
+    return new BusinessException(
+      DEEP_NOTHING_TO_FINISH_MESSAGE_KEY,
+      DEEP_NOTHING_TO_FINISH_CODE,
+      HttpStatus.CONFLICT,
+    );
   }
 
   private alreadyDecided(): BusinessException {

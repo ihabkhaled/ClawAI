@@ -351,6 +351,7 @@ export type DeepJobStepResult =
   | { step: DeepJobStep.STOP; job: ResearchJob; reason: DeepJobStopReason }
   | { step: DeepJobStep.BACKOFF; job: ResearchJob; delayMs: number }
   | { step: DeepJobStep.PAUSE; job: ResearchJob }
+  | { step: DeepJobStep.PAUSE_FOR_OWNER; job: ResearchJob }
   | { step: DeepJobStep.LOST };
 
 /** What one website allows: pages at once, and the least time between two starts (registry `deepWorker.perSite*`). */
@@ -516,6 +517,10 @@ export type DeepJobView = {
   finishedAt: string | null;
   /** Present only while the job is paused. */
   pause?: DeepResearchPause;
+  /** On one job's detail only: see `DeepOwnerPauseView`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  expiresAt?: string;
 };
 
 /** One source of a finished or running job, as its owner reads it. */

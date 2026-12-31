@@ -70,6 +70,19 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'キャンセルした場合も、このオプションは全額請求されます。',
     jobChargedInFull: 'キャンセルした場合も、ジョブ本体は全額請求されます。',
   },
+  ownerPause: {
+    pause: '一時停止',
+    resume: '再開',
+    pausing: '現在の手順の後で一時停止します。完了した作業は保持されます。',
+    until: '{deadline} までに再開しない場合は、見つかった内容からレポートを作成します。',
+    finish: '今すぐ終了',
+    finishTitle: '今すぐ終了しますか？',
+    finishBody:
+      '検索を止め、ここまでに見つかった内容からレポートを作成します。料金には通常の早期終了のルールが適用されます。',
+    confirm: 'レポートを作成',
+    keep: '停止したままにする',
+    failed: '操作できませんでした。再読み込みしてジョブの状態を確認してください。',
+  },
   origin: {
     page: 'このページ',
     chat: 'チャット',
@@ -160,6 +173,7 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     pauseDecided:
       'この質問にはすでに回答されています。再読み込みしてレポートの状況を確認してください。',
     nothingToFinish: 'レポートを書くための材料がまだありません。',
+    pauseUnavailable: 'このジョブは今は一時停止できません。',
     reportFundsSpent: 'このレポート用に確保した金額が、作成中に使い切られました。',
   },
   form: {

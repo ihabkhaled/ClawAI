@@ -21,6 +21,9 @@ type PausePort = Pick<
   | 'listToEnd'
   | 'listExtending'
   | 'noteAsked'
+  | 'requestOwnerPause'
+  | 'stopForOwner'
+  | 'resumeOwner'
 >;
 
 /** The pause repository's rules in memory, on the test's clock. The real SQL has its own spec on PostgreSQL. */
@@ -52,8 +55,52 @@ export function pauseStoreOn(
     job.decisionDeadlineAt !== null && job.decisionDeadlineAt.getTime() <= Date.now();
   const fits = (job: ResearchJob, addMicroUsd: number, limit: number | null): boolean =>
     limit === null || committed.microUsd + addedCostOf(job, addMicroUsd) <= limit;
-  const { PAUSED_BUDGET, EXTENDING, RUNNING, QUEUED } = ResearchJobStatus;
+  const { PAUSED_BUDGET, PAUSED_OWNER, EXTENDING, RUNNING, QUEUED } = ResearchJobStatus;
   return {
+    requestOwnerPause: async (id, userId, maxPauses) => {
+      const job = store.job(id);
+      if (
+        job.userId !== userId ||
+        (job.status !== QUEUED && job.status !== RUNNING) ||
+        job.cancelRequested ||
+        job.finishReason !== null ||
+        job.ownerPauses >= maxPauses
+      ) {
+        return false;
+      }
+      store.jobs.set(id, { ...job, ownerPauseRequested: true });
+      return true;
+    },
+    stopForOwner: async (asked) => {
+      const job = store.job(asked.jobId);
+      if (
+        job.leaseToken !== asked.leaseToken ||
+        job.status !== RUNNING ||
+        !job.ownerPauseRequested ||
+        job.cancelRequested ||
+        job.finishReason !== null
+      ) {
+        return false;
+      }
+      return write(job.id, {
+        status: PAUSED_OWNER,
+        pauseId: asked.pauseId,
+        pauseReason: DeepResearchPauseReason.OWNER,
+        pausedAt: new Date(),
+        decisionDeadlineAt: new Date(Date.now() + asked.maxHours * HOUR),
+        ownerPauseRequested: false,
+        ownerPauses: job.ownerPauses + 1,
+        leaseToken: null,
+        leaseUntil: null,
+        nextRunAt: new Date(),
+      });
+    },
+    resumeOwner: async (ref) => {
+      const job = at(ref, [PAUSED_OWNER]);
+      return job === null || overdue(job) || job.cancelRequested
+        ? false
+        : write(job.id, { status: QUEUED, nextRunAt: new Date(), ...resumed(job) });
+    },
     stopAtLimit: async (asked, { limitMicroUsd }) => {
       const job = store.job(asked.jobId);
       const hasRoom = fits(job, asked.topUp?.addMicroUsd ?? 0, limitMicroUsd);
@@ -75,6 +122,7 @@ export function pauseStoreOn(
         topUpKey: input.topUp?.key ?? null,
         topUpMicroUsd: input.topUp === null ? null : BigInt(input.topUp.addMicroUsd),
         ...(input.topUp === null ? {} : { budgetChoice: 'ASK' }),
+        ownerPauseRequested: false,
         leaseToken: null,
         leaseUntil: null,
         nextRunAt: new Date(),
@@ -115,7 +163,9 @@ export function pauseStoreOn(
       const cancels = take.finishReason === null;
       const job = at(
         ref,
-        cancels || take.overdueOnly ? [PAUSED_BUDGET, EXTENDING] : [PAUSED_BUDGET],
+        cancels || take.overdueOnly
+          ? [PAUSED_BUDGET, PAUSED_OWNER, EXTENDING]
+          : [PAUSED_BUDGET, PAUSED_OWNER],
       );
       return job === null ||
         (!cancels && job.cancelRequested) ||
@@ -133,7 +183,8 @@ export function pauseStoreOn(
     listToEnd: async () =>
       all().filter(
         (job) =>
-          (job.status === PAUSED_BUDGET && (overdue(job) || job.cancelRequested)) ||
+          ((job.status === PAUSED_BUDGET || job.status === PAUSED_OWNER) &&
+            (overdue(job) || job.cancelRequested)) ||
           (job.status === EXTENDING && job.cancelRequested),
       ),
     listExtending: async () => all().filter((job) => job.status === EXTENDING),

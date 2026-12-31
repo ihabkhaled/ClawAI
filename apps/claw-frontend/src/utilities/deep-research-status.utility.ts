@@ -73,7 +73,10 @@ export function deepJobPollDelayMs(job: DeepResearchProgressState, now: number):
     ? createdBound
     : deadline + (paused ? DEEP_RESEARCH_PAUSE_SLACK_MS : DEEP_RESEARCH_POLL_MAX_AGE_MS);
   const ceiling = Date.parse(job.createdAt) + DEEP_RESEARCH_POLL_CEILING_MS;
-  if (!(now < Math.min(ceiling, Math.max(createdBound, deadlineBound)))) {
+  // A job that was paused ends later: it is asked about until then.
+  const expiry = Date.parse(job.expiresAt ?? '');
+  const expiryBound = Number.isNaN(expiry) ? createdBound : expiry + DEEP_RESEARCH_PAUSE_SLACK_MS;
+  if (!(now < Math.min(ceiling, Math.max(createdBound, deadlineBound, expiryBound)))) {
     return false;
   }
   return paused ? DEEP_RESEARCH_PAUSED_POLL_MS : DEEP_RESEARCH_POLL_MS;

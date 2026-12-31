@@ -32,6 +32,7 @@ import {
   pauseRefOf,
   secondLimitAddOf,
 } from '../utilities/deep-job-pause.utility';
+import { readDeepOwnerPauseRules } from '../utilities/deep-owner-pause.utility';
 import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { stopReasonOf } from '../utilities/deep-stop-reason.utility';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
@@ -87,6 +88,58 @@ export class DeepJobPauseManager {
     if (goesOn) {
       await this.ask(current);
     }
+  }
+
+  /**
+   * The holder of the job lets go of it for its owner, between two slices. Refused when a cancel or a finish came in
+   * between (that is carried out here) or the job's time ran out (it is given back, and ends as usual).
+   */
+  async stopForOwner(job: ResearchJob, leaseToken: string): Promise<void> {
+    const stopped = await this.pauses.stopForOwner({
+      jobId: job.id,
+      leaseToken,
+      pauseId: randomUUID(),
+      maxHours: readDeepOwnerPauseRules(this.reader).maxHours,
+    });
+    if (stopped) {
+      this.logger.log(`research.deep paused by its owner job=${job.id}`);
+      return;
+    }
+    const current = await this.jobs.findById(job.id);
+    if (current !== null) {
+      await this.endInstead(current, leaseToken);
+    }
+  }
+
+  /** The owner's wish: a job nobody holds pauses at once, a held one at the end of its slice. */
+  async requestOwnerPause(job: ResearchJob): Promise<boolean> {
+    const { maxPauses } = readDeepOwnerPauseRules(this.reader);
+    if (!(await this.pauses.requestOwnerPause(job.id, job.userId, maxPauses))) {
+      return false;
+    }
+    const { settings } = await this.settings.current();
+    const leaseToken = randomUUID();
+    const now = new Date();
+    const free = await this.jobs.claimById(
+      job.id,
+      leaseToken,
+      now,
+      leaseUntilFor(
+        settings.searchIntervalMs,
+        now,
+        this.workerLimits?.current() ?? DEFAULT_DEEP_WORKER_LIMITS,
+      ),
+    );
+    if (free !== null) {
+      await this.stopForOwner(free, leaseToken);
+    }
+    return true;
+  }
+
+  /** The owner goes on. False when the pause was already decided another way. */
+  async resumeOwner(job: ResearchJob): Promise<boolean> {
+    const ref = pauseRefOf(job);
+    return ref !== null && this.pauses.resumeOwner(ref);
   }
 
   /** The owner's approval. One pause takes one approval; the money moves at auth-service under the pause's own key. */
@@ -158,7 +211,14 @@ export class DeepJobPauseManager {
     try {
       await (job.cancelRequested
         ? this.end(job, null)
-        : this.end(job, DeepJobStopReason.COST_CAP, true));
+        : this.end(
+            job,
+            // A lapsed owner pause ends as their own "finish now" does; a lapsed money question as the limit does.
+            job.status === ResearchJobStatus.PAUSED_OWNER
+              ? DeepJobStopReason.FINISHED_BY_USER
+              : DeepJobStopReason.COST_CAP,
+            true,
+          ));
     } catch (error) {
       // The reason is on the row, so the worker ends it when the lease runs out.
       this.logger.warn(

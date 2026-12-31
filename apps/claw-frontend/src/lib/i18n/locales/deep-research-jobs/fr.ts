@@ -72,6 +72,20 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'Le prix entier de cette option est facturé, même si vous annulez.',
     jobChargedInFull: 'Le prix entier de la tâche elle-même est facturé, même si vous annulez.',
   },
+  ownerPause: {
+    pause: 'Mettre en pause',
+    resume: 'Reprendre',
+    pausing: 'Pause après l’étape en cours. Le travail déjà fait est conservé.',
+    until:
+      'Si vous ne reprenez pas avant {deadline}, nous rédigeons le rapport à partir de ce qui a été trouvé.',
+    finish: 'Terminer maintenant',
+    finishTitle: 'Terminer maintenant ?',
+    finishBody:
+      'Nous arrêtons la recherche et rédigeons le rapport à partir de ce qui a été trouvé. Les règles habituelles de fin anticipée s’appliquent au montant facturé.',
+    confirm: 'Rédiger le rapport',
+    keep: 'Laisser en pause',
+    failed: 'Cela n’a pas fonctionné. Rechargez pour voir où en est la tâche.',
+  },
   origin: {
     page: 'Cette page',
     chat: 'Un chat',
@@ -162,6 +176,7 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     pauseDecided:
       'Cette question a déjà reçu une réponse. Rechargez pour voir où en est le rapport.',
     nothingToFinish: 'Il n’y a encore rien à partir de quoi rédiger un rapport.',
+    pauseUnavailable: 'Cette tâche ne peut pas être mise en pause maintenant.',
     reportFundsSpent: 'L’argent réservé à ce rapport a été épuisé pendant sa rédaction.',
   },
   form: {

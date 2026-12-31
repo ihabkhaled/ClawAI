@@ -41,6 +41,7 @@ import {
   stopReasonBeforeSlice,
 } from '../utilities/deep-job-limits.utility';
 import { pausesAtLimit } from '../utilities/deep-job-pause.utility';
+import { pausesForOwner } from '../utilities/deep-owner-pause.utility';
 import { ownersEndOf, stopReasonOf } from '../utilities/deep-stop-reason.utility';
 import { planStateOf, takeQueries } from '../utilities/deep-job-plan-state.utility';
 import { refillPlanState } from '../utilities/deep-job-query-planner.utility';
@@ -102,6 +103,11 @@ export class DeepJobSliceManager {
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
+    // Between two slices, so every call already paid for is booked and nothing new is sent.
+    const sized = deepJobBoundsOf(context.job, readDeepDiscoveryTunables(this.reader));
+    if (pausesForOwner(context.job, { ...context, bounds: sized })) {
+      return { step: DeepJobStep.PAUSE_FOR_OWNER, job: context.job };
+    }
     // Before anything this slice could send out. A record that cannot be read throws, and nothing is sent.
     if (!(await this.consentHolds(context.job))) {
       return this.consentMissing(context.job);

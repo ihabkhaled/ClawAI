@@ -286,6 +286,9 @@ export function toDeepResearchChatJob(wire: DeepResearchWireJob): DeepResearchCh
     ...(wire.pause === undefined || wire.pause === null ? {} : { pause: wire.pause }),
     ...(wire.money === undefined || wire.money === null ? {} : { money: wire.money }),
     ...(wire.consentActive === true ? { consentActive: true } : {}),
+    ...(wire.canPause === true ? { canPause: true } : {}),
+    ...(wire.pauseRequested === true ? { pauseRequested: true } : {}),
+    ...(wire.expiresAt === undefined ? {} : { expiresAt: wire.expiresAt }),
     sources,
     coverage: {
       searches: wire.queriesUsed,
@@ -309,7 +312,9 @@ export const canStopDeepJob = (job: DeepResearchChatJob | null): boolean =>
 /** Cancelling is only offered before the report is being written. */
 export const canCancelDeepJob = (job: DeepResearchChatJob | null): boolean =>
   job !== null &&
-  (job.status === DeepResearchChatStatus.QUEUED || job.status === DeepResearchChatStatus.RUNNING) &&
+  (job.status === DeepResearchChatStatus.QUEUED ||
+    job.status === DeepResearchChatStatus.RUNNING ||
+    job.status === DeepResearchChatStatus.PAUSED_OWNER) &&
   job.finishedAt === null;
 
 /** The question AUTO answered: the newest user message among those just before the suggestion. */

@@ -2077,10 +2077,38 @@ the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `Research
 - **Refusals.** 409 `DEEP_RESEARCH_PAUSE_DECIDED` (late, or an older pause), 409 `DEEP_RESEARCH_NOTHING_TO_FINISH`, 402
   `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT`, 429 `DEEP_RESEARCH_PLATFORM_BUDGET`, `DEEP_RESEARCH_NOT_ON_PLAN` when auth-service answers that the
   account may not use Deep research any more. The same approval sent twice is one top-up.
-- **Not built:** notifications and emails, pausing by the owner. The web screens and the top-up range (`pause.topUp`, from
-  auth's money view) came on 2026-12-31.
+- **Not built:** notifications and emails. The web screens and the top-up range (`pause.topUp`, from auth's money view)
+  came on 2026-12-31. Pausing by the owner: see the next section.
 - **Tests:** `deep-job-budget-pause.spec.ts`, `deep-job-limit-choice.spec.ts`, `deep-research-routes.spec.ts`, and on a real
   PostgreSQL (`DEEP_PAUSE_PG_URL`, throwaway only) `deep-job-pause-race.postgres.spec.ts`: 50 random orders per race.
+
+## Update 2026-12-31 - the owner pauses their own job (off by default)
+
+Code: `DeepJobDecisionsService.pause/resume`, `DeepJobPauseManager`, `ResearchJobPauseRepository`,
+`utilities/deep-owner-pause.utility.ts`. It reuses the pause columns and the one conditional update above.
+
+- **Routes.** `POST research/deep/jobs/:id/pause` (no body) and `.../resume {pauseId, revision}`. Owner only (404 else).
+- **Who may.** The switch is on, the job has an accepted limit (`hasAcceptedLimit`), it is `QUEUED` or `RUNNING` with no
+  cancel or finish on it, its lifetime is not over and it was paused fewer than the allowed times. Otherwise 409
+  `DEEP_RESEARCH_PAUSE_UNAVAILABLE`.
+- **When it takes effect.** A job no worker holds pauses at once. A held one gets `ownerPauseRequested`; its worker stops
+  between two slices (`DeepJobStep.PAUSE_FOR_OWNER`), so every search already paid for is booked and nothing new is sent.
+  A cancel or a finish that arrives first wins. A money pause drops the wish.
+- **While paused** (`PAUSED_OWNER`, reason `OWNER`): no worker, no call, no top-up (409), still one of the owner's active
+  jobs and part of the platform's committed money. The time does not count against the lifetime.
+- **Ways out.** Resume (`-> QUEUED`, same `createdAt`, no money moves; allowed with the switch off). Finish now, with the
+  pause id and revision (409 `DEEP_RESEARCH_NOTHING_TO_FINISH` before the first search). Cancel, charged as any cancel.
+  The deadline, which ends it exactly as Finish now does (`FINISHED_BY_USER`); with nothing searched it fails and the
+  money goes back.
+- **Charges.** A pause changes no amount. Every end goes through the settlement that already exists.
+- **Registry** (`research.deepJob.*`): `ownerPauseEnabled` (false), `ownerPauseMaxHours` (24, 1 to 168),
+  `ownerPausesPerJob` (3, 1 to 10). Their product bounds how long a job can be held open.
+- **Job detail** (only there): `canPause`, `pauseRequested`, and `expiresAt` once a pause has moved it.
+- **Storage.** `ownerPauseRequested`, `ownerPauses` (migration `20261231180000_deep_job_owner_pause`, additive).
+- **Not done:** no notification before the deadline, no audit event for pause or resume, a resume does not re-check the
+  plan or a suspension (same as a top-up).
+- **Tests:** `deep-job-owner-pause.spec.ts`, `deep-research-routes.spec.ts`, two cases in
+  `deep-job-pause-race.postgres.spec.ts`.
 
 ## Update 2026-12-30 - quote, options and a cap for each (dark)
 

@@ -73,6 +73,19 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     jobChargedInFull:
       'Der volle Preis des Auftrags selbst wird berechnet, auch wenn Sie abbrechen.',
   },
+  ownerPause: {
+    pause: 'Pausieren',
+    resume: 'Fortsetzen',
+    pausing: 'Pause nach dem laufenden Schritt. Bereits Erledigtes bleibt erhalten.',
+    until: 'Wenn du bis {deadline} nicht fortsetzt, schreiben wir den Bericht aus dem Gefundenen.',
+    finish: 'Jetzt abschließen',
+    finishTitle: 'Jetzt abschließen?',
+    finishBody:
+      'Wir beenden die Suche und schreiben den Bericht aus dem bisher Gefundenen. Für die Abrechnung gelten die üblichen Regeln für einen vorzeitigen Abschluss.',
+    confirm: 'Bericht schreiben',
+    keep: 'Pausiert lassen',
+    failed: 'Das hat nicht geklappt. Lade neu, um den Stand des Auftrags zu sehen.',
+  },
   origin: {
     page: 'Diese Seite',
     chat: 'Ein Chat',
@@ -163,6 +176,7 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     pauseDecided:
       'Diese Frage wurde bereits beantwortet. Lade neu, um den Stand des Berichts zu sehen.',
     nothingToFinish: 'Es gibt noch nichts, woraus ein Bericht geschrieben werden kann.',
+    pauseUnavailable: 'Dieser Auftrag kann jetzt nicht pausiert werden.',
     reportFundsSpent: 'Das für diesen Bericht zurückgelegte Geld ging beim Schreiben aus.',
   },
   form: {

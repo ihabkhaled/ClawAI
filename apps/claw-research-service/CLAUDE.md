@@ -1068,6 +1068,8 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - Only `COST_CAP` asks for money, and only when nothing else would stop the job (`pausesAtLimit`). Silence never spends.
 - No answer to a top-up is "unknown": the job stays `EXTENDING` and the same approval key is asked again.
 - `cancelRequested` or `finishReason` on the row stops every new charge hold. A new paid path must go through the ledger.
+- The owner's own pause (`research.deepJob.ownerPause*`, off) uses the same columns. A held job is never moved from under
+  its worker: the wish is a flag, applied between two slices. A lapsed owner pause ends as "finish now", not as the limit.
 - [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-30---pause-at-the-accepted-limit-top-up-and-finish-now-dark).
 
 ## Deep research option caps (2026-12-30, dark)

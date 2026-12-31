@@ -69,6 +69,18 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     chargedInFull: '将收取此选项的全价，取消也不例外。',
     jobChargedInFull: '将收取任务本身的全价，取消也不例外。',
   },
+  ownerPause: {
+    pause: '暂停',
+    resume: '继续',
+    pausing: '将在当前步骤结束后暂停。已完成的工作会保留。',
+    until: '如果您未在 {deadline} 前继续，我们将根据已找到的内容撰写报告。',
+    finish: '立即结束',
+    finishTitle: '现在结束？',
+    finishBody: '我们将停止搜索，并根据目前找到的内容撰写报告。费用按提前结束的常规规则计算。',
+    confirm: '撰写报告',
+    keep: '保持暂停',
+    failed: '操作未成功。请刷新页面查看任务状态。',
+  },
   origin: {
     page: '本页面',
     chat: '聊天',
@@ -158,6 +170,7 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     noReport: '此任务没有可导出的报告。',
     pauseDecided: '这个问题已经回答过了。请刷新页面查看报告进度。',
     nothingToFinish: '目前还没有可用于撰写报告的内容。',
+    pauseUnavailable: '现在无法暂停此任务。',
     reportFundsSpent: '为本报告预留的金额在撰写过程中用完了。',
   },
   form: {

@@ -408,6 +408,18 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - **Attack:** top up from a stale or forged screen. **Control:** the screen's range is a hint; the server checks pause id,
   revision, expected total and every limit again.
 
+### Deep research pause by the owner (2026-12-31, switch off)
+
+| Threat                                        | Answer                                                                                                    |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Pause to avoid paying for work done           | No amount changes; in-flight calls are booked first; every end uses the existing settlement               |
+| Pause, wait, and get a refund a cancel denies | A lapsed pause ends exactly as the owner's own Finish now; a cancel while paused is charged as any cancel |
+| Holding jobs open for ever                    | Bounded by two registry numbers (length and count); a paused job counts against the owner's active jobs   |
+| Pause and resume to move up the queue         | A resumed job keeps its `createdAt`; it gains no place it did not have                                    |
+| Resume, finish, cancel and deadline at once   | One conditional update on (status, pause id, revision) wins; 50 random orders on PostgreSQL               |
+| Another person's job                          | 404 before anything is read or written                                                                    |
+| Money added to an owner-paused job            | A top-up answers only a money pause (409 here), nothing is charged                                        |
+
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 
 **Paid months (2026-12-25, REQ-PLAN-CREDIT-003).** Credit and the money limit of a paying user count from the payment.

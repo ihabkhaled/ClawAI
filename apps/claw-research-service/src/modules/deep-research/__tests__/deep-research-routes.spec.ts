@@ -386,6 +386,31 @@ describe('background research routes', () => {
     }
   });
 
+  it('takes a pause and a resume only from the owner, in their exact shape, and refuses while off', async () => {
+    jobs.findOwned.mockImplementation(async (id: string, userId: string) =>
+      userId === 'owner' ? makeJob({ id, userId, pricePolicyVersion: 2 }) : null,
+    );
+    for (const action of ['pause', 'resume']) {
+      const stranger = await call(
+        'POST',
+        `/research/deep/jobs/job-1/${action}`,
+        action === 'resume' ? PAUSE : undefined,
+        'intruder:USER',
+      );
+      expect(stranger.status).toBe(404);
+    }
+    // The registry switch is off by default.
+    const off = await call('POST', '/research/deep/jobs/job-1/pause');
+    expect(off.status).toBe(409);
+    expect(off.body).toMatchObject({ code: 'DEEP_RESEARCH_PAUSE_UNAVAILABLE' });
+    for (const wrong of [{}, { ...PAUSE, addMicroUsd: 1 }, { ...PAUSE, revision: -1 }]) {
+      const result = await call('POST', '/research/deep/jobs/job-1/resume', wrong);
+      expect(result.status).toBe(400);
+    }
+    const stale = await call('POST', '/research/deep/jobs/job-1/resume', PAUSE);
+    expect(stale.body).toMatchObject({ code: 'DEEP_RESEARCH_PAUSE_DECIDED' });
+  });
+
   it('answers 409 to a top-up of a job that is not waiting for one, and asks for no money', async () => {
     jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner' }));
     const result = await call('POST', '/research/deep/jobs/job-1/top-up', TOP_UP);

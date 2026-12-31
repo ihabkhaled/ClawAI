@@ -70,6 +70,19 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'इस विकल्प का पूरा मूल्य लिया जाता है, रद्द करने पर भी।',
     jobChargedInFull: 'कार्य का अपना पूरा मूल्य लिया जाता है, रद्द करने पर भी।',
   },
+  ownerPause: {
+    pause: 'रोकें',
+    resume: 'फिर शुरू करें',
+    pausing: 'मौजूदा चरण के बाद रुकेगा। हो चुका काम सुरक्षित रहता है।',
+    until: 'यदि आपने {deadline} तक फिर शुरू नहीं किया, तो मिली हुई सामग्री से रिपोर्ट लिखी जाएगी।',
+    finish: 'अभी पूरा करें',
+    finishTitle: 'अभी पूरा करें?',
+    finishBody:
+      'हम खोज रोककर अब तक मिली सामग्री से रिपोर्ट लिखते हैं। शुल्क पर समय से पहले पूरा करने के सामान्य नियम लागू होते हैं।',
+    confirm: 'रिपोर्ट लिखें',
+    keep: 'रुका रहने दें',
+    failed: 'यह नहीं हो सका। कार्य की स्थिति देखने के लिए पेज दोबारा लोड करें।',
+  },
   origin: {
     page: 'यह पृष्ठ',
     chat: 'एक चैट',
@@ -160,6 +173,7 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     pauseDecided:
       'इस प्रश्न का उत्तर पहले ही दिया जा चुका है। रिपोर्ट की स्थिति देखने के लिए पेज दोबारा लोड करें।',
     nothingToFinish: 'रिपोर्ट लिखने के लिए अभी कुछ नहीं है।',
+    pauseUnavailable: 'इस कार्य को अभी रोका नहीं जा सकता।',
     reportFundsSpent: 'इस रिपोर्ट के लिए अलग रखी गई राशि लिखते समय ख़त्म हो गई।',
   },
   form: {

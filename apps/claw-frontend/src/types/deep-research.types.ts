@@ -52,6 +52,7 @@ export type DeepResearchProgressState = {
   createdAt: string;
   finishedAt?: string | null;
   pause?: DeepResearchPause | null;
+  expiresAt?: string;
 };
 
 export type DeepResearchJob = {
@@ -61,6 +62,11 @@ export type DeepResearchJob = {
   pause?: DeepResearchPause | null;
   /** Absent from a server that does not price a job by its accepted limit. */
   money?: DeepResearchMoneyView | null;
+  /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  /** When the job ends at the latest; sent only after a pause moved it. */
+  expiresAt?: string;
   stopReason: DeepResearchStopReason | null;
   topic: string;
   questions: string[];

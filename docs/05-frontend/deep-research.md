@@ -126,7 +126,16 @@ job paused at its limit, the time an answer is needed by. The job page also name
   revision, the amount and the total the person saw, so an older screen is refused by the server.
 - When nothing can be added (credit, daily limit, largest budget or number of top-ups), the card says so and keeps
   "finish now". "Finish now" asks for a yes first.
-- There is no button to pause a job: the server has no endpoint for it.
+- Pausing a job is the owner pause below.
+
+## The owner's own pause (2026-12-31, off by default)
+
+`DeepResearchOwnerPauseControls` sits on the chat progress card and the job page, and draws only what the server offers:
+**Pause** (`canPause`), "pausing after the current step" (`pauseRequested`), and for `PAUSED_OWNER` the resume deadline,
+**Resume** and **Finish now** (after a confirmation; hidden before the first search). Cancel is offered for a job its owner
+paused, on both surfaces. A job that was paused is polled until `expiresAt`. Calls:
+`deepResearchOwnerPauseRepository`. Texts: `deepResearchJobs.ownerPause` in 13 locales. The browser computes no money and
+applies no rule.
 
 ## Public launch (2026-12-18)
 

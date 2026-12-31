@@ -70,6 +70,19 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'Si addebita il prezzo intero di questa opzione, anche se annulli.',
     jobChargedInFull: 'Si addebita il prezzo intero del lavoro in sé, anche se annulli.',
   },
+  ownerPause: {
+    pause: 'Metti in pausa',
+    resume: 'Riprendi',
+    pausing: 'Pausa dopo il passaggio in corso. Il lavoro già fatto viene conservato.',
+    until: 'Se non riprendi entro {deadline}, scriviamo il rapporto con quanto trovato.',
+    finish: 'Concludi ora',
+    finishTitle: 'Concludere ora?',
+    finishBody:
+      'Smettiamo di cercare e scriviamo il rapporto con quanto trovato finora. All’addebito si applicano le consuete regole di conclusione anticipata.',
+    confirm: 'Scrivi il rapporto',
+    keep: 'Lascia in pausa',
+    failed: 'Non ha funzionato. Ricarica per vedere a che punto è il lavoro.',
+  },
   origin: {
     page: 'Questa pagina',
     chat: 'Una chat',
@@ -160,6 +173,7 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     pauseDecided:
       'A questa domanda è già stata data risposta. Ricarica per vedere a che punto è il report.',
     nothingToFinish: 'Non c’è ancora nulla da cui scrivere un report.',
+    pauseUnavailable: 'Questo lavoro non può essere messo in pausa ora.',
     reportFundsSpent: 'Il denaro messo da parte per questo report è finito durante la scrittura.',
   },
   form: {

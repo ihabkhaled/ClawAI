@@ -795,6 +795,10 @@ model ResearchJob {
   pauseReason                 String?
   pausedAt                    DateTime?
   decisionDeadlineAt          DateTime?
+  /// The owner asked to pause while a worker held the job: it pauses at the end of the current slice.
+  ownerPauseRequested         Boolean   @default(false)
+  /// How often the owner has paused this job; `research.deepJob.ownerPausesPerJob` bounds it.
+  ownerPauses                 Int       @default(0)
   /// The customer price of the second limit accepted at the start. NULL = none.
   secondLimitMicroUsd         BigInt?
   /// The last top-up asked of auth-service: its approval key and amount. The key repeats, so the charge does not.

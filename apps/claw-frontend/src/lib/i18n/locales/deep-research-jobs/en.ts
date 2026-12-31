@@ -70,6 +70,19 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'The full price of this option is charged, also if you cancel.',
     jobChargedInFull: 'The full price of the job itself is charged, also if you cancel.',
   },
+  ownerPause: {
+    pause: 'Pause',
+    resume: 'Resume',
+    pausing: 'Pausing after the current step. Work already done is kept.',
+    until: 'If you do not resume by {deadline}, we write the report from what was found.',
+    finish: 'Finish now',
+    finishTitle: 'Finish now?',
+    finishBody:
+      'We stop searching and write the report from what was found so far. The usual rules for finishing early apply to the charge.',
+    confirm: 'Write the report',
+    keep: 'Keep it paused',
+    failed: 'That did not work. Reload to see where the job stands.',
+  },
   origin: {
     page: 'This page',
     chat: 'A chat',
@@ -159,6 +172,7 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     noReport: 'This job has no report to export.',
     pauseDecided: 'This question was already answered. Reload to see where the report stands.',
     nothingToFinish: 'There is nothing to write a report from yet.',
+    pauseUnavailable: 'This job cannot be paused now.',
     reportFundsSpent: 'The money set aside for this report ran out while it was being written.',
   },
   form: {

@@ -125,6 +125,7 @@ export interface DeepResearchJobProgress {
   createdAt: string;
   finishedAt: string | null;
   pause?: DeepResearchPause | null;
+  expiresAt?: string;
 }
 
 /** One source as research-service `DeepJobSourceView` sends it. */
@@ -174,6 +175,11 @@ export type DeepResearchWireJob = {
   sources?: DeepResearchWireSource[];
   pause?: DeepResearchPause | null;
   money?: DeepResearchMoneyView | null;
+  /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  /** When the job ends at the latest; sent only after a pause moved it. */
+  expiresAt?: string;
 };
 
 /** `GET /research/deep/jobs/:id`, the fields the chat card reads. */
@@ -194,6 +200,11 @@ export type DeepResearchChatJob = {
   coverage?: DeepResearchChatCoverage;
   pause?: DeepResearchPause | null;
   money?: DeepResearchMoneyView | null;
+  /** The owner pause, as the job's detail tells it; see `DeepResearchOwnerPauseJob`. */
+  canPause?: boolean;
+  pauseRequested?: boolean;
+  /** When the job ends at the latest; sent only after a pause moved it. */
+  expiresAt?: string;
 };
 
 /** How the "Deep research" entry reads in the dropdown. */

@@ -40,6 +40,7 @@ import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
 import { FINISHED_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
 import { hasAcceptedLimit } from '../utilities/deep-job-pause.utility';
+import { ownerPauseViewOf, readDeepOwnerPauseRules } from '../utilities/deep-owner-pause.utility';
 import { wordCountOf } from '../utilities/deep-evidence.utility';
 import { fallbackReportOf, needsFallbackReport } from '../utilities/deep-fallback-report.utility';
 import { readDeepPlannerLimits } from '../utilities/deep-planner-limits.utility';
@@ -152,6 +153,7 @@ export class DeepResearchJobsService {
         : { pause: { ...view.pause, topUp: money?.topUp ?? null } }),
       ...(money === undefined ? {} : { money }),
       consentActive: await this.consentActiveOf(job),
+      ...ownerPauseViewOf(job, readDeepOwnerPauseRules(this.reader), now.getTime()),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
       ...(await this.reportOf(job)),

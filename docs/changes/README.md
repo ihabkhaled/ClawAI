@@ -6,6 +6,7 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | [Deep research: the owner can pause and resume their own job](2026-12-31-deep-research-owner-pause.md)                                                                      |
 | 2026-12-31 | [The limit card in Compare and the labs is brought into view](2026-12-31-limit-card-in-view.md)                                                                             |
 | 2026-12-31 | [The default effort is really sent](2026-12-31-lowest-effort-by-default.md)                                                                                                 |
 | 2026-12-31 | [Deep research: a private live share link](2026-12-31-deep-research-private-share-link.md)                                                                                  |

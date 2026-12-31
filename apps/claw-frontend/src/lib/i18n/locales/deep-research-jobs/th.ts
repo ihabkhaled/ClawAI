@@ -69,6 +69,18 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'จะเรียกเก็บราคาเต็มของตัวเลือกนี้ แม้คุณจะยกเลิก',
     jobChargedInFull: 'จะเรียกเก็บราคาเต็มของตัวงาน แม้คุณจะยกเลิก',
   },
+  ownerPause: {
+    pause: 'หยุดชั่วคราว',
+    resume: 'ทำต่อ',
+    pausing: 'จะหยุดหลังขั้นตอนปัจจุบัน งานที่ทำแล้วจะถูกเก็บไว้',
+    until: 'หากคุณไม่กดทำต่อภายใน {deadline} เราจะเขียนรายงานจากสิ่งที่พบ',
+    finish: 'จบงานตอนนี้',
+    finishTitle: 'จบงานตอนนี้หรือไม่',
+    finishBody: 'เราจะหยุดค้นหาและเขียนรายงานจากสิ่งที่พบจนถึงตอนนี้ ค่าบริการใช้กฎการจบงานก่อนกำหนดตามปกติ',
+    confirm: 'เขียนรายงาน',
+    keep: 'หยุดไว้ต่อ',
+    failed: 'ทำไม่สำเร็จ โหลดหน้าใหม่เพื่อดูสถานะของงาน',
+  },
   origin: {
     page: 'หน้านี้',
     chat: 'แชท',
@@ -158,6 +170,7 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     noReport: 'งานนี้ไม่มีรายงานให้ส่งออก',
     pauseDecided: 'คำถามนี้ได้รับคำตอบไปแล้ว โหลดหน้าใหม่เพื่อดูสถานะของรายงาน',
     nothingToFinish: 'ยังไม่มีข้อมูลให้เขียนรายงาน',
+    pauseUnavailable: 'ตอนนี้หยุดงานนี้ชั่วคราวไม่ได้',
     reportFundsSpent: 'เงินที่กันไว้สำหรับรายงานนี้หมดระหว่างการเขียน',
   },
   form: {

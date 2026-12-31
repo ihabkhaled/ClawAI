@@ -787,3 +787,4 @@ honest; they list their open gaps. CI checks every `feat`/`fix`/`perf` push for 
 | [2026-12-31-deep-research-full-price-of-the-job](2026-12-31-deep-research-full-price-of-the-job.md)                                     | PARTIAL |
 | [2026-12-31-deep-research-private-share-link](2026-12-31-deep-research-private-share-link.md)                                           | PARTIAL |
 | [2026-12-31-effort-default](2026-12-31-effort-default.md)                                                                               | PARTIAL |
+| [2026-12-31-deep-research-owner-pause](2026-12-31-deep-research-owner-pause.md)                                                         | PARTIAL |

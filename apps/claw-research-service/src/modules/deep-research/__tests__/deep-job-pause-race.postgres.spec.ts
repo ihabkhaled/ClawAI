@@ -519,4 +519,79 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
     await pauses.sweep();
     expect(await read(job.id)).toEqual(before);
   });
+
+  const ownerPausedJob = (deadlineInMs: number): Promise<ResearchJob> =>
+    limitJob({
+      status: 'PAUSED_OWNER',
+      pauseId: randomUUID(),
+      pauseRevision: 1,
+      pauseReason: 'OWNER',
+      pausedAt: later(-HOUR),
+      decisionDeadlineAt: later(deadlineInMs),
+      ownerPauses: 1,
+    });
+
+  it('owner pause: resume, finish, cancel and the deadline together, one of them wins', async () => {
+    const seen = new Set<string>();
+    for (let order = 0; order < ORDERS; order += 1) {
+      const { pauses } = rig();
+      const job = await ownerPausedJob(Math.random() * 14 - 2);
+      const [resumed, finished, cancelled] = (await together([
+        () => pauses.resumeOwner(job),
+        () => pauses.finish(job, DeepJobStopReason.FINISHED_BY_USER),
+        () => pauses.cancel(job),
+        () => pauses.sweep(),
+      ])) as boolean[];
+      const after = await read(job.id);
+      // The deadline ends it as "finish now" does, so a finish nobody here asked for is the deadline's.
+      const lapsed = !finished && after.finishReason === DeepJobStopReason.FINISHED_BY_USER;
+      expect(
+        [resumed, finished, cancelled, lapsed].filter(Boolean),
+        `order ${String(order)} ended ${after.status}`,
+      ).toHaveLength(1);
+      const otherwise = cancelled ? CANCELLED : WRITING;
+      expect(after.status).toBe(resumed ? QUEUED : otherwise);
+      expect(after.priceMicroUsd).toBe(1_000n);
+      expect(settledTimes(job)).toBe(cancelled ? 1 : 0);
+      expect(extend).not.toHaveBeenCalled();
+      seen.add(
+        ['resume', 'finish', 'cancel', 'deadline'][
+          [resumed, finished, cancelled, lapsed].indexOf(true)
+        ] as string,
+      );
+      await empty();
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  }, 120_000);
+
+  it('owner pause: the request and the stop write the row the sweep and the resume read', async () => {
+    const { jobs, pauseRows, pauses } = rig();
+    const job = await limitJob({ status: QUEUED });
+    expect(await pauseRows.requestOwnerPause(job.id, 'someone-else', 3)).toBe(false);
+    expect(await pauseRows.requestOwnerPause(job.id, job.userId, 0)).toBe(false);
+    expect(await pauseRows.requestOwnerPause(job.id, job.userId, 3)).toBe(true);
+    const lease = randomUUID();
+    await jobs.claimById(job.id, lease, new Date(), later(HOUR));
+    const stop = { jobId: job.id, pauseId: randomUUID(), maxHours: 2 };
+    expect(await pauseRows.stopForOwner({ ...stop, leaseToken: randomUUID() })).toBe(false);
+    expect(await pauseRows.stopForOwner({ ...stop, leaseToken: lease })).toBe(true);
+    const paused = await read(job.id);
+    expect(paused).toMatchObject({
+      status: 'PAUSED_OWNER',
+      pauseReason: 'OWNER',
+      ownerPauses: 1,
+      ownerPauseRequested: false,
+      leaseToken: null,
+    });
+    const length = (paused.decisionDeadlineAt?.getTime() ?? 0) - (paused.pausedAt?.getTime() ?? 0);
+    expect(length).toBe(2 * HOUR);
+    expect(await jobs.claimNext(randomUUID(), new Date(), later(HOUR), 5)).toBeNull();
+    expect(await pauseRows.listToEnd(10)).toEqual([]);
+    await wait(20);
+    expect(await pauses.resumeOwner(paused)).toBe(true);
+    expect(await pauses.resumeOwner(paused)).toBe(false);
+    const after = await read(job.id);
+    expect(after).toMatchObject({ status: QUEUED, pausedAt: null, decisionDeadlineAt: null });
+    expect(after.expiresAt.getTime()).toBeGreaterThan(job.expiresAt.getTime());
+  });
 });

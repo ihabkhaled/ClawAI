@@ -68,6 +68,18 @@ export type DeepResearchJobsLocaleTranslation = {
     chargedInFull: string;
     jobChargedInFull: string;
   };
+  ownerPause: {
+    pause: string;
+    resume: string;
+    pausing: string;
+    until: string;
+    finish: string;
+    finishTitle: string;
+    finishBody: string;
+    confirm: string;
+    keep: string;
+    failed: string;
+  };
   origin: {
     page: string;
     chat: string;
@@ -157,6 +169,7 @@ export type DeepResearchJobsLocaleTranslation = {
     noReport: string;
     pauseDecided: string;
     nothingToFinish: string;
+    pauseUnavailable: string;
     reportFundsSpent: string;
   };
   form: {

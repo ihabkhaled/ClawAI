@@ -6,7 +6,7 @@ import { Prisma, type ResearchJob, ResearchJobStatus } from '../../../generated/
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
 import { DeepJobApprovalResult } from '../enums/deep-job-approval-result.enum';
 import { addedCostOf, raisedReserveOf } from '../utilities/deep-job-pause.utility';
-import { DEEP_JOB_TX_OPTIONS } from '../utilities/deep-job-queries.utility';
+import { DEEP_JOB_TX_OPTIONS, RUNNABLE_JOB_STATUSES } from '../utilities/deep-job-queries.utility';
 import { lockPlatformMoney, platformCommittedOf } from '../utilities/deep-platform-money.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
 import { DB_NOW_SQL, PAUSE_OVER_SQL } from '../constants/deep-job-pause.constants';
@@ -20,6 +20,7 @@ import type {
   DeepJobTopUp,
   DeepPlatformLimit,
 } from '../types/deep-job-pause.types';
+import type { DeepJobOwnerStop } from '../types/deep-owner-pause.types';
 
 /**
  * The pause of a job at its accepted limit. Every change is ONE conditional update on (status, pauseId,
@@ -58,10 +59,57 @@ export class ResearchJobPauseRepository {
         "topUpKey" = ${topUp?.key ?? null}, "topUpMicroUsd" = ${this.amountOf(topUp)},
         "budgetChoice" = CASE WHEN ${topUp !== null} THEN ${DeepResearchBudgetChoice.ASK}::"ResearchBudgetChoice"
           ELSE "budgetChoice" END,
+        "ownerPauseRequested" = FALSE,
         "leaseToken" = NULL, "leaseUntil" = NULL, "nextRunAt" = ${DB_NOW_SQL}, "updatedAt" = ${DB_NOW_SQL}
       WHERE "id" = ${input.jobId} AND "leaseToken" = ${input.leaseToken}
         AND "status" = ${jobStatusSql(ResearchJobStatus.RUNNING)} AND NOT "cancelRequested" AND "finishReason" IS NULL`;
     return count === 1;
+  }
+
+  /** Writes the owner's wish down on a job that still searches. False when it may no longer be paused. */
+  async requestOwnerPause(id: string, userId: string, maxPauses: number): Promise<boolean> {
+    const asked = await this.prisma.researchJob.updateMany({
+      where: {
+        id,
+        userId,
+        status: { in: RUNNABLE_JOB_STATUSES },
+        cancelRequested: false,
+        finishReason: null,
+        ownerPauses: { lt: maxPauses },
+        AND: [knownPricePolicy()],
+      },
+      data: { ownerPauseRequested: true },
+    });
+    return asked.count === 1;
+  }
+
+  /**
+   * Whoever holds the job lets go of it for its owner. False when the lease is lost, no pause is asked for, or a
+   * cancel or a finish came in between.
+   */
+  async stopForOwner(input: DeepJobOwnerStop): Promise<boolean> {
+    const count = await this.prisma.$executeRaw`
+      UPDATE "research_jobs" SET
+        "status" = ${jobStatusSql(ResearchJobStatus.PAUSED_OWNER)},
+        "pauseId" = ${input.pauseId}, "pauseRevision" = "pauseRevision" + 1,
+        "pauseReason" = ${DeepResearchPauseReason.OWNER}, "pausedAt" = ${DB_NOW_SQL},
+        "decisionDeadlineAt" = ${DB_NOW_SQL} + make_interval(hours => ${input.maxHours}::int),
+        "ownerPauseRequested" = FALSE, "ownerPauses" = "ownerPauses" + 1,
+        "leaseToken" = NULL, "leaseUntil" = NULL, "nextRunAt" = ${DB_NOW_SQL}, "updatedAt" = ${DB_NOW_SQL}
+      WHERE "id" = ${input.jobId} AND "leaseToken" = ${input.leaseToken} AND "ownerPauseRequested"
+        AND "status" = ${jobStatusSql(ResearchJobStatus.RUNNING)} AND NOT "cancelRequested" AND "finishReason" IS NULL`;
+    return count === 1;
+  }
+
+  /** The owner goes on, in time: the job takes its old place in the line. No money moves. */
+  resumeOwner(ref: DeepJobPauseRef): Promise<boolean> {
+    return this.move(
+      this.prisma,
+      ref,
+      [ResearchJobStatus.PAUSED_OWNER],
+      Prisma.sql`"status" = ${jobStatusSql(ResearchJobStatus.QUEUED)}, "nextRunAt" = ${DB_NOW_SQL}, ${PAUSE_OVER_SQL}`,
+      Prisma.sql`"decisionDeadlineAt" > ${DB_NOW_SQL} AND NOT "cancelRequested"`,
+    );
   }
 
   /**
@@ -163,8 +211,12 @@ export class ResearchJobPauseRepository {
       this.prisma,
       ref,
       cancels || take.overdueOnly
-        ? [ResearchJobStatus.PAUSED_BUDGET, ResearchJobStatus.EXTENDING]
-        : [ResearchJobStatus.PAUSED_BUDGET],
+        ? [
+            ResearchJobStatus.PAUSED_BUDGET,
+            ResearchJobStatus.PAUSED_OWNER,
+            ResearchJobStatus.EXTENDING,
+          ]
+        : [ResearchJobStatus.PAUSED_BUDGET, ResearchJobStatus.PAUSED_OWNER],
       Prisma.sql`"status" = ${jobStatusSql(ResearchJobStatus.RUNNING)}, "leaseToken" = ${take.leaseToken},
         "leaseUntil" = ${take.leaseUntil}, "cancelRequested" = "cancelRequested" OR ${cancels},
         "finishReason" = ${take.finishReason}, ${PAUSE_OVER_SQL}`,
@@ -178,7 +230,7 @@ export class ResearchJobPauseRepository {
   async listToEnd(take: number): Promise<ResearchJob[]> {
     const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "research_jobs"
-      WHERE ("status" = ${jobStatusSql(ResearchJobStatus.PAUSED_BUDGET)} AND ("decisionDeadlineAt" <= ${DB_NOW_SQL} OR "cancelRequested"))
+      WHERE ("status" IN (${jobStatusSql(ResearchJobStatus.PAUSED_BUDGET)}, ${jobStatusSql(ResearchJobStatus.PAUSED_OWNER)}) AND ("decisionDeadlineAt" <= ${DB_NOW_SQL} OR "cancelRequested"))
         OR ("status" = ${jobStatusSql(ResearchJobStatus.EXTENDING)} AND "cancelRequested")
       ORDER BY "decisionDeadlineAt" LIMIT ${take}`;
     return this.prisma.researchJob.findMany({

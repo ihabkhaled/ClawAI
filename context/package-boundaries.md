@@ -43,6 +43,8 @@ progress, save-proposal and observability page contracts; `shared-constants` gai
 
 2026-12-31: `shared-types` and `shared-constants` gained the Deep research share-link types and redaction patterns (ADR-355).
 
+2026-12-31: Deep research job types gained the owner pause fields (ADR-347).
+
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 `shared-entitlements` → `shared-types`; `shared-auth` → `shared-types` +

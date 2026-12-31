@@ -55,6 +55,8 @@ export const JOB_COLUMN_DEFAULTS = {
   topUpKey: null,
   topUpMicroUsd: null,
   finishReason: null,
+  ownerPauseRequested: false,
+  ownerPauses: 0,
   reportRetentionDays: null,
   reportExpiresAt: null,
   reportRevision: 0,

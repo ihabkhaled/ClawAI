@@ -99,6 +99,14 @@ Not built: pausing by the owner, the expiry of returned plan credit, and the wri
 
 research-service and auth-service still send the fee fields to customers; removing them is a later release.
 
+## Amendment 2026-12-31: the owner's own pause
+
+The owner may pause and resume their own job with an accepted limit (switch off). Decided: the pause takes effect between
+two slices, never under a running call; it moves no money; it is bounded by a length and a count held as registry
+settings; and a pause nobody resumes ends as the owner's Finish now, not by resuming and spending on their behalf.
+Rejected: resuming by itself (spends while the person is away) and a separate lapse reason (a second set of settlement
+words for the same outcome).
+
 ## Consequences
 
 - No price, charge or refund of an existing job changes because of the storage, the pure rule or the fences.

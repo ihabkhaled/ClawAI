@@ -302,6 +302,7 @@ export const PUBLIC_DICTIONARY_PATHS: readonly string[] = [
   'deepResearchHub.availability.offHint',
   'deepResearchJobs.errors.nothingToFinish',
   'deepResearchJobs.errors.pauseDecided',
+  'deepResearchJobs.errors.pauseUnavailable',
   'deepResearchJobs.errors.reportFundsSpent',
   'deepResearchJobs.pause.budget',
   'deepResearchJobs.pause.busy',

@@ -132,6 +132,9 @@ The research catalogue section also holds an import panel (paste or file, dry-ru
 
 - 2026-12-30: `research.deepJob.budgetDecisionHours` (24, 1 to 168 hours), the 14th `research.deepJob.*` key: how long a job that used its accepted limit waits for its owner. Text in all 13 locales in the same file.
 
+- 2026-12-31: `research.deepJob.ownerPauseEnabled` (off), `ownerPauseMaxHours` (24) and `ownerPausesPerJob` (3): an owner
+  pausing their own job. Group "Deep research worker", units `hours` and `count`, text in all 13 locales.
+
 - 2026-12-30: five more keys for jobs with an accepted limit, all dark, text in all 13 locales: `research.deepHandover.reportReservePercent`
   (the share of a job's own money kept for its report), `research.deepHandover.reportCallMinutes` (how long a grant for one report call is
   good), `research.deepHandover.reportBookingWaitMinutes` (how long the settlement waits for the end of a report call),

@@ -91,10 +91,12 @@ export function raisedReserveOf(before: DeepJobBudgetBefore, budget: DeepJobNewB
   return was <= 0n || now <= was ? before.reserve : (before.reserve * now) / was;
 }
 
-/** The pause a job is in now; null when it waits for no decision about its budget. */
+/** The pause a job is in now, the money one or its owner's; null when it waits for no decision. */
 export function pauseRefOf(job: ResearchJob): DeepJobPauseRef | null {
   const paused =
-    job.status === ResearchJobStatus.PAUSED_BUDGET || job.status === ResearchJobStatus.EXTENDING;
+    job.status === ResearchJobStatus.PAUSED_BUDGET ||
+    job.status === ResearchJobStatus.PAUSED_OWNER ||
+    job.status === ResearchJobStatus.EXTENDING;
   return paused && job.pauseId !== null
     ? { jobId: job.id, pauseId: job.pauseId, revision: job.pauseRevision }
     : null;
