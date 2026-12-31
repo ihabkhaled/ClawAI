@@ -3331,7 +3331,8 @@ A platform-paid Highlight pick never uses a model only bought credit opens (ADR-
 
 **Models chat-service picks itself are checked too (2026-12-31).** Routing's plan gate cannot see them, so
 `AccessControlService.allowedAutomaticModels` drops those the plan hides, that are outside its classes or that only
-bought credit opens. An unreadable plan refuses.
+bought credit opens. An unreadable plan refuses. At every main-model check a plan row that refuses the model under any
+of its provider names (`GEMINI`, `IMAGE_GEMINI`) refuses it.
 
 - **Who writes a file.** `FILE_GENERATION/auto` names no model. The admin's `FILE_WRITER` list and the local writers are
   filtered per user, for the file, the steps of a file turn and the reader of a long file. The user's own pick stays:

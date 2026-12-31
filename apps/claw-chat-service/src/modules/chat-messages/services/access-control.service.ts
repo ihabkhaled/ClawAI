@@ -23,6 +23,7 @@ import {
   isCostClassOpen,
   isModelAllowedForUsage,
   isModelHiddenByPlan,
+  isModelRefusedByPlanRow,
   isModelUnlockedByCredit,
   isPaygCreditExhaustedError,
   keepFeatureLease,
@@ -51,7 +52,11 @@ import {
   QuotaWindow,
 } from '@claw/shared-types';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { estimateTextTokens, mediaPriceConnector } from '@claw/shared-utilities';
+import {
+  estimateTextTokens,
+  mediaPriceConnector,
+  mediaProviderAliases,
+} from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
 import type { LocalModelsAvailability } from '../types/local-models-availability.types';
@@ -1157,6 +1162,8 @@ export class AccessControlService {
         isCostClassOpen(ent, provider, model, costClass, credit));
     return (
       hasAllowedCostClass &&
+      // The plan may name a picture model under its connector or its adapter: a no under any name wins.
+      !isModelRefusedByPlanRow(ent, mediaProviderAliases(provider), model) &&
       isModelAllowedForUsage(
         ent,
         provider,

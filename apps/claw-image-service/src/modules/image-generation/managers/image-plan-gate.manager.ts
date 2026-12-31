@@ -7,11 +7,12 @@ import {
   hasPlanFeature,
   isModelAllowedForUsage,
   isModelHiddenByPlan,
+  isModelRefusedByPlanRow,
   ModelUsageType,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
 import { ModelCostClass, PlanModelAccessMode } from '@claw/shared-types';
-import { mediaPriceConnector } from '@claw/shared-utilities';
+import { mediaPriceConnector, mediaProviderAliases } from '@claw/shared-utilities';
 
 import { IMAGE_LOCAL_PROVIDERS } from '../../../common/constants';
 import { BusinessException } from '../../../common/errors';
@@ -102,7 +103,7 @@ export class ImagePlanGateManager {
     );
   }
 
-  /** A plan may list a model under its connector (`GEMINI`) or its adapter name (`IMAGE_GEMINI`); hidden is hidden. */
+  /** A plan may list a model under its connector (`GEMINI`) or its adapter name (`IMAGE_GEMINI`): a no under any name wins. */
   private async isModelAllowed(
     ent: UserEntitlements,
     { provider, model }: ImageModelRef,
@@ -112,7 +113,10 @@ export class ImagePlanGateManager {
       return true;
     }
     const names = [...new Set([provider, mediaPriceConnector(provider)])];
-    if (names.some((name) => isModelHiddenByPlan(ent, name, model))) {
+    if (
+      names.some((name) => isModelHiddenByPlan(ent, name, model)) ||
+      isModelRefusedByPlanRow(ent, mediaProviderAliases(provider), model)
+    ) {
       return false;
     }
     const costClass = await this.costClassOf(ent, provider, model);

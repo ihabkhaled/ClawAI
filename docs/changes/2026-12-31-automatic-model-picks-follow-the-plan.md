@@ -10,6 +10,8 @@
 - **Also closed:** the picture tool a chat model calls used its default models unchecked when the catalog or plan lookup
   failed; each one now has to pass the plan check, and none is used when the plan cannot be read. A plain
   `POST /images/:id/retry` checks the job's model again, not only the feature.
+- **Review finding, fixed:** a plan row that switched a model off as `GEMINI` did not stop it being asked for as
+  `IMAGE_GEMINI`, in image-service and at the chat gate. Now a no under any name wins.
 - **Verified, no change needed:** HEIC, AVIF, TIFF and BMP uploads lose their location data when they become a JPEG.
 - The price rule stays switched off. How plan credit and bought credit are counted did not change.
 

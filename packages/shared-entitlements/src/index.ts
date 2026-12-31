@@ -43,6 +43,7 @@ export {
   isModelUnlockedByCredit,
   isModelAllowedForUsage,
   isModelHiddenByPlan,
+  isModelRefusedByPlanRow,
   planModelKey,
   resolveEntitlementFeatureAccess,
   resolvePlanLimit,

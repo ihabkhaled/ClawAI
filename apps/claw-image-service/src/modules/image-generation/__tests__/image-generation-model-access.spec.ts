@@ -186,6 +186,29 @@ describe('retry-alternate with a model from the body', () => {
     expect(triedModels(h)).toEqual(['IMAGE_GEMINI/gemini-nano-banana-2.1']);
   });
 
+  it.each([
+    ['GEMINI', 'IMAGE_GEMINI', { allowAsPrimary: false }],
+    ['GEMINI', 'IMAGE_GEMINI', { isAllowed: false }],
+    ['IMAGE_GEMINI', 'GEMINI', { allowAsPrimary: false }],
+    ['IMAGE_GEMINI', 'GEMINI', { isAllowed: false }],
+  ])('a row under %s refuses the model asked for as %s: %o', async (row, asked, refusal) => {
+    const refusing = { ...listed(row, GEMINI.model), ...refusal };
+    for (const ent of [
+      classPlan([ModelCostClass.STANDARD], { allowedModels: [refusing] }),
+      // A row that allows it under the other name does not outvote the refusal.
+      plan({
+        modelAccessMode: PlanModelAccessMode.ALLOW_LIST,
+        allowedModels: [listed(asked, GEMINI.model), refusing],
+      }),
+    ]) {
+      const h = build(async () => ent);
+      await expect(alternate(h, { provider: asked, model: GEMINI.model })).rejects.toMatchObject({
+        code: 'MODEL_NOT_ALLOWED_FOR_PLAN',
+      });
+      expect(h.createSuccessor).not.toHaveBeenCalled();
+    }
+  });
+
   it('asks the class under the connector the price is stored under', async () => {
     const costClassOf = vi.fn().mockResolvedValue(ModelCostClass.STANDARD);
     const h = build(async () => classPlan([ModelCostClass.STANDARD]), OPENAI, costClassOf);

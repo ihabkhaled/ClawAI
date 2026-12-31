@@ -415,7 +415,8 @@ auto-fallback chain is a continuation of an entry that already passed the featur
 **The model is checked too (2026-12-31).** Before, `retry-alternate` ran any `provider`/`model` in its body and `retry`
 checked the feature only.
 `ImagePlanGateManager` applies the check chat uses (`@claw/shared-entitlements`): hidden models, allow-lists and cost
-classes, with the class read from routing-service (`ModelCostClassClient`, `ROUTING_SERVICE_URL`).
+classes, with the class read from routing-service (`ModelCostClassClient`, `ROUTING_SERVICE_URL`). A plan row that refuses the
+model under any of its names (`GEMINI`, `IMAGE_GEMINI`) wins over a name without a row.
 
 | Choice                                | Method              | Bought credit | Not allowed                                            |
 | ------------------------------------- | ------------------- | ------------- | ------------------------------------------------------ |

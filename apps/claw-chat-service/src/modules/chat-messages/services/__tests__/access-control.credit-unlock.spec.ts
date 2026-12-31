@@ -72,6 +72,31 @@ const PLANS: Array<[string, ModelCostClass[]]> = [
   ['pro', EVERY_CLASS],
 ];
 
+describe('AccessControlService and a plan row under another name of the same model', () => {
+  it.each([
+    ['GEMINI', 'IMAGE_GEMINI', { allowAsPrimary: false }],
+    ['GEMINI', 'IMAGE_GEMINI', { isAllowed: false }],
+    ['IMAGE_GEMINI', 'GEMINI', { allowAsPrimary: false }],
+  ])('a row under %s refuses the model asked for as %s: %o', async (row, asked, refusal) => {
+    getCostClass.mockResolvedValue(ModelCostClass.STANDARD);
+    getEntitlements.mockResolvedValue({
+      ...user(EVERY_CLASS),
+      plan: { id: 'p', slug: 'p', name: 'P', featureGates: { allowImageGeneration: true } },
+      allowedModels: [
+        { provider: row, model: 'nano', isAllowed: true, allowAsPrimary: true, ...refusal },
+      ],
+    });
+    const service = new AccessControlService({} as unknown as PaygMeter);
+
+    await expect(
+      service.allowedAutomaticModels('u1', [
+        { provider: asked, model: 'nano' },
+        { provider: asked, model: 'other' },
+      ]),
+    ).resolves.toEqual([{ provider: asked, model: 'other' }]);
+  });
+});
+
 describe('AccessControlService and a model bought credit opens', () => {
   let service: AccessControlService;
 

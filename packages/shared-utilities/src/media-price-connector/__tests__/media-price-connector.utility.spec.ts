@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { isMediaAdapterProvider, mediaPriceConnector } from '../media-price-connector.utility';
+import {
+  isMediaAdapterProvider,
+  mediaPriceConnector,
+  mediaProviderAliases,
+} from '../media-price-connector.utility';
 
 describe('mediaPriceConnector', () => {
   it.each([
@@ -26,5 +30,17 @@ describe('mediaPriceConnector', () => {
   ])('leaves %s as it is', (provider) => {
     expect(mediaPriceConnector(provider)).toBe(provider);
     expect(isMediaAdapterProvider(provider)).toBe(false);
+  });
+});
+
+describe('mediaProviderAliases', () => {
+  it('gives the same names whichever one is asked', () => {
+    const names = mediaProviderAliases('IMAGE_GEMINI');
+    expect(names).toEqual(expect.arrayContaining(['GEMINI', 'IMAGE_GEMINI', 'VIDEO_GEMINI']));
+    expect([...mediaProviderAliases('GEMINI')].sort()).toEqual([...names].sort());
+  });
+
+  it('leaves a name with no adapter alone', () => {
+    expect(mediaProviderAliases('IMAGE_LOCAL')).toEqual(['IMAGE_LOCAL']);
   });
 });

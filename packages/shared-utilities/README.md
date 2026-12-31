@@ -153,3 +153,6 @@ temp folder that holds bytes of a user: a `finally` does not run in a killed pro
 
 `isSmtpReachable` (email): asks whether the mail server answers and takes the login, so a batch sender claims nobody
 while it is down.
+
+`mediaProviderAliases` (media-price-connector): every name one provider is known by (`GEMINI`, `IMAGE_GEMINI`, `VIDEO_GEMINI`,
+...), for a plan check that must refuse under any of them.

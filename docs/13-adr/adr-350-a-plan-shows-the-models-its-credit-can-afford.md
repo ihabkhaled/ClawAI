@@ -146,3 +146,5 @@ body, routing let picture routes pass its plan gate, and chat-service took file 
 3. The switch, the threshold and how credit is counted are unchanged.
 4. A lookup that fails never opens a default: the picture tool a chat model calls tries its default models only when the
    plan check passes each one, and a plain picture retry checks the job's model again.
+5. One picture model has several names (`GEMINI`, `IMAGE_GEMINI`). A plan row that refuses it under any of them refuses it
+   under all (`isModelRefusedByPlanRow`), in image-service and at chat's gate.
