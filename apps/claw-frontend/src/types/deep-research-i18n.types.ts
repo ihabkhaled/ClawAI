@@ -71,6 +71,7 @@ export type DeepResearchLocaleTranslation = {
     who: string;
     limits: string;
     spendStop: string;
+    searchTexts: string;
     usedThisMonth: string;
   };
   jobs: {
@@ -146,6 +147,8 @@ export type DeepResearchLocaleTranslation = {
     load: string;
   };
   admin: {
+    outOfRange: string;
+    onlyValue: string;
     title: string;
     description: string;
     usage: string;

@@ -4,7 +4,7 @@ import { useTranslation } from '@/lib/i18n';
 import { memoryRepository } from '@/repositories/memory/memory.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { CreateMemoryRequest } from '@/types';
-import { logger, resolveApiErrorMessage, showToast } from '@/utilities';
+import { logger, showToast } from '@/utilities';
 
 export function useCreateMemory() {
   const queryClient = useQueryClient();
@@ -33,7 +33,7 @@ export function useCreateMemory() {
     },
     onError: (error: Error) => {
       logger.error({ component: 'memory', action: 'create-memory-error', message: error.message });
-      showToast.apiError(error, resolveApiErrorMessage(error, t, t('memory.memoryCreateFailed')));
+      showToast.apiError(error, t('memory.memoryCreateFailed'), { translate: t });
     },
   });
 

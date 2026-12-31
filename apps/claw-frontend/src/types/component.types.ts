@@ -1204,6 +1204,8 @@ export type MessageComposerProps = {
     pluginRefs?: PluginRefPayload[],
   ) => void;
   isPending: boolean;
+  /** An answer is running in this thread, so a send now would stop it. */
+  isAnswering?: boolean;
   selectedModel: ModelSelection | null;
   onModelChange: (model: ModelSelection | null) => void;
   threadId?: string | null;
@@ -2286,11 +2288,22 @@ export type InThreadComparePanelProps = {
 
 // ─── Chat thread page shell ─────────────────────────────────────────────────
 
+export type ChatThreadNotFoundProps = {
+  title: string;
+  description: string;
+  backHref: string;
+  backLabel: string;
+};
+
 // Single flat prop bag the page TSX spreads onto <ChatThreadShell />. Built
 // by useThreadDetailPage (the lone controller hook the page is allowed to
 // call). The shell renders header / in-thread compare / thread settings /
 // virtualized messages / composer — all stateless, props-driven.
 export type ChatThreadShellProps = {
+  /** The chat was deleted, never existed, or is not this person's: nothing else is drawn. */
+  isThreadMissing: boolean;
+  threadMissingTitle: string;
+  threadMissingDescription: string;
   /** Connection health, so a dead stream can say so instead of looking slow. */
   connectionHealth: SseConnectionHealth;
   // Bootstrap.
@@ -3029,6 +3042,10 @@ export type PublicSharedMessageProps = {
   modelLabel: string | null;
   /** Shown when the body hit the render cap. */
   truncatedLabel: string;
+  /** Said under an answer the writer stopped before it finished. */
+  stoppedLabel: string;
+  /** Said under an answer that ran out of room. */
+  cutOffLabel: string;
   /** Words of the note under a shortened table, with its counts still as placeholders. */
   tableLabels: ShortenedTableLabels;
 };
@@ -3045,6 +3062,8 @@ export type PublicSharedMessageListPresentation = {
   userRoleLabel: string;
   assistantRoleLabel: string;
   truncatedLabel: string;
+  stoppedLabel: string;
+  cutOffLabel: string;
   tableLabels: ShortenedTableLabels;
   /** 1-based message index after which the inline ad is placed, or null. */
   inlineAdAfterIndex: number | null;
@@ -3068,6 +3087,8 @@ export type PublicMarkdownRendererProps = {
   tableLabels: ShortenedTableLabels;
   /** Draws maths when given; absent or null leaves it as written. */
   mathPlugins?: MathPlugins | null;
+  /** Longest text drawn; the cap of one chat message when absent. */
+  maxChars?: number;
 };
 
 export type PhoneInputProps = {

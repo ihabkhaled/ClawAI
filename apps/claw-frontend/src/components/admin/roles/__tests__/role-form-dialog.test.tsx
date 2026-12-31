@@ -33,10 +33,13 @@ describe('RoleFormDialog', () => {
     const user = userEvent.setup();
     render(<RoleFormDialog {...baseProps} onSubmitCreate={onSubmitCreate} />);
     await user.type(screen.getByLabelText('adminRoles.form.name'), 'Editor');
-    await user.type(screen.getByLabelText('adminRoles.form.slug'), 'editor');
+    await user.type(screen.getByLabelText('adminRoles.form.slug'), 'CONTENT_EDITOR');
     await user.click(screen.getByRole('button', { name: 'adminRoles.create.submit' }));
     expect(onSubmitCreate).toHaveBeenCalledTimes(1);
-    expect(onSubmitCreate.mock.calls[0]?.[0]).toMatchObject({ slug: 'editor', name: 'Editor' });
+    expect(onSubmitCreate.mock.calls[0]?.[0]).toMatchObject({
+      slug: 'CONTENT_EDITOR',
+      name: 'Editor',
+    });
   });
 
   it('shows the submitting label when isSubmitting is true', () => {

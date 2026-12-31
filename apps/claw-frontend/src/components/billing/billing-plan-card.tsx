@@ -41,7 +41,11 @@ export function BillingPlanCard({
   t,
 }: BillingPlanCardProps): ReactElement {
   const { locale } = useTranslation();
-  const price = findPlanPrice(plan, interval);
+  const isNoCostPlan =
+    plan.prices.length > 0 && plan.prices.every((planPrice) => planPrice.amountMinor === 0);
+  // A plan that costs nothing costs nothing for every period, whichever rows it has.
+  const price =
+    findPlanPrice(plan, interval) ?? (isNoCostPlan ? (plan.prices.at(0) ?? null) : null);
   const savingMinor = interval === BillingInterval.YEARLY ? computeYearlySavingMinor(plan) : 0;
   // Localized from the CANONICAL price. The amount a checkout will actually
   // charge comes from the server's own quote, never from anything here.
@@ -66,8 +70,6 @@ export function BillingPlanCard({
   );
   const discountPercent = computeIntervalDiscountPercent(plan, interval);
   const showsDiscountBadge = discountPercent > 0 && price !== null && price.amountMinor > 0;
-  const isNoCostPlan =
-    plan.prices.length > 0 && plan.prices.every((planPrice) => planPrice.amountMinor === 0);
 
   return (
     <Card className={isCurrent ? 'border-primary' : undefined}>
@@ -83,7 +85,7 @@ export function BillingPlanCard({
         )}
 
         {/* A plan with no price for the selected interval is shown as
-            unavailable rather than free — a missing price is a catalog gap, and
+            unavailable rather than free (unless every price it has is zero) — a missing price is a catalog gap, and
             rendering it as "0" would advertise something we cannot sell. */}
         <p className="text-2xl font-semibold">
           {price === null ? t('billing.plans.unavailableForInterval') : localizedPrice.text}

@@ -209,3 +209,27 @@ describe('buildTranslationPrompt', () => {
     expect(prompt).not.toContain('TITLE:');
   });
 });
+
+describe('translation of blocks with blank lines inside', () => {
+  const long = 'x'.repeat(40);
+
+  it.each([
+    ['~~~', '~~~'],
+    ['````', '````'],
+    ['$$', '$$'],
+  ])('never cuts inside a %s block', (open, close) => {
+    const block = `${open}\ncode a\n\n\`\`\`\n\ncode b\n${close}`;
+    const chunks = splitMarkdownForTranslation(`${long}\n${block}\n\nafter`, 20);
+    expect(chunks).toEqual([`${long}\n${block}`, 'after']);
+  });
+
+  it('rejects a translation that lost a table', () => {
+    const source = 'Intro text here.\n\n| a | b |\n|---|:-:|\n| 1 | 2 |';
+    expect(isPlausibleTranslation(source, 'Texte d introduction ici, en entier.')).toBe(false);
+    expect(isPlausibleTranslation(source, source)).toBe(true);
+  });
+
+  it('rejects a translation that left a ~~~ block open', () => {
+    expect(isPlausibleTranslation('a\n~~~\nb\n~~~', 'a\n~~~\nb\nc c')).toBe(false);
+  });
+});

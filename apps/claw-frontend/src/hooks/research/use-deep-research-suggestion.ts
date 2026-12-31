@@ -121,6 +121,7 @@ export function useDeepResearchSuggestion(
     isBusy: busy || isPending,
     guard,
     caption: offer.entry,
+    isUnavailable: offer.isUnavailable,
     limitNotice: resolveChatLimitNotice(error),
     scope,
     changeScope: (patch) => setScope((current) => ({ ...current, ...patch })),

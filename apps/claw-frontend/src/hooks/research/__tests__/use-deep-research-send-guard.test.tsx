@@ -15,6 +15,10 @@ import type { DeepResearchEligibility } from '@/types/deep-research.types';
 
 const preflightMock = vi.hoisted(() => vi.fn());
 const surfaceMock = vi.hoisted(() => vi.fn());
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock('@/utilities/toast.utility', () => ({
+  showToast: { error: toastMock, apiError: vi.fn() },
+}));
 vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: { preflight: preflightMock, surfacePreflight: surfaceMock },
 }));
@@ -141,6 +145,19 @@ describe('the Deep research send guard', () => {
         'deepResearchChat.gate.allowanceShort',
       ]),
     );
+  });
+
+  it('says a too-short question is too short, instead of sending it to be refused', () => {
+    const send = vi.fn();
+    const { result } = setup(eligibility(3));
+    expect(result.current.intercept(deep, send, { topic: ' show me ' })).toBe(true);
+    expect(toastMock).toHaveBeenCalledWith({
+      title: 'common.error',
+      description: 'validation.tooShort',
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(preflightMock).not.toHaveBeenCalled();
+    expect(result.current.isOpen).toBe(false);
   });
 
   it('lets every other mode go straight through, without asking the server', () => {

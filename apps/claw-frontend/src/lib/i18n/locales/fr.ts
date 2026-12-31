@@ -371,6 +371,10 @@ export const fr: TranslationDictionary = {
       "Nous n'avons pas pu finaliser la connexion. Vérifiez votre connexion et réessayez dans un instant.",
     checkEmailTitle: 'Confirmez votre adresse e-mail',
     checkEmailSubtitle: 'Votre compte a été créé. Nous avons envoyé un lien de confirmation à :',
+    checkEmailSubtitleNotSent:
+      "Votre compte a été créé, mais l'e-mail de confirmation n'a pas encore pu être envoyé. Votre adresse :",
+    checkEmailSubtitleNotSentNoAddress:
+      "Votre compte a été créé, mais l'e-mail de confirmation n'a pas encore pu être envoyé.",
     checkEmailSubtitleNoAddress:
       "Votre compte a été créé. Nous avons envoyé un lien de confirmation à l'adresse utilisée lors de votre inscription.",
     checkEmailBlockedTitle: 'Vous ne pouvez pas encore vous connecter',
@@ -1352,6 +1356,8 @@ export const fr: TranslationDictionary = {
         genericWithCode: 'Un problème est survenu (code {code}). Veuillez réessayer.',
       },
     },
+    threadMissingTitle: 'Conversation introuvable',
+    threadMissingDescription: "Elle a été supprimée, ou vous n'y avez pas accès.",
     threadDeleted: 'Fil supprimé',
     threadDeleteFailed: 'Échec de la suppression du fil',
     threadUpdateFailed: 'Échec de la mise à jour du fil',
@@ -1366,6 +1372,8 @@ export const fr: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'Votre essai gratuit est terminé. Choisissez une offre payante pour continuer à utiliser l’IA.',
+      attachmentNotFound:
+        "Un fichier joint n'est pas disponible. Retirez-le, joignez-le à nouveau et renvoyez.",
       messageNotEditable: 'Vous ne pouvez modifier que votre propre message.',
       messageEditUnchanged: 'Le message est inchangé.',
       dailyTokenLimitExceeded: 'Vous avez dépassé votre limite quotidienne de jetons.',
@@ -1513,6 +1521,8 @@ export const fr: TranslationDictionary = {
       video: 'Vidéo',
       stillUploadingRefusal:
         "Attendez la fin du téléchargement de la pièce jointe avant d'envoyer.",
+      failedRefusal:
+        'Une pièce jointe a échoué. Retirez-la ou joignez-la à nouveau avant d’envoyer.',
       tooMany: 'Vous pouvez joindre jusqu’à {max} fichiers par message.',
       remove: 'Retirer {name}',
       cancelUpload: 'Annuler l’envoi de {name}',
@@ -1870,6 +1880,8 @@ export const fr: TranslationDictionary = {
     redactedPlaceholder: '(expurgé — contenu masqué)',
   },
   connectors: {
+    deleteConfirmTitle: 'Supprimer le connecteur ?',
+    deleteConfirmDesc: '« {name} » et ses modèles seront supprimés. Cette action est irréversible.',
     title: 'Connecteurs',
     description: "Gérez vos connexions aux fournisseurs d'IA",
     createConnector: 'Créer un connecteur',
@@ -2067,7 +2079,8 @@ export const fr: TranslationDictionary = {
     uploadFailed: 'Échec du téléversement du fichier',
     loadFailed: 'Échec du chargement des fichiers.',
     loadingFiles: 'Chargement des fichiers...',
-    allTypesAccepted: 'Tous les types de fichiers acceptés',
+    acceptedTypes:
+      'Documents, images, audio, vidéo, code et archives. Certains types de fichiers ne sont pas pris en charge.',
     chunkIndex: 'Fragment n°{index}',
     chunksTitle: 'Fragments du fichier',
     dropFileHere: 'Déposez le fichier ici',
@@ -2516,6 +2529,9 @@ export const fr: TranslationDictionary = {
     ipAddress: 'Adresse IP',
   },
   admin: {
+    deactivateConfirmTitle: 'Désactiver l’utilisateur ?',
+    deactivateConfirmDesc:
+      '{username} sera déconnecté et ne pourra plus se connecter avant sa réactivation.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2946,6 +2962,12 @@ export const fr: TranslationDictionary = {
       rename: 'Renommer',
       scopesHeading: 'Portées',
       revokedBanner: 'Cet appareil a été révoqué',
+      lastSeen: 'Dernière activité : {time}',
+      statusActive: 'Actif',
+      statusRevoked: 'Révoqué',
+      hostLabel: 'Hôte',
+      sessionsLabel: 'Sessions',
+      refreshTokensLabel: 'Jetons d’actualisation',
     },
     langEnglish: 'Anglais',
     langArabic: 'Arabe',
@@ -3166,6 +3188,7 @@ export const fr: TranslationDictionary = {
         'Ajoute un second LLM critique qui note la réponse et signale les problèmes au juge.',
       modelLabel: 'Modèle du critique',
       modelPlaceholder: 'Choisir un modèle critique',
+      modelRequired: 'Choisissez un modèle critique ou désactivez la revue critique.',
       notRequested: "Aucun critique n'a été demandé pour cette revue.",
     },
     attachments: {
@@ -3729,6 +3752,7 @@ export const fr: TranslationDictionary = {
       active_runs: 'Exécutions actives',
       dlq_backlog: 'Arriéré DLQ',
       connectors_title: 'Connecteurs',
+      never: 'Jamais',
       col: {
         connector: 'Connecteur',
         freshness: 'Fraîcheur',
@@ -4912,6 +4936,14 @@ export const fr: TranslationDictionary = {
       needsAttention: 'Nécessite attention',
       hasSuggestion: 'A une suggestion',
       reset: 'Réinitialiser',
+      typeLabels: {
+        EMAIL: 'E-mail',
+        MESSAGE: 'Message',
+        TICKET: 'Ticket',
+        PULL_REQUEST: 'Pull request',
+        ISSUE: 'Issue',
+        MEETING: 'Réunion',
+      },
     },
     row: {
       needsAttention: 'Nécessite attention',
@@ -5637,6 +5669,8 @@ export const fr: TranslationDictionary = {
       "Gérez les comptes utilisateurs, les rôles, les forfaits, la vérification et l'accès",
   },
   adminRoles: {
+    deleteConfirmTitle: 'Supprimer le rôle ?',
+    deleteConfirmDesc: 'Le rôle « {name} » sera supprimé. Cette action est irréversible.',
     title: 'Rôles',
     description: 'Gérez les rôles personnalisés et les autorisations accordées à chacun.',
     addRole: 'Nouveau rôle',
@@ -5663,7 +5697,7 @@ export const fr: TranslationDictionary = {
       name: 'Nom',
       namePlaceholder: 'Éditeur de contenu',
       slug: 'Identifiant',
-      slugHelp: 'Identifiant en minuscules au format kebab-case. Non modifiable par la suite.',
+      slugHelp: 'Lettres majuscules, chiffres et tirets bas. Non modifiable par la suite.',
       description: 'Description',
       isAssignable: 'Assignable aux utilisateurs',
     },
@@ -5701,6 +5735,9 @@ export const fr: TranslationDictionary = {
     empty: 'Aucune information de forfait disponible.',
     dailyQuota: 'Quota quotidien de jetons',
     allowedModels: 'Modèles autorisés',
+    modelClassesIncluded: 'Modèles inclus dans votre forfait, par niveau de coût :',
+    someModelsNotIncluded:
+      'Certains modèles ne sont pas inclus dans votre forfait. La liste des modèles du chat les signale.',
     allModelsAllowed: 'Tous les modèles sont disponibles avec votre forfait.',
     featuresIncluded: 'Fonctionnalités incluses',
     noPlanTitle: 'Aucun forfait attribué',
@@ -5982,6 +6019,8 @@ export const fr: TranslationDictionary = {
       buyLater: 'Le moment venu, vous pourrez acheter du crédit sur la page Mon offre.',
       buyNow: 'Vous pouvez acheter du crédit sur la page Mon offre.',
       buyLink: 'Ouvrir Mon offre',
+      trialEnded:
+        'Votre essai gratuit est terminé. Ce compte ne comprend ni discussion gratuite ni vidéo gratuite. Choisissez une offre payante pour continuer à utiliser l’IA.',
     },
     credit: {
       trialEnded:
@@ -6127,6 +6166,14 @@ export const fr: TranslationDictionary = {
       chargedInCurrency:
         'Le débit sera effectué en {currency}. Le montant exact est confirmé au paiement.',
       startFailed: 'Nous n’avons pas pu démarrer le paiement. Veuillez réessayer.',
+    },
+    returnPage: {
+      successTitle: 'Paiement confirmé',
+      successDescription:
+        'Votre paiement a abouti. Ouvrez la facturation pour voir votre forfait et votre crédit. Vous pouvez aussi fermer cette page.',
+      unconfirmedTitle: "Nous n'avons pas pu confirmer ce paiement ici",
+      unconfirmedDescription:
+        "Ne payez pas de nouveau pour l'instant. Ouvrez d'abord la facturation : si le paiement a abouti, votre forfait ou votre crédit y apparaît.",
     },
     gatewayDialog: {
       title: 'Paiement sécurisé',

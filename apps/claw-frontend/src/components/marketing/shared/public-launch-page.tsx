@@ -211,9 +211,9 @@ export async function PublicLaunchPage({
 
           <section
             aria-label={labels.startFree}
-            className="bg-foreground text-background grid grid-cols-1 gap-6 px-6 py-8 sm:grid-cols-[1fr_auto] sm:items-center sm:px-8"
+            className="bg-foreground text-background flex flex-wrap items-center gap-6 px-6 py-8 sm:px-8"
           >
-            <p className="max-w-2xl text-lg font-semibold">{summary}</p>
+            <p className="max-w-2xl flex-1 basis-80 text-lg font-semibold">{summary}</p>
             <div className="flex flex-wrap gap-3">
               <Link
                 href={localisePath('/register', locale)}

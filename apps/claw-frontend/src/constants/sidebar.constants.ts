@@ -64,7 +64,6 @@ import {
 
 import { OptionalService } from '@/enums/optional-service.enum';
 
-import { CODING_AGENT_PATH } from './coding-agent.constants';
 import { REGISTRY_SETTINGS_DEFAULT_SCOPE } from './registry-settings.constants';
 import { ROUTES } from './routes.constants';
 
@@ -380,10 +379,9 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
       },
     ],
   },
-  // The editor extension, for every signed-in user. It is a public marketing
-  // route rather than a portal page, so it is the one nav item that leaves the
-  // app — which is why it sits above the billing group rather than inside it.
-  { labelKey: 'nav.codingAgent', href: CODING_AGENT_PATH, icon: Code2 },
+  // The editor extension, for every signed-in user. The portal copy of the public
+  // page, so opening it keeps the side menu and the phone's bottom bar.
+  { labelKey: 'nav.codingAgent', href: ROUTES.EDITOR_EXTENSION, icon: Code2 },
   { labelKey: 'nav.plan', href: ROUTES.PLAN, icon: CreditCard },
   { labelKey: 'nav.billing', href: ROUTES.BILLING, icon: Receipt },
   { labelKey: 'nav.usage', href: ROUTES.USAGE, icon: Gauge },

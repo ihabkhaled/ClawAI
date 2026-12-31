@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { adminCreditRepository } from '@/repositories/admin/credit.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
+import { ApiClientError } from '@/services/shared/api-client';
 import type { UseAdminCreditWalletReturn } from '@/types/credit-hook.types';
 import type { AdjustCreditRequest } from '@/types/credit.types';
 import { resolveBillingErrorMessage } from '@/utilities/billing-error.utility';
@@ -43,15 +44,19 @@ export function useAdminCreditWallet(): UseAdminCreditWalletReturn {
       });
     },
     onError: (mutationError) => {
-      const message = resolveBillingErrorMessage(mutationError, t, t('adminCredit.adjustFailed'));
+      const isUnknownUser =
+        mutationError instanceof ApiClientError && mutationError.code === 'ENTITY_NOT_FOUND';
+      const message = isUnknownUser
+        ? t('adminCredit.userNotFound')
+        : resolveBillingErrorMessage(mutationError, t, t('adminCredit.adjustFailed'));
       setError(message);
       showToast.error({ title: t('billing.error.title'), description: message });
     },
   });
 
   const adjust = useCallback(
-    (userId: string, payload: AdjustCreditRequest): void => {
-      adjustMutation.mutate({ userId, payload });
+    (userId: string, payload: AdjustCreditRequest, onAdjusted: () => void): void => {
+      adjustMutation.mutate({ userId, payload }, { onSuccess: onAdjusted });
     },
     [adjustMutation],
   );

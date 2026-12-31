@@ -10,6 +10,9 @@ export const planAffordabilityEn: PlanAffordabilityTranslation = {
   tokensLabel: 'Tokens the credit must buy',
   inputShareLabel: 'Input share of the blended price (%)',
   periodLabel: 'Period (days)',
+  invalidTokens: 'Enter a whole number from 1 to 1,000,000,000.',
+  invalidInputShare: 'Enter a share from 0 to 100.',
+  invalidPeriod: 'Enter a whole number of days from 1 to 366.',
   preview: 'Preview',
   settingsLink: 'Open settings',
   pricesUnavailable:

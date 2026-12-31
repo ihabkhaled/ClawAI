@@ -78,7 +78,6 @@ describe('TokenSessionManager session origin and termination (ADR-204)', () => {
     findUserById: Mock;
     rotateSession: Mock;
     revokeSessionFamily: Mock;
-    revokeSessionForUser: Mock;
   };
   let manager: TokenSessionManager;
 
@@ -90,7 +89,6 @@ describe('TokenSessionManager session origin and termination (ADR-204)', () => {
       findUserById: vi.fn().mockResolvedValue(user),
       rotateSession: vi.fn().mockResolvedValue({ ...session, id: 'session-2' }),
       revokeSessionFamily: vi.fn().mockResolvedValue(['session-1']),
-      revokeSessionForUser: vi.fn().mockResolvedValue(true),
     };
     manager = new TokenSessionManager(
       repository as unknown as AuthRepository,

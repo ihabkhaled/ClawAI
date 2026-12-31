@@ -52,8 +52,9 @@ vi.mock('@/hooks/layout/use-sidebar-controller', () => ({
 }));
 vi.mock('@/hooks/layout/use-mobile-bottom-nav', () => ({
   useMobileBottomNav: () => ({
+    chat: undefined,
     items: [],
-    pathname: '/chat',
+    scrollRef: { current: null },
     toggleSidebar: vi.fn(),
     isSidebarOpen: false,
     isActive: () => false,

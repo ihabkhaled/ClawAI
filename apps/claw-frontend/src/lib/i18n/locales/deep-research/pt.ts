@@ -78,6 +78,8 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
       'Este trabalho pode fazer até {queries} buscas, abrir até {pages} páginas e durar até {minutes} minutos.',
     spendStop:
       'Também pode parar antes, no limite de gasto de uma tarefa, sem usar todas as pesquisas.',
+    searchTexts:
+      'Páginas cujo texto chega com os resultados da busca não contam para o limite de páginas.',
     usedThisMonth: 'Trabalhos neste mês: {used} de {monthly}.',
   },
   jobs: {
@@ -155,6 +157,8 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     load: 'Não foi possível carregar a pesquisa em segundo plano.',
   },
   admin: {
+    outOfRange: 'Use um número inteiro de {min} a {max}.',
+    onlyValue: 'Use {max} ou deixe o campo vazio.',
     title: 'Pesquisa em segundo plano',
     description:
       'Limites dos trabalhos de pesquisa aprofundada: quantos rodam ao mesmo tempo, o tamanho de cada um e o orçamento mensal. O número de trabalhos por mês e o preço por plano ficam em Admin, Planos.',

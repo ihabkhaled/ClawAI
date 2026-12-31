@@ -123,7 +123,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     invalidClipCount: 'Escribe un número entero de 1 a {max}.',
     invalidClipLength: 'Usa segundos enteros de {min} a {max}, el más corto primero.',
     invalidCategories: 'Elige al menos un tipo de momento.',
-    invalidModels: 'Elige al menos {min} modelos para continuar.',
+    invalidModels: fillPluralForms({
+      one: 'Elige al menos {count} modelo para continuar.',
+      other: 'Elige al menos {count} modelos para continuar.',
+    }),
     narratedNote:
       'Los clips funcionan mejor en videos narrados. En conversaciones sin guion, como entrevistas, pódcast o programas en directo, un clip puede empezar o terminar a mitad de una frase.',
     modelsError: 'No se pudo cargar la lista de modelos que puedes usar.',

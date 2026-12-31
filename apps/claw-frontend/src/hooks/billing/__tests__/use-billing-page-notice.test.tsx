@@ -6,7 +6,9 @@ import { useFreeCreditNotice } from '@/hooks/billing/use-free-credit-notice';
 
 vi.mock('@/hooks/billing/use-free-credit-notice', () => ({ useFreeCreditNotice: vi.fn() }));
 vi.mock('@/hooks/plans/use-entitlements', () => ({
-  useEntitlements: () => ({ entitlements: { plan: { slug: 'free' }, planTerms: null } }),
+  useEntitlements: () => ({
+    entitlements: { plan: { slug: 'free', isTrialExpired: true }, planTerms: null },
+  }),
 }));
 vi.mock('@/hooks/credit/use-credit-page', () => ({
   useCreditPage: () => ({ wallet: { wallet: null } }),
@@ -43,5 +45,10 @@ describe('useBillingPage credit notice', () => {
   it('knows a user on the default (free) plan, which has no assigned plan', () => {
     renderHook(() => useBillingPage());
     expect(useFreeCreditNotice).toHaveBeenCalledWith({ planSlug: 'free', wallet: null });
+  });
+
+  it('hands the page the ended trial, so the notice cannot promise free chat', () => {
+    const { result } = renderHook(() => useBillingPage());
+    expect(result.current.isTrialEnded).toBe(true);
   });
 });

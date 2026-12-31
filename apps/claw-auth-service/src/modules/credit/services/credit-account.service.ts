@@ -112,6 +112,10 @@ export class CreditAccountService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    // A wallet is keyed by a bare id, so a mistyped one would be created and funded for nobody.
+    if ((await this.users.findUserById(input.userId)) === null) {
+      throw new EntityNotFoundException('User', input.userId);
+    }
     const wallet = await this.wallets.ensure(input.userId);
     const updated =
       input.amountMicroUsd >= 0n

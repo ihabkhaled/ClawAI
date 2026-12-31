@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import {
@@ -14,10 +16,12 @@ import {
   STREAM_CANCEL_CARRY_KEY_PREFIX,
   STREAM_CANCEL_CARRY_TTL_SECONDS,
   STREAM_CANCEL_CHANNEL,
+  STREAM_REPLACE_CHANNEL,
   STREAM_RUN_LOCK_LOST_MESSAGE,
   STREAM_RUN_REPLACED_MESSAGE,
 } from '../constants/stream-cancellation.constants';
 import { describeStreamError } from '../utilities/chat-stream-frame.utility';
+import { parseReplaceMessage } from '../utilities/replace-message.utility';
 
 /**
  * Registry of in-flight stream runs, reachable from any replica.
@@ -35,6 +39,8 @@ import { describeStreamError } from '../utilities/chat-stream-frame.utility';
 export class StreamCancellationService implements OnModuleInit {
   private readonly logger = new Logger(StreamCancellationService.name);
   private readonly controllers = new Map<string, AbortController>();
+  /** Names this process on the replace channel, so it never ends a run on its own echo. */
+  private readonly instanceId = randomUUID();
 
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: RedisClientPort,
@@ -43,6 +49,10 @@ export class StreamCancellationService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     this.subscriber.onMessage((channel, key) => {
+      if (channel === STREAM_REPLACE_CHANNEL) {
+        this.replaceFromPeer(key);
+        return;
+      }
       if (channel !== STREAM_CANCEL_CHANNEL) {
         return;
       }
@@ -71,6 +81,19 @@ export class StreamCancellationService implements OnModuleInit {
     void this.applyCarriedStop(key, controller);
     this.logger.debug(`register: stream run registered key=${key}`);
     return controller;
+  }
+
+  /**
+   * A new turn of the thread begins: the run still going ends as replaced, on whichever replica holds it. This
+   * replica's is ended now, before the new turn registers; the others hear it on the replace channel.
+   */
+  async replaceRun(key: string): Promise<void> {
+    this.replaceLocal(key);
+    try {
+      await this.publish(STREAM_REPLACE_CHANNEL, JSON.stringify({ key, from: this.instanceId }));
+    } catch (error: unknown) {
+      this.logger.error(`replaceRun: broadcast failed — ${describeStreamError(error)}`);
+    }
   }
 
   /** True when `signal` was aborted because `register` replaced its run, not by a user Stop. */
@@ -156,12 +179,7 @@ export class StreamCancellationService implements OnModuleInit {
     // written before this deployment, is still worth aborting if some replica
     // is holding it.
     try {
-      await this.redis.eval(
-        "redis.call('PUBLISH', KEYS[1], ARGV[1]) return 1",
-        1,
-        STREAM_CANCEL_CHANNEL,
-        key,
-      );
+      await this.publish(STREAM_CANCEL_CHANNEL, key);
     } catch (error: unknown) {
       this.logger.error(`cancel: broadcast failed — ${describeStreamError(error)}`);
       // Single-replica installs must still work when Redis is unreachable.
@@ -203,6 +221,27 @@ export class StreamCancellationService implements OnModuleInit {
     this.logger.log(`abortLocal: aborted stream run key=${key}`);
   }
 
+  private async publish(channel: string, payload: string): Promise<void> {
+    await this.redis.eval("redis.call('PUBLISH', KEYS[1], ARGV[1]) return 1", 1, channel, payload);
+  }
+
+  private replaceFromPeer(payload: string): void {
+    const message = parseReplaceMessage(payload);
+    if (message !== undefined && message.from !== this.instanceId) {
+      this.replaceLocal(message.key);
+    }
+  }
+
+  private replaceLocal(key: string): void {
+    const controller = this.controllers.get(key);
+    if (controller === undefined) {
+      return;
+    }
+    controller.abort(new DOMException(STREAM_RUN_REPLACED_MESSAGE, 'AbortError'));
+    this.controllers.delete(key);
+    this.logger.log(`replaceLocal: run replaced by a newer turn key=${key}`);
+  }
+
   private async markActive(key: string): Promise<void> {
     try {
       await this.redis.set(
@@ -220,7 +259,8 @@ export class StreamCancellationService implements OnModuleInit {
   private async subscribe(): Promise<void> {
     try {
       await this.subscriber.subscribe(STREAM_CANCEL_CHANNEL);
-      this.logger.log(`subscribed to ${STREAM_CANCEL_CHANNEL}`);
+      await this.subscriber.subscribe(STREAM_REPLACE_CHANNEL);
+      this.logger.log(`subscribed to ${STREAM_CANCEL_CHANNEL} and ${STREAM_REPLACE_CHANNEL}`);
     } catch (error: unknown) {
       this.logger.error(`subscribe: failed — ${describeStreamError(error)}`);
     }

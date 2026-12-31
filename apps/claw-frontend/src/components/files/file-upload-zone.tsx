@@ -27,8 +27,8 @@ export function FileUploadZone({
   // When uploading we render an alternate, calmer state with a progress bar.
   if (isUploading) {
     return (
-      <div className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 p-6 text-center sm:min-h-[160px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+      <div className="border-primary/40 bg-primary/5 flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-6 text-center sm:min-h-[160px]">
+        <Loader2 className="text-primary h-8 w-8 animate-spin" aria-hidden="true" />
         <div className="w-full max-w-sm space-y-1.5">
           <p className="truncate text-sm font-medium">
             {uploadingFilename ?? t('files.uploading')}
@@ -36,10 +36,10 @@ export function FileUploadZone({
           {typeof uploadProgress === 'number' ? (
             <>
               <Progress value={uploadProgress} className="h-1.5" />
-              <p className="text-xs text-muted-foreground">{Math.round(uploadProgress)}%</p>
+              <p className="text-muted-foreground text-xs">{Math.round(uploadProgress)}%</p>
             </>
           ) : (
-            <p className="text-xs text-muted-foreground">{t('files.uploading')}</p>
+            <p className="text-muted-foreground text-xs">{t('files.uploading')}</p>
           )}
         </div>
       </div>
@@ -67,23 +67,18 @@ export function FileUploadZone({
       )}
     >
       {isDragOver ? (
-        <CloudUpload className="mb-3 h-9 w-9 text-primary" aria-hidden="true" />
+        <CloudUpload className="text-primary mb-3 h-9 w-9" aria-hidden="true" />
       ) : (
         <Upload
-          className="mb-3 h-8 w-8 text-muted-foreground transition-colors group-hover:text-foreground"
+          className="text-muted-foreground group-hover:text-foreground mb-3 h-8 w-8 transition-colors"
           aria-hidden="true"
         />
       )}
-      <p
-        className={cn(
-          'text-sm font-medium',
-          isDragOver ? 'text-primary' : 'text-foreground',
-        )}
-      >
+      <p className={cn('text-sm font-medium', isDragOver ? 'text-primary' : 'text-foreground')}>
         {isDragOver ? t('files.dropFileHere') : t('files.dropOrClick')}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{t('files.allTypesAccepted')}</p>
-      {validationError ? <p className="mt-2 text-sm text-destructive">{validationError}</p> : null}
+      <p className="text-muted-foreground mt-1 text-xs">{t('files.acceptedTypes')}</p>
+      {validationError ? <p className="text-destructive mt-2 text-sm">{validationError}</p> : null}
       <input
         ref={inputRef}
         type="file"

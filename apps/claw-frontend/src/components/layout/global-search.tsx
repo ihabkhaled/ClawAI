@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react';
 import { KbdHint } from '@/components/common/kbd-hint';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { THREAD_LIST_SEARCH_MAX_LENGTH } from '@/constants/chat.constants';
 import { useGlobalSearchController } from '@/hooks/layout/use-global-search-controller';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
               ref={inputRef}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              maxLength={THREAD_LIST_SEARCH_MAX_LENGTH}
               onKeyDown={handleKeyDown}
               placeholder={t('chat.globalSearchPlaceholder')}
               className="h-9 min-w-0 ps-8 text-sm max-sm:w-full sm:w-64"

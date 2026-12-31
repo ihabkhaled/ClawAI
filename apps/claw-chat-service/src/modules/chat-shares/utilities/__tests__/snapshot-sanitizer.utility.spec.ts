@@ -28,6 +28,22 @@ function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   } as ChatMessage;
 }
 
+describe('unfinished answers in a snapshot', () => {
+  const flagsOf = (metadata: Record<string, unknown> | null) => {
+    const [message] = buildSnapshotMessages([
+      makeMessage({ role: MessageRole.ASSISTANT, content: 'Half an ans', metadata } as never),
+    ]);
+    return { stopped: message?.answerStopped, truncated: message?.answerTruncated };
+  };
+
+  it('keeps that an answer was stopped or cut, and nothing else of the metadata', () => {
+    expect(flagsOf({ answerStopped: true })).toEqual({ stopped: true, truncated: false });
+    expect(flagsOf({ truncatedAtContextLimit: true })).toEqual({ stopped: false, truncated: true });
+    expect(flagsOf({ answerStopped: 'yes' })).toEqual({ stopped: false, truncated: false });
+    expect(flagsOf(null)).toEqual({ stopped: false, truncated: false });
+  });
+});
+
 describe('buildSnapshotMessages', () => {
   it('never publishes a SYSTEM message', () => {
     // The system prompt is the operator's — business instructions, jailbreak
@@ -203,6 +219,8 @@ describe('buildShareDescription', () => {
         modelLabel: null,
         originalCreatedAt: new Date(),
         assetSources: [],
+        answerStopped: false,
+        answerTruncated: false,
       },
     ]);
 
@@ -221,6 +239,8 @@ describe('buildShareDescription', () => {
         modelLabel: null,
         originalCreatedAt: new Date(),
         assetSources: [],
+        answerStopped: false,
+        answerTruncated: false,
       },
     ]);
 
@@ -239,6 +259,8 @@ describe('buildShareDescription', () => {
         modelLabel: null,
         originalCreatedAt: new Date(),
         assetSources: [],
+        answerStopped: false,
+        answerTruncated: false,
       },
     ]);
 
@@ -259,6 +281,8 @@ describe('buildShareDescription', () => {
         modelLabel: null,
         originalCreatedAt: new Date(),
         assetSources: [],
+        answerStopped: false,
+        answerTruncated: false,
       },
     ]);
 

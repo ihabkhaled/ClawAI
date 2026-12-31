@@ -110,7 +110,20 @@ runtime agent, the automatic critic, the Deep research fallback writer and a pla
 
 Still as decided on 30 December: outside the classes, any bought credit above 0 opens a model the plan credit plus
 that credit can buy N tokens of. So on a class plan, a model outside the classes that the plan credit alone would
-afford opens with a very small top-up.
+afford opens with a very small top-up. (Replaced by the next amendment.)
+
+## Amendment, 2026-12-31: outside the classes, bought credit must be enough alone
+
+Asked by the owner: a tiny top-up must not open a higher-class model.
+
+1. A model **outside** a cost-class plan's classes opens only when the unspent bought credit, without the plan's own
+   credit, buys `auth.billing.modelAffordability.tokens` tokens of it (1,000,000 as seeded). This replaces "usable
+   credit" in point 2 of the first amendment, and applies to both ways of opening a model.
+2. A model **inside** the classes (and every model of an allow-all or allow-list plan) still counts the plan's credit
+   and the bought credit together.
+3. At the shipped numbers a $16 per million model outside the classes needs $16.00 bought on every cost-class plan;
+   the smaller amounts per plan listed above now apply only inside the classes.
+4. Computed in auth on every read, so entitlements, runtime admission and the chat send gate enforce the same answer.
 
 ## Amendment, 2026-12-31: hidden means not listed, and a half pick is refused
 

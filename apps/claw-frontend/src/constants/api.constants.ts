@@ -59,3 +59,5 @@ export const HTTP_CLIENT_ERROR_STATUS_MAX = 499;
 
 // invariant(wire): below the edge's read timeout for this route (210 s single server, 300 s distributed).
 export const CHUNKED_UPLOAD_COMPLETE_TIMEOUT_MS = 180_000;
+// invariant(wire): a single-request upload is scanned inside the same call, so it waits as long as chunked complete.
+export const FILE_UPLOAD_TIMEOUT_MS = CHUNKED_UPLOAD_COMPLETE_TIMEOUT_MS;

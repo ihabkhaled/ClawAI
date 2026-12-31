@@ -48,6 +48,7 @@ export const useMessageComposerState = ({
     removeAttachment,
     pendingUploads,
     isUploading: isUploadingAttachment,
+    hasFailedUpload,
     progress: attachmentUploadProgress,
     uploads: attachmentUploads,
     dismissUpload: dismissAttachmentUpload,
@@ -127,6 +128,11 @@ export const useMessageComposerState = ({
     // as if nothing had been sent (2026-09-24).
     if (isUploadingAttachment) {
       setValidationError(t('chat.attachment.stillUploadingRefusal'));
+      return false;
+    }
+    // The same choke point for a file that never made it: the message would go without it.
+    if (hasFailedUpload) {
+      setValidationError(t('chat.attachment.failedRefusal'));
       return false;
     }
     // Files alone are a message: an empty prompt with a voice note or a PDF
@@ -245,6 +251,7 @@ export const useMessageComposerState = ({
     research,
     threadId,
     isUploadingAttachment,
+    hasFailedUpload,
     consumeMaskFor,
     quoteCount,
     pluginMentions,
@@ -290,7 +297,11 @@ export const useMessageComposerState = ({
   return {
     content,
     setContent,
-    validationError,
+    // The failed-file refusal goes away with the file it was about.
+    validationError:
+      !hasFailedUpload && validationError === t('chat.attachment.failedRefusal')
+        ? null
+        : validationError,
     selectedFileIds,
     setSelectedFileIds,
     research,

@@ -102,6 +102,25 @@ describe('CompareJudgeRanking', () => {
     expect(screen.queryAllByTestId('compare-judge-ranking-row')).toHaveLength(0);
   });
 
+  it('names no judge when nothing was ranked', () => {
+    const { rerender } = render(<CompareJudgeRanking verdict={ranked} t={t} />);
+    expect(screen.getByText(/compare\.ranking\.judgedBy/)).toBeInTheDocument();
+    rerender(
+      <CompareJudgeRanking
+        verdict={{
+          ...ranked,
+          status: CompareJudgeVerdictStatus.UNAVAILABLE,
+          failureReason: CompareJudgeFailureReason.CALL_FAILED,
+          judgeModel: 'local-ollama/AUTO',
+          lanes: [],
+          winnerLaneIndex: null,
+        }}
+        t={t}
+      />,
+    );
+    expect(screen.queryByText(/compare\.ranking\.judgedBy/)).not.toBeInTheDocument();
+  });
+
   it('never renders a winner badge when nothing was ranked, even with a stray winnerLaneIndex', () => {
     const malformed: CompareJudgeVerdict = {
       ...ranked,

@@ -73,7 +73,11 @@ import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { linkableAnswer, surfaceResearchMetaPart } from '../utilities/stored-citations.utility';
-import { buildStoppedMetaPart } from '../utilities/answer-outcome-metadata.utility';
+import { markCarried } from '../utilities/attachment-delivery.utility';
+import {
+  buildFileDeliveryMetaPart,
+  buildStoppedMetaPart,
+} from '../utilities/answer-outcome-metadata.utility';
 import { imageMaskRefusalMetaPart } from '../utilities/image-mask-refusal.utility';
 import { buildVendorToolsMetaPart } from '../utilities/assistant-metadata.utility';
 import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
@@ -1071,9 +1075,11 @@ export class ParallelExecutionManager {
     provider: string,
     model: string,
   ): Promise<FileDeliveryEntry[]> {
-    return this.attachmentDelivery === undefined
-      ? buildFileDeliveryEntries(context.fileContents, provider, model)
-      : this.attachmentDelivery.entriesFor(context, provider, model);
+    const entries =
+      this.attachmentDelivery === undefined
+        ? buildFileDeliveryEntries(context.fileContents, provider, model)
+        : await this.attachmentDelivery.entriesFor(context, provider, model);
+    return markCarried(entries, context.earlierFileIds);
   }
 
   private async storeAssistantMessages(
@@ -1228,9 +1234,7 @@ export class ParallelExecutionManager {
       // Slice A — per-lane attachment delivery telemetry. Mirrored to the FE
       // via ParallelModelResponse.attachmentDelivery so it can render which
       // files reached which lane, and consumed by the judge prompt builder.
-      ...(response.attachmentDelivery && response.attachmentDelivery.length > 0
-        ? { fileDelivery: response.attachmentDelivery }
-        : {}),
+      ...buildFileDeliveryMetaPart({ fileDelivery: response.attachmentDelivery }),
       ...(response.helperExecutions && response.helperExecutions.length > 0
         ? { helperExecutions: response.helperExecutions }
         : {}),

@@ -13,13 +13,14 @@ import {
 
 /** Controller for one row of the files page, including its archive contents toggle. */
 export function useFileListItem(file: UploadedFile): UseFileListItemReturn {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { isOpen, toggle } = useToggle(false);
   const menu = useMenuAction();
   const { Icon, tone } = getFileTypeDescriptor(file.mimeType, file.filename);
 
   return {
     t,
+    locale,
     statusLabel: t(INGESTION_STATUS_LABELS[file.ingestionStatus]),
     statusColor: INGESTION_STATUS_COLORS[file.ingestionStatus],
     typeIcon: Icon,

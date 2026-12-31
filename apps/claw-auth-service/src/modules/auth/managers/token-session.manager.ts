@@ -149,14 +149,32 @@ export class TokenSessionManager {
         expiresAt: new Date(now.getTime() + refreshExpiresIn * 1000),
       },
     });
-    return replacementSession
-      ? this.createTokenPair(
-          user,
-          { id: replacementSession.id, client: resolveClientSurface(currentSession.clientKind) },
-          replacementRefreshToken,
-          refreshExpiresIn,
-        )
-      : this.recoverLostRace(user, currentSession.id, currentSession.familyId);
+    if (!replacementSession) {
+      return this.recoverLostRace(user, currentSession.id, currentSession.familyId);
+    }
+    await this.refuseIfEnded(currentSession);
+    return this.createTokenPair(
+      user,
+      { id: replacementSession.id, client: resolveClientSurface(currentSession.clientKind) },
+      replacementRefreshToken,
+      refreshExpiresIn,
+    );
+  }
+
+  /**
+   * A logout (or any other ending) can land while this refresh is in flight. The parent is read again once the new
+   * session exists: ended by then, the whole family ends, the new one included.
+   */
+  private async refuseIfEnded(parent: Session): Promise<void> {
+    const latest = await this.authRepository.findSessionById(parent.id);
+    if (!latest?.revokedAt) {
+      return;
+    }
+    await this.revokeFamily(
+      parent.familyId,
+      this.reasonOf(latest) ?? SessionTerminationReason.TOKEN_REUSE,
+    );
+    throw new SessionTerminatedException();
   }
 
   /** A sign-in or a refresh says the person is on that app, unless the app also runs unattended. */
@@ -198,14 +216,14 @@ export class TokenSessionManager {
     return { userId: session.userId, clientKind: session.clientKind };
   }
 
+  /**
+   * Sign-out of a bearer client: the whole login ends, as it does for the web cookie. Ending only this session
+   * left the refresh token it was rotated from inside its reuse grace, and that token signed the login back in.
+   */
   async revokeCurrent(userId: string, sessionId: string): Promise<void> {
-    const revoked = await this.authRepository.revokeSessionForUser(
-      sessionId,
-      userId,
-      SessionTerminationReason.USER_LOGOUT,
-    );
-    if (revoked) {
-      await this.revocationCache.revoke([sessionId]);
+    const session = await this.authRepository.findSessionById(sessionId);
+    if (session?.userId === userId) {
+      await this.revokeFamily(session.familyId, SessionTerminationReason.USER_LOGOUT);
     }
   }
 
@@ -246,17 +264,19 @@ export class TokenSessionManager {
   }
 
   /** A new token in the same family; whoever holds the first replacement keeps it. */
-  private issueSibling(user: TokenSessionUser, session: Session): Promise<TokenPair> {
+  private async issueSibling(user: TokenSessionUser, session: Session): Promise<TokenPair> {
     this.logger.log(
       `rotate: refresh token reused within ${String(this.reuseGraceMs())}ms; issued a sibling in family ${session.familyId}`,
     );
-    return this.createSessionTokens(user, {
+    const pair = await this.createSessionTokens(user, {
       familyId: session.familyId,
       clientKind: session.clientKind,
       ...(session.clientName ? { clientName: session.clientName } : {}),
       persistent: session.persistent,
       origin: originOf(session),
     });
+    await this.refuseIfEnded(session);
+    return pair;
   }
 
   private async createSessionTokens(user: TokenSessionUser, seed: SessionSeed): Promise<TokenPair> {

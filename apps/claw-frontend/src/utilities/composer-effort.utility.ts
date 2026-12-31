@@ -18,13 +18,17 @@ export function effortHeaderFor(
 }
 
 /**
- * The level the menu ticks: the pick when the model takes it, else the lowest level the model takes, which is what
- * the server applies (ADR-358). A pick the model lacks is kept for later. Instant while the levels are unknown.
+ * The level the menu ticks: the one the server says it will send to this model (ADR-358), so what is shown is what is
+ * billed. With no model named (Auto, Compare, the labs) it is the pick, else Instant.
  */
 export function shownEffortOf(
   picked: ComposerEffort | null,
   options: EffortOptions | undefined,
 ): ComposerEffort {
+  if (options?.applied !== undefined) {
+    const sent = picked === null ? options.defaultLevel : options.applied[picked];
+    return levelOf(sent) ?? ComposerEffort.INSTANT;
+  }
   if (picked !== null && (options === undefined || options.levels.includes(picked))) {
     return picked;
   }
@@ -32,6 +36,10 @@ export function shownEffortOf(
     COMPOSER_EFFORT_OPTIONS.find((option) => options?.levels.includes(option.value))?.value ??
     ComposerEffort.INSTANT
   );
+}
+
+function levelOf(value: string | null | undefined): ComposerEffort | undefined {
+  return COMPOSER_EFFORT_OPTIONS.find((option) => option.value === value)?.value;
 }
 
 export function effortLabelKey(value: string): string | undefined {

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ChatPanelDropzone } from '@/components/chat/chat-panel-dropzone';
 import { ChatThreadActionRail } from '@/components/chat/chat-thread-action-rail';
 import { ChatThreadHeaderMenu } from '@/components/chat/chat-thread-header-menu';
+import { ChatThreadNotFound } from '@/components/chat/chat-thread-not-found';
 import { ChatThreadRoutingMeta } from '@/components/chat/chat-thread-routing-meta';
 import { ContextSaveProposalHost } from '@/components/chat/context-save-proposal-host';
 import { EditableTitle } from '@/components/chat/editable-title';
@@ -53,6 +54,16 @@ import type { ChatThreadShellProps } from '@/types';
 export function ChatThreadShell(props: ChatThreadShellProps): React.ReactElement {
   if (props.isLoadingPlaceholder) {
     return <LoadingSpinner label={props.loadingLabel} />;
+  }
+  if (props.isThreadMissing) {
+    return (
+      <ChatThreadNotFound
+        title={props.threadMissingTitle}
+        description={props.threadMissingDescription}
+        backHref={props.backToThreadsHref}
+        backLabel={props.backToThreadsLabel}
+      />
+    );
   }
   return (
     <div className="flex h-full min-h-0 flex-col">

@@ -82,6 +82,14 @@ still releases only a commit whose CI passed, so a red commit never deploys by i
 
 **Would change it.** Two people landing at once, or more than an occasional red `main`: go back to pull requests with a merge queue.
 
+## Amendment, 2026-12-31 (owner): test all, then fix all, then one push
+
+A tested batch is planned and split across 8 to 10 agents, tested completely, fixed in one pass by fixer sub-agents,
+rechecked locally and pushed once; production gets a smoke check only. It replaces "each agent fixes its own bugs as it
+finds them". Big testing or long work is also not committed or pushed step by step: one push when the whole batch is
+satisfactory, which overrides "push finished work at once" for such work (a deploy takes about an hour). Why: fixing and pushing at the first bug cost repeated deployments and left cases untested. Canonical text:
+[rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds).
+
 ## Rollback
 
 The tools are additive and the ledger is a git-ignored file. Stop using `slice:*` and land with the normal loop of

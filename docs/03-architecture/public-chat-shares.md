@@ -67,6 +67,13 @@ URL-safe.
   it, so the identifier can never be reissued and resolve to different content.
   Re-publishing mints a new one.
 
+**Deleting the chat closes its link (2026-12-31).** `ThreadShareRevocationService` revokes the active share, frees its
+picture copies and emits the revoked event before the thread is removed. Every owner route starts from the thread, so a
+share that outlived it could not be closed by anybody. Migration `20261231230000_share_unfinished_answers_and_orphans`
+revokes the ones left behind; their stored text and picture copies stay. A publish that lands in the same moment as the
+delete is closed by either side: `publish` reads the thread again after writing the share, and the delete revokes a
+second time after the thread is gone.
+
 Shape is validated before the database is touched, so an enumeration sweep is
 refused at the edge rather than costing a query per attempt.
 
@@ -132,6 +139,15 @@ must stop resolving _now_ — "it expires in 60 seconds" is not an answer to
 somebody who just realised what they published. Caching can be tightened later
 once invalidation is proven; the wrong order would leave revoked conversations
 served from a cache.
+
+## What the snapshot says about itself
+
+- **An unfinished answer says so.** The snapshot keeps `answerStopped` and `answerTruncated`, and the page prints the
+  same words as the private chat under that answer. Shares published before 2026-12-31 say nothing until updated.
+- **"Newer messages not published"** compares publishable messages with the snapshot, never all rows: a failed reply or
+  a hidden lane is never published, so counting it kept the warning on for ever.
+- **Only the owner's own pictures are copied.** chat-service sends `ownerUserId` to `publish-copy`, and file-service
+  copies nothing when the file belongs to somebody else ([ADR-075](../13-adr/adr-075-public-share-assets.md)).
 
 ## Uniform 404
 

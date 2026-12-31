@@ -708,6 +708,9 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
   model answers that it is chat. About an earlier file the model's reading stands, with one exception: a short change that names
   no file ("first 2 seconds only" after "sound only") is about the file just made, not the one it was made from
   (`isOnOlderFile`). "Of the video", a file name or "the previous one" keeps the model's choice (`meansAnother`).
+- **A written formula states the change** (`withStatedFormula`): when the model asks for a value, one file is the source and
+  the message writes out a formula ("=SUM(B2:B5)"), the reading is an edit with `changesWords`, not a question. The prompt
+  also says that naming what is wrong or missing in a file is an edit.
 - **A value beside a file is a change.** "Tenant is Ali", "rent 450" or "السعر 500" with a file just sent is an edit with
   `changesWords`; a question, an opinion or a remark about the file stays chat. Measured on the real model on 2026-12-23: 21 of 22
   messages right, all 12 chat messages stayed chat.

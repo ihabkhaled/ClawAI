@@ -75,6 +75,7 @@ export const deepResearchHi: DeepResearchLocaleTranslation = {
     limits:
       'यह कार्य अधिकतम {queries} खोजें कर सकता है, {pages} पृष्ठ खोल सकता है और {minutes} मिनट तक चल सकता है।',
     spendStop: 'यह सभी खोजें इस्तेमाल होने से पहले, एक कार्य की खर्च सीमा पर भी रुक सकता है।',
+    searchTexts: 'जिन पृष्ठों का पाठ खोज परिणामों के साथ आता है, वे पृष्ठ सीमा में नहीं गिने जाते।',
     usedThisMonth: 'इस महीने के कार्य: {monthly} में से {used}।',
   },
   jobs: {
@@ -151,6 +152,8 @@ export const deepResearchHi: DeepResearchLocaleTranslation = {
     load: 'पृष्ठभूमि शोध लोड नहीं हो सका।',
   },
   admin: {
+    outOfRange: '{min} से {max} तक की पूर्ण संख्या लिखें।',
+    onlyValue: '{max} लिखें, या बॉक्स खाली छोड़ें।',
     title: 'पृष्ठभूमि शोध',
     description:
       'गहन शोध कार्य की सीमाएँ: एक साथ कितने चलें, हर कार्य कितना बड़ा हो सकता है और मासिक बजट। हर प्लान के मासिक कार्य और कीमत एडमिन, प्लान में तय होती हैं।',

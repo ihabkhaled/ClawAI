@@ -50,7 +50,7 @@ describe('Deep research actions on the chat card', () => {
     toast.error.mockReset();
   });
 
-  it('cancels after the confirmation, closes it and reads the job and allowance again', async () => {
+  it('cancels after the confirmation, closes it and reads the job, the list and the allowance again', async () => {
     repo.cancel.mockResolvedValue({});
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -62,7 +62,7 @@ describe('Deep research actions on the chat card', () => {
     act(() => result.current.cancel());
     await waitFor(() => expect(result.current.open).toBe(false));
     expect(repo.cancel).toHaveBeenCalledWith('job-1');
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(3);
     expect(toast.error).not.toHaveBeenCalled();
   });
 

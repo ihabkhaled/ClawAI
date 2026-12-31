@@ -116,7 +116,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     invalidClipCount: 'عدد صحیحی از 1 تا {max} وارد کنید.',
     invalidClipLength: 'ثانیهٔ صحیح از {min} تا {max} وارد کنید و کوتاه‌تر را اول بنویسید.',
     invalidCategories: 'دست‌کم یک نوع لحظه انتخاب کنید.',
-    invalidModels: 'برای ادامه دست‌کم {min} مدل انتخاب کنید.',
+    invalidModels: fillPluralForms({
+      other: 'برای ادامه دست‌کم {count} مدل انتخاب کنید.',
+    }),
     narratedNote:
       'کلیپ‌ها روی ویدیوی روایت‌شده بهترین نتیجه را می‌دهند. در گفت‌وگوی بدون متن، مانند مصاحبه، پادکست یا برنامهٔ زنده، ممکن است کلیپ وسط یک جمله شروع یا تمام شود.',
     modelsError: 'فهرست مدل‌هایی که می‌توانید استفاده کنید بارگیری نشد.',

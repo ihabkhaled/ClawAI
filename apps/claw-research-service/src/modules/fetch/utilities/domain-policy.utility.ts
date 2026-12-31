@@ -30,7 +30,7 @@ export function evaluateDomainPolicy(
   let host: string;
   try {
     const parsed = new URL(rawUrl);
-    host = parsed.hostname.toLowerCase();
+    host = withoutRootDot(parsed.hostname.toLowerCase());
   } catch {
     return { outcome: DomainPolicyOutcome.INVALID_URL, reason: `Invalid URL: ${rawUrl}` };
   }
@@ -64,7 +64,7 @@ export function evaluateDomainPolicy(
 }
 
 function matchesPattern(host: string, pattern: string): boolean {
-  const normalized = pattern.trim().toLowerCase();
+  const normalized = withoutRootDot(pattern.trim().toLowerCase());
   if (normalized.length === 0) {
     return false;
   }
@@ -73,4 +73,13 @@ function matchesPattern(host: string, pattern: string): boolean {
     return host.endsWith(suffix) && host.length > suffix.length;
   }
   return host === normalized;
+}
+
+/** `example.com.` names the same host as `example.com`. */
+function withoutRootDot(host: string): string {
+  let end = host.length;
+  while (end > 0 && host.charAt(end - 1) === '.') {
+    end -= 1;
+  }
+  return host.slice(0, end);
 }

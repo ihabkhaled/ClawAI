@@ -158,6 +158,13 @@ export function formatFeatureAllowanceUsage(
   t: TranslateFunction,
   locale: string,
 ): string {
+  // Off for the plan, as opposed to used up: neither a counter nor "unlimited" describes it.
+  if (
+    !allowance.allowed &&
+    (allowance.limit === null || allowance.used < Math.max(allowance.limit, 1))
+  ) {
+    return t('billing.quota.disabled');
+  }
   if (allowance.limit !== null) {
     return t('billing.features.usedOfLimit', {
       used: allowance.used.toLocaleString(locale),

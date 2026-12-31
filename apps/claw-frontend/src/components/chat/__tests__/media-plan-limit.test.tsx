@@ -39,7 +39,9 @@ vi.mock('@/hooks/chat/use-video-generation-bubble-state', () => ({
 vi.mock('@/hooks/chat/use-authenticated-video', () => ({
   useAuthenticatedVideo: () => ({ blobUrl: null, failed: false }),
 }));
-vi.mock('@/hooks/chat/use-authenticated-image', () => ({ useAuthenticatedImage: () => null }));
+vi.mock('@/hooks/chat/use-authenticated-image', () => ({
+  useAuthenticatedImage: () => ({ blobUrl: null, hasFailed: false, reload: vi.fn() }),
+}));
 
 describe('a media refusal for the monthly plan limit', () => {
   it.each([

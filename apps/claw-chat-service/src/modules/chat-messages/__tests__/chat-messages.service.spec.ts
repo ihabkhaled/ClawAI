@@ -724,6 +724,10 @@ describe('ChatMessagesService', () => {
 
   describe('regenerateMessage', () => {
     it('should publish regeneration event and return message', async () => {
+      const replaceRun = vi.fn(async () => {});
+      Object.assign(service, {
+        streamCancellation: { forgetCarriedStop: vi.fn(async () => {}), replaceRun },
+      });
       messagesRepo.findById.mockResolvedValue(mockMessage);
       threadsRepo.findById!.mockResolvedValue(mockThread);
 
@@ -739,6 +743,7 @@ describe('ChatMessagesService', () => {
           regenerate: true,
         }),
       );
+      expect(replaceRun).toHaveBeenCalledWith('thread-1');
     });
 
     it('stores the chosen save mode on the re-run user message before publishing', async () => {
@@ -2330,6 +2335,64 @@ describe('ChatMessagesService', () => {
   });
 
   describe('handleMessageRouted', () => {
+    // A second send while the first answer is running (browser QA B1-B4, 2026-12-31).
+    describe('the end frame and narration of a turn', () => {
+      const routed = {
+        messageId: 'msg-1',
+        threadId: 'thread-1',
+        selectedProvider: 'GEMINI',
+        selectedModel: 'gemini-2.5-flash',
+        routingMode: 'MANUAL_MODEL',
+        timestamp: new Date().toISOString(),
+      };
+      const second = { ...mockMessage, id: 'msg-2' };
+      const answerTo = (sourceMessageId: string) => ({
+        ...mockMessage,
+        id: `answer-${sourceMessageId}`,
+        role: 'ASSISTANT' as const,
+        metadata: { sourceMessageId },
+      });
+      const run = async (rowsAtTheEnd: unknown[]): Promise<void> => {
+        messagesRepo.findRecentByThreadId
+          .mockResolvedValueOnce([mockMessage])
+          .mockResolvedValue(rowsAtTheEnd);
+        threadsRepo.findById!.mockResolvedValue(mockThread);
+        executionManager.execute!.mockResolvedValue({
+          content: 'ok',
+          provider: 'GEMINI',
+          model: 'gemini-2.5-flash',
+          inputTokens: 1,
+          outputTokens: 1,
+          latencyMs: 1,
+          usedFallback: false,
+        });
+        messagesRepo.create.mockResolvedValue(answerTo('msg-1'));
+        await service.handleMessageRouted(routed);
+      };
+
+      it('sends no end frame for an answer a newer unanswered message replaced', async () => {
+        await run([answerTo('msg-1'), second, mockMessage]);
+        expect(streamService.emitCompletion).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['nothing newer was sent', [mockMessage]],
+        ['the newer message is already answered', [answerTo('msg-2'), second, mockMessage]],
+      ])('sends the end frame when %s', async (_name, rows) => {
+        await run(rows);
+        expect(streamService.emitCompletion).toHaveBeenCalledTimes(1);
+      });
+
+      it('says "back to the model" only after earlier steps of the same turn', async () => {
+        const narration = (service as unknown as { narration: Record<string, Mock> }).narration;
+        await run([mockMessage]);
+        expect(narration.append).not.toHaveBeenCalled();
+        narration.read!.mockResolvedValue([{ id: 'n1' }]);
+        await run([mockMessage]);
+        expect(narration.append).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('preserves localizable business error metadata on the stored assistant response', async () => {
       const routedPayload = {
         messageId: 'msg-1',
@@ -3206,6 +3269,53 @@ describe('ChatMessagesService', () => {
         EventPattern.MESSAGE_CREATED,
         expect.anything(),
       );
+    });
+
+    describe('on a plan without the research unlock (Starter, Plus)', () => {
+      const send = (researchMode: string): Promise<unknown> =>
+        service.createMessage(
+          'user-1',
+          { threadId: 'thread-1', content: 'How do heat pumps age?', researchMode } as never,
+          '',
+        );
+      let gate: { assertCanSendMessage: Mock; assertResearchAccess: Mock };
+
+      beforeEach(() => {
+        const refuse = (): never => {
+          throw new BusinessException('Plan lacks research', 'PLAN_FEATURE_DISABLED', 403);
+        };
+        gate = (service as unknown as { accessControlService: typeof gate }).accessControlService;
+        gate.assertResearchAccess.mockImplementation(async () => refuse());
+        gate.assertCanSendMessage.mockImplementation(
+          async (_userId: string, options: { requireFeature?: string } = {}) =>
+            options.requireFeature === 'allowResearchMode' ? refuse() : null,
+        );
+      });
+
+      it('starts Deep research, which auth admits and charges, with the permission still asked', async () => {
+        await send('DEEP_RESEARCH');
+
+        expect(start.start).toHaveBeenCalledTimes(1);
+        expect(gate.assertCanSendMessage).toHaveBeenCalledWith(
+          'user-1',
+          expect.objectContaining({ requirePermission: 'RESEARCH_USE' }),
+        );
+      });
+
+      it('starts nothing for a role without the research permission', async () => {
+        gate.assertCanSendMessage.mockRejectedValue(
+          new BusinessException('No permission', 'INSUFFICIENT_PERMISSIONS', 403),
+        );
+
+        await expect(send('DEEP_RESEARCH')).rejects.toMatchObject({
+          code: 'INSUFFICIENT_PERMISSIONS',
+        });
+        expect(start.start).not.toHaveBeenCalled();
+      });
+
+      it('still refuses an ordinary research mode', async () => {
+        await expect(send('SEARCH')).rejects.toMatchObject({ code: 'PLAN_FEATURE_DISABLED' });
+      });
     });
 
     it('hands the bought budget of the send to the job, untouched', async () => {

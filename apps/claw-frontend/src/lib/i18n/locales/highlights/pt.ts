@@ -123,7 +123,10 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     invalidClipCount: 'Digite um número inteiro de 1 a {max}.',
     invalidClipLength: 'Use segundos inteiros de {min} a {max}, o menor primeiro.',
     invalidCategories: 'Escolha pelo menos um tipo de momento.',
-    invalidModels: 'Escolha pelo menos {min} modelos para continuar.',
+    invalidModels: fillPluralForms({
+      one: 'Escolha pelo menos {count} modelo para continuar.',
+      other: 'Escolha pelo menos {count} modelos para continuar.',
+    }),
     narratedNote:
       'Os clipes funcionam melhor em vídeos narrados. Em falas sem roteiro, como entrevistas, podcasts ou programas ao vivo, um clipe pode começar ou terminar no meio de uma frase.',
     modelsError: 'Não foi possível carregar a lista de modelos que você pode usar.',

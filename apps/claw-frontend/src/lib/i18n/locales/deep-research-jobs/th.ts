@@ -259,6 +259,7 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     notOpened: 'เปิดไม่ได้',
     notOpenedHint: 'พบหน้าเหล่านี้แต่อ่านข้อความไม่ได้ รายงานจึงไม่อิงจากหน้าเหล่านี้',
     counters: 'ค้นหา {searches} ครั้ง · อ่าน {read} หน้า · พบ {found} · {duration}',
+    fromSearch: '{count} หน้าในจำนวนนี้มาพร้อมผลการค้นหา จึงไม่นับรวมในขีดจำกัด {max} หน้า',
     notFoundTitle: 'ไม่พบงาน',
     notFoundDescription: 'งานนี้อาจถูกลบไปแล้ว',
     keptUntil: 'เก็บรายงานไว้ถึง {date} แล้วจะลบ',

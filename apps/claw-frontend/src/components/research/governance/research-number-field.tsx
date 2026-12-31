@@ -10,6 +10,7 @@ export function ResearchNumberField({
   step,
   min,
   max,
+  error,
 }: ResearchNumberFieldProps): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -27,8 +28,14 @@ export function ResearchNumberField({
         min={min}
         max={max}
         value={value}
+        aria-invalid={error !== undefined}
         onChange={(event) => onChange(event.target.value)}
       />
+      {error === undefined ? null : (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

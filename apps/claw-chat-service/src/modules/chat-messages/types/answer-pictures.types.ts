@@ -36,6 +36,9 @@ export type PictureCandidate = PictureSource & { pictureUrl: string };
 /** A scanned copy waiting for its verdict; nothing is stored yet. */
 export type PictureCopy = PictureSource & { base64: string; width: number; height: number };
 
+/** A copy and, when a redirect led somewhere else, the address its bytes came from. */
+export type FetchedPicture = { copy: PictureCopy; redirectedTo: string | null };
+
 /** The run a check belongs to. */
 export type PictureCheckRun = { userId: string; token: string };
 

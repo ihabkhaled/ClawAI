@@ -150,7 +150,7 @@ export function UserRowActions({
             <DropdownMenuItem
               className="text-destructive focus:text-destructive whitespace-normal"
               disabled={!capability.canChangeStatus || isDeactivatePending || isRoleChangePending}
-              onSelect={() => onDeactivate(user.id)}
+              onSelect={() => runAfterClose(() => onDeactivate(user.id))}
             >
               {t('admin.deactivate')}
             </DropdownMenuItem>

@@ -44,6 +44,7 @@ Controller → Service → Repository (data access)
 ## Paid search has a daily cap per vendor
 
 - Every paid row takes one call from `SearchDailyBudgetService` before it is asked; no counter means not asked. A new free kind goes into `RESEARCH_FREE_WHEN_UNPRICED_KINDS`.
+- An adapter whose one request is billed as several pages passes that number to `onNetworkCall(billedPages)`; units, tickets and the vendor's day all count it.
 - A test that builds `SearchExecutionService` by hand passes `UNLIMITED_DAILY_BUDGET`.
 - An adapter never logs a caught error's own text (rule 19): use `describeSecretBearingFailureForLog`.
 
@@ -53,6 +54,9 @@ Controller → Service → Repository (data access)
 - A trial refusal from auth is never swallowed by the allowance catch; other auth failures behave as before.
 
 ## Fetch invariants (ADR-121 — every fetch, every tier)
+
+- The domain lists judge every redirect hop and the final address, for every purpose, `USER_LINK` included, and a cached
+  page's final address. A sibling that follows redirects itself asks `internal/research/page-pictures/allowed`.
 
 - `FetchService.fetchPage` is the only fetch path: domain policy → robots.txt
   (RFC 9309, a Disallow is a 403 before anything is fetched or billed) → cache
@@ -364,7 +368,7 @@ Module `src/modules/catalog/`. Skill: `skills/add-a-source-to-the-research-catal
   oEmbed (the page's own endpoint, same site only, title/author/text, never the html), ActivityPub, AT Protocol. XML passes `isXmlSafeToRead` first (no entity or DOCTYPE subset, depth limit).
 - **Admin** `research/catalog/sources` (list, get, probes, create, import, patch, delete, `:id/probe`): admin role plus
   `RESEARCH_PROVIDERS_MANAGE`; audit lines carry field names only. Import takes JSON, but the content is cleared by file-service's scan before it is read (rule 73; 422 not clean, 503 scanner down, 413 over 15 MB).
-- **Probe runs, nightly probe, block list** (2026-12-18): tables `research_catalog_probe_runs` (one active run, a lease, progress counts, unique `dayKey` for the nightly) and `research_blocked_domains`. `CatalogProbeRunService` is ticked by the deep job worker (never the api role), reads each site through the normal probe on the job budget (no allowance used), at `research.catalog.probeRun.*` pace; nightly is `research.catalog.probeNightly.*`, off by default. Routes `research/catalog/probe-runs` and `research/reading-blocks` (admin + `RESEARCH_PROVIDERS_MANAGE`). A block is checked in `evaluateDomainPolicy` (domain and subdomains), refreshed every 30 s per process, switches off catalogue rows and purges cached pages. Import accepts `dryRun` (same scan, writes and audits nothing). The worker writes a Redis beat each tick; `/health` reports it as `services.deepWorker`.
+- **Probe runs, nightly probe, block list** (2026-12-18): tables `research_catalog_probe_runs` (one active run, a lease, progress counts, unique `dayKey` for the nightly) and `research_blocked_domains`. `CatalogProbeRunService` is ticked by the deep job worker (never the api role), reads each site through the normal probe on the job budget (no allowance used), at `research.catalog.probeRun.*` pace; nightly is `research.catalog.probeNightly.*`, off by default. Routes `research/catalog/probe-runs` and `research/reading-blocks` (admin + `RESEARCH_PROVIDERS_MANAGE`). A block is checked in `evaluateDomainPolicy` (domain and subdomains; a trailing root dot is the same host), refreshed every 30 s per process, switches off catalogue rows and purges cached pages. Import accepts `dryRun` (same scan, writes and audits nothing). The worker writes a Redis beat each tick; `/health` reports it as `services.deepWorker`.
 - **Internal API for other slices** (service token): `GET internal/research/catalog/sources?countries=&languages=&types=` and
   `GET internal/research/catalog/candidates` (feed items become discovery candidates, `discoveredVia: CATALOG_FEED`).
   In code: `CatalogQueryService` (exported by `CatalogModule`).
@@ -1110,3 +1114,8 @@ share (`ownWorkBounds`), never the whole maximum: a new paid step of the job mus
 
 A new route that carries a whole report needs its own entry in `body-limit.constants.ts`, sized as characters times 3
 bytes, and a non-Latin case in `body-parser.utility.spec.ts`. The default is 100 kB and a refusal loses the report.
+
+## A stopped job starts no new page (2026-12-31)
+
+Anything a Deep research wave starts asks `renewSliceLease` first (`mayStart` in `DeepJobPagesManager`); what never
+started is DEFERRED and gives its place back.

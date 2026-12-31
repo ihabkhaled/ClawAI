@@ -11,6 +11,9 @@ export const planAffordabilityDe: PlanAffordabilityTranslation = {
   tokensLabel: 'Tokens, die das Guthaben kaufen muss',
   inputShareLabel: 'Eingabeanteil am Mischpreis (%)',
   periodLabel: 'Zeitraum (Tage)',
+  invalidTokens: 'Geben Sie eine ganze Zahl von 1 bis 1.000.000.000 ein.',
+  invalidInputShare: 'Geben Sie einen Anteil von 0 bis 100 ein.',
+  invalidPeriod: 'Geben Sie eine ganze Zahl von 1 bis 366 Tagen ein.',
   preview: 'Vorschau',
   settingsLink: 'Einstellungen öffnen',
   pricesUnavailable:

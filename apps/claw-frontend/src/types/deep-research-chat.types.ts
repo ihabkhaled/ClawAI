@@ -222,6 +222,8 @@ export type DeepResearchModeEntry = {
 export type DeepResearchOfferView = {
   /** Null while the feature is off, unreadable or still loading: no entry at all. */
   entry: DeepResearchModeEntry | null;
+  /** The server answered, and Deep research is not offered. False while loading or after a failed read. */
+  isUnavailable: boolean;
 };
 
 export type DeepResearchGateNotice = {
@@ -390,6 +392,8 @@ export type UseDeepResearchSuggestionReturn = {
   isBusy: boolean;
   guard: DeepResearchSendGuard;
   caption: DeepResearchModeEntry | null;
+  /** Deep research is switched off: the card is not shown. */
+  isUnavailable: boolean;
   scope: DeepResearchScopeDraft;
   changeScope: (patch: Partial<DeepResearchScopeDraft>) => void;
   /** Why the server refused the send as a plan or credit limit, else null (other errors are toasts). */

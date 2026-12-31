@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  FILE_FORMAT_SAME,
   FileAction,
   type FileIntent,
   FileMissing,
@@ -50,6 +51,7 @@ import {
   actionNamed,
   FILE_NEEDS_SOURCE_ACTIONS,
   fileIntentAnswerSchema,
+  STATED_FORMULA,
   TURN_INTENT_FILE_INSTRUCTION,
 } from '../constants/file-intent-answer.constants';
 import type {
@@ -244,6 +246,23 @@ function rejectedFileIntent(
   };
 }
 
+/** A message that writes out a formula is never answered with "what exactly should I change?". */
+function withStatedFormula(intent: FileIntent | null, message: string): FileIntent | null {
+  const asksForValue =
+    intent?.action === FileAction.ASK && intent.ambiguity?.missing === FileMissing.VALUE;
+  if (!asksForValue || intent.sources.length !== 1 || !STATED_FORMULA.test(message)) {
+    return intent;
+  }
+  const { reply: _, ...rest } = intent;
+  return {
+    ...rest,
+    action: FileAction.EDIT,
+    outputFormats: [FILE_FORMAT_SAME],
+    changesWords: true,
+    ambiguity: null,
+  };
+}
+
 /** The file part of an answer after its schema and the gate, or null when the turn has none. */
 function readFileIntent(
   answer: TurnIntentAnswer,
@@ -332,7 +351,10 @@ export function applyFileIntent(
   const { file: _file, ...plain } = answer;
   const manifest = request.fileManifest;
   if (manifest === undefined || !limits.enabled) return plain;
-  const read = readFileIntent(answer, request, manifest, limits);
+  const read = withStatedFormula(
+    readFileIntent(answer, request, manifest, limits),
+    request.message,
+  );
   if (read === null) return plain;
   const fileIntent = withLanguage(read, request.message, limits);
   const intent = kindForFileIntent(answer.intent, fileIntent, manifest);

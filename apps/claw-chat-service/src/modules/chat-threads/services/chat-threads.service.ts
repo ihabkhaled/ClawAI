@@ -1,7 +1,12 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { resolvePlanLimit } from '@claw/shared-entitlements';
+import {
+  hasPermission,
+  hasPlanFeature,
+  type PlanFeature,
+  resolvePlanLimit,
+} from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { EventPattern } from '@claw/shared-types';
+import { EventPattern, Permission } from '@claw/shared-types';
 import { ChatThreadsRepository } from '../repositories/chat-threads.repository';
 import { ChatMessagesRepository } from '../../chat-messages/repositories/chat-messages.repository';
 import { type CreateThreadDto } from '../dto/create-thread.dto';
@@ -17,6 +22,7 @@ import {
 } from '../types/chat-threads.types';
 import { type ChatThread } from '../../../generated/prisma';
 import { THREAD_CREATED_EVENT } from '../constants/chat-threads.constants';
+import { ThreadShareRevocationService } from '../../chat-shares/services/thread-share-revocation.service';
 import { DailyLimitService } from '../../chat-messages/services/daily-limit.service';
 import { copyThreadSettings } from '../utilities/copy-thread-settings.utility';
 import { branchLineageFor, buildThreadLineage } from '../utilities/branch-lineage.utility';
@@ -30,6 +36,7 @@ export class ChatThreadsService {
     private readonly chatMessagesRepository: ChatMessagesRepository,
     private readonly rabbitMQService: RabbitMQService,
     private readonly dailyLimitService: DailyLimitService,
+    private readonly shareRevocation: ThreadShareRevocationService,
   ) {}
 
   async createThread(userId: string, dto: CreateThreadDto): Promise<ChatThread> {
@@ -223,6 +230,43 @@ export class ChatThreadsService {
     return buildThreadLineage(thread, parent, branches);
   }
 
+  /**
+   * Turning Judge or Critic on needs the same plan switch and permission as the send. Saved without them, every later
+   * message in the thread is refused. Only a change to on is checked, so other settings of the thread still save.
+   */
+  private async assertReviewSettings(
+    userId: string,
+    thread: ChatThread,
+    dto: UpdateThreadDto,
+  ): Promise<void> {
+    const turnedOn: PlanFeature[] = [];
+    if (dto.judgeEnabled === true && !thread.judgeEnabled) {
+      turnedOn.push('allowJudgeMode');
+    }
+    if (dto.criticEnabled === true && !thread.criticEnabled && dto.judgeEnabled !== false) {
+      turnedOn.push('allowCriticReview');
+    }
+    if (turnedOn.length === 0) {
+      return;
+    }
+    const entitlements = await this.dailyLimitService.resolve(userId);
+    if (turnedOn.some((feature) => !hasPlanFeature(entitlements, feature))) {
+      this.logger.warn(`updateThread: review setting not on the plan user=${userId}`);
+      throw new BusinessException(
+        'Feature not available on your plan',
+        'PLAN_FEATURE_DISABLED',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    if (!hasPermission(entitlements, Permission.JUDGE_USE)) {
+      throw new BusinessException(
+        'You do not have permission to perform this action',
+        'INSUFFICIENT_PERMISSIONS',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+  }
+
   async updateThread(id: string, userId: string, dto: UpdateThreadDto): Promise<ChatThread> {
     this.logger.log(`updateThread: updating thread ${id}`);
     const thread = await this.chatThreadsRepository.findById(id);
@@ -230,6 +274,7 @@ export class ChatThreadsService {
       throw new EntityNotFoundException('ChatThread', id);
     }
     this.validateOwnership(thread, userId);
+    await this.assertReviewSettings(userId, thread, dto);
 
     const updated = await this.chatThreadsRepository.update(id, {
       title: dto.title,
@@ -257,9 +302,14 @@ export class ChatThreadsService {
       useContext: dto.useContext,
       useCrossThreadContext: dto.useCrossThreadContext,
     });
+    this.publishToggleEvents(thread, userId, dto);
+    return updated;
+  }
+
+  private publishToggleEvents(thread: ChatThread, userId: string, dto: UpdateThreadDto): void {
     if (dto.useMemory !== undefined && dto.useMemory !== thread.useMemory) {
       void this.rabbitMQService.publish(EventPattern.CHAT_THREAD_MEMORY_TOGGLED, {
-        threadId: id,
+        threadId: thread.id,
         userId,
         useMemory: dto.useMemory,
         timestamp: new Date().toISOString(),
@@ -267,13 +317,12 @@ export class ChatThreadsService {
     }
     if (dto.useContext !== undefined && dto.useContext !== thread.useContext) {
       void this.rabbitMQService.publish(EventPattern.CHAT_THREAD_CONTEXT_TOGGLED, {
-        threadId: id,
+        threadId: thread.id,
         userId,
         useContext: dto.useContext,
         timestamp: new Date().toISOString(),
       });
     }
-    return updated;
   }
 
   async deleteThread(id: string, userId: string): Promise<ChatThread> {
@@ -284,8 +333,10 @@ export class ChatThreadsService {
     }
     this.validateOwnership(thread, userId);
 
+    await this.shareRevocation.revokeForDeletedThread(id, userId);
     await this.chatMessagesRepository.deleteByThreadId(id);
     const deleted = await this.chatThreadsRepository.delete(id);
+    await this.shareRevocation.revokeForDeletedThread(id, userId);
     this.logger.log(`deleteThread: deleted thread ${id} and its messages`);
     return deleted;
   }

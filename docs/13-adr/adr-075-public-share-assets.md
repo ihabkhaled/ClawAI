@@ -46,6 +46,10 @@ existing `download-internal/:id` and writes it back through `upload-internal`,
 receiving a new file id with `retentionExpiresAt = null`. The snapshot stores
 that id.
 
+**The copy checks the owner (2026-12-31).** `publish-copy` requires `ownerUserId` and copies nothing when the file is
+somebody else's. Before, a chat that named another user's file id could put that picture on a public page. file-service
+and chat-service must be deployed together: a chat-service that sends no owner gets a 400 and the picture is skipped.
+
 The copy is what makes the page durable: it survives the retention sweep, it
 survives the user deleting the original, and it survives the user editing the
 thread. A public page that Google indexed in March must not 404 in April.

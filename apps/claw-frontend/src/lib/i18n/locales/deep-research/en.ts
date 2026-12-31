@@ -78,6 +78,8 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
       'This job may run up to {queries} searches, open up to {pages} pages and run up to {minutes} minutes.',
     spendStop:
       'It can also stop earlier, at the spending limit of one job, before all searches are used.',
+    searchTexts:
+      'Pages whose text arrives with the search results do not count toward the page limit.',
     usedThisMonth: 'Jobs this month: {used} of {monthly}.',
   },
   jobs: {
@@ -154,6 +156,8 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
     load: 'Could not load background research.',
   },
   admin: {
+    outOfRange: 'Use a whole number from {min} to {max}.',
+    onlyValue: 'Use {max}, or leave the box empty.',
     title: 'Background research',
     description:
       'Limits for Deep research jobs: how many run at once, how large each may be and the monthly budget. The monthly job count and the price per plan are set under Admin, Plans.',

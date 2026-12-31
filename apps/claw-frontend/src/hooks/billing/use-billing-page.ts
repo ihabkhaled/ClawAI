@@ -101,6 +101,7 @@ export function useBillingPage(): UseBillingPageReturn {
       if (isCheckoutBlocked) {
         return;
       }
+      checkout.clearError();
       view.openPlanChange(plan);
       // An existing subscriber must see the prorated amount BEFORE anything is
       // charged, so selection only asks for a quote here. A user with no
@@ -110,7 +111,7 @@ export function useBillingPage(): UseBillingPageReturn {
         planChange.requestQuote({ targetPlanId: plan.id, billingInterval: view.interval });
       }
     },
-    [hasSubscription, isCheckoutBlocked, planChange, view],
+    [checkout, hasSubscription, isCheckoutBlocked, planChange, view],
   );
 
   const confirmPlanSelection = useCallback(() => {
@@ -131,6 +132,7 @@ export function useBillingPage(): UseBillingPageReturn {
   return {
     assignedPlan,
     isCheckoutBlocked,
+    hasSubscription,
     ownPlanSlug: entitlements?.plan?.slug ?? null,
     planTerms: entitlements?.planTerms ?? null,
     subscription,
@@ -146,6 +148,7 @@ export function useBillingPage(): UseBillingPageReturn {
     view,
     credit,
     freeCreditNotice,
+    isTrialEnded: entitlements?.plan?.isTrialExpired === true,
     selectPlan,
     confirmPlanSelection,
     t,

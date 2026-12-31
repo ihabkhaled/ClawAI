@@ -610,7 +610,7 @@ const definitions = {
     step: 1,
     unit: 'tokens',
     description:
-      'A plan shows a model only if its model credit for the period can buy at least this many tokens of it at the blended price. Credit a user bought and has not spent also counts for that user.',
+      "A plan shows a model only if its model credit for the period can buy at least this many tokens of it at the blended price. Credit a user bought and has not spent also counts for that user. To open a model outside the plan's cost classes, the bought credit alone must buy that many.",
     group: 'Billing',
     appliesAt: SettingAppliesAt.Live,
     danger: SettingDanger.Dangerous,

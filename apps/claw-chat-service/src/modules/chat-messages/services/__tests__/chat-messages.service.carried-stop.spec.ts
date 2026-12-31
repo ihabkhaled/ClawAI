@@ -12,9 +12,16 @@ function setup() {
   const forgetCarriedStop = vi.fn(async () => {
     order.push('forget');
   });
+  const replaceRun = vi.fn(async () => {
+    order.push('replace');
+  });
+  const publish = vi.fn(async () => {
+    order.push('publish');
+  });
   const stored = { id: 'm1', threadId: 't1', role: 'USER', content: 'make a pdf', metadata: null };
   const service = Object.assign(Object.create(ChatMessagesService.prototype), {
-    streamCancellation: { forgetCarriedStop },
+    streamCancellation: { forgetCarriedStop, replaceRun },
+    rabbitMQService: { publish },
     chatStreamService: { emitRequestAccepted: vi.fn() },
     narration: { reset: vi.fn(async () => Promise.resolve()) },
     chatMessagesRepository: { findById: vi.fn(async () => stored) },
@@ -31,8 +38,9 @@ function setup() {
     openTurn: (...args: unknown[]) => Promise<unknown>;
     editAndRerunMessage: (...args: unknown[]) => Promise<unknown>;
     regenerateMessage: (...args: unknown[]) => Promise<unknown>;
+    publishRerun: (...args: unknown[]) => Promise<unknown>;
   };
-  return { service, forgetCarriedStop, order };
+  return { service, forgetCarriedStop, replaceRun, order };
 }
 
 describe('a Stop nothing used up', () => {
@@ -49,7 +57,7 @@ describe('a Stop nothing used up', () => {
     );
 
     expect(forgetCarriedStop).toHaveBeenCalledWith('t1');
-    expect(order).toEqual(['forget', 'store']);
+    expect(order.slice(0, 2)).toEqual(['forget', 'store']);
   });
 
   it('is forgotten when a message is edited, even if the rest of the edit fails', async () => {
@@ -74,5 +82,37 @@ describe('a Stop nothing used up', () => {
     await expect(service.editAndRerunMessage('m1', 'u2', 'make a docx')).rejects.toThrow();
 
     expect(forgetCarriedStop).not.toHaveBeenCalled();
+  });
+});
+
+// A second send stops the running answer on whichever replica holds it.
+describe('a new run of a thread', () => {
+  const send = (service: ReturnType<typeof setup>['service']): Promise<unknown> =>
+    service.openTurn('u1', { threadId: 't1', content: 'x' }, 'AUTO', void 0, null, void 0);
+
+  it('replaces the running one once the new message is stored', async () => {
+    const { service, replaceRun, order } = setup();
+
+    await send(service);
+
+    expect(replaceRun).toHaveBeenCalledWith('t1');
+    expect(order).toEqual(['forget', 'store', 'replace']);
+  });
+
+  it('replaces it before an edited or regenerated turn is published', async () => {
+    const { service, order } = setup();
+
+    await service.publishRerun({ id: 'm1', threadId: 't1' }, 'u1', 'x', undefined, undefined, null);
+
+    expect(order).toEqual(['replace', 'publish']);
+  });
+
+  it('leaves the running answer alone when the send is refused', async () => {
+    const { service, replaceRun } = setup();
+    Object.assign(service, { storeUserMessage: vi.fn().mockRejectedValue(new Error('limit')) });
+
+    await expect(send(service)).rejects.toThrow('limit');
+
+    expect(replaceRun).not.toHaveBeenCalled();
   });
 });

@@ -376,6 +376,10 @@ export const de: TranslationDictionary = {
       'Die Anmeldung konnte nicht abgeschlossen werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es gleich noch einmal.',
     checkEmailTitle: 'Bestätigen Sie Ihre E-Mail-Adresse',
     checkEmailSubtitle: 'Ihr Konto wurde erstellt. Wir haben einen Bestätigungslink gesendet an:',
+    checkEmailSubtitleNotSent:
+      'Ihr Konto wurde erstellt, aber die Bestätigungs-E-Mail konnte noch nicht gesendet werden. Ihre Adresse:',
+    checkEmailSubtitleNotSentNoAddress:
+      'Ihr Konto wurde erstellt, aber die Bestätigungs-E-Mail konnte noch nicht gesendet werden.',
     checkEmailSubtitleNoAddress:
       'Ihr Konto wurde erstellt. Wir haben einen Bestätigungslink an die Adresse gesendet, mit der Sie sich registriert haben.',
     checkEmailBlockedTitle: 'Sie können sich noch nicht anmelden',
@@ -1365,6 +1369,8 @@ export const de: TranslationDictionary = {
         genericWithCode: 'Etwas ist schiefgelaufen (Code {code}). Bitte versuchen Sie es erneut.',
       },
     },
+    threadMissingTitle: 'Chat nicht gefunden',
+    threadMissingDescription: 'Er wurde gelöscht, oder Sie haben keinen Zugriff darauf.',
     threadDeleted: 'Thread gelöscht',
     threadDeleteFailed: 'Thread konnte nicht gelöscht werden',
     threadUpdateFailed: 'Thread konnte nicht aktualisiert werden',
@@ -1379,6 +1385,8 @@ export const de: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'Deine kostenlose Testphase ist beendet. Wähle einen kostenpflichtigen Tarif, um KI weiter zu nutzen.',
+      attachmentNotFound:
+        'Eine angehängte Datei ist nicht verfügbar. Entfernen Sie sie, hängen Sie sie erneut an und senden Sie noch einmal.',
       messageNotEditable: 'Sie können nur Ihre eigene Nachricht bearbeiten.',
       messageEditUnchanged: 'Die Nachricht ist unverändert.',
       dailyTokenLimitExceeded: 'Du hast dein tägliches Token-Limit überschritten.',
@@ -1524,6 +1532,8 @@ export const de: TranslationDictionary = {
       videoNote: 'Videonotiz',
       video: 'Videodatei',
       stillUploadingRefusal: 'Warte, bis der Anhang vollständig hochgeladen ist, bevor du sendest.',
+      failedRefusal:
+        'Ein Anhang ist fehlgeschlagen. Entferne ihn oder hänge ihn erneut an, bevor du sendest.',
       tooMany: 'Du kannst höchstens {max} Dateien pro Nachricht anhängen.',
       remove: '{name} entfernen',
       cancelUpload: 'Hochladen von {name} abbrechen',
@@ -1881,6 +1891,9 @@ export const de: TranslationDictionary = {
     redactedPlaceholder: '(redigiert — Inhalt verborgen)',
   },
   connectors: {
+    deleteConfirmTitle: 'Connector löschen?',
+    deleteConfirmDesc:
+      '„{name}“ und seine Modelle werden entfernt. Dies kann nicht rückgängig gemacht werden.',
     title: 'Konnektoren',
     description: 'Verwalten Sie Ihre KI-Provider-Verbindungen',
     createConnector: 'Konnektor erstellen',
@@ -2080,7 +2093,8 @@ export const de: TranslationDictionary = {
     uploadFailed: 'Datei konnte nicht hochgeladen werden',
     loadFailed: 'Dateien konnten nicht geladen werden.',
     loadingFiles: 'Dateien werden geladen...',
-    allTypesAccepted: 'Alle Dateitypen akzeptiert',
+    acceptedTypes:
+      'Dokumente, Bilder, Audio, Video, Code und Archive. Einige Dateitypen werden nicht unterstützt.',
     chunkIndex: 'Block #{index}',
     chunksTitle: 'Datei-Chunks',
     dropFileHere: 'Datei hier ablegen',
@@ -2527,6 +2541,9 @@ export const de: TranslationDictionary = {
     ipAddress: 'IP-Adresse',
   },
   admin: {
+    deactivateConfirmTitle: 'Benutzer deaktivieren?',
+    deactivateConfirmDesc:
+      '{username} wird abgemeldet und kann sich erst nach der Reaktivierung wieder anmelden.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2959,6 +2976,12 @@ export const de: TranslationDictionary = {
       rename: 'Umbenennen',
       scopesHeading: 'Berechtigungen',
       revokedBanner: 'Dieses Gerät wurde widerrufen',
+      lastSeen: 'Zuletzt gesehen: {time}',
+      statusActive: 'Aktiv',
+      statusRevoked: 'Widerrufen',
+      hostLabel: 'Host',
+      sessionsLabel: 'Sitzungen',
+      refreshTokensLabel: 'Aktualisierungstoken',
     },
     langEnglish: 'Englisch',
     langArabic: 'Arabisch',
@@ -3179,6 +3202,7 @@ export const de: TranslationDictionary = {
         'Fügt ein zweites Kritiker-LLM hinzu, das die Antwort bewertet und Mängel für den Richter markiert.',
       modelLabel: 'Kritiker-Modell',
       modelPlaceholder: 'Kritiker-Modell auswählen',
+      modelRequired: 'Wählen Sie ein Kritiker-Modell oder schalten Sie die Kritiker-Prüfung aus.',
       notRequested: 'Für diese Prüfung wurde kein Kritiker angefordert.',
     },
     attachments: {
@@ -3740,6 +3764,7 @@ export const de: TranslationDictionary = {
       active_runs: 'Aktive Läufe',
       dlq_backlog: 'DLQ-Backlog',
       connectors_title: 'Konnektoren',
+      never: 'Nie',
       col: {
         connector: 'Konnektor',
         freshness: 'Aktualität',
@@ -4921,6 +4946,14 @@ export const de: TranslationDictionary = {
       needsAttention: 'Aufmerksamkeit erforderlich',
       hasSuggestion: 'Hat Vorschlag',
       reset: 'Filter zurücksetzen',
+      typeLabels: {
+        EMAIL: 'E-Mail',
+        MESSAGE: 'Nachricht',
+        TICKET: 'Ticket',
+        PULL_REQUEST: 'Pull Request',
+        ISSUE: 'Issue',
+        MEETING: 'Besprechung',
+      },
     },
     row: {
       needsAttention: 'Aufmerksamkeit erforderlich',
@@ -5640,6 +5673,9 @@ export const de: TranslationDictionary = {
     description: 'Verwalten Sie Benutzerkonten, Rollen, Pläne, Verifizierung und Zugriff',
   },
   adminRoles: {
+    deleteConfirmTitle: 'Rolle löschen?',
+    deleteConfirmDesc:
+      'Die Rolle „{name}“ wird entfernt. Dies kann nicht rückgängig gemacht werden.',
     title: 'Rollen',
     description: 'Benutzerdefinierte Rollen und die jeweils gewährten Berechtigungen verwalten.',
     addRole: 'Neue Rolle',
@@ -5667,7 +5703,7 @@ export const de: TranslationDictionary = {
       name: 'Name',
       namePlaceholder: 'Inhaltsredakteur',
       slug: 'Slug',
-      slugHelp: 'Kleinbuchstaben, Kebab-Case-Kennung. Kann später nicht geändert werden.',
+      slugHelp: 'Großbuchstaben, Ziffern und Unterstriche. Kann später nicht geändert werden.',
       description: 'Beschreibung',
       isAssignable: 'Nutzern zuweisbar',
     },
@@ -5705,6 +5741,9 @@ export const de: TranslationDictionary = {
     empty: 'Keine Tarifinformationen verfügbar.',
     dailyQuota: 'Tägliches Token-Kontingent',
     allowedModels: 'Erlaubte Modelle',
+    modelClassesIncluded: 'Modelle in Ihrem Tarif, nach Kostenstufe:',
+    someModelsNotIncluded:
+      'Einige Modelle sind in Ihrem Tarif nicht enthalten. Die Modellliste im Chat kennzeichnet sie.',
     allModelsAllowed: 'Alle Modelle sind in Ihrem Tarif verfügbar.',
     featuresIncluded: 'Enthaltene Funktionen',
     noPlanTitle: 'Kein Tarif zugewiesen',
@@ -5986,6 +6025,8 @@ export const de: TranslationDictionary = {
       buyLater: 'Sobald das gilt, kannst du Guthaben auf der Seite „Mein Tarif“ kaufen.',
       buyNow: 'Guthaben kaufst du auf der Seite „Mein Tarif“.',
       buyLink: '„Mein Tarif“ öffnen',
+      trialEnded:
+        'Deine kostenlose Testphase ist beendet. Dieses Konto enthält weder kostenlosen Chat noch kostenlose Videos. Wähle einen kostenpflichtigen Tarif, um die KI weiter zu nutzen.',
     },
     credit: {
       trialEnded:
@@ -6134,6 +6175,14 @@ export const de: TranslationDictionary = {
         'Die Abrechnung erfolgt in {currency}. Der genaue Betrag wird beim Bezahlen bestätigt.',
       startFailed:
         'Der Bezahlvorgang konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
+    },
+    returnPage: {
+      successTitle: 'Zahlung bestätigt',
+      successDescription:
+        'Ihre Zahlung war erfolgreich. Öffnen Sie die Abrechnung, um Ihren Tarif und Ihr Guthaben zu sehen. Sie können diese Seite auch schließen.',
+      unconfirmedTitle: 'Wir konnten diese Zahlung hier nicht bestätigen',
+      unconfirmedDescription:
+        'Bitte zahlen Sie noch nicht erneut. Öffnen Sie zuerst die Abrechnung: War die Zahlung erfolgreich, sehen Sie dort Ihren Tarif oder Ihr Guthaben.',
     },
     gatewayDialog: {
       title: 'Sicher bezahlen',

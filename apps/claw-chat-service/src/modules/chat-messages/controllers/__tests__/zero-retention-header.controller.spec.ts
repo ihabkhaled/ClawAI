@@ -8,6 +8,7 @@ import { ChatMessagesService } from '../../services/chat-messages.service';
 import { FileDeliveryRecordService } from '../../services/file-delivery-record.service';
 import { EffortOptionsService } from '../../services/effort-options.service';
 import { RuntimeV2RunService } from '../../services/runtime-v2-run.service';
+import { AttachmentInfoClient } from '../../clients/attachment-info.client';
 import { ChatMessagesController } from '../chat-messages.controller';
 import { RuntimeV2RunController } from '../runtime-v2-run.controller';
 
@@ -66,6 +67,7 @@ describe('zero-retention header on content-creating routes', () => {
         { provide: ChatMessagesService, useValue: { createMessage } },
         { provide: FileDeliveryRecordService, useValue: {} },
         { provide: EffortOptionsService, useValue: {} },
+        { provide: AttachmentInfoClient, useValue: {} },
         { provide: RuntimeV2RunService, useValue: { start: startRun } },
       ],
     }).compile();

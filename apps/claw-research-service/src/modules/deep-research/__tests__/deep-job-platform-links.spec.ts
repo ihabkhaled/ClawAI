@@ -88,7 +88,10 @@ function build(
   const recordCost = vi.fn();
   const manager = new DeepJobPagesManager(
     { fetchPage } as never,
-    { checkpoint } as never,
+    {
+      checkpoint,
+      heartbeat: async () => ({ cancelRequested: false, finishing: false }),
+    } as never,
     {
       briefs: async () => sources.map((one) => ({ ...one, fetchTried: tried.has(one.id) })),
       readTotals: async () => ({ hosts: new Map(), types: new Map(), languages: new Map() }),

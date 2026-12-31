@@ -7,3 +7,8 @@
  * in two places.
  */
 export const MAX_ATTACHMENTS_PER_REQUEST = 10;
+
+/** A send named a file that is missing or somebody else's: one answer for both. */
+export const ATTACHMENT_NOT_FOUND_CODE = 'ATTACHMENT_NOT_FOUND';
+export const ATTACHMENT_NOT_FOUND_MESSAGE =
+  'An attached file is not available. Remove it, attach it again and resend.';

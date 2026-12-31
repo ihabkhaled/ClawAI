@@ -58,6 +58,12 @@ describe('a shared report in another language', () => {
     useAuthStore.setState({ isAuthenticated: true });
   });
 
+  it('shows a report longer than one chat message whole', () => {
+    show({ ...VIEW, reportMarkdown: `${'A long finding. '.repeat(4_000)}\n\nThe last word.` });
+    expect(screen.getByText('The last word.')).toBeInTheDocument();
+    expect(screen.queryByText(en.deepResearchShare.truncated)).toBeNull();
+  });
+
   it('asks nothing of the server for a signed-out reader, and offers sign-in', () => {
     useAuthStore.setState({ isAuthenticated: false });
     show();

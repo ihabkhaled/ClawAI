@@ -354,6 +354,8 @@ export const th: TranslationDictionary = {
       'ระบบไม่สามารถดำเนินการเข้าสู่ระบบให้เสร็จสมบูรณ์ได้ กรุณาตรวจสอบการเชื่อมต่อของท่าน แล้วลองใหม่อีกครั้งในอีกสักครู่',
     checkEmailTitle: 'ยืนยันอีเมลของท่าน',
     checkEmailSubtitle: 'สร้างบัญชีของท่านเรียบร้อยแล้ว เราได้ส่งลิงก์ยืนยันไปยังอีเมล:',
+    checkEmailSubtitleNotSent: 'สร้างบัญชีของท่านเรียบร้อยแล้ว แต่ยังไม่สามารถส่งอีเมลยืนยันได้ อีเมลของท่าน:',
+    checkEmailSubtitleNotSentNoAddress: 'สร้างบัญชีของท่านเรียบร้อยแล้ว แต่ยังไม่สามารถส่งอีเมลยืนยันได้',
     checkEmailSubtitleNoAddress: 'สร้างบัญชีของท่านเรียบร้อยแล้ว เราได้ส่งลิงก์ยืนยันไปยังอีเมลที่ท่านใช้ลงทะเบียน',
     checkEmailBlockedTitle: 'ท่านยังไม่สามารถเข้าสู่ระบบได้',
     checkEmailBlockedBody:
@@ -1236,6 +1238,8 @@ export const th: TranslationDictionary = {
         genericWithCode: 'เกิดข้อผิดพลาด (รหัส {code}) โปรดลองอีกครั้ง',
       },
     },
+    threadMissingTitle: 'ไม่พบแชต',
+    threadMissingDescription: 'แชตนี้ถูกลบไปแล้ว หรือคุณไม่มีสิทธิ์เข้าถึง',
     threadDeleted: 'ลบกระทู้แล้ว',
     threadDeleteFailed: 'ลบเธรดไม่สำเร็จ',
     threadUpdateFailed: 'ไม่สามารถอัปเดตเธรดได้',
@@ -1249,6 +1253,7 @@ export const th: TranslationDictionary = {
     allProvidersFailed: 'ผู้ให้บริการทั้งหมดไม่สามารถสร้างการตอบกลับได้',
     errors: {
       planTrialExpired: 'ช่วงทดลองใช้ฟรีของคุณสิ้นสุดแล้ว เลือกแผนแบบชำระเงินเพื่อใช้ AI ต่อ',
+      attachmentNotFound: 'ไฟล์แนบไฟล์หนึ่งใช้งานไม่ได้ ลบออก แนบใหม่ แล้วส่งอีกครั้ง',
       messageNotEditable: 'คุณแก้ไขได้เฉพาะข้อความของคุณเอง',
       messageEditUnchanged: 'ข้อความไม่มีการเปลี่ยนแปลง',
       dailyTokenLimitExceeded: 'คุณใช้โทเค็นเกินขีดจำกัดรายวันแล้ว',
@@ -1381,6 +1386,7 @@ export const th: TranslationDictionary = {
       videoNote: 'บันทึกวิดีโอ',
       video: 'วิดีโอ',
       stillUploadingRefusal: 'รอให้ไฟล์แนบอัปโหลดเสร็จก่อนส่ง',
+      failedRefusal: 'มีไฟล์แนบที่ล้มเหลว ลบออกหรือแนบใหม่ก่อนส่ง',
       tooMany: 'แนบไฟล์ได้สูงสุด {max} ไฟล์ต่อข้อความ',
       remove: 'ลบ {name}',
       cancelUpload: 'ยกเลิกการอัปโหลด {name}',
@@ -1727,6 +1733,8 @@ export const th: TranslationDictionary = {
     redactedPlaceholder: '(แก้ไขใหม่ — เนื้อหาถูกซ่อนไว้)',
   },
   connectors: {
+    deleteConfirmTitle: 'ลบตัวเชื่อมต่อหรือไม่',
+    deleteConfirmDesc: '"{name}" และโมเดลของตัวเชื่อมต่อจะถูกลบ การดำเนินการนี้ย้อนกลับไม่ได้',
     title: 'ขั้วต่อ',
     description: 'จัดการการเชื่อมต่อผู้ให้บริการ AI ของคุณ',
     createConnector: 'สร้างตัวเชื่อมต่อ',
@@ -1917,7 +1925,7 @@ export const th: TranslationDictionary = {
     uploadFailed: 'ล้มเหลวในการอัปโหลดไฟล์',
     loadFailed: 'โหลดไฟล์ไม่สำเร็จ',
     loadingFiles: 'กำลังโหลดไฟล์...',
-    allTypesAccepted: 'ยอมรับไฟล์ทุกประเภท',
+    acceptedTypes: 'เอกสาร รูปภาพ เสียง วิดีโอ โค้ด และไฟล์บีบอัด ไฟล์บางชนิดไม่รองรับ',
     chunkIndex: 'ชิ้น #{index}',
     chunksTitle: 'ไฟล์ชิ้น',
     dropFileHere: 'วางไฟล์ที่นี่',
@@ -2344,6 +2352,8 @@ export const th: TranslationDictionary = {
     ipAddress: 'ที่อยู่ IP',
   },
   admin: {
+    deactivateConfirmTitle: 'ปิดใช้งานผู้ใช้หรือไม่',
+    deactivateConfirmDesc: '{username} จะถูกออกจากระบบและเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2745,6 +2755,12 @@ export const th: TranslationDictionary = {
       rename: 'เปลี่ยนชื่อ',
       scopesHeading: 'ขอบเขต',
       revokedBanner: 'อุปกรณ์นี้ถูกเพิกถอนแล้ว',
+      lastSeen: 'พบล่าสุด: {time}',
+      statusActive: 'ใช้งานอยู่',
+      statusRevoked: 'เพิกถอนแล้ว',
+      hostLabel: 'โฮสต์',
+      sessionsLabel: 'เซสชัน',
+      refreshTokensLabel: 'โทเค็นรีเฟรช',
     },
     langEnglish: 'ภาษาอังกฤษ',
     langArabic: 'ภาษาอาหรับ',
@@ -2960,6 +2976,7 @@ export const th: TranslationDictionary = {
       enabledHint: 'เพิ่ม Critical LLM ในรอบที่สองที่ให้คะแนนคำตอบและทำเครื่องหมายประเด็นปัญหาให้ผู้พิพากษา',
       modelLabel: 'นักวิจารณ์รุ่น',
       modelPlaceholder: 'เลือกรูปแบบการวิจารณ์',
+      modelRequired: 'เลือกโมเดลนักวิจารณ์ หรือปิดการตรวจของนักวิจารณ์',
       notRequested: 'ไม่มีการร้องขอนักวิจารณ์สำหรับการตรวจสอบนี้',
     },
     attachments: {
@@ -3480,6 +3497,7 @@ export const th: TranslationDictionary = {
       active_runs: 'การวิ่งที่ใช้งานอยู่',
       dlq_backlog: 'งานค้างของ DLQ',
       connectors_title: 'ขั้วต่อ',
+      never: 'ไม่เคย',
       col: {
         connector: 'ตัวเชื่อมต่อ',
         freshness: 'ความสดชื่น',
@@ -4620,6 +4638,14 @@ export const th: TranslationDictionary = {
       needsAttention: 'ต้องการความสนใจ',
       hasSuggestion: 'มีข้อเสนอแนะ',
       reset: 'รีเซ็ตตัวกรอง',
+      typeLabels: {
+        EMAIL: 'อีเมล',
+        MESSAGE: 'ข้อความ',
+        TICKET: 'ตั๋วงาน',
+        PULL_REQUEST: 'พูลรีเควสต์',
+        ISSUE: 'อิชชู',
+        MEETING: 'การประชุม',
+      },
     },
     row: {
       needsAttention: 'ต้องการความสนใจ',
@@ -5316,6 +5342,8 @@ export const th: TranslationDictionary = {
     description: 'จัดการบัญชีผู้ใช้ บทบาท แผน การยืนยัน และการเข้าถึง',
   },
   adminRoles: {
+    deleteConfirmTitle: 'ลบบทบาทหรือไม่',
+    deleteConfirmDesc: 'บทบาท "{name}" จะถูกลบ การดำเนินการนี้ย้อนกลับไม่ได้',
     title: 'บทบาท',
     description: 'จัดการบทบาทที่กำหนดเองและการอนุญาตที่มอบให้แต่ละบทบาท',
     addRole: 'บทบาทใหม่',
@@ -5342,7 +5370,7 @@ export const th: TranslationDictionary = {
       name: 'ชื่อ',
       namePlaceholder: 'เครื่องมือแก้ไขเนื้อหา',
       slug: 'กระสุน',
-      slugHelp: 'ตัวระบุตัวพิมพ์เล็ก ตัวระบุเคบับไม่สามารถเปลี่ยนแปลงได้ในภายหลัง',
+      slugHelp: 'ตัวพิมพ์ใหญ่ภาษาอังกฤษ ตัวเลข และขีดล่าง ไม่สามารถเปลี่ยนภายหลังได้',
       description: 'คำอธิบาย',
       isAssignable: 'กำหนดให้กับผู้ใช้ได้',
     },
@@ -5380,6 +5408,8 @@ export const th: TranslationDictionary = {
     empty: 'ไม่มีข้อมูลแผนให้บริการ',
     dailyQuota: 'โควต้าโทเค็นรายวัน',
     allowedModels: 'รุ่นที่ได้รับอนุญาต',
+    modelClassesIncluded: 'โมเดลที่รวมอยู่ในแผนของคุณ ตามระดับค่าใช้จ่าย:',
+    someModelsNotIncluded: 'บางโมเดลไม่รวมอยู่ในแผนของคุณ รายการโมเดลในแชทจะระบุไว้',
     allModelsAllowed: 'มีทุกรุ่นในแผนของคุณ',
     featuresIncluded: 'คุณสมบัติที่รวมอยู่',
     noPlanTitle: 'ไม่มีการกำหนดแผน',
@@ -5645,6 +5675,8 @@ export const th: TranslationDictionary = {
       buyLater: 'เมื่อเริ่มแล้ว คุณซื้อเครดิตได้ที่หน้า “แพ็กเกจของฉัน”',
       buyNow: 'คุณซื้อเครดิตได้ที่หน้า “แพ็กเกจของฉัน”',
       buyLink: 'เปิด “แพ็กเกจของฉัน”',
+      trialEnded:
+        'ช่วงทดลองใช้ฟรีของคุณสิ้นสุดแล้ว บัญชีนี้ไม่มีแชตฟรีหรือวิดีโอฟรี โปรดเลือกแพ็กเกจแบบชำระเงินเพื่อใช้ AI ต่อ',
     },
     credit: {
       trialEnded:
@@ -5780,6 +5812,14 @@ export const th: TranslationDictionary = {
       chargedExactly: 'คุณจะถูกเรียกเก็บ {amount}',
       chargedInCurrency: 'จะเรียกเก็บเป็นสกุลเงิน {currency} ยอดที่แน่นอนจะยืนยันตอนชำระเงิน',
       startFailed: 'เราไม่สามารถเริ่มชำระเงินได้โปรดลองอีกครั้ง',
+    },
+    returnPage: {
+      successTitle: 'ยืนยันการชำระเงินแล้ว',
+      successDescription:
+        'การชำระเงินของคุณสำเร็จแล้ว เปิดหน้าการเรียกเก็บเงินเพื่อดูแผนและเครดิตของคุณ หรือปิดหน้านี้ได้เลย',
+      unconfirmedTitle: 'เราไม่สามารถยืนยันการชำระเงินนี้ที่นี่ได้',
+      unconfirmedDescription:
+        'โปรดอย่าเพิ่งชำระเงินซ้ำ เปิดหน้าการเรียกเก็บเงินก่อน หากการชำระเงินสำเร็จ แผนหรือเครดิตของคุณจะแสดงที่นั่น',
     },
     gatewayDialog: {
       title: 'ชำระเงินอย่างปลอดภัย',

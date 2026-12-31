@@ -913,7 +913,8 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
   every other type, an SVG above all, is an `attachment`, and every download carries `X-Content-Type-Options: nosniff`.
   `image/svg+xml` stays an accepted upload type (chat reads it as text, the attachment preview lists it) and is not parsed or
   sanitised here: it is never rendered by us. `publish-copy` copies only `PUBLISHABLE_COPY_MIME_TYPES` (png, jpeg, gif, webp);
-  anything else answers an empty 200 and the share drops the asset.
+  anything else answers an empty 200 and the share drops the asset. It requires `ownerUserId` and copies only that
+  user's file (2026-12-31): never copy by file id alone.
 - **Every stored name is `uniqueStoredName(safeName)`** (clock, `randomUUID()`, the last 120 characters of the name), including
   `share-` copies. Never write `${Date.now()}-${name}` again: two uploads in one millisecond overwrote each other. Old rows keep
   their paths.

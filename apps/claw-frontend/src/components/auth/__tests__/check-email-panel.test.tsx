@@ -81,6 +81,14 @@ describe('CheckEmailPanel', () => {
     expect(screen.getByText(en.auth.checkEmailSubtitleNoAddress)).toBeInTheDocument();
   });
 
+  // The page said "we have sent a confirmation link" right above "we could not send the email".
+  it('does not say the email was sent when it was not', () => {
+    searchParams.value = new URLSearchParams({ email: 'ada@example.com', delivery: 'failed' });
+    renderPanel();
+    expect(screen.getByText(en.auth.checkEmailSubtitleNotSent)).toBeInTheDocument();
+    expect(screen.queryByText(en.auth.checkEmailSubtitle)).toBeNull();
+  });
+
   it('treats an empty email parameter exactly like a missing one', () => {
     searchParams.value = new URLSearchParams({ email: '' });
     renderPanel();

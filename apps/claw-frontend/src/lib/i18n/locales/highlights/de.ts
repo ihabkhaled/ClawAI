@@ -122,7 +122,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     invalidClipCount: 'Gib eine ganze Zahl von 1 bis {max} ein.',
     invalidClipLength: 'Verwende ganze Sekunden von {min} bis {max}, den kürzesten Wert zuerst.',
     invalidCategories: 'Wähle mindestens eine Art von Moment.',
-    invalidModels: 'Wähle mindestens {min} Modelle, um fortzufahren.',
+    invalidModels: fillPluralForms({
+      one: 'Wähle mindestens {count} Modell, um fortzufahren.',
+      other: 'Wähle mindestens {count} Modelle, um fortzufahren.',
+    }),
     narratedNote:
       'Clips gelingen am besten bei gesprochenen Erklärvideos. Bei freier Rede, etwa Interviews, Podcasts oder Livesendungen, kann ein Clip mitten im Satz beginnen oder enden.',
     modelsError: 'Die Liste der nutzbaren Modelle konnte nicht geladen werden.',

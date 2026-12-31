@@ -78,6 +78,11 @@ export const TRANSLATION_SYSTEM_PROMPT = [
 ].join('\n');
 
 export const MARKDOWN_CODE_FENCE = '```';
+/** The opening of a code block: three or more backticks or tildes. */
+export const MARKDOWN_BLOCK_FENCE_PATTERN = /^(?:`{3,}|~{3,})/u;
+export const MARKDOWN_MATH_FENCE = '$$';
+/** A table divider row holds nothing but these. */
+export const MARKDOWN_TABLE_DIVIDER_CHARACTERS_PATTERN = /^[\s>|:-]+$/u;
 /** Opening lines of a fence some models wrap around their whole answer. */
 export const TRANSLATION_WRAPPER_OPENERS: readonly string[] = [
   MARKDOWN_CODE_FENCE,

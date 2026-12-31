@@ -8,6 +8,7 @@ import {
   type MessageRole,
   type Prisma,
 } from '../../../generated/prisma';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { toPostgresSafeJson } from '../../../common/utilities/postgres-safe-text.utility';
 import { toPostgresSafeMessage } from '../utilities/postgres-safe-message.utility';
 import { type CreateMessageData } from '../types/chat-messages.types';
@@ -178,7 +179,7 @@ export class ChatMessagesRepository {
     take: number,
   ): Promise<Array<{ id: string; role: MessageRole; content: string; createdAt: Date }>> {
     return this.prisma.chatMessage.findMany({
-      where: { threadId, content: { contains: term, mode: 'insensitive' } },
+      where: { threadId, content: { contains: escapeLikePattern(term), mode: 'insensitive' } },
       select: { id: true, role: true, content: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take,
@@ -211,12 +212,8 @@ export class ChatMessagesRepository {
     });
   }
 
-  /** `usedOnly` leaves out the replies the user did not pick, as a share does. */
-  async countByThreadId(threadId: string, usedOnly = false): Promise<number> {
-    const used = usedOnly
-      ? await withoutUnusedReplies(this.prisma, this.settings, { threadId })
-      : {};
-    return this.prisma.chatMessage.count({ where: { threadId, ...used } });
+  async countByThreadId(threadId: string): Promise<number> {
+    return this.prisma.chatMessage.count({ where: { threadId } });
   }
 
   /** Whether the user message `sourceMessageId` got an answer (or an error row) at or after `since`. */

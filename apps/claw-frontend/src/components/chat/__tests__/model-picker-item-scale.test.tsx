@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ModelPickerItem } from '@/components/chat/model-picker-item';
 import { ParallelModelRowView } from '@/components/chat/parallel-model-row';
+import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
 import type { GroupedModels, ModelPickerOption } from '@/types';
 
 vi.mock('@/lib/i18n/use-translation', () => ({
@@ -54,6 +55,20 @@ describe('ModelPickerItem size (ADR-234)', () => {
     expect(name).toHaveClass('truncate-fixed', 'sm:min-w-[4rem]');
     expect(name.className).not.toContain('shrink-0');
     expect(name.className).not.toMatch(/(^| )flex-1/);
+  });
+
+  // A locked row also carries its label: badges on top of it cut the size down to one character.
+  it('gives a locked row its width for the size, not for capability badges', () => {
+    const row = {
+      scale: SCALE,
+      capabilities: [ModelCapabilityBadge.Vision],
+      specifications: ['Thinking'],
+    };
+    renderItem({ ...row, isLocked: true, lockedLabel: 'Not on your plan' });
+
+    expect(screen.getByTestId('model-scale')).toHaveTextContent('256K context');
+    expect(screen.queryByTestId('model-capability-badges')).toBeNull();
+    expect(screen.queryByText('Thinking')).toBeNull();
   });
 
   it('lets the name fill the row when it has no size beside it', () => {

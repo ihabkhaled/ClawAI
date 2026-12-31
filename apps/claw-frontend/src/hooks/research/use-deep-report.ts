@@ -10,7 +10,11 @@ import type { UseDeepReportReturn } from '@/types/deep-research-report.types';
 import { deepReportPollMs } from '@/utilities/deep-research-report.utility';
 
 /** One finished report: which version and language are on screen, and the owner's edit of it. */
-export function useDeepReport(jobId: string, written: string): UseDeepReportReturn {
+export function useDeepReport(
+  jobId: string,
+  written: string,
+  isWritten = true,
+): UseDeepReportReturn {
   const client = useQueryClient();
   const [version, setVersion] = useState<number | null>(null);
   const [locale, setLocale] = useState<Locale | null>(null);
@@ -20,6 +24,8 @@ export function useDeepReport(jobId: string, written: string): UseDeepReportRetu
   const view = useQuery({
     queryKey: viewKey,
     queryFn: () => deepResearchReportRepository.view(jobId),
+    // The server refuses the versions of a report nobody wrote (409).
+    enabled: isWritten,
   });
   const revision = view.data?.revision ?? 0;
   const chosenVersion = version ?? revision;

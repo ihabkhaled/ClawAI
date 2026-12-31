@@ -122,10 +122,24 @@ function affordableTokensOf(
     : Math.floor((creditMicroUsd * AFFORDABILITY_TOKENS_PER_MILLION) / blended);
 }
 
+/** Does the bought credit, without the plan's own, buy the rule's tokens of this model? */
+function boughtCreditCovers(
+  facts: AffordabilityPlanFacts,
+  price: ModelTokenPrice,
+  rule: AffordabilityRule,
+): boolean {
+  return affordableTokensOf(price, Math.max(0, facts.boughtCreditMicroUsd), rule) >= rule.tokens;
+}
+
+function isOutsideClasses(facts: AffordabilityPlanFacts, price: ModelTokenPrice): boolean {
+  return facts.allowedCostClasses !== null && !facts.allowedCostClasses.includes(price.costClass);
+}
+
 /**
- * The models outside a cost-class plan's classes that bought credit opens (ADR-350): the usable credit buys enough
- * tokens and no administrator forced the model or its class off. A class list only keeps models a plan cannot pay
- * for off it, and here the user pays; an allow-list or a deny-all plan is an administrator's choice and stays shut.
+ * The models outside a cost-class plan's classes that bought credit opens (ADR-350): the bought credit alone buys
+ * enough tokens, so a tiny top-up opens nothing, and no administrator forced the model or its class off. A class list
+ * only keeps models a plan cannot pay for off it, and here the user pays; an allow-list or a deny-all plan is an
+ * administrator's choice and stays shut.
  */
 export function creditUnlockedModels(
   facts: AffordabilityPlanFacts,
@@ -135,21 +149,20 @@ export function creditUnlockedModels(
   if (facts.boughtCreditMicroUsd <= 0 || facts.allowedCostClasses === null) {
     return [];
   }
-  const classes = new Set(facts.allowedCostClasses);
   const hide = new Set(facts.hide.map(normaliseOverride));
-  const credit = usableCreditMicroUsd(facts, rule);
   return prices.filter(
     (price) =>
-      !classes.has(price.costClass) &&
+      isOutsideClasses(facts, price) &&
       !hide.has(price.costClass) &&
       !hide.has(normaliseOverride(`${price.provider}/${price.model}`)) &&
-      affordableTokensOf(price, credit, rule) >= rule.tokens,
+      boughtCreditCovers(facts, price, rule),
   );
 }
 
 /**
  * The priced models the plan's own credit hides and the bought credit shows again (ADR-350). They are open only
  * because of bought credit, exactly like a model opened outside the classes, so no automatic pick may use one.
+ * Inside the plan's classes the two credits count together; outside them the bought credit must be enough alone.
  */
 export function modelsShownByBoughtCredit(
   facts: AffordabilityPlanFacts,
@@ -165,7 +178,11 @@ export function modelsShownByBoughtCredit(
   const stillHidden = keysOf(hiddenModelsForPlan(facts, prices, rule));
   return prices.filter((price) => {
     const key = normaliseOverride(`${price.provider}/${price.model}`);
-    return without.has(key) && !stillHidden.has(key);
+    return (
+      without.has(key) &&
+      !stillHidden.has(key) &&
+      (!isOutsideClasses(facts, price) || boughtCreditCovers(facts, price, rule))
+    );
   });
 }
 

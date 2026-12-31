@@ -9,6 +9,9 @@ import type { ComposerToolbarProps } from '@/types';
 vi.mock('@/components/chat/composer-plus-menu', () => ({
   ComposerPlusMenu: () => <div data-testid="plus-menu" />,
 }));
+vi.mock('@/components/chat/composer-effort-chip', () => ({
+  ComposerEffortChip: () => null,
+}));
 vi.mock('@/components/chat/composer-research-chip', () => ({
   ComposerResearchChip: () => <div data-testid="research-chip" />,
 }));

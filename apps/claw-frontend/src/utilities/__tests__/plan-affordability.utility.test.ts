@@ -4,6 +4,7 @@ import { AffordabilityOverrideMode } from '@/enums';
 import {
   affordabilityModelKey,
   draftToRule,
+  invalidDraftFields,
   overrideModeOf,
   withOverride,
 } from '@/utilities/plan-affordability.utility';
@@ -32,5 +33,19 @@ describe('plan affordability helpers', () => {
       inputShareBps: 8_000,
     });
     expect(draftToRule({ tokens: '0', inputShare: '101', periodDays: 'x' })).toEqual({});
+  });
+});
+
+describe('invalidDraftFields', () => {
+  it('names every typed value the preview cannot use', () => {
+    expect(invalidDraftFields({ tokens: '0', inputShare: '150', periodDays: '367' })).toEqual([
+      'tokens',
+      'inputShare',
+      'periodDays',
+    ]);
+  });
+
+  it('accepts blanks and values in range', () => {
+    expect(invalidDraftFields({ tokens: '', inputShare: '100', periodDays: '' })).toEqual([]);
   });
 });

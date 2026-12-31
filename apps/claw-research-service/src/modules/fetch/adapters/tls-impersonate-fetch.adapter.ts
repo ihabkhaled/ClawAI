@@ -9,6 +9,7 @@ import {
 import { ImpersonatingHttpClient } from '../../../common/utilities/impit-client.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
 import { TLS_IMPERSONATE_BROWSER } from '../constants/fetch-strategy.constants';
+import { assertHopNotBlocked } from '../utilities/assert-domain-allowed.utility';
 import { parseMimeType, readLimitedBody } from '../utilities/limited-body.utility';
 import { buildResultFromRawBody } from '../utilities/raw-body-result.utility';
 import { followRedirectsSafely } from '../utilities/safe-redirect.utility';
@@ -38,6 +39,7 @@ export class TlsImpersonateFetchAdapter implements FetchStrategyAdapter {
     const { response, finalUrl } = await followRedirectsSafely(
       request.url,
       async (url) => {
+        assertHopNotBlocked(url);
         const exchange = await this.client.get(url, timeoutMs);
         return { status: exchange.status, location: exchange.location, response: exchange };
       },

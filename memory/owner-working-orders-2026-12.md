@@ -76,7 +76,10 @@ parked on the 28th are still parked is _Unknown - ask the owner and record the a
 
 **What happened.** The owner ordered testing and validation to be split across many sub-agents instead of run in one.
 
-**The durable lesson.** A long list of rounds is listed first, cut up and run at once; the writer of code fixes its own bugs.
+**The durable lesson.** Made VERY STRICT the same day: list and split the rounds, test everything, collect every bug, fix
+them all at once, recheck locally, push once, smoke check production only. This replaces "each agent fixes its own
+bugs as it finds them". In big testing or long work there is also no step-by-step commit or push to look like progress:
+one push when the whole batch is satisfactory (a deploy takes about an hour).
 
 **How to apply.** [Rule 48, Parallel test rounds](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds) and
 [the runbook](../skills/run-parallel-test-rounds.md).

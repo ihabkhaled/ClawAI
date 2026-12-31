@@ -827,6 +827,7 @@
   }
 
   .editorial-routing-rail {
+    container: routing-rail / inline-size;
     margin-block: clamp(3rem, 8vw, 6rem);
     border-block: 1px solid var(--editorial-rule);
     padding-block: clamp(1.75rem, 5vw, 3.5rem);
@@ -1612,7 +1613,10 @@
       display: grid;
       gap: 0.2rem;
     }
+  }
 
+  /* The rail sits beside a side menu on some pages, so its columns follow its own width. */
+  @container routing-rail (min-width: 40rem) {
     .editorial-routing-rail__caption {
       grid-template-columns: minmax(0, 0.8fr) minmax(18rem, 1fr);
       align-items: end;

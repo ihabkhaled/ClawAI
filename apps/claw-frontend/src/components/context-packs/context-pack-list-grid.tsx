@@ -2,6 +2,7 @@ import { BookOpen } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { ContextPackListGridProps } from '@/types';
 import { formatTimeAgo } from '@/utilities';
 
@@ -9,6 +10,7 @@ export function ContextPackListGrid({
   packs,
   onSelectPack,
 }: ContextPackListGridProps): React.ReactElement {
+  const locale = useDisplayLocale();
   return (
     <div className="@container">
       <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @4xl:grid-cols-3">
@@ -52,7 +54,7 @@ export function ContextPackListGrid({
                 ) : (
                   <span />
                 )}
-                <span title={pack.updatedAt}>{formatTimeAgo(pack.updatedAt)}</span>
+                <span title={pack.updatedAt}>{formatTimeAgo(pack.updatedAt, locale)}</span>
               </div>
             </CardContent>
           </Card>

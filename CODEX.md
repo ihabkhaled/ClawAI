@@ -20,6 +20,8 @@ Every agent starts here. This file routes. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md
 > **Testing is not optional.** Unit tests are one of 15 QA lanes. Walk them all and
 > record `docs/qa-evidence/<date>-<slug>.md` before calling anything done — start at
 > [`QA-WORKFLOW.md`](QA-WORKFLOW.md) ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)).
+> **VERY STRICT:** split test rounds, test all, fix all at once, one push, prod smoke only
+> ([rules/48](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
 
 ## Identity
 

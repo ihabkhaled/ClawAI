@@ -224,6 +224,12 @@ rather than the whole private network.
 proves nothing about where the body actually came from: a public page that 302s
 to a metadata endpoint passes the first check and fails the second.
 
+**The domain lists follow redirects too (2026-12-31).** The operator's lists and the admin block list are asked again
+on every hop of the plain and impit tiers before it is requested (`assertHopNotBlocked`), and for the address any tier
+ended on (`enforcePolicyAfterRedirect`), before the page is stored or served. A link the user pasted (`USER_LINK`)
+keeps its robots.txt exception and nothing else. A cached page is judged by its final address as well, so a site
+blocked later is not served from the cache. The refusal stays 403 `DOMAIN_BLOCKED` or `DOMAIN_NOT_ALLOWED`.
+
 **DNS rebinding (TD-031, closed).** `followRedirectsSafely` resolves each hop's
 host once (`dns-guard.utility`), refuses it when any answer is non-public
 (`ip-address.utility` works on address bytes, so every IPv4-mapped spelling,
@@ -607,6 +613,9 @@ Documented in `.claude/Integrations/search-orchestration__MASTER_PLAN.md`. Summa
 - `POST /api/v1/internal/research/page-pictures` (`PagePicturesInternalController`, [ADR-359](../13-adr/adr-359-picture-cards-are-our-own-checked-copies.md)): `{urls}` (at most 50)
   -> `{pictures: [{url, pictureUrl}]}`, the picture each page names for itself (`page_cache.pictureUrl`, filled by
   `pagePictureUrl`). Cache only: it opens no page and spends no allowance. The operator's domain list applies to both addresses.
+- `POST /api/v1/internal/research/page-pictures/allowed` (same guard and body): `{urls}` -> `{allowed: [url]}`, the
+  addresses the domain lists allow. file-service follows a picture's redirects and knows no list, so chat-service asks
+  here where a picture ended and drops it when the answer is no or does not come.
 - `POST /api/v1/internal/research/runs` (`ResearchInternalController`):
   `@Public()` + `ServiceTokenGuard`, body = the run DTO plus `userId`. This is
   how chat-service runs research for ordinary users; the user route
@@ -1532,6 +1541,8 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
   that fails keeps what was read and adds a warning, the first page failing fails the call. PAGES_IN_ONE_CALL sends one request
   naming how many pages. A provider that cannot go deeper (NONE, PAGES_IN_ONE_CALL) answers nothing, with no call, for a
   deeper-page search (`start` above 0). `onNetworkCall` runs before each request, so each page is one `WEB_SEARCH` unit.
+  A PAGES_IN_ONE_CALL request is billed by the vendor per page, so it reports its pages (`billedPages`): that many units,
+  gate tickets and calls of the vendor's day are taken before it is sent, all or none (2026-12-31).
 - **Errors**: out of credit, rate limited and retryable statuses become a `GenericHttpSearchError` whose fixed message carries
   402, 429 or 503, which the search execution already acts on (`classifySearchError`, the breaker: 402 opens the long
   cool-down). One provider out of credit never fails a search: the others answer and the warning is a fixed sentence. The URL
@@ -2161,6 +2172,15 @@ empty, so no job has any yet.
   (needs the written report). Their money would only be set aside, so they must not be listed as implemented.
 - Tests: `deep-job-options.spec.ts`, `deep-job-ledger.postgres.spec.ts`.
 
+## Update 2026-12-31 - a cancel stops the pages of the current wave
+
+`DeepJobPagesManager` asks the job's lease (`mayStart`) before each page and each platform link, not only between
+waves. After a cancel, "Finish now" or a takeover no further page starts; one already being read finishes. A page that
+never started is deferred: its place in the page cap is given back. The bandwidth pause is skipped too.
+
+**More pages than the cap is not a broken cap.** The cap counts pages the job opened (`pagesUsed`). Sources whose text
+came with the search results add to `pagesRead` and `pagesAttempted` only; the job page shows their number apart.
+
 ## Update 2026-12-30 - source access: page passages, provider text in Deep research, honest counts
 
 Why: a large Deep research job found 426 sources, tried 100 (its page cap) and read 90, and the report
@@ -2424,7 +2444,7 @@ The cap above covered SerpAPI only, and a search built without the counter asked
 | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
 | SerpAPI                                      | `research:serpapi:calls:<date>` (unchanged)       | `research.search.serpApiDailyCallCap` (8)         |
 | Tavily, Exa, Firecrawl, Brave                | `research:search:calls:<KIND>:<date>`             | `research.search.paidProviderDailyCallCap` (5000) |
-| Generic HTTP                                 | `research:search:calls:<vendor or row id>:<date>` | `research.search.paidProviderDailyCallCap` (5000) |
+| Generic HTTP (one per billed page)           | `research:search:calls:<vendor or row id>:<date>` | `research.search.paidProviderDailyCallCap` (5000) |
 | SearXNG, Ollama web with no price on the row | not counted                                       | -                                                 |
 
 The cap is per vendor, not one total. 0 asks no such vendor. An unreadable counter leaves every paid vendor out, so a Redis outage leaves only the free providers. Connection tests, the admin "try this provider" search, the out-of-credit recheck and the paid platform reads of a Deep research job (`vendor-read`) are not counted here.

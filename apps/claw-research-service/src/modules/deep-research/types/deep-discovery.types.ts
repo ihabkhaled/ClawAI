@@ -270,3 +270,12 @@ export type BudgetShares = {
   take: () => number | null;
   giveBack: (share: number | null) => void;
 };
+
+/** Which pages of one wave got their turn, and whether any more may start. */
+export type PageTurns = {
+  started: Set<string>;
+  over: () => boolean;
+  /** Ends the phase now: nothing more starts, what is being read is left to finish. */
+  stop: () => void;
+  begin: (id: string) => void;
+};

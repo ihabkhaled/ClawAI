@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
+import type { HttpResponse } from '../../../common/types/http-client.type';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import {
   ATTACHMENT_LOOKUP_TIMEOUT_MS,
   FILE_CELLS_PATH,
   FILE_INGESTION_STATE_PATH,
+  FILE_REFUSED_STATUSES,
   FILE_TEXT_ONLY_CONTENT_PATH,
 } from '../constants/attachment-modality.constants';
 import type { FileIngestionStateWire } from '../types/attachment-modality.types';
@@ -42,6 +44,17 @@ export class AttachmentInfoClient {
     return answers.filter((mime): mime is string => mime !== null);
   }
 
+  /** The files file-service says this user does not have. One it could not answer for is not named. */
+  async refusedIds(fileIds: readonly string[], userId: string): Promise<string[]> {
+    const answers = await Promise.all(
+      fileIds.map(async (fileId) => {
+        const response = await this.request(FILE_INGESTION_STATE_PATH, fileId, userId);
+        return response !== null && FILE_REFUSED_STATUSES.has(response.status) ? fileId : null;
+      }),
+    );
+    return answers.filter((fileId): fileId is string => fileId !== null);
+  }
+
   /** The attachments' derived text (transcript, OCR, document) without their bytes. */
   async textOnly(fileIds: readonly string[], userId: string): Promise<FileContentResponse[]> {
     const answers = await Promise.all(
@@ -62,8 +75,18 @@ export class AttachmentInfoClient {
   }
 
   private async get<T>(path: string, fileId: string, userId: string): Promise<T | null> {
+    const response = await this.request<T>(path, fileId, userId);
+    return response?.ok === true ? response.data : null;
+  }
+
+  /** Null when file-service did not answer in time. */
+  private async request<T>(
+    path: string,
+    fileId: string,
+    userId: string,
+  ): Promise<HttpResponse<T> | null> {
     try {
-      const response = await httpRequest<T>({
+      return await httpRequest<T>({
         url: `${AppConfig.get().FILE_SERVICE_URL}${path
           .replace('{FILE_ID}', encodeURIComponent(fileId))
           .replace('{USER_ID}', encodeURIComponent(userId))}`,
@@ -71,7 +94,6 @@ export class AttachmentInfoClient {
         headers: { Authorization: buildInterServiceAuthHeader() },
         timeoutMs: ATTACHMENT_LOOKUP_TIMEOUT_MS,
       });
-      return response.ok ? response.data : null;
     } catch (error: unknown) {
       this.logger.warn(
         `get: fileId=${fileId} unavailable — ${error instanceof Error ? error.name : 'error'}`,

@@ -369,6 +369,10 @@ export const pt: TranslationDictionary = {
       'Não foi possível concluir o início de sessão. Verifique a sua ligação e tente novamente dentro de momentos.',
     checkEmailTitle: 'Confirme o seu endereço de email',
     checkEmailSubtitle: 'A sua conta foi criada. Enviámos uma ligação de confirmação para:',
+    checkEmailSubtitleNotSent:
+      'A sua conta foi criada, mas ainda não foi possível enviar o e-mail de confirmação. O seu endereço:',
+    checkEmailSubtitleNotSentNoAddress:
+      'A sua conta foi criada, mas ainda não foi possível enviar o e-mail de confirmação.',
     checkEmailSubtitleNoAddress:
       'A sua conta foi criada. Enviámos uma ligação de confirmação para o endereço com que se registou.',
     checkEmailBlockedTitle: 'Ainda não pode iniciar sessão',
@@ -1336,6 +1340,8 @@ export const pt: TranslationDictionary = {
         genericWithCode: 'Algo deu errado (código {code}). Tente de novo.',
       },
     },
+    threadMissingTitle: 'Conversa não encontrada',
+    threadMissingDescription: 'Ela foi excluída ou você não tem acesso a ela.',
     threadDeleted: 'Conversa excluída',
     threadDeleteFailed: 'Falha ao excluir conversa',
     threadUpdateFailed: 'Falha ao atualizar conversa',
@@ -1350,6 +1356,8 @@ export const pt: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'O seu teste gratuito terminou. Escolha um plano pago para continuar a usar a IA.',
+      attachmentNotFound:
+        'Um arquivo anexado não está disponível. Remova-o, anexe-o novamente e reenvie.',
       messageNotEditable: 'Só pode editar a sua própria mensagem.',
       messageEditUnchanged: 'A mensagem não foi alterada.',
       dailyTokenLimitExceeded: 'Você excedeu seu limite diário de tokens.',
@@ -1494,6 +1502,7 @@ export const pt: TranslationDictionary = {
       videoNote: 'Nota de vídeo',
       video: 'Vídeo',
       stillUploadingRefusal: 'Aguarde o anexo terminar de ser enviado antes de enviar a mensagem.',
+      failedRefusal: 'Um anexo falhou. Remova-o ou anexe-o novamente antes de enviar.',
       tooMany: 'Você pode anexar até {max} arquivos por mensagem.',
       remove: 'Remover {name}',
       cancelUpload: 'Cancelar o envio de {name}',
@@ -1848,6 +1857,8 @@ export const pt: TranslationDictionary = {
     redactedPlaceholder: '(censurado — conteúdo oculto)',
   },
   connectors: {
+    deleteConfirmTitle: 'Excluir o conector?',
+    deleteConfirmDesc: '"{name}" e seus modelos serão removidos. Isso não pode ser desfeito.',
     title: 'Conectores',
     description: 'Gerencie suas conexões com provedores de IA',
     createConnector: 'Criar Conector',
@@ -2044,7 +2055,8 @@ export const pt: TranslationDictionary = {
     uploadFailed: 'Falha ao enviar arquivo',
     loadFailed: 'Falha ao carregar arquivos.',
     loadingFiles: 'Carregando arquivos...',
-    allTypesAccepted: 'Todos os tipos de arquivo aceitos',
+    acceptedTypes:
+      'Documentos, imagens, áudio, vídeo, código e arquivos compactados. Alguns tipos de arquivo não são compatíveis.',
     chunkIndex: 'Trecho #{index}',
     chunksTitle: 'Trechos do arquivo',
     dropFileHere: 'Solte o arquivo aqui',
@@ -2492,6 +2504,8 @@ export const pt: TranslationDictionary = {
     ipAddress: 'Endereço IP',
   },
   admin: {
+    deactivateConfirmTitle: 'Desativar o usuário?',
+    deactivateConfirmDesc: '{username} será desconectado e não poderá entrar até ser reativado.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2918,6 +2932,12 @@ export const pt: TranslationDictionary = {
       rename: 'Renomear',
       scopesHeading: 'Escopos',
       revokedBanner: 'Este dispositivo foi revogado',
+      lastSeen: 'Visto por último: {time}',
+      statusActive: 'Ativo',
+      statusRevoked: 'Revogado',
+      hostLabel: 'Host',
+      sessionsLabel: 'Sessões',
+      refreshTokensLabel: 'Tokens de atualização',
     },
     langEnglish: 'Inglês',
     langArabic: 'Árabe',
@@ -3136,6 +3156,7 @@ export const pt: TranslationDictionary = {
         'Adiciona um segundo LLM crítico que pontua a resposta e sinaliza problemas para o juiz.',
       modelLabel: 'Modelo do crítico',
       modelPlaceholder: 'Selecionar modelo do crítico',
+      modelRequired: 'Escolha um modelo do crítico ou desative a revisão do crítico.',
       notRequested: 'O crítico não foi solicitado para esta revisão.',
     },
     attachments: {
@@ -3690,6 +3711,7 @@ export const pt: TranslationDictionary = {
       active_runs: 'Execuções ativas',
       dlq_backlog: 'Fila de DLQ',
       connectors_title: 'Conectores',
+      never: 'Nunca',
       col: {
         connector: 'Conector',
         freshness: 'Frescor',
@@ -4859,6 +4881,14 @@ export const pt: TranslationDictionary = {
       needsAttention: 'Requer atenção',
       hasSuggestion: 'Tem sugestão',
       reset: 'Redefinir filtros',
+      typeLabels: {
+        EMAIL: 'E-mail',
+        MESSAGE: 'Mensagem',
+        TICKET: 'Ticket',
+        PULL_REQUEST: 'Pull request',
+        ISSUE: 'Issue',
+        MEETING: 'Reunião',
+      },
     },
     row: {
       needsAttention: 'Requer atenção',
@@ -5576,6 +5606,8 @@ export const pt: TranslationDictionary = {
     description: 'Gerencie contas de usuário, funções, planos, verificação e acesso',
   },
   adminRoles: {
+    deleteConfirmTitle: 'Excluir a função?',
+    deleteConfirmDesc: 'A função "{name}" será removida. Isso não pode ser desfeito.',
     title: 'Funções',
     description: 'Gerencie funções personalizadas e as permissões concedidas a cada uma.',
     addRole: 'Nova função',
@@ -5602,7 +5634,7 @@ export const pt: TranslationDictionary = {
       name: 'Nome',
       namePlaceholder: 'Editor de conteúdo',
       slug: 'Identificador',
-      slugHelp: 'Identificador em minúsculas, formato kebab-case. Não pode ser alterado depois.',
+      slugHelp: 'Letras maiúsculas, números e sublinhados. Não pode ser alterado depois.',
       description: 'Descrição',
       isAssignable: 'Atribuível a usuários',
     },
@@ -5640,6 +5672,9 @@ export const pt: TranslationDictionary = {
     empty: 'Nenhuma informação de plano disponível.',
     dailyQuota: 'Cota diária de tokens',
     allowedModels: 'Modelos permitidos',
+    modelClassesIncluded: 'Modelos incluídos no seu plano, por nível de custo:',
+    someModelsNotIncluded:
+      'Alguns modelos não estão incluídos no seu plano. A lista de modelos do chat assinala-os.',
     allModelsAllowed: 'Todos os modelos estão disponíveis no seu plano.',
     featuresIncluded: 'Recursos incluídos',
     noPlanTitle: 'Nenhum plano atribuído',
@@ -5918,6 +5953,8 @@ export const pt: TranslationDictionary = {
       buyLater: 'Quando começar, você poderá comprar crédito na página Meu plano.',
       buyNow: 'Você pode comprar crédito na página Meu plano.',
       buyLink: 'Abrir Meu plano',
+      trialEnded:
+        'Seu teste gratuito terminou. Esta conta não inclui chat nem vídeo grátis. Escolha um plano pago para continuar usando a IA.',
     },
     credit: {
       trialEnded:
@@ -6063,6 +6100,14 @@ export const pt: TranslationDictionary = {
       chargedInCurrency:
         'A cobrança será feita em {currency}. O valor exato é confirmado no pagamento.',
       startFailed: 'Não foi possível iniciar o pagamento. Tente novamente.',
+    },
+    returnPage: {
+      successTitle: 'Pagamento confirmado',
+      successDescription:
+        'O seu pagamento foi concluído. Abra o Faturamento para ver o seu plano e o seu crédito. Também pode fechar esta página.',
+      unconfirmedTitle: 'Não conseguimos confirmar este pagamento aqui',
+      unconfirmedDescription:
+        'Não pague de novo por agora. Abra primeiro o Faturamento: se o pagamento foi concluído, o seu plano ou crédito aparece lá.',
     },
     gatewayDialog: {
       title: 'Pagamento seguro',

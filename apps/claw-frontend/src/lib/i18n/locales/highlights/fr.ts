@@ -122,7 +122,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     invalidClipCount: 'Saisissez un nombre entier de 1 à {max}.',
     invalidClipLength: 'Utilisez des secondes entières de {min} à {max}, la plus courte d’abord.',
     invalidCategories: 'Choisissez au moins un type de moment.',
-    invalidModels: 'Choisissez au moins {min} modèles pour continuer.',
+    invalidModels: fillPluralForms({
+      one: 'Choisissez au moins {count} modèle pour continuer.',
+      other: 'Choisissez au moins {count} modèles pour continuer.',
+    }),
     narratedNote:
       'Les extraits sont les meilleurs sur une vidéo narrée. Dans une parole non écrite, comme une interview, un podcast ou une émission en direct, un extrait peut commencer ou finir au milieu d’une phrase.',
     modelsError: 'Impossible de charger la liste des modèles disponibles.',

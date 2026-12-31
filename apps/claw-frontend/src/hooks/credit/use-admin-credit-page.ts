@@ -19,8 +19,8 @@ export function useAdminCreditPage(): UseAdminCreditPageReturn {
     }
     const userId = adjustmentForm.state.userId.trim();
     walletLookup.lookup(userId);
-    walletLookup.adjust(userId, request);
-    adjustmentForm.reset();
+    // A refused adjustment keeps what was typed, so it can be corrected.
+    walletLookup.adjust(userId, request, adjustmentForm.reset);
   };
 
   return { walletLookup, adjustmentForm, submitAdjustment, t, locale };

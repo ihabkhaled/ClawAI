@@ -180,7 +180,7 @@
         "TurnCharge",
         "VideoStoryRefund"
       ],
-      "testFiles": 803,
+      "testFiles": 810,
       "testRunner": "vitest"
     },
     {
@@ -261,7 +261,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 65,
+      "testFiles": 66,
       "testRunner": "vitest"
     },
     {
@@ -294,7 +294,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 214,
+      "testFiles": 215,
       "testRunner": "vitest"
     },
     {
@@ -650,7 +650,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 113,
+      "endpointCount": 114,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -704,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 415,
+      "testFiles": 417,
       "testRunner": "vitest"
     },
     {

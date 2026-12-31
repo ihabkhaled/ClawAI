@@ -81,3 +81,29 @@ describe('CreditAccountService.getWallet — freeAllowance (ADR-142)', () => {
     await expect(service.getWallet('ghost')).rejects.toBeInstanceOf(EntityNotFoundException);
   });
 });
+
+describe('CreditAccountService.adjust — the user must exist', () => {
+  it('refuses an unknown user id before any wallet or ledger row is written', async () => {
+    const ensure = vi.fn();
+    const applyCredit = vi.fn();
+    const service = new CreditAccountService(
+      { ensure, applyCredit } as unknown as CreditWalletService,
+      {} as unknown as CreditGrantService,
+      {} as unknown as CreditLedgerRepository,
+      { findUserById: vi.fn().mockResolvedValue(null) } as unknown as AuthRepository,
+      {} as unknown as SystemSettingService,
+      {} as unknown as CreditFreeAllowanceService,
+    );
+
+    await expect(
+      service.adjust({
+        userId: 'nobody-xyz',
+        amountMicroUsd: 1_000_000n,
+        reason: 'goodwill credit',
+        actorUserId: 'admin-1',
+      }),
+    ).rejects.toBeInstanceOf(EntityNotFoundException);
+    expect(ensure).not.toHaveBeenCalled();
+    expect(applyCredit).not.toHaveBeenCalled();
+  });
+});

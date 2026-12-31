@@ -103,6 +103,8 @@ export function useMessageComposer(props: MessageComposerProps): UseMessageCompo
       removeLabel: t('chat.quote.remove'),
     },
     allowEmptySubmit: extraInputCount > 0,
+    replaceNotice:
+      props.isAnswering === true && hasSendable ? t('chat.composerMenu.sendStopsAnswer') : null,
     placeholder: t('chat.composerPlaceholder'),
     sendLabel: t('chat.sendMessage'),
     uploadingLabel: state.isUploadingAttachment ? t('chat.attachment.uploading') : null,

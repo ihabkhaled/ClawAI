@@ -89,6 +89,13 @@ export const DATABASE_FAILURE_MESSAGE =
 
 // Shapes of Prisma and Postgres error text. Matching the text, not the class, covers
 // errors that were re-thrown as plain Error or serialised on the way up.
+/** The web's allow-listed key for that sentence. */
+export const PROVIDER_REQUEST_FAILED_MESSAGE_KEY = 'chat.allProvidersFailed';
+
+/** A transport failure's own text names a host or an address: never shown to a user. */
+export const TRANSPORT_FAILURE_PATTERN =
+  /did not resolve to any address|getaddrinfo|\bE(?:NOTFOUND|CONNREFUSED|CONNRESET|TIMEDOUT|AI_AGAIN|HOSTUNREACH|NETUNREACH)\b|refusing (?:the )?(?:internal host|cloud metadata|protocol)|answered with a redirect|^fetch failed$/iu;
+
 export const DATABASE_FAILURE_PATTERN =
   /\bprisma\b|PrismaClient|Invalid `|invalid input (syntax|value)|violates (unique|foreign key|check|not-null)|duplicate key value|relation "|column "|SQLSTATE|\bP20\d\d\b/iu;
 

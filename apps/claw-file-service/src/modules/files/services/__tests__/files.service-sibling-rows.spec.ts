@@ -18,6 +18,7 @@ vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: vi.fn(() => ({ FILE_RETENTION_DAYS: 30 })) },
 }));
 
+const OWNER = 'user-1';
 const PNG_BASE64 = Buffer.from('\u0089PNG\r\n\u001a\nbytes', 'latin1').toString('base64');
 
 describe('FilesService rows that no extraction job follows', () => {
@@ -71,7 +72,7 @@ describe('FilesService rows that no extraction job follows', () => {
   });
 
   it('stores a published share copy COMPLETED and without expiry', async () => {
-    await service.createPublishedCopy('source');
+    await service.createPublishedCopy('source', OWNER);
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -85,14 +86,14 @@ describe('FilesService rows that no extraction job follows', () => {
   it('never makes a public copy of media fetched from a platform', async () => {
     source = { ...source, provenance: { origin: 'platform', platform: 'youtube' } };
 
-    expect(await service.createPublishedCopy('source')).toBeNull();
+    expect(await service.createPublishedCopy('source', OWNER)).toBeNull();
     expect(create).not.toHaveBeenCalled();
   });
 
   it('a copy keeps the origin of its source', async () => {
     source = { ...source, provenance: { origin: 'link' } };
 
-    await service.createPublishedCopy('source');
+    await service.createPublishedCopy('source', OWNER);
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ provenance: { origin: 'link' } }),

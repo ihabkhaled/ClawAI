@@ -363,6 +363,8 @@ export const ar: TranslationDictionary = {
       'تعذّر إتمام تسجيل الدخول. يرجى التحقق من اتصالك بالإنترنت والمحاولة مجددًا بعد قليل.',
     checkEmailTitle: 'تأكيد بريدك الإلكتروني',
     checkEmailSubtitle: 'تم إنشاء حسابك. أرسلنا رابط التأكيد إلى:',
+    checkEmailSubtitleNotSent: 'تم إنشاء حسابك، لكن تعذّر إرسال رسالة التأكيد حتى الآن. عنوانك:',
+    checkEmailSubtitleNotSentNoAddress: 'تم إنشاء حسابك، لكن تعذّر إرسال رسالة التأكيد حتى الآن.',
     checkEmailSubtitleNoAddress: 'تم إنشاء حسابك. أرسلنا رابط التأكيد إلى العنوان الذي سجّلت به.',
     checkEmailBlockedTitle: 'لا يمكنك تسجيل الدخول بعد',
     checkEmailBlockedBody:
@@ -1266,6 +1268,8 @@ export const ar: TranslationDictionary = {
         genericWithCode: 'حدث خطأ ما (الرمز {code}). يرجى المحاولة مرة أخرى.',
       },
     },
+    threadMissingTitle: 'المحادثة غير موجودة',
+    threadMissingDescription: 'تم حذفها أو ليس لديك إذن بفتحها.',
     threadDeleted: 'تم حذف المحادثة',
     threadDeleteFailed: 'فشل حذف المحادثة',
     threadUpdateFailed: 'فشل تحديث المحادثة',
@@ -1280,6 +1284,7 @@ export const ar: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'انتهت فترتك التجريبية المجانية. اختر خطة مدفوعة لمواصلة استخدام الذكاء الاصطناعي.',
+      attachmentNotFound: 'أحد الملفات المرفقة غير متاح. أزِله وأرفقه من جديد ثم أعد الإرسال.',
       messageNotEditable: 'يمكنك تعديل رسالتك أنت فقط.',
       messageEditUnchanged: 'الرسالة لم تتغيّر.',
       dailyTokenLimitExceeded: 'لقد تجاوزت الحد اليومي للرموز.',
@@ -1420,6 +1425,7 @@ export const ar: TranslationDictionary = {
       videoNote: 'ملاحظة فيديو',
       video: 'فيديو',
       stillUploadingRefusal: 'انتظر حتى ينتهي رفع المرفق قبل الإرسال.',
+      failedRefusal: 'فشل أحد الملفات المرفقة. أزِله أو أرفقه مرة أخرى قبل الإرسال.',
       tooMany: 'يمكنك إرفاق {max} ملفات كحدٍّ أقصى في الرسالة الواحدة.',
       remove: 'إزالة {name}',
       cancelUpload: 'إلغاء رفع {name}',
@@ -1768,6 +1774,8 @@ export const ar: TranslationDictionary = {
     redactedPlaceholder: '(مخفي — تم إخفاء المحتوى)',
   },
   connectors: {
+    deleteConfirmTitle: 'حذف الموصّل؟',
+    deleteConfirmDesc: 'سيتم حذف "{name}" ونماذجه. لا يمكن التراجع عن ذلك.',
     title: 'الموصلات',
     description: 'إدارة اتصالات مزودي الذكاء الاصطناعي',
     createConnector: 'إنشاء موصل',
@@ -1959,7 +1967,8 @@ export const ar: TranslationDictionary = {
     uploadFailed: 'فشل رفع الملف',
     loadFailed: 'فشل تحميل الملفات.',
     loadingFiles: 'جار تحميل الملفات...',
-    allTypesAccepted: 'جميع أنواع الملفات مقبولة',
+    acceptedTypes:
+      'المستندات والصور والصوت والفيديو والشيفرة والأرشيفات. بعض أنواع الملفات غير مدعومة.',
     chunkIndex: 'الجزء رقم {index}',
     chunksTitle: 'أجزاء الملف',
     dropFileHere: 'أفلِت الملف هنا',
@@ -2387,6 +2396,9 @@ export const ar: TranslationDictionary = {
     ipAddress: 'عنوان IP',
   },
   admin: {
+    deactivateConfirmTitle: 'تعطيل المستخدم؟',
+    deactivateConfirmDesc:
+      'سيتم تسجيل خروج {username} ولن يتمكن من تسجيل الدخول حتى تتم إعادة تفعيله.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2800,6 +2812,12 @@ export const ar: TranslationDictionary = {
       rename: 'إعادة تسمية',
       scopesHeading: 'الصلاحيات',
       revokedBanner: 'تم إلغاء الوصول لهذا الجهاز',
+      lastSeen: 'آخر ظهور: {time}',
+      statusActive: 'نشط',
+      statusRevoked: 'ملغى',
+      hostLabel: 'المضيف',
+      sessionsLabel: 'الجلسات',
+      refreshTokensLabel: 'رموز التحديث',
     },
     langEnglish: 'الإنجليزية',
     langArabic: 'العربية',
@@ -3015,6 +3033,7 @@ export const ar: TranslationDictionary = {
       enabledHint: 'أضف نموذجاً ناقداً يمنح الإجابة درجة ويرصد الملاحظات قبل عرضها على المحكّم.',
       modelLabel: 'نموذج الناقد',
       modelPlaceholder: 'اختر نموذج الناقد',
+      modelRequired: 'اختر نموذج الناقد، أو أوقف مراجعة الناقد.',
       notRequested: 'لم يُطلب الناقد لهذه المراجعة.',
     },
     attachments: {
@@ -3541,6 +3560,7 @@ export const ar: TranslationDictionary = {
       active_runs: 'التشغيلات النشطة',
       dlq_backlog: 'تراكم DLQ',
       connectors_title: 'الموصلات',
+      never: 'أبدًا',
       col: {
         connector: 'الموصل',
         freshness: 'الطزاجة',
@@ -4696,6 +4716,14 @@ export const ar: TranslationDictionary = {
       needsAttention: 'يحتاج اهتمامًا',
       hasSuggestion: 'يحتوي على اقتراح',
       reset: 'إعادة ضبط الفلاتر',
+      typeLabels: {
+        EMAIL: 'بريد إلكتروني',
+        MESSAGE: 'رسالة',
+        TICKET: 'تذكرة',
+        PULL_REQUEST: 'طلب دمج',
+        ISSUE: 'مشكلة',
+        MEETING: 'اجتماع',
+      },
     },
     row: {
       needsAttention: 'يحتاج اهتمامًا',
@@ -5399,6 +5427,8 @@ export const ar: TranslationDictionary = {
     description: 'إدارة حسابات المستخدمين والأدوار والخطط والتحقق والوصول',
   },
   adminRoles: {
+    deleteConfirmTitle: 'حذف الدور؟',
+    deleteConfirmDesc: 'سيتم حذف الدور "{name}". لا يمكن التراجع عن ذلك.',
     title: 'الأدوار',
     description: 'أدِر الأدوار المخصَّصة والأذونات الممنوحة لكل منها.',
     addRole: 'دور جديد',
@@ -5425,7 +5455,7 @@ export const ar: TranslationDictionary = {
       name: 'الاسم',
       namePlaceholder: 'محرِّر المحتوى',
       slug: 'المعرِّف',
-      slugHelp: 'معرِّف بأحرف صغيرة بنمط kebab-case. لا يمكن تغييره لاحقًا.',
+      slugHelp: 'أحرف إنجليزية كبيرة وأرقام وشرطات سفلية. لا يمكن تغييره لاحقًا.',
       description: 'الوصف',
       isAssignable: 'قابل للإسناد إلى المستخدمين',
     },
@@ -5463,6 +5493,9 @@ export const ar: TranslationDictionary = {
     empty: 'لا تتوفر معلومات عن الخطة.',
     dailyQuota: 'الحصة اليومية للرموز',
     allowedModels: 'النماذج المسموح بها',
+    modelClassesIncluded: 'النماذج التي تشملها خطتك حسب مستوى التكلفة:',
+    someModelsNotIncluded:
+      'بعض النماذج غير مشمولة في خطتك، وتظهر معلَّمة في قائمة النماذج داخل المحادثة.',
     allModelsAllowed: 'جميع النماذج متاحة في خطتك.',
     featuresIncluded: 'الميزات المضمَّنة',
     noPlanTitle: 'لا توجد خطة مُسندة',
@@ -5736,6 +5769,8 @@ export const ar: TranslationDictionary = {
       buyLater: 'عند بدء ذلك يمكنك شراء الرصيد من صفحة «خطتي».',
       buyNow: 'يمكنك شراء الرصيد من صفحة «خطتي».',
       buyLink: 'فتح «خطتي»',
+      trialEnded:
+        'انتهت فترتك التجريبية المجانية. لا يشمل هذا الحساب محادثة مجانية ولا فيديو مجانيًا. اختر خطة مدفوعة لمواصلة استخدام الذكاء الاصطناعي.',
     },
     credit: {
       trialEnded:
@@ -5874,6 +5909,14 @@ export const ar: TranslationDictionary = {
       chargedExactly: 'سيتم تحصيل {amount}.',
       chargedInCurrency: 'سيتم التحصيل بعملة {currency}. يتم تأكيد المبلغ الدقيق عند الدفع.',
       startFailed: 'تعذّر بدء عملية الدفع. يُرجى المحاولة مرة أخرى.',
+    },
+    returnPage: {
+      successTitle: 'تم تأكيد الدفع',
+      successDescription:
+        'تمت عملية الدفع. افتح صفحة الفوترة لرؤية خطتك ورصيدك، ويمكنك أيضًا إغلاق هذه الصفحة.',
+      unconfirmedTitle: 'تعذّر تأكيد هذه الدفعة هنا',
+      unconfirmedDescription:
+        'من فضلك لا تدفع مرة أخرى الآن. افتح صفحة الفوترة أولًا: إذا تمت الدفعة فستظهر خطتك أو رصيدك هناك.',
     },
     gatewayDialog: {
       title: 'دفع آمن',

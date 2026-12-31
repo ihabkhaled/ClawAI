@@ -80,7 +80,7 @@ The brief names the model and why; the report back names the model that ran. How
 
 ## 7. Test and validation rounds
 
-Rounds run in parallel slices ([rule 48, Parallel test rounds](48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
+Rounds run in parallel slices, and all bugs are collected before any fix ([rule 48, Parallel test rounds](48-lint-and-test-only-what-changed.md#parallel-test-rounds)).
 The model follows the round:
 
 - **Read-and-compare** (read output, logs, docs or screens already captured and compare them with the expected result;

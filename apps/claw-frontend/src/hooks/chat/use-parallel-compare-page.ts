@@ -40,7 +40,7 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
     selectedFileIds,
     onChange: setSelectedFileIds,
   });
-  const { ingestFiles, isUploading } = attachments;
+  const { ingestFiles, isUploading, refuseSendForFailedUpload } = attachments;
   const { send, result, isPending, isError, upgradeFeature, clearUpgradeFeature } =
     useParallelCompare();
   // The guard checks every lane: the first one and the others.
@@ -72,6 +72,8 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
   const canSend =
     selectedModels.length >= MIN_PARALLEL_MODELS &&
     selectedModels.length <= MAX_PARALLEL_MODELS &&
+    // The server refuses a critic with no model.
+    !(judgeEnabled && criticEnabled && criticModel === null) &&
     // Words or files — an attachment alone is a complete request — and never
     // while a file is still uploading, or it would go out without it.
     hasSendableInput(prompt, selectedFileIds.length) &&
@@ -101,7 +103,7 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
   }, []);
 
   const handleSend = useCallback(() => {
-    if (!canSend) {
+    if (!canSend || refuseSendForFailedUpload()) {
       return;
     }
     // Deep research asks first (warnings, the price); the draft and the files stay until the send goes out.
@@ -153,6 +155,7 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
     selectedFileIds,
     contextPackIds,
     pluginMentions,
+    refuseSendForFailedUpload,
   ]);
 
   return {

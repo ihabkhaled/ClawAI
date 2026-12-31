@@ -6,10 +6,12 @@ import type { ReactElement } from 'react';
 import { AccessDenied } from '@/components/admin/access-denied';
 import { RoleFormDialog } from '@/components/admin/roles/role-form-dialog';
 import { RoleRow } from '@/components/admin/roles/role-row';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
 import { UserRole } from '@/enums';
+import { useConfirmAction } from '@/hooks/common/use-confirm-action';
 import { useRolesPage } from '@/hooks/roles/use-roles-page';
 
 export default function AdminRolesPage(): ReactElement {
@@ -31,6 +33,14 @@ export default function AdminRolesPage(): ReactElement {
     submitCreate,
     openCreate,
   } = useRolesPage();
+  const removal = useConfirmAction(onDeleteRole, (id) => ({
+    title: t('adminRoles.deleteConfirmTitle'),
+    description: t('adminRoles.deleteConfirmDesc', {
+      name: roles.find((role) => role.id === id)?.name ?? '',
+    }),
+    confirmLabel: t('common.delete'),
+    cancelLabel: t('common.cancel'),
+  }));
 
   if (user && user.role !== UserRole.ADMIN) {
     return <AccessDenied t={t} />;
@@ -50,12 +60,12 @@ export default function AdminRolesPage(): ReactElement {
       />
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('adminRoles.loading')}</p>
+        <p className="text-muted-foreground text-sm">{t('adminRoles.loading')}</p>
       ) : null}
 
       {isError ? (
         <div
-          className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          className="border-destructive/40 bg-destructive/10 text-destructive flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
           role="alert"
         >
           <span>{error?.message ?? t('adminRoles.error')}</span>
@@ -67,7 +77,7 @@ export default function AdminRolesPage(): ReactElement {
 
       {mutationError !== null ? (
         <div
-          className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          className="border-destructive/40 bg-destructive/10 text-destructive flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
           role="alert"
         >
           <span>{mutationError.message || t('adminRoles.mutationError')}</span>
@@ -78,7 +88,7 @@ export default function AdminRolesPage(): ReactElement {
       ) : null}
 
       {!isLoading && !isError && roles.length === 0 ? (
-        <p className="rounded-lg border border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+        <p className="border-border bg-muted/20 text-muted-foreground rounded-lg border p-6 text-center text-sm">
           {t('adminRoles.empty')}
         </p>
       ) : null}
@@ -90,7 +100,7 @@ export default function AdminRolesPage(): ReactElement {
               key={role.id}
               role={role}
               pendingId={pendingId}
-              onDelete={onDeleteRole}
+              onDelete={removal.request}
               detailHref={ROUTES.ADMIN_ROLE_DETAIL(role.id)}
               t={t}
             />
@@ -106,6 +116,7 @@ export default function AdminRolesPage(): ReactElement {
         submitErrorMessage={mutationError?.message ?? null}
         t={t}
       />
+      <ConfirmDialog {...removal.confirmDialogProps} />
     </div>
   );
 }

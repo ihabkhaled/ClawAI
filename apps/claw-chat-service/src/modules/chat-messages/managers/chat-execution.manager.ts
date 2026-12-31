@@ -81,7 +81,7 @@ import type { InternalGenerateSettleDto } from '../dto/internal-generate-settle.
 import type { AssembledContext } from '../types/context.types';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { AttachmentDeliveryManager } from './attachment-delivery.manager';
-import { deliveryEntriesOf } from '../utilities/attachment-delivery.utility';
+import { deliveryEntriesOf, markCarried } from '../utilities/attachment-delivery.utility';
 import type { FileDeliveryEntry } from '../types/file-delivery.types';
 import { QualityCheckManager } from './quality-check.manager';
 import { JudgeRefereeManager } from './judge-referee.manager';
@@ -1880,7 +1880,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // The turn's shared log: a multi-call mode stores it on its final answer.
     context.attachmentMemory?.push(memory);
     return {
-      fileDelivery: deliveryEntriesOf(plan.decisions),
+      fileDelivery: markCarried(deliveryEntriesOf(plan.decisions), context.earlierFileIds),
       ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
       ...memory,
     };

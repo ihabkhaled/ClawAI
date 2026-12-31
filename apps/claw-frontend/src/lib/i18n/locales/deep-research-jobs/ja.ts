@@ -268,6 +268,8 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'これらのページは見つかりましたが本文を読み取れなかったため、レポートはこれらに基づいていません。',
     counters: '検索 {searches} 回 · 読み取り {read} ページ · 発見 {found} 件 · {duration}',
+    fromSearch:
+      'このうち {count} ページは検索結果と一緒に届いたもので、上限の {max} ページには含まれません。',
     notFoundTitle: 'ジョブが見つかりません',
     notFoundDescription: '削除された可能性があります。',
     keptUntil: 'レポートは {date} まで保存され、その後削除されます。',

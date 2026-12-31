@@ -8,6 +8,7 @@ import { PlanAffordabilityCard } from '@/components/admin/plans/plan-affordabili
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AFFORDABILITY_DRAFT_ERROR_KEYS } from '@/constants/plan-affordability.constants';
 import { ROUTES } from '@/constants/routes.constants';
 import { UserRole } from '@/enums';
 import { usePlanAffordabilityPage } from '@/hooks/plans/use-plan-affordability-page';
@@ -20,6 +21,7 @@ export default function PlanAffordabilityPage(): ReactElement {
     draft,
     setDraft,
     onPreview,
+    draftErrors,
     data,
     isLoading,
     isError,
@@ -83,6 +85,11 @@ export default function PlanAffordabilityPage(): ReactElement {
           {t('planAffordability.preview')}
         </Button>
       </form>
+      {draftErrors.map((field) => (
+        <p key={field} role="alert" className="text-destructive text-sm">
+          {t(AFFORDABILITY_DRAFT_ERROR_KEYS[field])}
+        </p>
+      ))}
 
       {isLoading ? (
         <p className="text-muted-foreground text-sm">{t('planAffordability.loading')}</p>

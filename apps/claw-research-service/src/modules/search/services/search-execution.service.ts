@@ -51,6 +51,7 @@ import {
   narrowToExpansionProviders,
   withoutGoogleProviders,
 } from '../utilities/expansion-provider.utility';
+import { firstCallBilledPages } from '../utilities/generic-http-request.utility';
 import { isAskableProvider } from '../utilities/provider-askable.utility';
 import { publishedRangeOf } from '../utilities/search-date-filter.utility';
 import { languageFilterOf, searchCacheKey } from '../utilities/search-cache-key.utility';
@@ -65,7 +66,13 @@ import type {
   SearchExecutionResult,
   SearchProviderOutcome,
 } from '../types/search-execution-result.types';
-import type { PagedSearchDto, SearchAdapterContext, SearchResult } from '../types/search.types';
+import type {
+  PagedSearchDto,
+  SearchAdapterContext,
+  SearchRequest,
+  SearchResult,
+} from '../types/search.types';
+import type { PaidRequestTicket } from '../../../common/types/paid-request.types';
 
 /** Raised when a provider outlives its bound; classified as TIMEOUT. */
 class SearchProviderTimeoutError extends Error {
@@ -491,21 +498,38 @@ export class SearchExecutionService {
             refusal: null,
           };
         }
-        if (await this.isOverDailyCap(provider)) {
+        const request = this.adapterRequest(provider, dto, maxResults);
+        if (await this.isOverDailyCap(provider, firstCallBilledPages(provider, request))) {
           return this.cappedEntry(provider, run, warnings);
         }
         attemptedProviders.push(provider.name);
-        return this.callProvider(provider, run, dto, maxResults, networkCallIds, warnings);
+        return this.callProvider(provider, run, request, networkCallIds, warnings);
       }),
     );
   }
 
   /**
-   * A paid call is taken from its vendor's share of the day before it is sent (never for a cached answer). With no
-   * counter to take from, a paid row is not asked.
+   * A paid call is taken from its vendor's share of the day before it is sent (never for a cached answer), once per
+   * page the vendor bills. With no counter to take from, a paid row is not asked.
    */
-  private async isOverDailyCap(provider: SearchProvider): Promise<boolean> {
-    return isPaidSearchProvider(provider) && (await this.dailyBudget?.tryTake(provider)) !== true;
+  private async isOverDailyCap(provider: SearchProvider, billedPages: number): Promise<boolean> {
+    return (
+      isPaidSearchProvider(provider) &&
+      (await this.dailyBudget?.tryTake(provider, new Date(), billedPages)) !== true
+    );
+  }
+
+  private adapterRequest(
+    provider: SearchProvider,
+    dto: PagedSearchDto,
+    maxResults: number,
+  ): SearchRequest {
+    return {
+      query: dto.query,
+      maxResults: Math.min(maxResults, PROVIDER_RESULTS_CEILING.get(provider.kind) ?? maxResults),
+      filters: dto.filters,
+      ...(dto.start === undefined ? {} : { start: dto.start }),
+    };
   }
 
   /** The row is not asked: no unit is held and its breaker learns nothing. */
@@ -549,8 +573,7 @@ export class SearchExecutionService {
   private async callProvider(
     provider: SearchProvider,
     run: SearchRun,
-    dto: PagedSearchDto,
-    maxResults: number,
+    request: SearchRequest,
     networkCallIds: string[],
     warnings: string[],
   ): Promise<ProviderCallEntry> {
@@ -561,18 +584,7 @@ export class SearchExecutionService {
       const adapter = this.adapterFactory.getAdapter(provider.kind);
       const context = await this.buildMeteredContext(provider, lease, networkCallIds);
       context.timeoutMs = boundMs;
-      const call = adapter.search(
-        {
-          query: dto.query,
-          maxResults: Math.min(
-            maxResults,
-            PROVIDER_RESULTS_CEILING.get(provider.kind) ?? maxResults,
-          ),
-          filters: dto.filters,
-          ...(dto.start === undefined ? {} : { start: dto.start }),
-        },
-        context,
-      );
+      const call = adapter.search(request, context);
       const response = await this.awaitBounded(call, boundMs);
       const results = this.applyDomainPolicy(response.results, provider);
       this.health.recordSuccess(provider.id);
@@ -820,27 +832,58 @@ export class SearchExecutionService {
     }
   }
 
-  /** Every network request first holds one unit; a refused one is never sent. */
+  /** Every billed page of a network request first holds one unit; a refused request is never sent. */
   private async buildMeteredContext(
     provider: SearchProvider,
     lease: ResearchUsageLease,
     networkCallIds: string[],
   ): Promise<SearchAdapterContext> {
     const baseContext = await this.providerService.buildContext(provider);
+    let isFirstCall = true;
     return {
       ...baseContext,
-      onNetworkCall: async (): Promise<void> => {
-        const ticket = await paidRequestGate()?.open();
-        try {
-          networkCallIds.push(await lease.take());
-        } catch (error) {
-          await ticket?.notSent();
-          throw error;
+      onNetworkCall: async (billedPages?: number): Promise<void> => {
+        // The first call was taken from the vendor's day before the adapter ran.
+        if (!isFirstCall && billedPages !== undefined) {
+          await this.takeLaterPages(provider, billedPages);
         }
-        ticket?.sent();
+        isFirstCall = false;
+        await this.holdBilledPages(billedPages ?? 1, lease, networkCallIds);
       },
       onNetworkCallUnpaid: (): void => paidRequestGate()?.unpaid(),
     };
+  }
+
+  private async takeLaterPages(provider: SearchProvider, billedPages: number): Promise<void> {
+    if (await this.isOverDailyCap(provider, billedPages)) {
+      throw new Error('daily limit reached');
+    }
+  }
+
+  /** One gate ticket and one unit per billed page, all before the request leaves; none of it counts if one is refused. */
+  private async holdBilledPages(
+    billedPages: number,
+    lease: ResearchUsageLease,
+    networkCallIds: string[],
+  ): Promise<void> {
+    const tickets: PaidRequestTicket[] = [];
+    const callIds: string[] = [];
+    try {
+      for (let page = 0; page < billedPages; page += 1) {
+        const ticket = await paidRequestGate()?.open();
+        if (ticket !== undefined) {
+          tickets.push(ticket);
+        }
+        callIds.push(await lease.take());
+      }
+    } catch (error) {
+      await Promise.all(tickets.map(async (ticket) => ticket.notSent()));
+      throw error;
+    }
+    networkCallIds.push(...callIds);
+    for (const ticket of tickets) {
+      ticket.sent();
+    }
   }
 
   private buildEmptyResult(

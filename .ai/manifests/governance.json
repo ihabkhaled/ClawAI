@@ -1,11 +1,11 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 15260,
+      "bytes": 15384,
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7047,
+      "bytes": 7220,
       "file": "CODEX.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6087,
+      "bytes": 6260,
       "file": "AGENTS.md"
     },
     {
@@ -242,7 +242,7 @@
       "file": "rules/35-super-administrator-and-privilege-boundaries.md"
     },
     {
-      "bytes": 9138,
+      "bytes": 9336,
       "file": "rules/36-floating-ui-and-toast-clearance.md"
     },
     {
@@ -290,11 +290,11 @@
       "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
     },
     {
-      "bytes": 10346,
+      "bytes": 11474,
       "file": "rules/48-lint-and-test-only-what-changed.md"
     },
     {
-      "bytes": 7941,
+      "bytes": 8116,
       "file": "rules/49-qa-team-discipline-and-test-evidence.md"
     },
     {
@@ -354,7 +354,7 @@
       "file": "rules/63-docs-move-with-code.md"
     },
     {
-      "bytes": 6433,
+      "bytes": 6476,
       "file": "rules/64-subagent-model-selection.md"
     },
     {
@@ -406,7 +406,7 @@
       "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
     },
     {
-      "bytes": 15902,
+      "bytes": 16317,
       "file": "rules/77-work-lands-in-small-slices.md"
     },
     {
@@ -452,7 +452,7 @@
       "file": "skills/04-debug-toolkit.md"
     },
     {
-      "bytes": 9947,
+      "bytes": 10199,
       "file": "skills/05-qa-toolkit.md"
     },
     {
@@ -896,7 +896,7 @@
       "file": "skills/run-parallel-slices.md"
     },
     {
-      "bytes": 1828,
+      "bytes": 2358,
       "file": "skills/run-parallel-test-rounds.md"
     },
     {
@@ -912,7 +912,7 @@
       "file": "skills/run-the-file-studio-stack.md"
     },
     {
-      "bytes": 7580,
+      "bytes": 7715,
       "file": "skills/run-the-qa-team.md"
     },
     {
@@ -956,11 +956,11 @@
       "file": "skills/upgrade-or-merge-a-dependency-pr.md"
     },
     {
-      "bytes": 6906,
+      "bytes": 7122,
       "file": "skills/verify-a-batch-live.md"
     },
     {
-      "bytes": 4268,
+      "bytes": 4421,
       "file": "skills/verify-a-release-on-production.md"
     },
     {
@@ -984,7 +984,7 @@
       "file": "skills/verify-thread-translations-live.md"
     },
     {
-      "bytes": 7134,
+      "bytes": 7328,
       "file": "skills/verify-video-generation-live.md"
     },
     {

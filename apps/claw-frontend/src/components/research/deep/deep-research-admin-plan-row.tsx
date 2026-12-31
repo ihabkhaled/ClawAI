@@ -2,9 +2,13 @@ import { Trash2 } from 'lucide-react';
 
 import { ResearchNumberField } from '@/components/research/governance/research-number-field';
 import { Button } from '@/components/ui/button';
-import { DEEP_RESEARCH_PLAN_LABEL_KEYS } from '@/constants/deep-research.constants';
+import {
+  DEEP_RESEARCH_PLAN_BOUNDS,
+  DEEP_RESEARCH_PLAN_LABEL_KEYS,
+} from '@/constants/deep-research.constants';
 import { DeepResearchPlanField } from '@/enums/deep-research.enum';
 import type { DeepResearchAdminPlanRowProps } from '@/types/deep-research.types';
+import { outOfRangeMessage } from '@/utilities/deep-research-bounds.utility';
 
 /** One plan's monthly jobs, per-job caps and optional money cap. 0 jobs = off. */
 export function DeepResearchAdminPlanRow({
@@ -26,7 +30,9 @@ export function DeepResearchAdminPlanRow({
           id={`deep-plan-${row.planSlug}-${field}`}
           label={t(DEEP_RESEARCH_PLAN_LABEL_KEYS[field])}
           value={row.draft[field]}
-          min={0}
+          min={DEEP_RESEARCH_PLAN_BOUNDS[field][0]}
+          max={DEEP_RESEARCH_PLAN_BOUNDS[field][1]}
+          error={outOfRangeMessage(row.draft[field], DEEP_RESEARCH_PLAN_BOUNDS[field], t)}
           onChange={(value) => controller.changePlan(row.planSlug, { [field]: value })}
         />
       ))}

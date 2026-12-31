@@ -8,6 +8,8 @@ export const pagePicturesReplySchema = z.object({
   pictures: z.array(z.object({ url: z.string(), pictureUrl: z.string() })),
 });
 
+export const allowedAddressesReplySchema = z.object({ allowed: z.array(z.string()) });
+
 export const webPictureReadSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),

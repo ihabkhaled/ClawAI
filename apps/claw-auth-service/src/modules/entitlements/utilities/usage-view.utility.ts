@@ -1,4 +1,29 @@
-import { type UsageWindowView } from '../types/usage-view.types';
+import { PLAN_GATE_BY_FEATURE } from '../constants/usage-view.constants';
+import {
+  type FeatureAllowanceView,
+  type UsagePlanLimits,
+  type UsageWindowView,
+} from '../types/usage-view.types';
+
+/**
+ * The allowance row a plan switch agrees with. Chat, memory and the other services gate on the plan's `allow*`
+ * switches and never on the feature rule, so a rule that says otherwise would show the user a feature the server
+ * refuses, or cross out one it serves.
+ */
+export function withPlanGate(
+  row: FeatureAllowanceView,
+  plan: UsagePlanLimits | null,
+): FeatureAllowanceView {
+  const gate = PLAN_GATE_BY_FEATURE.get(row.feature);
+  if (plan === null || gate === undefined) {
+    return row;
+  }
+  if (!gate(plan)) {
+    return { ...row, allowed: false, limit: null, used: 0, remaining: null, window: null };
+  }
+  // A denied row with no limit is a disabled rule; one with a limit is a used-up allowance and stays as it is.
+  return !row.allowed && row.limit === null ? { ...row, allowed: true } : row;
+}
 
 /**
  * Turns a raw Redis counter into a usage window.

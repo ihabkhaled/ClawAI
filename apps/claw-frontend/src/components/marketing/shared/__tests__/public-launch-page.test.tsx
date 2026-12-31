@@ -301,3 +301,13 @@ describe('PublicLaunchPage', () => {
     },
   );
 });
+
+describe('PublicLaunchPage closing call to action', () => {
+  it('lets the buttons wrap under the sentence instead of squeezing it', async () => {
+    render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.SECURITY_AND_PRIVACY }));
+    const link = screen.getByRole('link', { name: /contact/i });
+    const panel = link.closest('section') as HTMLElement;
+    expect(panel).toHaveClass('flex', 'flex-wrap');
+    expect(panel.querySelector('p')).toHaveClass('basis-80', 'flex-1');
+  });
+});

@@ -220,3 +220,15 @@ export const PLAN_CALL_TOKEN_LIMIT = 10_000_000;
 
 // invariant(wire): the bound of the auth-service plan DTO for the monthly cost ceiling, micro-USD ($1,000).
 export const PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD = 1_000_000_000;
+
+/** Text fields whose blank means "none": an update sends null to clear them. */
+export const PLAN_CLEARABLE_FIELDS = [
+  'description',
+  'weeklyTokenQuota',
+  'monthlyTokenQuota',
+  'maxChatsPerDay',
+  'maxMessagesPerDay',
+  'maxWorkspaceConnections',
+  'maxContextPacks',
+  'maxMemoryItems',
+] as const;

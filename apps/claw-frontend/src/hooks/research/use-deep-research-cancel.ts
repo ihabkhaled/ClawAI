@@ -19,6 +19,7 @@ import {
 export function useDeepResearchCancel(
   jobId: string,
   money?: DeepResearchMoneyView | null,
+  onCancelled?: () => void,
 ): UseDeepResearchCancelReturn {
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
@@ -28,7 +29,9 @@ export function useDeepResearchCancel(
     mutationFn: () => deepResearchRepository.cancel(jobId),
     onSuccess: () => {
       setOpen(false);
+      onCancelled?.();
       void queryClient.invalidateQueries({ queryKey: queryKeys.deepResearch.job(jobId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deepResearch.jobs() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.deepResearch.eligibility() });
     },
     onError: (error: unknown) => {

@@ -48,6 +48,19 @@ export default function DeepResearchPage(): React.ReactElement {
               </Link>
             </>
           ) : null}
+          {eligibility.reason === DeepResearchRefusal.ALREADY_RUNNING &&
+          ctrl.runningJobId !== null ? (
+            <>
+              {' '}
+              <Link
+                href={`${ROUTES.DEEP_RESEARCH}/${encodeURIComponent(ctrl.runningJobId)}`}
+                className="text-primary font-medium underline"
+                data-testid="deep-running-link"
+              >
+                {t('deepResearchJobs.actions.open')}
+              </Link>
+            </>
+          ) : null}
         </p>
       )}
       {eligibility?.available === true ? (

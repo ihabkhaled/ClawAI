@@ -13,22 +13,23 @@ import {
   planThreadAllowanceSchema,
 } from './plan-feature-access.dto';
 
+// On update, null clears a limit back to unlimited (or the description); omitted leaves it unchanged.
 export const updatePlanSchema = z
   .object({
     name: z.string().min(2).max(100).optional(),
-    description: z.string().max(1000).optional(),
+    description: z.string().max(1000).nullable().optional(),
     displayOrder: z.number().int().min(0).max(10_000).optional(),
     isPublic: z.boolean().optional(),
     isTrial: z.boolean().optional(),
     trialDurationDays: trialDaysSchema.nullable().optional(),
     dailyTokenQuota: z.number().int().min(0).max(1_000_000_000).optional(),
-    weeklyTokenQuota: z.number().int().min(0).max(1_000_000_000).optional(),
-    monthlyTokenQuota: z.number().int().min(0).max(1_000_000_000).optional(),
-    maxChatsPerDay: z.number().int().min(0).max(1_000_000).optional(),
-    maxMessagesPerDay: z.number().int().min(0).max(1_000_000).optional(),
-    maxWorkspaceConnections: z.number().int().min(0).max(10_000).optional(),
-    maxContextPacks: z.number().int().min(0).max(100_000).optional(),
-    maxMemoryItems: z.number().int().min(0).max(1_000_000).optional(),
+    weeklyTokenQuota: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+    monthlyTokenQuota: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+    maxChatsPerDay: z.number().int().min(0).max(1_000_000).nullable().optional(),
+    maxMessagesPerDay: z.number().int().min(0).max(1_000_000).nullable().optional(),
+    maxWorkspaceConnections: z.number().int().min(0).max(10_000).nullable().optional(),
+    maxContextPacks: z.number().int().min(0).max(100_000).nullable().optional(),
+    maxMemoryItems: z.number().int().min(0).max(1_000_000).nullable().optional(),
     allowCompareMode: z.boolean().optional(),
     allowJudgeMode: z.boolean().optional(),
     allowResearchMode: z.boolean().optional(),

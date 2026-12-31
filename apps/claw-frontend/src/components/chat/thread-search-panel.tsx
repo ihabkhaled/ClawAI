@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { IN_THREAD_SEARCH_MAX_LENGTH } from '@/constants/chat.constants';
 import { MessageRole } from '@/enums';
 import { ThreadSearchState } from '@/enums/thread-search-state.enum';
 import { useTranslation } from '@/lib/i18n';
@@ -41,6 +42,7 @@ export function ThreadSearchPanel({
         <Input
           value={search.term}
           onChange={(event) => search.setTerm(event.target.value)}
+          maxLength={IN_THREAD_SEARCH_MAX_LENGTH}
           placeholder={t('chat.search.placeholder')}
           aria-label={t('chat.search.placeholder')}
           ref={search.inputRef}

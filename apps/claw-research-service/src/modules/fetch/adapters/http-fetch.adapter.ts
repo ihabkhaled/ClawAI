@@ -8,6 +8,7 @@ import {
   RESEARCH_BOT_USER_AGENT,
 } from '../../../common/constants/fetch.constants';
 import { FetchStrategyKind } from '../../../generated/prisma';
+import { assertHopNotBlocked } from '../utilities/assert-domain-allowed.utility';
 import { parseMimeType, readLimitedBody } from '../utilities/limited-body.utility';
 import { buildResultFromRawBody } from '../utilities/raw-body-result.utility';
 import { pinnedFetch } from '../utilities/pinned-fetch.utility';
@@ -36,6 +37,7 @@ export class HttpFetchAdapter implements FetchStrategyAdapter {
     const { response, finalUrl } = await followRedirectsSafely(
       request.url,
       async (url, pin) => {
+        assertHopNotBlocked(url);
         const hop = await pinnedFetch(url, pin, {
           signal,
           headers: {

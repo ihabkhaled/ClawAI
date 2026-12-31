@@ -21,3 +21,22 @@ describe('plan quota DTOs', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('plan limits can be cleared on update', () => {
+  it.each([
+    'description',
+    'weeklyTokenQuota',
+    'monthlyTokenQuota',
+    'maxChatsPerDay',
+    'maxMessagesPerDay',
+    'maxWorkspaceConnections',
+    'maxContextPacks',
+    'maxMemoryItems',
+  ])('accepts null for %s', (field) => {
+    expect(updatePlanSchema.parse({ [field]: null })).toEqual({ [field]: null });
+  });
+
+  it('never lets the daily quota be null', () => {
+    expect(updatePlanSchema.safeParse({ dailyTokenQuota: null }).success).toBe(false);
+  });
+});

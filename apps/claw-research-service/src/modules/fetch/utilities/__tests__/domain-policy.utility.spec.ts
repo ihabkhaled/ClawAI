@@ -59,3 +59,21 @@ describe('evaluateDomainPolicy', () => {
     expect(result.outcome).toBe(DomainPolicyOutcome.BLOCKED);
   });
 });
+
+// `blocked.example.` is the same host as `blocked.example`: the DNS root dot must not walk past a list.
+describe('evaluateDomainPolicy with a trailing dot', () => {
+  it.each(['https://blocked.example./x', 'https://a.blocked.example./x'])('blocks %s', (url) => {
+    const result = evaluateDomainPolicy(url, [], ['blocked.example', '*.blocked.example']);
+
+    expect(result.outcome).toBe(DomainPolicyOutcome.BLOCKED);
+  });
+
+  it('matches an allowlist entry and a pattern written with the dot', () => {
+    expect(evaluateDomainPolicy('https://ok.example./', ['ok.example'], []).outcome).toBe(
+      DomainPolicyOutcome.ALLOWED,
+    );
+    expect(evaluateDomainPolicy('https://ok.example/', [], ['ok.example.']).outcome).toBe(
+      DomainPolicyOutcome.BLOCKED,
+    );
+  });
+});

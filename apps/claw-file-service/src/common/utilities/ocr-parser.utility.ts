@@ -7,8 +7,9 @@
 //   1. Lazily spins up a singleton scheduler with N tesseract workers (N is
 //      bounded by OCR_WORKER_THREADS in AppConfig). The scheduler load-balances
 //      jobs across the workers and is shared by every call.
-//   2. Races the recognize job against a configurable timeout. On timeout we
-//      throw, but the worker stays alive in the pool for the next call.
+//   2. Races the pool start-up, then the recognize job, against a configurable
+//      timeout. A pool that did not start is dropped; after a slow job the
+//      worker stays alive in the pool for the next call.
 //   3. Computes a normalised confidence (0..1) as the mean of all word-level
 //      confidence scores in the page. Falls back to the page-level confidence
 //      if no words were detected. Returns the value even when below the
@@ -31,11 +32,20 @@ const logger = new Logger('OcrParserUtility');
 let cachedScheduler: Promise<Scheduler> | undefined;
 let cachedWorkerCount = 0;
 
-function getScheduler(workerCount: number, language: string): Promise<Scheduler> {
+function getScheduler(
+  workerCount: number,
+  language: string,
+  timeoutMs: number,
+): Promise<Scheduler> {
   if (cachedScheduler && cachedWorkerCount === workerCount) {
     return cachedScheduler;
   }
-  const building = buildScheduler(workerCount, language).catch((error: unknown) => {
+  const scheduler = createScheduler();
+  const starting = buildScheduler(scheduler, workerCount, language);
+  const building = runWithTimeout(starting, timeoutMs).catch((error: unknown) => {
+    // Stops the workers already in the pool, and the pool itself if it finishes starting late.
+    void scheduler.terminate();
+    void starting.then((late) => late.terminate()).catch(() => undefined);
     // A pool that failed to start is not kept: the next image builds one again.
     if (cachedScheduler === building) {
       cachedScheduler = undefined;
@@ -48,11 +58,14 @@ function getScheduler(workerCount: number, language: string): Promise<Scheduler>
   return building;
 }
 
-async function buildScheduler(workerCount: number, language: string): Promise<Scheduler> {
+async function buildScheduler(
+  scheduler: Scheduler,
+  workerCount: number,
+  language: string,
+): Promise<Scheduler> {
   logger.debug(
     `buildScheduler: building scheduler workers=${String(workerCount)} language=${language}`,
   );
-  const scheduler = createScheduler();
   for (let i = 0; i < workerCount; i += 1) {
     // tesseract.js rejects the failing job's own promise AND, with no
     // errorHandler, re-throws the same error from inside its worker message
@@ -63,13 +76,21 @@ async function buildScheduler(workerCount: number, language: string): Promise<Sc
     // An errorHandler here makes tesseract.js log-and-continue instead of
     // re-throwing; extractTextFromImage's own catch below still sees the job
     // rejection and reports it the normal way.
-    const worker = await createWorker(language, undefined, {
+    // A failed start (the language data cannot be downloaded) reaches only the errorHandler:
+    // tesseract.js 7 never settles createWorker for it, so the handler has to reject for us.
+    let failStart: (reason: Error) => void = () => undefined;
+    const startFailed = new Promise<never>((_, reject) => {
+      failStart = reject;
+    });
+    const created = createWorker(language, undefined, {
       errorHandler: (workerError: unknown) => {
         logger.error(
           `getScheduler: tesseract worker reported an error outside its job promise — ${String(workerError)}`,
         );
+        failStart(new Error(`OCR worker failed: ${String(workerError)}`));
       },
     });
+    const worker = await Promise.race([created, startFailed]);
     scheduler.addWorker(worker);
   }
   return scheduler;
@@ -115,7 +136,7 @@ export async function extractTextFromImage(
     `extractTextFromImage: mimeType=${mimeType} language=${opts.language} timeoutMs=${String(opts.timeoutMs)} workers=${String(opts.workerThreads)}`,
   );
   try {
-    const scheduler = await getScheduler(opts.workerThreads, opts.language);
+    const scheduler = await getScheduler(opts.workerThreads, opts.language, opts.timeoutMs);
     const job = scheduler.addJob('recognize', filePathOrBuffer);
     const result = await runWithTimeout(job, opts.timeoutMs);
     const page = result.data;

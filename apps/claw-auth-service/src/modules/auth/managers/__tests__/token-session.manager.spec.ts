@@ -1,5 +1,8 @@
 import { type Mock, vi } from 'vitest';
-import { InvalidRefreshTokenException } from '../../../../common/errors';
+import {
+  InvalidRefreshTokenException,
+  SessionTerminatedException,
+} from '../../../../common/errors';
 import { UserRole, UserStatus } from '../../../../common/enums';
 import { SessionClientKind } from '../../enums/session-client-kind.enum';
 import { type AuthRepository } from '../../repositories/auth.repository';
@@ -66,7 +69,6 @@ describe('TokenSessionManager', () => {
     findUserById: Mock;
     rotateSession: Mock;
     revokeSessionFamily: Mock;
-    revokeSessionForUser: Mock;
   };
   let manager: TokenSessionManager;
   let revocationCache: { revoke: ReturnType<typeof vi.fn> };
@@ -85,7 +87,6 @@ describe('TokenSessionManager', () => {
         id: 'session-2',
       }),
       revokeSessionFamily: vi.fn().mockResolvedValue(['session-1']),
-      revokeSessionForUser: vi.fn().mockResolvedValue(true),
     };
     revocationCache = { revoke: vi.fn().mockResolvedValue(undefined) };
     banGate = { assertNotBanned: vi.fn().mockResolvedValue(undefined) };
@@ -355,14 +356,46 @@ describe('TokenSessionManager', () => {
     expect(JSON.stringify(repository.revokeSessionFamily.mock.calls)).not.toContain(presented);
   });
 
-  it('revokes only the authenticated user session on logout', async () => {
+  it('ends the whole login on logout, so a just-used refresh token cannot bring it back', async () => {
+    const used = { ...sessionFixture, id: 'session-0', usedAt: new Date() };
+    const rows = [used, sessionFixture].map((row) => ({ ...row, revokedAt: null as Date | null }));
+    repository.findSessionById.mockImplementation(async (id: string) =>
+      rows.find((row) => row.id === id),
+    );
+    repository.findSessionByRefreshTokenHash.mockImplementation(async () => rows[0]);
+    repository.revokeSessionFamily.mockImplementation(async (familyId: string) => {
+      const open = rows.filter((row) => row.familyId === familyId && row.revokedAt === null);
+      for (const row of open) row.revokedAt = new Date();
+      return open.map((row) => row.id);
+    });
+
     await manager.revokeCurrent(userFixture.id, sessionFixture.id);
 
-    expect(repository.revokeSessionForUser).toHaveBeenCalledWith(
-      sessionFixture.id,
-      userFixture.id,
-      'USER_LOGOUT',
-    );
+    expect(repository.revokeSessionFamily).toHaveBeenCalledWith('family-1', 'USER_LOGOUT');
+    expect(revocationCache.revoke).toHaveBeenCalledWith(['session-0', 'session-1']);
+    await expect(manager.rotate('the token used a second ago')).rejects.toThrow();
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a rotation', null],
+    ['a sibling', new Date()],
+  ])('ends the family when a logout landed during %s', async (_name, usedAt) => {
+    repository.findSessionByRefreshTokenHash.mockResolvedValue({ ...sessionFixture, usedAt });
+    repository.findSessionById.mockResolvedValue({
+      ...sessionFixture,
+      revokedAt: new Date(),
+      terminationReason: 'USER_LOGOUT',
+    });
+
+    await expect(manager.rotate('raw')).rejects.toThrow(SessionTerminatedException);
+    expect(repository.revokeSessionFamily).toHaveBeenCalledWith('family-1', 'USER_LOGOUT');
+  });
+
+  it('never ends the login of another user', async () => {
+    repository.findSessionById.mockResolvedValue(sessionFixture);
+    await manager.revokeCurrent('user-2', sessionFixture.id);
+    expect(repository.revokeSessionFamily).not.toHaveBeenCalled();
   });
 
   // Rule 76: the grace window and the session-only lifetime are registry settings, read through the cached

@@ -10,6 +10,12 @@
 export const PUBLIC_MESSAGE_MAX_RENDER_CHARS = 40_000;
 
 /**
+ * Longest shared research report we will render. A report is one long document, so the message cap above cut real ones.
+ */
+// invariant(wire): research-service's default `research.deepHandover.reportMaxChars`, so a report arrives whole.
+export const PUBLIC_REPORT_MAX_RENDER_CHARS = 400_000;
+
+/**
  * Longest whole conversation we will render.
  *
  * A share snapshot is already capped server-side, but the page adds its own bound

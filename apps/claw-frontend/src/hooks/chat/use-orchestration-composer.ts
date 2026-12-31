@@ -79,7 +79,13 @@ export function useOrchestrationComposer(
     onChange: setSelectedFileIds,
     disabled,
   });
-  const { ingestFiles, isUploading, pendingCount, progress } = attachments;
+  const { ingestFiles, isUploading, pendingCount, progress, refuseSendForFailedUpload } =
+    attachments;
+  // Every lab sends through this one call, so no run goes out without a file that failed.
+  const sendWithAttachments = useCallback<typeof guardedSend>(
+    (run, subject) => !refuseSendForFailedUpload() && guardedSend(run, subject),
+    [guardedSend, refuseSendForFailedUpload],
+  );
   // The same tray + chip strip as the chat composer: per-file state, Stop
   // processing for a video, cancel for a file still uploading.
   const { attachmentTray, attachmentChips } = useComposerAttachmentSurface({
@@ -140,7 +146,7 @@ export function useOrchestrationComposer(
     pluginMentions,
     sharedPayload,
     deepResearchGate,
-    guardedSend,
+    guardedSend: sendWithAttachments,
     clear,
   };
 }

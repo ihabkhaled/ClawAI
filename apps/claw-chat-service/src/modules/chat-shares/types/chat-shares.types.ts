@@ -58,6 +58,10 @@ export type PublicChatShareMessage = {
   providerLabel: string | null;
   modelLabel: string | null;
   createdAt: string;
+  /** The owner stopped this answer before it finished. */
+  answerStopped: boolean;
+  /** This answer hit its length limit and was cut. */
+  answerTruncated: boolean;
   /** Published images. Empty for a message that carried none. */
   assets: PublicChatShareAsset[];
 };
@@ -121,6 +125,8 @@ export type SnapshotMessage = {
   providerLabel: string | null;
   modelLabel: string | null;
   originalCreatedAt: Date;
+  answerStopped: boolean;
+  answerTruncated: boolean;
   /**
    * The images this message carried, before copying.
    *

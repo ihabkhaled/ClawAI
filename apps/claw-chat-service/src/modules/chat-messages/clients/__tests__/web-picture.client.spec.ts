@@ -63,6 +63,22 @@ describe('WebPictureClient', () => {
     await expect(client.read('https://p/1', 5_000)).resolves.toBeNull();
   });
 
+  it('asks research-service which landing addresses are allowed, and nothing for an empty list', async () => {
+    answer({ allowed: ['https://ok.example/1'] });
+
+    await expect(
+      client.allowedAddresses(['https://ok.example/1', 'https://blocked.example/2'], 5_000),
+    ).resolves.toEqual(new Set(['https://ok.example/1']));
+    expect(request.mock.calls[0]?.[0]).toMatchObject({
+      url: 'http://research/api/v1/internal/research/page-pictures/allowed',
+      body: { urls: ['https://ok.example/1', 'https://blocked.example/2'] },
+    });
+
+    request.mockClear();
+    await expect(client.allowedAddresses([], 5_000)).resolves.toEqual(new Set());
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it.each<[string, () => void]>([
     ['a refused call', () => answer({}, false)],
     ['a reply of another shape', () => answer({ ok: true, base64: '' })],
@@ -72,5 +88,6 @@ describe('WebPictureClient', () => {
     await expect(client.findOnPages([page(1)], 1)).resolves.toEqual([]);
     await expect(client.read('https://p/1', 1)).resolves.toBeNull();
     await expect(client.store('user-1', 'YQ==', 1)).resolves.toBeNull();
+    await expect(client.allowedAddresses(['https://p/1'], 1)).resolves.toEqual(new Set());
   });
 });

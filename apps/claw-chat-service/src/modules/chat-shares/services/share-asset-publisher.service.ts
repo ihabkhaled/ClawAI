@@ -29,10 +29,11 @@ export class ShareAssetPublisherService {
 
   async attachCopies(
     messages: PublishableSnapshotMessage[],
+    ownerUserId: string,
   ): Promise<PublishableSnapshotMessage[]> {
     const withAssets: PublishableSnapshotMessage[] = [];
     for (const message of messages) {
-      withAssets.push({ ...message, assets: await this.copyMessageAssets(message) });
+      withAssets.push({ ...message, assets: await this.copyMessageAssets(message, ownerUserId) });
     }
 
     const copied = withAssets.reduce((total, message) => total + message.assets.length, 0);
@@ -58,10 +59,13 @@ export class ShareAssetPublisherService {
     }
   }
 
-  private async copyMessageAssets(message: SnapshotMessage): Promise<SnapshotAsset[]> {
+  private async copyMessageAssets(
+    message: SnapshotMessage,
+    ownerUserId: string,
+  ): Promise<SnapshotAsset[]> {
     const results = await Promise.all(
       message.assetSources.map(async (source): Promise<SnapshotAsset | null> => {
-        const copy = await this.assets.copyForShare(source.sourceFileId);
+        const copy = await this.assets.copyForShare(source.sourceFileId, ownerUserId);
         if (!copy) return null;
         return {
           sequence: source.sequence,

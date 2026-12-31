@@ -10,6 +10,9 @@ export const planAffordabilityZh: PlanAffordabilityTranslation = {
   tokensLabel: '额度必须买到的 token 数',
   inputShareLabel: '混合价格中输入所占比例（%）',
   periodLabel: '周期（天）',
+  invalidTokens: '请输入 1 到 1,000,000,000 之间的整数。',
+  invalidInputShare: '请输入 0 到 100 之间的占比。',
+  invalidPeriod: '请输入 1 到 366 之间的整数天数。',
   preview: '预览',
   settingsLink: '打开设置',
   pricesUnavailable:

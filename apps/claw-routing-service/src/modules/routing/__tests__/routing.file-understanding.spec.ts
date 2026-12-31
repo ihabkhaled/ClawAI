@@ -417,3 +417,47 @@ describe('a file that is part of a screen, or is only read', () => {
     expect(detectFileIntent(message).isFileRequest).toBe(true);
   });
 });
+
+// Live, 2026-12-31: "The Total row is missing. Recreate... =SUM(B2:B5)" was answered
+// "What exactly should I change?".
+describe('a follow-up that writes out the formula', () => {
+  const XLSX = manifestOf(['FILE1', 'budget.xlsx']);
+  const message = 'The Total row is missing. Recreate the spreadsheet with a Total row =SUM(B2:B5)';
+  const edit = {
+    action: FileAction.EDIT,
+    sources: ['FILE1'],
+    outputFormats: ['same'],
+    changesWords: true,
+    ambiguity: null,
+  };
+
+  it.each([
+    [
+      'the model asks for a value',
+      { action: 'ask', sources: ['FILE1'], ambiguity: { missing: 'value', choices: [] } },
+    ],
+    ['its file part cannot be read', { action: 'edit', ops: [{ type: 'set_cell' }] }],
+  ])('is an edit, not a question, when %s', (_, answer) => {
+    const answered = applyFileIntent(
+      answerOf(answer, 'FILE'),
+      { message, fileManifest: XLSX },
+      limits,
+    );
+
+    expect(answered.fileIntent).toMatchObject(edit);
+    expect(answered.fileIntent?.reply).toBeUndefined();
+  });
+
+  it('still asks when the message names nothing to change', () => {
+    const answered = applyFileIntent(
+      answerOf(
+        { action: 'ask', sources: ['FILE1'], ambiguity: { missing: 'value', choices: [] } },
+        'FILE',
+      ),
+      { message: 'change the spreadsheet', fileManifest: XLSX },
+      limits,
+    );
+
+    expect(answered.fileIntent?.ambiguity?.missing).toBe(FileMissing.VALUE);
+  });
+});

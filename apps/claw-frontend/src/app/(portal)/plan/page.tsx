@@ -113,7 +113,14 @@ export default function PlanPage(): ReactElement {
               <CardTitle className="text-lg">{t('userPlan.allowedModels')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <AllowedModelsList models={entitlements.allowedModels} t={t} locale={locale} />
+              <AllowedModelsList
+                models={entitlements.allowedModels}
+                accessMode={entitlements.modelAccessMode}
+                costClasses={entitlements.allowedCostClasses}
+                hiddenModels={entitlements.hiddenModels}
+                t={t}
+                locale={locale}
+              />
             </CardContent>
           </Card>
         </div>

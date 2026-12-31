@@ -12,6 +12,7 @@ import {
   type CrossThreadMessageRow,
   type TermHit,
 } from '../types/cross-thread-retrieval.types';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { withoutUnusedReplies } from '../utilities/reply-choice.utility';
 
 /**
@@ -100,7 +101,7 @@ export class CrossThreadRetrievalRepository {
               id: { notIn: [...excludeThreadIds] },
             },
             role: { in: ['USER', 'ASSISTANT'] },
-            content: { contains: term, mode: 'insensitive' as const },
+            content: { contains: escapeLikePattern(term), mode: 'insensitive' as const },
           },
           orderBy: { createdAt: 'desc' },
           take: CROSS_THREAD_SCAN_PER_TERM,

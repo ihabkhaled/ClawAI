@@ -1,9 +1,12 @@
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { RESEARCH_LANGUAGE_CODE_PATTERN } from '../../../common/constants/research-engine.constants';
+import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { SERPAPI_COUNTRY_PATTERN } from '../../../common/constants/search.constants';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import { GENERIC_FILTER_VALUE_PATTERN } from '../constants/generic-http.constants';
+import { parseGenericMapping } from './generic-http-config.utility';
+import type { SearchProvider } from '../../../generated/prisma';
 import type { GenericHttpMapping } from '../schemas/generic-http-mapping.schema';
 import type { GenericCall, GenericCallPlan } from '../types/generic-http.types';
 import type { SearchRequest } from '../types/search.types';
@@ -31,22 +34,38 @@ export function planGenericCalls(
   const pages = Math.min(paging.maxPages, Math.max(1, Math.ceil(wanted / perCall)));
   switch (paging.style) {
     case 'NONE':
-      return start > 0 ? [] : [{ count: Math.min(wanted, perCall), pageValue: null }];
+      return start > 0
+        ? []
+        : [{ count: Math.min(wanted, perCall), pageValue: null, billedPages: 1 }];
     case 'PAGES_IN_ONE_CALL':
-      return start > 0 ? [] : [{ count: perCall, pageValue: pages }];
+      return start > 0 ? [] : [{ count: perCall, pageValue: pages, billedPages: pages }];
     case 'PAGE': {
       const first = (paging.firstPage ?? 1) + Math.floor(start / perCall);
       return Array.from({ length: pages }, (_unused, index) => ({
         count: perCall,
         pageValue: first + index,
+        billedPages: 1,
       }));
     }
     case 'OFFSET':
       return Array.from({ length: pages }, (_unused, index) => ({
         count: perCall,
         pageValue: start + index * perCall,
+        billedPages: 1,
       }));
   }
+}
+
+/** The pages a vendor bills for the first call of this search; 1 for every row that is not a custom provider. */
+export function firstCallBilledPages(
+  row: Pick<SearchProvider, 'kind' | 'publicConfig'>,
+  request: SearchRequest,
+): number {
+  if (String(row.kind) !== String(SearchProviderKind.GENERIC_HTTP)) {
+    return 1;
+  }
+  const mapping = parseGenericMapping(row.publicConfig);
+  return mapping === null ? 1 : (planGenericCalls(mapping, request)[0]?.billedPages ?? 1);
 }
 
 /** Every parameter of one call, fixed ones first, in the order they are sent. */

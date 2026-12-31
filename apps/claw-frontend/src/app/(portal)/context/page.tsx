@@ -3,6 +3,7 @@
 import { BookOpen, ChevronRight, Home, Plus, Search, Trash2 } from 'lucide-react';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { ContextPackForm } from '@/components/context-packs/context-pack-form';
@@ -22,6 +23,7 @@ export default function ContextPage() {
     isLoading,
     isError,
     error,
+    retry,
     isCreateFormOpen,
     setIsCreateFormOpen,
     handleCreatePack,
@@ -53,9 +55,7 @@ export default function ContextPage() {
     return (
       <div>
         <PageHeader title={t('context.title')} description={t('context.description')} />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-destructive text-sm">{error?.message ?? t('context.loadFailed')}</p>
-        </div>
+        <ErrorState title={t('context.loadFailed')} error={error} onRetry={retry} />
       </div>
     );
   }

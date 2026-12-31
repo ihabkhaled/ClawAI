@@ -86,6 +86,8 @@ export class ChatSharesRepository {
             content: message.content,
             providerLabel: message.providerLabel,
             modelLabel: message.modelLabel,
+            answerStopped: message.answerStopped,
+            answerTruncated: message.answerTruncated,
             originalCreatedAt: message.originalCreatedAt,
           },
         });

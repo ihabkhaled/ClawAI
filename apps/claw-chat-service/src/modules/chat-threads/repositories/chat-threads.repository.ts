@@ -4,6 +4,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { ChatDailyUsageKind, type ChatThread, Prisma } from '../../../generated/prisma';
 import { threadOriginCondition } from '../utilities/thread-origin.utility';
 import { type SortOrder } from '../../../common/enums';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { withCurrentThreadModels } from '../../../common/utilities/model-retirement.utility';
 import {
   THREAD_LINEAGE_BRANCH_LIMIT,
@@ -237,9 +238,10 @@ export class ChatThreadsRepository {
     }
 
     if (filters.search) {
+      const search = escapeLikePattern(filters.search);
       where.OR = [
-        { title: { contains: filters.search, mode: 'insensitive' } },
-        { messages: { some: { content: { contains: filters.search, mode: 'insensitive' } } } },
+        { title: { contains: search, mode: 'insensitive' } },
+        { messages: { some: { content: { contains: search, mode: 'insensitive' } } } },
       ];
     }
 

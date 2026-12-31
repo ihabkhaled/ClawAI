@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { MessageRole, ThreadOrigin } from '../../../generated/prisma';
 import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ChatMessagesRepository } from '../../chat-messages/repositories/chat-messages.repository';
+import { type ThreadShareRevocationService } from '../../chat-shares/services/thread-share-revocation.service';
 import { type DailyLimitService } from '../../chat-messages/services/daily-limit.service';
 import { ChatThreadsRepository } from '../repositories/chat-threads.repository';
 import { ChatThreadsService } from '../services/chat-threads.service';
@@ -45,6 +46,7 @@ describe('daily chat and message usage survives deletes', () => {
       messages,
       { publish: vi.fn().mockResolvedValue(void 0) } as never,
       { resolve: vi.fn() } as unknown as DailyLimitService,
+      { revokeForDeletedThread: vi.fn() } as unknown as ThreadShareRevocationService,
     );
   });
 

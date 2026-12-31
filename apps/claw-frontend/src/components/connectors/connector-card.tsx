@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PROVIDER_DISPLAY_NAMES, PROVIDER_ICON_COLORS, ROUTES } from '@/constants';
+import { useMenuAction } from '@/hooks/common/use-menu-action';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { ConnectorCardProps } from '@/types';
@@ -38,6 +39,7 @@ export function ConnectorCard({
   isSyncPending,
 }: ConnectorCardProps) {
   const { t, locale } = useTranslation();
+  const { triggerRef, runAfterClose, onCloseAutoFocus } = useMenuAction();
   const modelCount = connector._count?.models ?? 0;
   const providerColor =
     PROVIDER_ICON_COLORS[connector.provider] ??
@@ -97,18 +99,18 @@ export function ConnectorCard({
           </Badge>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+              <Button ref={triggerRef} variant="ghost" size="icon" className="h-8 w-8">
                 <MoreVertical className="h-4 w-4" />
                 <span className="sr-only">{t('admin.colActions')}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" onCloseAutoFocus={onCloseAutoFocus}>
               <DropdownMenuItem onClick={() => onEdit(connector)}>
                 <Pencil className="me-2 h-4 w-4" />
                 {t('common.edit')}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onDelete(connector.id)}
+                onSelect={() => runAfterClose(() => onDelete(connector.id))}
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="me-2 h-4 w-4" />

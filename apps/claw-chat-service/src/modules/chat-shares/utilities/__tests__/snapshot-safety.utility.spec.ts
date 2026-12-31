@@ -12,6 +12,8 @@ function makeSnapshot(contents: string[]): SnapshotMessage[] {
     modelLabel: null,
     originalCreatedAt: new Date('2026-07-01T10:00:00.000Z'),
     assetSources: [],
+    answerStopped: false,
+    answerTruncated: false,
   }));
 }
 

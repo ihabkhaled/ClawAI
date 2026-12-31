@@ -10,6 +10,9 @@ export const planAffordabilityJa: PlanAffordabilityTranslation = {
   tokensLabel: 'クレジットで購入できる必要があるトークン数',
   inputShareLabel: '混合価格に占める入力の割合（%）',
   periodLabel: '期間（日）',
+  invalidTokens: '1～1,000,000,000 の整数を入力してください。',
+  invalidInputShare: '0～100 の割合を入力してください。',
+  invalidPeriod: '1～366 日の整数を入力してください。',
   preview: 'プレビュー',
   settingsLink: '設定を開く',
   pricesUnavailable:

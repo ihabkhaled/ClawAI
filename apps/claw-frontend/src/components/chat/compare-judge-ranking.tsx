@@ -27,7 +27,7 @@ export function CompareJudgeRanking({ verdict, t }: CompareJudgeRankingProps): R
           <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
           {t('compare.ranking.title')}
         </h3>
-        {verdict.judgeModel.length > 0 ? (
+        {hasRanking && verdict.judgeModel.length > 0 ? (
           <span className="text-muted-foreground min-w-0 text-xs break-all">
             {t('compare.ranking.judgedBy', { model: verdict.judgeModel })}
           </span>

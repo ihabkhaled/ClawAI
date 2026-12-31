@@ -109,7 +109,7 @@ Two rules govern proving a change works, and they compose rather than overlap:
 | [`45-display-currency-versus-settlement-currency.md`](45-display-currency-versus-settlement-currency.md)           | 45 — Display currency is never settlement currency                                    |
 | [`46-token-quota-enforcement-and-window-integrity.md`](46-token-quota-enforcement-and-window-integrity.md)         | 46 — Token quota enforcement and window integrity                                     |
 | [`47-client-bundle-weight-and-barrel-boundaries.md`](47-client-bundle-weight-and-barrel-boundaries.md)             | 47 — Client bundle weight and barrel boundaries                                       |
-| [`48-lint-and-test-only-what-changed.md`](48-lint-and-test-only-what-changed.md)                                   | 48 — Parallel slices (NON-NEGOTIABLE) and scoped checks                               |
+| [`48-lint-and-test-only-what-changed.md`](48-lint-and-test-only-what-changed.md)                                   | 48 — Parallel slices, the VERY STRICT testing workflow and scoped checks              |
 | [`50-agentic-research-loop-and-narration.md`](50-agentic-research-loop-and-narration.md)                           | Rule 50 — The research loop: plan first, open what the user named, narrate everything |
 | [`51-router-candidates-and-model-window-fit.md`](51-router-candidates-and-model-window-fit.md)                     | Rule 51 — Router candidates come from admin exposure; every prompt fits its model     |
 | [`52-every-schema-ships-a-migration.md`](52-every-schema-ships-a-migration.md)                                     | Rule 52 — Every Prisma schema ships its migrations                                    |

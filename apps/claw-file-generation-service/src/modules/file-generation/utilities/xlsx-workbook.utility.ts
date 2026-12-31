@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 
 import {
+  XLSX_FORMULA_READ_BUDGET_CELLS,
   XLSX_MAIN_NS,
   XLSX_PACKAGE_REL_NS,
   XLSX_REL_NS,
@@ -31,6 +32,7 @@ import { defaultFileRenderLimits } from './file-render-limits.utility';
 import { columnDecimalMark, parseLocaleNumber } from './locale-number.utility';
 import { blockIsRtl, flattenBlocks, inlineText } from './markdown-document.utility';
 import { displayWidth, wrappedLines } from './text-width.utility';
+import { filterRowCount, formulaCell, isTotalsOf } from './xlsx-formula.utility';
 
 /**
  * The answer's tables as an Excel workbook (F3b, ADR-108): one sheet per
@@ -39,8 +41,8 @@ import { displayWidth, wrappedLines } from './text-width.utility';
  *
  * Written directly as SpreadsheetML: a workbook is a handful of XML parts, and
  * the popular libraries brought 34 MB of old dependencies. Every text cell is
- * an inline string. The writer has no way to emit a formula, so a model's
- * `=HYPERLINK(...)` is just text.
+ * an inline string. The one exception is a plain sum over the sheet's own cells (`XLSX_PLAIN_FORMULA`);
+ * anything else, a model's `=HYPERLINK(...)` included, is just text.
  */
 export async function buildWorkbook(
   blocks: DocumentBlock[],
@@ -58,8 +60,9 @@ export async function buildWorkbook(
   zip.file('xl/workbook.xml', workbook(sheets));
   zip.file('xl/_rels/workbook.xml.rels', workbookRelationships(sheets.length));
   zip.file('xl/styles.xml', XLSX_STYLES);
+  const budget = { cells: XLSX_FORMULA_READ_BUDGET_CELLS };
   for (const [index, sheet] of sheets.entries()) {
-    zip.file(`xl/worksheets/sheet${String(index + 1)}.xml`, worksheet(sheet));
+    zip.file(`xl/worksheets/sheet${String(index + 1)}.xml`, worksheet(sheet, budget));
   }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
@@ -118,7 +121,15 @@ function splitTablesAndText(
     for (const table of flattenBlocks([block])) {
       const rows = rowsOfBlock(table);
       if (rows !== null) {
-        sheets.push(tableSheet(table, rows, heading ?? meta.title, meta.rtl));
+        const sheet = tableSheet(table, rows, heading ?? meta.title, meta.rtl);
+        const above = sheets.at(-1);
+        if (above !== undefined && isTotalsOf(sheet, above)) {
+          for (const row of sheet.rows.slice(1)) {
+            above.rows.push(row);
+          }
+        } else {
+          sheets.push(sheet);
+        }
         heading = null;
         isHeadingKept = true;
       }
@@ -230,7 +241,7 @@ function columnCount(sheet: SheetSpec): number {
   return sheet.rows.reduce((most, row) => Math.max(most, row.length), 1);
 }
 
-function worksheet(sheet: SheetSpec): string {
+function worksheet(sheet: SheetSpec, budget: { cells: number }): string {
   const columns = columnCount(sheet);
   const widths = Array.from({ length: columns }, (_, column) =>
     Math.min(
@@ -257,7 +268,12 @@ function worksheet(sheet: SheetSpec): string {
       const cells = row
         .map((value, column) => {
           const reference = `${columnName(column)}${String(rowIndex + 1)}`;
-          return cell(reference, value, header, marks.at(column) ?? null);
+          const live = header
+            ? null
+            : formulaCell(value, { column, row: rowIndex }, sheet.rows, marks, budget);
+          return live === null
+            ? cell(reference, value, header, marks.at(column) ?? null)
+            : `<c r="${reference}"><f>${live.formula}</f><v>${live.result}</v></c>`;
         })
         .join('');
       return `<row r="${String(rowIndex + 1)}"${rowHeight(row, widths)}>${cells}</row>`;
@@ -266,7 +282,7 @@ function worksheet(sheet: SheetSpec): string {
   const pane = sheet.hasHeader
     ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
     : '';
-  const range = `A1:${columnName(columns - 1)}${String(Math.max(sheet.rows.length, 1))}`;
+  const range = `A1:${columnName(columns - 1)}${String(Math.max(filterRowCount(sheet), 1))}`;
   const filter = sheet.hasHeader && sheet.rows.length > 1 ? `<autoFilter ref="${range}"/>` : '';
   return `${XLSX_XML_HEADER}<worksheet xmlns="${XLSX_MAIN_NS}" xmlns:r="${XLSX_REL_NS}"><sheetViews><sheetView workbookViewId="0"${sheet.rtl ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews><cols>${cols}</cols><sheetData>${rows}</sheetData>${filter}</worksheet>`;
 }
@@ -320,7 +336,7 @@ function workbook(sheets: SheetSpec[]): string {
     .map((sheet, index) => {
       const columns = columnCount(sheet);
       return sheet.hasHeader && sheet.rows.length > 1
-        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${String(index)}" hidden="1">'${xml(sheet.name).replaceAll("'", "''")}'!$A$1:$${columnName(columns - 1)}$${String(sheet.rows.length)}</definedName>`
+        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${String(index)}" hidden="1">'${xml(sheet.name).replaceAll("'", "''")}'!$A$1:$${columnName(columns - 1)}$${String(filterRowCount(sheet))}</definedName>`
         : '';
     })
     .join('');

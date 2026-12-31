@@ -99,7 +99,7 @@ type EventsMock = {
 describe('ChatShareManager', () => {
   let shares: SharesRepoMock;
   let threads: { findById: Mock };
-  let messages: { findAllByThreadIdAscending: Mock; countByThreadId: Mock };
+  let messages: { findAllByThreadIdAscending: Mock };
   let events: EventsMock;
   let shareAssets: { attachCopies: Mock; releaseCopies: Mock };
   let manager: ChatShareManager;
@@ -131,7 +131,6 @@ describe('ChatShareManager', () => {
     };
     messages = {
       findAllByThreadIdAscending: vi.fn().mockResolvedValue(fourMessages()),
-      countByThreadId: vi.fn().mockResolvedValue(4),
     };
     // No thread in these fixtures carries images, so the publisher passes the
     // messages through untouched. Asset copying has its own spec.
@@ -192,6 +191,20 @@ describe('ChatShareManager', () => {
       // Origin from configuration, never a request header — a spoofed
       // X-Forwarded-Host must not become a canonical URL.
       expect(view.publicUrl).toBe(`https://claw.local/en/share/chat/${view.publicShareId}`);
+    });
+
+    it('closes the link when the thread was deleted while it was being published', async () => {
+      threads.findById
+        .mockResolvedValueOnce({ id: 'thread-1', userId: 'user-1', title: 'Setup' })
+        .mockResolvedValue(null);
+      shares.listStoredAssetFileIds.mockResolvedValueOnce([]).mockResolvedValue(['copy-1']);
+
+      await expect(
+        manager.publish({ threadId: 'thread-1', userId: 'user-1', allowIndexing: false }),
+      ).rejects.toThrow(EntityNotFoundException);
+      expect(shares.revokeForThread).toHaveBeenCalledWith('thread-1');
+      expect(shareAssets.releaseCopies).toHaveBeenCalledWith(['copy-1']);
+      expect(events.published).not.toHaveBeenCalled();
     });
 
     it('is idempotent for an already-active share', async () => {
@@ -374,7 +387,10 @@ describe('ChatShareManager', () => {
       // The private thread has moved on since the snapshot was taken. Without
       // this the owner would wonder why their newest message is missing.
       shares.findByThreadId.mockResolvedValue(makeShare({ messageCount: 4 }));
-      messages.countByThreadId.mockResolvedValue(9);
+      messages.findAllByThreadIdAscending.mockResolvedValue([
+        ...fourMessages(),
+        makeMessage({ id: 'm5' }),
+      ]);
 
       const view = await manager.getForOwner('thread-1', 'user-1');
 
@@ -383,11 +399,25 @@ describe('ChatShareManager', () => {
 
     it('reports no unpublished messages when the snapshot is current', async () => {
       shares.findByThreadId.mockResolvedValue(makeShare({ messageCount: 4 }));
-      messages.countByThreadId.mockResolvedValue(4);
 
       const view = await manager.getForOwner('thread-1', 'user-1');
 
       expect(view?.hasUnpublishedMessages).toBe(false);
+    });
+
+    it('counts only what a share can hold, so a failed reply or tool row never asks for an update', async () => {
+      const notPublishable = [
+        makeMessage({ id: 'm5', role: MessageRole.ASSISTANT, metadata: { error: true } }),
+        makeMessage({ id: 'm6', role: MessageRole.ASSISTANT, content: ' ' }),
+        makeMessage({ id: 'm7', role: MessageRole.TOOL }),
+      ];
+      messages.findAllByThreadIdAscending.mockResolvedValue([...fourMessages(), ...notPublishable]);
+      shares.findByThreadId.mockResolvedValue(makeShare({ messageCount: 4 }));
+
+      const view = await manager.refresh('thread-1', 'user-1');
+
+      expect(view.messageCount).toBe(4);
+      expect(view.hasUnpublishedMessages).toBe(false);
     });
 
     /**
@@ -560,6 +590,7 @@ describe('ChatShareManager', () => {
         assetSources: unknown[];
       }>;
       expect(publishable[0]?.assetSources).toHaveLength(1);
+      expect(shareAssets.attachCopies.mock.calls[0]?.[1]).toBe('user-1');
     });
   });
 });

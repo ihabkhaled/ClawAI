@@ -115,7 +115,8 @@ export type UseAdminCreditWalletReturn = {
   /** The id actually looked up, which is not the id being typed. */
   lookedUpUserId: string | null;
   lookup: (userId: string) => void;
-  adjust: (userId: string, payload: AdjustCreditRequest) => void;
+  /** `onAdjusted` runs only when the server accepted the change. */
+  adjust: (userId: string, payload: AdjustCreditRequest, onAdjusted: () => void) => void;
   isAdjustPending: boolean;
   error: string | null;
   clearError: () => void;

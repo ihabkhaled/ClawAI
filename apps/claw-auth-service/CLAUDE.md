@@ -540,6 +540,7 @@ Rule: [28-billing-integrity-and-api-contracts](../../rules/28-billing-integrity-
   still revokes the family.
 - A lost `rotateSession` race re-reads the session (`findSessionById`) before
   deciding. A logout that won the race still revokes.
+- **Logout revokes the whole family** (`revokeCurrent`, 2026-12-31), so the grace never outlives a sign-out.
 - `Session.persistent` is "Remember me": `rememberMe` on login, kept on every
   rotation. Off means 12 h (setting `auth.sessionOnlyRefreshTtlSeconds`); on means
   `JWT_REFRESH_EXPIRY`. Absent means on, which covers VS Code, the device flow

@@ -1076,7 +1076,8 @@ gets is always the signed-out one.
   it small and copyable only for `UNKNOWN` and `ACCOUNT_SETUP_FAILED`.
 - `PhoneInput` now emits `''` when no digits are typed (`toOptionalE164`), so an
   untouched optional phone no longer fails as a bare dial code.
-- `verificationEmailSent: false` → `/check-email?delivery=failed` shows a warning.
+- `verificationEmailSent: false` → `/check-email?delivery=failed` shows a warning, and the subtitle does not claim the
+  email was sent (`resolveCheckEmailSubtitleKey`). An accepted resend ends both.
 
 ## A 429 on sign-in / sign-up says how long (rules/58, 2026-10-02)
 
@@ -2590,7 +2591,10 @@ message as `message=`, or the answer has no picture cards (ADR-359).
   demand (rules/47), and runs after `rehype-sanitize` with `trust: false`. `$$x$$` alone on a line is drawn as a block.
 - `PublicMarkdownRenderer` draws maths only when given `mathPlugins`: the public chat share passes them on the server,
   the shared research report loads them on demand. `preparePublicMath` caps the dollars drawn per message.
-- The effort list and row show `shownEffortOf`: a pick the model lacks is kept, but Instant is ticked.
+- The effort list, row and composer chip show `shownEffortOf`: the level the server says it sends (`applied` /
+  `defaultLevel` of effort-options). A pick the model lacks is kept and the level really sent is ticked.
+- A thread keeps waiting until the newest message is answered (`isReplyToEarlierTurn`), and `PwaManager` sits above
+  `--rail-obstacle-clearance` at every width so it never covers the composer.
 - A plan or credit refusal of the Deep research suggestion card is shown on the card (`ChatLimitNoticeCard`).
 - `metadata.answerStopped` (chat answers and Compare lanes) draws `AnswerStoppedLine`. Lab answers do not carry it yet.
 
@@ -2598,3 +2602,16 @@ message as `message=`, or the answer has no picture cards (ADR-359).
 
 `use-chat-stream.ts` clears the live content, reasoning and lane buffers on `FALLBACK_ATTEMPT`, as it does on
 `SEARCH_CONTINUATION`. Without it the next model's words were glued onto the failed one's. Spec: `use-chat-stream.test.ts`.
+
+## Billing says what it knows (2026-12-31)
+
+- **`PlanChangeDialog`**: a first purchase shows the price, period and charge notice (`PlanCheckoutPrice`). A subscriber
+  sees the quote; with `isQuoteRequired` and no quote, Confirm is off and the error is in the dialog.
+- **`usePlanChange`** drops the old quote when another is asked for and ignores a late answer, so plan A's quote can
+  never be confirmed for plan B.
+- **`/billing/return`** says "confirmed" only for status `COMPLETED`. Any other 200 is `PENDING`; a failure says to check
+  Billing before paying again, never "could not start checkout".
+- **My plan models**: `summarizeModelAccess` reads the access mode, classes and hidden models. An empty list alone never
+  means "all models".
+- **Refused creates** pass `{ translate: t }` to `showToast.apiError`; without it the server's English is shown.
+- **Deep research suggestion card** is not rendered when the server says the feature is not offered.

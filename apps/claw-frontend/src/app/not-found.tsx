@@ -3,29 +3,23 @@ import Link from 'next/link';
 
 import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
+import { loadRequestDictionary } from '@/lib/i18n/request-dictionary';
 import { getTranslation } from '@/lib/i18n/translations';
+import { localisePath } from '@/utilities/locale.utility';
 
-// Root not-found.tsx renders outside every route group layout when no route
-// segment matches at all, so it cannot read the client-only saved locale —
-// it renders in DEFAULT_LOCALE via the same typed translation resolver
-// everything else uses, rather than hardcoding English strings inline.
-//
-// Imports the specific submodules directly rather than the `@/lib/i18n`
-// barrel: that barrel also re-exports the 'use client' LocaleProvider/
-// LocaleContext, and a server component importing ANY name through a
-// barrel that contains a 'use client' file can pull React's createContext
-// into the server bundle and crash at build time ("e.createContext is not
-// a function"). getTranslation/DEFAULT_LOCALE themselves have no client
-// dependencies, so importing them directly avoids the barrel entirely.
+// Root not-found.tsx renders outside every route group layout, so it reads the
+// locale the proxy put on the request, the same way the root layout does. It
+// imports submodules directly: the `@/lib/i18n` barrel also re-exports 'use
+// client' files, which crash a server build ("e.createContext is not a function").
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function NotFound(): React.ReactElement {
-  const title = getTranslation(DEFAULT_LOCALE, 'marketing.notFound.title');
-  const description = getTranslation(DEFAULT_LOCALE, 'marketing.notFound.description');
-  const backHome = getTranslation(DEFAULT_LOCALE, 'marketing.notFound.backHome');
+export default async function NotFound(): Promise<React.ReactElement> {
+  const { locale } = await loadRequestDictionary();
+  const title = getTranslation(locale, 'marketing.notFound.title');
+  const description = getTranslation(locale, 'marketing.notFound.description');
+  const backHome = getTranslation(locale, 'marketing.notFound.backHome');
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
@@ -33,7 +27,7 @@ export default function NotFound(): React.ReactElement {
       <p className="text-muted-foreground max-w-md">{description}</p>
       {/* Real Server Component — see hero-section.tsx for why buttonVariants()
        * is used instead of <Button asChild>. */}
-      <Link href="/" className={buttonVariants({})}>
+      <Link href={localisePath('/', locale)} className={buttonVariants({})}>
         {backHome}
       </Link>
       <CopyrightNotice />

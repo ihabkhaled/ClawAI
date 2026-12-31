@@ -363,6 +363,10 @@ export const hi: TranslationDictionary = {
       'हम साइन-इन पूरा नहीं कर सके। कृपया अपना कनेक्शन जाँचें और थोड़ी देर बाद दोबारा प्रयास करें।',
     checkEmailTitle: 'अपना ईमेल पता सत्यापित करें',
     checkEmailSubtitle: 'आपका खाता बन गया है। हमने पुष्टिकरण लिंक यहाँ भेजा है:',
+    checkEmailSubtitleNotSent:
+      'आपका खाता बन गया है, लेकिन पुष्टिकरण ईमेल अभी तक भेजा नहीं जा सका। आपका पता:',
+    checkEmailSubtitleNotSentNoAddress:
+      'आपका खाता बन गया है, लेकिन पुष्टिकरण ईमेल अभी तक भेजा नहीं जा सका।',
     checkEmailSubtitleNoAddress:
       'आपका खाता बन गया है। हमने पुष्टिकरण लिंक उसी पते पर भेजा है जिससे आपने पंजीकरण किया था।',
     checkEmailBlockedTitle: 'आप अभी साइन इन नहीं कर सकते',
@@ -1268,6 +1272,8 @@ export const hi: TranslationDictionary = {
         genericWithCode: 'कुछ गड़बड़ हो गई (कोड {code})। कृपया दोबारा कोशिश करें।',
       },
     },
+    threadMissingTitle: 'चैट नहीं मिली',
+    threadMissingDescription: 'इसे हटा दिया गया है, या आपके पास इसका एक्सेस नहीं है।',
     threadDeleted: 'थ्रेड हटाया गया',
     threadDeleteFailed: 'थ्रेड हटाने में विफल',
     threadUpdateFailed: 'थ्रेड अद्यतन करने में विफल',
@@ -1281,6 +1287,7 @@ export const hi: TranslationDictionary = {
     allProvidersFailed: 'सभी प्रोवाइडर प्रतिक्रिया उत्पन्न करने में विफल',
     errors: {
       planTrialExpired: 'आपका मुफ़्त परीक्षण समाप्त हो गया है। AI का उपयोग जारी रखने के लिए सशुल्क प्लान चुनें।',
+      attachmentNotFound: 'एक अटैच की गई फ़ाइल उपलब्ध नहीं है। उसे हटाएँ, फिर से अटैच करें और दोबारा भेजें।',
       messageNotEditable: 'आप केवल अपना संदेश संपादित कर सकते हैं।',
       messageEditUnchanged: 'संदेश में कोई बदलाव नहीं है।',
       dailyTokenLimitExceeded: 'आपने अपनी दैनिक टोकन सीमा पार कर ली है।',
@@ -1417,6 +1424,7 @@ export const hi: TranslationDictionary = {
       videoNote: 'वीडियो नोट',
       video: 'वीडियो',
       stillUploadingRefusal: 'भेजने से पहले अटैचमेंट के अपलोड पूरा होने का इंतज़ार करें।',
+      failedRefusal: 'एक अटैचमेंट विफल हो गया। भेजने से पहले उसे हटाएँ या फिर से अटैच करें।',
       tooMany: 'आप एक संदेश में अधिकतम {max} फ़ाइलें संलग्न कर सकते हैं।',
       remove: '{name} हटाएँ',
       cancelUpload: '{name} का अपलोड रद्द करें',
@@ -1764,6 +1772,8 @@ export const hi: TranslationDictionary = {
     redactedPlaceholder: '(संशोधित — सामग्री छिपी है)',
   },
   connectors: {
+    deleteConfirmTitle: 'कनेक्टर हटाएँ?',
+    deleteConfirmDesc: '"{name}" और उसके मॉडल हटा दिए जाएँगे। इसे वापस नहीं किया जा सकता।',
     title: 'कनेक्टर',
     description: 'अपने AI प्रोवाइडर कनेक्शन प्रबंधित करें',
     createConnector: 'कनेक्टर बनाएं',
@@ -1955,7 +1965,7 @@ export const hi: TranslationDictionary = {
     uploadFailed: 'फ़ाइल अपलोड करने में विफल',
     loadFailed: 'फ़ाइलें लोड करने में विफल।',
     loadingFiles: 'फ़ाइलें लोड हो रही हैं...',
-    allTypesAccepted: 'सभी फ़ाइल प्रकार स्वीकार किए जाते हैं',
+    acceptedTypes: 'दस्तावेज़, चित्र, ऑडियो, वीडियो, कोड और आर्काइव। कुछ फ़ाइल प्रकार समर्थित नहीं हैं।',
     chunkIndex: 'खंड #{index}',
     chunksTitle: 'फ़ाइल खंड',
     dropFileHere: 'फ़ाइल यहाँ छोड़ें',
@@ -2385,6 +2395,9 @@ export const hi: TranslationDictionary = {
     ipAddress: 'IP पता',
   },
   admin: {
+    deactivateConfirmTitle: 'उपयोगकर्ता को निष्क्रिय करें?',
+    deactivateConfirmDesc:
+      '{username} साइन आउट हो जाएगा और दोबारा सक्रिय होने तक साइन इन नहीं कर सकेगा।',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2795,6 +2808,12 @@ export const hi: TranslationDictionary = {
       rename: 'नाम बदलें',
       scopesHeading: 'स्कोप',
       revokedBanner: 'यह डिवाइस रद्द कर दिया गया है',
+      lastSeen: 'पिछली बार देखा गया: {time}',
+      statusActive: 'सक्रिय',
+      statusRevoked: 'रद्द',
+      hostLabel: 'होस्ट',
+      sessionsLabel: 'सत्र',
+      refreshTokensLabel: 'रिफ़्रेश टोकन',
     },
     langEnglish: 'अंग्रेज़ी',
     langArabic: 'अरबी',
@@ -3010,6 +3029,7 @@ export const hi: TranslationDictionary = {
       enabledHint: 'एक दूसरा क्रिटिक LLM जोड़ें जो उत्तर को स्कोर करे और जज के लिए मुद्दे चिह्नित करे।',
       modelLabel: 'क्रिटिक मॉडल',
       modelPlaceholder: 'क्रिटिक मॉडल चुनें',
+      modelRequired: 'क्रिटिक मॉडल चुनें, या क्रिटिक समीक्षा बंद करें।',
       notRequested: 'इस समीक्षा के लिए क्रिटिक नहीं मांगा गया था।',
     },
     attachments: {
@@ -3544,6 +3564,7 @@ export const hi: TranslationDictionary = {
       active_runs: 'सक्रिय रन',
       dlq_backlog: 'DLQ बैकलॉग',
       connectors_title: 'कनेक्टर',
+      never: 'कभी नहीं',
       col: {
         connector: 'कनेक्टर',
         freshness: 'ताज़गी',
@@ -4694,6 +4715,14 @@ export const hi: TranslationDictionary = {
       needsAttention: 'ध्यान आवश्यक',
       hasSuggestion: 'सुझाव है',
       reset: 'फ़िल्टर रीसेट करें',
+      typeLabels: {
+        EMAIL: 'ईमेल',
+        MESSAGE: 'संदेश',
+        TICKET: 'टिकट',
+        PULL_REQUEST: 'पुल रिक्वेस्ट',
+        ISSUE: 'इश्यू',
+        MEETING: 'मीटिंग',
+      },
     },
     row: {
       needsAttention: 'ध्यान आवश्यक',
@@ -5397,6 +5426,8 @@ export const hi: TranslationDictionary = {
     description: 'उपयोगकर्ता खातों, भूमिकाओं, योजनाओं, सत्यापन और पहुंच का प्रबंधन करें',
   },
   adminRoles: {
+    deleteConfirmTitle: 'भूमिका हटाएँ?',
+    deleteConfirmDesc: 'भूमिका "{name}" हटा दी जाएगी। इसे वापस नहीं किया जा सकता।',
     title: 'भूमिकाएँ',
     description: 'कस्टम भूमिकाएँ और प्रत्येक को दी गई अनुमतियाँ प्रबंधित करें।',
     addRole: 'नई भूमिका',
@@ -5423,7 +5454,7 @@ export const hi: TranslationDictionary = {
       name: 'नाम',
       namePlaceholder: 'सामग्री संपादक',
       slug: 'स्लग',
-      slugHelp: 'लोअरकेस, kebab-case पहचानकर्ता। बाद में बदला नहीं जा सकता।',
+      slugHelp: 'बड़े अंग्रेज़ी अक्षर, अंक और अंडरस्कोर। बाद में बदला नहीं जा सकता।',
       description: 'विवरण',
       isAssignable: 'उपयोगकर्ताओं को असाइन करने योग्य',
     },
@@ -5461,6 +5492,8 @@ export const hi: TranslationDictionary = {
     empty: 'कोई योजना जानकारी उपलब्ध नहीं।',
     dailyQuota: 'दैनिक टोकन कोटा',
     allowedModels: 'अनुमत मॉडल',
+    modelClassesIncluded: 'आपकी योजना में शामिल मॉडल, लागत स्तर के अनुसार:',
+    someModelsNotIncluded: 'कुछ मॉडल आपकी योजना में शामिल नहीं हैं। चैट की मॉडल सूची में वे चिह्नित हैं।',
     allModelsAllowed: 'आपकी योजना पर सभी मॉडल उपलब्ध हैं।',
     featuresIncluded: 'शामिल सुविधाएँ',
     noPlanTitle: 'कोई योजना असाइन नहीं',
@@ -5733,6 +5766,8 @@ export const hi: TranslationDictionary = {
       buyLater: 'यह शुरू होने पर आप “मेरा प्लान” पेज से क्रेडिट खरीद सकेंगे।',
       buyNow: 'आप “मेरा प्लान” पेज से क्रेडिट खरीद सकते हैं।',
       buyLink: '“मेरा प्लान” खोलें',
+      trialEnded:
+        'आपका मुफ़्त ट्रायल खत्म हो गया है। इस खाते में मुफ़्त चैट या मुफ़्त वीडियो शामिल नहीं है। AI का उपयोग जारी रखने के लिए कोई सशुल्क प्लान चुनें।',
     },
     credit: {
       trialEnded:
@@ -5872,6 +5907,14 @@ export const hi: TranslationDictionary = {
       chargedExactly: 'आपसे {amount} लिया जाएगा।',
       chargedInCurrency: 'शुल्क {currency} में लिया जाएगा। सटीक राशि चेकआउट पर पुष्ट होती है।',
       startFailed: 'हम भुगतान शुरू नहीं कर सके। कृपया पुनः प्रयास करें।',
+    },
+    returnPage: {
+      successTitle: 'भुगतान की पुष्टि हो गई',
+      successDescription:
+        'आपका भुगतान हो गया है। अपनी योजना और क्रेडिट देखने के लिए बिलिंग खोलें। आप यह पेज बंद भी कर सकते हैं।',
+      unconfirmedTitle: 'हम यहाँ इस भुगतान की पुष्टि नहीं कर सके',
+      unconfirmedDescription:
+        'कृपया अभी दोबारा भुगतान न करें। पहले बिलिंग खोलें: यदि भुगतान हो गया है, तो आपकी योजना या क्रेडिट वहाँ दिखेगा।',
     },
     gatewayDialog: {
       title: 'सुरक्षित भुगतान',

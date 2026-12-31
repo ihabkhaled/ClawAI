@@ -25,5 +25,5 @@ export function useDeepResearchOffer(enabled: boolean): DeepResearchOfferView {
     () => (enabled ? buildDeepResearchEntry(eligibility.data, locale) : null),
     [enabled, eligibility.data, locale],
   );
-  return { entry };
+  return { entry, isUnavailable: eligibility.data !== undefined && entry === null };
 }

@@ -91,6 +91,17 @@ describe('PwaManager', () => {
     expect(banner).not.toHaveClass('inset-x-2');
   });
 
+  // At 390px the banner sat on the whole composer and took its clicks (QA B5, 2026-12-31).
+  it('sits above whatever owns the bottom of the page, at every width', () => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+
+    render(<PwaManager />);
+
+    const banner = screen.getByText('pwa.offlineMessage').closest('.fixed');
+    expect(banner?.className).toMatch(/(^| )bottom-\[[^ ]*--rail-obstacle-clearance/u);
+    expect(banner?.className).toMatch(/sm:bottom-\[[^ ]*--rail-obstacle-clearance/u);
+  });
+
   // Regression: a Radix modal sets `pointer-events: none` on <body> while it
   // is open. This banner outranks every dialog at z-[120] and paints over one,
   // so without an explicit opt-in it was visible, on top, and completely

@@ -267,6 +267,8 @@ export const deepResearchJobsRu: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'Эти страницы найдены, но их текст прочитать не удалось, поэтому отчёт на них не опирается.',
     counters: 'Поисков: {searches} · прочитано страниц: {read} · найдено: {found} · {duration}',
+    fromSearch:
+      'Из них пришло вместе с результатами поиска: {count}. Они не входят в лимит страниц ({max}).',
     notFoundTitle: 'Задача не найдена',
     notFoundDescription: 'Возможно, она удалена.',
     keptUntil: 'Отчёт хранится до {date}, затем удаляется.',

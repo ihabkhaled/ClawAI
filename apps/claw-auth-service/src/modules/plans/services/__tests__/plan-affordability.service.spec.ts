@@ -113,12 +113,25 @@ describe('PlanAffordabilityService.accessFor', () => {
     const opened = async (extra: object, bought: bigint): Promise<string[]> =>
       (await build([astra]).accessFor(planOf('starter', extra), () => Promise.resolve(bought)))
         .creditUnlockedModels;
-    expect(await opened(classes, 13_199_999n)).toEqual([]);
+    expect(await opened(classes, 13_200_000n)).toEqual([]);
+    expect(await opened(classes, 15_999_999n)).toEqual([]);
+    expect(await opened(classes, 16_000_000n)).toContain('OPENAI/astra');
     expect(await opened(classes, 40_000_000n)).toContain('OPENAI/astra');
     // An allow-list is never widened: the key only says the listed model is open because of bought credit.
     const listed = { ...classes, modelAccessMode: 'ALLOW_LIST' };
     expect(await opened(listed, 13_199_999n)).toEqual([]);
     expect(await opened(listed, 40_000_000n)).toContain('OPENAI/astra');
+  });
+
+  it('keeps a model outside the classes shut after a tiny top-up, though the plan credit covers it', async () => {
+    const plan = planOf('team', {
+      modelAccessMode: 'ALLOW_COST_CLASSES',
+      allowedCostClasses: ['CHEAP'],
+    });
+    const opened = async (bought: bigint): Promise<string[]> =>
+      (await build([astra]).accessFor(plan, () => Promise.resolve(bought))).creditUnlockedModels;
+    expect(await opened(1n)).toEqual([]);
+    expect(await opened(16_000_000n)).toContain('OPENAI/astra');
   });
 
   it('marks a model the classes include but only bought credit affords, so AUTO skips it', async () => {

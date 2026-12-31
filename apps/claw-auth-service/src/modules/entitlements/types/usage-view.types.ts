@@ -54,7 +54,17 @@ export type UsagePlanLimits = {
   monthlyTokenQuota: number | null;
   maxThreadGenerationsPerMonth: number | null;
   maxThreadGenerationsLifetime: number | null;
+  allowCompareMode: boolean;
+  allowJudgeMode: boolean;
+  allowResearchMode: boolean;
+  allowCriticReview: boolean;
+  allowWorkspaces: boolean;
+  allowMemory: boolean;
+  allowContextPacks: boolean;
 };
+
+/** Reads the plan switch that decides a feature on the server; the other metered features have none. */
+export type UsagePlanGate = (plan: UsagePlanLimits) => boolean;
 
 export type UsageDateRange = {
   fromDate: string;

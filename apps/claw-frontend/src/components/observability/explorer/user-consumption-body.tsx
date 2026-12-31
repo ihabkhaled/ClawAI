@@ -69,7 +69,7 @@ export function UserConsumptionBody({
                   input: t('usageAnalytics.seriesInput'),
                   output: t('usageAnalytics.seriesOutput'),
                 })}
-                ariaLabel={t('usageAnalytics.seriesAria')}
+                ariaLabel={t('observabilityExplorer.chartTokens')}
                 emptyLabel={t('usageAnalytics.seriesEmpty')}
                 formatValue={formatCount}
               />

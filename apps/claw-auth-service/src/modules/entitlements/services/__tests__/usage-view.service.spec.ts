@@ -292,3 +292,48 @@ describe('UsageViewService Thread allowance row', () => {
     expect(SWITCH_OFF.isEnabled).toHaveBeenCalledWith('deep_research.public', false);
   });
 });
+
+describe('UsageViewService plan switches', () => {
+  const rows = async (gates: object, rule: object) => {
+    const service = new UsageViewService(
+      {
+        sumTotalTokens: vi.fn().mockResolvedValue(0),
+        sumRefundedTokens: vi.fn().mockResolvedValue(0),
+      } as never,
+      { findUserById: vi.fn().mockResolvedValue({ role: 'USER', activePlanId: 'p' }) } as never,
+      { findEffectiveForUser: vi.fn().mockResolvedValue({ id: 'p', ...gates }) } as never,
+      { evaluate: vi.fn(({ feature }) => Promise.resolve({ feature, ...rule })) } as never,
+      { snapshot: vi.fn().mockResolvedValue({ feature: 'THREAD_GENERATION' }) } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_OFF as never,
+    );
+    return new Map((await service.getForUser('u1')).features.map((row) => [row.feature, row]));
+  };
+  const limited = { allowed: true, limit: 10, used: 0, remaining: 10, window: 'MONTH' };
+  const disabled = { allowed: false, limit: null, used: 0, remaining: null, window: null };
+
+  it('shows a feature the plan switch shuts as not included, whatever its rule allows', async () => {
+    const view = await rows(
+      { allowJudgeMode: false, allowResearchMode: false, allowCriticReview: false },
+      limited,
+    );
+    expect(view.get('JUDGE_MODE')).toEqual({ feature: 'JUDGE_MODE', ...disabled });
+    expect(view.get('RESEARCH_MODE')).toEqual({ feature: 'RESEARCH_MODE', ...disabled });
+    expect(view.get('CRITIC_REVIEW')).toEqual({ feature: 'CRITIC_REVIEW', ...disabled });
+    // Web search has no plan switch: its rule decides.
+    expect(view.get('WEB_SEARCH')).toEqual({ feature: 'WEB_SEARCH', ...limited });
+  });
+
+  it('shows a feature the plan switch opens as included although its rule is off', async () => {
+    const view = await rows({ allowCompareMode: true, allowMemory: true }, disabled);
+    expect(view.get('COMPARE_MODE')).toMatchObject({ allowed: true, limit: null });
+    expect(view.get('MEMORY')).toMatchObject({ allowed: true, limit: null });
+    expect(view.get('WEB_SEARCH')).toMatchObject({ allowed: false });
+  });
+
+  it('keeps the count of an open feature, also when it is used up', async () => {
+    const usedUp = { allowed: false, limit: 2, used: 2, remaining: 0, window: 'MONTH' };
+    const view = await rows({ allowJudgeMode: true }, usedUp);
+    expect(view.get('JUDGE_MODE')).toEqual({ feature: 'JUDGE_MODE', ...usedUp });
+  });
+});

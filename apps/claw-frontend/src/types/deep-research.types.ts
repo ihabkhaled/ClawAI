@@ -276,9 +276,7 @@ export type UseDeepResearchFormReturn = {
 
 export type UseDeepResearchActionsReturn = {
   errorKey: string | null;
-  cancellingId: string | null;
   isAttaching: boolean;
-  cancel: (jobId: string) => void;
   useInChat: (job: DeepResearchJob) => void;
 };
 
@@ -290,6 +288,8 @@ export type UseDeepResearchPageReturn = {
   isLoading: boolean;
   isError: boolean;
   form: UseDeepResearchFormReturn;
+  /** A job of theirs still going, to open from the "already running" notice. */
+  runningJobId: string | null;
   list: UseDeepResearchJobsListReturn;
   rowActions: UseDeepResearchRowActionsReturn;
 };

@@ -7,6 +7,9 @@ export type PlanAffordabilityTranslation = {
   tokensLabel: string;
   inputShareLabel: string;
   periodLabel: string;
+  invalidTokens: string;
+  invalidInputShare: string;
+  invalidPeriod: string;
   preview: string;
   settingsLink: string;
   pricesUnavailable: string;

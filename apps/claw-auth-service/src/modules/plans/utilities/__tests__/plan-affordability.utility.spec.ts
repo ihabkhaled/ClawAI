@@ -168,8 +168,12 @@ describe('credit the user bought (ADR-350 amendment)', () => {
         rule,
       ).map((entry) => entry.model);
     expect(opened(0)).toEqual([]);
-    expect(opened(13_199_999)).toEqual([]);
-    expect(opened(13_200_000)).toEqual(['astra']);
+    // The bought credit alone must buy the tokens: the plan's own credit does not help it over the line.
+    expect(opened(13_200_000)).toEqual([]);
+    expect(opened(15_999_999)).toEqual([]);
+    expect(opened(16_000_000)).toEqual(['astra']);
+    // A plan whose own credit covers the model still needs more than a tiny top-up.
+    expect(opened(1, { monthlyBudgetMicroUsd: 1_000_000_000 })).toEqual([]);
     // An administrator's choices hold: a forced-off model or class, an allow-list, a deny-all plan.
     expect(opened(10 ** 12, { hide: ['OPENAI/astra'] })).toEqual([]);
     expect(opened(10 ** 12, { hide: ['ULTRA'] })).toEqual([]);

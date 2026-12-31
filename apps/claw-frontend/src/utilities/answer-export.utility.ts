@@ -9,6 +9,7 @@ import {
   MARKDOWN_QUOTE_MARKER,
   PLAIN_TEXT_TABLE_PIPE,
 } from '@/constants/markdown-scan.constants';
+import { shieldMarkdownCode } from '@/utilities/markdown-code-shield.utility';
 import { replaceLineMarkers } from '@/utilities/markdown-line-marker.utility';
 import { replaceMarkdownLinks } from '@/utilities/markdown-link-scan.utility';
 import { skipWhitespace } from '@/utilities/text-scan.utility';
@@ -74,21 +75,22 @@ function replaceTablePipes(text: string): string {
 
 /**
  * Markdown to readable plain text: headings, emphasis, links, images, code
- * fences and table pipes are reduced to their words, lists keep a bullet.
+ * fences and table pipes are reduced to their words, lists keep a bullet. Code stays exactly as
+ * written, and a `_` or `*` that is part of a name or a sum is not emphasis.
  *
  * Images, links, bullets, quotes and pipes are linear scans (2026-11-29): their
  * regexes re-read the answer from every `[` or every blank line, so the txt
  * export of a hostile 200,000-character answer froze the tab for 14 to 23 s.
  */
 export function markdownToPlainText(markdown: string): string {
+  const code = shieldMarkdownCode(markdown);
   // Table separator rows (|---|:--:|) are dropped line by line: a single
   // regex for them needs nested quantifiers, which can backtrack for ages.
-  const withoutSeparators = markdown
+  const withoutSeparators = code.text
     .split('\n')
     .filter((line) => !(line.includes('---') && /^[\s|:-]+$/u.test(line)))
     .join('\n');
-  const withoutFences = withoutSeparators.replaceAll(/```[a-zA-Z0-9]*\n?/gu, '');
-  const withoutImages = replaceMarkdownLinks(withoutFences, MARKDOWN_IMAGE_SHAPE, (alt) => alt);
+  const withoutImages = replaceMarkdownLinks(withoutSeparators, MARKDOWN_IMAGE_SHAPE, (alt) => alt);
   const withoutLinks = replaceMarkdownLinks(
     withoutImages,
     MARKDOWN_LINK_SHAPE,
@@ -96,17 +98,19 @@ export function markdownToPlainText(markdown: string): string {
   );
   const withoutEmphasis = withoutLinks
     .replaceAll(/^#{1,6}\s+/gmu, '')
-    .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
-    .replaceAll(/(\*|_)(.*?)\1/gu, '$2')
-    .replaceAll(/`([^`]+)`/gu, '$1');
+    .replaceAll(/\*\*(?=\S)(.*?)(?<=\S)\*\*/gu, '$1')
+    .replaceAll(/(?<![\p{L}\p{N}_])__(?=\S)(.*?)(?<=\S)__(?![\p{L}\p{N}_])/gu, '$1')
+    .replaceAll(/\*(?=[^\s*])([^*\n]*)(?<=\S)\*/gu, '$1')
+    .replaceAll(/(?<![\p{L}\p{N}_])_(?=[^\s_])([^_\n]*)(?<=\S)_(?![\p{L}\p{N}_])/gu, '$1');
   const withoutMarkers = replaceLineMarkers(
     replaceLineMarkers(withoutEmphasis, MARKDOWN_BULLET_MARKER, '• '),
     MARKDOWN_QUOTE_MARKER,
     '',
   );
-  return replaceTablePipes(withoutMarkers)
+  const plain = replaceTablePipes(withoutMarkers)
     .replaceAll(/\n{3,}/gu, '\n\n')
     .trim();
+  return code.restore(plain);
 }
 
 /** Saves text as a file on the user's device. */

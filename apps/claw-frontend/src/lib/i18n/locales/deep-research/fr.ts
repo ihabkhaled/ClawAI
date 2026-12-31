@@ -79,6 +79,8 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
       'Cette tâche peut lancer jusqu’à {queries} recherches, ouvrir jusqu’à {pages} pages et durer jusqu’à {minutes} minutes.',
     spendStop:
       'Elle peut aussi s’arrêter plus tôt, à la limite de dépense d’une tâche, avant d’avoir utilisé toutes les recherches.',
+    searchTexts:
+      'Les pages dont le texte arrive avec les résultats de recherche ne comptent pas dans la limite de pages.',
     usedThisMonth: 'Tâches ce mois-ci : {used} sur {monthly}.',
   },
   jobs: {
@@ -158,6 +160,8 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     load: 'Impossible de charger la recherche en arrière-plan.',
   },
   admin: {
+    outOfRange: 'Utilisez un nombre entier de {min} à {max}.',
+    onlyValue: 'Saisissez {max} ou laissez le champ vide.',
     title: 'Recherche en arrière-plan',
     description:
       'Limites des tâches de recherche approfondie : combien tournent en même temps, la taille maximale de chacune et le budget mensuel. Le nombre de tâches par mois et le prix par forfait se règlent dans Admin, Forfaits.',

@@ -53,16 +53,19 @@ Never do these on your own initiative; ask, name the exact command, wait:
 - any restart, recreate, rollback or deploy
 - any write to production data other than your own QA test data
 
-## 6. Prod test rounds with the QA accounts
+## 6. Quick production smoke check with the QA accounts
+
+Only a smoke check after a deploy; full rounds are run locally before the push
+([rules/48, Parallel test rounds](../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)). Never a pentest
+here, and no paid test job without the owner's yes.
 
 - Use the dedicated QA accounts (free, pro, viewer). Passwords come from the
   owner at run time and are held in your shell only: never write them to a file,
   a doc, a log, an evidence record or a commit.
-- Order: auth (login, refresh, wrong password, rate limit), entitlements, chat
-  (AUTO and a picked model, ledger parity), the feature released, security
-  (anonymous 401, viewer 403, foreign-id IDOR, `/api/v1/internal/*` 404), then
-  the browser pass at 375 and 1280 in `/en` and `/ar`.
+- One case each: login, one chat with the cheapest model, the released feature's main path, anonymous 401 on its route,
+  one page load.
 - Record each line PASS / FAIL / OBSERVE / NOT TESTED with the observed value.
+  Collect every failure before fixing.
 
 ## 7. Clean up test data
 

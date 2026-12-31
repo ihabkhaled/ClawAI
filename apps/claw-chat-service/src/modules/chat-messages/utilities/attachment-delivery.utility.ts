@@ -102,6 +102,15 @@ export function deliveryEntriesOf(
   return decisions.map(({ sendNative: _sendNative, ...entry }) => entry);
 }
 
+/** Marks the entries of files that came from earlier turns, not with this one. */
+export function markCarried(
+  entries: FileDeliveryEntry[],
+  earlierFileIds: readonly string[] = [],
+): FileDeliveryEntry[] {
+  const earlier = new Set(earlierFileIds);
+  return entries.map((item) => (earlier.has(item.fileId) ? { ...item, carried: true } : item));
+}
+
 /** Counts per mode, for the per-turn `mediaDelivery` log line. */
 export function countDeliveryModes(
   decisions: readonly { mode: FileDeliveryMode }[],

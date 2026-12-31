@@ -24,3 +24,5 @@ Overview + delivered/tracked status: [`docs/features/ai-native-engineering-os/`]
 ## Sub-agents: how many
 
 [rules/48, Parallel slices](../../rules/48-lint-and-test-only-what-changed.md#parallel-slices).
+Testing follows the VERY STRICT workflow in
+[rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds).

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AdminRolesPage from '@/app/(portal)/admin/roles/page';
@@ -88,5 +88,20 @@ describe('AdminRolesPage', () => {
     mockHook.mockReturnValue(baseHook({ roles: [sampleRole] }));
     render(<AdminRolesPage />);
     expect(screen.getByText('Editor')).toBeInTheDocument();
+  });
+});
+
+describe('AdminRolesPage delete', () => {
+  it('asks before a role is deleted', () => {
+    const onDeleteRole = vi.fn();
+    mockHook.mockReturnValue(baseHook({ roles: [sampleRole], onDeleteRole }));
+    render(<AdminRolesPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.delete' }));
+    expect(onDeleteRole).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.delete' }));
+    expect(onDeleteRole).toHaveBeenCalledExactlyOnceWith('r1');
   });
 });

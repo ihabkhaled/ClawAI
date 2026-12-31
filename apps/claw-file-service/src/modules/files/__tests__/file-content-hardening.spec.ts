@@ -161,11 +161,11 @@ const upload = async (filename: string, mimeType: string, bytes: Buffer) => {
 };
 const download = (path: string, headers: Record<string, string> = {}) =>
   fetch(`${baseUrl}${path}`, { headers });
-const publishCopy = (sourceFileId: string) =>
+const publishCopy = (sourceFileId: string, ownerUserId: string | undefined = 'user-1') =>
   fetch(`${baseUrl}/internal/files/publish-copy`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...service },
-    body: JSON.stringify({ sourceFileId }),
+    body: JSON.stringify({ sourceFileId, ownerUserId }),
   });
 
 describe('G4: an SVG is never rendered from our origin', () => {
@@ -216,6 +216,18 @@ describe('G4: an SVG is never rendered from our origin', () => {
     const body = (await copied.json()) as { fileId: string; mimeType: string };
     expect(body.mimeType).toBe('image/png');
     expect(repository.create.mock.calls.length).toBe(createsBefore + 1);
+  });
+});
+
+describe('a public share copies only its owner’s own pictures', () => {
+  it('refuses a picture of another account, and a request that names no owner', async () => {
+    const png = await upload('private.png', 'image/png', PNG);
+    const createsBefore = repository.create.mock.calls.length;
+
+    expect(await (await publishCopy(String(png.body['id']), 'user-2')).text()).toBe('');
+    expect((await publishCopy(String(png.body['id']), '')).status).toBe(400);
+
+    expect(repository.create.mock.calls.length).toBe(createsBefore);
   });
 });
 

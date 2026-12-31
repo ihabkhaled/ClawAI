@@ -3,6 +3,7 @@ import { type RabbitMQService } from '@claw/shared-rabbitmq';
 import { ChatThreadsService } from '../services/chat-threads.service';
 import { type ChatThreadsRepository } from '../repositories/chat-threads.repository';
 import { type ChatMessagesRepository } from '../../chat-messages/repositories/chat-messages.repository';
+import { type ThreadShareRevocationService } from '../../chat-shares/services/thread-share-revocation.service';
 import { type DailyLimitService } from '../../chat-messages/services/daily-limit.service';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 
@@ -22,6 +23,7 @@ function build(): {
     { deleteAfterMessage } as unknown as ChatMessagesRepository,
     { publish } as unknown as RabbitMQService,
     { resolve: vi.fn() } as unknown as DailyLimitService,
+    { revokeForDeletedThread: vi.fn() } as unknown as ThreadShareRevocationService,
   );
   return { service, findById, deleteAfterMessage, publish };
 }

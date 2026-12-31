@@ -32,7 +32,7 @@ export function ImageGenerationBubble({
     onEditRegion,
   } = useImageGenerationBubbleState({ generationId });
   const firstAsset = generation?.assets?.[0];
-  const blobUrl = useAuthenticatedImage(
+  const { blobUrl, hasFailed, reload } = useAuthenticatedImage(
     generation?.status === ImageGenerationStatus.COMPLETED ? firstAsset?.url : undefined,
   );
 
@@ -81,7 +81,14 @@ export function ImageGenerationBubble({
       {generation?.status === ImageGenerationStatus.COMPLETED && blobUrl ? (
         <ImageCompletedState blobUrl={blobUrl} prompt={prompt} onEditRegion={onEditRegion} />
       ) : null}
-      {generation?.status === ImageGenerationStatus.COMPLETED && !blobUrl ? (
+      {generation?.status === ImageGenerationStatus.COMPLETED && !blobUrl && hasFailed ? (
+        <ImageCancelledState
+          label={t('chat.attachment.unavailable')}
+          retryLabel={t('common.retry')}
+          onRetry={reload}
+        />
+      ) : null}
+      {generation?.status === ImageGenerationStatus.COMPLETED && !blobUrl && !hasFailed ? (
         <ImageLoadingState status={t('chat.loadingImage')} prompt={prompt} />
       ) : null}
     </div>

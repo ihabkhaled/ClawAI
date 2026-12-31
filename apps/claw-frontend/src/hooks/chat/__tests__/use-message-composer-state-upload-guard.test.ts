@@ -104,4 +104,31 @@ describe('useMessageComposerState — refuses to send while an attachment is sti
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(result.current.validationError).toBeNull();
   });
+
+  it('refuses to send while a failed attachment is still shown, and sends once it is gone', () => {
+    const failed = { ingestFiles: vi.fn(), isUploading: false, progress: null };
+    useComposerAttachments.mockReturnValue({ ...failed, hasFailedUpload: true });
+    const { result, rerender } = renderHook(() =>
+      useMessageComposerState({ onSend, isPending: false, selectedModel: null, threadId: 't4' }),
+    );
+
+    act(() => {
+      result.current.handleValueChange('please read the attached file');
+    });
+    act(() => {
+      result.current.submit();
+    });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(result.current.validationError).toBe('chat.attachment.failedRefusal');
+    expect(result.current.content).toBe('please read the attached file');
+
+    useComposerAttachments.mockReturnValue({ ...failed, hasFailedUpload: false });
+    rerender();
+    expect(result.current.validationError).toBeNull();
+    act(() => {
+      result.current.submit();
+    });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
 });

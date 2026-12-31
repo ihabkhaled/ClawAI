@@ -141,6 +141,20 @@ describe('AuthRepository', () => {
 
   // The ids come back because each may still have a signed access token in a
   // browser, and those are what the revocation cache holds (TD-033).
+  it('revokes a session that joined the family while it was being revoked', async () => {
+    prismaMock.session.findMany
+      .mockResolvedValueOnce([{ id: 's1' }])
+      .mockResolvedValueOnce([{ id: 'late' }]);
+
+    const revoked = await repository.revokeSessionFamily(
+      'family-1',
+      SessionTerminationReason.USER_LOGOUT,
+    );
+
+    expect(revoked).toEqual(['s1', 'late']);
+    expect(prismaMock.session.updateMany).toHaveBeenCalledTimes(2);
+  });
+
   it('revokes every active session in a token family and returns their ids', async () => {
     const revokedAt = new Date('2026-07-27T00:00:00.000Z');
 
@@ -161,31 +175,6 @@ describe('AuthRepository', () => {
         revokedAt,
         terminatedAt: revokedAt,
         terminationReason: 'TOKEN_REUSE',
-        terminatedByUserId: null,
-      },
-    });
-  });
-
-  it('revokes a session only when it belongs to the authenticated user', async () => {
-    const revokedAt = new Date('2026-07-27T00:00:00.000Z');
-
-    await repository.revokeSessionForUser(
-      'session-1',
-      'user-1',
-      SessionTerminationReason.USER_LOGOUT,
-      revokedAt,
-    );
-
-    expect(prismaMock.session.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'session-1',
-        userId: 'user-1',
-        revokedAt: null,
-      },
-      data: {
-        revokedAt,
-        terminatedAt: revokedAt,
-        terminationReason: 'USER_LOGOUT',
         terminatedByUserId: null,
       },
     });

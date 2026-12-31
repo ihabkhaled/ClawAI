@@ -16,6 +16,32 @@ export function stripNulBytes(value: string): string {
   return value.includes(NUL_BYTE) ? value.split(NUL_BYTE).join('') : value;
 }
 
+/**
+ * Drops NUL bytes from every text and key of a parsed request. A clean value is handed back as it is; a rebuilt
+ * object takes its keys as own properties, so a `__proto__` key stays data.
+ */
+export function stripNulBytesDeep(value: unknown): unknown {
+  if (typeof value === 'string') return stripNulBytes(value);
+  if (Array.isArray(value)) {
+    const items = value.map((item: unknown) => stripNulBytesDeep(item));
+    return items.some((item, index) => item !== value.at(index)) ? items : value;
+  }
+  if (!isPlainObject(value)) return value;
+  const entries = Object.entries(value);
+  const safe = entries.map(([key, item]) => [stripNulBytes(key), stripNulBytesDeep(item)] as const);
+  return safe.some(
+    ([key, item], index) => key !== entries.at(index)?.[0] || item !== entries.at(index)?.[1],
+  )
+    ? Object.fromEntries(safe)
+    : value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 export function containsNulByte(value: string): boolean {
   return value.includes(NUL_BYTE);
 }

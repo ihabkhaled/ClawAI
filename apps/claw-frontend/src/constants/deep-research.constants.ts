@@ -220,3 +220,25 @@ export const DEEP_RESEARCH_DISCLOSURE_CATEGORY_KEYS: Readonly<
   [DeepResearchDisclosureCategory.HEALTH_MONEY]: 'deepResearch.disclosure.categoryHealthMoney',
   [DeepResearchDisclosureCategory.CONFIDENTIAL]: 'deepResearch.disclosure.categoryConfidential',
 };
+
+// invariant(wire): mirrors the DEEP_JOB_* bounds in research-service (deep-research.constants.ts).
+export const DEEP_RESEARCH_SETTING_BOUNDS: Record<
+  DeepResearchSettingField,
+  readonly [number, number]
+> = {
+  [DeepResearchSettingField.MAX_CONCURRENT_JOBS]: [1, 5],
+  [DeepResearchSettingField.MAX_QUEUED_JOBS]: [1, 100],
+  [DeepResearchSettingField.MAX_ACTIVE_PER_USER]: [1, 3],
+  [DeepResearchSettingField.PLATFORM_JOBS_PER_DAY]: [0, 500],
+  [DeepResearchSettingField.MAX_QUERIES_PER_JOB]: [5, 1000],
+  [DeepResearchSettingField.MAX_PAGES_PER_JOB]: [1, 5000],
+  [DeepResearchSettingField.MAX_MINUTES_PER_JOB]: [1, 180],
+  [DeepResearchSettingField.SEARCH_INTERVAL_MS]: [500, 60_000],
+};
+
+// invariant(wire): the same ceilings for one plan's row.
+export const DEEP_RESEARCH_PLAN_BOUNDS: Record<DeepResearchPlanField, readonly [number, number]> = {
+  [DeepResearchPlanField.MAX_QUERIES]: [5, 1000],
+  [DeepResearchPlanField.MAX_PAGES]: [1, 5000],
+  [DeepResearchPlanField.MAX_MINUTES]: [1, 180],
+};

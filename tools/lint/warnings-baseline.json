@@ -142,9 +142,6 @@
     "apps/claw-chat-service/src/app/guards/roles.guard.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-chat-service/src/app/pipes/zod-validation.pipe.ts": {
-      "security/detect-object-injection": 1
-    },
     "apps/claw-chat-service/src/common/constants/explicit-fetch-intent.constants.ts": {
       "security/detect-unsafe-regex": 2
     },
@@ -247,10 +244,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-shares/utilities/sitemap-cursor.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-threads/services/chat-threads.service.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1
     },
     "apps/claw-chat-service/src/modules/chat-threads/utilities/derive-thread-title.utility.ts": {
       "unicorn/prefer-ternary": 2

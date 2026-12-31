@@ -7,6 +7,7 @@ import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { THREAD_LIST_SEARCH_MAX_LENGTH } from '@/constants/chat.constants';
 import { Direction } from '@/enums/direction.enum';
 import { useThreadListDrawer } from '@/hooks/chat/use-thread-list-drawer';
 import { useTranslation } from '@/lib/i18n';
@@ -47,6 +48,7 @@ export function ThreadListDrawer({ label }: ThreadListDrawerProps): React.ReactE
         <Input
           value={drawer.search}
           onChange={(event) => drawer.setSearch(event.target.value)}
+          maxLength={THREAD_LIST_SEARCH_MAX_LENGTH}
           placeholder={t('chat.searchThreads')}
           aria-label={t('chat.searchThreads')}
         />

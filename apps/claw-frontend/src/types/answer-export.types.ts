@@ -27,3 +27,9 @@ export type AnswerExpandDialogProps = {
   citations?: readonly MessageCitation[];
   t: TranslateFunction;
 };
+
+/** Markdown with its code taken out, and the way to put it back. */
+export type ShieldedMarkdown = {
+  text: string;
+  restore: (text: string) => string;
+};

@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { type Mock, vi } from 'vitest';
 import { BlockSignalKind } from '../../../../common/enums/block-signal-kind.enum';
+import { ResearchErrorCode } from '../../../../common/enums/research-error-code.enum';
+import { BusinessException } from '../../../../common/errors/business.exception';
 import { FetchStrategyKind } from '../../../../generated/prisma';
 import { FETCH_STRATEGY_MAX_ATTEMPTS } from '../../constants/fetch-strategy.constants';
 import {
@@ -612,5 +614,20 @@ describe('FetchStrategyOrchestratorService', () => {
     const escalation = await orchestrator.fetchWithEscalation({ url: 'https://example.com/' });
 
     expect(escalation.winningStrategy).toBe(FetchStrategyKind.HTTP_PLAIN);
+  });
+
+  it('tries no other tier once a redirect led to a blocked site', async () => {
+    configs.listEnabledByTier.mockResolvedValue([
+      config(FetchStrategyKind.HTTP_PLAIN, 10),
+      config(FetchStrategyKind.CRAWL4AI, 40),
+    ]);
+    const refusal = new BusinessException('blocked', ResearchErrorCode.DOMAIN_BLOCKED);
+    adapter(FetchStrategyKind.HTTP_PLAIN, refusal);
+    const next = adapter(FetchStrategyKind.CRAWL4AI, page());
+
+    await expect(orchestrator.fetchWithEscalation({ url: 'https://example.com/' })).rejects.toBe(
+      refusal,
+    );
+    expect(next.fetchPage).not.toHaveBeenCalled();
   });
 });

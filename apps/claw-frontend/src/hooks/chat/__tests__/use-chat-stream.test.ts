@@ -572,4 +572,29 @@ describe('useChatStream', () => {
     expect(result.current.streamLive.content).toBe('final answer');
     expect(result.current.streamLive.isStreaming).toBe(false);
   });
+
+  // "Request accepted" and "Model selected" stayed active while the answer was written (QA B3, 2026-12-31).
+  it('completes the opening steps once the answer starts arriving', () => {
+    const { result } = renderHook(() => useChatStream('thread-1', true));
+    const send = (frame: Record<string, unknown>): void =>
+      capturedOptions.onMessage(JSON.stringify({ threadId: 'thread-1', ...frame }));
+
+    act(() => {
+      send({ type: StreamEventType.REQUEST_ACCEPTED, stageId: 'request:accepted', label: 'a' });
+      send({ type: StreamEventType.PROVIDER_SELECTED, stageId: 'model:selected', label: 'b' });
+    });
+    expect(result.current.progressStages.map((stage) => stage.status)).toEqual([
+      VisibleProgressStageStatus.COMPLETED,
+      VisibleProgressStageStatus.ACTIVE,
+    ]);
+    act(() => {
+      send({ type: StreamEventType.CONTENT_DELTA, delta: 'Hi' });
+    });
+
+    expect(result.current.progressStages.map((stage) => stage.status)).toEqual([
+      VisibleProgressStageStatus.COMPLETED,
+      VisibleProgressStageStatus.COMPLETED,
+    ]);
+    expect(result.current.currentStageLabel).toBeNull();
+  });
 });

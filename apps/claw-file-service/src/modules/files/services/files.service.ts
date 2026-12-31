@@ -1201,10 +1201,13 @@ export class FilesService {
    *
    * See docs/13-adr/adr-075-public-share-assets.md.
    */
-  async createPublishedCopy(sourceFileId: string): Promise<PublishedCopyResult | null> {
+  async createPublishedCopy(
+    sourceFileId: string,
+    ownerUserId: string,
+  ): Promise<PublishedCopyResult | null> {
     const source = await this.filesRepository.findById(sourceFileId);
-    if (!source) {
-      this.logger.warn(`createPublishedCopy: source ${sourceFileId} not found`);
+    if (source?.userId !== ownerUserId) {
+      this.logger.warn(`createPublishedCopy: ${sourceFileId} is missing or not the share owner's`);
       return null;
     }
     if (!PUBLISHABLE_COPY_MIME_TYPES.has(source.mimeType)) {

@@ -77,6 +77,7 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map<strin
   [ApiErrorCode.CONTENT_NOT_ALLOWED, 'chat.maskEdit.refusal.contentNotAllowed'],
   [ApiErrorCode.CONTENT_CHECK_UNAVAILABLE, 'chat.maskEdit.refusal.contentCheckUnavailable'],
   [ApiErrorCode.PROMPT_LIBRARY_FULL, 'promptLibrary.limitReached'],
+  [ApiErrorCode.ATTACHMENT_NOT_FOUND, 'chat.errors.attachmentNotFound'],
   [ApiErrorCode.QUOTE_SOURCE_NOT_FOUND, 'chat.quote.sourceMissing'],
   [ApiErrorCode.CONTEXT_SAVE_NOT_PENDING, 'chat.contextSave.notPending'],
   [ApiErrorCode.REPLY_CHOICE_OFF, 'replyChoice.off'],

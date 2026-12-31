@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { ROUTES } from '@/constants';
 import { useTranslation } from '@/lib/i18n';
 import { billingRepository } from '@/repositories/billing/billing.repository';
-import type { UsePlanChangeReturn } from '@/types/billing-hook.types';
+import type { PlanChangeRequest, UsePlanChangeReturn } from '@/types/billing-hook.types';
 import type { GatewayCheckoutSession, ProrationQuoteView } from '@/types/billing.types';
 import { resolveBillingErrorMessage } from '@/utilities/billing-error.utility';
 import { invalidateUserPlanQueries } from '@/utilities/plan-cache.utility';
@@ -23,16 +23,23 @@ export function usePlanChange(): UsePlanChangeReturn {
   const router = useRouter();
   const [quote, setQuote] = useState<ProrationQuoteView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The change asked about last (plan and period). Only its answer may become the quote that is confirmed.
+  const latestRequest = useRef<PlanChangeRequest | null>(null);
   const [gatewaySession, setGatewaySession] = useState<GatewayCheckoutSession | null>(null);
 
   const quoteMutation = useMutation({
-    mutationFn: (input: { targetPlanId: string; billingInterval: string }) =>
-      billingRepository.quotePlanChange(input),
-    onSuccess: (result) => {
+    mutationFn: (input: PlanChangeRequest) => billingRepository.quotePlanChange(input),
+    onSuccess: (result, input) => {
+      if (input !== latestRequest.current) {
+        return;
+      }
       setError(null);
       setQuote(result);
     },
-    onError: (mutationError: unknown) => {
+    onError: (mutationError: unknown, input) => {
+      if (input !== latestRequest.current) {
+        return;
+      }
       const message = resolveBillingErrorMessage(
         mutationError,
         t,
@@ -78,7 +85,10 @@ export function usePlanChange(): UsePlanChangeReturn {
   });
 
   const requestQuote = useCallback(
-    (input: { targetPlanId: string; billingInterval: string }) => {
+    (input: PlanChangeRequest) => {
+      latestRequest.current = input;
+      setQuote(null);
+      setError(null);
       quoteMutation.mutate(input);
     },
     [quoteMutation],

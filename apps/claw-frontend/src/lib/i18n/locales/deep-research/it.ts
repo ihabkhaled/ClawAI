@@ -78,6 +78,8 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
       'Questo lavoro può eseguire fino a {queries} ricerche, aprire fino a {pages} pagine e durare fino a {minutes} minuti.',
     spendStop:
       'Può anche fermarsi prima, al limite di spesa di un singolo lavoro, senza usare tutte le ricerche.',
+    searchTexts:
+      'Le pagine il cui testo arriva con i risultati di ricerca non contano nel limite di pagine.',
     usedThisMonth: 'Lavori questo mese: {used} di {monthly}.',
   },
   jobs: {
@@ -154,6 +156,8 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
     load: 'Impossibile caricare la ricerca in background.',
   },
   admin: {
+    outOfRange: 'Usa un numero intero da {min} a {max}.',
+    onlyValue: 'Usa {max} oppure lascia la casella vuota.',
     title: 'Ricerca in background',
     description:
       'Limiti dei lavori di ricerca approfondita: quanti girano insieme, quanto può essere grande ciascuno e il budget mensile. Il numero di lavori al mese e il prezzo per piano si impostano in Admin, Piani.',

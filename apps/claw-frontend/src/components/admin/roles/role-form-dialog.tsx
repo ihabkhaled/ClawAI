@@ -67,7 +67,7 @@ export function RoleFormDialog({
               id="role-slug"
               value={state.slug}
               onChange={(e) => setField('slug', e.target.value)}
-              placeholder="content-editor"
+              placeholder="CONTENT_EDITOR"
               aria-invalid={fieldErrors.slug !== undefined}
             />
             <p className="text-muted-foreground text-xs">{t('adminRoles.form.slugHelp')}</p>

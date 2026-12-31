@@ -348,6 +348,8 @@ export type TranslationDictionary = {
     loginUnknownDescription: string;
     checkEmailTitle: string;
     checkEmailSubtitle: string;
+    checkEmailSubtitleNotSent: string;
+    checkEmailSubtitleNotSentNoAddress: string;
     checkEmailSubtitleNoAddress: string;
     checkEmailBlockedTitle: string;
     checkEmailBlockedBody: string;
@@ -1194,6 +1196,8 @@ export type TranslationDictionary = {
         genericWithCode: string;
       };
     };
+    threadMissingTitle: string;
+    threadMissingDescription: string;
     threadDeleted: string;
     threadDeleteFailed: string;
     threadUpdateFailed: string;
@@ -1207,6 +1211,7 @@ export type TranslationDictionary = {
     allProvidersFailed: string;
     errors: {
       planTrialExpired: string;
+      attachmentNotFound: string;
       messageNotEditable: string;
       messageEditUnchanged: string;
       dailyTokenLimitExceeded: string;
@@ -1329,6 +1334,7 @@ export type TranslationDictionary = {
       videoNote: string;
       video: string;
       stillUploadingRefusal: string;
+      failedRefusal: string;
       tooMany: string;
       remove: string;
       cancelUpload: string;
@@ -1697,6 +1703,8 @@ export type TranslationDictionary = {
     redactedPlaceholder: string;
   };
   connectors: {
+    deleteConfirmTitle: string;
+    deleteConfirmDesc: string;
     title: string;
     description: string;
     createConnector: string;
@@ -1884,7 +1892,7 @@ export type TranslationDictionary = {
     uploadFailed: string;
     loadFailed: string;
     loadingFiles: string;
-    allTypesAccepted: string;
+    acceptedTypes: string;
     chunkIndex: string;
     chunksTitle: string;
     dropFileHere: string;
@@ -2312,6 +2320,8 @@ export type TranslationDictionary = {
     ipAddress: string;
   };
   admin: {
+    deactivateConfirmTitle: string;
+    deactivateConfirmDesc: string;
     errors: {
       cannotBanSelf: string;
       userNotBanned: string;
@@ -2702,6 +2712,12 @@ export type TranslationDictionary = {
       rename: string;
       scopesHeading: string;
       revokedBanner: string;
+      lastSeen: string;
+      statusActive: string;
+      statusRevoked: string;
+      hostLabel: string;
+      sessionsLabel: string;
+      refreshTokensLabel: string;
     };
     langEnglish: string;
     langArabic: string;
@@ -2916,6 +2932,7 @@ export type TranslationDictionary = {
       enabledHint: string;
       modelLabel: string;
       modelPlaceholder: string;
+      modelRequired: string;
       notRequested: string;
     };
     attachments: {
@@ -3421,6 +3438,7 @@ export type TranslationDictionary = {
       active_runs: string;
       dlq_backlog: string;
       connectors_title: string;
+      never: string;
       col: {
         connector: string;
         freshness: string;
@@ -3630,6 +3648,14 @@ export type TranslationDictionary = {
       needsAttention: string;
       hasSuggestion: string;
       reset: string;
+      typeLabels: {
+        EMAIL: string;
+        MESSAGE: string;
+        TICKET: string;
+        PULL_REQUEST: string;
+        ISSUE: string;
+        MEETING: string;
+      };
     };
     row: {
       needsAttention: string;
@@ -5354,6 +5380,8 @@ export type TranslationDictionary = {
     description: string;
   };
   adminRoles: {
+    deleteConfirmTitle: string;
+    deleteConfirmDesc: string;
     title: string;
     description: string;
     addRole: string;
@@ -5418,6 +5446,8 @@ export type TranslationDictionary = {
     empty: string;
     dailyQuota: string;
     allowedModels: string;
+    modelClassesIncluded: string;
+    someModelsNotIncluded: string;
     allModelsAllowed: string;
     featuresIncluded: string;
     noPlanTitle: string;
@@ -5682,6 +5712,7 @@ export type TranslationDictionary = {
       buyLater: string;
       buyNow: string;
       buyLink: string;
+      trialEnded: string;
     };
     credit: {
       faceValueNote: string;
@@ -5806,6 +5837,12 @@ export type TranslationDictionary = {
       chargedExactly: string;
       chargedInCurrency: string;
       startFailed: string;
+    };
+    returnPage: {
+      successTitle: string;
+      successDescription: string;
+      unconfirmedTitle: string;
+      unconfirmedDescription: string;
     };
     gatewayDialog: {
       title: string;
@@ -7179,6 +7216,8 @@ export type ComposerMenuLocaleTranslation = {
   effortMax: string;
   effortMaxHint: string;
   effortUnavailableHint: string;
+  effortChipLabel: string;
+  sendStopsAnswer: string;
   effortNearestNotice: string;
   effortNoneNotice: string;
 };

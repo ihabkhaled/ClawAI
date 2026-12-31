@@ -80,6 +80,20 @@ export class AuthRepository {
     reason: SessionTerminationReason,
     revokedAt = new Date(),
   ): Promise<string[]> {
+    const ids = await this.revokeOpenSessions(familyId, reason, revokedAt);
+    if (ids.length === 0) {
+      return ids;
+    }
+    // A refresh in flight can add a session the update above did not see.
+    const late = await this.revokeOpenSessions(familyId, reason, revokedAt);
+    return [...new Set([...ids, ...late])];
+  }
+
+  private async revokeOpenSessions(
+    familyId: string,
+    reason: SessionTerminationReason,
+    revokedAt: Date,
+  ): Promise<string[]> {
     const open = await this.prisma.session.findMany({
       where: { familyId, revokedAt: null },
       select: { id: true },
@@ -93,25 +107,6 @@ export class AuthRepository {
     });
 
     return open.map((session) => session.id);
-  }
-
-  /** Revokes one session of one user, and reports whether it was open. */
-  async revokeSessionForUser(
-    sessionId: string,
-    userId: string,
-    reason: SessionTerminationReason = SessionTerminationReason.USER_LOGOUT,
-    revokedAt = new Date(),
-  ): Promise<boolean> {
-    const result = await this.prisma.session.updateMany({
-      where: {
-        id: sessionId,
-        userId,
-        revokedAt: null,
-      },
-      data: buildTerminationData(reason, revokedAt),
-    });
-
-    return result.count > 0;
   }
 
   async deleteSession(id: string): Promise<void> {

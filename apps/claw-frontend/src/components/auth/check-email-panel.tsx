@@ -41,6 +41,7 @@ export function CheckEmailPanel(): React.ReactElement {
     resendLabel,
     emailDeliveryFailed,
     t,
+    subtitleKey,
   } = useCheckEmailPage();
 
   return (
@@ -53,9 +54,7 @@ export function CheckEmailPanel(): React.ReactElement {
           <MailCheck className="h-7 w-7" />
         </span>
         <CardTitle className="text-xl sm:text-2xl">{t('auth.checkEmailTitle')}</CardTitle>
-        <CardDescription className="text-pretty">
-          {hasAddress ? t('auth.checkEmailSubtitle') : t('auth.checkEmailSubtitleNoAddress')}
-        </CardDescription>
+        <CardDescription className="text-pretty">{t(subtitleKey)}</CardDescription>
         {hasAddress ? (
           <p
             dir="ltr"

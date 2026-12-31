@@ -4,6 +4,7 @@ import { FolderOpen } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { FileChunksDialog } from '@/components/files/file-chunks-dialog';
@@ -24,6 +25,7 @@ export default function FilesPage() {
     isLoading,
     isError,
     error,
+    retry,
     handleFileSelected,
     isUploadPending,
     fileValidationError,
@@ -41,9 +43,7 @@ export default function FilesPage() {
     return (
       <div>
         <PageHeader title={t('files.title')} description={t('files.description')} />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-destructive text-sm">{error?.message ?? t('files.loadFailed')}</p>
-        </div>
+        <ErrorState title={t('files.loadFailed')} error={error} onRetry={retry} />
       </div>
     );
   }

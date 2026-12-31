@@ -19,6 +19,7 @@ import {
   readPlatformLink,
 } from '../utilities/deep-job-platform-link.utility';
 import { sleepFor } from '../utilities/deep-job-sleep.utility';
+import { renewSliceLease } from '../utilities/deep-slice-lease.utility';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
@@ -43,6 +44,7 @@ import type {
   DeepJobCandidate,
   DeepJobPagesInput,
   DeepJobReadOutcome,
+  PageTurns,
 } from '../types/deep-discovery.types';
 import type {
   DeepJobPhaseResult,
@@ -59,7 +61,8 @@ import type {
  * video or thread of a supported platform goes through `PlatformContentService` instead (free readers first; a paid
  * read only inside the job's money left); what those reads cost is booked once per wave into the job's own tally.
  * A page still waiting for its turn (behind this or another job's reads) when the phase ends is never counted as
- * failed: it goes back to the unread pages and gives its place in the page cap back.
+ * failed: it goes back to the unread pages and gives its place in the page cap back. The same happens to every page
+ * not started yet when the owner cancels or finishes the job: the job is asked again before each page.
  */
 @Injectable()
 export class DeepJobPagesManager {
@@ -149,10 +152,12 @@ export class DeepJobPagesManager {
           headlessAllowed,
           moneyLeft: () => this.moneyLeft(input, charged, scope, context),
         });
-        await this.keepUnderBandwidth(context, bytes, Date.now() - waveStartedAt);
-        const totals = totalsOf(scope.tally, context.prices);
-        // A congested phase is over for this slice: the pages left behind are read by a later one.
+        // A congested or stopped phase is over for this slice: the pages left behind are read by a later one, if any.
         const congested = outcomes.some((outcome) => outcome.kind === 'DEFERRED');
+        if (!congested) {
+          await this.keepUnderBandwidth(context, bytes, Date.now() - waveStartedAt);
+        }
+        const totals = totalsOf(scope.tally, context.prices);
         const next = congested
           ? []
           : this.replacementsFor(wave, outcomes, selection.reserve, job, input, {
@@ -201,10 +206,8 @@ export class DeepJobPagesManager {
     let linkCostMicroUsd = 0;
     let bytes = 0;
     const { moneyLeft, takeFromCap } = capOfWave(gates.moneyLeft);
-    const siteRule = {
-      concurrency: context.limits.perSiteConcurrency,
-      delayMs: context.limits.perSiteDelayMs,
-    };
+    const { perSiteConcurrency: concurrency, perSiteDelayMs: delayMs } = context.limits;
+    const siteRule = { concurrency, delayMs };
     const budgets = shareOfBudget(
       wave.filter((target) => this.platformLinks?.supports(target.url) === true).length,
       moneyLeft,
@@ -227,10 +230,12 @@ export class DeepJobPagesManager {
     const batch = await runFetchBatch(wave, {
       urlOf: (target) => target.url,
       worker: async (target): Promise<DeepJobReadOutcome> => {
-        if (turns.over()) {
+        const isPlatformLink = this.platformLinks?.supports(target.url) === true;
+        // Any other page is asked for once it has its turn, right before its fetch.
+        if (turns.over() || (isPlatformLink && !(await this.mayStart(context, turns)))) {
           return { kind: 'DEFERRED', id: target.id };
         }
-        if (this.platformLinks?.supports(target.url) === true) {
+        if (isPlatformLink) {
           turns.started.add(target.id);
         }
         const link = await this.readAsPlatformLink(context, target, budgets, takeFromCap);
@@ -248,6 +253,7 @@ export class DeepJobPagesManager {
               // pages of every job this container runs under one total.
               return this.hosts.run(hostKeyOf(target.url), siteRule, () =>
                 this.gate.run(context.limits.fetchesTotal, async () => {
+                  await this.mayStart(context, turns);
                   turns.begin(target.id);
                   const page = await this.fetch.fetchPage(
                     context.job.userId,
@@ -274,6 +280,14 @@ export class DeepJobPagesManager {
     });
     const outcomes = wavePageOutcomes(wave, batch, turns.started);
     return { outcomes, linkCostMicroUsd, bytes };
+  }
+
+  /** Asked right before a page is read: whether this worker still holds the job and its owner still wants more pages. */
+  private async mayStart(context: DeepJobSliceContext, turns: PageTurns): Promise<boolean> {
+    if (!turns.over() && !(await renewSliceLease(this.jobs, context))) {
+      turns.stop();
+    }
+    return !turns.over();
   }
 
   /**

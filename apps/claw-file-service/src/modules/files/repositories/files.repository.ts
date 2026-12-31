@@ -3,6 +3,7 @@ import { type File, FileIngestionStatus, FilePurpose, Prisma } from '../../../ge
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ACCOUNT_WRITE_TRANSACTION_OPTIONS } from '../../../common/constants/account-write.constants';
 import { isOwnerDeleted } from '../../../common/utilities/account-lock.utility';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import {
   type CreateFileData,
   type FileFilters,
@@ -617,7 +618,7 @@ export class FilesRepository {
     }
 
     if (filters.search) {
-      where.filename = { contains: filters.search, mode: 'insensitive' };
+      where.filename = { contains: escapeLikePattern(filters.search), mode: 'insensitive' };
     }
 
     return where;

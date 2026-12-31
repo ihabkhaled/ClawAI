@@ -18,3 +18,9 @@ export const PROGRESS_EVENT_TYPES = new Set<StreamEventType>([
 // already processed; without a cap the seen-id set would grow unboundedly
 // over a very long-lived stream.
 export const PROCESSED_STREAM_EVENT_ID_CACHE_LIMIT = 500;
+
+/** The opening steps no later frame closes: they are done once the run moves past them. */
+export const PREAMBLE_PROGRESS_TYPES: ReadonlySet<string> = new Set([
+  StreamEventType.REQUEST_ACCEPTED,
+  StreamEventType.PROVIDER_SELECTED,
+]);

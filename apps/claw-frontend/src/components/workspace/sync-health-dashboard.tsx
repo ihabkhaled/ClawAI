@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react';
 
+import { useDisplayLocale } from '@/hooks/use-display-locale';
+
 import type { SyncHealthDashboardViewProps } from '../../types/sync-health-component.types';
+import { formatTimeAgo } from '../../utilities/relative-time.utility';
 import { compareConnectorsByFreshness } from '../../utilities/sync-band-label.utility';
 
 import { SyncHealthRow } from './sync-health-row';
@@ -9,6 +12,7 @@ export function SyncHealthDashboardView({
   dashboard,
   t,
 }: SyncHealthDashboardViewProps): ReactElement {
+  const locale = useDisplayLocale();
   const orderedRows = [...dashboard.connectors].sort(compareConnectorsByFreshness);
 
   return (
@@ -28,7 +32,11 @@ export function SyncHealthDashboardView({
           </div>
           <div>
             <dt className="text-muted-foreground">{t('workspaceSync.dashboard.last_tick')}</dt>
-            <dd className="font-medium">{dashboard.scheduler.lastTickAt ?? t('common.never')}</dd>
+            <dd className="font-medium">
+              {dashboard.scheduler.lastTickAt === null
+                ? t('common.never')
+                : formatTimeAgo(dashboard.scheduler.lastTickAt, locale)}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">{t('workspaceSync.dashboard.active_runs')}</dt>

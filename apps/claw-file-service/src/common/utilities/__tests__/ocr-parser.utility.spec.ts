@@ -215,4 +215,34 @@ describe('extractTextFromImage', () => {
     };
     expect(() => workerOptions.errorHandler('Pdf reading is not supported')).not.toThrow();
   });
+
+  // 2026-12-31: without the language data tesseract.js never settles createWorker, so the picture
+  // stayed "Processing" for ever and the cached promise blocked every later one.
+  it('times out when the worker pool never finishes starting, then builds again', async () => {
+    addJob.mockImplementation(() => Promise.resolve(buildRecognizeResult('text', [80])));
+    tesseract.createWorker.mockImplementationOnce(() => new Promise(() => {}));
+    const opts = { ...DEFAULT_OPTS, timeoutMs: 30 };
+
+    await expect(extractTextFromImage(Buffer.from('a'), 'image/png', opts)).rejects.toThrow(
+      /OCR timed out after 30ms/,
+    );
+    const result = await extractTextFromImage(Buffer.from('b'), 'image/png', opts);
+
+    expect(result.text).toBe('text');
+    expect(tesseract.createScheduler).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails at once when a worker reports a startup error without settling', async () => {
+    tesseract.createWorker.mockImplementationOnce(
+      (_language: string, _oem: unknown, options: { errorHandler: (error: unknown) => void }) => {
+        setTimeout(() => options.errorHandler('TypeError: fetch failed'), 0);
+        return new Promise(() => {});
+      },
+    );
+
+    await expect(extractTextFromImage(Buffer.from('a'), 'image/png', DEFAULT_OPTS)).rejects.toThrow(
+      'fetch failed',
+    );
+    expect(terminate).toHaveBeenCalled();
+  }, 2_000);
 });

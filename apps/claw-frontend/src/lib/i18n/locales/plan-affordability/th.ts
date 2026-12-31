@@ -10,6 +10,9 @@ export const planAffordabilityTh: PlanAffordabilityTranslation = {
   tokensLabel: 'จำนวนโทเค็นที่เครดิตต้องซื้อได้',
   inputShareLabel: 'สัดส่วนอินพุตในราคาผสม (%)',
   periodLabel: 'ช่วงเวลา (วัน)',
+  invalidTokens: 'ป้อนจำนวนเต็มตั้งแต่ 1 ถึง 1,000,000,000',
+  invalidInputShare: 'ป้อนสัดส่วนตั้งแต่ 0 ถึง 100',
+  invalidPeriod: 'ป้อนจำนวนวันเต็มตั้งแต่ 1 ถึง 366',
   preview: 'ดูตัวอย่าง',
   settingsLink: 'เปิดการตั้งค่า',
   pricesUnavailable:

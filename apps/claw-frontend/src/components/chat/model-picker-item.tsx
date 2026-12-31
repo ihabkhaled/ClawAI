@@ -78,13 +78,14 @@ export function ModelPickerItem({
       {option.costClass !== undefined ? (
         <ModelCostMark costClass={option.costClass} outsideAllowance={option.outsideAllowance} />
       ) : null}
-      {/* Rows are a fixed height, so on a narrow screen the lock label and cost mark win the width. */}
-      {option.capabilities !== undefined ? (
+      {/* Rows are a fixed height, so on a narrow screen, and on a locked row, the lock label, the cost
+          mark and the size win the width. */}
+      {!isLocked && option.capabilities !== undefined ? (
         <span className="hidden shrink-0 sm:flex">
           <ModelCapabilityBadges capabilities={option.capabilities} />
         </span>
       ) : null}
-      {option.specifications !== undefined && option.specifications.length > 0 ? (
+      {!isLocked && option.specifications !== undefined && option.specifications.length > 0 ? (
         <span className="hidden shrink-0 flex-wrap justify-end gap-1 sm:flex">
           {option.specifications.map((specification) => (
             <span

@@ -1,4 +1,8 @@
-import { API_BASE_URL, CHUNKED_UPLOAD_COMPLETE_TIMEOUT_MS } from '@/constants/api.constants';
+import {
+  API_BASE_URL,
+  CHUNKED_UPLOAD_COMPLETE_TIMEOUT_MS,
+  FILE_UPLOAD_TIMEOUT_MS,
+} from '@/constants/api.constants';
 import { apiClient } from '@/services/shared/api-client';
 import type {
   UploadedFile,
@@ -63,7 +67,11 @@ export const filesRepository = {
   },
 
   async uploadFile(data: UploadFileRequest, signal?: AbortSignal): Promise<UploadedFile> {
-    const response = await apiClient.post<UploadedFile>('/files/upload', data, { signal });
+    const response = await apiClient.post<UploadedFile>('/files/upload', data, {
+      signal,
+      // The virus scan runs before the answer; the client's 30 s default showed "Network error".
+      timeout: FILE_UPLOAD_TIMEOUT_MS,
+    });
     return response.data;
   },
 

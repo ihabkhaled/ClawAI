@@ -228,6 +228,8 @@ export type UseCheckEmailPageReturn = {
   resendLabel: string;
   /** Registration created the account but could not send the confirmation email. */
   emailDeliveryFailed: boolean;
+  /** The line under the title: it says the email was sent only when it was. */
+  subtitleKey: string;
   t: TranslateFunction;
 };
 
@@ -271,6 +273,10 @@ export type UseExportThreadReturn = {
 export type ToastTitleFields = {
   title?: string;
   titleKey?: string;
+};
+
+export type UseRailClearanceReturn<T extends HTMLElement> = {
+  cardRef: React.RefObject<T | null>;
 };
 
 export type UseToasterViewportReturn = {
@@ -647,6 +653,10 @@ export type UseComposerAttachmentsReturn = {
   removeAttachment: (fileId: string) => void;
   isUploading: boolean;
   pendingCount: number;
+  /** A failed or refused file is still shown; a send now would go without it. */
+  hasFailedUpload: boolean;
+  /** Says so in a toast and answers true when a send must not go out for that reason. */
+  refuseSendForFailedUpload: () => boolean;
   /** Files still uploading, one tile each, before they have an id. */
   pendingUploads: PendingComposerUpload[];
   /** The most recently uploading file's percent/ETA/speed, null when idle. */
@@ -756,6 +766,8 @@ export type UseMessageComposerStateParams = {
  */
 export type UseMessageComposerReturn = {
   isPending: boolean;
+  /** Says that sending stops the running answer; null while nothing runs or there is nothing to send. */
+  replaceNotice: string | null;
   /** Quote chips above the textarea (Batch 2). */
   quoteChips: ComposerQuoteChipsProps;
   /** Enter may send an empty prompt when files or quotes carry the turn. */
@@ -881,6 +893,8 @@ export type UseSendMessageResult = {
 
 export type UseThreadDataControllerReturn = {
   thread: ChatThread | null;
+  /** The chat was deleted, never existed, or is not this person's. */
+  isThreadMissing: boolean;
   messages: ChatMessage[];
   isLoadingThread: boolean;
   isLoadingMessages: boolean;

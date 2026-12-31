@@ -14,6 +14,9 @@ import { FILE_WORK_LOOK_MAX_MS } from '../../file-turn/constants/file-turn.const
 
 export const STREAM_CANCEL_CHANNEL = 'claw:chat:cancel';
 
+/** A new turn began: every OTHER replica ends its run of the thread as replaced (not a user Stop). */
+export const STREAM_REPLACE_CHANNEL = 'claw:chat:replace';
+
 /**
  * Marks a run as in flight, so `cancel` can answer "was there anything to stop"
  * without asking every replica.

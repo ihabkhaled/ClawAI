@@ -9,6 +9,7 @@ import { AnswerPicturesRepository } from '../repositories/answer-pictures.reposi
 import type {
   AnswerPicture,
   AnswerPicturesJob,
+  FetchedPicture,
   PictureCandidate,
   PictureCopy,
   StoredAnswerPictures,
@@ -74,21 +75,30 @@ export class AnswerPicturesManager {
       return [];
     }
     const copies = await Promise.all(
-      candidates.map(async (candidate): Promise<PictureCopy | null> => {
+      candidates.map(async (candidate): Promise<FetchedPicture | null> => {
         const copy = await this.pictures.read(candidate.pictureUrl, timeoutMs);
+        const from = copy?.finalUrl ?? candidate.pictureUrl;
         // A redirect must not lead to a picture agency either.
-        return copy === null || isStockPictureHost(copy.finalUrl ?? candidate.pictureUrl)
+        return copy === null || isStockPictureHost(from)
           ? null
           : {
-              url: candidate.url,
-              title: candidate.title,
-              base64: copy.base64,
-              width: copy.width,
-              height: copy.height,
+              copy: {
+                url: candidate.url,
+                title: candidate.title,
+                base64: copy.base64,
+                width: copy.width,
+                height: copy.height,
+              },
+              redirectedTo: from === candidate.pictureUrl ? null : from,
             };
       }),
     );
-    const read = withoutRepeats(copies.filter((copy) => copy !== null));
+    const read = withoutRepeats(
+      await this.fromAllowedSites(
+        copies.filter((copy) => copy !== null),
+        timeoutMs,
+      ),
+    );
     if (read.length === 0) {
       return [];
     }
@@ -101,6 +111,20 @@ export class AnswerPicturesManager {
       ),
       timeoutMs,
     );
+  }
+
+  /** The address a page names was checked before it was handed over; one a redirect led to is checked here. */
+  private async fromAllowedSites(
+    fetched: readonly FetchedPicture[],
+    timeoutMs: number,
+  ): Promise<PictureCopy[]> {
+    const landings = fetched.flatMap(({ redirectedTo }) =>
+      redirectedTo === null ? [] : [redirectedTo],
+    );
+    const allowed = await this.pictures.allowedAddresses([...new Set(landings)], timeoutMs);
+    return fetched
+      .filter(({ redirectedTo }) => redirectedTo === null || allowed.has(redirectedTo))
+      .map(({ copy }) => copy);
   }
 
   /** Each address once, no picture agency, and no more than an admin allows. */

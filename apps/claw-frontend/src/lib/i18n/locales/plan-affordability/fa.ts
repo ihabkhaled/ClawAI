@@ -10,6 +10,9 @@ export const planAffordabilityFa: PlanAffordabilityTranslation = {
   tokensLabel: 'تعداد توکنی که اعتبار باید بخرد',
   inputShareLabel: 'سهم ورودی در قیمت ترکیبی (%)',
   periodLabel: 'بازه (روز)',
+  invalidTokens: 'یک عدد صحیح از ۱ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰ وارد کنید.',
+  invalidInputShare: 'سهمی از ۰ تا ۱۰۰ وارد کنید.',
+  invalidPeriod: 'تعداد روز صحیح از ۱ تا ۳۶۶ وارد کنید.',
   preview: 'پیش‌نمایش',
   settingsLink: 'باز کردن تنظیمات',
   pricesUnavailable:

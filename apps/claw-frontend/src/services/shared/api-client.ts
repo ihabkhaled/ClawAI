@@ -13,6 +13,7 @@ import type {
 } from '@/types';
 import { parseRetryAfterSeconds } from '@/utilities/rate-limit.utility';
 import { toTextHeaders } from '@/utilities/response-headers.utility';
+import { transportErrorText } from '@/utilities/transport-error-text.utility';
 
 export class ApiClientError extends Error {
   status: number;
@@ -267,9 +268,7 @@ function toApiClientError(error: unknown): ApiClientError {
         : (axiosError.response?.data?.message ?? 'An unexpected error occurred');
 
     return new ApiClientError({
-      message: isServerError
-        ? 'An unexpected server error occurred. Please try again later.'
-        : shownMessage,
+      message: isServerError ? transportErrorText().server : shownMessage,
       status,
       errors: isServerError ? undefined : axiosError.response?.data?.errors,
       code,
@@ -302,5 +301,5 @@ function toApiClientError(error: unknown): ApiClientError {
           : undefined,
     });
   }
-  return new ApiClientError({ message: 'Network error', status: 0 });
+  return new ApiClientError({ message: transportErrorText().network, status: 0 });
 }

@@ -239,8 +239,8 @@ export class FilesInternalController {
    *
    * chat-service calls this when a conversation carrying images is published.
    * It receives an id, never bytes — the copy happens inside the service that
-   * owns storage. Returns 204 with no body when the source is missing, not an
-   * image, or too large: one skipped picture is a better outcome than a refused
+   * owns storage. Returns 204 with no body when the source is missing, not the
+   * share owner's, not an image, or too large: one skipped picture is a better outcome than a refused
    * publish. See docs/13-adr/adr-075-public-share-assets.md.
    */
   @Public()
@@ -249,7 +249,7 @@ export class FilesInternalController {
   async publishCopy(
     @Body(new ZodValidationPipe(publishCopySchema)) body: PublishCopyDto,
   ): Promise<PublishedCopyResult | null> {
-    return this.filesService.createPublishedCopy(body.sourceFileId);
+    return this.filesService.createPublishedCopy(body.sourceFileId, body.ownerUserId);
   }
 
   /**

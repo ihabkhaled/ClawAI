@@ -116,7 +116,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     invalidClipCount: '1～{max} の整数を入力してください。',
     invalidClipLength: '{min}～{max} 秒の整数を、短いほうから順に入力してください。',
     invalidCategories: '場面の種類を 1 つ以上選んでください。',
-    invalidModels: '続けるにはモデルを {min} 個以上選んでください。',
+    invalidModels: fillPluralForms({
+      other: '続けるにはモデルを {count} 個以上選んでください。',
+    }),
     narratedNote:
       'クリップはナレーション動画で最もうまく作れます。インタビュー、ポッドキャスト、ライブ番組のような台本のない会話では、クリップが文の途中で始まったり終わったりすることがあります。',
     modelsError: '利用できるモデルの一覧を読み込めませんでした。',

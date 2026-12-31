@@ -268,6 +268,8 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     notOpenedHint:
       'Estas páginas se encontraron, pero no se pudo leer su texto, así que el informe no se apoya en ellas.',
     counters: '{searches} búsquedas · {read} páginas leídas · {found} encontradas · {duration}',
+    fromSearch:
+      '{count} de estas páginas llegaron con los resultados de búsqueda y no cuentan para el límite de {max} páginas.',
     notFoundTitle: 'Trabajo no encontrado',
     notFoundDescription: 'Puede que se haya eliminado.',
     keptUntil: 'El informe se conserva hasta el {date} y luego se elimina.',

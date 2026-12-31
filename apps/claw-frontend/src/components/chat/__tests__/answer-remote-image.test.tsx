@@ -79,6 +79,8 @@ describe('a picture from an outside address in an answer', () => {
         timestampLabel="now"
         modelLabel={null}
         truncatedLabel="cut"
+        stoppedLabel=""
+        cutOffLabel=""
         tableLabels={{ shortened: 's', hidden: 'h', download: 'd' }}
       />,
     );

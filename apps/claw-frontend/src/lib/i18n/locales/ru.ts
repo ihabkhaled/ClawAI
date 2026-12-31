@@ -370,6 +370,10 @@ export const ru: TranslationDictionary = {
     checkEmailTitle: 'Подтвердите адрес электронной почты',
     checkEmailSubtitle:
       'Ваша учётная запись создана. Ссылку для подтверждения мы отправили на адрес:',
+    checkEmailSubtitleNotSent:
+      'Ваша учётная запись создана, но письмо с подтверждением пока не удалось отправить. Ваш адрес:',
+    checkEmailSubtitleNotSentNoAddress:
+      'Ваша учётная запись создана, но письмо с подтверждением пока не удалось отправить.',
     checkEmailSubtitleNoAddress:
       'Ваша учётная запись создана. Ссылку для подтверждения мы отправили на адрес, указанный при регистрации.',
     checkEmailBlockedTitle: 'Войти пока нельзя',
@@ -1331,6 +1335,8 @@ export const ru: TranslationDictionary = {
         genericWithCode: 'Что-то пошло не так (код {code}). Попробуйте ещё раз.',
       },
     },
+    threadMissingTitle: 'Чат не найден',
+    threadMissingDescription: 'Он удалён, или у вас нет к нему доступа.',
     threadDeleted: 'Чат удалён',
     threadDeleteFailed: 'Не удалось удалить чат',
     threadUpdateFailed: 'Не удалось обновить чат',
@@ -1345,6 +1351,8 @@ export const ru: TranslationDictionary = {
     errors: {
       planTrialExpired:
         'Бесплатный пробный период завершён. Выберите платный тариф, чтобы продолжить пользоваться ИИ.',
+      attachmentNotFound:
+        'Прикреплённый файл недоступен. Уберите его, прикрепите снова и отправьте ещё раз.',
       messageNotEditable: 'Изменить можно только собственное сообщение.',
       messageEditUnchanged: 'Сообщение не изменилось.',
       dailyTokenLimitExceeded: 'Вы превысили дневной лимит токенов.',
@@ -1488,6 +1496,8 @@ export const ru: TranslationDictionary = {
       videoNote: 'Видеозаметка',
       video: 'Видео',
       stillUploadingRefusal: 'Дождитесь завершения загрузки вложения перед отправкой.',
+      failedRefusal:
+        'Одно из вложений не загрузилось. Удалите его или прикрепите снова перед отправкой.',
       tooMany: 'К одному сообщению можно прикрепить не более {max} файлов.',
       remove: 'Удалить {name}',
       cancelUpload: 'Отменить загрузку {name}',
@@ -1844,6 +1854,8 @@ export const ru: TranslationDictionary = {
     redactedPlaceholder: '(отредактировано — содержимое скрыто)',
   },
   connectors: {
+    deleteConfirmTitle: 'Удалить коннектор?',
+    deleteConfirmDesc: '«{name}» и его модели будут удалены. Это действие нельзя отменить.',
     title: 'Коннекторы',
     description: 'Управляйте подключениями к провайдерам ИИ',
     createConnector: 'Создать коннектор',
@@ -2040,7 +2052,8 @@ export const ru: TranslationDictionary = {
     uploadFailed: 'Не удалось загрузить файл',
     loadFailed: 'Не удалось загрузить файлы.',
     loadingFiles: 'Загрузка файлов...',
-    allTypesAccepted: 'Принимаются все типы файлов',
+    acceptedTypes:
+      'Документы, изображения, аудио, видео, код и архивы. Некоторые типы файлов не поддерживаются.',
     chunkIndex: 'Фрагмент №{index}',
     chunksTitle: 'Фрагменты файла',
     dropFileHere: 'Перетащите файл сюда',
@@ -2483,6 +2496,8 @@ export const ru: TranslationDictionary = {
     ipAddress: 'IP-адрес',
   },
   admin: {
+    deactivateConfirmTitle: 'Деактивировать пользователя?',
+    deactivateConfirmDesc: '{username} выйдет из системы и не сможет войти до повторной активации.',
     // The super-administrator refusal contract. Three codes, because
     // "you may never" and "you may, but not to yourself" are different
     // sentences. See rules/35-super-administrator-and-privilege-boundaries.md.
@@ -2909,6 +2924,12 @@ export const ru: TranslationDictionary = {
       rename: 'Переименовать',
       scopesHeading: 'Разрешения',
       revokedBanner: 'Это устройство отозвано',
+      lastSeen: 'Последняя активность: {time}',
+      statusActive: 'Активно',
+      statusRevoked: 'Отозвано',
+      hostLabel: 'Хост',
+      sessionsLabel: 'Сеансы',
+      refreshTokensLabel: 'Токены обновления',
     },
     langEnglish: 'Английский',
     langArabic: 'Арабский',
@@ -3128,6 +3149,7 @@ export const ru: TranslationDictionary = {
         'Добавляет второй LLM-критик, который оценивает ответ и помечает проблемы для судьи.',
       modelLabel: 'Модель критика',
       modelPlaceholder: 'Выбрать модель критика',
+      modelRequired: 'Выберите модель критика или отключите проверку критиком.',
       notRequested: 'Критик не запрашивался для этого разбора.',
     },
     attachments: {
@@ -3684,6 +3706,7 @@ export const ru: TranslationDictionary = {
       active_runs: 'Активные запуски',
       dlq_backlog: 'Очередь DLQ',
       connectors_title: 'Коннекторы',
+      never: 'Никогда',
       col: {
         connector: 'Коннектор',
         freshness: 'Свежесть',
@@ -4857,6 +4880,14 @@ export const ru: TranslationDictionary = {
       needsAttention: 'Требует внимания',
       hasSuggestion: 'Есть предложение',
       reset: 'Сбросить фильтры',
+      typeLabels: {
+        EMAIL: 'Письмо',
+        MESSAGE: 'Сообщение',
+        TICKET: 'Тикет',
+        PULL_REQUEST: 'Pull request',
+        ISSUE: 'Задача',
+        MEETING: 'Встреча',
+      },
     },
     row: {
       needsAttention: 'Требует внимания',
@@ -5572,6 +5603,8 @@ export const ru: TranslationDictionary = {
     description: 'Управляйте учётными записями, ролями, тарифами, верификацией и доступом',
   },
   adminRoles: {
+    deleteConfirmTitle: 'Удалить роль?',
+    deleteConfirmDesc: 'Роль «{name}» будет удалена. Это действие нельзя отменить.',
     title: 'Роли',
     description: 'Управляйте пользовательскими ролями и правами, предоставленными каждой из них.',
     addRole: 'Новая роль',
@@ -5598,7 +5631,7 @@ export const ru: TranslationDictionary = {
       name: 'Название',
       namePlaceholder: 'Редактор контента',
       slug: 'Идентификатор',
-      slugHelp: 'Идентификатор в нижнем регистре, формат kebab-case. Нельзя изменить позже.',
+      slugHelp: 'Заглавные латинские буквы, цифры и подчёркивания. Нельзя изменить позже.',
       description: 'Описание',
       isAssignable: 'Можно назначать пользователям',
     },
@@ -5636,6 +5669,9 @@ export const ru: TranslationDictionary = {
     empty: 'Информация о тарифе недоступна.',
     dailyQuota: 'Дневная квота токенов',
     allowedModels: 'Разрешённые модели',
+    modelClassesIncluded: 'Модели вашего тарифа по уровню стоимости:',
+    someModelsNotIncluded:
+      'Некоторые модели не входят в ваш тариф. Они отмечены в списке моделей в чате.',
     allModelsAllowed: 'На вашем тарифе доступны все модели.',
     featuresIncluded: 'Включённые функции',
     noPlanTitle: 'Тариф не назначен',
@@ -5913,6 +5949,8 @@ export const ru: TranslationDictionary = {
       buyLater: 'Когда это начнётся, кредиты можно будет купить на странице «Мой тариф».',
       buyNow: 'Кредиты можно купить на странице «Мой тариф».',
       buyLink: 'Открыть «Мой тариф»',
+      trialEnded:
+        'Ваш бесплатный пробный период закончился. В этот аккаунт не входят бесплатный чат и бесплатное видео. Выберите платный тариф, чтобы продолжить пользоваться ИИ.',
     },
     credit: {
       trialEnded:
@@ -6057,6 +6095,14 @@ export const ru: TranslationDictionary = {
       chargedInCurrency:
         'Списание произойдёт в {currency}. Точная сумма подтверждается при оплате.',
       startFailed: 'Не удалось начать оплату. Попробуйте ещё раз.',
+    },
+    returnPage: {
+      successTitle: 'Платёж подтверждён',
+      successDescription:
+        'Платёж прошёл. Откройте раздел «Оплата», чтобы увидеть тариф и кредит. Эту страницу можно закрыть.',
+      unconfirmedTitle: 'Не удалось подтвердить этот платёж здесь',
+      unconfirmedDescription:
+        'Пока не платите повторно. Сначала откройте раздел «Оплата»: если платёж прошёл, тариф или кредит появится там.',
     },
     gatewayDialog: {
       title: 'Безопасная оплата',

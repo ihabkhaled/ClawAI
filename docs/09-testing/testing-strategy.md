@@ -4,6 +4,9 @@
 
 ---
 
+**Testing workflow (VERY STRICT).** Split the rounds across 8 to 10 agents, test everything, fix all bugs at once, recheck
+locally, push once, smoke check production only: [rules/48, Parallel test rounds](../../rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds).
+
 ## 1. Test Pyramid
 
 ```

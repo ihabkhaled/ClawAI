@@ -40,7 +40,7 @@ export function FileListItem({ file, onDelete, onViewChunks, isDeletePending }: 
             <span aria-hidden="true">•</span>
             <span>{formatFileSize(file.sizeBytes)}</span>
             <span aria-hidden="true">•</span>
-            <span title={file.createdAt}>{formatTimeAgo(file.createdAt)}</span>
+            <span title={file.createdAt}>{formatTimeAgo(file.createdAt, ctrl.locale)}</span>
           </div>
         </div>
         <div className="sm:hidden">

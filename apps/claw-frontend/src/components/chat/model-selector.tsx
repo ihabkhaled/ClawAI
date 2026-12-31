@@ -66,12 +66,19 @@ export function ModelSelector({
   const triggerClass = isCompact
     ? cn(
         'border-border/60 h-9 shrink-0 gap-1 rounded-xl px-2 text-xs',
-        isNarrow ? 'w-[7.5rem] max-sm:w-[5.75rem]' : 'w-[9rem] max-sm:w-[5.75rem]',
+        isNarrow ? 'w-[7.5rem] max-sm:w-full' : 'w-[9rem] max-sm:w-full',
       )
     : 'h-9 w-[220px] text-xs sm:w-[260px]';
 
   return (
-    <span data-tour="composer-model" className="inline-flex shrink-0">
+    <span
+      data-tour="composer-model"
+      className={cn(
+        'inline-flex shrink-0',
+        // On a phone the name gives up width first, so the chips after it are not cut off.
+        isCompact && 'max-sm:w-[5.75rem] max-sm:min-w-16 max-sm:shrink',
+      )}
+    >
       <ModelPicker
         groups={groups}
         value={selectedValue}

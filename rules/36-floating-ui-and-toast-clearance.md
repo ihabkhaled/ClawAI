@@ -42,7 +42,9 @@ above the page) in the region where toasts stack, and the toast viewport itself.
    `nav height + 1rem` and `top-16` are how the collision happened. The offset
    is a custom property written from a live measurement:
    `--toast-top-clearance` for the toast column, `--rail-obstacle-clearance`
-   for the rail.
+   for the rail. The rail variable exists only while a card that needs it calls
+   `useRailClearance()` and puts the returned ref on itself (install card, tour
+   offer); a class that reads it without that reads 0.
 
 3. **A computed Tailwind class is a class that does not exist.** Tailwind scans
    source text, so `` `bottom-[${offset}]` `` generates nothing. Anything dynamic

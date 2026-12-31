@@ -38,6 +38,7 @@ import {
   PROVIDER_TEXT_MAX_CHARS,
   PROVIDER_TEXT_URL_PATTERN,
   PROVIDER_TEXT_URL_REPLACEMENT,
+  TRANSPORT_FAILURE_PATTERN,
 } from '../constants/provider-credit.constants';
 import {
   PROVIDER_MODEL_UNAVAILABLE_PATTERN,
@@ -237,7 +238,10 @@ export function sanitizeUserFacingErrorMessage(message: string, fallback: string
   // Our own database refusing a write is not the provider's fault and its text names tables.
   if (DATABASE_FAILURE_PATTERN.test(message)) return DATABASE_FAILURE_MESSAGE;
   const trimmed = message.trimStart();
-  return carriesUrl(message) || trimmed.startsWith('{') || trimmed.startsWith('[')
+  return carriesUrl(message) ||
+    TRANSPORT_FAILURE_PATTERN.test(message) ||
+    trimmed.startsWith('{') ||
+    trimmed.startsWith('[')
     ? fallback
     : message;
 }

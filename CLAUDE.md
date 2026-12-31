@@ -53,9 +53,10 @@ working in Claude Code, plus a compact index
 > Every task, sub-task and agent, drawn by `npm run progress:board`, never by hand. Runbook:
 > [`skills/show-the-progress-board.md`](skills/show-the-progress-board.md).
 
-> **Big tasks and test rounds run as parallel slices, unasked ([rule 48](rules/48-lint-and-test-only-what-changed.md#parallel-slices)).**
-> One orchestrator commits; 3 to 4+ sub-agents per big feature; test rounds 5-10 per agent, mock first. Haiku
-> reads, never QA. See [slices](skills/run-parallel-slices.md), [test rounds](skills/run-parallel-test-rounds.md).
+> **Big tasks run as parallel slices, unasked ([rule 48](rules/48-lint-and-test-only-what-changed.md#parallel-slices)).**
+> One orchestrator commits; 3 to 4+ sub-agents per big feature; Haiku reads, never QA. See [slices](skills/run-parallel-slices.md).
+> **Testing is VERY STRICT ([workflow](rules/48-lint-and-test-only-what-changed.md#parallel-test-rounds)):** 8-10 agents,
+> test all, fix all at once, one push, prod smoke only. See [test rounds](skills/run-parallel-test-rounds.md).
 
 ## Read order for a task
 

@@ -54,6 +54,8 @@ export class ChatShareMapperService {
       providerLabel: message.providerLabel,
       modelLabel: message.modelLabel,
       createdAt: message.originalCreatedAt.toISOString(),
+      answerStopped: message.answerStopped,
+      answerTruncated: message.answerTruncated,
       // Only the public handle, the media type and the alt text. `storedFileId`
       // is the private handle onto file-service storage and never leaves.
       assets: message.assets.map((asset) => ({

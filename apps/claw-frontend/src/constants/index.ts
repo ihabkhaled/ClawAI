@@ -16,7 +16,6 @@ export {
   SESSION_ENDING_REFRESH_STATUSES,
 } from './auth.constants';
 export { ROUTES, PUBLIC_ROUTES } from './routes.constants';
-export { MOBILE_BOTTOM_NAV_ITEMS } from './mobile-bottom-nav.constants';
 export { PROGRESS_EVENT_TYPES, PROCESSED_STREAM_EVENT_ID_CACHE_LIMIT } from './progress.constants';
 export { SIDEBAR_NAV_ITEMS } from './sidebar.constants';
 export type { SidebarItem } from './sidebar.constants';
@@ -42,7 +41,9 @@ export {
   MESSAGE_ROLE_LABEL_KEYS,
   COMPOSER_DRAFT_KEY_PREFIX,
   COMPOSER_DRAFT_MAX_LENGTH,
+  IN_THREAD_SEARCH_MAX_LENGTH,
   IN_THREAD_SEARCH_MIN_LENGTH,
+  THREAD_LIST_SEARCH_MAX_LENGTH,
   MESSAGE_POLL_INTERVAL_MS,
   NEW_THREAD_DRAFT_KEY,
   RESPONSE_WAIT_TIMEOUT_MS,

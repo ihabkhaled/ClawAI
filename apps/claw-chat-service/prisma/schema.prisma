@@ -371,6 +371,10 @@ model ChatShareMessage {
   providerLabel String? @map("provider_label")
   modelLabel    String? @map("model_label")
 
+  /// The two things of an answer's metadata a reader must know: it is not complete.
+  answerStopped   Boolean @default(false) @map("answer_stopped")
+  answerTruncated Boolean @default(false) @map("answer_truncated")
+
   /// When the message was originally sent, so the published transcript reads
   /// in real time rather than showing the moment it was copied.
   originalCreatedAt DateTime @map("original_created_at")
