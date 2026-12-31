@@ -5,10 +5,13 @@ One row per commit. `app` is this repository, `agent` the coding agent. "yes" me
 document (QA evidence and generated files do not count). Rule: [rules/63](../../rules/63-docs-move-with-code.md).
 Newer than this file: `npm run record`.
 
-442 changes since 2026-12-20: 358 documented, 84 with no document.
+447 changes since 2026-12-20: 362 documented, 85 with no document.
 
 ## 2026-12-31
 
+- NO `app` `a357709395` chore(agents): regenerate the router mirrors from AGENTS.md | docs: none
+- yes `app` `32ca07b427` chore(agents): keep the router files within their size limit | docs: AGENTS.md, CLAUDE.md
+- yes `app` `238050ac60` fix: close the gaps found by the full ui, language, security and retest rounds | docs: AGENTS.md, CLAUDE.md, QA-WORKFLOW.md, apps/claw-auth-service/CLAUDE.md, +56 more
 - yes `app` `054771b5db` chore(agents): board in every chat, parallel slices and test rounds, shipped record | docs: .github/copilot-instructions.md, AGENTS.md, CLAUDE.md, QA-WORKFLOW.md, +23 more
 - yes `app` `04171d41f3` test(chat): name the fake auth host so the share owner spec passes in CI | docs: context/load-bearing-facts.md
 - NO `app` `d0aee1df19` docs(qa): give two records their real reasons | docs: none
@@ -44,6 +47,8 @@ Newer than this file: `npm run record`.
 - yes `app` `7a935815c7` fix(chat): an agent run keeps its effort and its web sources | docs: context/testing-map.md, context/workspace-map.md, docs/04-backend/service-guide-chat.md, docs/15-ai-context/ai-context-pack.md, +2 more
 - yes `app` `6cb9679429` fix(research): close the money gaps of the pause, the top-up and the paid report, not switched on | docs: context/deep-research-price-rule-map.md, context/package-boundaries.md, context/testing-map.md, context/workspace-map.md, +10 more
 - yes `app` `fb87183235` feat(research): pause, top up and pay the report from the job, not switched on | docs: apps/claw-auth-service/CLAUDE.md, apps/claw-chat-service/CLAUDE.md, apps/claw-research-service/CLAUDE.md, context/deep-research-price-rule-map.md, +13 more
+- yes `agent` `6e960e15a3` fix: keep the destructive check quick on long text with many "down" words | docs: CHANGELOG.md, README.md, docs/changes/2026-12-31-removals-empty-runs-slow-uploads.md, docs/qa/2026-12-31-release-1.194.0.md, +3 more
+- yes `agent` `8deb605cb1` fix: ask before package removals, fail silent runs and clean up slow uploads | docs: CHANGELOG.md, README.md, context/module-map.md, docs/API_CONTRACTS.md, +10 more
 - yes `agent` `cd32fde945` fix: ask about more destructive forms in Bypass, keep effort everywhere and translate effort names | docs: CHANGELOG.md, README.md, docs/SECURITY.md, docs/changes/2026-12-31-qa-effort-bypass-enter-blank.md
 - yes `agent` `da0674a2c5` fix(safety): ask before destructive and administrator actions in Bypass | docs: CHANGELOG.md, README.md, context/module-map.md, docs/SECURITY.md, +6 more
 - yes `agent` `d129896dd2` fix(webview): keep right-to-left chart values and questions in order | docs: CHANGELOG.md, README.md, docs/changes/2026-12-31-right-to-left-chart-values-and-questions.md, docs/guide/chat-and-agent.md, +2 more
