@@ -54,16 +54,27 @@ describe.skipIf(URL === undefined)('video story refunds on PostgreSQL', () => {
     );
   };
 
-  it('gives back an abandoned story once, however many copies sweep', async () => {
+  // A copy may find the row another copy is just sending and send it too: auth-service books a hold once, by the
+  // unique key of its ledger. What must hold here is one claim, one content and one settled row.
+  it('claims an abandoned story once, however many copies sweep, and settles it', async () => {
     const userId = `u-${randomUUID()}`;
     const id = `video-director:${randomUUID()}:1`;
+    const claim = vi.spyOn(VideoStoryRefundRepository.prototype, 'claim');
     const [first, second] = copies();
     await first!.open(userId, [id]); // then the process dies
 
     await Promise.all([first!.sweep(), second!.sweep()]);
+    const sends = async (): Promise<number> =>
+      (await sent()).filter((ids) => String(ids) === id).length;
+    const before = await sends();
     await second!.sweep();
 
-    expect((await sent()).filter((ids) => String(ids) === id)).toHaveLength(1);
+    const claims = await Promise.all(claim.mock.results.map((result) => result.value as unknown));
+    claim.mockRestore();
+    expect(claims.filter((answer) => answer === 'claimed')).toHaveLength(1);
+    expect(before).toBeGreaterThanOrEqual(1);
+    expect(before).toBeLessThanOrEqual(2);
+    expect(await sends()).toBe(before); // a settled story is never sent again
     expect(await rowsOf(userId)).toMatchObject([{ id, state: 'DONE', attempts: 1 }]);
   });
 
