@@ -330,6 +330,20 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'You are getting this because you linked a YouTube channel to Highlight Studio on ClawAI. You can turn these emails off in your notification settings.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      subject: 'Your deep research is waiting for you',
+      preheader: 'It reached your spending limit. Add money or finish now before the deadline.',
+      heading: 'Your deep research is waiting for you',
+      intro: 'The deep research you started reached the spending limit you set.',
+      bodyLines: [
+        'Open it to add money and continue, or to finish now. If you do not answer by the deadline, we write the report from what was found.',
+      ],
+      actionLabel: 'Answer now',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you started a deep research job on ClawAI. You can turn these emails off in your notification settings.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'Your deep research is ready',
       preheader: 'Open Deep research to see the results.',

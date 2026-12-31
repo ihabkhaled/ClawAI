@@ -70,6 +70,11 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'Se cobra el precio completo de esta opción, también si cancelas.',
     jobChargedInFull: 'Se cobra el precio completo del trabajo en sí, también si cancelas.',
   },
+  consequence: {
+    cancelNow:
+      'Si cancelas ahora pagas {charged} y {returned} vuelven a tu crédito. El trabajo en curso puede añadir algo.',
+    finishNow: 'Usado hasta ahora: {used}. Si terminas ahora pagas como máximo {limit}.',
+  },
   ownerPause: {
     pause: 'Pausar',
     resume: 'Reanudar',

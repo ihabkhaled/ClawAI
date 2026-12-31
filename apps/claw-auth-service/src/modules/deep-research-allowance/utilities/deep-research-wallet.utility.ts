@@ -352,5 +352,29 @@ export function moneyViewOf(input: {
       chargedInFull: outcomes.lines.at(index)?.outcome === DeepResearchLineOutcome.FULL_PRICE,
     })),
     final: null,
+    ...(row.state === DeepResearchAdmissionState.ACTIVE
+      ? { cancelNow: cancelNowOf({ row, stored, toppedUpMicroUsd, facts }, limit) }
+      : {}),
+  };
+}
+
+/** What the owner's cancel would keep and return now: the very function that settles a cancel, moving nothing. */
+function cancelNowOf(
+  input: Parameters<typeof moneyViewOf>[0],
+  limit: bigint,
+): DeepResearchMoneyView['cancelNow'] {
+  const end = endOfWalletJob({
+    ...input,
+    facts: {
+      cause: DeepResearchSettleCause.CANCELLED_BY_OWNER,
+      lines: input.facts.lines,
+      cancelledAt: null,
+    },
+  });
+  if (end === null) return null;
+  const returned = limit > end.keepMicroUsd ? limit - end.keepMicroUsd : 0n;
+  return {
+    chargedMicroUsd: Number(limit - returned),
+    returnedMicroUsd: Number(returned),
   };
 }

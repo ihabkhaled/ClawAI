@@ -68,6 +68,11 @@ export type DeepResearchJobsLocaleTranslation = {
     chargedInFull: string;
     jobChargedInFull: string;
   };
+  /** The server's amounts, added to the cancel and finish questions. */
+  consequence: {
+    cancelNow: string;
+    finishNow: string;
+  };
   ownerPause: {
     pause: string;
     resume: string;

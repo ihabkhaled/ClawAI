@@ -70,6 +70,11 @@ export const deepResearchJobsRu: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'Списывается полная цена этой опции, даже если вы отмените задачу.',
     jobChargedInFull: 'Списывается полная цена самой задачи, даже если вы её отмените.',
   },
+  consequence: {
+    cancelNow:
+      'Если отменить сейчас, вы заплатите {charged}, а {returned} вернутся на ваш баланс. Ещё выполняющаяся работа может добавиться.',
+    finishNow: 'Использовано: {used}. Если завершить сейчас, вы заплатите не более {limit}.',
+  },
   ownerPause: {
     pause: 'Приостановить',
     resume: 'Продолжить',

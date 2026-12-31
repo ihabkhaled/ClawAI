@@ -10,6 +10,7 @@ import { useDeepResearchPause } from '@/hooks/research/use-deep-research-pause';
 import { useTranslation } from '@/lib/i18n';
 import type { DeepResearchPauseControlsProps } from '@/types/deep-research-pause.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
+import { deepFinishConsequenceOf } from '@/utilities/deep-research-money.utility';
 import { hasDeepJobActions } from '@/utilities/deep-research-pause.utility';
 
 /**
@@ -87,7 +88,7 @@ function DeepResearchPauseActions({ job }: DeepResearchPauseControlsProps): Reac
         open={pause.finishOpen}
         onOpenChange={pause.setFinishOpen}
         title={t('deepResearchJobs.pause.finishTitle')}
-        description={t('deepResearchJobs.pause.finishBody')}
+        description={`${t('deepResearchJobs.pause.finishBody')} ${deepFinishConsequenceOf(job.money, t, locale)}`.trim()}
         confirmLabel={t('deepResearchJobs.pause.finish')}
         cancelLabel={t('deepResearchJobs.pause.keep')}
         onConfirm={pause.finish}

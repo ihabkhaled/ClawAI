@@ -115,6 +115,17 @@ describe('a job that used the limit its owner accepted', () => {
     expect(unknown.pause?.topUp).toBeNull();
   });
 
+  it('tells its owner once that it waits, and writes the pause to the audit log', async () => {
+    harness.store.add(limitJob());
+    await harness.worker.processNext();
+    await harness.pauses.sweep();
+
+    expect(harness.notifyPaused).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'job-1', status: PAUSED_BUDGET }),
+    );
+    expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'pause');
+  });
+
   it('finishes at once from what it found when that was the choice', async () => {
     harness.store.add(limitJob({ budgetChoice: 'FINISH' }));
     await harness.worker.processNext();
@@ -167,6 +178,8 @@ describe('a job that used the limit its owner accepted', () => {
       priceMicroUsd: 1_000n,
     });
     expect(harness.extend).toHaveBeenCalledTimes(1);
+    // Nobody was watching the automatic step, so the owner is told now.
+    expect(harness.notifyPaused).toHaveBeenCalledTimes(1);
   });
 
   it("never lets an owner's money lift the platform's own limit", async () => {

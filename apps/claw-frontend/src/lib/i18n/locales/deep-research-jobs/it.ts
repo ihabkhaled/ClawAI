@@ -70,6 +70,11 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'Si addebita il prezzo intero di questa opzione, anche se annulli.',
     jobChargedInFull: 'Si addebita il prezzo intero del lavoro in sé, anche se annulli.',
   },
+  consequence: {
+    cancelNow:
+      'Se annulli ora paghi {charged} e {returned} tornano nel tuo credito. Il lavoro ancora in corso può aggiungersi.',
+    finishNow: 'Usato finora: {used}. Se termini ora paghi al massimo {limit}.',
+  },
   ownerPause: {
     pause: 'Metti in pausa',
     resume: 'Riprendi',

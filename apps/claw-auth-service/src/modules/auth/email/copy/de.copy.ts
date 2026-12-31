@@ -359,6 +359,22 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen YouTube-Kanal mit Highlight Studio verknüpft haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      subject: 'Deine Tiefenrecherche wartet auf dich',
+      preheader:
+        'Dein Ausgabenlimit ist erreicht. Stocke auf oder beende sie jetzt vor Ablauf der Frist.',
+      heading: 'Deine Tiefenrecherche wartet auf dich',
+      intro: 'Die von dir gestartete Tiefenrecherche hat dein Ausgabenlimit erreicht.',
+      bodyLines: [
+        'Öffne sie, um Geld hinzuzufügen und fortzufahren oder jetzt abzuschließen. Ohne Antwort bis zur Frist schreiben wir den Bericht aus dem Gefundenen.',
+      ],
+      actionLabel: 'Jetzt antworten',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI eine Tiefenrecherche gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'Ihre Tiefenrecherche ist fertig',
       preheader: 'Öffnen Sie die Tiefenrecherche, um die Ergebnisse zu sehen.',

@@ -563,7 +563,20 @@ describe('the money its owner sees', () => {
         },
       ],
       final: null,
+      cancelNow: { chargedMicroUsd: 2_000_000, returnedMicroUsd: 3_000_000 },
     });
+  });
+
+  it('what it says a cancel costs now is exactly what the cancel then charges', async () => {
+    const h = await running();
+    const lines = [used(Key.BASE, 1.6), used(Key.EXTRA_LANGUAGES, 0.1)];
+    const told = (await view(h, lines))?.cancelNow;
+
+    await h.service.settle(consume(Cause.CANCELLED_BY_OWNER, lines), NOW);
+
+    expect(told).toEqual({ chargedMicroUsd: 3_100_000, returnedMicroUsd: 1_900_000 });
+    expect(paid(h)).toBe(BigInt(told?.chargedMicroUsd ?? -1));
+    expect((await view(h, lines))?.cancelNow).toBeUndefined();
   });
 
   it('says while it runs and after the end that the job itself is past its full-price line', async () => {

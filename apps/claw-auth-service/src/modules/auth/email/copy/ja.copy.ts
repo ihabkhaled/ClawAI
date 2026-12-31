@@ -350,6 +350,21 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'このメールは、ClawAI の Highlight Studio に YouTube チャンネルを連携したためお送りしています。通知設定でこのメールを停止できます。',
     },
+    [AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      subject: 'ディープリサーチが回答を待っています',
+      preheader: '利用上限に達しました。期限までに追加入金するか、今すぐ終了してください。',
+      heading: 'ディープリサーチが回答を待っています',
+      intro: '開始したディープリサーチが、設定した利用上限に達しました。',
+      bodyLines: [
+        '開いて追加入金して続行するか、今すぐ終了してください。期限までに回答がない場合は、見つかった内容からレポートを作成します。',
+      ],
+      actionLabel: '今すぐ回答',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI で詳細リサーチを開始したためお送りしています。通知設定でこのメールを停止できます。',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: '詳細リサーチが完了しました',
       preheader: '詳細リサーチを開いて結果を確認してください。',

@@ -73,6 +73,11 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     jobChargedInFull:
       'Der volle Preis des Auftrags selbst wird berechnet, auch wenn Sie abbrechen.',
   },
+  consequence: {
+    cancelNow:
+      'Wenn du jetzt abbrichst, zahlst du {charged}, und {returned} gehen an dein Guthaben zurück. Noch laufende Arbeit kann dazukommen.',
+    finishNow: 'Bisher genutzt: {used}. Wenn du jetzt abschließt, zahlst du höchstens {limit}.',
+  },
   ownerPause: {
     pause: 'Pausieren',
     resume: 'Fortsetzen',

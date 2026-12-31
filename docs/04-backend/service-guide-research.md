@@ -1060,6 +1060,8 @@ and the page gate (`research.deepWorker.fetchesTotal`). Waiting for them costs a
   evidence this service hands over (below). Jobs that finished earlier still show their stored `report`.
 - The owner gets `DEEP_RESEARCH_READY` or `DEEP_RESEARCH_FAILED` through auth-service (deploy auth first). Not for
   their own cancel.
+- A job stopped at its accepted limit sends `DEEP_RESEARCH_NEEDS_ANSWER`, once per pause (also when the automatic second
+  limit is refused). A pause the owner asked for sends nothing. Deploy auth before research: it must know the kind.
 
 **Planner, notes, gaps and hand-over (ADR-307, slice dr-planner-notes, 2026-12-17):**
 
@@ -2081,6 +2083,14 @@ the first rule ends at its cap as before. Code: `DeepJobPauseManager`, `Research
   came on 2026-12-31. Pausing by the owner: see the next section.
 - **Tests:** `deep-job-budget-pause.spec.ts`, `deep-job-limit-choice.spec.ts`, `deep-research-routes.spec.ts`, and on a real
   PostgreSQL (`DEEP_PAUSE_PG_URL`, throwaway only) `deep-job-pause-race.postgres.spec.ts`: 50 random orders per race.
+
+## Update 2026-12-31 - telling the owner, the cost of a cancel, audit lines (dark)
+
+- **Notice.** `DeepJobNoticeService.notifyPausedInBackground`, called when `atLimit` leaves the job `PAUSED_BUDGET` and
+  when the second limit is refused. Dedupe key: job and pause id.
+- **Cost of a cancel.** The money view of a running job carries `cancelNow { chargedMicroUsd, returnedMicroUsd }`,
+  worked out by auth-service with the function that settles a cancel. Calls in flight can still add to it.
+- **Audit.** `pause` (at the limit, or the owner's own) and `resume` join the job's audit lines.
 
 ## Update 2026-12-31 - the owner pauses their own job (off by default)
 

@@ -32,6 +32,8 @@ export enum UserNotificationKind {
   /** The linked YouTube channel must be connected again; queued uploads are held. */
   YOUTUBE_REAUTH_REQUIRED = 'YOUTUBE_REAUTH_REQUIRED',
   /** A background ("deep") research job the user started finished. No topic or web text travels. */
+  /** A job waits at its accepted limit for its owner; answered or finished by a deadline. */
+  DEEP_RESEARCH_NEEDS_ANSWER = 'DEEP_RESEARCH_NEEDS_ANSWER',
   DEEP_RESEARCH_READY = 'DEEP_RESEARCH_READY',
   /** A background research job stopped before it finished (never sent for the user's own cancel). */
   DEEP_RESEARCH_FAILED = 'DEEP_RESEARCH_FAILED',

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useDeepResearchOwnerPause } from '@/hooks/research/use-deep-research-owner-pause';
 import { useTranslation } from '@/lib/i18n';
 import type { DeepResearchOwnerPauseControlsProps } from '@/types/deep-research-owner-pause.types';
+import { deepFinishConsequenceOf } from '@/utilities/deep-research-money.utility';
 import { hasDeepOwnerPause } from '@/utilities/deep-research-owner-pause.utility';
 import { formatShortDateTime } from '@/utilities/format.utility';
 
@@ -62,7 +63,7 @@ function DeepResearchOwnerPauseActions({ job }: DeepResearchOwnerPauseControlsPr
         open={owner.finishOpen}
         onOpenChange={owner.setFinishOpen}
         title={t('deepResearchJobs.ownerPause.finishTitle')}
-        description={t('deepResearchJobs.ownerPause.finishBody')}
+        description={`${t('deepResearchJobs.ownerPause.finishBody')} ${deepFinishConsequenceOf(job.money, t, locale)}`.trim()}
         confirmLabel={t('deepResearchJobs.ownerPause.confirm')}
         cancelLabel={t('deepResearchJobs.ownerPause.keep')}
         onConfirm={owner.finish}

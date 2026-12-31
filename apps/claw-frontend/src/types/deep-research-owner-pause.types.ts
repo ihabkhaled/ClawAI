@@ -1,3 +1,5 @@
+import type { DeepResearchMoneyView } from '@claw/shared-types';
+
 import type { DeepResearchPause } from '@/types/deep-research.types';
 
 /** What the owner pause controls read of a job; the job page's and the chat card's shapes both fit. */
@@ -10,6 +12,7 @@ export type DeepResearchOwnerPauseJob = {
   /** Asked while a worker held the job: it pauses at the end of the current step. */
   pauseRequested?: boolean;
   pause?: DeepResearchPause | null;
+  money?: DeepResearchMoneyView | null;
 };
 
 /** The pause an answer belongs to, as the job view showed it. */

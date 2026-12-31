@@ -17,6 +17,7 @@ import { ResearchJobPauseRepository } from '../repositories/research-job-pause.r
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.service';
 import { DeepJobEventsService } from '../services/deep-job-events.service';
+import { DeepJobNoticeService } from '../services/deep-job-notice.service';
 import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
 import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service';
 import type {
@@ -57,6 +58,7 @@ export class DeepJobPauseManager {
     @Optional() private readonly reader?: CachedSettingsReader,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
     @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
+    @Optional() private readonly notices?: DeepJobNoticeService,
   ) {}
 
   /** The worker's job used its limit: it waits for its owner, or goes on to the second limit they accepted. */
@@ -87,7 +89,9 @@ export class DeepJobPauseManager {
     this.logger.log(`research.deep at its limit job=${job.id} second=${String(goesOn)}`);
     if (goesOn) {
       await this.ask(current);
+      return;
     }
+    this.announcePause(current);
   }
 
   /**
@@ -103,6 +107,7 @@ export class DeepJobPauseManager {
     });
     if (stopped) {
       this.logger.log(`research.deep paused by its owner job=${job.id}`);
+      this.events.audit(job, DeepJobAuditEvent.PAUSE);
       return;
     }
     const current = await this.jobs.findById(job.id);
@@ -139,7 +144,11 @@ export class DeepJobPauseManager {
   /** The owner goes on. False when the pause was already decided another way. */
   async resumeOwner(job: ResearchJob): Promise<boolean> {
     const ref = pauseRefOf(job);
-    return ref !== null && this.pauses.resumeOwner(ref);
+    const resumed = ref !== null && (await this.pauses.resumeOwner(ref));
+    if (resumed) {
+      this.events.audit(job, DeepJobAuditEvent.RESUME);
+    }
+    return resumed;
   }
 
   /** The owner's approval. One pause takes one approval; the money moves at auth-service under the pause's own key. */
@@ -330,8 +339,22 @@ export class DeepJobPauseManager {
     ref: DeepJobPauseRef,
     refusal: DeepResearchExtendRefusal,
   ): Promise<void> {
-    if (await this.pauses.refuse(ref, randomUUID())) {
-      this.logger.log(`research.deep top-up refused job=${job.id} refusal=${refusal}`);
+    if (!(await this.pauses.refuse(ref, randomUUID()))) {
+      return;
     }
+    this.logger.log(`research.deep top-up refused job=${job.id} refusal=${refusal}`);
+    // The second limit is taken with nobody watching; an owner's own refused approval is answered on their screen.
+    if (job.topUpKey?.startsWith(DEEP_SECOND_LIMIT_KEY_PREFIX) === true) {
+      const current = await this.jobs.findById(job.id);
+      if (current !== null) {
+        this.announcePause(current);
+      }
+    }
+  }
+
+  /** The owner is told and the pause is audited, once per pause. */
+  private announcePause(job: ResearchJob): void {
+    this.events.audit(job, DeepJobAuditEvent.PAUSE);
+    this.notices?.notifyPausedInBackground(job);
   }
 }

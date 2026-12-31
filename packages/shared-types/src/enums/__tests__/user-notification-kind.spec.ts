@@ -29,6 +29,10 @@ describe('UserNotificationKind', () => {
     }
   });
 
+  it('adds the kind for a research job waiting for its owner', () => {
+    expect(UserNotificationKind.DEEP_RESEARCH_NEEDS_ANSWER).toBe('DEEP_RESEARCH_NEEDS_ANSWER');
+  });
+
   it('adds the admin out-of-credit kind for search providers', () => {
     expect(UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT).toBe(
       'SEARCH_PROVIDER_OUT_OF_CREDIT',
@@ -41,7 +45,7 @@ describe('UserNotificationKind', () => {
     );
   });
 
-  it('has exactly twenty-one kinds, so a new one cannot slip in without a test and copy', () => {
-    expect(Object.values(UserNotificationKind)).toHaveLength(21);
+  it('has exactly twenty-two kinds, so a new one cannot slip in without a test and copy', () => {
+    expect(Object.values(UserNotificationKind)).toHaveLength(22);
   });
 });

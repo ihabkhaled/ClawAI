@@ -70,6 +70,11 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'يُخصم السعر الكامل لهذه الإضافة، حتى إذا ألغيت.',
     jobChargedInFull: 'يُخصم السعر الكامل للمهمة نفسها، حتى إذا ألغيت.',
   },
+  consequence: {
+    cancelNow:
+      'إذا ألغيت الآن فستدفع {charged} ويعود {returned} إلى رصيدك. العمل الجاري قد يزيد المبلغ.',
+    finishNow: 'المستخدم حتى الآن: {used}. إذا أنهيت الآن فلن تدفع أكثر من {limit}.',
+  },
   ownerPause: {
     pause: 'إيقاف مؤقت',
     resume: 'استئناف',

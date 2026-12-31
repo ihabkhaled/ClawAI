@@ -311,6 +311,20 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         '你收到此邮件，是因为你在 ClawAI 上将一个 YouTube 频道关联到了 Highlight Studio。你可以在通知设置中关闭这些邮件。',
     },
+    [AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      subject: '您的深度研究正在等您答复',
+      preheader: '已达到您设定的消费上限。请在截止时间前追加金额或立即结束。',
+      heading: '您的深度研究正在等您答复',
+      intro: '您发起的深度研究已达到您设定的消费上限。',
+      bodyLines: [
+        '打开后可追加金额继续，或立即结束。若截止时间前未答复，我们将根据已找到的内容撰写报告。',
+      ],
+      actionLabel: '立即答复',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至您的浏览器中打开。',
+      expiryNote: null,
+      securityNote:
+        '你收到这封邮件是因为你在 ClawAI 上发起了深度研究。可以在通知设置中关闭此类邮件。',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: '你的深度研究已完成',
       preheader: '打开“深度研究”查看结果。',

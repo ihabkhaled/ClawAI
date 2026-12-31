@@ -173,6 +173,10 @@ describe('an owner pausing their own job', () => {
     expect(harness.executeExpansion.mock.calls.length).toBeGreaterThan(searches);
     expect(harness.extend).not.toHaveBeenCalled();
     expect(harness.store.job().priceMicroUsd).toBe(1_000n);
+    // Both are audited; the owner asked for this pause, so they are not told about it.
+    expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'pause');
+    expect(harness.events.audit).toHaveBeenCalledWith(expect.anything(), 'resume');
+    expect(harness.notifyPaused).not.toHaveBeenCalled();
   });
 
   it('may still be resumed after the switch is turned off', async () => {

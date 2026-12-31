@@ -323,6 +323,20 @@ export const AR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'تصلك هذه الرسالة لأنك ربطت قناة YouTube بـ Highlight Studio على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      subject: 'بحثك المعمّق ينتظرك',
+      preheader: 'وصل إلى حد الإنفاق الذي حددته. أضف رصيدًا أو أنهِه الآن قبل الموعد النهائي.',
+      heading: 'بحثك المعمّق ينتظرك',
+      intro: 'وصل البحث المعمّق الذي بدأته إلى حد الإنفاق الذي حددته.',
+      bodyLines: [
+        'افتحه لإضافة مال والمتابعة، أو لإنهائه الآن. إذا لم ترد قبل الموعد النهائي، سنكتب التقرير مما تم العثور عليه.',
+      ],
+      actionLabel: 'رد الآن',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك بدأت بحثًا متعمقًا على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'بحثك المتعمق جاهز',
       preheader: 'افتح البحث المتعمق لرؤية النتائج.',

@@ -8303,6 +8303,7 @@ export type NotificationsLocaleTranslation = {
     HIGHLIGHTS_READY: NotificationKindTranslation & { deadlineBody: string };
     HIGHLIGHTS_FAILED: NotificationKindTranslation;
     YOUTUBE_REAUTH_REQUIRED: NotificationKindTranslation;
+    DEEP_RESEARCH_NEEDS_ANSWER: NotificationKindTranslation;
     DEEP_RESEARCH_READY: NotificationKindTranslation;
     DEEP_RESEARCH_FAILED: NotificationKindTranslation;
     SEARCH_PROVIDER_OUT_OF_CREDIT: NotificationKindTranslation;

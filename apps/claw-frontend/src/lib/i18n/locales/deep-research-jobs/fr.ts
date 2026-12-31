@@ -72,6 +72,12 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'Le prix entier de cette option est facturé, même si vous annulez.',
     jobChargedInFull: 'Le prix entier de la tâche elle-même est facturé, même si vous annulez.',
   },
+  consequence: {
+    cancelNow:
+      'Si vous annulez maintenant, vous payez {charged} et {returned} reviennent sur votre crédit. Le travail en cours peut s’y ajouter.',
+    finishNow:
+      'Utilisé jusqu’ici : {used}. Si vous terminez maintenant, vous payez au plus {limit}.',
+  },
   ownerPause: {
     pause: 'Mettre en pause',
     resume: 'Reprendre',

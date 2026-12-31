@@ -101,6 +101,10 @@ export const NOTIFICATION_TEXT_KEYS: Readonly<Record<UserNotificationKind, Notif
       titleKey: 'notifications.kinds.YOUTUBE_REAUTH_REQUIRED.title',
       bodyKey: 'notifications.kinds.YOUTUBE_REAUTH_REQUIRED.body',
     },
+    [UserNotificationKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      titleKey: 'notifications.kinds.DEEP_RESEARCH_NEEDS_ANSWER.title',
+      bodyKey: 'notifications.kinds.DEEP_RESEARCH_NEEDS_ANSWER.body',
+    },
     [UserNotificationKind.DEEP_RESEARCH_READY]: {
       titleKey: 'notifications.kinds.DEEP_RESEARCH_READY.title',
       bodyKey: 'notifications.kinds.DEEP_RESEARCH_READY.body',

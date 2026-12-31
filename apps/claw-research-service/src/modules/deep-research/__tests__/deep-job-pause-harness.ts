@@ -195,6 +195,8 @@ export function pauseStoreOn(
 export type PauseHarness = DeepHarness & {
   pauses: DeepJobPauseManager;
   extend: Mock;
+  /** The "your job waits for you" notice. */
+  notifyPaused: Mock;
   /** What the platform has already promised this month. */
   committed: { microUsd: number };
 };
@@ -203,6 +205,7 @@ export type PauseHarness = DeepHarness & {
 export function makePauseHarness(allowance?: { settle: Mock }): PauseHarness {
   const extend = vi.fn();
   const committed = { microUsd: 0 };
+  const notifyPaused = vi.fn();
   let made: DeepJobPauseManager | undefined;
   const harness = makeHarness({
     ...(allowance === undefined ? {} : { allowance }),
@@ -215,12 +218,15 @@ export function makePauseHarness(allowance?: { settle: Mock }): PauseHarness {
         settings as never,
         events as never,
         reader as never,
+        undefined,
+        undefined,
+        { notifyPausedInBackground: notifyPaused } as never,
       );
       return made;
     },
   });
   harness.state.prices = { ...harness.state.prices, search: { OLLAMA_WEB: 100 } };
-  return { ...harness, pauses: made as DeepJobPauseManager, extend, committed };
+  return { ...harness, pauses: made as DeepJobPauseManager, extend, committed, notifyPaused };
 }
 
 /** A job of the rule with an accepted limit: 1,000 of price is 500 of cost in these made-up numbers. */

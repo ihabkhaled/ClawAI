@@ -128,6 +128,12 @@ job paused at its limit, the time an answer is needed by. The job page also name
   "finish now". "Finish now" asks for a yes first.
 - Pausing a job is the owner pause below.
 
+### What the two questions say about money
+
+The finish question adds "used so far" and the most it can cost (the accepted limit). The cancel question adds what a
+cancel costs and returns now (`money.cancelNow`, sent by the server for a running job). The browser computes nothing:
+without the figures the questions stay as they were. A notice (`DEEP_RESEARCH_NEEDS_ANSWER`) opens the job's page.
+
 ## The owner's own pause (2026-12-31, off by default)
 
 `DeepResearchOwnerPauseControls` sits on the chat progress card and the job page, and draws only what the server offers:

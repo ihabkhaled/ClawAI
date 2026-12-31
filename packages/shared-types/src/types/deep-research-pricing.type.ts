@@ -134,6 +134,11 @@ export type DeepResearchMoneyView = {
   final: DeepResearchMoneyOutcome | null;
   /** What can be added to a running job now; absent or null when nothing can. */
   topUp?: DeepResearchTopUpRange | null;
+  /**
+   * What a cancel by the owner would cost and return now, by the same rule that settles it. Calls still in flight can
+   * add to it. Only on a running job.
+   */
+  cancelNow?: DeepResearchMoneyOutcome | null;
 };
 
 export type DeepResearchTopUpRange = {

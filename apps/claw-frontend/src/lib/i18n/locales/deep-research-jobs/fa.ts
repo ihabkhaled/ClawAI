@@ -70,6 +70,11 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'قیمت کامل این گزینه کسر می‌شود، حتی اگر لغو کنید.',
     jobChargedInFull: 'قیمت کامل خود کار کسر می‌شود، حتی اگر لغو کنید.',
   },
+  consequence: {
+    cancelNow:
+      'اگر اکنون لغو کنید {charged} می‌پردازید و {returned} به اعتبار شما برمی‌گردد. کارِ در حال انجام ممکن است به آن بیفزاید.',
+    finishNow: 'مصرف تاکنون: {used}. اگر اکنون تمام کنید حداکثر {limit} می‌پردازید.',
+  },
   ownerPause: {
     pause: 'توقف موقت',
     resume: 'ادامه',

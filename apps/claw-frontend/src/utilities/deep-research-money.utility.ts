@@ -3,6 +3,8 @@ import type { DeepResearchMoneyLine, DeepResearchMoneyView } from '@claw/shared-
 import { DEEP_RESEARCH_PRICE_LINE_KEYS } from '@/constants/deep-research-money.constants';
 import { DeepResearchPauseReason } from '@/enums/deep-research.enum';
 import type { DeepResearchProgressState } from '@/types/deep-research.types';
+import type { TranslateFunction } from '@/types/i18n.types';
+import { formatMicroUsd } from '@/utilities/credit.utility';
 import { isPausedDeepStatus } from '@/utilities/deep-research-status.utility';
 
 const isAmount = (value: unknown): boolean =>
@@ -46,4 +48,34 @@ export function deepDecisionDeadline(
   const asked =
     isPausedDeepStatus(job.status) && job.pause?.reason === DeepResearchPauseReason.BUDGET_REACHED;
   return asked && deadline !== null && !Number.isNaN(Date.parse(deadline)) ? deadline : null;
+}
+
+/** What a cancel would cost now, in the server's own amounts; empty when the server sent none. */
+export function deepCancelConsequenceOf(
+  money: DeepResearchMoneyView | null | undefined,
+  t: TranslateFunction,
+  locale: string,
+): string {
+  const now = deepMoneyViewOf(money)?.cancelNow ?? null;
+  return now === null || ![now.chargedMicroUsd, now.returnedMicroUsd].every(isAmount)
+    ? ''
+    : t('deepResearchJobs.consequence.cancelNow', {
+        charged: formatMicroUsd(now.chargedMicroUsd, locale),
+        returned: formatMicroUsd(now.returnedMicroUsd, locale),
+      });
+}
+
+/** Used so far and the most "finish now" can cost, which is the accepted limit; empty without a money view. */
+export function deepFinishConsequenceOf(
+  money: DeepResearchMoneyView | null | undefined,
+  t: TranslateFunction,
+  locale: string,
+): string {
+  const view = deepMoneyViewOf(money);
+  return view === null
+    ? ''
+    : t('deepResearchJobs.consequence.finishNow', {
+        used: formatMicroUsd(view.usedMicroUsd, locale),
+        limit: formatMicroUsd(view.limitMicroUsd, locale),
+      });
 }

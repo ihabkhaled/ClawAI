@@ -70,6 +70,11 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'इस विकल्प का पूरा मूल्य लिया जाता है, रद्द करने पर भी।',
     jobChargedInFull: 'कार्य का अपना पूरा मूल्य लिया जाता है, रद्द करने पर भी।',
   },
+  consequence: {
+    cancelNow:
+      'अभी रद्द करने पर आप {charged} देंगे और {returned} आपके क्रेडिट में लौटेंगे। चल रहा काम इसमें जुड़ सकता है।',
+    finishNow: 'अब तक उपयोग: {used}। अभी समाप्त करने पर आप अधिकतम {limit} देंगे।',
+  },
   ownerPause: {
     pause: 'रोकें',
     resume: 'फिर शुरू करें',

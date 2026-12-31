@@ -15,8 +15,8 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 
 /**
- * Tells the owner that their job ended (in-app, email and push are auth-service's
- * job). The notice is fixed copy: no topic and no web text travels. A person who
+ * Tells the owner that their job ended or waits for an answer (in-app, email and push
+ * are auth-service's job). The notice is fixed copy: no topic and no web text travels. A person who
  * cancelled their own job is not told.
  */
 @Injectable()
@@ -42,6 +42,20 @@ export class DeepJobNoticeService {
       params: { jobId: job.id },
     };
     void this.publish(job.id, notification);
+  }
+
+  /** A job stopped at its limit and waits: told once per pause, so the deadline does not pass unseen. */
+  notifyPausedInBackground(job: ResearchJob): void {
+    if (job.status !== ResearchJobStatus.PAUSED_BUDGET || job.pauseId === null) {
+      return;
+    }
+    void this.publish(job.id, {
+      dedupeKey: `${DEEP_JOB_NOTICE_KEY_PREFIX}${job.id}:paused:${job.pauseId}`,
+      userId: job.userId,
+      kind: UserNotificationKind.DEEP_RESEARCH_NEEDS_ANSWER,
+      link: `${DEEP_JOB_NOTICE_LINK}/${job.id}`,
+      params: { jobId: job.id },
+    });
   }
 
   private async publish(

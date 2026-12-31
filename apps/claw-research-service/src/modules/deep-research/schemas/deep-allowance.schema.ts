@@ -83,6 +83,10 @@ export const moneyAnswerSchema = z.object({
         }),
       ),
       final: z.object({ chargedMicroUsd: count, returnedMicroUsd: count }).nullable(),
+      cancelNow: z
+        .object({ chargedMicroUsd: count, returnedMicroUsd: count })
+        .nullable()
+        .optional(),
     })
     .nullable(),
 });

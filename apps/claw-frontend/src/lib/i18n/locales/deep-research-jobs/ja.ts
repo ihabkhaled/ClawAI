@@ -70,6 +70,11 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     chargedInFull: 'キャンセルした場合も、このオプションは全額請求されます。',
     jobChargedInFull: 'キャンセルした場合も、ジョブ本体は全額請求されます。',
   },
+  consequence: {
+    cancelNow:
+      '今キャンセルすると {charged} を支払い、{returned} がクレジットに戻ります。実行中の作業分が加わる場合があります。',
+    finishNow: 'これまでの利用額: {used}。今終了する場合の支払いは最大 {limit} です。',
+  },
   ownerPause: {
     pause: '一時停止',
     resume: '再開',

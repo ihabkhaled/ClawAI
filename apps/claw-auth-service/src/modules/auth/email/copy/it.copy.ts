@@ -335,6 +335,22 @@ export const IT_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Ricevi questo messaggio perché hai collegato un canale YouTube a Highlight Studio su ClawAI. Puoi disattivare queste e-mail nelle impostazioni delle notifiche.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_NEEDS_ANSWER]: {
+      subject: 'La tua ricerca approfondita ti aspetta',
+      preheader:
+        'Ha raggiunto il tuo limite di spesa. Aggiungi denaro o termina ora prima della scadenza.',
+      heading: 'La tua ricerca approfondita ti aspetta',
+      intro:
+        'La ricerca approfondita che hai avviato ha raggiunto il limite di spesa che avevi fissato.',
+      bodyLines: [
+        'Aprila per aggiungere denaro e continuare, o per terminare ora. Se non rispondi entro la scadenza, scriviamo il rapporto con quanto trovato.',
+      ],
+      actionLabel: 'Rispondi ora',
+      fallbackNote: 'Se il pulsante non funziona, copi il seguente indirizzo nel Suo browser:',
+      expiryNote: null,
+      securityNote:
+        'Ricevi questo messaggio perché hai avviato una ricerca approfondita su ClawAI. Puoi disattivare queste e-mail nelle impostazioni delle notifiche.',
+    },
     [AuthEmailKind.DEEP_RESEARCH_READY]: {
       subject: 'La tua ricerca approfondita è pronta',
       preheader: 'Apri Ricerca approfondita per vedere i risultati.',

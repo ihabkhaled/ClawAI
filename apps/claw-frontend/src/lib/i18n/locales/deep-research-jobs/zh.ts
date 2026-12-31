@@ -69,6 +69,10 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     chargedInFull: '将收取此选项的全价，取消也不例外。',
     jobChargedInFull: '将收取任务本身的全价，取消也不例外。',
   },
+  consequence: {
+    cancelNow: '现在取消需支付 {charged}，{returned} 退回您的余额。仍在进行的工作可能会增加费用。',
+    finishNow: '目前已用：{used}。现在结束最多支付 {limit}。',
+  },
   ownerPause: {
     pause: '暂停',
     resume: '继续',
