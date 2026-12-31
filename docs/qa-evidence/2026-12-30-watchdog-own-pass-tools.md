@@ -39,4 +39,4 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 - A pass sent through the admin route on production is not tried: it needs the owner's admin session.
 - Server-edit evidence kinds (ssh sign-in, file change) are not on the allow-list, so they still alert.
-- The standalone watchdog repository has the change as a patch; it is not landed yet.
+- The standalone watchdog repository has the change (commit eb314b3, checked 2026-12-31).

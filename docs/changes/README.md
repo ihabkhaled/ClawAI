@@ -6,6 +6,9 @@ Add a row here with each new record. Decisions are in the [ADR index](../13-adr/
 
 | Date       | Change                                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | [Attack blocks never stop an administrator, and Unblock frees the accounts too](2026-12-30-watchdog-admin-never-blocked.md)                                                 |
+| 2026-12-30 | [A live Compare run keeps each model's words apart](2026-12-30-compare-live-lanes.md)                                                                                       |
+| 2026-12-30 | [Security dependency bumps: js-yaml, minimatch, tar](2026-12-30-security-dependency-bumps.md)                                                                               |
 | 2026-12-31 | [Deep research: the owner can pause and resume their own job](2026-12-31-deep-research-owner-pause.md)                                                                      |
 | 2026-12-31 | [The limit card in Compare and the labs is brought into view](2026-12-31-limit-card-in-view.md)                                                                             |
 | 2026-12-31 | [The default effort is really sent](2026-12-31-lowest-effort-by-default.md)                                                                                                 |

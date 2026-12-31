@@ -35,4 +35,4 @@ Verdict: PARTIAL
 - The RabbitMQ rollback's direct write was tested with a fake Docker, not on a real broker volume.
 - A made-up `device` object still passes the device check; the account ban does not depend on it.
 - `claw-restore.sh` still uses a helper container for a volume restore, a manual disaster step that can raise an alert.
-- The standalone watchdog repository is not synced.
+- The standalone watchdog repository is synced (checked 2026-12-31).
