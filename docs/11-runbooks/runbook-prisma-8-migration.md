@@ -66,6 +66,16 @@ Official sources: [upgrade guide](https://www.prisma.io/docs/guides/upgrade-pris
 
 3. A fresh backup exists ([runbook-backups.md](runbook-backups.md)).
 
+### Warnings before the merge
+
+- **Merge at a quiet hour.** `*_lists_never_null` checks whole tables while it holds their lock. How long that takes on production tables was not measured, and the advisory lock that makes replicas wait has no time limit.
+- **A production table changed by hand stops the release.** Signing fails (`prisma db sign ... exited 2`), the service retries ten times and stops, and the deployment rolls back. Put the difference back. Do not run the `prisma db update` that the error suggests.
+- **Seeds run again when auth, routing and live start in production.** Compare plans, prices and credit packs before and after the release.
+- **New ids are `cuid2`.** While old and new code run side by side, or after going back, old code that checks an id with `cuid()` may refuse a new one.
+- **Never run `scripts/rollback/*.sql` on a signed database.**
+- **Keep the tag `v1.367.4` and its images.** They are the only way forward for an older database.
+- **If `main` gets any database change before the merge,** recheck the lists in `prisma/adoption.json` and the baselines first.
+
 ## During the release
 
 Nothing to type. Per service, look for:
@@ -80,7 +90,8 @@ Replicas that start together wait for each other on an advisory lock; the later 
 
 ## When a service refuses
 
-The container stops at once with `[migrate] FAILED: ...` and changes nothing.
+The container logs `[migrate] FAILED: ...` and changes no table. It stops at once, except after a failed `db sign`: that is
+tried ten times first.
 
 | Message                                | Do this                                                                                                                              |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
